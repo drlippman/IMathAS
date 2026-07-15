@@ -508,13 +508,7 @@ if (!$beentaken) {
 echo '<input type="submit" value="Update"/>';
 */
 echo '</form>';
-/*if ($daid>0) {
-	$url = $urlmode . $_SERVER['HTTP_HOST'] . rtrim(dirname($_SERVER['PHP_SELF']), '/\\') . "/drillassess.php?cid=$cid&amp;daid=$daid";
-	echo "<p>Link to drill assessment: <a href=\"$url\">$url</a></p>" ;
-	$url = $urlmode . $_SERVER['HTTP_HOST'] . rtrim(dirname($_SERVER['PHP_SELF']), '/\\') . "/gb-viewdrill.php?cid=$cid&amp;daid=$daid";
-	echo "<p>Link to view results: <a href=\"$url\">$url</a></p>" ;
 
-}*/
 require_once '../footer.php';
 
 ?>
