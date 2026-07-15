@@ -65,6 +65,14 @@ if (isset($CFG['MySQL_ver']) && $CFG['MySQL_ver'] >= 8) {
 
 $hostdomain = explode(':', Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']));
 $hostparts = explode('.', $hostdomain[0]);
+// *.localhost is a reserved special-use domain (RFC 6761) that always
+// resolves to loopback - safe to recognize by suffix rather than exact
+// match, so multi-host local testing (e.g. app.localhost / sb.localhost for
+// a sandbox-domain setup) works the same way plain "localhost" always has.
+// Secure/SameSite=None cookies require HTTPS, which local dev typically
+// isn't running, so this also has to skip that below, same as the existing
+// disallowsSameSiteNone() escape hatch for old browsers.
+$isLocalDevDomain = (strtolower(end($hostparts)) === 'localhost');
 if ((!function_exists('isDevEnvironment') || !isDevEnvironment())
     && $hostdomain[0] != 'localhost'
     && !is_numeric($hostparts[count($hostparts)-1])
@@ -75,7 +83,7 @@ if ((!function_exists('isDevEnvironment') || !isDevEnvironment())
 	} else {
 		$sess_cookie_domain = '.'.implode('.',array_slice($hostparts,isset($CFG['GEN']['domainlevel'])?$CFG['GEN']['domainlevel']:-2));
 	}
-	if (disallowsSameSiteNone()) {
+	if (disallowsSameSiteNone() || $isLocalDevDomain) {
 		session_set_cookie_params(0, $path, $sess_cookie_domain, false, true);
 	} else {
 		session_set_cookie_params(array(
@@ -90,8 +98,8 @@ if ((!function_exists('isDevEnvironment') || !isDevEnvironment())
 }
 if (!function_exists('setsecurecookie')) {
 function setsecurecookie($name, $value, $expires=0, $httponly=true) {
-	global $imasroot;
-	if ($_SERVER['HTTP_HOST'] == 'localhost' || disallowsSameSiteNone()) {
+	global $imasroot, $isLocalDevDomain;
+	if ($_SERVER['HTTP_HOST'] == 'localhost' || $isLocalDevDomain || disallowsSameSiteNone()) {
 		setcookie($name, $value, $expires, $imasroot == '' ? '/' : $imasroot, '', false, $httponly);
 	} else {
 		setcookie($name, $value, array(

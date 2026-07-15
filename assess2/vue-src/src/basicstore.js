@@ -1,6 +1,7 @@
 import { reactive, nextTick } from 'vue';
 import Router from './router';
 import { mapInterquestionTexts, mapInterquestionPages } from '@/mixins/maptexts';
+import { sandboxAjax, sandboxNavigate } from './sandboxRpc';
 
 export const store = reactive({
   assessInfo: null,
@@ -63,14 +64,7 @@ export const actions = {
     store.inTransit = true;
     store.errorMsg = null;
     store.inAssess = false;
-    window.$.ajax({
-      url: store.APIbase + 'loadassess.php' + qs,
-      dataType: 'json',
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('loadassess', { qs })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -101,10 +95,9 @@ export const actions = {
     }
     store.inTransit = true;
     store.errorMsg = null;
-    window.$.ajax({
-      url: store.APIbase + 'startassess.php' + store.queryString,
+    sandboxAjax('startassess', {
+      qs: store.queryString,
       type: 'POST',
-      dataType: 'json',
       data: {
         practice: dopractice,
         preview_all: previewAll ? 1 : 0,
@@ -113,11 +106,7 @@ export const actions = {
         new_group_members: newGroupMembers.join(','),
         cur_group: store.assessInfo.stugroupid,
         has_ltisourcedid: (store.assessInfo.is_lti && store.assessInfo.has_ltisourcedid) ? 1 : 0
-      },
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
+      }
     })
       .done(response => {
         if (response.hasOwnProperty('error')) {
@@ -237,17 +226,11 @@ export const actions = {
       this.addAutosaveData(data);
     }
 
-    window.$.ajax({
-      url: store.APIbase + 'loadquestion.php' + store.queryString,
+    sandboxAjax('loadquestion', {
+      qs: store.queryString,
       type: 'POST',
       dataType: 'text',
-      data: data,
-      processData: false,
-      contentType: false,
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
+      data: data
     })
       .done(response => {
         try {
@@ -394,20 +377,11 @@ export const actions = {
       } else if (store.assessInfo.available === 'yes') {
         Router.push('/');
       } else {
-        window.location = window.exiturl;
+        sandboxNavigate('exit', {}, window.exiturl);
       }
       return;
     }
-    window.$.ajax({
-      url: store.APIbase + 'savework.php' + store.queryString,
-      type: 'POST',
-      dataType: 'json',
-      data: { work: data },
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('savework', { qs: store.queryString, type: 'POST', data: { work: data } })
       .done(response => {
         if (response.hasOwnProperty('error') && response.error !== 'workafter_expired') {
           this.handleError(response.error);
@@ -434,7 +408,7 @@ export const actions = {
         } else if (store.assessInfo.available === 'yes') {
           Router.push('/');
         } else {
-          window.location = window.exiturl;
+          sandboxNavigate('exit', {}, window.exiturl);
         }
       })
       .fail((xhr, textStatus, errorThrown) => {
@@ -556,18 +530,7 @@ export const actions = {
     }
     this.addAutosaveData(data, Object.keys(changedQuestions));
 
-    window.$.ajax({
-      url: store.APIbase + 'scorequestion.php' + store.queryString,
-      type: 'POST',
-      dataType: 'json',
-      data: data,
-      processData: false,
-      contentType: false,
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('scorequestion', { qs: store.queryString, type: 'POST', data })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -821,7 +784,13 @@ export const actions = {
     if (store.assessInfo.preview_all) {
       data.append('preview_all', true);
     }
-    if (async === false && navigator.sendBeacon) {
+    // sendBeacon is fire-and-forget with no token to withhold, so it's only
+    // safe to use unsandboxed - a sandboxed frame has no valid CSRF token to
+    // send, and there's no synchronous/guaranteed-delivery equivalent over
+    // postMessage, so when sandboxed this just falls through to the regular
+    // (async) sandboxAjax call below and accepts the same best-effort
+    // characteristic an unload-time save always had anyway.
+    if (async === false && navigator.sendBeacon && !window.imathasSandboxed) {
       navigator.sendBeacon(
         store.APIbase + 'autosave.php' + store.queryString,
         data
@@ -831,19 +800,7 @@ export const actions = {
       store.autosaveQueue = {};
       return;
     }
-    window.$.ajax({
-      url: store.APIbase + 'autosave.php' + store.queryString,
-      type: 'POST',
-      dataType: 'json',
-      data: data,
-      async: async,
-      processData: false,
-      contentType: false,
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('autosave', { qs: store.queryString, type: 'POST', data })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -905,14 +862,7 @@ export const actions = {
     }
     store.inTransit = true;
     store.errorMsg = null;
-    window.$.ajax({
-      url: store.APIbase + 'endassess.php' + store.queryString,
-      dataType: 'json',
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('endassess', { qs: store.queryString })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -938,15 +888,7 @@ export const actions = {
       return;
     }
     store.inTransit = true;
-    window.$.ajax({
-      url: store.APIbase + 'getscores.php' + store.queryString,
-      type: 'GET',
-      dataType: 'json',
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('getscores', { qs: store.queryString, type: 'GET' })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -971,15 +913,7 @@ export const actions = {
       return;
     }
     store.inTransit = true;
-    window.$.ajax({
-      url: store.APIbase + 'getquestions.php' + store.queryString,
-      type: 'GET',
-      dataType: 'json',
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('getquestions', { qs: store.queryString, type: 'GET' })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -1001,15 +935,7 @@ export const actions = {
       return;
     }
     store.inTransit = true;
-    window.$.ajax({
-      url: store.APIbase + 'uselatepass.php' + store.queryString,
-      type: 'POST',
-      dataType: 'json',
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('uselatepass', { qs: store.queryString, type: 'POST' })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -1040,16 +966,7 @@ export const actions = {
     }
     store.inTransit = true;
     store.errorMsg = null;
-    window.$.ajax({
-      url: store.APIbase + 'livepollstatus.php' + store.queryString,
-      type: 'POST',
-      dataType: 'json',
-      data: data,
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('livepollstatus', { qs: store.queryString, type: 'POST', data })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);

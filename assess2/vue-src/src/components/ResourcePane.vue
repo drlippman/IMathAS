@@ -90,7 +90,7 @@ export default {
 #resource-list li {
   padding: 8px 0;
 }
-@media only screen and (max-width: 1000px) {
+@media only screen and (max-width: 950px) {
   .min1000 {
     display: none;
   }

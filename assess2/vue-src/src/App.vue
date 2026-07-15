@@ -65,6 +65,13 @@ export default {
   },
   methods: {
     beforeUnload (evt) {
+      // Registered in created(), which can fire before loadAssessData's
+      // response arrives (e.g. navigating away while the frame is still
+      // loading) - nothing's been answered/autosaved yet in that case, so
+      // there's nothing to warn about.
+      if (store.assessInfo === null) {
+        return;
+      }
       if (Object.keys(store.autosaveQueue).length > 0) {
         actions.submitAutosave(false);
       }

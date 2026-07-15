@@ -128,22 +128,67 @@ function preprint() {
 	document.getElementById("preprint").style.display = "none";
 }
 function quicksave() {
-	var url = $("#mainform").attr("action")+"&quick=true";
+	var qs = '?' + $("#mainform").attr("action").split('?')[1] + '&quick=true';
 	$("#quicksavenotice").html(_("Saving...") + ' <img src="'+staticroot+'/img/updating.gif"/>');
+	sandboxBroadcastState('quicksave', { status: 'saving', text: _("Saving...") });
 	tinymce.triggerSave();
-	$.ajax({
-		url: url,
-		type: "POST",
+	sandboxAjax('update', {
+		url: window.location.pathname + qs,
+		qs: qs,
+		type: 'POST',
+		dataType: 'text',
 		data: $("#mainform").serialize()
 	}).done(function(msg) {
 		if (msg=="saved") {
 			$("#quicksavenotice").html(_("Saved"));
-			setTimeout(function() {$("#quicksavenotice").html("&nbsp;");}, 2000);
+			sandboxBroadcastState('quicksave', { status: 'saved', text: _("Saved") });
+			setTimeout(function() {
+				$("#quicksavenotice").html("&nbsp;");
+				sandboxBroadcastState('quicksave', { status: 'idle', text: '' });
+			}, 2000);
 		} else {
 			$("#quicksavenotice").text(msg);
+			sandboxBroadcastState('quicksave', { status: 'error', text: msg });
 		}
 	}).fail(function(jqXHR, textStatus) {
 		$("#quicksavenotice").text(textStatus);
+		sandboxBroadcastState('quicksave', { status: 'error', text: textStatus });
+	});
+}
+// Intercepts #mainform's native submit (Save Changes / Save and Next
+// Student / Save and Prev/Next Question buttons) - only when actually
+// sandboxed; unsandboxed pages keep using plain native form submission
+// (this function is a no-op there, so the native POST+redirect+reload just
+// happens normally, same as before this existed). The sandboxed frame can't
+// submit this natively with a real CSRF token, so this serializes it (same
+// as quicksave, but also capturing which submit button was clicked - jQuery's
+// serialize() excludes buttons by default, unlike a native form submission)
+// and routes it through the same bridge. The server always responds to this
+// endpoint with a redirect on success, so the wrapper just navigates itself
+// there once the request completes - see navigateOnSuccess in
+// javascript/sandboxproxy.js.
+function initGradeallqFormBridge() {
+	if (!window.imathasSandboxed) { return; }
+	var form = document.getElementById('mainform');
+	if (!form) { return; }
+	form.addEventListener('submit', function(event) {
+		event.preventDefault();
+		if (typeof tinymce !== 'undefined') { tinymce.triggerSave(); }
+		var qs = '?' + $(form).attr("action").split('?')[1];
+		var data = $(form).serialize();
+		var submitter = event.submitter;
+		if (submitter && submitter.name) {
+			data += '&' + encodeURIComponent(submitter.name) + '=' + encodeURIComponent(submitter.value);
+		}
+		sandboxAjax('formsubmit', {
+			url: window.location.pathname + qs,
+			qs: qs,
+			type: 'POST',
+			dataType: 'text',
+			data: data
+		}).fail(function(jqXHR, textStatus) {
+			alert(_('Error saving') + ': ' + textStatus);
+		});
 	});
 }
 function hidegroupdup(el) {  //el.checked = one per group

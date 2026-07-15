@@ -22,6 +22,7 @@
 
 <script>
 import { store } from '@/basicstore';
+import { sandboxNavigate } from '@/sandboxRpc';
 
 export default {
   name: 'SummaryHeader',
@@ -49,7 +50,7 @@ export default {
   },
   methods: {
     exit () {
-      window.location = window.exiturl;
+      sandboxNavigate('exit', {}, window.exiturl);
     },
     retake () {
       store.assessInfo = null;

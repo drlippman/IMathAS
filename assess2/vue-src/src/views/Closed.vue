@@ -135,6 +135,7 @@ import Icons from '@/components/widgets/Icons.vue';
 import PreviousAttempts from '@/components/PreviousAttempts.vue';
 import SummaryGbScore from '@/components/summary/SummaryGbScore.vue';
 import { store, actions } from '@/basicstore';
+import { sandboxNavigate } from '@/sandboxRpc';
 
 export default {
   name: 'Closed',
@@ -278,13 +279,14 @@ export default {
   methods: {
     handleViewScored () {
       // view scored assess
+      const viewScoredUrl = store.APIbase + 'gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid;
       if (this.settings.can_use_latepass === 0) {
-        window.location = store.APIbase + 'gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid;
+        sandboxNavigate('viewscored', { uid: store.uid }, viewScoredUrl);
       } else {
         store.confirmObj = {
           body: 'closed-confirm',
           action: () => {
-            window.location = store.APIbase + 'gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid;
+            sandboxNavigate('viewscored', { uid: store.uid }, viewScoredUrl);
           }
         };
       }
@@ -298,7 +300,7 @@ export default {
         actions.startAssess(true, '', []);
       } else if (this.primaryAction === 'exit') {
         // exit assessment
-        window.location = window.exiturl;
+        sandboxNavigate('exit', {}, window.exiturl);
       }
     },
     handleSecondary () {
@@ -314,7 +316,7 @@ export default {
         };
       } else if (this.secondaryAction === 'exit') {
         // exit assessment
-        window.location = window.exiturl;
+        sandboxNavigate('exit', {}, window.exiturl);
       }
     },
     teacherPreview () {

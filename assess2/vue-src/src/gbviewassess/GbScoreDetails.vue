@@ -460,13 +460,15 @@ export default {
         window.imasrubrics = store.assessInfo.rubrics;
       }
       this.showfeedback = true;
+      const scoreboxid = 'scorebox' + this.qn + (this.partPoss.length > 1 ? '-' + pn : '');
       window.imasrubric_show(
         this.qdata.rubric,
         this.partPoss[pn],
-        'scorebox' + this.qn + (this.partPoss.length > 1 ? '-' + pn : ''),
+        scoreboxid,
         'fb' + this.qn,
         (this.qn + 1) + (this.partPoss.length > 1 ? ' part ' + (pn + 1) : ''),
-        600
+        600,
+        'rublink-' + scoreboxid
       );
     }
   },

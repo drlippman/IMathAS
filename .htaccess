@@ -36,7 +36,7 @@ Options -Indexes
 </IfModule>
 
 <IfModule mod_headers.c>
- <FilesMatch "\.(eot|ttf|otf|woff|woff2|png|jpg|gif|cur|css)$">
+ <FilesMatch "\.(eot|ttf|otf|woff|woff2|png|jpg|gif|cur|css|js|mjs|json)$">
   Header set Access-Control-Allow-Origin "*"
  </FilesMatch>
  <FilesMatch "\.(eot|ttf|otf|woff|woff2|png|jpg|gif|svg|cur|css|js)$">

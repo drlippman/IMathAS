@@ -1,5 +1,6 @@
 import { reactive, nextTick } from 'vue';
 import { mapInterquestionTexts } from '@/mixins/maptexts';
+import { sandboxAjax, sandboxNavigate } from '../sandboxRpc';
 
 export const store = reactive({
   assessInfo: null,
@@ -41,14 +42,9 @@ export const actions = {
     } else {
       store.inTransit = true;
       store.errorMsg = null;
-      window.$.ajax({
-        url: store.APIbase + 'gbloadassess.php' + store.queryString,
-        dataType: 'json',
-        data: { loadtexts: (loadtexts ? 1 : 0) },
-        xhrFields: {
-          withCredentials: true
-        },
-        crossDomain: true
+      sandboxAjax('gbloadassess', {
+        qs: store.queryString,
+        data: { loadtexts: (loadtexts ? 1 : 0) }
       })
         .done(response => {
           if (response.hasOwnProperty('error')) {
@@ -91,14 +87,7 @@ export const actions = {
     const qs = store.queryString + '&ver=' + ver + '&practice=' + (practice ? 1 : 0);
     store.inTransit = true;
     store.errorMsg = null;
-    window.$.ajax({
-      url: store.APIbase + 'gbloadassessver.php' + qs,
-      dataType: 'json',
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('gbloadassessver', { qs })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -147,14 +136,7 @@ export const actions = {
     }
     store.inTransit = true;
     store.errorMsg = null;
-    window.$.ajax({
-      url: store.APIbase + 'gbloadtexts.php' + store.queryString,
-      dataType: 'json',
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('gbloadtexts', { qs: store.queryString })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -203,14 +185,7 @@ export const actions = {
     }
     store.inTransit = true;
     store.errorMsg = null;
-    window.$.ajax({
-      url: store.APIbase + 'gbloadquestionver.php' + qs,
-      dataType: 'json',
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('gbloadquestionver', { qs })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -242,10 +217,12 @@ export const actions = {
       return;
     }
     let nextstuurl = '';
+    let nextstuFrom = '';
     if (nextstu) {
       nextstuurl = 'gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.assessInfo.nextstu;
       if (window.location.search.match(/from=/)) {
-        nextstuurl += '&from=' + window.location.search.replace(/^.*from=(\w+).*$/, '$1');
+        nextstuFrom = window.location.search.replace(/^.*from=(\w+).*$/, '$1');
+        nextstuurl += '&from=' + nextstuFrom;
       }
     }
     if (Object.keys(store.scoreOverrides).length === 0 &&
@@ -254,9 +231,9 @@ export const actions = {
     ) {
       store.saving = 'saved';
       if (exit) {
-        window.location = window.exiturl;
+        sandboxNavigate('exit', {}, window.exiturl);
       } else if (nextstu) {
-        window.location = nextstuurl;
+        sandboxNavigate('nextstu', { uid: store.assessInfo.nextstu, from: nextstuFrom }, nextstuurl);
       }
       return;
     }
@@ -271,18 +248,7 @@ export const actions = {
     if (releaseonsave) {
       data.append('releasescore', 1);
     }
-    window.$.ajax({
-      url: store.APIbase + 'gbsave.php' + qs,
-      type: 'POST',
-      dataType: 'json',
-      data: data,
-      processData: false,
-      contentType: false,
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('gbsave', { qs, type: 'POST', data })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -295,10 +261,10 @@ export const actions = {
           store.feedbacks = {};
         }
         if (exit) {
-          window.location = window.exiturl;
+          sandboxNavigate('exit', {}, window.exiturl);
           return;
         } else if (nextstu) {
-          window.location = nextstuurl;
+          sandboxNavigate('nextstu', { uid: store.assessInfo.nextstu, from: nextstuFrom }, nextstuurl);
           return;
         }
 
@@ -406,18 +372,7 @@ export const actions = {
     data.append('feedback', '{}');
     data.append('practice', 0);
     data.append('releasescore', val);
-    window.$.ajax({
-      url: store.APIbase + 'gbsave.php' + qs,
-      type: 'POST',
-      dataType: 'json',
-      data: data,
-      processData: false,
-      contentType: false,
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('gbsave', { qs, type: 'POST', data })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -438,16 +393,7 @@ export const actions = {
       window.setTimeout(() => this.setVerAsLast(), 20);
       return;
     }
-    window.$.ajax({
-      url: store.APIbase + 'gbsetlast.php' + store.queryString,
-      type: 'POST',
-      dataType: 'json',
-      data: { aver: store.curAver },
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('gbsetlast', { qs: store.queryString, type: 'POST', data: { aver: store.curAver } })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -483,16 +429,7 @@ export const actions = {
       data.qn = store.clearAttempts.qn;
       data.qver = store.curQver[data.qn];
     }
-    window.$.ajax({
-      url: store.APIbase + 'gbclearattempt.php' + store.queryString,
-      type: 'POST',
-      dataType: 'json',
-      data: data,
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('gbclearattempt', { qs: store.queryString, type: 'POST', data })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
@@ -501,7 +438,7 @@ export const actions = {
         // TODO: update displayed data rather than just exiting
         if (store.clearAttempts.type === 'all' && data.keepver === 0) {
           // cleared all - exit
-          window.location = window.exiturl;
+          sandboxNavigate('exit', {}, window.exiturl);
         } else if (store.clearAttempts.type === 'all') {
           // reload whole mess
           actions.loadGbAssessData();
@@ -573,14 +510,7 @@ export const actions = {
     }
     store.inTransit = true;
     store.errorMsg = null;
-    window.$.ajax({
-      url: store.APIbase + 'endassess.php' + store.queryString,
-      dataType: 'json',
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
+    sandboxAjax('endassess', { qs: store.queryString })
       .done(response => {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);

@@ -86,6 +86,7 @@
 
 import Icons from '@/components/widgets/Icons.vue';
 import TooltipSpan from '@/components/widgets/TooltipSpan.vue';
+import { sandboxGBShow } from '@/sandboxRpc';
 
 export default {
   name: 'MenuButton',
@@ -147,7 +148,7 @@ export default {
     linkClick (event, option) {
       if (option.link && option.popup) {
         event.preventDefault();
-        window.GB_show(option.label, option.link, option?.popupwidth ?? 400, option?.popupheight ?? 400, false);
+        sandboxGBShow(option.label, option.link, option?.popupwidth ?? 400, option?.popupheight ?? 400, false);
         this.toggleOpen(false, true);
       }
       if (option.onclick) {

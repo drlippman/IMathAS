@@ -16,6 +16,7 @@
 
 <script>
 import Icons from '@/components/widgets/Icons.vue';
+import { sandboxBroadcastState, onSandboxTrigger } from '@/sandboxRpc';
 
 export default {
   name: 'Timer',
@@ -37,6 +38,13 @@ export default {
   created () {
     this.updateTimer();
     this.interval = setInterval(this.updateTimer, 1000);
+    // The wrapper's own docked timer badge (see assess2/index.php) is the
+    // one that actually needs to stay visible while the *outer* page
+    // scrolls - this frame's own window never scrolls once its height is
+    // sized to fit all its content (see the resize wiring in
+    // index_frame.php), so the scroll listener below that toggles .sticky
+    // never fires in a meaningful way when sandboxed.
+    onSandboxTrigger('timertoggle', () => this.toggleShow());
   },
   mounted () {
     var s = window.$('#timerbox');
@@ -56,6 +64,17 @@ export default {
   computed: {
     warningTime () {
       return Math.max(60, Math.min(0.05 * this.total, 300));
+    },
+    isWarning () {
+      return this.hours === 0 && 60 * this.minutes + this.seconds < this.warningTime;
+    }
+  },
+  watch: {
+    timeString () {
+      this.broadcastTimerState();
+    },
+    open () {
+      this.broadcastTimerState();
     }
   },
   methods: {
@@ -85,6 +104,13 @@ export default {
     },
     toggleShow: function () {
       this.open = !this.open;
+    },
+    broadcastTimerState: function () {
+      sandboxBroadcastState('timer', {
+        timeString: this.timeString,
+        open: this.open,
+        isWarning: this.isWarning
+      });
     }
   }
 };

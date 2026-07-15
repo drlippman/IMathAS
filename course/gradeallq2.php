@@ -165,7 +165,7 @@
 			$query .= " AND imas_users.id=:userid ";
 		}
         $query .= "ORDER BY imas_users.LastName,imas_users.FirstName FOR UPDATE";
-		
+
 		$stm = $DBH->prepare($query);
 		if ($page != -1 && !$onepergroup && isset($_POST['userid'])) {
 			$stm->execute(array(':assessmentid'=>$aid, ':userid'=>$_POST['userid']));
@@ -234,8 +234,8 @@
 					}
 				}
 
-				if (count($adjustedScores) > 0 || 
-					count($adjustedFeedbacks) > 0 || 
+				if (count($adjustedScores) > 0 ||
+					count($adjustedFeedbacks) > 0 ||
 					!empty($changes['manually_released'])
 				) {
 					$assess_record->saveRecord();
@@ -256,7 +256,7 @@
 				}
 			}
 		}
-        
+
 		if (count($changesToLog)>0) {
 			TeacherAuditLog::addTracking(
 				$cid,
@@ -323,7 +323,12 @@
 	$stm = $DBH->prepare("SELECT DISTINCT section FROM imas_students WHERE courseid=:courseid ORDER BY section");
 	$stm->execute(array(':courseid'=>$cid));
     $sections = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
-    
+
+	if (!empty($CFG['gradeallq2-sandboxed'])) {
+		require_once "gradeallq2_wrapper.php";
+		exit;
+	}
+
     $points = $assess_info->getQuestionSetting($qid, 'points_possible');
     $rubric = $assess_info->getQuestionSetting($qid, 'rubric');
     $qsetid = $assess_info->getQuestionSetting($qid, 'questionsetid');
@@ -373,7 +378,7 @@
 
 	$useeditor='review';
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=101025"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=022325"></script>';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
     if (!empty($CFG['assess2-use-vue-dev'])) {
@@ -388,7 +393,7 @@
         $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
         $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
     }
-    
+
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=070726">
 	  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v=020226">';
 
@@ -435,7 +440,7 @@
 	if ($_SESSION['useed']!=0) {
 		$placeinhead .= '<script type="text/javascript"> initeditor("divs","fbbox",1,true);</script>';
 	}
-	$placeinhead .= '<style type="text/css"> 
+	$placeinhead .= '<style type="text/css">
         .fixedbottomright {position: fixed; right: 10px; bottom: 10px; z-index:10;}
         .hoverbox { background-color: #fff; z-index: 9; box-shadow: 0px -3px 5px 0px rgb(0 0 0 / 75%);}
         #filtersdiv label { margin-right: 5px; user-select:none;}
@@ -496,7 +501,7 @@
 	// doesn't take into account only showing for 1st of group with n>1, but oh well
 	$curqlocpieces = explode('-', $curqloc);
 	$qlocref = $curqlocpieces[0] - 1;
-	
+
 	// look up and display interquestion text for this question, if set
 	foreach ($interquestion_text as $data) {
 		if ($qlocref >= $data['displayBefore'] && $qlocref <= $data['displayUntil']) {
@@ -569,7 +574,7 @@
 		echo '<p><label><input type="checkbox" name="onepergroup" value="1" onclick="hidegroupdup(this)" /> Grade one per group</label></p>';
 	}
 
-	
+
 
 	if ($page!=-1) {
 		$stulist = array();
@@ -606,7 +611,7 @@
 
 	// load exceptions. loads more than needed, but ok.
 	$query = "SELECT ie.* FROM imas_exceptions AS ie
-		JOIN imas_students AS istu ON istu.userid=ie.userid 
+		JOIN imas_students AS istu ON istu.userid=ie.userid
 		WHERE istu.courseid=:courseid AND ie.assessmentid=:assessmentid ";
 	if ($hidelocked) {
 		$query .= "AND istu.locked=0 ";
@@ -695,7 +700,7 @@
                 $qdata = $assess_record->getGbQuestionVersionData($loc, true, $vernum, $cnt);
                 $answeightTot = array_sum($qdata['answeights']);
                 $qdata['answeights'] = array_map(function($v) use ($answeightTot) { return $v/$answeightTot;}, $qdata['answeights']);
-                
+
                 $classes = '';
                 if ($qdata['gbrawscore']>=1) {
                     $classes = 'qfilter-perfect';
@@ -734,7 +739,7 @@
                 }
                 $lastchange = Sanitize::encodeStringForDisplay($qdata['lastchange'] ?? '');
                 echo "<div class=\"$classes bigquestionwrap\" data-lastchange=\"$lastchange\">";
-                
+
                 echo "<div class=headerpane><b>".Sanitize::encodeStringForDisplay($line['LastName'].', '.$line['FirstName']).'</b></div>';
 
                 if ($isgroup > 0 && !$groupdup) {
@@ -929,7 +934,7 @@
 					$thisqsetid = $qsetid;
 				}
                 echo ', '._('version').' '.($qdata['ver']+1);
-				
+
                 echo ". <a target=\"_blank\" href=\"$imasroot/msgs/msglist.php?" . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap(array(
                         'cid' => $cid, 'add' => 'new', 'quoteq' => "{$loc}-{$thisqsetid}-{$qdata['seed']}-$aid-{$line['ver']}",
                         'to' => $line['userid']))) . "\">Use in Message</a>";

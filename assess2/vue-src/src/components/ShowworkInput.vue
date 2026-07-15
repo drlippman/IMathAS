@@ -40,6 +40,7 @@
 </style>
 <script>
 import { store, actions } from '@/basicstore';
+import { sandboxAjax } from '@/sandboxRpc';
 
 export default {
   name: 'ShowworkInput',
@@ -156,17 +157,10 @@ export default {
         data.append('type', 'attach');
         data.append('file', el.files[0]);
         this.uploading = true;
-        window.$.ajax({
-          url: store.APIbase.replace(/\/\w+\/$/, '') + '/tinymce8/upload_handler.php',
+        sandboxAjax('uploadfile', {
+          url: store.APIbase + '../tinymce8/upload_handler.php',
           type: 'POST',
-          dataType: 'json',
-          data: data,
-          processData: false,
-          contentType: false,
-          xhrFields: {
-            withCredentials: true
-          },
-          crossDomain: true
+          data: data
         })
           .done(response => {
             if (response.location) {
@@ -193,15 +187,10 @@ export default {
           this.filelist.splice(index, 1);
           this.updateValueFromFilelist();
           // actually delete file, if possible
-          window.$.ajax({
+          sandboxAjax('uploadfile', {
             url: store.APIbase + '../tinymce8/upload_handler.php',
             type: 'POST',
-            dataType: 'json',
-            data: { remove: todel },
-            xhrFields: {
-              withCredentials: true
-            },
-            crossDomain: true
+            data: { remove: todel }
           });
         }
       };

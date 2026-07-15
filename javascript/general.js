@@ -749,43 +749,53 @@ function filePickerCallBack(callback, value, meta) {
 	});
 }
 const image_upload_handler = (blobInfo, progress, isattach) => new Promise((resolve, reject) => {
-  const xhr = new XMLHttpRequest();
+  // A sandboxed frame is never issued a CSRF token, so CSRFP.addCsrfpHeader()
+  // below would have nothing to attach and the request would just be
+  // rejected server-side - route through the same postMessage bridge as
+  // every other sandboxed network call instead (see sandboxAjax() and
+  // javascript/sandboxproxy.js). No onprogress equivalent over postMessage,
+  // so the progress callback is simply never invoked in that mode - the
+  // upload still completes, it just can't animate a progress bar meanwhile.
+  const sandboxed = !!window.imathasSandboxed;
+  const xhr = sandboxed ? null : new XMLHttpRequest();
 
-  xhr.withCredentials = false;
-  xhr.open('POST', imasroot+'/tinymce8/upload_handler.php');
-  if (typeof CSRFP !== 'undefined') {
-	CSRFP.addCsrfpHeader(xhr);
+  if (!sandboxed) {
+    xhr.withCredentials = false;
+    xhr.open('POST', imasroot+'/tinymce8/upload_handler.php');
+    if (typeof CSRFP !== 'undefined') {
+      CSRFP.addCsrfpHeader(xhr);
+    }
+    xhr.upload.onprogress = (e) => {
+      if (progress) {
+        progress(e.loaded / e.total * 100);
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status === 403) {
+        reject({ message: 'HTTP Error: ' + xhr.statusText, remove: true });
+        return;
+      }
+
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject({message:'HTTP Error: ' + xhr.statusText, remove: true});
+        return;
+      }
+
+      const json = JSON.parse(xhr.responseText);
+
+      if (!json || typeof json.location != 'string') {
+        reject({message:'Invalid JSON: ' + xhr.responseText, remove: true});
+        return;
+      }
+
+      resolve(json.location);
+    };
+
+    xhr.onerror = () => {
+      reject({message:'Image upload failed due to a XHR Transport error. Code: ' + xhr.status, remove:true});
+    };
   }
-  xhr.upload.onprogress = (e) => {
-	if (progress) {
-    	progress(e.loaded / e.total * 100);
-	}
-  };
-
-  xhr.onload = () => {
-    if (xhr.status === 403) {
-      reject({ message: 'HTTP Error: ' + xhr.statusText, remove: true });
-      return;
-    }
-
-    if (xhr.status < 200 || xhr.status >= 300) {
-      reject({message:'HTTP Error: ' + xhr.statusText, remove: true});
-      return;
-    }
-
-    const json = JSON.parse(xhr.responseText);
-
-    if (!json || typeof json.location != 'string') {
-      reject({message:'Invalid JSON: ' + xhr.responseText, remove: true});
-      return;
-    }
-
-    resolve(json.location);
-  };
-
-  xhr.onerror = () => {
-    reject({message:'Image upload failed due to a XHR Transport error. Code: ' + xhr.status, remove:true});
-  };
 
   const formData = new FormData();
   let fileblob = blobInfo.blob();
@@ -803,9 +813,26 @@ const image_upload_handler = (blobInfo, progress, isattach) => new Promise((reso
 	if (isattach === true) {
 		formData.append('type', 'attach');
 	}
-  	xhr.send(formData);
+	if (sandboxed) {
+		sandboxAjax('uploadfile', {
+			url: imasroot+'/tinymce8/upload_handler.php',
+			type: 'POST',
+			dataType: 'json',
+			data: formData
+		}).done(function(json) {
+			if (!json || typeof json.location != 'string') {
+				reject({message:'Invalid JSON response', remove: true});
+				return;
+			}
+			resolve(json.location);
+		}).fail(function(jqXHR, textStatus) {
+			reject({message:'Image upload failed: ' + textStatus, remove:true});
+		});
+	} else {
+		xhr.send(formData);
+	}
   });
-  
+
 });
 
 function imascleanup(type, value) {
@@ -826,7 +853,13 @@ function imascleanup(type, value) {
 
 function readCookie(name) {
   var nameEQ = name + "=";
-  var ca = document.cookie.split(';');
+  var ca;
+  try {
+    // throws in a sandboxed iframe lacking allow-same-origin
+    ca = document.cookie.split(';');
+  } catch (e) {
+    return null;
+  }
   for(var i = 0; i < ca.length; i++) {
     var c = ca[i];
     while (c.charAt(0) == ' ') c = c.substring(1, c.length);
@@ -1330,7 +1363,7 @@ jQuery(document).ready(function($) {
 				    if (frames[i].contentWindow === e.originalEvent.source &&
 							!frames[i].hasAttribute('data-noresize')
 						) {
-							$(frames[i]).height(edata.height); //the height sent from iframe
+							$(frames[i]).height(edata.height+50); //the height sent from iframe
 							break;
 				    }
 				}
@@ -1884,7 +1917,179 @@ function setCookie(name, value, expires) {
 		cookiestr += '; expires=' + expires;
 	}
 	// so cookie is accessible in LTI iframes
-	document.cookie = cookiestr;
+	try {
+		// throws in a sandboxed iframe lacking allow-same-origin
+		document.cookie = cookiestr;
+	} catch (e) {
+		// no-op: this is a best-effort UI preference, not required to function
+	}
+}
+
+// ===========================================================================
+// Sandboxed player content bridge, for pages without a build step (e.g.
+// course/gradeallq2.php). Same idea as assess2/vue-src/src/sandboxRpc.js
+// (the ES-module version used by the Vue apps) - a sandboxed iframe with no
+// allow-same-origin has no CSRF token and can't make real requests or read
+// cookies itself, so these proxy everything through postMessage to the
+// trusted wrapper instead. Dual-mode: falls back to the direct/unsandboxed
+// behavior when window.imathasSandboxed isn't set, so the same script works
+// on both sandboxed and not-yet-migrated pages.
+// ===========================================================================
+var sandboxBridgePending = {};
+var sandboxBridgeCookiePending = {};
+var sandboxBridgeTriggerHandlers = {};
+var sandboxBridgeCallCounter = 0;
+var sandboxBridgeTrustedOrigin = null;
+
+function initSandboxBridge(origin) {
+	sandboxBridgeTrustedOrigin = origin;
+	window.addEventListener('message', function(event) {
+		if (event.source !== window.parent || event.origin !== sandboxBridgeTrustedOrigin) {
+			return;
+		}
+		var msg = event.data;
+		if (!msg) { return; }
+		if (msg.type === 'imathas-sandbox-cookie-response' && msg.id && sandboxBridgeCookiePending[msg.id]) {
+			var resolveCookie = sandboxBridgeCookiePending[msg.id];
+			delete sandboxBridgeCookiePending[msg.id];
+			resolveCookie(msg.value);
+			return;
+		}
+		if (msg.type === 'imathas-sandbox-trigger' && msg.action && sandboxBridgeTriggerHandlers[msg.action]) {
+			sandboxBridgeTriggerHandlers[msg.action](msg.params || {});
+			return;
+		}
+		if (msg.type === 'imathas-sandbox-api-response' && msg.id && sandboxBridgePending[msg.id]) {
+			var deferred = sandboxBridgePending[msg.id];
+			delete sandboxBridgePending[msg.id];
+			if (msg.ok) {
+				// 3rd arg mirrors jQuery's own jqXHR well enough for call
+				// sites that just want .responseURL (e.g. to follow a
+				// redirect gradeallq2.php's update handler responded with)
+				deferred.resolve(msg.data, 'success', { responseURL: msg.responseURL });
+			} else {
+				deferred.reject(
+					{ responseText: msg.data, status: msg.httpStatus || 0 },
+					msg.textStatus || 'error',
+					msg.errorThrown || ''
+				);
+			}
+			return;
+		}
+	});
+}
+
+// Broadcast a piece of UI state to the wrapper (fire-and-forget, no-op when
+// unsandboxed) - for wrapper-rendered chrome that mirrors this frame's
+// state, e.g. a floating action button that has to actually live in the
+// wrapper for position:fixed to pin to the real browser viewport rather
+// than the iframe's own box.
+function sandboxBroadcastState(key, data) {
+	if (!window.imathasSandboxed) { return; }
+	window.parent.postMessage({
+		type: 'imathas-sandbox-state',
+		key: key,
+		data: data
+	}, sandboxBridgeTrustedOrigin);
+}
+
+// Register a handler for an action the wrapper's own chrome triggers (e.g.
+// a wrapper-rendered button's click), since the wrapper can't call this
+// page's functions directly.
+function onSandboxTrigger(action, handler) {
+	sandboxBridgeTriggerHandlers[action] = handler;
+}
+
+// endpoint: allowlisted name - the wrapper maps this to a real URL, this
+// page never supplies or influences a URL directly.
+// options: { qs, data, type, dataType, url } - dataType defaults to jQuery's
+// own content-type sniffing if omitted (some endpoints return JSON, this
+// page's own gradeallq2.php?update=true returns plain text). url is only
+// used on the unsandboxed fallback path, for an endpoint that doesn't live
+// at a wrapper-known URL the sandboxed path can derive on its own - never
+// sent over postMessage, since on the sandboxed path the wrapper's own
+// endpointMap is what decides the real URL.
+// options.data may be a FormData instance (e.g. a file upload) - File/Blob
+// entries are structured-cloneable, but FormData itself isn't, so it's
+// converted to an array of [name, value] pairs before postMessage and
+// reconstructed on the wrapper side (see javascript/sandboxproxy.js).
+function sandboxAjax(endpoint, options) {
+	options = options || {};
+	var isFormData = (typeof FormData !== 'undefined') && (options.data instanceof FormData);
+	if (!window.imathasSandboxed) {
+		return jQuery.ajax({
+			url: options.url,
+			type: options.type || 'POST',
+			dataType: options.dataType,
+			data: options.data,
+			processData: !isFormData,
+			contentType: isFormData ? false : undefined
+		});
+	}
+	var deferred = jQuery.Deferred();
+	var id = 'rpc' + (++sandboxBridgeCallCounter) + '-' + Date.now();
+	sandboxBridgePending[id] = deferred;
+	var payload = options.data;
+	if (isFormData) {
+		payload = Array.from(options.data.entries());
+	}
+	window.parent.postMessage({
+		type: 'imathas-sandbox-api-call',
+		id: id,
+		endpoint: endpoint,
+		qs: options.qs || '',
+		method: options.type || 'POST',
+		data: payload,
+		isFormData: isFormData
+	}, sandboxBridgeTrustedOrigin);
+	return deferred.promise();
+}
+
+// Same allowlist restriction as the Vue-side equivalent: the wrapper only
+// honors cookie names matching its own allowlist pattern.
+function sandboxReadCookie(name) {
+	if (!window.imathasSandboxed) {
+		return Promise.resolve(readCookie(name));
+	}
+	return new Promise(function(resolve) {
+		var id = 'cookie' + (++sandboxBridgeCallCounter) + '-' + Date.now();
+		sandboxBridgeCookiePending[id] = resolve;
+		window.parent.postMessage({
+			type: 'imathas-sandbox-cookie-read',
+			id: id,
+			name: name
+		}, sandboxBridgeTrustedOrigin);
+	});
+}
+
+function sandboxSetCookie(name, value, expires) {
+	if (!window.imathasSandboxed) {
+		setCookie(name, value, expires);
+		return;
+	}
+	window.parent.postMessage({
+		type: 'imathas-sandbox-cookie-write',
+		name: name,
+		value: value,
+		expires: expires || 0
+	}, sandboxBridgeTrustedOrigin);
+}
+
+// Navigate the wrapper (one level up - always this page's own wrapper,
+// regardless of further embedding e.g. LTI) rather than window.top or a
+// direct cross-frame window.parent.location assignment - see the longer
+// explanation in sandboxRpc.js. target is an allowlisted name the wrapper
+// maps to a URL itself; directUrl is only used in the unsandboxed fallback.
+function sandboxNavigate(target, params, directUrl) {
+	if (!window.imathasSandboxed) {
+		window.location = directUrl;
+		return;
+	}
+	window.parent.postMessage({
+		type: 'imathas-sandbox-navigate',
+		target: target,
+		params: params || {}
+	}, sandboxBridgeTrustedOrigin);
 }
 
 /* ========================================================================

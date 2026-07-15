@@ -129,11 +129,11 @@
       </div>
 
       <div v-if="canEdit">
-        <a v-if="showViewAsStu" :href="viewAsStuUrl">
+        <a v-if="showViewAsStu" :href="viewAsStuUrl" target="_blank">
           {{ $t('gradebook-view_as_stu') }}
         </a>
         <span v-if="showViewAsStu"> | </span>
-        <a :href="viewAsStuUrl + '#/print'">
+        <a :href="viewAsStuUrl + '#/print'" target="_blank">
           {{ $t('gradebook-print') }}
         </a> |
         <a :href="activityLogUrl" target="_blank">
@@ -540,7 +540,7 @@
             {{ $t('gradebook-return') }}
           </button>
         </div>
-        <div class="floatrightbutton">
+        <div class="floatrightbutton" v-if="!isSandboxed">
           <div v-if="savedMsg !== ''" class="noticetext">
             {{ savedMsg }}
           </div>
@@ -590,6 +590,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import InterQuestionTextList from '@/components/InterQuestionTextList.vue';
 import InterQuestionText from '@/components/InterQuestionText.vue';
 import { drillGoalMixin } from '@/mixins/drillGoalMixin';
+import { sandboxNavigate, sandboxReadCookie, sandboxSetCookie, sandboxBroadcastState, onSandboxTrigger, sandboxGBShow } from '@/sandboxRpc';
 
 import '../assess2.css';
 
@@ -863,6 +864,21 @@ export default {
     },
     hasSingleShowwork () {
       return (this.aData.assess_versions[store.curAver].hasOwnProperty('swgen'));   // during
+    },
+    isSandboxed () {
+      return window.imathasSandboxed === true;
+    },
+    floatingSaveState () {
+      // guard: this is read by an immediate watcher that fires before
+      // store.assessInfo has loaded, and canEdit/viewFull dereference it
+      if (store.assessInfo === null) {
+        return { canEdit: false, canSubmit: false, savedMsg: '' };
+      }
+      return {
+        canEdit: this.canEdit,
+        canSubmit: this.canSubmit,
+        savedMsg: this.savedMsg
+      };
     }
   },
   methods: {
@@ -943,7 +959,7 @@ export default {
       this.submitChanges(true);
     },
     exit () {
-      window.location = window.exiturl;
+      sandboxNavigate('exit', {}, window.exiturl);
     },
     clearAttempts (type) {
       store.clearAttempts.type = type;
@@ -967,13 +983,14 @@ export default {
       actions.endAssess();
     },
     redeemLatePass () {
-      window.location = this.APIbase + '../course/redeemlatepass.php?cid=' + store.cid + '&aid=' + store.aid;
+      const url = store.APIbase + '../course/redeemlatepass.php?cid=' + store.cid + '&aid=' + store.aid;
+      sandboxNavigate('redeemlatepass', {}, url);
     },
     makeException () {
       let url = store.APIbase + '../course/exception.php';
       url += '?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid;
       url += '&from=gb';
-      window.location = url;
+      sandboxNavigate('exception', {}, url);
     },
     beforeUnload (evt) {
       if (Object.keys(store.scoreOverrides).length > 0 ||
@@ -1017,7 +1034,7 @@ export default {
           out.push(v);
         }
       }
-      window.setCookie('gvaf' + store.aid, out.join(','));
+      sandboxSetCookie('gvaf' + store.aid, out.join(','));
     },
     questionLoaded (base) {
       if (this.op_previewFiles) {
@@ -1039,11 +1056,12 @@ export default {
       let url = store.APIbase + '../course/sendmsgmodal.php?add=new&sendtype=msg';
       url += '&cid=' + store.cid + '&to=' + store.uid;
       url += '&title=' + encodeURIComponent(this.aData.name);
-      window.GB_show(this.$t('gradebook-msg_student'), url, 600, 'auto', false);
+      sandboxGBShow(this.$t('gradebook-msg_student'), url, 600, 'auto', false);
     }
   },
   created () {
     window.$(window).on('beforeunload', this.beforeUnload);
+    onSandboxTrigger('quicksave', () => this.submitChanges());
     if (typeof window.APIbase !== 'undefined') {
       store.APIbase = window.APIbase;
     } else {
@@ -1067,31 +1085,33 @@ export default {
       store.stu = querystu;
       store.queryString = '?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid;
 
-      const filtercookie = window.readCookie('gvaf' + store.aid);
-      if (filtercookie !== null && filtercookie.length > 0) {
-        this.showFilters = true;
-        const cookieparts = filtercookie.split(',');
-        for (const v of cookieparts) {
-          if (v === 'hidetexts') {
-            this[v] = false;
-          } else {
-            this[v] = true;
+      sandboxReadCookie('gvaf' + store.aid).then(filtercookie => {
+        if (filtercookie !== null && filtercookie.length > 0) {
+          this.showFilters = true;
+          const cookieparts = filtercookie.split(',');
+          for (const v of cookieparts) {
+            if (v === 'hidetexts') {
+              this[v] = false;
+            } else {
+              this[v] = true;
+            }
           }
         }
-      }
 
-      actions.loadGbAssessData(this.hidetexts === false);
+        actions.loadGbAssessData(this.hidetexts === false);
+      });
     }
   },
   mounted () {
-    const filtercookie = window.readCookie('gvaf' + store.aid);
-    if (filtercookie !== null && filtercookie.length > 0) {
-      const cookieparts = filtercookie.split(',');
-      if (cookieparts.indexOf('op_floatingSB') !== -1) {
-        window.toggleScrollingScoreboxState(true);
+    sandboxReadCookie('gvaf' + store.aid).then(filtercookie => {
+      if (filtercookie !== null && filtercookie.length > 0) {
+        const cookieparts = filtercookie.split(',');
+        if (cookieparts.indexOf('op_floatingSB') !== -1) {
+          window.toggleScrollingScoreboxState(true);
+        }
+        this.$nextTick(window.sendLTIresizemsg);
       }
-      this.$nextTick(window.sendLTIresizemsg);
-    }
+    });
   },
   updated () {
     this.$nextTick(window.sendLTIresizemsg);
@@ -1108,6 +1128,15 @@ export default {
         }
       },
       deep: true
+    },
+    floatingSaveState: {
+      handler (newVal) {
+        // mirrors state to the wrapper's own floating Save button, which has
+        // to live outside the sandboxed iframe for position:fixed to pin to
+        // the real viewport rather than the iframe's own box
+        sandboxBroadcastState('floatingSave', newVal);
+      },
+      immediate: true
     }
   }
 };
@@ -1121,6 +1150,11 @@ export default {
   margin-bottom: 16px;
 }
 .floatrightbutton {
+  /* only rendered unsandboxed (v-if="!isSandboxed") - position:fixed is
+     relative to the iframe's own box, not the real viewport, when this
+     runs inside the sandboxed player iframe. The sandboxed equivalent is a
+     wrapper-rendered button outside the iframe entirely; see
+     sandboxBroadcastState/onSandboxTrigger('quicksave') below. */
   position: fixed;
   right: 10px;
   bottom: 10px;

@@ -12,7 +12,7 @@ function imasrubric_getpttot(rubricid) {
 	pttot = Math.round(10*pttot)/10;
 	return pttot;
 }
-function imasrubric_show(rubricid,pointsposs,scoreboxid,feedbackid,qn,width) {
+function imasrubric_show(rubricid,pointsposs,scoreboxid,feedbackid,qn,width,rubid) {
 	var html = "<div style='margin: 10px;'><form id='imasrubricform'><table><thead>";
 	if (imasrubrics[rubricid].type<2) {
 		html += '<tr><th>'+_('Item')+'</th><th><a href="#" onclick="imasrubric_fullcredit();return false;">'+_('Full Credit')+'</a></th>';
@@ -56,7 +56,24 @@ function imasrubric_show(rubricid,pointsposs,scoreboxid,feedbackid,qn,width) {
 	html += '</tbody></table><br/><input type="button" value="Record" onclick="imasrubric_record(\''+rubricid+'\',\''+scoreboxid+'\',\''+feedbackid+'\',\''+qn+'\','+pointsposs+',false)" />';
 	html += '<input type="button" value="Clear Existing and Record" onclick="imasrubric_record(\''+rubricid+'\',\''+scoreboxid+'\',\''+feedbackid+'\',\''+qn+'\','+pointsposs+',true)" /></form></div>';
 
-	GB_show(_('Rubric'), html, 800, 'content');
+	if (window.imathasSandboxed) {
+		// Anchored below the score box the rubric was triggered from,
+		// rather than centered with a viewport-covering overlay - GB_show's
+		// raw-HTML mode (url starting with "<") injects directly into the
+		// caller's own document with no iframe, so inside a sandboxed
+		// player frame a viewport-covering overlay would only ever cover
+		// the iframe's own box, not the real browser viewport (same class
+		// of issue the floating Save button had). showbelow sidesteps that
+		// rather than needing a wrapper bridge: both the anchor's measured
+		// position and the popup's fixed position are computed in the same
+		// frame-local coordinate space, so they stay consistent regardless
+		// of the iframe's own scroll state. Only done when sandboxed -
+		// rubric.js is also used unsandboxed elsewhere, where the original
+		// centered/overlaid popup has always displayed correctly.
+		GB_show(_('Rubric'), html, 800, 'content', false, '', [rubid ?? scoreboxid]);
+	} else {
+		GB_show(_('Rubric'), html, 800, 'content');
+	}
 
 }
 
