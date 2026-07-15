@@ -3,6 +3,7 @@
 	//(c) 2006 David Lippman
 
 	require_once "../init.php";
+	
 
 
 	if ($cid!=0 && !isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
@@ -178,7 +179,7 @@
 					$stm->execute(array(':assessmentid'=>$adata['id'], ':userid'=>$line['msgfrom']));
 					$asid = $stm->fetchColumn(0);
 					if ($asid !== false) {
-						echo " | <a href=\"$imasroot/course/gb-viewasid.php?cid=".Sanitize::courseId($line['courseid'])."&uid=".Sanitize::encodeUrlParam($line['msgfrom'])."&asid=".Sanitize::onlyInt($asid)."#qwrap".Sanitize::encodeUrlParam($qn)."\" target=\"_blank\">assignment</a>";
+						echo " | <a href=\"".$GLOBALS['sandboxbaseurl'] . "/course/gb-viewasid.php?cid=".Sanitize::courseId($line['courseid']."&uid=".Sanitize::encodeUrlParam($line['msgfrom'])."&asid=".Sanitize::onlyInt($asid)."#qwrap".Sanitize::encodeUrlParam($qn))."\" target=\"_blank\">assignment</a>";
 						if ($due<2000000000) {
 							echo ' <span class="small">Due '.Sanitize::encodeStringForDisplay($duedate).'</span>';
 						}
@@ -193,7 +194,7 @@
 	if ($myrights>=20 && preg_match('/Question\s+ID\s+(\d+),\s+seed\s+(\d+)/',$line['message'],$matches)) {
         $qcid = isset($teacherof[$line['courseid']]) ? intval($line['courseid']) : 0;
         $testqpage = ($qcid == 0 || $cid == 0 || $courseUIver>1) ? 'testquestion2.php' : 'testquestion.php';
-		echo " <span class=small><a href=\"$imasroot/course/$testqpage?cid=$qcid&qsetid=".Sanitize::encodeUrlParam($matches[1])."&seed=".Sanitize::encodeUrlParam($matches[2])."\" target=\"_blank\">Preview</a>";
+		echo " <span class=small><a href=\"{$GLOBALS['sandboxbaseurl']}/course/$testqpage?cid=$qcid&qsetid=".Sanitize::encodeUrlParam($matches[1])."&seed=".Sanitize::encodeUrlParam($matches[2])."\" target=\"_blank\">Preview</a>";
 		echo " | <a href=\"$imasroot/course/moddataset.php?cid=$qcid&id=".Sanitize::encodeUrlParam($matches[1])."\" target=\"_blank\">Edit</a></span>";
 	}
 	echo "</td></tr>";

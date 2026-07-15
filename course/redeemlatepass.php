@@ -3,6 +3,7 @@
 //(c) 2007 David Lippman
 
 	require_once "../init.php";
+	
 
 	$cid = Sanitize::courseId($_GET['cid']);
 	$aid = Sanitize::onlyInt($_GET['aid']);
@@ -89,7 +90,7 @@
 		} else if ((!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
 			echo "<p><a href=\"course.php?cid=$cid\">Continue</a></p>";
 		} else {
-			echo "<p><a href=\"../assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}\">Continue</a></p>";
+			echo "<p><a href=\"".$GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}"."\">Continue</a></p>";
 		}
 		require_once "../footer.php";
 
@@ -176,7 +177,7 @@
 		} else if (isset($_SESSION['ltiitemver']) && $_SESSION['ltiitemver'] > 1) {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid={$_SESSION['ltiitemid']}" . "&r=" . Sanitize::randomQueryStringParam());
 		} else {
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}" . "&r=" . Sanitize::randomQueryStringParam());
+			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}" . "&r=" . Sanitize::randomQueryStringParam());
 		}
 	} else {
 		require_once "../header.php";
@@ -337,7 +338,7 @@
 			} else if (isset($_SESSION['ltiitemver']) && $_SESSION['ltiitemver'] > 1) {
 				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='../assess2/?cid=$cid&aid={$_SESSION['ltiitemid']}'\"/>";
 			} else {
-				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='../assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}'\"/>";
+				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='".$GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}"."'\"/>";
 			}
 			echo "</p></form>";
 		} else {

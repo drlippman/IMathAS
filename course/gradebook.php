@@ -18,6 +18,7 @@
 
 
 require_once "../init.php";
+
 $isteacher = isset($teacherid);
 $istutor = isset($tutorid);
 
@@ -971,7 +972,7 @@ function gbstudisp($stu) {
 				if ($gbt[0][1][$i][15] > 1) {
 					echo '<a href="'.$assessUrl.'?cid='.$cid.'&aid='.$gbt[0][1][$i][7].'"';
 				} else {
-					echo '<a href="../assessment/showtest.php?cid='.$cid.'&id='.$gbt[0][1][$i][7].'"';
+					echo '<a href="'.$GLOBALS['sandboxbaseurl'] . '/assessment/showtest.php?cid='.$cid.'&id='.$gbt[0][1][$i][7].'"';
 				}
 				if (abs($gbt[0][1][$i][13])>0 && $gbt[0][1][$i][15]==1) {
 					$tlwrds = '';
@@ -1082,7 +1083,7 @@ function gbstudisp($stu) {
 	                                'uid' => $gbt[1][4][0]
 	                            );
 
-								echo '<a href="gb-viewasid.php?' . Sanitize::generateQueryStringFromMap($querymap) . "\"";
+								echo '<a href="' . $GLOBALS['sandboxbaseurl'] . '/course/gb-viewasid.php?' . Sanitize::generateQueryStringFromMap($querymap) . "\"";
 							}
 							if ($afterduelatepass) {
 								echo ' onclick="return confirm(\''._('If you view this assignment, you will not be able to use a LatePass on it').'\');"';
@@ -1108,7 +1109,7 @@ function gbstudisp($stu) {
                     'asid' => 'new'
                 );
 
-                echo '<a href="gb-viewasid.php?' . Sanitize::generateQueryStringFromMap($querymap) . "\">";
+                echo '<a href="' . $GLOBALS['sandboxbaseurl'] . '/course/gb-viewasid.php?' . Sanitize::generateQueryStringFromMap($querymap) . "\">";
 							}
 							$haslink = true;
 						}
@@ -1970,7 +1971,7 @@ function gbinstrdisp() {
 							if ($gbt[0][1][$j][15] > 1) { // assess2
 								echo "<a href=\"$assessGbUrl?stu=$stu&amp;cid=$cid&amp;aid={$gbt[0][1][$j][7]}&amp;uid={$gbt[$i][4][0]}\">";
 							} else {
-								echo "<a href=\"gb-viewasid.php?stu=$stu&amp;cid=$cid&amp;asid={$gbt[$i][1][$j][4]}&amp;uid={$gbt[$i][4][0]}\">";
+								echo "<a href=\"".$GLOBALS['sandboxbaseurl'] . "/course/gb-viewasid.php?stu=$stu&amp;cid=$cid&amp;asid={$gbt[$i][1][$j][4]}&amp;uid={$gbt[$i][4][0]}"."\">";
 							}
 						}
                         
@@ -2011,7 +2012,7 @@ function gbinstrdisp() {
 							if ($gbt[0][1][$j][15] > 1) { // assess2
 								echo "<a href=\"$assessGbUrl?stu=$stu&amp;cid=$cid&amp;aid={$gbt[0][1][$j][7]}&amp;uid={$gbt[$i][4][0]}\">-</a>";
 							} else {
-								echo "<a href=\"gb-viewasid.php?stu=$stu&amp;cid=$cid&amp;asid=new&amp;aid={$gbt[0][1][$j][7]}&amp;uid={$gbt[$i][4][0]}\">-</a>";
+								echo "<a href=\"".$GLOBALS['sandboxbaseurl'] . "/course/gb-viewasid.php?stu=$stu&amp;cid=$cid&amp;asid=new&amp;aid={$gbt[0][1][$j][7]}&amp;uid={$gbt[$i][4][0]}"."\">-</a>";
 							}
 						}
 					}

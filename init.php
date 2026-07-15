@@ -15,6 +15,17 @@ if (!file_exists(__DIR__ . "/config.php")) {
 
 require_once __DIR__ . "/config.php";
 
+// define the sandboxbaseurl which will be used for all pages that 
+// should be served from sandbox-domain.  Falls back to main site 
+// page if sandbox-domain not defined.
+if (!isset($GLOBALS['sandboxbaseurl'])) {
+	if (!empty($CFG['sandbox-domain'])) {
+		$GLOBALS['sandboxbaseurl'] = rtrim($CFG['sandbox-domain'], '/') . $imasroot;
+	} else {
+		$GLOBALS['sandboxbaseurl'] = $GLOBALS['basesiteurl'];
+	}
+}
+
 require_once __DIR__ . "/i18n/i18n.php";
 
 //Look to see if a hook file is defined, and include if it is

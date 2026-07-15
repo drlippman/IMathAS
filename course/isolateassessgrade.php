@@ -2,6 +2,7 @@
 //IMathAS:  Display grade list for one online assessment
 //(c) 2007 David Lippman
 	require_once "../init.php";
+	
 
 	$isteacher = isset($teacherid);
 	$istutor = isset($tutorid);
@@ -438,7 +439,7 @@
 					'aid' => $aid
 				);
 
-				echo '<td><a href="gb-viewasid.php?' . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($querymap)) . '">-</a>';
+				echo '<td><a href="' . Sanitize::encodeStringForDisplay($GLOBALS['sandboxbaseurl'] . '/course/gb-viewasid.php?' . Sanitize::generateQueryStringFromMap($querymap)) . '">-</a>';
 			}
 			if ($line['useexception']) {
 				if ($exceptions[$line['userid']]['islatepass']>0) {
@@ -476,7 +477,7 @@
 					'aid' => $aid
 				);
 
-				echo '<td><a href="gb-viewasid.php?' . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($querymap)) . '">';
+				echo '<td><a href="' . Sanitize::encodeStringForDisplay($GLOBALS['sandboxbaseurl'] . '/course/gb-viewasid.php?' . Sanitize::generateQueryStringFromMap($querymap)) . '">';
 			}
 			if ($line['thisenddate'] > $now) {
 				echo '<i>'.Sanitize::onlyFloat($total);

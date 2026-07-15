@@ -159,7 +159,7 @@ foreach ($qorder as $qsetid) {
     echo ' <span class="small grey">(Used '.($timesused[$qsetid] ?? 0).' times)</span>';
     echo '<ul>';
     foreach ($allrows[$qsetid] as $row) {
-        echo '<li><a target="_blank" href="../course/testquestion2.php?cid=0&qsetid='.$qsetid.'&seed='.intval($row['seed']).'">';
+        echo '<li><a target="_blank" href="'.$GLOBALS['sandboxbaseurl'].'/course/testquestion2.php?cid=0&qsetid='.$qsetid.'&seed='.intval($row['seed']).'">';
         echo 'Seed '.intval($row['seed']).' <span class=small>('.date('n/j/Y', $row['etime']).')</span></a>';
         echo ': ' . Sanitize::encodeStringForDisplay($row['error']).'</li>';
     }

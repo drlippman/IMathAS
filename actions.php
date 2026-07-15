@@ -9,6 +9,7 @@
 if (isset($CFG['hooks']['actions'])) {
 	require_once $CFG['hooks']['actions'];
 }
+
 function obfuscateEmail(string $email): string {
 	$emailpts = explode('@', $email);
 	if (count($emailpts)!=2) {
@@ -1155,7 +1156,7 @@ require_once "includes/sanitize.php";
 		if (isset($_SESSION['ltiitemver']) && $_SESSION['ltiitemver'] > 1) {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid={$_SESSION['ltiitemid']}&r=".Sanitize::randomQueryStringParam());
 		} else {
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}&r=".Sanitize::randomQueryStringParam());
+			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}&r=".Sanitize::randomQueryStringParam());
 		}
 	} else {
 		header('Location: ' . $GLOBALS['basesiteurl'] . "/index.php?r=" . Sanitize::randomQueryStringParam());

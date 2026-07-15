@@ -256,7 +256,7 @@ if (!isset($_GET['daid'])) {
 $useeditor = "summary";
 $testqpage = ($courseUIver>1) ? 'testquestion2.php' : 'testquestion.php';
 $placeinhead = "<script type=\"text/javascript\">
-		var previewqaddr = '$imasroot/course/$testqpage?cid=$cid';
+		var previewqaddr = '{$GLOBALS['sandboxbaseurl']}/course/$testqpage?cid=$cid';
 		var qsearchaddr = '$imasroot/course/qsearch.php?cid=$cid&did=$daid';
 		</script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addquestions.js\"></script>";

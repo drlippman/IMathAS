@@ -213,11 +213,10 @@ function showcalcontentsid(elid) {
 			} else if (caleventsarr[elid].data[i].type=='AE') {
 				html += '<li><span class="calitem" '+(caleventsarr[elid].data[i].color==""?"":('style="background-color:'+caleventsarr[elid].data[i].color+'"'))+'>'+caleventsarr[elid].data[i].tag+'</span> ';
 				if (caleventsarr[elid].data[i].id!=null && !caleventsarr[elid].data[i].hasOwnProperty('inactive')) {
-          if (caleventsarr[elid].data[i].ver > 1) {
-            html += '<a href="../assess2/?cid='+cid+'&aid='+caleventsarr[elid].data[i].id+'"';
-          } else {
-					  html += '<a href="../assessment/showtest.php?cid='+cid+'&id='+caleventsarr[elid].data[i].id+'"';
-          }
+          // link is built server-side (calendardisp.php), not here, so the
+          // v1 (showtest.php) case can point at the sandbox domain when
+          // configured - this script has no access to that config.
+          html += '<a href="'+caleventsarr[elid].data[i].link+'"';
 					if (caleventsarr[elid].data[i].timelimit!=null) {
 						html += 'onclick="return confirm(\'This assessment has a time limit. Click OK to start or continue working on the assessment.\')" ';
 						//html += 'onclick="recclick(\'assessviacal\','+caleventsarr[elid].data[i].id+',\''+caleventsarr[elid].data[i].id+'\');return confirm(\'This assessment has a time limit. Click OK to start or continue working on the assessment.\')" ';
@@ -254,11 +253,10 @@ function showcalcontentsid(elid) {
 			} else if (caleventsarr[elid].data[i].type=='AR') {
 				html += '<li><span class="calitem" '+(caleventsarr[elid].data[i].color==""?"":('style="background-color:'+caleventsarr[elid].data[i].color+'"'))+'>'+caleventsarr[elid].data[i].tag+'</span> ';
 				if (caleventsarr[elid].data[i].id!=null) {
-          if (caleventsarr[elid].data[i].ver > 1) {
-            html += '<a href="../assess2/?cid='+cid+'&aid='+caleventsarr[elid].data[i].id+'"';
-          } else {
-            html += '<a href="../assessment/showtest.php?cid='+cid+'&id='+caleventsarr[elid].data[i].id+'">';
-          }
+          // link is built server-side (calendardisp.php), not here, so the
+          // v1 (showtest.php) case can point at the sandbox domain when
+          // configured - this script has no access to that config.
+          html += '<a href="'+caleventsarr[elid].data[i].link+'">';
 					html += caleventsarr[elid].data[i].name + '</a>';
 				} else {
 					html += caleventsarr[elid].data[i].name;

@@ -32,6 +32,7 @@ $init_session_start = true;
 require_once "init_without_validate.php";
 unset($init_skip_csrfp);
 
+
 //Look to see if a hook file is defined, and include if it is
 if (isset($CFG['hooks']['bltilaunch'])) {
 	require_once $CFG['hooks']['bltilaunch'];
@@ -182,7 +183,7 @@ if (isset($_GET['launch'])) {
 		if ($aver > 1) {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid");
 		} else {
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assessment/showtest.php?cid=$cid&id=$aid");
+			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id=$aid");
 		}
 	} else if ($_SESSION['ltiitemtype']==1) { //is cid
 		$cid = $_SESSION['ltiitemid'];
@@ -1780,7 +1781,7 @@ if (!$promptforsettings && !$createnewsession && !($linkparts[0]=='aid' && $tlwr
 		if ($aver > 1) {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid");
 		} else {
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assessment/showtest.php?cid=$cid&id=$aid&ltilaunch=true");
+			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id=$aid&ltilaunch=true");
 		}
 	} else if ($linkparts[0]=='cid') { //is cid
 		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid");
@@ -1859,7 +1860,7 @@ if (isset($_GET['launch'])) {
 		if ($aver > 1) {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid");
 		} else {
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assessment/showtest.php?cid=$cid&id=$aid");
+			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id=$aid");
 		}
 	} else if ($_SESSION['ltiitemtype']==1) { //is cid
 		$cid = $_SESSION['ltiitemid'];
@@ -3075,7 +3076,7 @@ if ($_SESSION['lti_keytype']=='cc-vf' || (!$promptforsettings && !$createnewsess
 		if ($aver > 1) {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid");
 		} else {
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assessment/showtest.php?cid=$cid&id=$aid&ltilaunch=true");
+			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id=$aid&ltilaunch=true");
 		}
 	} else if ($keyparts[0]=='cid') { //is cid
 		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid");

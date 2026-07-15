@@ -2092,6 +2092,67 @@ function sandboxNavigate(target, params, directUrl) {
 	}, sandboxBridgeTrustedOrigin);
 }
 
+// Bridge for testquestion.php/testquestion2.php popups: those pages get
+// self-redirected to $CFG['sandbox-domain'] (see sandboxdomainredirect.php)
+// so they can't call window.opener.* directly once cross-origin. They
+// already call plain page-global functions on their opener today
+// (getnextprev/setlib/setlibnames/sethighlightrow) plus a few direct DOM
+// reads/writes (checkbox state, #fixedseedwrap/#fixedseeds) - this listener
+// reproduces that same set of operations generically, dispatched by name,
+// so no per-opener-file changes are needed. Registered unconditionally on
+// every page; a no-op unless sandboxDomainOrigin is configured and a popup
+// we actually opened sends a message.
+window.addEventListener('message', function(event) {
+	if (typeof sandboxDomainOrigin === 'undefined' || !sandboxDomainOrigin || event.origin !== sandboxDomainOrigin) {
+		return;
+	}
+	// event.source.opener is one of the few properties readable cross-origin
+	// on a WindowProxy - confirms this message came from a window we opened,
+	// not merely one that happens to know our origin.
+	if (!event.source || event.source.opener !== window) {
+		return;
+	}
+	var msg = event.data;
+	if (!msg || msg.type !== 'imathas-testq-call') { return; }
+	var result;
+	switch (msg.method) {
+		case 'getnextprev':
+		case 'setlib':
+		case 'setlibnames':
+		case 'sethighlightrow':
+			if (typeof window[msg.method] === 'function') {
+				result = window[msg.method].apply(null, msg.args || []);
+			}
+			break;
+		case 'getCheckboxState':
+			var cbox = document.getElementById(msg.args[0]);
+			result = cbox ? cbox.checked : null;
+			break;
+		case 'setCheckboxState':
+			var cboxw = document.getElementById(msg.args[0]);
+			if (cboxw) { cboxw.checked = msg.args[1]; }
+			break;
+		case 'triggerCheckboxChange':
+			var cbox2 = document.getElementById(msg.args[0]);
+			if (cbox2) { jQuery(cbox2).trigger('change'); }
+			break;
+		case 'getFixedSeedInfo':
+			var wrap = document.getElementById('fixedseedwrap');
+			var inp = document.getElementById('fixedseeds');
+			result = { display: wrap ? wrap.style.display : null, value: inp ? inp.value : null };
+			break;
+		case 'setFixedSeeds':
+			var inp2 = document.getElementById('fixedseeds');
+			if (inp2) { inp2.value = msg.args[0]; }
+			break;
+		default:
+			return;
+	}
+	if (msg.id) {
+		event.source.postMessage({ type: 'imathas-testq-response', id: msg.id, result: result }, sandboxDomainOrigin);
+	}
+});
+
 /* ========================================================================
  * Bootstrap: dropdown.js v3.4.1
  * https://getbootstrap.com/docs/3.4/javascript/#dropdowns

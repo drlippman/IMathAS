@@ -2,6 +2,7 @@
 //IMathAS:  Display grade list for one online assessment by group
 //(c) 2007 David Lippman
 	require_once "../init.php";
+	
 
 	$isteacher = isset($teacherid);
 	$istutor = isset($tutorid);
@@ -203,7 +204,7 @@
 					'aid' => $aid
 				);
 
-				echo '<td><a href="gb-viewasid.php?' . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($querymap)) . '">-</a></td><td>-</td><td></td>';
+				echo '<td><a href="' . Sanitize::encodeStringForDisplay($GLOBALS['sandboxbaseurl'] . '/course/gb-viewasid.php?' . Sanitize::generateQueryStringFromMap($querymap)) . '">-</a></td><td>-</td><td></td>';
 			}
 		} else {
 			if ($aver > 1) {
@@ -226,7 +227,7 @@
 					'aid' => $aid
 				);
 
-	      echo '<td><a href="gb-viewasid.php?' . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($querymap)) . '">';
+	      echo '<td><a href="' . Sanitize::encodeStringForDisplay($GLOBALS['sandboxbaseurl'] . '/course/gb-viewasid.php?' . Sanitize::generateQueryStringFromMap($querymap)) . '">';
 			}
 			//if ($total<$minscore) {
 			if (($minscore<10000 && $total<$minscore) || ($minscore>10000 && $total<($minscore-10000)/100*$totalpossible)) {

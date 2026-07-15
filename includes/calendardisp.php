@@ -3,7 +3,7 @@
 if (!isset($userid)) { // prevent direct calls
 	exit;
 }
-require_once __DIR__ . '/sandboxdomainurl.php';
+
 // Function to show calendar, used by showcalendar and courseshowitems
 
 if (isset($_GET['calstart']) && isset($_GET['cid'])) {
@@ -242,7 +242,11 @@ while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 			"tag"=>$tag,
 			"color"=> $colors,
 			"name"=> $row['name'],
-			'ver'=> $row['ver']
+			'ver'=> $row['ver'],
+			// built here, not in course.js, so the v1 (showtest.php) case can
+			// point at $CFG['sandbox-domain'] when configured - course.js has
+			// no access to that config value.
+			"link"=>($row['ver'] > 1) ? "$imasroot/assess2/?cid=$cid&aid=".$row['id'] : $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id=".$row['id']
 		);
 		if ($now<$row['reviewdate'] || isset($teacherid)) {
 			$json['id'] = $row['id'];
@@ -294,7 +298,11 @@ while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 			"undolate"=>$ulp,
 			"name"=> $row['name'],
             'ver'=> $row['ver'],
-            'excused' => !empty($excused['A'.$row['id']])? 1 : 0
+            'excused' => !empty($excused['A'.$row['id']])? 1 : 0,
+            // built here, not in course.js, so the v1 (showtest.php) case can
+            // point at $CFG['sandbox-domain'] when configured - course.js has
+            // no access to that config value.
+            "link"=>($row['ver'] > 1) ? "$imasroot/assess2/?cid=$cid&aid=".$row['id'] : $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id=".$row['id']
 		);
 		if ($now<$row['enddate'] || $row['reviewdate']>$now || isset($teacherid) || $lp==1) {
 			$json['id'] = $row['id'];
@@ -536,7 +544,7 @@ while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 		// course.js) so it can point at $CFG['sandbox-domain'] when
 		// configured - course.js has no access to that config value.
 		"id"=>$row[0],
-		"link"=>sandboxDomainUrl("course/drillassess.php?cid=$cid&daid=".$row[0])
+		"link"=>$GLOBALS['sandboxbaseurl'] . "/course/drillassess.php?cid=$cid&daid=".$row[0]
 	);
 	if (isset($teacherid)) {
 		$json['editlink'] = true;

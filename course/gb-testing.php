@@ -5,6 +5,7 @@
 require_once "../init.php";
 
 
+
 $cid = Sanitize::courseId($_GET['cid']);
 $stu = 0;
 $isteacher = isset($teacherid);
@@ -294,7 +295,7 @@ function gbinstrdisp() {
 					} else if ($gbt[0][1][$j][15] > 1) { // assess2
 						echo "<a href=\"$assessGbUrl?stu=$stu&amp;cid=$cid&amp;aid={$gbt[0][1][$j][7]}&amp;uid={$gbt[$i][4][0]}&from=gbtesting\">";
 					} else {
-						echo "<a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid={$gbt[$i][1][$j][4]}&uid={$gbt[$i][4][0]}&from=gbtesting\">";
+						echo "<a href=\"".$GLOBALS['sandboxbaseurl'] . "/course/gb-viewasid.php?stu=$stu&cid=$cid&asid={$gbt[$i][1][$j][4]}&uid={$gbt[$i][4][0]}&from=gbtesting"."\">";
 					}
 					echo $gbt[$i][1][$j][0];
 					if ($gbt[$i][1][$j][3]==1) {
@@ -321,7 +322,7 @@ function gbinstrdisp() {
 					} else if ($gbt[0][1][$j][15] > 1) { // assess2
 						echo "<a href=\"$assessGbUrl?stu=$stu&amp;cid=$cid&amp;aid={$gbt[0][1][$j][7]}&amp;uid={$gbt[$i][4][0]}&from=gbtesting\">-</a>";
 					} else {
-						echo "<a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid=new&aid={$gbt[0][1][$j][7]}&uid={$gbt[$i][4][0]}&from=gbtesting\">-</a>";
+						echo "<a href=\"".$GLOBALS['sandboxbaseurl'] . "/course/gb-viewasid.php?stu=$stu&cid=$cid&asid=new&aid={$gbt[0][1][$j][7]}&uid={$gbt[$i][4][0]}&from=gbtesting"."\">-</a>";
 					}
 				}
 			} else if ($gbt[0][1][$j][6]==1) { //offline

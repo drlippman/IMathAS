@@ -7,6 +7,7 @@ if (isset($GLOBALS['CFG']['hooks']['lti'])) {
    */
 }
 
+
 function link_to_resource($launch, $localuserid, $localcourse, $db) {
   $role = standardize_role($launch->get_roles());
   $contextid = $launch->get_platform_context_id();
@@ -127,7 +128,7 @@ function link_to_resource($launch, $localuserid, $localcourse, $db) {
     }
     if ($localcourse->get_UIver() == 1) {
       header(sprintf('Location: %s/assessment/showtest.php?cid=%d&id=%d&ltilaunch=true',
-        $GLOBALS['basesiteurl'],
+        $GLOBALS['sandboxbaseurl'],
         $localcourse->get_courseid(),
         $link->get_typeid()
       ));

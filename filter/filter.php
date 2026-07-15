@@ -5,6 +5,7 @@
 
 	//load in filters as needed
 	$filterdir = rtrim(dirname(__FILE__), '/\\');
+	
 	//require_once "$filterdir/simplelti/simplelti.php";
 	if ((isset($_SESSION['mathdisp']) && $_SESSION['mathdisp']==2 ) || isset($loadmathfilter)) { //use image fallback for math
 		require_once "$filterdir/math/ASCIIMath2TeX.php";
@@ -165,7 +166,7 @@
                         $h = '200';
                         $qs = preg_replace('/[^\w=&]/','', trim(substr($url,3)));
                         $uniqid = uniqid('eq2');
-                        $url = $GLOBALS['basesiteurl'] . '/embedq2.php?frame_id='.$uniqid.'&id='.$qs;
+                        $url = $GLOBALS['sandboxbaseurl'] . '/embedq2.php?frame_id='.$uniqid.'&id='.$qs;
                         $tag = '<div id="'.$uniqid.'wrap" class="embedwrap">';
                         $tag .= "<iframe id=\"$uniqid\" width=\"$w\" height=\"$h\" src=\"$url\" style=\"z-index:$zindex\" frameborder=\"0\">";
                         $tag .= '</iframe></div>';

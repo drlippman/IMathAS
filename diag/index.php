@@ -1,6 +1,7 @@
 <?php
   $init_session_start = true;
 	require_once "../init_without_validate.php";
+	
 
 	if((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']=='on') || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO']=='https'))  {
 		 $urlmode = 'https://';
@@ -327,7 +328,8 @@ if (isset($_POST['SID'])) {
 			        Sanitize::onlyInt($pcid), Sanitize::onlyInt($paid)));
 			} else {
 
-		    header(sprintf('Location: %s/assessment/showtest.php?cid=%s&id=%d', $GLOBALS['basesiteurl'],
+		    header(sprintf('Location: %s/assessment/showtest.php?cid=%s&id=%d',
+				$GLOBALS['sandboxbaseurl'],
                 Sanitize::onlyInt($pcid), Sanitize::onlyInt($paid)));
 			}
 			exit;
@@ -383,7 +385,7 @@ if (isset($_POST['SID'])) {
 		header(sprintf('Location: %s/assess2/index.php?cid=%s&aid=%d', $GLOBALS['basesiteurl'],
 	        Sanitize::onlyInt($pcid), Sanitize::onlyInt($paid)));
 	} else {
-		header(sprintf('Location: %s/assessment/showtest.php?cid=%s&id=%d', $GLOBALS['basesiteurl'],
+		header(sprintf('Location: %s/assessment/showtest.php?cid=%s&id=%d', $GLOBALS['sandboxbaseurl'],
 	        Sanitize::onlyInt($pcid), Sanitize::onlyInt($paid)));
 	}
 	exit;

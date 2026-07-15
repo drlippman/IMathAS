@@ -55,7 +55,7 @@ var imasroot = '<?php echo $imasroot; ?>'; var cid = <?php echo (isset($cid) && 
 //} else {
 	echo '<script src="https://code.jquery.com/jquery-1.12.4.min.js" integrity="sha256-ZosEbRLbNQzLpnKIkEdrPv7lOy9C27hHQ+Xp8a4MxAQ=" crossorigin="anonymous"></script>';	echo '<script>window.jQuery || document.write(\'<script src="'.$staticroot.'/javascript/jquery.min.js"><\/script>\')</script>';
 //}
-echo "<script type=\"text/javascript\">imasroot = '$imasroot';staticroot='$staticroot';</script>";
+echo "<script type=\"text/javascript\">imasroot = '$imasroot';staticroot='$staticroot';var sandboxDomainOrigin = " . json_encode(!empty($CFG['sandbox-domain']) ? rtrim($CFG['sandbox-domain'], '/') : '') . ";</script>";
 
 if (isset($CFG['locale'])) {
 	$lang = substr($CFG['locale'],0,2);

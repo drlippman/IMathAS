@@ -7,6 +7,7 @@ if (isset($GLOBALS['CFG']['hooks']['lti'])) {
    */
 }
 
+
 function link_to_submission($launch, $localuserid, $localcourse, $db) {
   $role = standardize_role($launch->get_roles());
   $contextid = $launch->get_platform_context_id();
@@ -87,7 +88,7 @@ function link_to_submission($launch, $localuserid, $localcourse, $db) {
           echo _('This student does not have an assessment record yet');
       }
       header(sprintf('Location: %s/course/gb-viewasid.php?cid=%d&aid=%d&uid=%d&asid=%d',
-        $GLOBALS['basesiteurl'],
+        $GLOBALS['sandboxbaseurl'],
         $localcourse->get_courseid(),
         $targetaid,
         $targetuserid,

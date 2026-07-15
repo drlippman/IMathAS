@@ -2,6 +2,7 @@
 //IMathAS:  Item Analysis (averages)
 //(c) 2007 David Lippman
 	require_once "../init.php";
+	
 
 	$isteacher = isset($teacherid);
 	$istutor = isset($tutorid);
@@ -70,7 +71,7 @@
 	$placeinhead = '<script type="text/javascript">';
 	$placeinhead .= '$(function() {$("a[href*=\'gradeallq\']").attr("title","'._('Grade this question for all students').'");});';
 	$placeinhead .= 'function previewq(qn) {';
-	$placeinhead .= "var addr = '$imasroot/course/testquestion2.php?cid=$cid&qsetid='+qn;";
+	$placeinhead .= "var addr = '{$GLOBALS['sandboxbaseurl']}/course/testquestion2.php?cid=$cid&qsetid='+qn;";
 	$placeinhead .= "window.open(addr,'Testing','width=400,height=300,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width-420));";
 	$placeinhead .= "}\n</script>";
 	$placeinhead .= '<style type="text/css"> .manualgrade { background: #ff6;} td.pointer:hover {text-decoration: underline;}</style>';
@@ -626,7 +627,7 @@
 	}
 	if ($isteacher) {
 		echo '<div class="cpmid">Experimental:<br/>';
-		echo "<a href=\"gb-itemresults2.php?cid=$cid&amp;aid=$aid\">Summary of assessment results</a> (only meaningful for non-randomized questions)<br/>";
+		echo "<a href=\"".$GLOBALS['sandboxbaseurl'] . "/course/gb-itemresults2.php?cid=$cid&amp;aid=$aid"."\">Summary of assessment results</a> (only meaningful for non-randomized questions)<br/>";
 
 		echo "<a href=\"gb-aidexport2.php?cid=$cid&amp;aid=$aid\">Export student answer details</a></div>";
 	}

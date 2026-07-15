@@ -2,6 +2,7 @@
 //IMathAS:  Function used to show category breakdown of scores
 //Called from showtest and gradebook
 //(c) 2006 David Lippman
+
 function catscores($quests,$scores,$defptsposs,$defoutcome,$cid) {
 	global $DBH;
 	if (empty($quests)) {
@@ -121,7 +122,7 @@ function catscores($quests,$scores,$defptsposs,$defoutcome,$cid) {
 			$assess_name_stm->execute(array(':id'=>$categoryaid, ':courseid'=>$cid));
 			$assessmentname = $assess_name_stm->fetchColumn(0);
 			//link to the other assessment
-			$catname="<a href='../assessment/showtest.php?cid=$cid&id=$categoryaid' >".Sanitize::encodeStringForDisplay($assessmentname)."</a>";
+			$catname="<a href='".$GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id=$categoryaid"."' >".Sanitize::encodeStringForDisplay($assessmentname)."</a>";
 		} else {
 			$catname = Sanitize::encodeStringForDisplay($category);
 		}

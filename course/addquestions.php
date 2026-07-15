@@ -8,6 +8,7 @@ require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
 require_once "../includes/viddatautil.php";
 
+
 /*** pre-html data manipulation, including function code *******/
 
 //set some page specific variables and counters
@@ -455,7 +456,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$address = $GLOBALS['basesiteurl'] . "/course/$addassess?cid=$cid&aid=$aid";
 	$testqpage = ($courseUIver>1) ? 'testquestion2.php' : 'testquestion.php';
 	$placeinhead = "<script type=\"text/javascript\">
-		var previewqaddr = '$imasroot/course/$testqpage?cid=$cid';
+		var previewqaddr = '{$GLOBALS['sandboxbaseurl']}/course/$testqpage?cid=$cid';
 		var addqaddr = '$address';
 		var assessver = '$aver';
 		</script>";
@@ -1319,7 +1320,7 @@ if ($overwriteBody==1) {
 			if ($aver > 1) {
 				echo $imasroot . '/assess2/?cid=' . $cid . '&aid=' . $aid;
 			} else {
-				echo $imasroot . '/assessment/showtest.php?cid=' . $cid . '&id=' . $aid;
+				echo $GLOBALS['sandboxbaseurl'] . '/assessment/showtest.php?cid=' . $cid . '&id=' . $aid;
 			}
 		?>','Testing','width='+(.4*screen.width)+',height='+(.8*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(.6*screen.width-20))"><?php echo _("Preview"); ?></button>
 	</p>

@@ -547,7 +547,7 @@
 			$outputmsg .=  "<a href=\"$addq.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."\">"._("Return to Assessment")."</a>\n";
 		}
 		if (!empty($_POST['test']) && $_POST['test']=="Save and Test Question") {
-			$outputmsg .= "<script>addr = '$imasroot/course/$testqpage?cid=$cid&qsetid=".Sanitize::encodeUrlParam($_GET['id'])."';";
+			$outputmsg .= "<script>addr = '{$GLOBALS['sandboxbaseurl']}/course/$testqpage?cid=$cid&qsetid=".Sanitize::encodeUrlParam($_GET['id'])."';";
 			//echo "function previewit() {";
 			$outputmsg .= "previewpop = window.open(addr,'Testing','width='+(.4*screen.width)+',height='+(.8*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(.6*screen.width-20));\n";
 			$outputmsg .= "previewpop.focus();";
@@ -905,7 +905,7 @@
 		$placeinhead .= 'var originallicense = -1;';
 	}
 	$placeinhead .=  'var initFormAction = "' . $formAction . '";';
-	$placeinhead .= 'var basetestaddr = "' . $imasroot. '/course/'.$testqpage.'?cid='.$cid.'&qsetid=";';
+	$placeinhead .= 'var basetestaddr = "' . $GLOBALS['sandboxbaseurl'] . '/course/'.$testqpage.'?cid='.$cid.'&qsetid=";';
 	$placeinhead .= 'var inittestaddr = basetestaddr +"'.Sanitize::encodeUrlParam($_GET['id'] ?? 0).'";';
 	$placeinhead .= 'var canedit = ' . ($canedit ? "true" : "false") . ';';
 

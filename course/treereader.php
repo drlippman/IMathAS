@@ -5,6 +5,7 @@
 require_once "../init.php";
 require_once "../includes/exceptionfuncs.php";
 
+
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($instrPreviewId)) { // loaded by a NON-teacher
 	echo "You are not enrolled in this course. Please return to the <a href=\"../index.php\">Home Page</a> and enroll";
 	exit;
@@ -361,7 +362,11 @@ function printlist($items) {
 						 if ($line['ver'] > 1) {
 							 $foundfirstitem = '/assess2/?cid='.$cid.'&amp;aid='.Sanitize::encodeUrlParam($typeid);
 						 } else {
-							 $foundfirstitem = '/assessment/showtest.php?cid='.$cid.'&amp;id='.Sanitize::encodeUrlParam($typeid);
+							 // Full absolute URL (unlike the other branches here,
+							 // which are root-relative fragments $imasroot gets
+							 // prepended to below) - showtest.php may be served
+							 // from a different domain
+							 $foundfirstitem = $GLOBALS['sandboxbaseurl'] . '/assessment/showtest.php?cid='.$cid.'&amp;id='.Sanitize::encodeUrlParam($typeid);
 						 }
 						 $isopen = true;
 					 }
@@ -369,7 +374,7 @@ function printlist($items) {
 						 if ($line['ver'] > 1) {
 							 $foundopenitem = '/assess2/?cid='.$cid.'&amp;aid='.Sanitize::encodeUrlParam($typeid);
 						 } else {
-							 $foundopenitem = '/assessment/showtest.php?cid='.$cid.'&amp;id='.Sanitize::encodeUrlParam($typeid);
+							 $foundopenitem = $GLOBALS['sandboxbaseurl'] . '/assessment/showtest.php?cid='.$cid.'&amp;id='.Sanitize::encodeUrlParam($typeid);
 						 }
 						 $isopen = true;
 						 $opentxt = ' aria-selected="true" ';
@@ -427,7 +432,7 @@ function printlist($items) {
 						 	$out .= '<a tabindex="-1" href="'.$imasroot.'/assess2/?cid='.$cid.'&amp;aid='.$typeid.'" '.$onclick.' target="readerframe">'.Sanitize::encodeStringForDisplay($line['name']).'</a></li>';
 						 }
 					 } else {
-						 $out .= '<a tabindex="-1" href="'.$imasroot.'/assessment/showtest.php?cid='.$cid.'&amp;id='.$typeid.'" '.$onclick.' target="readerframe">'.Sanitize::encodeStringForDisplay($line['name']).'</a></li>';
+						 $out .= '<a tabindex="-1" href="'.$GLOBALS['sandboxbaseurl'] . '/assessment/showtest.php?cid='.$cid.'&amp;id='.$typeid.'" '.$onclick.' target="readerframe">'.Sanitize::encodeStringForDisplay($line['name']).'</a></li>';
 					 }
 				 }
 			} else if ($line['itemtype']=='LinkedText') {
@@ -547,7 +552,17 @@ echo $ul[0];
 <div id="bmrecout" style="display:none;"></div>
 </div>
 <div id="centercontent" role="main">
-<iframe id="readerframe" name="readerframe" data-noresize="true" title="Selected Content" style="width:100%; border:1px solid #ccc;" src="<?php echo $imasroot . (($openitem=='')?$foundfirstitem:$foundopenitem); ?>"></iframe>
+<?php
+// $foundfirstitem/$foundopenitem are normally root-relative fragments that
+// need $imasroot prepended here - except the showtest.php case, which is
+// already a full absolute URL (possibly on a different domain
+// and must not get $imasroot prepended again.
+$readerframesrc = ($openitem=='')?$foundfirstitem:$foundopenitem;
+if (strpos($readerframesrc, 'http://') !== 0 && strpos($readerframesrc, 'https://') !== 0) {
+	$readerframesrc = $imasroot . $readerframesrc;
+}
+?>
+<iframe id="readerframe" name="readerframe" data-noresize="true" title="Selected Content" style="width:100%; border:1px solid #ccc;" src="<?php echo $readerframesrc; ?>"></iframe>
 </div>
 <?php
 require_once "../footer.php";

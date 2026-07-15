@@ -4,7 +4,7 @@
 require_once '../includes/loaditemshowdata.php';
 require_once "../includes/exceptionfuncs.php";
 require_once '../includes/reqscorefuncs.php';
-require_once '../includes/sandboxdomainurl.php';
+
 
 if (!isset($courseUIver) || $courseUIver > 1) {
     $addassess = 'addassessment2.php';
@@ -821,7 +821,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 }
             } else {
                 $thisaddassess = "addassessment.php";
-                $assessUrl = "../assessment/showtest.php?id=$typeid&cid=$cid";
+                $assessUrl = $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?id=$typeid&cid=$cid";
             }
             //calc status icon
 
@@ -1338,7 +1338,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 $enddate = formatdate($line['enddate']);
             }
 
-            $alink = "drillassess.php?cid=$cid&daid=$typeid";
+            $alink = $GLOBALS['sandboxbaseurl'] . "/course/drillassess.php?cid=$cid&daid=$typeid";
 
             if ($line['avail'] == 2 || ($line['avail'] == 1 && $line['startdate'] < $now && $line['enddate'] > $now)) {
                 if ($line['avail'] == 2) {

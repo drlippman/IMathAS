@@ -5,9 +5,12 @@
 /*** master php includes *******/
 $init_csrfp_scope = 'question';
 require_once "../init.php";
+require_once "../includes/sandboxdomainredirect.php";
 require_once "../assessment/displayq2.php";
 require_once "../assessment/testutil.php";
 $assessver = 2;
+
+$mainbaseurl = isset($CFG['base-domain']) ? ($CFG['base-domain'] . $imasroot) : $basesiteurl;
 
  //set some page specific variables and counters
 $overwriteBody = 0;
@@ -47,9 +50,9 @@ if ($myrights<20) {
 			$chk = '';
 		}
 		if ($onlychk==1) {
-		  $page_onlyChkMsg = "var prevnext = window.opener.getnextprev('$formn','$loc',true);";
+		  $page_getNextPrevArgsJs = "['$formn','$loc',true]";
 		} else {
-		  $page_onlyChkMsg = "var prevnext = window.opener.getnextprev('$formn','$loc');";
+		  $page_getNextPrevArgsJs = "['$formn','$loc']";
 		}
 	}
 
@@ -117,13 +120,17 @@ $flexwidth = true; //tells header to use non _fw stylesheet
 $useeqnhelper = $eqnhelper;
 $useOldassessUI = true;
 
+$maindomain =  $CFG['base-domain'] ?? ($urlmode . parse_url($sandboxbaseurl, PHP_URL_HOST));
+$placeinhead = '<script>var mainDomainOrigin = "'.Sanitize::encodeStringForJavascript($maindomain).'";</script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/testqopenerbridge.js?v=071526"></script>';
+
 require_once "../assessment/header.php";
 
 if ($overwriteBody==1) {
 	echo $body;
 } else { //DISPLAY BLOCK HERE
 	$useeditor = 1;
-	$brokenurl = $GLOBALS['basesiteurl'] . "/course/savebrokenqflag.php?qsetid=".Sanitize::encodeUrlParam($qsetid).'&flag=';
+	$brokenurl = $GLOBALS['sandboxbaseurl'] . "/course/savebrokenqflag.php?qsetid=".Sanitize::encodeUrlParam($qsetid.'&flag=');
 	?>
 	<script type="text/javascript">
 		var BrokenFlagsaveurl = '<?php echo $brokenurl;?>';
@@ -162,53 +169,57 @@ if ($overwriteBody==1) {
 		}
 
 		$(window).on('beforeunload', function() {
-			if (window.opener && !window.opener.closed  && window.opener.sethighlightrow) {
-				window.opener.sethighlightrow(-1);
+			if (window.opener && !window.opener.closed) {
+				tqCallOpener("sethighlightrow", [-1]);
 			}
 		});
 	</script>
 	<?php
 	if (isset($_GET['formn']) && isset($_GET['loc'])) {
-		echo '<p>';
+		echo '<p><span id="prev"></span><span id="next"></span><span id="chkspan"></span><span id="remaining"></span></p>';
 		echo "<script type=\"text/javascript\">";
 		echo "var numchked = -1;";
-		echo "if (window.opener && !window.opener.closed && window.opener.sethighlightrow && window.opener.getnextprev) {";
-		echo " window.opener.sethighlightrow(\"$loc\"); ";
-		echo $page_onlyChkMsg;
+		echo "if (window.opener && !window.opener.closed) {";
+		echo " tqCallOpener(\"sethighlightrow\", [\"$loc\"]); ";
+		echo " tqCallOpener(\"getnextprev\", $page_getNextPrevArgsJs, function(prevnext) {";
+		echo "  if (!prevnext) { return; }";
+		echo '  var prev = document.getElementById("prev"); var next = document.getElementById("next");';
+		echo '  var chkspan = document.getElementById("chkspan"); var remaining = document.getElementById("remaining");';
 		echo " if (prevnext[0][1]>0){
-				  document.write('<a href=\"testquestion.php?cid=$cid$chk&formn=$formn&onlychk=$onlychk&loc='+prevnext[0][0]+'&qsetid='+prevnext[0][1]+'\">"._("Prev")."</a> ');
+				  prev.innerHTML = '<a href=\"testquestion.php?cid=$cid$chk&formn=$formn&onlychk=$onlychk&loc='+prevnext[0][0]+'&qsetid='+prevnext[0][1]+'\">"._("Prev")."</a> ';
 			  } else {
-				  document.write('"._("Prev")." ');
+				  prev.innerHTML = '"._("Prev")." ';
 			  }
 			  if (prevnext[1][1]>0){
-				  document.write('<a href=\"testquestion.php?cid=$cid$chk&formn=$formn&onlychk=$onlychk&loc='+prevnext[1][0]+'&qsetid='+prevnext[1][1]+'\">"._("Next")."</a> ');
+				  next.innerHTML = '<a href=\"testquestion.php?cid=$cid$chk&formn=$formn&onlychk=$onlychk&loc='+prevnext[1][0]+'&qsetid='+prevnext[1][1]+'\">"._("Next")."</a> ';
 			  } else {
-				  document.write('"._("Next")." ');
+				  next.innerHTML = '"._("Next")." ';
 			  }
 			  if (prevnext[2]!=null) {
-			  	document.write(' <span id=\"numchked\">'+prevnext[2]+'</span> "._("checked")."');
+			  	chkspan.innerHTML = ' <span id=\"numchked\">'+prevnext[2]+'</span> "._("checked")."';
 				numchked = prevnext[2];
 			  }
 			  if (prevnext[3]!=null) {
-			  	document.write(' '+prevnext[3]+' "._("remaining")."');
+			  	remaining.innerHTML = ' '+prevnext[3]+' "._("remaining")."';
 			  }
-			}
+			});
+		}
 			</script>";
-		echo '</p>';
 	}
 
 	if (isset($_GET['checked'])) {
-		echo "<p id=usecheckwrap><input type=\"checkbox\" name=\"usecheck\" id=\"usecheck\" value=\""._("Mark Question for Use")."\" onclick=\"parentcbox.checked=this.checked;togglechk(this.checked)\" ";
+		echo "<p id=usecheckwrap><input type=\"checkbox\" name=\"usecheck\" id=\"usecheck\" value=\""._("Mark Question for Use")."\" onclick=\"tqCallOpener('setCheckboxState',['$loc',this.checked]);togglechk(this.checked)\" ";
 		echo "/> "._("Mark Question for Use")."</p>";
 		echo "
 		  <script type=\"text/javascript\">
-		  var parentcbox = opener.document.getElementById(\"$loc\");
-		  if (!parentcbox) {
-		  	$('#usecheckwrap').hide();
-		  } else {
-		  	$('#usecheckwrap').show();
-		  	document.getElementById(\"usecheck\").checked = parentcbox.checked;
-		  }
+		  tqCallOpener(\"getCheckboxState\", [\"$loc\"], function(checked) {
+		  	if (checked === null || checked === undefined) {
+		  		$('#usecheckwrap').hide();
+		  	} else {
+		  		$('#usecheckwrap').show();
+		  		document.getElementById(\"usecheck\").checked = checked;
+		  	}
+		  });
 		  function togglechk(ischk) {
 			  if (numchked!=-1) {
 				if (ischk) {
@@ -227,29 +238,33 @@ if ($overwriteBody==1) {
 		echo "/> Include in fixed seed list</p>";
 		echo '<script type="text/javascript">
 		$(function() {
-			var dofixed = opener.document.getElementById("fixedseedwrap").style.display;
-			if (dofixed!="none") {
-				var fixedseedlist = opener.document.getElementById("fixedseeds").value;
-				if (fixedseedlist.match(/\b'.$seed.'\b/)) {
-					$("#useinfixed").prop("checked",true);
+			tqCallOpener("getFixedSeedInfo", [], function(info) {
+				if (!info) { return; }
+				if (info.display!="none") {
+					var fixedseedlist = info.value || "";
+					if (fixedseedlist.match(/\b'.$seed.'\b/)) {
+						$("#useinfixed").prop("checked",true);
+					}
+					$("#fixedseedbox").show();
 				}
-				$("#fixedseedbox").show();
-			}
+			});
 		});
 		function chguseinfixed(state) {
-			var fixedseedlist = opener.document.getElementById("fixedseeds").value;
-			if (state==true) {
-				if (!fixedseedlist.match(/\b'.$seed.'\b/)) {
-					if (fixedseedlist=="") {
-						fixedseedlist = "'.$seed.'";
-					} else {
-						fixedseedlist += ",'.$seed.'";
+			tqCallOpener("getFixedSeedInfo", [], function(info) {
+				var fixedseedlist = info ? (info.value || "") : "";
+				if (state==true) {
+					if (!fixedseedlist.match(/\b'.$seed.'\b/)) {
+						if (fixedseedlist=="") {
+							fixedseedlist = "'.$seed.'";
+						} else {
+							fixedseedlist += ",'.$seed.'";
+						}
 					}
+				} else {
+					fixedseedlist = fixedseedlist.replace(/\b'.$seed.'(,|$)/,"").replace(/,$/,"");
 				}
-			} else {
-				fixedseedlist = fixedseedlist.replace(/\b'.$seed.'(,|$)/,"").replace(/,$/,"");
-			}
-			opener.document.getElementById("fixedseeds").value = fixedseedlist;
+				tqCallOpener("setFixedSeeds", [fixedseedlist]);
+			});
 		}
 		</script>';
 	}
@@ -311,10 +326,10 @@ if ($overwriteBody==1) {
 	printf("<p>"._("Question ID:")." %s.  ", Sanitize::encodeStringForDisplay($qsetid));
 	echo '<span class="small subdued">'._('Seed:').' '.Sanitize::onlyInt($seed) . '.</span> ';
   if ($line['ownerid'] == $userid) {
-    echo '<a href="moddataset.php?cid='. Sanitize::courseId($sendcid) . '&id=' . Sanitize::onlyInt($qsetid).'" target="_blank">';
+    echo '<a href="'.$mainbaseurl.'/course/moddataset.php?cid='. Sanitize::courseId($sendcid) . '&id=' . Sanitize::onlyInt($qsetid).'" target="_blank">';
     echo _('Edit Question') . '</a>';
   } else {
-    echo "<a href=\"#\" onclick=\"GB_show('$sendtitle','$imasroot/course/sendmsgmodal.php?sendtype=$sendtype&cid=" . Sanitize::courseId($sendcid) . '&quoteq='.Sanitize::encodeUrlParam("0-{$qsetid}-{$seed}-reperr-{$assessver}"). "',800,'auto')\">$sendtitle</a> "._("to report problems");
+    echo "<a href=\"#\" onclick=\"GB_show('$sendtitle','$mainbaseurl/course/sendmsgmodal.php?sendtype=$sendtype&cid=" . Sanitize::courseId($sendcid) . '&quoteq='.Sanitize::encodeUrlParam("0-{$qsetid}-{$seed}-reperr-{$assessver}"). "',800,'auto')\">$sendtitle</a> "._("to report problems");
   }
   echo '</p>';
 

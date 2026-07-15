@@ -5,6 +5,7 @@
 /*** master php includes *******/
 $init_csrfp_scope = 'question';
 require_once "../init.php";
+require_once "../includes/sandboxdomainredirect.php";
 require_once '../assess2/AssessStandalone.php';
 
 $assessver = 2;
@@ -120,9 +121,9 @@ if ($myrights<20) {
 			$chk = '';
 		}
 		if ($onlychk==1) {
-		  $page_onlyChkMsg = "var prevnext = window.opener.getnextprev('$formn','$loc',true);";
+		  $page_getNextPrevArgsJs = "['$formn','$loc',true]";
 		} else {
-		  $page_onlyChkMsg = "var prevnext = window.opener.getnextprev('$formn','$loc');";
+		  $page_getNextPrevArgsJs = "['$formn','$loc']";
 		}
 	}
 
@@ -289,7 +290,10 @@ $flexwidth = true; //tells header to use non _fw stylesheet
 $nologo = true;
 
 $useeqnhelper = $eqnhelper ?? 0;
-$placeinhead = '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
+$maindomain =  $CFG['base-domain'] ?? ($urlmode . parse_url($sandboxbaseurl, PHP_URL_HOST));
+$placeinhead = '<script>var mainDomainOrigin = "'.Sanitize::encodeStringForJavascript($maindomain).'";</script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/testqopenerbridge.js?v=071526"></script>';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 if (!empty($CFG['assess2-use-vue-dev'])) {
   $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
@@ -346,14 +350,14 @@ $placeinhead .= '<script>
   }
 
   $(function() {
-	if (window.opener && window.opener.setlib) {
+	if (window.opener && !window.opener.closed) {
 		$("#liblist li").each(function(i,el) {
 			let libid = el.id.substr(3);
 			$(el).find("span").first().after(
 				$("<a></a>", {href:"#", class:"small"}).text("'._('List library').'")
 				  .on("click", function(e) {
-				  	window.opener.setlib(libid);
-					window.opener.setlibnames(this.previousElementSibling.innerText);
+				  	tqCallOpener("setlib", [libid]);
+					tqCallOpener("setlibnames", [this.previousElementSibling.innerText]);
 					e.preventDefault();
 				  })
 			).after(" ");
@@ -403,7 +407,7 @@ if ($overwriteBody==1) {
 	echo $body;
 } else { //DISPLAY BLOCK HERE
 	$useeditor = 1;
-	$brokenurl = $GLOBALS['basesiteurl'] . "/course/savebrokenqflag.php?qsetid=".Sanitize::encodeUrlParam($qsetid).'&flag=';
+	$brokenurl = $GLOBALS['sandboxbaseurl'] . "/course/savebrokenqflag.php?qsetid=".Sanitize::encodeUrlParam($qsetid.'&flag=');
 	?>
 	<script type="text/javascript">
 		var BrokenFlagsaveurl = '<?php echo $brokenurl;?>';
@@ -442,8 +446,8 @@ if ($overwriteBody==1) {
 		}
 
 		$(window).on('beforeunload', function() {
-			if (window.opener && !window.opener.closed  && window.opener.sethighlightrow) {
-				window.opener.sethighlightrow(-1);
+			if (window.opener && !window.opener.closed) {
+				tqCallOpener("sethighlightrow", [-1]);
 			}
 		});
 	</script>
@@ -453,9 +457,10 @@ if ($overwriteBody==1) {
 		echo "<script type=\"text/javascript\">";
 		echo "var numchked = -1;";
     echo "$(function() {";
-		echo "if (window.opener && !window.opener.closed && window.opener.sethighlightrow && window.opener.getnextprev) {";
-		echo " window.opener.sethighlightrow(\"$loc\"); ";
-		echo $page_onlyChkMsg;
+		echo "if (window.opener && !window.opener.closed) {";
+		echo " tqCallOpener(\"sethighlightrow\", [\"$loc\"]); ";
+		echo " tqCallOpener(\"getnextprev\", $page_getNextPrevArgsJs, function(prevnext) {";
+		echo "  if (!prevnext) { return; }";
     echo 'var next = document.getElementById("next");';
     echo 'var prev = document.getElementById("prev");';
     echo 'var remaining = document.getElementById("remaining");';
@@ -477,23 +482,27 @@ if ($overwriteBody==1) {
 			  if (prevnext[3]!=null) {
 			  	remaining.innerHTML = ' '+prevnext[3]+' "._("remaining")."';
 			  }
-			}
+			});
+		}
     });
 			</script>";
 	}
 
 	if (isset($_GET['checked'])) {
-		echo "<p id=usecheckwrap><input type=\"checkbox\" name=\"usecheck\" id=\"usecheck\" value=\""._("Mark Question for Use")."\" onclick=\"parentcbox.checked=this.checked;togglechk(this.checked)\" ";
+		echo "<p id=usecheckwrap><input type=\"checkbox\" name=\"usecheck\" id=\"usecheck\" value=\""._("Mark Question for Use")."\" onclick=\"tqCallOpener('setCheckboxState',['$loc',this.checked]);togglechk(this.checked)\" ";
 		echo "/> "._("Mark Question for Use")."</p>";
 		echo "
 		  <script type=\"text/javascript\">
-		  var parentcbox = opener.document.getElementById(\"$loc\");
-		  if (!parentcbox) {
-		  	$('#usecheckwrap').hide();
-		  } else {
-		  	$('#usecheckwrap').show();
-		  	document.getElementById(\"usecheck\").checked = parentcbox.checked;
-		  }
+		  var haveParentCbox = false;
+		  tqCallOpener(\"getCheckboxState\", [\"$loc\"], function(checked) {
+		  	if (checked === null || checked === undefined) {
+		  		$('#usecheckwrap').hide();
+		  	} else {
+		  		haveParentCbox = true;
+		  		$('#usecheckwrap').show();
+		  		document.getElementById(\"usecheck\").checked = checked;
+		  	}
+		  });
 		  function togglechk(ischk) {
 			  if (numchked!=-1) {
 				if (ischk) {
@@ -503,8 +512,8 @@ if ($overwriteBody==1) {
 				}
 				document.getElementById(\"numchked\").innerHTML = numchked;
               }
-              if (parentcbox) {
-                  opener.$(parentcbox).trigger('change');
+              if (haveParentCbox) {
+                  tqCallOpener(\"triggerCheckboxChange\", [\"$loc\"]);
               }
 		  }
 		  </script>";
@@ -515,29 +524,33 @@ if ($overwriteBody==1) {
 		echo "/> Include in fixed seed list</p>";
 		echo '<script type="text/javascript">
 		$(function() {
-			var dofixed = opener.document.getElementById("fixedseedwrap").style.display;
-			if (dofixed!="none") {
-				var fixedseedlist = opener.document.getElementById("fixedseeds").value;
-				if (fixedseedlist.match(/\b'.$seed.'\b/)) {
-					$("#useinfixed").prop("checked",true);
+			tqCallOpener("getFixedSeedInfo", [], function(info) {
+				if (!info) { return; }
+				if (info.display!="none") {
+					var fixedseedlist = info.value || "";
+					if (fixedseedlist.match(/\b'.$seed.'\b/)) {
+						$("#useinfixed").prop("checked",true);
+					}
+					$("#fixedseedbox").show();
 				}
-				$("#fixedseedbox").show();
-			}
+			});
 		});
 		function chguseinfixed(state) {
-			var fixedseedlist = opener.document.getElementById("fixedseeds").value;
-			if (state==true) {
-				if (!fixedseedlist.match(/\b'.$seed.'\b/)) {
-					if (fixedseedlist=="") {
-						fixedseedlist = "'.$seed.'";
-					} else {
-						fixedseedlist += ",'.$seed.'";
+			tqCallOpener("getFixedSeedInfo", [], function(info) {
+				var fixedseedlist = info ? (info.value || "") : "";
+				if (state==true) {
+					if (!fixedseedlist.match(/\b'.$seed.'\b/)) {
+						if (fixedseedlist=="") {
+							fixedseedlist = "'.$seed.'";
+						} else {
+							fixedseedlist += ",'.$seed.'";
+						}
 					}
+				} else {
+					fixedseedlist = fixedseedlist.replace(/\b'.$seed.'(,|$)/,"").replace(/,$/,"");
 				}
-			} else {
-				fixedseedlist = fixedseedlist.replace(/\b'.$seed.'(,|$)/,"").replace(/,$/,"");
-			}
-			opener.document.getElementById("fixedseeds").value = fixedseedlist;
+				tqCallOpener("setFixedSeeds", [fixedseedlist]);
+			});
 		}
 		</script>';
 	}
@@ -619,7 +632,7 @@ if ($overwriteBody==1) {
 	echo '<span class="small subdued">'._('Seed:').' '.Sanitize::onlyInt($seed) . '.</span> ';
     echo '<span class="small subdued">'._('Generated in ').round(1000*$gentime).'ms</span> ';
   if ($line['ownerid'] == $userid) {
-    echo '<a href="moddataset.php?cid='. Sanitize::courseId($cid) . '&id=' . Sanitize::onlyInt($qsetid).'" target="_blank">';
+    echo '<a href="'.$mainbaseurl.'/course/moddataset.php?cid='. Sanitize::courseId($cid) . '&id=' . Sanitize::onlyInt($qsetid).'" target="_blank">';
     echo _('Edit Question') . '</a>';
   } else {
 	

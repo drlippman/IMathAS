@@ -5,6 +5,7 @@
 require_once "../init.php";
 
 
+
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
 	require_once "../header.php";
 	echo "You are not enrolled in this course.  Please return to the <a href=\"../index.php\">Home Page</a> and enroll\n";
@@ -635,7 +636,7 @@ function printchildren($base,$restricttoowner=false) {
 				$r = $stm->fetch(PDO::FETCH_ASSOC);
 				if ($r !== false) {
 					$qn = $matches[1];
-					echo " <a class=\"small\" href=\"$imasroot/course/gb-viewasid.php?cid=$cid&uid={$ownerid[$child]}&asid={$r['asid']}#qwrap$qn\" target=\"_blank\">[assignment]</a>";
+					echo " <a class=\"small\" href=\"".$GLOBALS['sandboxbaseurl'] . "/course/gb-viewasid.php?cid=$cid&uid={$ownerid[$child]}&asid={$r['asid']}#qwrap$qn"."\" target=\"_blank\">[assignment]</a>";
 				}
 			}
 		}

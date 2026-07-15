@@ -8,6 +8,7 @@ require_once "../includes/htmlutil.php";
 require_once "../includes/parsedatetime.php";
 
 
+
 /*** pre-html data manipulation, including function code *******/
 
 //set some page specific variables and counters
@@ -37,7 +38,7 @@ if (!isset($_GET['asid']) || $asid == 0) {
 		. Sanitize::generateQueryStringFromMap(array('cid' => $cid, 'aid' => $aid, 'uid' => $uid,
 			'stu' => $stu, 'from' => $from, 'r' => $rpq));
 } else {
-	$backurl = $GLOBALS['basesiteurl'] . "/course/gb-viewasid.php?"
+	$backurl = $GLOBALS['sandboxbaseurl'] . "/course/gb-viewasid.php?"
 		. Sanitize::generateQueryStringFromMap(array('cid' => $cid, 'asid' => $asid, 'uid' => $uid,
 			'stu' => $stu, 'from' => $from, 'r' => $rpq));
 }

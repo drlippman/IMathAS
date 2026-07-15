@@ -306,7 +306,7 @@ if (count($errors[0])>0) {
 }
 
 function outputerrortable($errorlevel) {
-    global $what, $errors, $basesiteurl, $qscounts;
+    global $what, $errors, $basesiteurl, $sandboxbaseurl, $qscounts;
 
     if ($what === 'myqs') {
         usort($errors[$errorlevel], function($a, $b) {
@@ -332,7 +332,8 @@ function outputerrortable($errorlevel) {
         if ($what == 'myqs') {
              echo '<td>';
             if (!empty($error[5])) {
-                echo '<a href="' . Sanitize::encodeStringForDisplay($basesiteurl . '/' . $error[5]) . '" target="_blank">';
+                $urltouse = (strpos($error[5],'testquestion')!==false) ? $sandboxbaseurl : $basesiteurl;
+                echo '<a href="' . Sanitize::encodeStringForDisplay($urltouse . '/' . $error[5]) . '" target="_blank">';
             }
             echo Sanitize::encodeStringForDisplay($error[1]);
             if (!empty($error[5])) {
@@ -345,7 +346,8 @@ function outputerrortable($errorlevel) {
         } else {
             echo '<td>';
             if (!empty($error[4])) {
-                echo '<a href="' . Sanitize::encodeStringForDisplay($basesiteurl . '/' . $error[4]) . '" target="_blank">';
+                $urltouse = (strpos($error[4],'testquestion')!==false) ? $sandboxbaseurl : $basesiteurl;
+                echo '<a href="' . Sanitize::encodeStringForDisplay($urltouse . '/' . $error[4]) . '" target="_blank">';
             }
             echo Sanitize::encodeStringForDisplay($error[1]);
             if (!empty($error[4])) {
@@ -356,7 +358,8 @@ function outputerrortable($errorlevel) {
             echo Sanitize::encodeStringForDisplay($error[2]);
             echo '</td><td>';
             if (!empty($error[5])) {
-                echo ' <a href="' . Sanitize::encodeStringForDisplay($basesiteurl . '/' . $error[5]) . '" target="_blank">';
+                $urltouse = (strpos($error[5],'testquestion')!==false) ? $sandboxbaseurl : $basesiteurl;
+                echo ' <a href="' . Sanitize::encodeStringForDisplay($urltouse . '/' . $error[5]) . '" target="_blank">';
             }
             echo Sanitize::encodeStringForDisplay($error[3]);
             if (!empty($error[5])) {
