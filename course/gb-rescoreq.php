@@ -4,6 +4,7 @@
 
 $init_csrfp_scope = 'question';
 require_once "../init.php";
+require_once "../includes/sandboxdomainredirect.php";
 require_once "../assessment/displayq2.php";
 require_once "../includes/ltioutcomes.php";
 

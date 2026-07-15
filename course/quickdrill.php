@@ -40,6 +40,7 @@ if (isset($_GET['public'])) {
 	$public = '';
 	$publica = '';
 }
+require_once "../includes/sandboxdomainredirect.php";
 if (isset($_GET['reset'])) {
 	echo "Session reset";
 	exit;

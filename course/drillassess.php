@@ -4,6 +4,7 @@
 
 $init_csrfp_scope = 'question';
 require_once "../init.php";
+require_once "../includes/sandboxdomainredirect.php";
 if ($courseUIver > 1) {
     require_once '../assess2/AssessStandalone.php';
     $a2 = new AssessStandalone($DBH);

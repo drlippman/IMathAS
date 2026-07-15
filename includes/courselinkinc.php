@@ -2,6 +2,7 @@
 // IMathAS: shared helpers for internal course-navigation links inserted via the
 // TinyMCE "courselink" plugin -- URL building, itemorder tree lookups, and the
 // remap/strip logic used during course copy and export.
+require_once __DIR__ . '/sandboxdomainurl.php';
 
 // Builds the stable URL for a course item. $itemtype is one of
 // Assessment|LinkedText|Forum|Wiki|Drill|InlineText|Block.
@@ -26,7 +27,7 @@ function getCourseItemUrl($itemtype, $cid, $id) {
             if ($ver > 1) {
                 return "$imasroot/assess2/?cid=$cid&aid=$id";
             } else {
-                return "$imasroot/assessment/showtest.php?id=$id&cid=$cid";
+                return sandboxDomainUrl("assessment/showtest.php?id=$id&cid=$cid");
             }
         case 'LinkedText':
             return "$imasroot/course/showlinkedtext.php?cid=$cid&id=$id";
@@ -35,7 +36,7 @@ function getCourseItemUrl($itemtype, $cid, $id) {
         case 'Wiki':
             return "$imasroot/wikis/viewwiki.php?cid=$cid&id=$id";
         case 'Drill':
-            return "$imasroot/course/drillassess.php?cid=$cid&daid=$id";
+            return sandboxDomainUrl("course/drillassess.php?cid=$cid&daid=$id");
         case 'InlineText':
             return "$imasroot/course/course.php?cid=$cid&showinline=$id#inline$id";
         case 'Block':

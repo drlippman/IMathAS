@@ -29,7 +29,7 @@ if ($isltilimited || $inTreeReader) {
 }
 
 // Sandboxed mode requires a real sandbox-serving domain
-// ($CFG['assess2-sandbox-domain']) - the frame is always given
+// ($CFG['sandbox-domain']) - the frame is always given
 // allow-same-origin (see below), which is only safe when that "same
 // origin" is a genuinely different domain from this page's; granting it on
 // this same domain (no domain configured) would hand the frame full access
@@ -39,7 +39,7 @@ if ($isltilimited || $inTreeReader) {
 // origin (which broke TinyMCE - it creates its own nested iframe for
 // editing, and sandbox restrictions propagate to force that nested iframe
 // opaque too, which TinyMCE's own code can't work around).
-$sandboxDomain = rtrim($CFG['assess2-sandbox-domain'] ?? '', '/');
+$sandboxDomain = rtrim($CFG['sandbox-domain'] ?? '', '/');
 
 if (empty($CFG['assess2-sandboxed']) || $sandboxDomain === '') {
   // ===== legacy direct-render path (feature flag off, or no sandbox domain configured) =====
@@ -105,7 +105,7 @@ if (empty($CFG['assess2-sandboxed']) || $sandboxDomain === '') {
 // which the frame never has access to. See javascript/sandboxproxy.js and
 // assess2/vue-src/src/sandboxRpc.js.
 //
-// Shares $CFG['assess2-sandboxed']/$CFG['assess2-sandbox-domain'] with
+// Shares $CFG['assess2-sandboxed']/$CFG['sandbox-domain'] with
 // gbviewassess.php (see config.php's comment on that flag) rather than
 // having its own - both pages became sandboxed together as one migration.
 $frameQs = 'cid='.$cid.'&aid='.$aid;

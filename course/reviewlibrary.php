@@ -5,6 +5,7 @@
 /*** master php includes *******/
 $init_csrfp_scope = 'question';
 require_once "../init.php";
+require_once "../includes/sandboxdomainredirect.php";
 
 
  //set some page specific variables and counters

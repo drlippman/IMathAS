@@ -18,6 +18,7 @@ if (!isset($_GET['cid']) || $_GET['cid']==="embedq") {
 	$init_csrfp_scope = 'question';
 	require_once "../init.php";
 }
+require_once "../includes/sandboxdomainredirect.php";
 
 if (!isset($_GET['id'])) {
 	exit;

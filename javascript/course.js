@@ -350,7 +350,10 @@ function showcalcontentsid(elid) {
 			} else if (caleventsarr[elid].data[i].type=='DE') {
 				html += '<li><span class="calitem" '+(caleventsarr[elid].data[i].color==""?"":('style="background-color:'+caleventsarr[elid].data[i].color+'"'))+'>'+ caleventsarr[elid].data[i].tag+'</span> ';
 				if (caleventsarr[elid].data[i].id != null) {
-					html += '<a href="../course/drillassess.php?cid='+cid+'&daid='+caleventsarr[elid].data[i].id+'">';
+					// link is built server-side (calendardisp.php), not
+					// here, so it can point at the sandbox domain when
+					// configured - this script has no access to that config.
+					html += '<a href="'+caleventsarr[elid].data[i].link+'">';
 					html += caleventsarr[elid].data[i].name + '</a>';
 				} else {
 					html += caleventsarr[elid].data[i].name;

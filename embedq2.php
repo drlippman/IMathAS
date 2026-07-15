@@ -11,6 +11,7 @@
 
 $init_skip_csrfp = true;
 require_once "./init_without_validate.php";
+require_once "includes/sandboxdomainredirect.php";
 
 require_once './assess2/AssessStandalone.php';
 require_once "includes/JWT.php";

@@ -3,6 +3,7 @@
 if (!isset($userid)) { // prevent direct calls
 	exit;
 }
+require_once __DIR__ . '/sandboxdomainurl.php';
 // Function to show calendar, used by showcalendar and courseshowitems
 
 if (isset($_GET['calstart']) && isset($_GET['cid'])) {
@@ -530,7 +531,12 @@ while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 		"time"=>$time,
 		"name"=> $row[1],
 		"tag"=>$tag,
-		"color"=> $colors
+		"color"=> $colors,
+		// id/link: the actual drill-taking link, built here (not in
+		// course.js) so it can point at $CFG['sandbox-domain'] when
+		// configured - course.js has no access to that config value.
+		"id"=>$row[0],
+		"link"=>sandboxDomainUrl("course/drillassess.php?cid=$cid&daid=".$row[0])
 	);
 	if (isset($teacherid)) {
 		$json['editlink'] = true;

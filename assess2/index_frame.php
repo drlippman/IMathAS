@@ -47,7 +47,7 @@ if ($isltilimited || $inTreeReader) {
 
 // The wrapper passes its own origin explicitly (see index.php) since this
 // frame may be served from a different domain than the wrapper (see
-// $CFG['assess2-sandbox-domain']), in which case deriving it from this
+// $CFG['sandbox-domain']), in which case deriving it from this
 // request's own HTTP_HOST would compute the frame's host, not the
 // wrapper's. Falls back to self-derivation only if it's somehow missing.
 if (isset($_GET['wraporigin']) && preg_match('/^https?:\/\/[a-zA-Z0-9.\-]+(:\d+)?$/', $_GET['wraporigin'])) {

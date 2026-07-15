@@ -3,6 +3,7 @@
 //(c) 2007 David Lippman
 	$init_csrfp_scope = 'question';
 	require_once "../init.php";
+	require_once "../includes/sandboxdomainredirect.php";
 	require_once "../includes/filehandler.php";
   require_once "../includes/TeacherAuditLog.php";
 

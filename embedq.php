@@ -5,6 +5,7 @@ $init_skip_csrfp = true;
 $inline_choicemap = !empty($CFG['GEN']['choicesalt']) ? $CFG['GEN']['choicesalt'] : 'test';
 require_once "./init_without_validate.php";
 unset($init_skip_csrfp);
+require_once "includes/sandboxdomainredirect.php";
 
 header('P3P: CP="ALL CUR ADM OUR"');
 $public = '?public=true';
