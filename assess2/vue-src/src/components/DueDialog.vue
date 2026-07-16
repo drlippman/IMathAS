@@ -55,7 +55,6 @@
 import Icons from '@/components/widgets/Icons.vue';
 import A11yDialog from './a11y-dialog';
 import { store, actions } from '@/basicstore';
-import { sandboxNavigate } from '@/sandboxRpc';
 
 export default {
   name: 'DueDialog',
@@ -110,7 +109,7 @@ export default {
       this.closeDialog();
       if (window.exiturl && window.exiturl !== '') {
         store.noUnload = true;
-        sandboxNavigate('exit', {}, window.exiturl);
+        window.location = window.exiturl;
       } else {
         actions.routeToStart();
       }

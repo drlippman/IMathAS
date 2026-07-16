@@ -1,6 +1,6 @@
 import { reactive, nextTick } from 'vue';
 import { mapInterquestionTexts } from '@/mixins/maptexts';
-import { sandboxAjax, sandboxNavigate } from '../sandboxRpc';
+import { sandboxAjax } from '../sandboxRpc';
 
 export const store = reactive({
   assessInfo: null,
@@ -231,10 +231,9 @@ export const actions = {
     ) {
       store.saving = 'saved';
       if (exit) {
-        sandboxNavigate('exit', {}, window.exiturl);
+        window.location = window.exiturl;
       } else if (nextstu) {
-        sandboxNavigate('nextstu', { uid: store.assessInfo.nextstu, from: nextstuFrom }, nextstuurl);
-      }
+        window.location = nextstuurl;      }
       return;
     }
     const qs = store.queryString;
@@ -261,10 +260,10 @@ export const actions = {
           store.feedbacks = {};
         }
         if (exit) {
-          sandboxNavigate('exit', {}, window.exiturl);
+          window.location = window.exiturl;
           return;
         } else if (nextstu) {
-          sandboxNavigate('nextstu', { uid: store.assessInfo.nextstu, from: nextstuFrom }, nextstuurl);
+          window.location = nextstuurl;          
           return;
         }
 
@@ -438,7 +437,7 @@ export const actions = {
         // TODO: update displayed data rather than just exiting
         if (store.clearAttempts.type === 'all' && data.keepver === 0) {
           // cleared all - exit
-          sandboxNavigate('exit', {}, window.exiturl);
+          window.location = window.exiturl;
         } else if (store.clearAttempts.type === 'all') {
           // reload whole mess
           actions.loadGbAssessData();

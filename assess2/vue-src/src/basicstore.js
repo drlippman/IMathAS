@@ -1,7 +1,7 @@
 import { reactive, nextTick } from 'vue';
 import Router from './router';
 import { mapInterquestionTexts, mapInterquestionPages } from '@/mixins/maptexts';
-import { sandboxAjax, sandboxNavigate } from './sandboxRpc';
+import { sandboxAjax } from './sandboxRpc';
 
 export const store = reactive({
   assessInfo: null,
@@ -377,7 +377,7 @@ export const actions = {
       } else if (store.assessInfo.available === 'yes') {
         Router.push('/');
       } else {
-        sandboxNavigate('exit', {}, window.exiturl);
+        window.location = window.exiturl;
       }
       return;
     }
@@ -408,7 +408,7 @@ export const actions = {
         } else if (store.assessInfo.available === 'yes') {
           Router.push('/');
         } else {
-          sandboxNavigate('exit', {}, window.exiturl);
+          window.location = window.exiturl;
         }
       })
       .fail((xhr, textStatus, errorThrown) => {

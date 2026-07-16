@@ -18,7 +18,6 @@
 import Icons from '@/components/widgets/Icons.vue';
 import MenuButton from '@/components/widgets/MenuButton.vue';
 import { store } from '@/basicstore';
-import { sandboxGBShow } from '@/sandboxRpc';
 
 /*
  Dropdown menu for LTI users
@@ -47,7 +46,7 @@ export default {
       out.push({
         label: this.$t('lti-userprefs'),
         onclick: () => {
-          sandboxGBShow(
+          window.GB_show(
             this.$t('lti-userprefs'),
             store.APIbase + '../admin/ltiuserprefs.php?cid=' + store.cid + '&greybox=true',
             800, 'auto', true, 0, 0,

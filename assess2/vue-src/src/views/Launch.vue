@@ -148,7 +148,6 @@ import SummaryGbScore from '@/components/summary/SummaryGbScore.vue';
 import Icons from '@/components/widgets/Icons.vue';
 
 import { store, actions } from '@/basicstore';
-import { sandboxNavigate, sandboxGBShow } from '@/sandboxRpc';
 
 export default {
   name: 'Launch',
@@ -304,10 +303,10 @@ export default {
       this.newGroupMembers = newMembers;
     },
     exitAssess () {
-      sandboxNavigate('exit', {}, window.exiturl);
+      window.location = window.exiturl;
     },
     showUserPrefs () {
-      sandboxGBShow(
+      window.GB_show(
         this.$t('lti-userprefs'),
         store.APIbase + '../admin/ltiuserprefs.php?cid=' + store.cid + '&greybox=true',
         800, 'auto', true, 0, 0,
