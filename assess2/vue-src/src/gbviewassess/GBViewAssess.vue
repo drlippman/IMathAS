@@ -763,7 +763,7 @@ export default {
       return 'index.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid;
     },
     activityLogUrl () {
-      return '../course/viewactionlog.php?cid=' + store.cid + '&uid=' + store.uid;
+      return store.APIbase + '../course/viewactionlog.php?cid=' + store.cid + '&uid=' + store.uid;
     },
     showQuestion () {
       const out = {};

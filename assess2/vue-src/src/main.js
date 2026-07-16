@@ -4,11 +4,11 @@ import router from './router';
 import { fluent } from './i18n';
 import { initSandboxRpc } from './sandboxRpc';
 
-// window.imathasSandboxed/window.wrapperOrigin are set by an inline script
-// in index_frame.php only when actually running inside the sandboxed player
-// iframe - unset (and this a no-op) when running unsandboxed
+// window.imathasSandboxed is set by an inline script in index.php only when
+// actually running sandboxed (self-redirected to $CFG['sandbox-domain']) -
+// unset (and this a no-op) when running unsandboxed
 if (window.imathasSandboxed) {
-  initSandboxRpc(window.wrapperOrigin);
+  initSandboxRpc();
 }
 
 createApp(App)

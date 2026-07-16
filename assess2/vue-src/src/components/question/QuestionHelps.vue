@@ -97,7 +97,7 @@ export default {
       return this.qn + '-' + qsid + '-' + seed + '-' + store.aid + '-' + ver;
     },
     messageHref () {
-      let href = window.imasroot + '/msgs/msglist.php?';
+      let href = store.APIbase + '../msgs/msglist.php?';
       href += window.$.param({
         cid: store.cid,
         add: 'new',
@@ -107,7 +107,7 @@ export default {
       return href;
     },
     forumHref () {
-      let href = window.imasroot + '/forums/thread.php?';
+      let href = store.APIbase + '../forums/thread.php?';
       href += window.$.param({
         cid: store.cid,
         forum: store.assessInfo.help_features.forum,

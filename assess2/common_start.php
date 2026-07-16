@@ -80,20 +80,22 @@ if (!empty($_POST['practice']) && $_POST['practice'] === 'false') {
   $_POST['practice'] = false;
 }
 
-if ($_SERVER['HTTP_HOST'] == 'localhost') {
-  //to help with development, while vue runs on 8080
-  if (!empty($CFG['assess2-use-vue-dev'])) {
-    header('Access-Control-Allow-Origin: '. $CFG['assess2-use-vue-dev-address']);
+if (empty($common_start_skip_headers)) {
+  if ($_SERVER['HTTP_HOST'] == 'localhost') {
+    //to help with development, while vue runs on 8080
+    if (!empty($CFG['assess2-use-vue-dev'])) {
+      header('Access-Control-Allow-Origin: '. $CFG['assess2-use-vue-dev-address']);
+    }
+    header("Access-Control-Allow-Credentials: true");
+    header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
+    header("Access-Control-Allow-Headers: Origin");
+  } 
+  if (empty($_POST['redirect'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    // server already likely delivers this, but no harm in being explicit
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('X-Content-Type-Options: nosniff');
   }
-  header("Access-Control-Allow-Credentials: true");
-  header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
-  header("Access-Control-Allow-Headers: Origin");
-} 
-if (empty($_POST['redirect'])) {
-  header('Content-Type: application/json; charset=utf-8');
-  // server already likely delivers this, but no harm in being explicit
-  header('Cache-Control: no-store, no-cache, must-revalidate');
-  header('X-Content-Type-Options: nosniff');
 }
 
 $useeditor = "noinit";

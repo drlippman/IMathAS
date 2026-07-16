@@ -107,7 +107,7 @@ export default {
       return store.assessInfo.submitby;
     },
     licenseUrl () {
-      return window.imasroot + '/course/showlicense.php?id=' + this.qinfo.questionsetid;
+      return store.APIbase + '../course/showlicense.php?id=' + this.qinfo.questionsetid;
     }
   }
 };

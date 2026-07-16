@@ -9,11 +9,11 @@ import { initSandboxRpc } from '../sandboxRpc';
 
 // Vue.use(VueResource)
 
-// window.imathasSandboxed/window.wrapperOrigin are set by an inline script
-// in gbviewassess_frame.php only when actually running inside the sandboxed
-// player iframe - unset (and this a no-op) when running unsandboxed
+// window.imathasSandboxed is set by an inline script in gbviewassess.php
+// only when actually running sandboxed (self-redirected to
+// $CFG['sandbox-domain']) - unset (and this a no-op) when running unsandboxed
 if (window.imathasSandboxed) {
-  initSandboxRpc(window.wrapperOrigin);
+  initSandboxRpc();
 }
 
 const app = createApp(GBViewAssess)
