@@ -1,10 +1,7 @@
 // RPC shim used by assess2/index.php and assess2/gbviewassess.php when
-// running sandboxed (see $CFG['assess2-sandboxed']). These pages are now
-// served directly from $CFG['sandbox-domain'] as normal, real-origin
-// top-level pages (see includes/sandboxdomainredirect.php) rather than
-// nested in an opaque-origin iframe - navigation, cookies, and modal
-// positioning all work natively now, so this module only still has to proxy
-// one thing: real network calls. The page is never issued a real CSRF token
+// running sandboxed. These pages are served directly from $CFG['sandbox-domain'] 
+// as normal, real-origin top-level pages (see includes/sandboxdomainredirect.php).
+// The page is never issued a real CSRF token
 // ($init_skip_csrfp in index.php/gbviewassess.php, since it renders
 // untrusted, instructor-authored question content), so it can't make a real
 // request itself. A hidden iframe (#apiconduit) pointing at a small conduit
@@ -15,8 +12,8 @@
 // (also used by course/gradeallq2.php, a non-Vue page) proxies on the other
 // end of the bridge.
 //
-// The same compiled bundle also still runs unsandboxed (feature flag off,
-// or no sandbox domain configured), signaled by window.imathasSandboxed
+// The same compiled bundle also still runs unsandboxed (no sandbox domain 
+// configured), signaled by window.imathasSandboxed
 // being unset - in that case sandboxAjax() falls back to exactly what the
 // direct $.ajax() call did before, so there is one code path for both modes
 // rather than a second bundle to maintain.

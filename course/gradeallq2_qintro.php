@@ -1,8 +1,7 @@
 <?php
 // IMathAS: gradeallq2 question intro - interquestion text + the top-level
 // rubric box for the current question. Required from gradeallq2.php, whether
-// rendering unsandboxed or sandboxed (self-redirected to
-// $CFG['sandbox-domain'] - see that file's $gradeallq2Sandboxed). Assumes
+// rendering unsandboxed or sandboxed. Assumes
 // the including scope has defined $curqloc, $interquestion_text, $qid.
 if (!isset($qid)) { exit; }
 

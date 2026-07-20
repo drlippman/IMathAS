@@ -244,7 +244,7 @@ while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 			"name"=> $row['name'],
 			'ver'=> $row['ver'],
 			// built here, not in course.js, so the v1 (showtest.php) case can
-			// point at $CFG['sandbox-domain'] when configured - course.js has
+			// point at sandbox domain when configured - course.js has
 			// no access to that config value.
 			"link"=>($row['ver'] > 1) ? "$imasroot/assess2/?cid=$cid&aid=".$row['id'] : $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id=".$row['id']
 		);

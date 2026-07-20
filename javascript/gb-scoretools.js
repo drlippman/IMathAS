@@ -128,11 +128,16 @@ function preprint() {
 	document.getElementById("preprint").style.display = "none";
 }
 function quicksave() {
-	var qs = '?' + $("#mainform").attr("action").split('?')[1] + '&quick=true';
+	var action = $("#mainform").attr("action");
+	var qs = '?' + action.split('?')[1] + '&quick=true';
 	$("#quicksavenotice").html(_("Saving...") + ' <img src="'+staticroot+'/img/updating.gif"/>');
 	tinymce.triggerSave();
 	sandboxAjax('update', {
-		url: window.location.pathname + qs,
+		// The unsandboxed fallback needs the update handler's own path -
+		// it's a sibling file of this page (gradeallq2_update.php next to
+		// gradeallq2.php), not this page's own path, so it comes from the
+		// form's action rather than window.location.
+		url: action.split('?')[0] + qs,
 		qs: qs,
 		type: 'POST',
 		dataType: 'text',
@@ -169,14 +174,15 @@ function initGradeallqFormBridge() {
 	form.addEventListener('submit', function(event) {
 		event.preventDefault();
 		if (typeof tinymce !== 'undefined') { tinymce.triggerSave(); }
-		var qs = '?' + $(form).attr("action").split('?')[1];
+		var action = $(form).attr("action");
+		var qs = '?' + action.split('?')[1];
 		var data = $(form).serialize();
 		var submitter = event.submitter;
 		if (submitter && submitter.name) {
 			data += '&' + encodeURIComponent(submitter.name) + '=' + encodeURIComponent(submitter.value);
 		}
 		sandboxAjax('formsubmit', {
-			url: window.location.pathname + qs,
+			url: action.split('?')[0] + qs,
 			qs: qs,
 			type: 'POST',
 			dataType: 'text',

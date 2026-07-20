@@ -8,23 +8,22 @@
 require_once '../includes/sanitize.php';
 require_once '../config.php';
 $sandboxDomain = rtrim($CFG['sandbox-domain'] ?? '', '/');
-// See $CFG['assess2-sandboxed']'s comment in config.php - both the flag and
-// the domain are required for sandboxing to activate. Shared with
-// assess2/index.php (see that comment too) rather than having its own -
-// both pages became sandboxed together as one migration.
-$assess2Sandboxed = !empty($CFG['assess2-sandboxed']) && $sandboxDomain !== '';
+// enable sandboxing by defining the sandbox-domain
+$assess2Sandboxed = $sandboxDomain !== '';
 if ($assess2Sandboxed) {
-  // This page renders the Vue app directly, but - unlike the unsandboxed
-  // path below - never makes a real network request itself: every
+  // This page renders the Vue app directly on the sandbox domain, 
+  // but - unlike the unsandboxed path below - never makes a real 
+  // network request itself: every
   // save/load call instead goes through a hidden iframe
-  // (gbviewassess_conduit.php, served from the *main* site) that holds the
-  // real token. See assess2/vue-src/src/sandboxRpc.js.
+  // (gbviewassess_conduit.php, served from the main domain) that 
+  // holds the real token. See assess2/vue-src/src/sandboxRpc.js.
   $init_skip_csrfp = true;
 } else {
   $init_csrfp_scope = 'question';
 }
 require_once '../init.php';
 if ($assess2Sandboxed) {
+  // ensure its served on the sandbox domain
   require_once '../includes/sandboxdomainredirect.php';
 }
 
@@ -56,17 +55,10 @@ if ($isltilimited || $inTreeReader) {
   $hideAllHeaderNav = true;
 }
 
-// $GLOBALS['basesiteurl'] reflects *this* request's own host - correct for
-// the unsandboxed path, but once self-redirected to the sandbox domain it
-// would point there instead, which is wrong for links this page still needs
-// to build back to the main site (APIbase, exitUrl, the conduit iframe's
-// src). $mainBaseUrl is the main-site equivalent, used only when sandboxed.
-if ($assess2Sandboxed) {
-  $mainBaseUrl = isset($CFG['base-domain']) ? (rtrim($CFG['base-domain'], '/') . $imasroot) : $GLOBALS['basesiteurl'];
-  $linkBaseUrl = $mainBaseUrl;
-} else {
-  $linkBaseUrl = $GLOBALS['basesiteurl'];
-}
+// If $CFG['base-domain'] is set, basesiteurl will be based on that.
+// If not sandboxing, basesiteurl should be for the only domain anyway.
+// Links are to the main site.
+$linkBaseUrl = $GLOBALS['basesiteurl'];
 
 if ($from=='isolate') {
   $exitUrl =  $linkBaseUrl . "/course/isolateassessgrade.php?stu=$stu&cid=$cid&aid=$aid";
@@ -103,10 +95,7 @@ $pagetitle = _('Assessment Detail');
 require_once '../header.php';
 
 if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$isdiag) {
-  // Absolute (via $linkBaseUrl), not $imasroot-relative like this used
-  // before sandboxing existed - relative would stay on sandbox-domain when
-  // this page is running there, but these pages are only ever served from
-  // the main site.
+  // Absolute links; these pages are only ever served from the main site.
   echo "<div class=breadcrumb>";
   if ($isltilimited) {
     echo "$breadcrumbbase ";
@@ -157,15 +146,15 @@ if ($isOldChrome) {
 }
 
 if ($assess2Sandboxed) {
-  $conduitSrc = $mainBaseUrl . '/assess2/gbviewassess_conduit.php?cid='.$cid.'&aid='.$aid;
+  $conduitSrc = $GLOBALS['basesiteurl'] . '/assess2/gbviewassess_conduit.php?cid='.$cid.'&aid='.$aid;
+  // general.js's image_upload_handler (used by tinymce's inline image insert)
+  // uses its own independent bridge to #apiconduit, separate from the Vue
+  // app's sandboxRpc.js - both listen on the same iframe without conflict, but
+  // this one still needs to be wired up explicitly, hence the initSandboxBridge call below.
+  // See course/gradeallq2.php's identical call.
 ?>
 <iframe id="apiconduit" title="" src="<?php echo Sanitize::encodeStringForDisplay($conduitSrc); ?>" style="display:none;" aria-hidden="true"></iframe>
 <script type="text/javascript">
-// general.js's image_upload_handler (used by tinymce's inline image insert)
-// uses its own independent bridge to #apiconduit, separate from the Vue
-// app's sandboxRpc.js - both listen on the same iframe without conflict, but
-// this one still needs to be wired up explicitly. See course/gradeallq2.php's
-// identical call.
 initSandboxBridge();
 </script>
 <?php } ?>

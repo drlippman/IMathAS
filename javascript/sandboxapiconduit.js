@@ -22,11 +22,11 @@
 // 'json') or { url, dataType, navigateOnSuccess } (e.g. dataType: 'text', or
 // a url outside the usual apibase, like tinymce8/upload_handler.php).
 // navigateOnSuccess is for an endpoint whose real handler wants to send the
-// caller to a different page on success (e.g. gradeallq2.php's full-form
-// submit, as opposed to its quicksave variant) - the real endpoint must
-// respond with that target URL as plain response *data*, not an HTTP
+// caller to a different page on success (e.g. gradeallq2_update.php's
+// full-form submit, as opposed to its quicksave variant) - the real endpoint
+// must respond with that target URL as plain response *data*, not an HTTP
 // redirect: an actual redirect would have to be auto-followed by this same-
-// origin ajax call, and gradeallq2.php's own success target is often itself
+// origin ajax call, and its target (gradeallq2.php) is often itself
 // self-redirect-to-sandbox-domain territory, i.e. cross-origin from here -
 // which CORS blocks for a script-followed redirect (unlike a real top-level
 // navigation, which isn't subject to CORS at all). So instead of the normal

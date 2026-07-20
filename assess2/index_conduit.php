@@ -1,7 +1,7 @@
 <?php
 // IMathAS: hidden RPC conduit for assess2/index.php's sandboxed player.
 // Loaded in a hidden iframe by index.php when running sandboxed (see
-// $CFG['assess2-sandboxed']). This page holds the *real* CSRF token -
+// $CFG['sandbox-domain']). This page holds the *real* CSRF token -
 // index.php itself never gets one once sandboxed ($init_skip_csrfp there),
 // since it renders untrusted, instructor-authored question content and must
 // never be able to forge a request directly. Every load/save/score call

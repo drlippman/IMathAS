@@ -2,21 +2,20 @@
 // IMathAS: hidden RPC conduit for course/gradeallq2.php's sandboxed grading
 // page. Loaded in a hidden iframe by gradeallq2.php when running sandboxed
 // (see $CFG['gradeallq2-sandboxed']). This page holds the *real* CSRF
-// token - gradeallq2.php's own sandboxed, self-redirected instance never
-// gets one ($init_skip_csrfp there), since it renders untrusted,
-// instructor-authored question content and must never be able to forge a
-// request directly. quicksave() and the mainform submit (both in
-// javascript/gb-scoretools.js) proxy through here via postMessage instead -
-// this just relays to gradeallq2.php's own ?update=true handler on the
-// *main* site, using this page's own real token, exactly like an
-// unsandboxed page's native form submit already does.
+// token - gradeallq2.php itself never gets one ($init_skip_csrfp there),
+// since it renders untrusted, instructor-authored question content and must
+// never be able to forge a request directly. quicksave() and the mainform
+// submit (both in javascript/gb-scoretools.js) proxy through here via
+// postMessage instead - this just relays to gradeallq2_update.php's real
+// save handler on the *main* site, using this page's own real token, exactly
+// like an unsandboxed page's native form submit already does.
 //
 // Unlike assess2's conduits, this doesn't need to re-run any per-course
 // auth/data-loading logic of its own - it never processes anything itself,
-// it only relays to the one real endpoint (gradeallq2.php), which already
-// independently re-validates auth/cid/aid/qid/canedit on every request. The
-// login check below is just a cheap, no-DB-query sanity gate before
-// bothering to embed a live page.
+// it only relays to the one real endpoint (gradeallq2_update.php), which
+// already independently re-validates auth/cid/aid/qid/canedit on every
+// request. The login check below is just a cheap, no-DB-query sanity gate
+// before bothering to embed a live page.
 
 $init_csrfp_scope = 'question';
 require_once "../init.php";
@@ -41,10 +40,10 @@ var sandboxDomainOrigin = <?php echo json_encode($sandboxDomain); ?>;
 <script src="<?php echo $staticroot;?>/javascript/sandboxapiconduit.js?v=1"></script>
 <script>
 (function() {
-  var wrapperUrl = <?php echo json_encode($GLOBALS['basesiteurl'] . '/course/gradeallq2.php'); ?>;
+  var updateUrl = <?php echo json_encode($GLOBALS['basesiteurl'] . '/course/gradeallq2_update.php'); ?>;
   var endpointMap = {
-    'update': { url: wrapperUrl, dataType: 'text' },
-    'formsubmit': { url: wrapperUrl, dataType: 'text', navigateOnSuccess: true },
+    'update': { url: updateUrl, dataType: 'text' },
+    'formsubmit': { url: updateUrl, dataType: 'text', navigateOnSuccess: true },
     'uploadfile': { url: <?php echo json_encode($GLOBALS['basesiteurl'] . '/tinymce8/upload_handler.php'); ?>, dataType: 'json' }
   };
   initSandboxApiConduit(endpointMap);

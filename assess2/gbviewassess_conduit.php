@@ -1,7 +1,7 @@
 <?php
 // IMathAS: hidden RPC conduit for assess2/gbviewassess.php's sandboxed
 // player. Loaded in a hidden iframe by gbviewassess.php when running
-// sandboxed (see $CFG['assess2-sandboxed']). This page holds the *real*
+// sandboxed. This page is served on the main domain and holds the *real*
 // CSRF token - gbviewassess.php itself never gets one once sandboxed
 // ($init_skip_csrfp there), since it renders untrusted, instructor-authored
 // question content and must never be able to forge a request directly.

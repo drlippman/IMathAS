@@ -1,7 +1,6 @@
 <?php
 // IMathAS: gradeallq2 "Filters and Options" panel - required from
-// gradeallq2.php, whether rendering unsandboxed or sandboxed (self-redirected
-// to $CFG['sandbox-domain'] - see that file's $gradeallq2Sandboxed). Assumes
+// gradeallq2.php, whether rendering unsandboxed or sandboxed. Assumes
 // the including scope has already defined $page, $deffbtext, $canedit.
 if (!isset($page)) { exit; }
 

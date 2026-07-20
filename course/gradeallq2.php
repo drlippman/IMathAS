@@ -13,32 +13,22 @@
 	require_once '../includes/sanitize.php';
 	require_once "../config.php";
 	$sandboxDomain = rtrim($CFG['sandbox-domain'] ?? '', '/');
-	$sandboxHostPort = preg_replace('#^https?://#i', '', $sandboxDomain);
 	// See $CFG['gradeallq2-sandboxed']'s comment in config.php - both the
 	// flag and the domain are required for sandboxing to activate.
 	$gradeallq2Sandboxed = !empty($CFG['gradeallq2-sandboxed']) && $sandboxDomain !== '';
-	// Whether *this specific request* is arriving on the configured sandbox
-	// host - unlike assess2's index.php/gbviewassess.php (separate conduit
-	// files that are *always* real-token endpoints), this same file
-	// (gradeallq2.php) is hit both for the sandboxed, tokenless render *and*
-	// for the conduit's own real, tokened ?update=true save calls (which
-	// land on the main domain) - so the token decision has to be made
-	// per-request, not from the global flag alone.
-	$onSandboxHost = $gradeallq2Sandboxed && isset($_SERVER['HTTP_HOST']) &&
-		strcasecmp($_SERVER['HTTP_HOST'], $sandboxHostPort) === 0;
-	if ($onSandboxHost) {
-		// This instance renders untrusted, instructor-authored question
-		// content, so it never gets a real token - the ?update=true handling
-		// below is also structurally skipped for this instance (see
-		// $onSandboxHost check there), regardless of what a forged request
-		// might send. Real saves go through gradeallq2_conduit.php on the
-		// *main* site instead. See javascript/general.js's sandboxAjax.
+	if ($gradeallq2Sandboxed) {
+		// This file is now display-only - it renders untrusted,
+		// instructor-authored question content, so it never gets a real
+		// token. All saves go through gradeallq2_update.php instead (via
+		// gradeallq2_conduit.php's hidden iframe on the *main* site, which
+		// holds that endpoint's real token). See javascript/general.js's
+		// sandboxAjax.
 		$init_skip_csrfp = true;
 	} else {
 		$init_csrfp_scope = 'question';
 	}
 	require_once "../init.php";
-	if ($gradeallq2Sandboxed && !$onSandboxHost) {
+	if ($gradeallq2Sandboxed) {
 		require_once "../includes/sandboxdomainredirect.php";
 	}
 	require_once "../assess2/AssessInfo.php";
@@ -148,202 +138,6 @@
 	$assess_info = new AssessInfo($DBH, $aid, $cid, false);
 	$assess_info->loadQuestionSettings($qid, true, false);
 	$ptsposs = $assess_info->getQuestionSetting($qid, 'points_possible');
-
-	if (isset($_GET['update']) && $canedit && !$onSandboxHost) {
-		// allscores and allfeedbacks are indexed by userid
-		$allscores = array();
-		$allfeedbacks = array();
-		$grpscores = array();
-		$grpfeedbacks = array();
-		$locs = array();
-		foreach ($_POST as $k=>$v) {
-			if (strpos($k,'-')!==false) {
-				$kp = explode('-',$k);
-				if ($kp[0]=='ud') {
-					//ud-userid-ver-qn-pn
-					$orig = $_POST['os-'.$kp[1].'-'.$kp[2].'-'.$kp[3].'-'.$kp[4]];
-					if ($v != $orig) {
-						if ($v=='N/A') {
-							$allscores[$kp[1]][$kp[2].'-'.$kp[3]][$kp[4]] = -1;
-						} else {
-							$allscores[$kp[1]][$kp[2].'-'.$kp[3]][$kp[4]] = floatval($v);
-						}
-					}
-				} else if ($kp[0]=='fb') {
-					//fb-ver-qn-userid
-					if ($v=='' || $v=='<p></p>') {
-						$v = '';
-					}
-					$allfeedbacks[$kp[3]][$kp[1].'-'.$kp[2]] = $v;
-				}
-			}
-		}
-
-		if (isset($_POST['onepergroup']) && $_POST['onepergroup']==1) {
-			foreach ($_POST['groupuid'] as $grp=>$uid) {
-				if (isset($allscores[$uid])) {  // may not be set if score didn't change
-					$grpscores[$grp] = $allscores[$uid];
-				}
-				$grpfeedbacks[$grp] = $allfeedbacks[$uid];
-			}
-			$onepergroup = true;
-		} else {
-			$onepergroup = false;
-		}
-		$DBH->beginTransaction();
-		$query = "SELECT imas_users.LastName,imas_users.FirstName,imas_assessment_records.* FROM imas_users,imas_assessment_records ";
-		$query .= "WHERE imas_assessment_records.userid=imas_users.id AND imas_assessment_records.assessmentid=:assessmentid ";
-		if ($page != -1 && !$onepergroup && isset($_POST['userid'])) {
-			$query .= " AND imas_users.id=:userid ";
-		}
-        $query .= "ORDER BY imas_users.LastName,imas_users.FirstName FOR UPDATE";
-
-		$stm = $DBH->prepare($query);
-		if ($page != -1 && !$onepergroup && isset($_POST['userid'])) {
-			$stm->execute(array(':assessmentid'=>$aid, ':userid'=>$_POST['userid']));
-		} else {
-			$stm->execute(array(':assessmentid'=>$aid));
-		}
-		$cnt = 0;
-		$updatedata = array();
-		$changesToLog = array();
-
-		while($line=$stm->fetch(PDO::FETCH_ASSOC)) {
-
-			$GLOBALS['assessver'] = $line['ver'];
-
-			if ((!$onepergroup && (isset($allscores[$line['userid']]) || isset($allfeedbacks[$line['userid']]))) ||
-				($onepergroup && (isset($grpscores[$line['agroupid']]) || isset($grpfeedbacks[$line['agroupid']])))
-			) {
-				$assess_record = new AssessRecord($DBH, $assess_info, false);
-				$assess_record->setRecord($line);
-
-				// AssessRecord functions expect score scores in form 'scored-qn-pn',
-				// and feedbacks in form 'scored-qn'
-				$scoresToSet = array();
-				$feedbackToSet = array();
-				$allQns = array();
-				if ($onepergroup) {
-					if ($line['agroupid']==0) { continue;}
-					if (isset($grpscores[$line['agroupid']])) {
-						foreach ($grpscores[$line['agroupid']] as $loc=>$sv) {
-							$allQns[] = $loc;
-							foreach($sv as $pn=>$spv) {
-								$scoresToSet[$loc.'-'.$pn] = $spv;
-							}
-						}
-					}
-					if (isset($grpfeedbacks[$line['agroupid']])) {
-						foreach ($grpfeedbacks[$line['agroupid']] as $loc=>$sv) {
-							$allQns[] = $loc;
-							$feedbackToSet[$loc] = $sv;
-						}
-					}
-				} else {
-					if (isset($allscores[$line['userid']])) {
-						foreach ($allscores[$line['userid']] as $loc=>$sv) {
-							$allQns[] = $loc;
-							foreach($sv as $pn=>$spv) {
-								$scoresToSet[$loc.'-'.$pn] = $spv;
-							}
-						}
-					}
-					if (isset($allfeedbacks[$line['userid']])) {
-						foreach ($allfeedbacks[$line['userid']] as $loc=>$sv) {
-							$allQns[] = $loc;
-							$feedbackToSet[$loc] = $sv;
-						}
-					}
-				}
-
-				$adjustedScores = $assess_record->convertGbScoreOverrides($scoresToSet, $ptsposs);
-				$adjustedFeedbacks = $assess_record->convertGbFeedbacks($feedbackToSet);
-				$changes = $assess_record->setGbScoreOverrides($adjustedScores);
-				$assess_record->setGbFeedbacks($adjustedFeedbacks);
-				$manuallastchange = null;
-				if (!empty($_POST['domanualrelease'])) {
-					if ($assess_record->setManuallyReleased(true)) {
-						$changes['manually_released'] = 1;
-						$manuallastchange = $assess_record->getLastChange();
-					}
-				}
-
-				if (count($adjustedScores) > 0 ||
-					count($adjustedFeedbacks) > 0 ||
-					!empty($changes['manually_released'])
-				) {
-					$assess_record->saveRecord();
-				}
-
-				if (!empty($changes)) {
-					$changesToLog[$line['userid']] = $changes;
-				}
-
-				// Normally it'd only make sense to update LTI scores that changed. But
-				// this is a common trick to force score resends, so until another way
-				// is added, this is removed:  count($adjustedScores) > 0 &&
-				if (strlen($line['lti_sourcedid'])>1) {
-					//update LTI score
-					require_once "../includes/ltioutcomes.php";
-					$gbscore = $assess_record->getGbScore();
-					calcandupdateLTIgrade($line['lti_sourcedid'],$aid,$line['userid'],$gbscore['gbscore'],true, -1, !empty($changes['manually_released']), $manuallastchange);
-				}
-			}
-		}
-
-		if (count($changesToLog)>0) {
-			TeacherAuditLog::addTracking(
-				$cid,
-				"Change Grades",
-				$aid,
-				array(
-					'qid'=>$qid,
-					'changes'=>$changesToLog
-				)
-			);
-		}
-		$DBH->commit();
-
-		// jQuery sends this header by default on same-origin requests -
-		// reliable signal that this came from the conduit's ajax call
-		// (initGradeallqFormBridge() in gb-scoretools.js), not a native
-		// browser form submit. Matters because a native submit needs a real
-		// HTTP redirect (the browser follows it itself, no CORS involved),
-		// but the conduit's ajax call must NOT get one: it always lands on
-		// *this* (main) domain, and following it here would mean the XHR
-		// itself has to follow gradeallq2.php's own subsequent self-redirect
-		// back to the sandbox domain - a same-origin-XHR-follows-into-
-		// cross-origin scenario that CORS blocks. Instead, hand the ajax
-		// caller the target URL as plain response data and let it navigate
-		// the real (visible, top-level) page there itself - see
-		// navigateOnSuccess in javascript/sandboxapiconduit.js.
-		$isAjaxCall = (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest');
-		if (isset($_GET['quick'])) {
-			echo "saved";
-		} else if ($page == -1 || isset($_POST['islaststu'])) {
-            if ($page == -1 && !empty($_POST['prevqid'])) {
-                $redirectUrl = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
-                    . Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
-                    'qid' => intval($_POST['prevqid']), 'r' => Sanitize::randomQueryStringParam(),));
-            } else if ($page == -1 && !empty($_POST['nextqid'])) {
-                $redirectUrl = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
-                    . Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
-                    'qid' => intval($_POST['nextqid']), 'r' => Sanitize::randomQueryStringParam(),));
-            } else {
-                $redirectUrl = $GLOBALS['basesiteurl'] . "/course/gb-itemanalysis2.php?"
-                    . Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
-                        'r' => Sanitize::randomQueryStringParam(),));
-            }
-            if ($isAjaxCall) { echo $redirectUrl; } else { header('Location: ' . $redirectUrl); }
-		} else {
-			$page++;
-			$redirectUrl = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
-				. Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
-					'qid' => $qid, 'page' => $page, 'r' => Sanitize::randomQueryStringParam(),));
-			if ($isAjaxCall) { echo $redirectUrl; } else { header('Location: ' . $redirectUrl); }
-		}
-		exit;
-	}
 
 	require_once "../includes/htmlutil.php";
 
@@ -556,7 +350,7 @@
 	// and Next Question"/"...and Next Student" round trips, since $stu is
 	// never re-sanitized from $_GET). Pre-existing bug, unrelated to
 	// sandboxing - just happened to only bite on this loop-back path.
-	echo "<form id=\"mainform\" method=post action=\"gradeallq2.php?" . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($qsmap)) . "&update=true\">\n";
+	echo "<form id=\"mainform\" method=post action=\"gradeallq2_update.php?" . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($qsmap)) . "\">\n";
 	if ($isgroup>0 && $page == -1) {
 		echo '<p><label><input type="checkbox" name="onepergroup" value="1" onclick="hidegroupdup(this)" /> Grade one per group</label></p>';
 	}

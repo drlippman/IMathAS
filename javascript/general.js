@@ -1928,10 +1928,7 @@ function setCookie(name, value, expires) {
 // Vanilla-JS counterpart to assess2/vue-src/src/sandboxRpc.js, used by
 // course/gradeallq2.php (no build step there). That page is now served
 // directly from $CFG['sandbox-domain'] as a normal, real-origin top-level
-// page (see includes/sandboxdomainredirect.php) rather than nested in an
-// opaque-origin iframe - navigation, cookies, and modal positioning
-// (rubric.js's imasrubric_show) all work natively now, so this only still
-// has to proxy one thing: real network calls. The page is never issued a
+// page (see includes/sandboxdomainredirect.php). The page is never issued a
 // real CSRF token ($init_skip_csrfp in gradeallq2.php's sandboxed instance,
 // since it renders untrusted, instructor-authored question content), so it
 // can't make a real request itself. A hidden iframe (#apiconduit) pointing
@@ -1972,10 +1969,10 @@ function initSandboxBridge() {
 		}
 		if (msg.type === 'imathas-sandbox-navigate-to' && msg.url) {
 			// the conduit made a request whose real handler always responds
-			// with a redirect on success (gradeallq2.php's full-form submit,
-			// as opposed to its quicksave variant) - navigate this (real,
-			// visible) page there ourselves, since the conduit's own hidden
-			// iframe navigating would do nothing visible
+			// with a redirect on success (gradeallq2_update.php's full-form
+			// submit, as opposed to its quicksave variant) - navigate this
+			// (real, visible) page there ourselves, since the conduit's own
+			// hidden iframe navigating would do nothing visible
 			window.location = msg.url;
 			return;
 		}
@@ -1999,11 +1996,11 @@ function initSandboxBridge() {
 // endpoint: allowlisted name - the conduit maps this to a real URL, this
 // page never supplies or influences a URL directly.
 // options: { qs, data, type, dataType, url } - dataType defaults to jQuery's
-// own content-type sniffing if omitted (some endpoints return JSON, this
-// page's own gradeallq2.php?update=true returns plain text). url is only
-// used on the unsandboxed fallback path, for an endpoint that doesn't live
-// at a conduit-known URL the sandboxed path can derive on its own - never
-// sent over postMessage, since on the sandboxed path the conduit's own
+// own content-type sniffing if omitted (some endpoints return JSON,
+// gradeallq2_update.php returns plain text). url is only used on the
+// unsandboxed fallback path, for an endpoint that doesn't live at a
+// conduit-known URL the sandboxed path can derive on its own - never sent
+// over postMessage, since on the sandboxed path the conduit's own
 // endpointMap is what decides the real URL.
 // options.data may be a FormData instance (e.g. a file upload) - File/Blob
 // entries are structured-cloneable, but FormData itself isn't, so it's
