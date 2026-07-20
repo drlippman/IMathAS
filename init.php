@@ -25,6 +25,9 @@ if (!isset($GLOBALS['sandboxbaseurl'])) {
 		$GLOBALS['sandboxbaseurl'] = $GLOBALS['basesiteurl'];
 	}
 }
+if (!empty($CFG['base-domain'])) {
+	$GLOBALS['basesiteurl'] = rtrim($CFG['base-domain'], '/') . $imasroot;
+}
 
 require_once __DIR__ . "/i18n/i18n.php";
 

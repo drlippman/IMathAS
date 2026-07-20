@@ -443,6 +443,29 @@ if ($hasusername) {
     //}
     //$username = $_COOKIE['username'];
 
+    // Block this page from being served on $CFG['sandbox-domain'] unless it
+    // opted into question-scoped CSRF or explicitly skips CSRF ($init_skip_csrfp
+    // - e.g. gradeallq2.php/assess2's conduit-proxied render, which never gets
+    // a token at all). Without this, any page is reachable under that hostname
+    // (same docroot as the main site - see config.php's sandbox-domain
+    // comment), including 'default'-scope pages sharing the same session-wide
+    // token as the rest of the app - letting a malicious question read that
+    // token via a same-origin fetch() to a sibling page and forge privileged,
+    // non-question-related requests with it. Checked here (not in
+    // includes/sandboxdomainredirect.php, which only handles the opposite
+    // direction - redirecting eligible pages *to* the sandbox domain, and is
+    // opt-in per file) so every page that reaches validate.php is covered
+    // regardless of whether it remembered to include that file.
+    if (!empty($CFG['sandbox-domain'])) {
+        $sandboxHostPort = preg_replace('#^https?://#i', '', rtrim($CFG['sandbox-domain'], '/'));
+        if (isset($_SERVER['HTTP_HOST']) && strcasecmp($_SERVER['HTTP_HOST'], $sandboxHostPort) === 0 &&
+            empty($init_skip_csrfp) && ($init_csrfp_scope ?? null) !== 'question'
+        ) {
+            http_response_code(403);
+            exit;
+        }
+    }
+
     // load OWASP CSRF Protector
     if (!empty($CFG['use_csrfp']) && (!isset($init_skip_csrfp) || (isset($init_skip_csrfp) && false == $init_skip_csrfp))) {
         require_once __DIR__ . "/csrfp/simplecsrfp.php";
@@ -609,16 +632,16 @@ if ($hasusername) {
         if ($_SESSION['ltiitemtype'] == 1) {
             if (strpos(basename($_SERVER['PHP_SELF']), 'showtest.php') === false && isset($_GET['cid']) && $_SESSION['ltiitemid'] != $_GET['cid']) {
                 echo "You do not have access to this page";
-                echo "<a href=\"$imasroot/course/course.php?cid={$_SESSION['ltiitemid']}\">Return to course page</a>";
+                echo "<a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid={$_SESSION['ltiitemid']}\">Return to course page</a>";
                 exit;
             }
             $breadcrumbbase = '';
         } else if ($_SESSION['ltiitemtype'] == 0 && $_SESSION['ltirole'] == 'learner') {
             if (isset($_GET['cid'])) {
                 if (isset($_SESSION['ltiitemver']) && $_SESSION['ltiitemver'] > 1) {
-                    $breadcrumbbase = "<a href=\"$imasroot/assess2/?cid=" . Sanitize::courseId($_GET['cid']) . "&aid={$_SESSION['ltiitemid']}\">Assignment</a> &gt; ";
+                    $breadcrumbbase = "<a href=\"{$GLOBALS['basesiteurl']}/assess2/?cid=" . Sanitize::courseId($_GET['cid']) . "&aid={$_SESSION['ltiitemid']}\">Assignment</a> &gt; ";
                 } else {
-                    $breadcrumbbase = "<a href=\"$imasroot/assessment/showtest.php?cid=" . Sanitize::courseId($_GET['cid']) . "&id={$_SESSION['ltiitemid']}\">Assignment</a> &gt; ";
+                    $breadcrumbbase = "<a href=\"{$GLOBALS['basesiteurl']}/assessment/showtest.php?cid=" . Sanitize::courseId($_GET['cid']) . "&id={$_SESSION['ltiitemid']}\">Assignment</a> &gt; ";
                 }
             } else {
                 $breadcrumbbase = '';
@@ -660,13 +683,13 @@ if ($hasusername) {
                 . _('Loading...') . '</div></div> ';
                 //$breadcrumbbase = "<a id=ltihomelink href=\"$imasroot/lti/ltihome.php\">LTI Home</a> &gt; ";
             } else {
-                $breadcrumbbase = "<a href=\"$imasroot/ltihome.php?showhome=true\">LTI Home</a> &gt; ";
+                $breadcrumbbase = "<a href=\"{$GLOBALS['basesiteurl']}/ltihome.php?showhome=true\">LTI Home</a> &gt; ";
             }
         } else {
             $breadcrumbbase = '';
         }
     } else {
-        $breadcrumbbase = "<a href=\"$imasroot/index.php\">Home</a> &gt; ";
+        $breadcrumbbase = "<a href=\"{$GLOBALS['basesiteurl']}/index.php\">Home</a> &gt; ";
     }
 
     if ((isset($_GET['cid']) && $_GET['cid'] != "admin" && $_GET['cid'] > 0) || (isset($_SESSION['courseid']) && strpos(basename($_SERVER['PHP_SELF']), 'showtest.php') !== false)) {
