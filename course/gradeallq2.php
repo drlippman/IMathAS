@@ -13,9 +13,8 @@
 	require_once '../includes/sanitize.php';
 	require_once "../config.php";
 	$sandboxDomain = rtrim($CFG['sandbox-domain'] ?? '', '/');
-	// See $CFG['gradeallq2-sandboxed']'s comment in config.php - both the
-	// flag and the domain are required for sandboxing to activate.
-	$gradeallq2Sandboxed = !empty($CFG['gradeallq2-sandboxed']) && $sandboxDomain !== '';
+	// enable sandboxing by defining the sandbox-domain
+	$gradeallq2Sandboxed = $sandboxDomain !== '';
 	if ($gradeallq2Sandboxed) {
 		// This file is now display-only - it renders untrusted,
 		// instructor-authored question content, so it never gets a real
@@ -394,7 +393,9 @@
 
 	require_once "gradeallq2_qlist.php";
 	if ($gradeallq2Sandboxed) {
-		$conduitSrc = $mainBaseUrl . '/course/gradeallq2_conduit.php?cid='. $cid . '&aid=' . $aid;
+		require_once "../includes/sandboxconduitscope.php";
+		$conduitParams = issueSandboxConduitScope(['cid'=>$cid, 'aid'=>$aid, 'qid'=>$qid]);
+		$conduitSrc = $mainBaseUrl . '/course/gradeallq2_conduit.php?' . http_build_query($conduitParams);
 		echo '<iframe id="apiconduit" title="" src="' . Sanitize::encodeStringForDisplay($conduitSrc) . '" style="display:none;" aria-hidden="true"></iframe>';
 	}
 	$placeinfooter = '<div id="ehdd" class="ehdd">

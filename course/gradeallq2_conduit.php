@@ -1,7 +1,7 @@
 <?php
 // IMathAS: hidden RPC conduit for course/gradeallq2.php's sandboxed grading
 // page. Loaded in a hidden iframe by gradeallq2.php when running sandboxed
-// (see $CFG['gradeallq2-sandboxed']). This page holds the *real* CSRF
+// (see $CFG['sandbox-domain']). This page holds the *real* CSRF
 // token - gradeallq2.php itself never gets one ($init_skip_csrfp there),
 // since it renders untrusted, instructor-authored question content and must
 // never be able to forge a request directly. quicksave() and the mainform
@@ -21,6 +21,12 @@ $init_csrfp_scope = 'question';
 require_once "../init.php";
 if (!isset($teacherid) && !isset($tutorid)) {
   echo "You need to log in as a teacher or tutor to access this page";
+  exit;
+}
+require_once "../includes/sandboxconduitscope.php";
+$conduitScope = verifySandboxConduitScope();
+if (!$conduitScope) {
+  echo "Invalid or tampered request - please reload the grading page";
   exit;
 }
 $sandboxDomain = rtrim($CFG['sandbox-domain'] ?? '', '/');
@@ -46,7 +52,12 @@ var sandboxDomainOrigin = <?php echo json_encode($sandboxDomain); ?>;
     'formsubmit': { url: updateUrl, dataType: 'text', navigateOnSuccess: true },
     'uploadfile': { url: <?php echo json_encode($GLOBALS['basesiteurl'] . '/tinymce8/upload_handler.php'); ?>, dataType: 'json' }
   };
-  initSandboxApiConduit(endpointMap);
+  // The only cid/aid this conduit will ever forward a call against - read
+  // from this page's own URL, but only after verifySandboxConduitScope()
+  // above confirmed its signature (see includes/sandboxconduitscope.php),
+  // so it's still exactly what gradeallq2.php's own render actually signed.
+  var conduitScope = <?php echo json_encode(['cid' => (string)$conduitScope['cid'], 'aid' => (string)$conduitScope['aid'], 'qid' => (string)$conduitScope['qid']]); ?>;
+  initSandboxApiConduit(endpointMap, conduitScope);
 })();
 </script>
 </head>

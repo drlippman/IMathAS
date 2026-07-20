@@ -18,6 +18,18 @@
 // this check, any page could embed it and ride the current user's session
 // through the hidden iframe to make real requests.
 //
+// conduitScope (2nd arg) is the {cid, aid, uid, qid} (uid,qid only where applicable)
+// this conduit was actually authorized for - minted server-side by the
+// trusted top-level page's own render, into includes/sandboxconduitscope.php,
+// and passed down as plain values already resolved by that PHP page (never
+// read from this page's own URL, which the question - sharing the same JS
+// realm as the top-level page's chrome - could otherwise repoint by simply
+// rewriting the iframe's src). Every call's qs is checked against it below:
+// any cid/aid/uid it names must match, or the call is refused, so a
+// malicious question can't ride this conduit's real CSRF token into another
+// course/assessment/user the current teacher happens to have access to -
+// only the one already on screen.
+//
 // endpointMap entries may be a bare URL string (dataType defaults to
 // 'json') or { url, dataType, navigateOnSuccess } (e.g. dataType: 'text', or
 // a url outside the usual apibase, like tinymce8/upload_handler.php).
@@ -34,7 +46,29 @@
 // with that URL so the (real, visible) parent page navigates itself there
 // as a genuine top-level navigation; this hidden iframe navigating itself
 // would do nothing visible anyway.
-function initSandboxApiConduit(endpointMap) {
+function initSandboxApiConduit(endpointMap, conduitScope) {
+	conduitScope = conduitScope || {};
+	function refuse(id, errorThrown) {
+		window.parent.postMessage({
+			type: 'imathas-sandbox-api-response',
+			id: id,
+			ok: false,
+			textStatus: 'error',
+			errorThrown: errorThrown
+		}, sandboxDomainOrigin);
+	}
+	// parses a leading-'?' query string into a plain {key: value} map, same
+	// as the qs this conduit is handed on each call
+	function parseQs(qs) {
+		var params = {};
+		(qs || '').replace(/^\?/, '').split('&').forEach(function(pair) {
+			if (!pair) { return; }
+			var eq = pair.indexOf('=');
+			var key = decodeURIComponent(eq === -1 ? pair : pair.slice(0, eq));
+			params[key] = decodeURIComponent((eq === -1 ? '' : pair.slice(eq + 1)).replace(/\+/g, ' '));
+		});
+		return params;
+	}
 	window.addEventListener('message', function(event) {
 		if (event.source !== window.parent || typeof sandboxDomainOrigin === 'undefined' ||
 			!sandboxDomainOrigin || event.origin !== sandboxDomainOrigin
@@ -45,16 +79,24 @@ function initSandboxApiConduit(endpointMap) {
 		if (!msg || msg.type !== 'imathas-sandbox-api-call' || !msg.id) {
 			return;
 		}
+		// A malicious question runs in the same JS realm as this page's own
+		// chrome, so it can call sandboxAjax() (or postMessage this conduit
+		// directly) with any cid/aid/uid it likes. Refuse anything that names
+		// one outside what this conduit was actually authorized for, rather
+		// than trusting the caller's qs.
+		var qsParams = parseQs(msg.qs);
+		var scopeKeys = ['cid', 'aid', 'uid', 'qid'];
+		for (var i = 0; i < scopeKeys.length; i++) {
+			var key = scopeKeys[i];
+			if (key in qsParams && qsParams[key] !== conduitScope[key]) {
+				refuse(msg.id, 'scope mismatch');
+				return;
+			}
+		}
 		var endpointCfg = endpointMap[msg.endpoint];
 		if (!endpointCfg) {
 			// unknown/unlisted endpoint - refuse rather than guess a URL
-			window.parent.postMessage({
-				type: 'imathas-sandbox-api-response',
-				id: msg.id,
-				ok: false,
-				textStatus: 'error',
-				errorThrown: 'unknown endpoint'
-			}, sandboxDomainOrigin);
+			refuse(msg.id, 'unknown endpoint');
 			return;
 		}
 		var baseUrl = (typeof endpointCfg === 'string') ? endpointCfg : endpointCfg.url;

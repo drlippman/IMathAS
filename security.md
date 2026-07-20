@@ -37,13 +37,19 @@ There are a few levels/options here, depending on your need.
   `$CFG['base-domain']` to `https://www.site.com` and 
   `$CFG['sandbox-domain']` to `https://sb.site.com`.  Do not
   include any path in these, only protocol and domain; imasroot
-  will be appended for path when needed.
+  will be appended for path when needed. 
 
 Note that the file upload whitelist won't allow `.html` or `.js`
 files by default if you're using a local filestore, and if 
 using AWS S3, it will always use the AWS domain for those types
 of files, ensuring no same-site requests are coming from
 user uploaded files.
+
+Note that even with the Advanced setup, a malicious question 
+can make some post requests to question displaying pages, or 
+postMessage requests through the sandboxing conduit. As much 
+as possible, the scope of what it can touch is limited to 
+minimize the potential impact.
 
 ## XSS
 

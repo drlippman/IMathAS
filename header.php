@@ -227,29 +227,29 @@ if (!empty($cid) && !isset($flexwidth) && !isset($hideAllHeaderNav) && !isset($n
 	$c = getactivetab();
 	$a[$c] = 'class="activetab"';
 
-	echo "<li><a {$a['course']} href=\"$imasroot/course/course.php?cid=$cid\">",_('Course'),"</a></li> ";
+	echo "<li><a {$a['course']} href=\"$basesiteurl/course/course.php?cid=$cid\">",_('Course'),"</a></li> ";
 	if (isset($coursemsgset) && $coursemsgset<4) { //messages
-		echo "<li><a {$a['msg']} href=\"$imasroot/msgs/msglist.php?cid=$cid\">",_('Messages'),"</a></li> ";
+		echo "<li><a {$a['msg']} href=\"$basesiteurl/msgs/msglist.php?cid=$cid\">",_('Messages'),"</a></li> ";
 	}
 
 	if (isset($coursetoolset) && ($coursetoolset&2)==0) { //forums
-		echo "<li><a {$a['forum']} href=\"$imasroot/forums/forums.php?cid=$cid\">",_('Forums'),"</a></li>";
+		echo "<li><a {$a['forum']} href=\"$basesiteurl/forums/forums.php?cid=$cid\">",_('Forums'),"</a></li>";
 	}
 
 	if (isset($teacherid)) { //Roster
-		echo "<li><a {$a['roster']} href=\"$imasroot/course/listusers.php?cid=$cid\">",_('Roster'),"</a></li>\n";
+		echo "<li><a {$a['roster']} href=\"$basesiteurl/course/listusers.php?cid=$cid\">",_('Roster'),"</a></li>\n";
 	}
 
 	if (isset($coursetoolset) && ($coursetoolset&1)==0) { //Calendar
-		echo "<li><a {$a['cal']} href=\"$imasroot/course/showcalendar.php?cid=$cid\">",_('Calendar'),"</a></li>\n";
+		echo "<li><a {$a['cal']} href=\"$basesiteurl/course/showcalendar.php?cid=$cid\">",_('Calendar'),"</a></li>\n";
 	}
 
     if (isset($coursetoolset) && ($coursetoolset&4)==0) {
-	    echo "<li><a {$a['gb']} href=\"$imasroot/course/gradebook.php?cid=$cid\">",_('Gradebook'),"</a></li>"; //Gradebook
+	    echo "<li><a {$a['gb']} href=\"$basesiteurl/course/gradebook.php?cid=$cid\">",_('Gradebook'),"</a></li>"; //Gradebook
     }
 
 	if (!isset($haslogout)) { //Log out
-		echo "<li><a href=\"$imasroot/actions.php?action=logout\">",_('Log Out'),"</a></li>";
+		echo "<li><a href=\"$basesiteurl/actions.php?action=logout\">",_('Log Out'),"</a></li>";
 	}
 	echo '</ul>';
 
@@ -271,7 +271,7 @@ require_once "$curdir/filter/filter.php";
 if (!isset($nologo) && !empty($smallheaderlogo)) {
 	echo '<div id="headerlogo" class="hideinmobile" ';
 	if (isset($myrights) && $myrights>10 && !$ispublic && !isset($_SESSION['ltiitemtype'])) {
-		echo 'onclick="GB_show(\''._('My Classes').'\',\''.$imasroot.'/gethomemenu.php\',800,\'auto\',true);"';
+		echo 'onclick="GB_show(\''._('My Classes').'\',\''.$basesiteurl.'/gethomemenu.php\',800,\'auto\',true);"';
 	}
 	echo '>'.$smallheaderlogo.'</div>';
 }

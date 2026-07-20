@@ -12,16 +12,16 @@
 
 $init_csrfp_scope = 'question';
 require_once '../init.php';
-if (empty($_GET['cid']) || empty($_GET['aid'])) {
-  echo 'Error - need to specify course ID and assessment ID in URL';
-  exit;
-}
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($instrPreviewId)) {
   echo "You are not enrolled in this course.  Please return to the <a href=\"../index.php\">Home Page</a> and enroll.";
   exit;
 }
-$cid = Sanitize::onlyInt($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
+require_once '../includes/sandboxconduitscope.php';
+$conduitScope = verifySandboxConduitScope();
+if (!$conduitScope) {
+  echo 'Invalid or tampered request - please reload the assessment page';
+  exit;
+}
 $sandboxDomain = rtrim($CFG['sandbox-domain'] ?? '', '/');
 ?><!DOCTYPE html>
 <html>
@@ -54,7 +54,12 @@ var sandboxDomainOrigin = <?php echo json_encode($sandboxDomain); ?>;
     livepollstatus: apibase + 'livepollstatus.php',
     uploadfile: { url: apibase + '../tinymce8/upload_handler.php', dataType: 'json' }
   };
-  initSandboxApiConduit(endpointMap);
+  // The only cid/aid this conduit will ever forward a call against - read
+  // from this page's own URL, but only after verifySandboxConduitScope()
+  // above confirmed its signature (see includes/sandboxconduitscope.php),
+  // so it's still exactly what index.php's own render actually signed.
+  var conduitScope = <?php echo json_encode(['cid' => (string)$conduitScope['cid'], 'aid' => (string)$conduitScope['aid']]); ?>;
+  initSandboxApiConduit(endpointMap, conduitScope);
 })();
 </script>
 </head>

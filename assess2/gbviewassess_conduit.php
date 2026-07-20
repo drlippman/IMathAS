@@ -13,16 +13,16 @@
 
 $init_csrfp_scope = 'question';
 require_once '../init.php';
-if (empty($_GET['cid']) || empty($_GET['aid'])) {
-  echo 'Error - need to specify course ID and assessment ID in URL';
-  exit;
-}
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
   echo 'Error - you do not have access to this course';
   exit;
 }
-$cid = Sanitize::onlyInt($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
+require_once '../includes/sandboxconduitscope.php';
+$conduitScope = verifySandboxConduitScope();
+if (!$conduitScope) {
+  echo 'Invalid or tampered request - please reload the grading page';
+  exit;
+}
 $sandboxDomain = rtrim($CFG['sandbox-domain'] ?? '', '/');
 ?><!DOCTYPE html>
 <html>
@@ -52,7 +52,16 @@ var sandboxDomainOrigin = <?php echo json_encode($sandboxDomain); ?>;
     endassess: apibase + 'endassess.php',
     uploadfile: { url: apibase + '../tinymce8/upload_handler.php', dataType: 'json' }
   };
-  initSandboxApiConduit(endpointMap);
+  // The only cid/aid/uid this conduit will ever forward a call against -
+  // read from this page's own URL, but only after verifySandboxConduitScope()
+  // above confirmed its signature (see includes/sandboxconduitscope.php),
+  // so it's still exactly what gbviewassess.php's own render actually signed.
+  var conduitScope = <?php echo json_encode([
+    'cid' => (string)$conduitScope['cid'],
+    'aid' => (string)$conduitScope['aid'],
+    'uid' => (string)$conduitScope['uid']
+  ]); ?>;
+  initSandboxApiConduit(endpointMap, conduitScope);
 })();
 </script>
 </head>
