@@ -14,6 +14,7 @@ if (!isset($imasroot)) { exit; }
 ?>
 <script>
 var imasroot = '<?php echo $imasroot; ?>'; var cid = <?php echo (isset($cid) && is_numeric($cid))?$cid:0; ?>;
+var basesiteurl = '<?php echo $basesiteurl; ?>';
 var staticroot = '<?php echo $staticroot; ?>';
 var sandboxDomainOrigin = <?php echo json_encode(!empty($CFG['sandbox-domain']) ? rtrim($CFG['sandbox-domain'], '/') : ''); ?>;
 var uselocaljs = <?php echo !empty($CFG['GEN']['uselocaljs']) ? 'true' : 'false'; ?>;

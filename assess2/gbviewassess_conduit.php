@@ -49,7 +49,8 @@ var sandboxDomainOrigin = <?php echo json_encode($sandboxDomain); ?>;
     gbsave: apibase + 'gbsave.php',
     gbsetlast: apibase + 'gbsetlast.php',
     gbclearattempt: apibase + 'gbclearattempt.php',
-    endassess: apibase + 'endassess.php'
+    endassess: apibase + 'endassess.php',
+    uploadfile: { url: apibase + '../tinymce8/upload_handler.php', dataType: 'json' }
   };
   initSandboxApiConduit(endpointMap);
 })();

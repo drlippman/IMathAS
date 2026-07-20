@@ -1633,7 +1633,6 @@ function setupPopuplinks(base) {
                     attrout.push(pts[0] + '=' + parseInt(pts[1]));
                 }
             }
-            console.log(attrout.join(','));
             window.open(el.href, 'popup_'+el.id, attrout.join(','));
             return false;
         });

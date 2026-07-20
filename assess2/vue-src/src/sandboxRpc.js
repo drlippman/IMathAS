@@ -99,7 +99,6 @@ export function sandboxAjax (endpoint, options) {
   const isFormData = typeof FormData !== 'undefined' && options.data instanceof FormData;
 
   if (endpoint == 'loadassess' && !options.qs.match(/reset/) && window.initassessdata) {
-    console.log('returning prestored');
     return window.jQuery.Deferred().resolve(window.initassessdata).promise();
   }
 

@@ -44,7 +44,8 @@ var sandboxDomainOrigin = <?php echo json_encode($sandboxDomain); ?>;
   var wrapperUrl = <?php echo json_encode($GLOBALS['basesiteurl'] . '/course/gradeallq2.php'); ?>;
   var endpointMap = {
     'update': { url: wrapperUrl, dataType: 'text' },
-    'formsubmit': { url: wrapperUrl, dataType: 'text', navigateOnSuccess: true }
+    'formsubmit': { url: wrapperUrl, dataType: 'text', navigateOnSuccess: true },
+    'uploadfile': { url: <?php echo json_encode($GLOBALS['basesiteurl'] . '/tinymce8/upload_handler.php'); ?>, dataType: 'json' }
   };
   initSandboxApiConduit(endpointMap);
 })();

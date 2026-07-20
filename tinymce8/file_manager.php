@@ -1,4 +1,5 @@
 <?php
+require_once '../includes/sandboxdomainscope.php'; // set csrfp scope by domain call is from
 require_once "../init.php";
 require_once "../includes/filehandler.php";
 

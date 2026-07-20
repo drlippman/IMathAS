@@ -140,13 +140,34 @@ if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$i
 </noscript>
 <div id="app"></div>
 
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=DyHh5_qr"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=DUMSXmGc"></script>
+<?php
+$isOldChrome = false;
 
-<?php if ($assess2Sandboxed) {
+if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) {
+    $chromeVersion = (int)$matches[1];
+    $isOldChrome = $chromeVersion < 105;
+}
+if ($isOldChrome) {
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=DOYNWvUx"></script>';
+} else {
+?>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=MLKgTldu"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=DOYNWvUx"></script>
+<?php
+}
+
+if ($assess2Sandboxed) {
   $conduitSrc = $mainBaseUrl . '/assess2/gbviewassess_conduit.php?cid='.$cid.'&aid='.$aid;
 ?>
 <iframe id="apiconduit" title="" src="<?php echo Sanitize::encodeStringForDisplay($conduitSrc); ?>" style="display:none;" aria-hidden="true"></iframe>
+<script type="text/javascript">
+// general.js's image_upload_handler (used by tinymce's inline image insert)
+// uses its own independent bridge to #apiconduit, separate from the Vue
+// app's sandboxRpc.js - both listen on the same iframe without conflict, but
+// this one still needs to be wired up explicitly. See course/gradeallq2.php's
+// identical call.
+initSandboxBridge();
+</script>
 <?php } ?>
 
 <?php
