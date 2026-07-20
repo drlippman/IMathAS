@@ -27,7 +27,7 @@ There are a few levels/options here, depending on your need.
 - Advanced: Since the system allows question writers to write 
   raw HTML and Javascript, there is the potential for a 
   malicious instuctor to write questions that initiate same-site
-  requests. With the basic CSRFP, the token is scope so 
+  requests. With the basic CSRFP, the token is scoped so 
   question-displaying pages can't POST to other pages, but they
   can still GET. To prevent this the system can sandbox 
   question display onto a separate domain. This requires setting 
@@ -44,6 +44,13 @@ files by default if you're using a local filestore, and if
 using AWS S3, it will always use the AWS domain for those types
 of files, ensuring no same-site requests are coming from
 user uploaded files.
+
+## XSS
+
+User input is sanitized on input and output, including running
+HTML through htmlawed. The exception is question text authored
+by instructors, which can be raw html and allow scripting.  
+See above for how to mitigate the risk associated with this.
 
 ## Rate Limiting
 
