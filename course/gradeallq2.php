@@ -7,8 +7,40 @@
 
 // TODO: rework one-stu-at-a-time to use userid as selector
 
-	$init_csrfp_scope = 'question';
+	// Peek at $CFG before deciding the CSRF scope below - config.php is
+	// idempotently required again by init.php right after (same resolved
+	// path, so require_once dedupes it).
+	require_once '../includes/sanitize.php';
+	require_once "../config.php";
+	$sandboxDomain = rtrim($CFG['sandbox-domain'] ?? '', '/');
+	$sandboxHostPort = preg_replace('#^https?://#i', '', $sandboxDomain);
+	// See $CFG['gradeallq2-sandboxed']'s comment in config.php - both the
+	// flag and the domain are required for sandboxing to activate.
+	$gradeallq2Sandboxed = !empty($CFG['gradeallq2-sandboxed']) && $sandboxDomain !== '';
+	// Whether *this specific request* is arriving on the configured sandbox
+	// host - unlike assess2's index.php/gbviewassess.php (separate conduit
+	// files that are *always* real-token endpoints), this same file
+	// (gradeallq2.php) is hit both for the sandboxed, tokenless render *and*
+	// for the conduit's own real, tokened ?update=true save calls (which
+	// land on the main domain) - so the token decision has to be made
+	// per-request, not from the global flag alone.
+	$onSandboxHost = $gradeallq2Sandboxed && isset($_SERVER['HTTP_HOST']) &&
+		strcasecmp($_SERVER['HTTP_HOST'], $sandboxHostPort) === 0;
+	if ($onSandboxHost) {
+		// This instance renders untrusted, instructor-authored question
+		// content, so it never gets a real token - the ?update=true handling
+		// below is also structurally skipped for this instance (see
+		// $onSandboxHost check there), regardless of what a forged request
+		// might send. Real saves go through gradeallq2_conduit.php on the
+		// *main* site instead. See javascript/general.js's sandboxAjax.
+		$init_skip_csrfp = true;
+	} else {
+		$init_csrfp_scope = 'question';
+	}
 	require_once "../init.php";
+	if ($gradeallq2Sandboxed && !$onSandboxHost) {
+		require_once "../includes/sandboxdomainredirect.php";
+	}
 	require_once "../assess2/AssessInfo.php";
 	require_once "../assess2/AssessRecord.php";
 
@@ -117,7 +149,7 @@
 	$assess_info->loadQuestionSettings($qid, true, false);
 	$ptsposs = $assess_info->getQuestionSetting($qid, 'points_possible');
 
-	if (isset($_GET['update']) && $canedit) {
+	if (isset($_GET['update']) && $canedit && !$onSandboxHost) {
 		// allscores and allfeedbacks are indexed by userid
 		$allscores = array();
 		$allfeedbacks = array();
@@ -270,27 +302,43 @@
 		}
 		$DBH->commit();
 
+		// jQuery sends this header by default on same-origin requests -
+		// reliable signal that this came from the conduit's ajax call
+		// (initGradeallqFormBridge() in gb-scoretools.js), not a native
+		// browser form submit. Matters because a native submit needs a real
+		// HTTP redirect (the browser follows it itself, no CORS involved),
+		// but the conduit's ajax call must NOT get one: it always lands on
+		// *this* (main) domain, and following it here would mean the XHR
+		// itself has to follow gradeallq2.php's own subsequent self-redirect
+		// back to the sandbox domain - a same-origin-XHR-follows-into-
+		// cross-origin scenario that CORS blocks. Instead, hand the ajax
+		// caller the target URL as plain response data and let it navigate
+		// the real (visible, top-level) page there itself - see
+		// navigateOnSuccess in javascript/sandboxapiconduit.js.
+		$isAjaxCall = (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest');
 		if (isset($_GET['quick'])) {
 			echo "saved";
 		} else if ($page == -1 || isset($_POST['islaststu'])) {
             if ($page == -1 && !empty($_POST['prevqid'])) {
-                header('Location: ' . $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
+                $redirectUrl = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
                     . Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
-                    'qid' => intval($_POST['prevqid']), 'r' => Sanitize::randomQueryStringParam(),)));
+                    'qid' => intval($_POST['prevqid']), 'r' => Sanitize::randomQueryStringParam(),));
             } else if ($page == -1 && !empty($_POST['nextqid'])) {
-                header('Location: ' . $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
+                $redirectUrl = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
                     . Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
-                    'qid' => intval($_POST['nextqid']), 'r' => Sanitize::randomQueryStringParam(),)));
+                    'qid' => intval($_POST['nextqid']), 'r' => Sanitize::randomQueryStringParam(),));
             } else {
-                header('Location: ' . $GLOBALS['basesiteurl'] . "/course/gb-itemanalysis2.php?"
+                $redirectUrl = $GLOBALS['basesiteurl'] . "/course/gb-itemanalysis2.php?"
                     . Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
-                        'r' => Sanitize::randomQueryStringParam(),)));
+                        'r' => Sanitize::randomQueryStringParam(),));
             }
+            if ($isAjaxCall) { echo $redirectUrl; } else { header('Location: ' . $redirectUrl); }
 		} else {
 			$page++;
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
+			$redirectUrl = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
 				. Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
-					'qid' => $qid, 'page' => $page, 'r' => Sanitize::randomQueryStringParam(),)));
+					'qid' => $qid, 'page' => $page, 'r' => Sanitize::randomQueryStringParam(),));
+			if ($isAjaxCall) { echo $redirectUrl; } else { header('Location: ' . $redirectUrl); }
 		}
 		exit;
 	}
@@ -324,9 +372,18 @@
 	$stm->execute(array(':courseid'=>$cid));
     $sections = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
 
-	if (!empty($CFG['gradeallq2-sandboxed'])) {
-		require_once "gradeallq2_wrapper.php";
-		exit;
+	// $GLOBALS['basesiteurl'] reflects *this* request's own host - correct
+	// when unsandboxed, but once self-redirected to the sandbox domain it
+	// would point there instead, which is wrong for links this page still
+	// needs to build back to the main site (the breadcrumb, the
+	// quote-into-message link in gradeallq2_qlist.php, the conduit iframe's
+	// src). $mainBaseUrl is the main-site equivalent, used only when
+	// sandboxed.
+	if ($gradeallq2Sandboxed) {
+		$mainBaseUrl = isset($CFG['base-domain']) ? (rtrim($CFG['base-domain'], '/') . $imasroot) : $GLOBALS['basesiteurl'];
+		$linkBaseUrl = $mainBaseUrl;
+	} else {
+		$linkBaseUrl = $GLOBALS['basesiteurl'];
 	}
 
     $points = $assess_info->getQuestionSetting($qid, 'points_possible');
@@ -376,6 +433,9 @@
 	  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v=020226">';
 
 	$placeinhead .= "<script type=\"text/javascript\">";
+	if ($gradeallq2Sandboxed) {
+		$placeinhead .= 'var imathasSandboxed = true;';
+	}
 	$placeinhead .= 'function jumptostu() { ';
 	$placeinhead .= '       var stun = document.getElementById("stusel").value; ';
 	$address = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?";
@@ -427,9 +487,13 @@
 	$_SESSION['coursetheme'] = $coursetheme;
 	require_once "../header.php";
 	echo "<style type=\"text/css\">p.tips {	display: none;} .hideongradeall { display: none;} .pseudohidden {visibility:hidden;position:absolute;}</style>\n";
-	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=".Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	echo "&gt; <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
-	echo "&gt; <a href=\"gb-itemanalysis2.php?stu=" . Sanitize::encodeUrlParam($stu) . "&cid=$cid&aid=" . Sanitize::onlyInt($aid) . "\">Item Analysis</a> ";
+	// Absolute (via $linkBaseUrl), not the bare-relative hrefs this used
+	// before sandboxing existed - relative would stay on sandbox-domain when
+	// this page is running there, but these other pages are only ever
+	// served from the main site.
+	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"$linkBaseUrl/course/course.php?cid=".Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+	echo "&gt; <a href=\"$linkBaseUrl/course/gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
+	echo "&gt; <a href=\"$linkBaseUrl/course/gb-itemanalysis2.php?stu=" . Sanitize::encodeUrlParam($stu) . "&cid=$cid&aid=" . Sanitize::onlyInt($aid) . "\">Item Analysis</a> ";
 	echo "&gt; Grading a Question</div>";
 	echo "<div id=\"headergradeallq\" class=\"pagetitle\"><h1>";
     echo sprintf(_('Grading Question %s in %s'), $curqloc, Sanitize::encodeStringForDisplay($aname));
@@ -483,7 +547,14 @@
 		echo '<span class="noticetext" id="quicksavenotice">&nbsp;</span>';
 		echo '</div>';
 	}
-	echo "<form id=\"mainform\" method=post action=\"gradeallq2.php?stu=" . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($qsmap)) . "&page=" . Sanitize::encodeUrlParam($page) . "&update=true\">\n";
+	// $qsmap already has 'stu' and 'page' in it (reset to $page above) - a
+	// stray literal "stu=" prefix and a duplicate "&page=..." suffix used to
+	// be tacked on here too, which doubled up those params on every
+	// self-submit (visibly snowballing in the URL after a couple of "Save
+	// and Next Question"/"...and Next Student" round trips, since $stu is
+	// never re-sanitized from $_GET). Pre-existing bug, unrelated to
+	// sandboxing - just happened to only bite on this loop-back path.
+	echo "<form id=\"mainform\" method=post action=\"gradeallq2.php?" . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($qsmap)) . "&update=true\">\n";
 	if ($isgroup>0 && $page == -1) {
 		echo '<p><label><input type="checkbox" name="onepergroup" value="1" onclick="hidegroupdup(this)" /> Grade one per group</label></p>';
 	}
@@ -526,6 +597,10 @@
 	}
 
 	require_once "gradeallq2_qlist.php";
+	if ($gradeallq2Sandboxed) {
+		$conduitSrc = $mainBaseUrl . '/course/gradeallq2_conduit.php?cid='. $cid . '&aid=' . $aid;
+		echo '<iframe id="apiconduit" title="" src="' . Sanitize::encodeStringForDisplay($conduitSrc) . '" style="display:none;" aria-hidden="true"></iframe>';
+	}
 	$placeinfooter = '<div id="ehdd" class="ehdd">
     <span id="ehddtext"></span>
     <span onclick="showeh(curehdd);" style="cursor:pointer;">[more..]</span>
@@ -534,6 +609,8 @@
 	$useeqnhelper = 0;
     echo '<script type="text/javascript">
     $(function() {
+        initSandboxBridge();
+        initGradeallqFormBridge();
         let filtercookie = readCookie("gaqf'.$aid.'");
         if (filtercookie !== null && filtercookie.length > 0) {
             $("#filtersdiv").show();

@@ -1,8 +1,7 @@
 <?php
-// IMathAS: gradeallq2 question-list/scoring form content - shared, rendering
-// logic is identical between the legacy direct-render path in
-// gradeallq2.php and the sandboxed player content in gradeallq2_frame.php.
-// Extracted to a single file so the two don't drift out of sync. Assumes
+// IMathAS: gradeallq2 question-list/scoring form content - required from
+// gradeallq2.php, whether rendering unsandboxed or sandboxed (self-redirected
+// to $CFG['sandbox-domain'] - see that file's $gradeallq2Sandboxed). Assumes
 // the including scope has already opened <form id="mainform"> and required
 // gradeallq2_qintro.php, and has defined: $qid, $ver, $aid, $cid, $canedit,
 // $hidelocked, $submitby, $secfilter, $isgroup, $groupnames, $groupmembers,
@@ -345,7 +344,9 @@ while($line=$stm->fetch(PDO::FETCH_ASSOC)) {
 			}
 			echo ', '._('version').' '.($qdata['ver']+1);
 
-			echo ". <a target=\"_blank\" href=\"$imasroot/msgs/msglist.php?" . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap(array(
+			// $linkBaseUrl (not $imasroot) - stays on the main site even when
+			// this page is running on sandbox-domain (see gradeallq2.php).
+			echo ". <a target=\"_blank\" href=\"$linkBaseUrl/msgs/msglist.php?" . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap(array(
 					'cid' => $cid, 'add' => 'new', 'quoteq' => "{$loc}-{$thisqsetid}-{$qdata['seed']}-$aid-{$line['ver']}",
 					'to' => $line['userid']))) . "\">Use in Message</a>";
 			echo ' <span class="subdued small">'._('Question ID ').$thisqsetid.'</span>';

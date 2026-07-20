@@ -1,12 +1,8 @@
 <?php
 // IMathAS: gradeallq2 question intro - interquestion text + the top-level
-// rubric box for the current question. Shared, identical rendering between
-// the legacy direct-render path in gradeallq2.php and the sandboxed player
-// content in gradeallq2_frame.php. Extracted to a single file so the two
-// don't drift out of sync. The two callers require this at different points
-// in their own markup (legacy: before the Filters panel; frame: after the
-// form opens) - that ordering difference predates this extraction and is
-// preserved as-is, only the (identical) content itself is shared. Assumes
+// rubric box for the current question. Required from gradeallq2.php, whether
+// rendering unsandboxed or sandboxed (self-redirected to
+// $CFG['sandbox-domain'] - see that file's $gradeallq2Sandboxed). Assumes
 // the including scope has defined $curqloc, $interquestion_text, $qid.
 if (!isset($qid)) { exit; }
 

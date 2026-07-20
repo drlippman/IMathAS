@@ -130,7 +130,6 @@ function preprint() {
 function quicksave() {
 	var qs = '?' + $("#mainform").attr("action").split('?')[1] + '&quick=true';
 	$("#quicksavenotice").html(_("Saving...") + ' <img src="'+staticroot+'/img/updating.gif"/>');
-	sandboxBroadcastState('quicksave', { status: 'saving', text: _("Saving...") });
 	tinymce.triggerSave();
 	sandboxAjax('update', {
 		url: window.location.pathname + qs,
@@ -141,18 +140,14 @@ function quicksave() {
 	}).done(function(msg) {
 		if (msg=="saved") {
 			$("#quicksavenotice").html(_("Saved"));
-			sandboxBroadcastState('quicksave', { status: 'saved', text: _("Saved") });
 			setTimeout(function() {
 				$("#quicksavenotice").html("&nbsp;");
-				sandboxBroadcastState('quicksave', { status: 'idle', text: '' });
 			}, 2000);
 		} else {
 			$("#quicksavenotice").text(msg);
-			sandboxBroadcastState('quicksave', { status: 'error', text: msg });
 		}
 	}).fail(function(jqXHR, textStatus) {
 		$("#quicksavenotice").text(textStatus);
-		sandboxBroadcastState('quicksave', { status: 'error', text: textStatus });
 	});
 }
 // Intercepts #mainform's native submit (Save Changes / Save and Next
@@ -164,9 +159,9 @@ function quicksave() {
 // as quicksave, but also capturing which submit button was clicked - jQuery's
 // serialize() excludes buttons by default, unlike a native form submission)
 // and routes it through the same bridge. The server always responds to this
-// endpoint with a redirect on success, so the wrapper just navigates itself
+// endpoint with a redirect on success, so this page just navigates itself
 // there once the request completes - see navigateOnSuccess in
-// javascript/sandboxproxy.js.
+// javascript/sandboxapiconduit.js.
 function initGradeallqFormBridge() {
 	if (!window.imathasSandboxed) { return; }
 	var form = document.getElementById('mainform');

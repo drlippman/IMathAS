@@ -752,8 +752,8 @@ const image_upload_handler = (blobInfo, progress, isattach) => new Promise((reso
   // A sandboxed frame is never issued a CSRF token, so CSRFP.addCsrfpHeader()
   // below would have nothing to attach and the request would just be
   // rejected server-side - route through the same postMessage bridge as
-  // every other sandboxed network call instead (see sandboxAjax() and
-  // javascript/sandboxproxy.js). No onprogress equivalent over postMessage,
+  // every other sandboxed network call instead (see sandboxAjax() above).
+  // No onprogress equivalent over postMessage,
   // so the progress callback is simply never invoked in that mode - the
   // upload still completes, it just can't animate a progress bar meanwhile.
   const sandboxed = !!window.imathasSandboxed;
@@ -1926,47 +1926,65 @@ function setCookie(name, value, expires) {
 }
 
 // ===========================================================================
-// Sandboxed player content bridge, for pages without a build step (e.g.
-// course/gradeallq2.php). Same idea as assess2/vue-src/src/sandboxRpc.js
-// (the ES-module version used by the Vue apps) - a sandboxed iframe with no
-// allow-same-origin has no CSRF token and can't make real requests or read
-// cookies itself, so these proxy everything through postMessage to the
-// trusted wrapper instead. Dual-mode: falls back to the direct/unsandboxed
-// behavior when window.imathasSandboxed isn't set, so the same script works
-// on both sandboxed and not-yet-migrated pages.
-// ===========================================================================
+// Vanilla-JS counterpart to assess2/vue-src/src/sandboxRpc.js, used by
+// course/gradeallq2.php (no build step there). That page is now served
+// directly from $CFG['sandbox-domain'] as a normal, real-origin top-level
+// page (see includes/sandboxdomainredirect.php) rather than nested in an
+// opaque-origin iframe - navigation, cookies, and modal positioning
+// (rubric.js's imasrubric_show) all work natively now, so this only still
+// has to proxy one thing: real network calls. The page is never issued a
+// real CSRF token ($init_skip_csrfp in gradeallq2.php's sandboxed instance,
+// since it renders untrusted, instructor-authored question content), so it
+// can't make a real request itself. A hidden iframe (#apiconduit) pointing
+// at a small conduit page on the *main* site
+// (course/gradeallq2_conduit.php) holds the real token and is the only
+// thing that makes real network calls - sandboxAjax() proxies to it over
+// postMessage.
 var sandboxBridgePending = {};
-var sandboxBridgeCookiePending = {};
-var sandboxBridgeTriggerHandlers = {};
 var sandboxBridgeCallCounter = 0;
-var sandboxBridgeTrustedOrigin = null;
+var sandboxConduitEl = null;
+var sandboxConduitOrigin = null;
+var sandboxConduitReady = false;
+var sandboxConduitOutbox = [];
 
-function initSandboxBridge(origin) {
-	sandboxBridgeTrustedOrigin = origin;
+// conduitEl.src is already the full URL the PHP page rendered (it has to be,
+// to load the iframe at all) - its origin is derived from that rather than
+// threading a second, separately-computed var through from PHP.
+function initSandboxBridge() {
+	sandboxConduitEl = document.getElementById('apiconduit');
+	if (!sandboxConduitEl) { return; }
+	sandboxConduitOrigin = new URL(sandboxConduitEl.src, window.location.href).origin;
 	window.addEventListener('message', function(event) {
-		if (event.source !== window.parent || event.origin !== sandboxBridgeTrustedOrigin) {
+		if (event.source !== sandboxConduitEl.contentWindow || event.origin !== sandboxConduitOrigin) {
 			return;
 		}
 		var msg = event.data;
 		if (!msg) { return; }
-		if (msg.type === 'imathas-sandbox-cookie-response' && msg.id && sandboxBridgeCookiePending[msg.id]) {
-			var resolveCookie = sandboxBridgeCookiePending[msg.id];
-			delete sandboxBridgeCookiePending[msg.id];
-			resolveCookie(msg.value);
+		if (msg.type === 'imathas-sandbox-conduit-ready') {
+			// flush anything queued before the conduit's own listener existed
+			// to receive it - a postMessage sent earlier would just have been
+			// dropped
+			sandboxConduitReady = true;
+			sandboxConduitOutbox.forEach(function(queuedMsg) {
+				sandboxConduitEl.contentWindow.postMessage(queuedMsg, sandboxConduitOrigin);
+			});
+			sandboxConduitOutbox.length = 0;
 			return;
 		}
-		if (msg.type === 'imathas-sandbox-trigger' && msg.action && sandboxBridgeTriggerHandlers[msg.action]) {
-			sandboxBridgeTriggerHandlers[msg.action](msg.params || {});
+		if (msg.type === 'imathas-sandbox-navigate-to' && msg.url) {
+			// the conduit made a request whose real handler always responds
+			// with a redirect on success (gradeallq2.php's full-form submit,
+			// as opposed to its quicksave variant) - navigate this (real,
+			// visible) page there ourselves, since the conduit's own hidden
+			// iframe navigating would do nothing visible
+			window.location = msg.url;
 			return;
 		}
 		if (msg.type === 'imathas-sandbox-api-response' && msg.id && sandboxBridgePending[msg.id]) {
 			var deferred = sandboxBridgePending[msg.id];
 			delete sandboxBridgePending[msg.id];
 			if (msg.ok) {
-				// 3rd arg mirrors jQuery's own jqXHR well enough for call
-				// sites that just want .responseURL (e.g. to follow a
-				// redirect gradeallq2.php's update handler responded with)
-				deferred.resolve(msg.data, 'success', { responseURL: msg.responseURL });
+				deferred.resolve(msg.data, 'success');
 			} else {
 				deferred.reject(
 					{ responseText: msg.data, status: msg.httpStatus || 0 },
@@ -1979,40 +1997,19 @@ function initSandboxBridge(origin) {
 	});
 }
 
-// Broadcast a piece of UI state to the wrapper (fire-and-forget, no-op when
-// unsandboxed) - for wrapper-rendered chrome that mirrors this frame's
-// state, e.g. a floating action button that has to actually live in the
-// wrapper for position:fixed to pin to the real browser viewport rather
-// than the iframe's own box.
-function sandboxBroadcastState(key, data) {
-	if (!window.imathasSandboxed) { return; }
-	window.parent.postMessage({
-		type: 'imathas-sandbox-state',
-		key: key,
-		data: data
-	}, sandboxBridgeTrustedOrigin);
-}
-
-// Register a handler for an action the wrapper's own chrome triggers (e.g.
-// a wrapper-rendered button's click), since the wrapper can't call this
-// page's functions directly.
-function onSandboxTrigger(action, handler) {
-	sandboxBridgeTriggerHandlers[action] = handler;
-}
-
-// endpoint: allowlisted name - the wrapper maps this to a real URL, this
+// endpoint: allowlisted name - the conduit maps this to a real URL, this
 // page never supplies or influences a URL directly.
 // options: { qs, data, type, dataType, url } - dataType defaults to jQuery's
 // own content-type sniffing if omitted (some endpoints return JSON, this
 // page's own gradeallq2.php?update=true returns plain text). url is only
 // used on the unsandboxed fallback path, for an endpoint that doesn't live
-// at a wrapper-known URL the sandboxed path can derive on its own - never
-// sent over postMessage, since on the sandboxed path the wrapper's own
+// at a conduit-known URL the sandboxed path can derive on its own - never
+// sent over postMessage, since on the sandboxed path the conduit's own
 // endpointMap is what decides the real URL.
 // options.data may be a FormData instance (e.g. a file upload) - File/Blob
 // entries are structured-cloneable, but FormData itself isn't, so it's
 // converted to an array of [name, value] pairs before postMessage and
-// reconstructed on the wrapper side (see javascript/sandboxproxy.js).
+// reconstructed on the conduit side (see javascript/sandboxapiconduit.js).
 function sandboxAjax(endpoint, options) {
 	options = options || {};
 	var isFormData = (typeof FormData !== 'undefined') && (options.data instanceof FormData);
@@ -2033,7 +2030,7 @@ function sandboxAjax(endpoint, options) {
 	if (isFormData) {
 		payload = Array.from(options.data.entries());
 	}
-	window.parent.postMessage({
+	var msg = {
 		type: 'imathas-sandbox-api-call',
 		id: id,
 		endpoint: endpoint,
@@ -2041,55 +2038,13 @@ function sandboxAjax(endpoint, options) {
 		method: options.type || 'POST',
 		data: payload,
 		isFormData: isFormData
-	}, sandboxBridgeTrustedOrigin);
+	};
+	if (sandboxConduitReady) {
+		sandboxConduitEl.contentWindow.postMessage(msg, sandboxConduitOrigin);
+	} else {
+		sandboxConduitOutbox.push(msg);
+	}
 	return deferred.promise();
-}
-
-// Same allowlist restriction as the Vue-side equivalent: the wrapper only
-// honors cookie names matching its own allowlist pattern.
-function sandboxReadCookie(name) {
-	if (!window.imathasSandboxed) {
-		return Promise.resolve(readCookie(name));
-	}
-	return new Promise(function(resolve) {
-		var id = 'cookie' + (++sandboxBridgeCallCounter) + '-' + Date.now();
-		sandboxBridgeCookiePending[id] = resolve;
-		window.parent.postMessage({
-			type: 'imathas-sandbox-cookie-read',
-			id: id,
-			name: name
-		}, sandboxBridgeTrustedOrigin);
-	});
-}
-
-function sandboxSetCookie(name, value, expires) {
-	if (!window.imathasSandboxed) {
-		setCookie(name, value, expires);
-		return;
-	}
-	window.parent.postMessage({
-		type: 'imathas-sandbox-cookie-write',
-		name: name,
-		value: value,
-		expires: expires || 0
-	}, sandboxBridgeTrustedOrigin);
-}
-
-// Navigate the wrapper (one level up - always this page's own wrapper,
-// regardless of further embedding e.g. LTI) rather than window.top or a
-// direct cross-frame window.parent.location assignment - see the longer
-// explanation in sandboxRpc.js. target is an allowlisted name the wrapper
-// maps to a URL itself; directUrl is only used in the unsandboxed fallback.
-function sandboxNavigate(target, params, directUrl) {
-	if (!window.imathasSandboxed) {
-		window.location = directUrl;
-		return;
-	}
-	window.parent.postMessage({
-		type: 'imathas-sandbox-navigate',
-		target: target,
-		params: params || {}
-	}, sandboxBridgeTrustedOrigin);
 }
 
 // Bridge for testquestion.php/testquestion2.php popups: those pages get

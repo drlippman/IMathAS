@@ -1,8 +1,7 @@
 <?php
-// IMathAS: gradeallq2 "Filters and Options" panel - shared, byte-for-byte
-// identical rendering between the legacy direct-render path in
-// gradeallq2.php and the sandboxed player content in gradeallq2_frame.php.
-// Extracted to a single file so the two don't drift out of sync. Assumes
+// IMathAS: gradeallq2 "Filters and Options" panel - required from
+// gradeallq2.php, whether rendering unsandboxed or sandboxed (self-redirected
+// to $CFG['sandbox-domain'] - see that file's $gradeallq2Sandboxed). Assumes
 // the including scope has already defined $page, $deffbtext, $canedit.
 if (!isset($page)) { exit; }
 

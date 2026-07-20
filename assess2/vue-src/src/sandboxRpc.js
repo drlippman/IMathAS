@@ -11,8 +11,9 @@
 // page on the *main* site (assess2/index_conduit.php /
 // assess2/gbviewassess_conduit.php) holds the real token and is the only
 // thing that makes real network calls - sandboxAjax() proxies to it over
-// postMessage, the same way sandboxproxy.js's dispatcher (used by the older
-// gradeallq2 sandboxing) proxies in the other direction.
+// postMessage, the same way javascript/sandboxapiconduit.js's dispatcher
+// (also used by course/gradeallq2.php, a non-Vue page) proxies on the other
+// end of the bridge.
 //
 // The same compiled bundle also still runs unsandboxed (feature flag off,
 // or no sandbox domain configured), signaled by window.imathasSandboxed
