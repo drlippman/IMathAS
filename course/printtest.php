@@ -39,7 +39,7 @@ if ($overwriteBody==1) {
     echo "<a href=\"addquestions2.php?cid=$cid&aid=$aid\">Add/Remove Questions</a> ";
 	echo "&gt; Print Test</div>\n";
 	if (!isset($_POST['heights'])) {
-		echo '<div class="cpmid"><a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'">Generate for cut-and-paste</a>';
+		echo '<div class="cpmid"><a href="'.$GLOBALS['sandboxbaseurl'].'/course/printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'">Generate for cut-and-paste</a>';
 		if (isset($CFG['GEN']['pandocserver'])) {
 			echo ' | <a href="printlayoutword.php?cid='.$cid.'&amp;aid='.$aid.'">Generate for Word</a>';
 		}
@@ -48,7 +48,7 @@ if ($overwriteBody==1) {
 	echo '<div id="headerprinttest" class="pagetitle"><h1>Print Test</h1></div>';
 
 	if (!isset($_POST['heights'])) {
-		echo "<form method=post action=\"printlayout.php?cid=$cid&aid=$aid\">\n";
+		echo "<form method=post action=\"".$GLOBALS['sandboxbaseurl']."/course/printlayout.php?cid=$cid&aid=$aid\">\n";
 		echo "<h3>Header Setup</h3>\nPlease select the items you'd like in the test header:";
 		echo "<ul><li><input type=checkbox name=aname checked=1>Assessment Name</li>\n";
 		echo "<li><input type=checkbox name=iname checked=1>Instructor Name</li>\n";
@@ -78,7 +78,7 @@ if ($overwriteBody==1) {
 		echo "<p><sup>*</sup><em>Note: FireFox prints high-quality math, but has a bug that prevents it from printing graphs with text (such as axes labels) correctly</em></p>\n";
 		echo "</form>\n";
 	} else {
-		echo "<form method=post action=\"printlayout.php?cid=$cid&aid=$aid&final=1\">\n";
+		echo "<form method=post action=\"".$GLOBALS['sandboxbaseurl']."/course/printlayout.php?cid=$cid&aid=$aid&final=1\">\n";
 		echo "<input type=hidden name=heights value=\"".Sanitize::encodeStringForDisplay($_POST['heights'])."\">\n";
 		echo "<input type=hidden name=pw value=\"".Sanitize::encodeStringForDisplay($_POST['pw'])."\">\n";
 		echo "<input type=hidden name=ph value=\"".Sanitize::encodeStringForDisplay($_POST['ph'])."\">\n";
