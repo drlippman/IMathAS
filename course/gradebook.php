@@ -171,8 +171,8 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
 	$assessGbUrl = sprintf("%s/gbviewassess.html", $CFG['assess2-use-vue-dev-address']);
 	$assessUrl = $CFG['assess2-use-vue-dev-address'] . '/index.html';
 } else {
-	$assessGbUrl = "../assess2/gbviewassess.php";
-	$assessUrl = "../assess2/";
+	$assessGbUrl = $GLOBALS['sandboxbaseurl'] . "/assess2/gbviewassess.php";
+	$assessUrl = $GLOBALS['sandboxbaseurl'] . "/assess2/";
 }
 
 $curBreadcrumb = $breadcrumbbase ?? '';

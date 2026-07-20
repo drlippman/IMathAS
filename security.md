@@ -51,6 +51,12 @@ postMessage requests through the sandboxing conduit. As much
 as possible, the scope of what it can touch is limited to 
 minimize the potential impact.
 
+For testing on a development server, you can likely use
+`http://www.test.localhost` and `http://sb.test.localhost` for 
+your main and sandbox domains, with 
+`$CFG['GEN']['domainlevel'] = -2` to set the cookie as 
+`.test.localhost`.
+
 ## XSS
 
 User input is sanitized on input and output, including running
