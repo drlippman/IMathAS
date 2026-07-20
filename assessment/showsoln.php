@@ -15,7 +15,7 @@ if (!isset($_GET['cid']) || $_GET['cid']==="embedq") {
 	}
     $myrights = 5;
 } else {
-	$init_csrfp_scope = 'question';
+	$init_csrfp_scope = 'questionview';
 	require_once "../init.php";
 }
 require_once "../includes/sandboxdomainredirect.php";

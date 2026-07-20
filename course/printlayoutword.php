@@ -3,7 +3,7 @@
 //(c) 2014 David Lippman
 
 /*** master php includes *******/
-$init_csrfp_scope = 'question';
+$init_csrfp_scope = 'questionview';
 require_once "../init.php";
 
 

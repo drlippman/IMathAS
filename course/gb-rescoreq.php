@@ -2,7 +2,7 @@
 //IMathAS: Re-score a question
 //(c) 2018 David Lippman
 
-$init_csrfp_scope = 'question';
+$init_csrfp_scope = 'questionview';
 require_once "../init.php";
 require_once "../includes/sandboxdomainredirect.php";
 require_once "../assessment/displayq2.php";

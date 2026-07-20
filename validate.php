@@ -446,22 +446,36 @@ if ($hasusername) {
     //$username = $_COOKIE['username'];
 
     // Block this page from being served on $CFG['sandbox-domain'] unless it
-    // opted into question-scoped CSRF or explicitly skips CSRF ($init_skip_csrfp
-    // - e.g. gradeallq2.php/assess2's conduit-proxied render, which never gets
-    // a token at all). Without this, any page is reachable under that hostname
-    // (same docroot as the main site - see config.php's sandbox-domain
-    // comment), including 'default'-scope pages sharing the same session-wide
-    // token as the rest of the app - letting a malicious question read that
-    // token via a same-origin fetch() to a sibling page and forge privileged,
-    // non-question-related requests with it. Checked here (not in
-    // includes/sandboxdomainredirect.php, which only handles the opposite
-    // direction - redirecting eligible pages *to* the sandbox domain, and is
-    // opt-in per file) so every page that reaches validate.php is covered
-    // regardless of whether it remembered to include that file.
+    // opted into questionview-scoped CSRF or explicitly skips CSRF
+    // ($init_skip_csrfp - e.g. gradeallq2.php/assess2's conduit-proxied
+    // render, which never gets a token at all). Without this, any page is
+    // reachable under that hostname (same docroot as the main site - see
+    // config.php's sandbox-domain comment), including 'default'-scope pages
+    // sharing the same session-wide token as the rest of the app - letting a
+    // malicious question read that token via a same-origin fetch() to a
+    // sibling page and forge privileged, non-question-related requests with
+    // it. Checked here (not in includes/sandboxdomainredirect.php, which only
+    // handles the opposite direction - redirecting eligible pages *to* the
+    // sandbox domain, and is opt-in per file) so every page that reaches
+    // validate.php is covered regardless of whether it remembered to include
+    // that file.
+    //
+    // Deliberately 'questionview', not 'question': 'question' is reserved for
+    // assess2/index.php, assess2/gbviewassess.php, course/gradeallq2.php,
+    // their three main-domain conduits, and the API endpoints those conduits
+    // proxy to - none of which are ever served as a page on the sandbox
+    // domain in normal operation. Question-displaying pages that legitimately
+    // render on the sandbox domain (drillassess.php, testquestion.php,
+    // gb-itemresults.php, etc.) use the separate 'questionview' scope. This
+    // keeps a token stolen off one of those pages from being replayed as a
+    // same-host blind POST to the assess2 'question'-scope endpoints (e.g.
+    // savework.php, gbsave.php) - those endpoints' own scope no longer
+    // satisfies this gate, so such a request 403s here before the token is
+    // even checked.
     if (!empty($CFG['sandbox-domain'])) {
         $sandboxHostPort = preg_replace('#^https?://#i', '', rtrim($CFG['sandbox-domain'], '/'));
         if (isset($_SERVER['HTTP_HOST']) && strcasecmp($_SERVER['HTTP_HOST'], $sandboxHostPort) === 0 &&
-            empty($init_skip_csrfp) && ($init_csrfp_scope ?? null) !== 'question'
+            empty($init_skip_csrfp) && ($init_csrfp_scope ?? null) !== 'questionview'
         ) {
             http_response_code(403);
             exit;

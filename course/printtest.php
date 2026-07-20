@@ -3,6 +3,10 @@
 //(c) 2006 David Lippman
 
 /*** master php includes *******/
+// printlayout.php posts here with a 'questionview'-scope token (it renders
+// question content); this had no scope set before, silently defaulting to
+// 'default' and never actually validating that submit.
+$init_csrfp_scope = 'questionview';
 require_once "../init.php";
 
 

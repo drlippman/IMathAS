@@ -7,7 +7,7 @@
 
 // does NOT work for randomized questions or matching.
 
-$init_csrfp_scope = 'question';
+$init_csrfp_scope = 'questionview';
 require_once "../init.php";
 
 if (!isset($teacherid) && !isset($tutorid)) {

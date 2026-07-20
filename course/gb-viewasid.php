@@ -1,7 +1,7 @@
 <?php
 //IMathAS:  View/Edit and Question breakdown views
 //(c) 2007 David Lippman
-	$init_csrfp_scope = 'question';
+	$init_csrfp_scope = 'questionview';
 	require_once "../init.php";
 	require_once "../includes/sandboxdomainredirect.php";
 	require_once "../includes/filehandler.php";

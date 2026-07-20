@@ -1,5 +1,5 @@
 <?php
-	$init_csrfp_scope = 'question';
+	$init_csrfp_scope = 'questionview';
 	require_once "../init.php";
 	$isteacher = (isset($teacherid) || !empty($_SESSION['isteacher']));
 	if (!isset($_SESSION['sessiontestid']) && !$isteacher) {

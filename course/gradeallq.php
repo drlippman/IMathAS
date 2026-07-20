@@ -1,7 +1,7 @@
 <?php
 //IMathAS:  Grade all of one question for an assessment
 //(c) 2007 David Lippman
-	$init_csrfp_scope = 'question';
+	$init_csrfp_scope = 'questionview';
 	require_once "../init.php";
 	require_once "../includes/TeacherAuditLog.php";
 

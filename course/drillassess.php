@@ -2,7 +2,7 @@
 //IMathAS:  Drill Assess player (updated quickdrill)
 //(c) 2011 David Lippman
 
-$init_csrfp_scope = 'question';
+$init_csrfp_scope = 'questionview';
 require_once "../init.php";
 require_once "../includes/sandboxdomainredirect.php";
 if ($courseUIver > 1) {

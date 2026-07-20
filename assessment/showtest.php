@@ -2,7 +2,7 @@
 //IMathAS:  Frontend of testing engine - manages administration of assessments
 //(c) 2006 David Lippman
 
-	$init_csrfp_scope = 'question';
+	$init_csrfp_scope = 'questionview';
 	require_once "../init.php";
 	require_once "../includes/sandboxdomainredirect.php";
 
