@@ -130,43 +130,31 @@ if ($overwriteBody==1) {
 	echo $body;
 } else { //DISPLAY BLOCK HERE
 	$useeditor = 1;
-	$brokenurl = $GLOBALS['sandboxbaseurl'] . "/course/savebrokenqflag.php?qsetid=".Sanitize::encodeUrlParam($qsetid.'&flag=');
 	?>
 	<script type="text/javascript">
-		var BrokenFlagsaveurl = '<?php echo $brokenurl;?>';
 		function submitBrokenFlag(tagged) {
-		  url = BrokenFlagsaveurl + tagged;
-		  if (window.XMLHttpRequest) {
-		    req = new XMLHttpRequest();
-		  } else if (window.ActiveXObject) {
-		    req = new ActiveXObject("Microsoft.XMLHTTP");
-		  }
-		  if (typeof req != 'undefined') {
-		    req.onreadystatechange = function() {submitBrokenFlagDone(tagged);};
-		    req.open("GET", url, true);
-		    req.send("");
-		  }
+		  // Opens a confirm-and-submit page served from the main domain,
+		  // not this sandbox-domain page, so a malicious question rendered
+		  // on this page cannot forge the toggle itself. The modal's own
+		  // POST submission (course/actions.php) is what actually saves it.
+		  GB_show("<?php echo Sanitize::encodeStringForJavascript(_('Flag Question')); ?>",
+		    "<?php echo $mainbaseurl; ?>/forms.php?action=flagbroken&greybox=true&qsetid=<?php echo $qsetid; ?>&flag=" + tagged,
+		    500, "auto", true);
 		}
-
-		function submitBrokenFlagDone(tagged) {
-		  if (req.readyState == 4) { // only if req is "loaded"
-		    if (req.status == 200) { // only if "OK"
-			    if (req.responseText=='OK') {
-				    toggleBrokenFlagmsg(tagged);
-			    } else {
-				    alert(req.responseText);
-				    alert("<?php echo _('Oops, error toggling the flag'); ?>");
-			    }
-		    } else {
-			   alert("<?php echo _('Couldn\'t save changes:'); ?>\n"+ req.status + "\n" +req.statusText);
-		    }
-		  }
-		}
-		function toggleBrokenFlagmsg(tagged) {
-			document.getElementById("brokenmsgbad").style.display = (tagged==1)?"block":"none";
-			document.getElementById("brokenmsgok").style.display = (tagged==1)?"none":"block";
-			if (tagged==1) {alert("<?php echo _('Make sure you also contact the question author or support so they know why you marked the question as broken'); ?>");}
-		}
+		// The confirm modal opened above lives in an iframe on a different
+		// origin, so it cannot call back into this page directly (e.g.
+		// parent.GB_hide()) - it signals completion with postMessage
+		// instead. mainDomainOrigin is set above for testqopenerbridge.js
+		// and reused here for the same origin check.
+		window.addEventListener("message", function(e) {
+			if (typeof mainDomainOrigin === "undefined" || e.origin !== mainDomainOrigin) { return; }
+			if (e.data === "imathas-modal-done") {
+				GB_hide();
+				window.location.reload();
+			} else if (e.data === "imathas-show-brokenmsgbad") {
+				$("#brokenmsgbad").show();
+			}
+		});
 
 		$(window).on('beforeunload', function() {
 			if (window.opener && !window.opener.closed) {

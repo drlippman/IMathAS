@@ -30,6 +30,21 @@ function obfuscateEmail(string $email): string {
 
 require_once "includes/sanitize.php";
 
+function modalDonePostMessageScript(): string {
+    // Signals a GB_show iframe's opener that the confirmed action finished,
+    // so it can close the modal and refresh. Uses postMessage rather than
+    // e.g. parent.GB_hide()/parent.location.reload(), because this page can
+    // be opened from course/testquestion2.php or course/testquestion.php,
+    // which run on the sandbox domain - a different origin than this page -
+    // so directly touching `parent`'s location or calling its functions
+    // would throw a SecurityError.
+    $originParts = parse_url($GLOBALS['sandboxbaseurl'] ?? $GLOBALS['basesiteurl']);
+    $origin = ($originParts['scheme'] ?? 'http') . '://' . ($originParts['host'] ?? '')
+        . (isset($originParts['port']) ? ':'.$originParts['port'] : '');
+    $originJs = Sanitize::encodeStringForJavascript($origin);
+    return '<script>if (window.parent !== window) { window.parent.postMessage("imathas-modal-done", "'.$originJs.'"); }</script>';
+}
+
 	// Handle passkey challenges (used during login and registration)
 	if (isset($_GET['action']) && $_GET['action'] == 'getPasskeyChallenge') {
 		header('Content-Type: application/json');
@@ -1104,6 +1119,72 @@ require_once "includes/sanitize.php";
             exit;
         }
         echo "FAIL";
+        exit;
+    } else if (isset($_POST['action']) && $_POST['action'] == 'dellibitems') {
+        // Performs the removal confirmed via forms.php?action=dellibitems.
+        // Deliberately POST + full init.php (default CSRF scope) so it can
+        // only be reached from a page holding a real, non-sandboxed token -
+        // see the comment on that forms.php case for why.
+        if ($myrights != 100) {
+            echo _('Access denied.');
+            exit;
+        }
+        $libid = Sanitize::onlyInt($_POST['libid'] ?? 0);
+        $uid = Sanitize::onlyInt($_POST['uid'] ?? 0);
+
+		echo "acting on lib $libid, user $uid";
+        $query = 'UPDATE imas_library_items SET deleted=1,lastmoddate=? WHERE libid=? AND ownerid=?';
+        $stm = $DBH->prepare($query);
+        $stm->execute(array(time(), $libid, $uid));
+
+        //now, resolve any unassigned issues
+        //first, try to undelete the unassigned library item for any question with no undeleted library items
+        $query = "UPDATE imas_library_items AS ili JOIN (SELECT qsetid FROM imas_library_items GROUP BY qsetid HAVING min(deleted)=1) AS tofix ON ili.qsetid=tofix.qsetid ";
+        $query .= "JOIN imas_questionset AS iq ON ili.qsetid=iq.id ";
+        $query .= "SET ili.deleted=0 WHERE ili.libid=0 AND iq.deleted=0";
+        $DBH->query($query);
+
+        //if any still have no undeleted library items, then they must not have an unassigned entry to undelete, so add it
+        $query = "INSERT INTO imas_library_items (libid,qsetid,ownerid,junkflag,deleted,lastmoddate) ";
+        $query .= "(SELECT 0,ili.qsetid,iq.ownerid,0,0,iq.lastmoddate FROM imas_library_items AS ili JOIN imas_questionset AS iq ON iq.id=ili.qsetid WHERE iq.deleted=0 GROUP BY ili.qsetid HAVING min(ili.deleted)=1)";
+        $DBH->query($query);
+
+        echo '<p>',_('Done.'),'</p>';
+        echo modalDonePostMessageScript();
+        exit;
+    } else if (isset($_POST['action']) && $_POST['action'] == 'flagbroken') {
+        // Performs the toggle confirmed via forms.php?action=flagbroken.
+        // Moved from a GET request (course/savebrokenqflag.php) to this POST
+        // action so csrfProtector actually validates it - it only checks
+        // POST requests, so as GET it was never protected.
+        if ($myrights < 20) {
+            echo _('Access denied.');
+            exit;
+        }
+        $qsetid = Sanitize::onlyInt($_POST['qsetid'] ?? 0);
+        $flag = !empty($_POST['flag']) ? 1 : 0;
+        $stm = $DBH->prepare("UPDATE imas_questionset SET broken=:broken WHERE id=:id");
+        $stm->execute(array(':broken'=>$flag, ':id'=>$qsetid));
+        if ($stm->rowCount()>0 && $flag==1) {
+            $now = time();
+            $msg = 'Question '.$qsetid.' marked broken by '.$userfullname;
+            $stm = $DBH->prepare("INSERT INTO imas_log (time,log) VALUES(:time, :log)");
+            $stm->execute(array(':time'=>$now, ':log'=>$msg));
+            if (isset($CFG['GEN']['sendquestionproblemsthroughcourse'])) {
+                $stm = $DBH->prepare("SELECT ownerid FROM imas_questionset WHERE id=:id");
+                $stm->execute(array(':id'=>$qsetid));
+                $row = $stm->fetch(PDO::FETCH_NUM);
+                $to = $row[0];
+                $query = "INSERT INTO imas_msgs (courseid,title,message,msgto,msgfrom,senddate) VALUES ";
+                $query .= "(:courseid,:title,:message,:to,:from,:senddate)";
+                $stm = $DBH->prepare($query);
+                $stm->execute(array(':courseid'=>$CFG['GEN']['sendquestionproblemsthroughcourse'], ':title'=>'Question #'.$qsetid.' marked as broken',
+                    ':message'=>"<p>This is an automated message.  $userfullname has marked question #".$qsetid." as broken. Hopefully they follow up with you about what they think is wrong with it.</p>",
+                    ':to'=>$to, ':from'=>$userid, ':senddate'=>$now));
+            }
+        }
+        echo '<p>',_('Done.'),'</p>';
+        echo modalDonePostMessageScript();
         exit;
     } else if (isset($_POST['action']) && $_POST['action'] == 'deletePasskey') {
         require_once __DIR__ . '/includes/passkey.php';

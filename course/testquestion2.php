@@ -78,30 +78,6 @@ if ($myrights<20) {
     echo 'DONE';
     exit;
   }
-    if (!empty($_POST['dellibitems']) && $myrights == 100) {
-        $libid = $_POST['libid'];
-        $uid = $_POST['uid'];
-        $query = 'UPDATE imas_library_items SET deleted=1,lastmoddate=? 
-            WHERE libid=? AND ownerid=?';
-        $stm = $DBH->prepare($query);
-        $stm->execute(array(time(), $libid, $uid));
-        
-        //now, resolve any unassigned issues
-        //first, try to undelete the unassigned library item for any question with no undeleted library items
-        $query = "UPDATE imas_library_items AS ili JOIN (SELECT qsetid FROM imas_library_items GROUP BY qsetid HAVING min(deleted)=1) AS tofix ON ili.qsetid=tofix.qsetid ";
-        $query .= "JOIN imas_questionset AS iq ON ili.qsetid=iq.id ";
-        $query .= "SET ili.deleted=0 WHERE ili.libid=0 AND iq.deleted=0";
-        $stm = $DBH->query($query);
-        
-        //if any still have no undeleted library items, then they must not have an unassigned entry to undelete, so add it
-        $query = "INSERT INTO imas_library_items (libid,qsetid,ownerid,junkflag,deleted,lastmoddate) ";
-        $query .= "(SELECT 0,ili.qsetid,iq.ownerid,0,0,iq.lastmoddate FROM imas_library_items AS ili JOIN imas_questionset AS iq ON iq.id=ili.qsetid WHERE iq.deleted=0 GROUP BY ili.qsetid HAVING min(ili.deleted)=1)";
-        $stm = $DBH->query($query);
-    
-        echo 'OK';
-        exit;
-    }
-
 	if (isset($_GET['onlychk']) && $_GET['onlychk']==1) {
 		$onlychk = 1;
 	} else {
@@ -326,14 +302,28 @@ $placeinhead .= '<script>
     let seed = document.getElementById("seed").value;
 	location.href = location.href.replace(/&a11ymode=\d+/g,"") + "&seed=" + seed + "&a11ymode="+el.value;
   }  
-  function dellibitems(libid,uid,el) {
-      $.post({
-          url: window.location.href,
-          data: {dellibitems: 1, libid: libid, uid: uid}
-      }).done(function(msg) {
-          $(el).parent().slideUp();
-      });
+  function dellibitemsConfirm(libid,uid) {
+      // Opens a confirm-and-submit page served from the main domain, not
+      // this sandbox-domain page, so a malicious question rendered on this
+      // page cannot forge the removal itself. It can call this function to
+      // pop the modal open, but the modal is cross-origin, so it cannot
+      // read into it, auto-fill it, or submit it.
+      GB_show("'._('Remove Library Items').'","'.$mainbaseurl.'/forms.php?action=dellibitems&greybox=true&qsetid='.$qsetid.'&libid=" + encodeURIComponent(libid) + "&uid=" + encodeURIComponent(uid), 500, "auto", true);
   }
+  // The confirm modals opened above live in an iframe on a different origin,
+  // so they cannot call back into this page directly (e.g. parent.GB_hide())
+  // - they signal completion with postMessage instead. mainDomainOrigin is
+  // set above for testqopenerbridge.js and reused here for the same origin
+  // check.
+  window.addEventListener("message", function(e) {
+      if (typeof mainDomainOrigin === "undefined" || e.origin !== mainDomainOrigin) { return; }
+      if (e.data === "imathas-modal-done") {
+          GB_hide();
+          window.location.reload();
+      } else if (e.data === "imathas-show-brokenmsgbad") {
+          $("#brokenmsgbad").show();
+      }
+  });
   function makea11yreview() {
     GB_show("'._('Accessibility Review').'","'.$mainbaseurl.'/course/a11yreview.php", 500, "auto", true);
   }
@@ -407,42 +397,17 @@ if ($overwriteBody==1) {
 	echo $body;
 } else { //DISPLAY BLOCK HERE
 	$useeditor = 1;
-	$brokenurl = $GLOBALS['sandboxbaseurl'] . "/course/savebrokenqflag.php?qsetid=".Sanitize::encodeUrlParam($qsetid.'&flag=');
 	?>
 	<script type="text/javascript">
-		var BrokenFlagsaveurl = '<?php echo $brokenurl;?>';
 		function submitBrokenFlag(tagged) {
-		  url = BrokenFlagsaveurl + tagged;
-		  if (window.XMLHttpRequest) {
-		    req = new XMLHttpRequest();
-		  } else if (window.ActiveXObject) {
-		    req = new ActiveXObject("Microsoft.XMLHTTP");
-		  }
-		  if (typeof req != 'undefined') {
-		    req.onreadystatechange = function() {submitBrokenFlagDone(tagged);};
-		    req.open("GET", url, true);
-		    req.send("");
-		  }
-		}
-
-		function submitBrokenFlagDone(tagged) {
-		  if (req.readyState == 4) { // only if req is "loaded"
-		    if (req.status == 200) { // only if "OK"
-			    if (req.responseText=='OK') {
-				    toggleBrokenFlagmsg(tagged);
-			    } else {
-				    alert(req.responseText);
-				    alert("<?php echo _('Oops, error toggling the flag'); ?>");
-			    }
-		    } else {
-			   alert("<?php echo _('Couldn\'t save changes:'); ?>\n"+ req.status + "\n" +req.statusText);
-		    }
-		  }
-		}
-		function toggleBrokenFlagmsg(tagged) {
-			document.getElementById("brokenmsgbad").style.display = (tagged==1)?"block":"none";
-			document.getElementById("brokenmsgok").style.display = (tagged==1)?"none":"block";
-			if (tagged==1) {alert("<?php echo _('Make sure you also contact the question author or support so they know why you marked the question as broken'); ?>");}
+		  // Same reasoning as dellibitemsConfirm() above: this opens a
+		  // main-domain confirm modal (cross-origin from this sandboxed
+		  // page) instead of directly toggling the flag, so a malicious
+		  // question cannot forge the toggle itself. The modal's own POST
+		  // submission (course/actions.php) is what actually saves it.
+		  GB_show("<?php echo Sanitize::encodeStringForJavascript(_('Flag Question')); ?>",
+		    "<?php echo $mainbaseurl; ?>/forms.php?action=flagbroken&greybox=true&qsetid=<?php echo $qsetid; ?>&flag=" + tagged,
+		    500, "auto", true);
 		}
 
 		$(window).on('beforeunload', function() {
@@ -702,8 +667,8 @@ if ($overwriteBody==1) {
 			if ($isadmin) {
                 printf(' (<span class="pii-full-name">%s, %s</span>)',
                     Sanitize::encodeStringForDisplay($row['LastName']), Sanitize::encodeStringForDisplay($row['FirstName']));
-                echo ' <a class="small" href="#" onclick="if(confirm(\'Are you sure?\')){dellibitems('.Sanitize::onlyInt($row['libid']).',';
-                echo Sanitize::onlyInt($row['uid']).',this);} return false;">';
+                echo ' <a class="small" href="#" onclick="dellibitemsConfirm('.Sanitize::onlyInt($row['libid']).',';
+                echo Sanitize::onlyInt($row['uid']).');return false;">';
                 echo _('Remove all questions in this library added by this person');
                 echo '</a>';
             }

@@ -834,6 +834,56 @@ switch($_GET['action']) {
 		echo '<input type="submit" value="',_('Save Changes'),'"/>';
 		echo '</form>';
         break;
+    case "dellibitems":
+        // Confirm-and-submit page for removing library items, served from
+        // the main domain so it can be opened via GB_show from
+        // course/testquestion2.php (which runs on the sandbox domain to
+        // isolate untrusted question content). The sandboxed page's script
+        // can pop this modal open, but can't read into or auto-submit a
+        // cross-origin iframe, so it can't forge the actual removal.
+        if ($myrights != 100) {
+            echo _('Access denied.');
+            break;
+        }
+        $qsetid = Sanitize::onlyInt($_GET['qsetid'] ?? 0);
+        $libid = Sanitize::onlyInt($_GET['libid'] ?? 0);
+        $uid = Sanitize::onlyInt($_GET['uid'] ?? 0);
+        echo '<div id="headerforms" class="pagetitle"><h1>',_('Remove Library Items'),'</h1></div>';
+        echo '<p>',_('Remove all questions in this library added by this person? This cannot be undone.'),'</p>';
+        echo '<form method="post" action="actions.php?action=dellibitems'.$gb.'">';
+		echo '<input type="hidden" name="action" value="dellibitems" />';
+        echo '<input type="hidden" name="qsetid" value="'.$qsetid.'" />';
+        echo '<input type="hidden" name="libid" value="'.$libid.'" />';
+        echo '<input type="hidden" name="uid" value="'.$uid.'" />';
+        echo '<div class="submit"><input type="submit" value="',_('Remove'),'" /></div>';
+        echo '</form>';
+        echo '<p>',_('To cancel, close this window without clicking Remove.'),'</p>';
+        break;
+    case "flagbroken":
+        // Same GB_show-from-main-domain pattern as dellibitems above, for
+        // course/testquestion2.php and course/testquestion.php's broken-flag
+        // toggle. Also moves the action from GET to POST so it's covered by
+        // CSRFP (csrfProtector only validates POST requests).
+        if ($myrights < 20) {
+            echo _('Access denied.');
+            break;
+        }
+        $qsetid = Sanitize::onlyInt($_GET['qsetid'] ?? 0);
+        $flag = !empty($_GET['flag']) ? 1 : 0;
+        echo '<div id="headerforms" class="pagetitle"><h1>',($flag ? _('Flag Question as Broken') : _('Clear Broken Flag')),'</h1></div>';
+        if ($flag) {
+            echo '<p>',_('Are you sure you want to flag this question as broken? This indicates there might be an error with the question, and will be logged. Make sure you also contact the question author or support so they know why you marked it as broken.'),'</p>';
+        } else {
+            echo '<p>',_('Are you sure you want to clear the broken flag on this question?'),'</p>';
+        }
+        echo '<form method="post" action="actions.php?action=flagbroken'.$gb.'">';
+		echo '<input type="hidden" name="action" value="flagbroken" />';
+        echo '<input type="hidden" name="qsetid" value="'.$qsetid.'" />';
+        echo '<input type="hidden" name="flag" value="'.$flag.'" />';
+        echo '<div class="submit"><input type="submit" value="',_('Confirm'),'" /></div>';
+        echo '</form>';
+        echo '<p>',_('To cancel, close this window without clicking Confirm.'),'</p>';
+        break;
     case "adminmfanotice":
         echo '<p>'._('For security, this site requires all admin-level accounts to enable Two-Factor Authentication. ');
         echo sprintf(_('Please visit the <a href="%s">user profile page</a> and enable 2-factor authentication.'),

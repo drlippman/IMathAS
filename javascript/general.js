@@ -296,6 +296,7 @@ function GB_endresize(e) {
 var GB_loaded = false;
 //based on greybox redux, http://jquery.com/demo/grey/
 var GB_sourceel = null;
+var GB_callbackFunc = null;
 function GB_show(caption,url,width,height,overlay,posstyle,showbelow,callback) {
 	if (document.activeElement) {
         GB_sourceel = document.activeElement;
@@ -398,8 +399,9 @@ function GB_show(caption,url,width,height,overlay,posstyle,showbelow,callback) {
         document.getElementById("GB_footer").innerHTML = '<button type="button" class="primary" onclick="document.getElementById(\'GB_frame\').contentWindow.setassess()">Use Assessments</button> <button type=button onclick="GB_hide()">Close</button>';
 		var h = (self.innerHeight || (de&&de.clientHeight) || document.body.clientHeight) - 30;
 	} else if (callback) {
-        document.getElementById("GB_footer").innerHTML = '<button type="button" class="primary" onclick="document.getElementById(\'GB_frame\').contentWindow.'+callback.func+'()">'+callback.label+'</button> <button type=button onclick="GB_hide()">Close</button>';
-		var h = (self.innerHeight || (de&&de.clientHeight) || document.body.clientHeight) - 30;		
+        GB_callbackFunc = callback.func;
+        document.getElementById("GB_footer").innerHTML = '<button type="button" class="primary" onclick="GB_invokeFrameCallback()">'+callback.label+'</button> <button type=button onclick="GB_hide()">Close</button>';
+		var h = (self.innerHeight || (de&&de.clientHeight) || document.body.clientHeight) - 30;
 	} else {
         document.getElementById("GB_footer").innerHTML = '<button type=button class="primary" onclick="GB_hide()">Close</button>';
 		document.getElementById("GB_caption").onclick = GB_hide;
@@ -498,6 +500,38 @@ function GB_hide() {
         GB_sourceel.focus();
     }
     GB_sourceel = null;
+}
+
+// Lets GB_frame's content (e.g. sendmsgmodal.php) and this host page signal
+// each other via postMessage instead of reaching across `top`/`parent`/
+// `contentWindow` directly. That direct reach works when GB_frame's content
+// is same-origin with the host page, but throws a SecurityError when it
+// isn't - e.g. when the host page is course/testquestion2.php or
+// testquestion.php served from $CFG['sandbox-domain'], while GB_frame loads
+// sendmsgmodal.php from the main domain. Checking e.source against GB_frame's
+// contentWindow (rather than checking e.origin against an allowlist) works
+// regardless of origin, since it's just an identity check against the
+// iframe this page itself created.
+window.addEventListener('message', function(e) {
+    var frame = document.getElementById("GB_frame");
+    if (!frame || e.source !== frame.contentWindow) {
+        return;
+    }
+    if (e.data === 'imathas-gb-hide') {
+        GB_hide();
+    } else if (e.data === 'imathas-gb-footer-primary-hide') {
+        jQuery("#GB_footer button.primary").hide();
+    }
+});
+// Companion to the listener above, for the opposite direction: invokes the
+// GB_footer primary button's callback (set via GB_show's `callback` param)
+// inside GB_frame's content via postMessage rather than calling
+// contentWindow.<func>() directly, for the same cross-origin reason.
+function GB_invokeFrameCallback() {
+    var frame = document.getElementById("GB_frame");
+    if (frame && GB_callbackFunc) {
+        frame.contentWindow.postMessage({type: 'imathas-gb-invoke', func: GB_callbackFunc}, '*');
+    }
 }
 
 function GB_retainfocus(evt) {

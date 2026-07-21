@@ -19,7 +19,10 @@ if (isset($_POST['mathdisp'])) {
 	storeUserPrefs();
 	echo '<p>'._('Preferences saved. Your new preferences will go into effect when you visit a new page or reload the current page.').'</p>';
 	if ($greybox) {
-		echo '<input type="button" onclick="parent.GB_hide()" value="'._('Done').'" />';
+		// posts to the GB modal host rather than calling parent.GB_hide()
+		// directly - this page can be cross-origin from its opener (e.g.
+		// Launch.vue/LtiMenu.vue on assess2-sandboxed) - see general.js
+		echo '<input type="button" onclick="parent.postMessage(\'imathas-gb-hide\',\'*\')" value="'._('Done').'" />';
 	}
 } else {
 	echo '<div id="headerforms" class="pagetitle"><h1>'._('User Preferences').'</h1></div>';
@@ -27,7 +30,18 @@ if (isset($_POST['mathdisp'])) {
 	showUserPrefsForm();
 	echo "<div class=submit><input type=submit value='Update Info'></div>\n";
 	echo "</form>\n";
-    echo '<script>function doSubmit() { document.getElementById("pageform").submit(); parent.$("#GB_footer button.primary").hide();}</script>';
+    // the GB_footer primary button (labeled "Update Info" - see the GB_show
+    // calls in Launch.vue/LtiMenu.vue that open this page) invokes doSubmit()
+    // via postMessage rather than calling contentWindow.doSubmit() directly,
+    // since this page can be cross-origin from its opener - see general.js
+    echo '<script>
+    function doSubmit() { document.getElementById("pageform").submit(); parent.postMessage("imathas-gb-footer-primary-hide", "*"); }
+    window.addEventListener("message", function(e) {
+        if (e.source === window.parent && e.data && e.data.type === "imathas-gb-invoke" && e.data.func === "doSubmit") {
+            doSubmit();
+        }
+    });
+    </script>';
 }
 
 require_once '../footer.php';

@@ -107,7 +107,11 @@ if (isset($_POST['message'])) {
 	if ($error == '' && $myrights>10 && isset($_POST['markbroken'])) {
 		$stm = $DBH->prepare("UPDATE imas_questionset SET broken=1 WHERE id=?");
 		$stm->execute(array(Sanitize::onlyInt($_POST['markbroken'])));
-		$success .= '<script>$(function(){window.parent.$("#brokenmsgbad").show();});</script>';
+		// posts rather than reaching into parent.$(...) directly - same
+		// cross-origin reasoning as the Done button below; only
+		// testquestion(2).php listen for this, since only they have a
+		// #brokenmsgbad element
+		$success .= '<script>$(function(){window.parent.postMessage("imathas-show-brokenmsgbad", "*");});</script>';
 	}
 	require_once "../header.php";
 	if ($error=='') {
@@ -115,15 +119,29 @@ if (isset($_POST['message'])) {
 	} else {
 		echo $error;
 	}
-	echo '. <input type="button" onclick="top.GB_hide()" value="'._('Done').'" />';
+	// posts to the GB modal host rather than calling top.GB_hide() directly -
+	// this page can be opened cross-origin from testquestion(2).php on
+	// $CFG['sandbox-domain'], where a direct call would throw a SecurityError
+	echo '. <input type="button" onclick="parent.postMessage(\'imathas-gb-hide\',\'*\')" value="'._('Done').'" />';
 	require_once "../footer.php";
 	exit;
 } else {
 	$useeditor = "message";
-    $placeinhead = '<script>function sendmsg() { 
-        $("form").submit(); 
-        parent.$("#GB_footer button.primary").hide();
-    }</script>';
+    // posts to the GB modal host rather than reaching into parent.$(...)
+    // directly - same cross-origin reasoning as the Done button below
+    $placeinhead = '<script>function sendmsg() {
+        $("form").submit();
+        parent.postMessage("imathas-gb-footer-primary-hide", "*");
+    }
+    // the GB_footer primary button (labeled "Send Message"/"Send Email" -
+    // see the GB_show call that opens this page) invokes sendmsg() via
+    // postMessage rather than calling contentWindow.sendmsg() directly,
+    // since this page can be cross-origin from its opener - see general.js
+    window.addEventListener("message", function(e) {
+        if (e.source === window.parent && e.data && e.data.type === "imathas-gb-invoke" && e.data.func === "sendmsg") {
+            sendmsg();
+        }
+    });</script>';
 	require_once "../header.php";
 
 	$iserrreport = false;
