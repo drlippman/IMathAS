@@ -1,0 +1,70 @@
+<?php
+// IMathAS: Host page for the standalone, stateless "basic" practice assessment app
+// No login required; nothing is saved on the server.
+// Usage: basic.php?aid=N
+// Build the front-end with `npm run build:basic` in assess2/vue-src
+
+$init_skip_csrfp = true;
+require_once '../init_without_validate.php';
+
+if (empty($_GET['aid']) || !is_numeric($_GET['aid'])) {
+  echo 'Error - need to specify assessment ID in URL';
+  exit;
+}
+$aid = Sanitize::onlyInt($_GET['aid']);
+
+$assessver = 2;
+$courseUIver = 2;
+$assessUIver = 2;
+$_SESSION = array();
+$_SESSION['secsalt'] = $CFG['GEN']['embedsecret'] ?? "12345";
+
+// user preferences: same defaults and cookie as the embedded questions
+$prefdefaults = array('mathdisp' => 6, 'graphdisp' => 1, 'drawentry' => 1, 'useed' => 1, 'livepreview' => 1);
+$prefcookie = array();
+if (!empty($_COOKIE["embedq2userprefs"])) {
+  $prefcookie = json_decode($_COOKIE["embedq2userprefs"], true);
+  if (!is_array($prefcookie)) {
+    $prefcookie = array();
+  }
+}
+$_SESSION['userprefs'] = array();
+foreach ($prefdefaults as $key => $def) {
+  if (isset($prefcookie[$key])) {
+    $_SESSION['userprefs'][$key] = filter_var($prefcookie[$key], FILTER_SANITIZE_NUMBER_INT);
+  } else {
+    $_SESSION['userprefs'][$key] = $def;
+  }
+}
+foreach (array('graphdisp', 'mathdisp', 'useed') as $key) {
+  $_SESSION[$key] = $_SESSION['userprefs'][$key];
+}
+
+$placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";';
+$placeinhead .= 'var basicApp = true; var inTreeReader = 0; var exiturl = "";</script>';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue-basic/css/style.css?v=x" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
+$placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=070726">
+  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v=020226">';
+
+$flexwidth = true;
+$nologo = true;
+$useeditor = "noinit";
+$pagetitle = _('Practice');
+require_once '../header.php';
+?>
+<noscript>
+  <strong>We're sorry but <?php echo $installname; ?> doesn't work properly without JavaScript enabled. Please enable it to continue.</strong>
+</noscript>
+<div id="app"></div>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic.js?v=x"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic-legacy.js?v=x"></script>
+<?php
+$placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">
+  <span id="ehddtext"></span>
+  <span onclick="showeh(curehdd);" style="cursor:pointer;">'._('[more..]').'</span>
+</div>
+<div id="eh" class="eh"></div>';
+require_once '../footer.php';

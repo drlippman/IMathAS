@@ -62,7 +62,7 @@ class AssessStandalone {
    *  $arr['wrongfmt'] = array of qn=>pn=>wrongfmt
    */
   public function setState($arr) {
-      foreach (['stuanswers','stuanswersval','scorenonzero','scoreiscorrect','partattemptn','rawscore'] as $f) {
+      foreach (['stuanswers','stuanswersval','scorenonzero','scoreiscorrect','partattemptn','rawscores','wrongfmt'] as $f) {
           if (!isset($arr[$f])) {
               $arr[$f] = [];
           }
@@ -73,7 +73,7 @@ class AssessStandalone {
                 $arr[$f][$qn+1] = -1;
             }
         }
-        foreach (['partattemptn','rawscore'] as $f) {
+        foreach (['partattemptn','rawscores'] as $f) {
             if (!isset($arr[$f][$qn])) {
                 $arr[$f][$qn] = [];
             }
@@ -164,7 +164,28 @@ class AssessStandalone {
     $showansparts = array();
     $showans = false;
 
-    if (!empty($options['showallparts'])) {
+    if (isset($options['showansparts']) && is_array($options['showansparts'])) {
+      // caller decides which parts show answers; skip showansafter derivation
+      $seqPartDone = array();
+      foreach ($this->state['rawscores'][$qn] ?? [] as $pn=>$sc) {
+        if ($hidescoremarkers || $sc == -2) {
+          $seqPartDone[$pn] = (($this->state['partattemptn'][$qn][$pn] ?? 0) > 0);
+        } else if ($maxtries > 0 &&
+          ($this->state['partattemptn'][$qn][$pn] ?? 0) >= $maxtries
+        ) {
+          $seqPartDone[$pn] = true;
+        } else {
+          $seqPartDone[$pn] = ($sc>.98);
+        }
+      }
+      foreach ($options['showansparts'] as $pn=>$v) {
+        if (!empty($v)) {
+          $showansparts[$pn] = true;
+        }
+      }
+      $showans = count($options['showansparts']) > 0 &&
+        count($showansparts) == count($options['showansparts']);
+    } else if (!empty($options['showallparts'])) {
       $seqPartDone = true;
       $showans = true;
     } else {
@@ -290,6 +311,7 @@ class AssessStandalone {
         'html' => $qout, 
         'jsparams' => $jsparams, 
         'useda11yalt' => $useda11yalt,
+        'answeights' => $answeights,
         'errors'=>$question->getErrors()
     );
 
@@ -419,7 +441,8 @@ class AssessStandalone {
         'raw'=>$rawparts,
         'answeights'=>$scoreResult['answeights'],
         'errors'=>$scoreResult['errors'],
-        'allans'=>$allPartsAns
+        'allans'=>$allPartsAns,
+        'scoreMethod'=>$scoreResult['scoreMethod'] ?? false
     ];
 
     if (isset($GLOBALS['CFG']['hooks']['assess2/assess_standalone'])) {

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
+    "build:basic": "vite build --mode basic",
+    "dev:basic": "vite --host --mode basic",
     "serve": "vite preview",
     "lint": "eslint ."
   },
