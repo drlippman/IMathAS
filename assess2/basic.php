@@ -7,11 +7,19 @@
 $init_skip_csrfp = true;
 require_once '../init_without_validate.php';
 
-if (empty($_GET['aid']) || !is_numeric($_GET['aid'])) {
-  echo 'Error - need to specify assessment ID in URL';
+if (empty($_GET['aid']) || !is_numeric($_GET['aid']) || empty($_GET['cid']) || !is_numeric($_GET['cid'])) {
+  echo 'Error - need to specify course ID and assessment ID in URL';
   exit;
 }
 $aid = Sanitize::onlyInt($_GET['aid']);
+$pubcid = Sanitize::onlyInt($_GET['cid']); // not $cid, which header.php would treat as the current course
+
+// the assessment must be in this course, and in a block that is public for assessments
+require_once __DIR__ . '/../includes/publicaccess.php';
+if (!assessIsPublic($DBH, $aid, $pubcid)) {
+  echo 'This assessment is not publicly accessible.';
+  exit;
+}
 
 $assessver = 2;
 $courseUIver = 2;

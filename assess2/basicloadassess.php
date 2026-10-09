@@ -4,6 +4,7 @@
  *
  * Method: GET
  *  aid   Assessment ID
+ *  cid   Course ID
  *
  * Returns: assessInfo-shaped object, including the ordered question list
  * with seeds.  Nothing is stored server-side.
@@ -15,10 +16,7 @@ if (!isset($_GET['aid']) || !is_numeric($_GET['aid'])) {
     basic_error('missing_param', 'Missing parameter aid');
 }
 $aid = Sanitize::onlyInt($_GET['aid']);
-$cid = basic_get_cid($aid);
-if ($cid === false) {
-    basic_error('invalid_aid');
-}
+$cid = basic_check_public($aid);
 
 // load settings and all questions; skip exceptions/password/prereq
 $assess_info = new AssessInfo($DBH, $aid, $cid, 'all');

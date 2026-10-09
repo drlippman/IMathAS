@@ -114,9 +114,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	} else {
 		$colors = $_POST['titlebg'].','.$_POST['titletxt'].','.$_POST['bi'];
 	}
-	if (isset($_POST['public'])) {
-		$public = 1;
-	} else {
+	// 0: not public, 1: text items public, 2: text items and assessments public
+	$public = intval($_POST['public'] ?? 0);
+	if ($public < 0 || $public > 2) {
 		$public = 0;
 	}
 	if (isset($_POST['innav'])) {
@@ -534,8 +534,11 @@ if ($overwriteBody==1) {
 
 	<span class=form id="publabel1"><?php echo _('Public'); ?>:</span>
 	<span class=formright>
-	<input type=checkbox name=public value="1" <?php writeHtmlChecked($public,'1') ?> aria-labelledby="publabel1 publabel2" /> 
-	 <span id="publabel2"><?php echo _('Make items publicly accessible'); ?></span><sup>*</sup>
+	<select name="public" id="public" aria-labelledby="publabel1">
+	 <option value="0" <?php writeHtmlSelected($public,0) ?>><?php echo _('Not public'); ?></option>
+	 <option value="1" <?php writeHtmlSelected($public,1) ?>><?php echo _('Text items public'); ?></option>
+	 <option value="2" <?php writeHtmlSelected($public,2) ?>><?php echo _('Text items and assessments public'); ?></option>
+	</select><sup>*</sup>
 	</span><br class=form />
 
 
@@ -586,7 +589,8 @@ if ($overwriteBody==1) {
 </form>
 <p class="small"><sup>*</sup>If a parent block is set to be publicly accessible, this block will automatically be publicly accessible, regardless of your selection here.<br/>
 Items from publicly accessible blocks can viewed without logging in at <?php echo $GLOBALS['basesiteurl'] ?>/course/public.php?cid=<?php echo $cid; ?>.<br/>
-Note that assessments are never publicly accessible.</p>
+Assessments in blocks set to "Text items and assessments public" can be taken anonymously, without saving scores, using a basic practice mode.
+A block set to "Text items public" limits everything inside it to text items only.</p>
 
 
 

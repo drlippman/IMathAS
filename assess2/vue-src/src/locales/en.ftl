@@ -315,6 +315,7 @@ text-show = Show question text
 error-error = Error
 error-invalid_password = The password you entered was invalid
 error-invalid_aid = Invalid assessment ID
+error-not_public = This assessment is not publicly accessible
 error-no_access = You must be a student, teacher, or tutor to access this assessment
 error-teacher_only = You must be a teacher to access this feature
 error-missing_param = Missing required parameter on API call

@@ -88,13 +88,24 @@ function basic_error($code, $details = '') {
 }
 
 /**
- * Look up the course id for an assessment.  Returns false if not found.
+ * Verify that the assessment may be taken anonymously, in the course given by
+ * the cid request parameter: it must be available, the current version, have
+ * no password, and be in a block with public level 2 (taking into account
+ * levels inherited from, or lowered by, parent blocks).  Exits with an error
+ * if not.  Returns the course id.
  */
-function basic_get_cid($aid) {
+function basic_check_public($aid) {
     global $DBH;
-    $stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=?");
-    $stm->execute(array($aid));
-    return $stm->fetchColumn(0);
+    $cid = $_REQUEST['cid'] ?? '';
+    if (!is_numeric($cid)) {
+        basic_error('missing_param', 'Missing parameter cid');
+    }
+    $cid = intval($cid);
+    require_once __DIR__ . '/../includes/publicaccess.php';
+    if (!assessIsPublic($DBH, $aid, $cid)) {
+        basic_error('not_public');
+    }
+    return $cid;
 }
 
 /**
@@ -182,10 +193,7 @@ function basic_state_to_slice($state, $qn) {
  * Returns array($assess_info, $qsid) ; exits with an error if invalid.
  */
 function basic_load_question_info($aid, $qid) {
-    $cid = basic_get_cid($aid);
-    if ($cid === false) {
-        basic_error('invalid_aid');
-    }
+    $cid = basic_check_public($aid);
     $assess_info = new AssessInfo($GLOBALS['DBH'], $aid, $cid, false);
     $assess_info->loadQuestionSettings(array($qid), true, false);
     $qaid = $assess_info->getQuestionSetting($qid, 'assessmentid');

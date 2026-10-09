@@ -176,7 +176,8 @@ export const actions = {
     store.errorMsg = null;
     store.inAssess = false;
     window.$.ajax({
-      url: store.APIbase + 'basicloadassess.php?aid=' + encodeURIComponent(store.aid),
+      url: store.APIbase + 'basicloadassess.php?aid=' + encodeURIComponent(store.aid) +
+        '&cid=' + encodeURIComponent(store.cid),
       dataType: 'json'
     })
       .done(response => {
@@ -432,6 +433,7 @@ export const actions = {
       : this.computeShowAns(qn, opts.forceAnswers);
     const data = {
       aid: store.aid,
+      cid: store.cid,
       qn: qn,
       qid: ver.qid,
       seed: ver.seed,
@@ -748,6 +750,7 @@ export const actions = {
       forceans[qn] = (store.attemptEnded && store.assessInfo.questions[qn].showans === 'after_take') ? 1 : 0;
     }
     data.append('aid', store.aid);
+    data.append('cid', store.cid);
     data.append('toscoreqn', JSON.stringify(changedQuestions));
     data.append('qids', JSON.stringify(qids));
     data.append('server_states', JSON.stringify(states));

@@ -4,6 +4,7 @@
  *
  * Method: POST
  *  aid           Assessment ID
+ *  cid           Course ID
  *  toscoreqn     JSON: {qn: [parts to score], ...} as sent by the existing front-end
  *  qids          JSON: {qn: imas_questions id}
  *  server_states JSON: {qn: client-held state slice}
@@ -33,10 +34,7 @@ if (count($toscoreqn) == 0) {
 $forceans = basic_json_param('forceans');
 $jumped = basic_json_param('jumped');
 
-$cid = basic_get_cid($aid);
-if ($cid === false) {
-    basic_error('invalid_aid');
-}
+$cid = basic_check_public($aid);
 $assess_info = new AssessInfo($DBH, $aid, $cid, false);
 
 // validate that every question belongs to this assessment, and load code

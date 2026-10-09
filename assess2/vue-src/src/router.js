@@ -210,8 +210,9 @@ router.beforeEach((to, from, next) => {
   if (window.basicApp) {
     // standalone: only an assessment id, no course
     if (store.assessInfo === null) {
-      store.aid = new URLSearchParams(window.location.search).get('aid');
-      store.cid = '';
+      const params = new URLSearchParams(window.location.search);
+      store.aid = params.get('aid');
+      store.cid = params.get('cid');
       actions.loadAssessData(() => next());
     } else {
       next();

@@ -23,7 +23,8 @@
    require_once "courseshowitems.php";
 
    //if ($_GET['folder']!='0') {
-   $blockispublic = false;
+   require_once "../includes/publicaccess.php";
+   $blockispublic = 0;  // effective public level: 0, 1 or 2
    if (strpos($_GET['folder'],'-')!==false) {
 
 	   $now = time();
@@ -38,9 +39,7 @@
 			break;
         }
 		$backtrack[] = array($items[$blocktree[$i]-1]['name'],implode('-',array_slice($blocktree,0,$i+1)));
-		if (!empty($items[$blocktree[$i]-1]['public'])) {
-			$blockispublic = true;
-		}
+		$blockispublic = publicNextLevel($blockispublic, $items[$blocktree[$i]-1]['public'] ?? 0);
 		if (!isset($teacherid) && $items[$blocktree[$i]-1]['avail']<2 && $items[$blocktree[$i]-1]['SH'][0]!='S' &&($now<$items[$blocktree[$i]-1]['startdate'] || $now>$items[$blocktree[$i]-1]['enddate'] || $items[$blocktree[$i]-1]['avail']=='0')) {
 			$_GET['folder'] = 0;
 			$items = unserialize($line['itemorder']);

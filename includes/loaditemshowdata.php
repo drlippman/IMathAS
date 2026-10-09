@@ -15,6 +15,7 @@
 ***/
 
 function getitemstolookup($items,$inpublic,$viewall,&$tolookup,$onlyopen,$ispublic) {
+	 require_once __DIR__ . '/publicaccess.php';
 	 global $studentinfo,$openblocks,$firstload;
 	 $now = time();
 	 foreach ($items as $item) {
@@ -23,11 +24,11 @@ function getitemstolookup($items,$inpublic,$viewall,&$tolookup,$onlyopen,$ispubl
             if (!isset($item['avail'])) { //backwards compat
 				$item['avail'] = 1;
 			}
-			 $turnonpublic = false;
-			 if ($ispublic && !$inpublic) {
-			 	 if (isset($item['public']) && $item['public']==1) {
-			 	 	 $turnonpublic = true;
-			 	 } else {
+			 // $inpublic is the effective public level (0, 1, 2); see includes/publicaccess.php
+			 $newpublic = $inpublic;
+			 if ($ispublic) {
+			 	 $newpublic = publicNextLevel($inpublic, $item['public'] ?? 0);
+			 	 if ($newpublic == 0) {
 			 	 	 continue;
 			 	 }
 			 }
@@ -48,11 +49,15 @@ function getitemstolookup($items,$inpublic,$viewall,&$tolookup,$onlyopen,$ispubl
                             (strlen($item['SH'])==1 || ($item['SH'][1]!='T' && $item['SH'][1]!='F'))
                         )
                     ) {
-						getitemstolookup($item['items'],$inpublic||$turnonpublic,$viewall,$tolookup,$onlyopen,$ispublic);
+						getitemstolookup($item['items'],$newpublic,$viewall,$tolookup,$onlyopen,$ispublic);
 					}
 			 }
 		} else {
 			$tolookup[] = $item;
+			if ($ispublic && $inpublic == 2) {
+				// remember items where assessments may be offered (anonymous practice)
+				$GLOBALS['publicLevel2Items'][$item] = true;
+			}
 		}
 	}
 }
@@ -100,7 +105,25 @@ function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=fa
 		}
 	}
 	$assessPreReqsToLookup = array();
-	if (isset($typelookups['Assessment']) && !$ispublic) {
+	if (isset($typelookups['Assessment']) && $ispublic) {
+		// public view: only assessments in level 2 public blocks that can be taken
+		// anonymously (no password, available, current version)
+		$pubtypeids = array();
+		foreach ($typelookups['Assessment'] as $typeid=>$itemid) {
+			if (!empty($GLOBALS['publicLevel2Items'][$itemid])) {
+				$pubtypeids[] = $typeid;
+			}
+		}
+		if (count($pubtypeids) > 0) {
+			$placeholders = Sanitize::generateQueryPlaceholders($pubtypeids);
+			$stm = $DBH->prepare("SELECT id,name,summary,ver FROM imas_assessments WHERE id IN ($placeholders) AND ".basicPublicAssessSQL());
+			$stm->execute(array_merge($pubtypeids, array(time())));
+			while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
+				$line['itemtype'] = 'Assessment';
+				$itemshowdata[$typelookups['Assessment'][$line['id']]] = $line;
+			}
+		}
+	} else if (isset($typelookups['Assessment']) && !$ispublic) {
 		$placeholders = Sanitize::generateQueryPlaceholders($typelookups['Assessment']);
 		if ($limited) {
 			$tosel = 'id,name,summary,ver';

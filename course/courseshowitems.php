@@ -215,7 +215,7 @@ function getWikiDD($i, $typeid, $parent, $itemid, $name)
 }
 
 $itemshowdata = null;
-function showitems($items, $parent, $inpublic = false, $greyitems = 0)
+function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
 {
     global $DBH, $teacherid, $tutorid, $studentid, $cid, $imasroot, $userid, $openblocks, $firstload, $myrights, $courseenddate;
     global $itemicons, $exceptions, $latepasses, $ispublic, $studentinfo, $newpostcnts, $CFG, $latepasshrs, $toolset;
@@ -263,14 +263,13 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             if (!isset($items[$i]['SH'])) { // hack fix
                 $items[$i]['SH'] = 'HO';
             }
-            $turnonpublic = false;
-            if ($ispublic && !$inpublic) {
-                if (isset($items[$i]['public']) && $items[$i]['public'] == 1) {
-                    $turnonpublic = true;
-                } else {
+            // $inpublic is the effective public level (0, 1 or 2); see includes/publicaccess.php
+            $newpublic = $inpublic;
+            if ($ispublic) {
+                $newpublic = publicNextLevel($inpublic, $items[$i]['public'] ?? 0);
+                if ($newpublic == 0) {
                     continue;
                 }
-
             }
             if (!empty($studentinfo) && isset($items[$i]['grouplimit']) && count($items[$i]['grouplimit']) > 0 && !$viewall) {
                 if (!in_array(strtolower('s-' . $studentinfo['section']), array_map('strtolower', $items[$i]['grouplimit']))) {
@@ -502,7 +501,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     echo "id=\"block{$items[$i]['id']}\">";
                     if ($isopen) {
                         //if (isset($teacherid)) {echo generateadditem($parent.'-'.$bnum,'t');}
-                        showitems($items[$i]['items'], $parent . '-' . $bnum, $inpublic || $turnonpublic, $contentbehavior);
+                        showitems($items[$i]['items'], $parent . '-' . $bnum, $newpublic, $contentbehavior);
                         //if (isset($teacherid) && count($items[$i]['items'])>0) {echo generateadditem($parent.'-'.$bnum,'b');}
                     } else {
                         echo _('Loading content...');
@@ -688,7 +687,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     echo "id=\"block{$items[$i]['id']}\">";
                     if ($isopen) {
                         //if (isset($teacherid)) {echo generateadditem($parent.'-'.$bnum,'t');}
-                        showitems($items[$i]['items'], $parent . '-' . $bnum, $inpublic || $turnonpublic, $contentbehavior);
+                        showitems($items[$i]['items'], $parent . '-' . $bnum, $newpublic, $contentbehavior);
 
                         //if (isset($teacherid) && count($items[$i]['items'])>0) {echo generateadditem($parent.'-'.$bnum,'b');}
                     } else {
@@ -735,7 +734,23 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             showcalendar("course", $calmenu);
             enditem($canedit); // echo "</div>";
         } else if ($line['itemtype'] == "Assessment") {
-            if ($ispublic) {continue;}
+            if ($ispublic) {
+                if ($inpublic == 2) {
+                    // anonymous practice mode, available in level 2 public blocks
+                    beginitem(false);
+                    echo '<div class="itemhdr">';
+                    echo getItemIcon('assess', 'assessment', false);
+                    echo '<div class="title"><b><a href="' . $imasroot . '/assess2/basic.php?cid=' . $cid . '&aid=' . Sanitize::onlyInt($line['id']) . '">';
+                    echo Sanitize::encodeStringForDisplay($line['name']) . '</a></b>';
+                    echo '<br/><span class="small">' . _('Practice without saving scores') . '</span></div>';
+                    echo '</div>'; //itemhdr
+                    if (trim(strip_tags($line['summary'])) != '') {
+                        echo '<div class="itemsum">' . Sanitize::outgoingHtml(filter($line['summary'])) . '</div>';
+                    }
+                    enditem(false);
+                }
+                continue;
+            }
 
             //do time limit mult
             if (isset($studentinfo['timelimitmult'])) {

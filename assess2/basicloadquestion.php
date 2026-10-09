@@ -4,6 +4,7 @@
  *
  * Method: POST
  *  aid           Assessment ID
+ *  cid           Course ID
  *  qn            Question number
  *  qid           imas_questions id
  *  seed          Question seed (ignored if regen)
