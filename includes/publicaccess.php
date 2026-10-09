@@ -8,8 +8,7 @@
  *   2: as 1, and assessments are available through the anonymous practice tool
  *
  * The effective level of a block is:
- *   - 1 if the parent block's level is 1 (a level 1 block caps everything inside it)
- *   - otherwise the block's own setting, or the parent's level if the setting is 0
+ *   - the block's own setting, or the parent's level if the setting is 0
  * Level 0 means "not public".  Backwards compatible with the old boolean:
  * true was 1.
  */
@@ -23,9 +22,7 @@
 function publicNextLevel($parentLevel, $blockPublic) {
     $parentLevel = intval($parentLevel);
     $blockPublic = intval($blockPublic);
-    if ($parentLevel == 1) {
-        return 1;
-    }
+
     if ($blockPublic == 1 || $blockPublic == 2) {
         return $blockPublic;
     }
@@ -62,14 +59,6 @@ function publicLevelSearch($items, $itemid, $level) {
 }
 
 /**
- * SQL conditions (with one ? placeholder for the current time) for an
- * assessment that can be offered through the anonymous practice tool.
- */
-function basicPublicAssessSQL() {
-    return "ver>1 AND (avail=2 OR (avail=1 AND startdate<=?)) AND password=''";
-}
-
-/**
  * Can this assessment be taken anonymously? It must be in the course, be
  * available, a current version, have no password, and be in a block with
  * effective public level 2 (including levels inherited from, or lowered by,
@@ -80,8 +69,9 @@ function basicPublicAssessSQL() {
  * @return bool
  */
 function assessIsPublic($DBH, $aid, $cid) {
-    $stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE id=? AND courseid=? AND " . basicPublicAssessSQL());
-    $stm->execute(array($aid, $cid, time()));
+    $stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE id=? AND courseid=? AND 
+        ver>1 AND (avail=2 OR (avail=1 AND startdate<=? AND enddate>?)) AND password=''");
+    $stm->execute(array($aid, $cid, time(), time()));
     if ($stm->fetchColumn(0) === false) {
         return false;
     }

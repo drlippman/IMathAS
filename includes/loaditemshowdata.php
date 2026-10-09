@@ -117,7 +117,7 @@ function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=fa
 		if (count($pubtypeids) > 0) {
 			$placeholders = Sanitize::generateQueryPlaceholders($pubtypeids);
 			$stm = $DBH->prepare("SELECT id,name,summary,ver FROM imas_assessments WHERE id IN ($placeholders) AND ".basicPublicAssessSQL());
-			$stm->execute(array_merge($pubtypeids, array(time())));
+			$stm->execute(array_merge($pubtypeids, array(time(), time())));
 			while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
 				$line['itemtype'] = 'Assessment';
 				$itemshowdata[$typelookups['Assessment'][$line['id']]] = $line;
