@@ -63,6 +63,17 @@ $flexwidth = true;
 $nologo = true;
 $pagetitle = _('Practice');
 require_once '../header.php';
+
+// if we arrived from the public course page, show a breadcrumb back to it
+if (!empty($_SERVER['HTTP_REFERER']) && basename((string) parse_url($_SERVER['HTTP_REFERER'], PHP_URL_PATH)) === 'public.php') {
+  $stm = $DBH->prepare('SELECT name FROM imas_courses WHERE id=?');
+  $stm->execute(array($pubcid));
+  $pubcoursename = $stm->fetchColumn(0);
+  if ($pubcoursename !== false) {
+    echo '<div class="breadcrumb"><a href="' . $imasroot . '/course/public.php?cid=' . $pubcid . '">'
+      . Sanitize::encodeStringForDisplay($pubcoursename) . '</a> &gt; ' . _('Assessment') . '</div>';
+  }
+}
 ?>
 <noscript>
   <strong>We're sorry but <?php echo $installname; ?> doesn't work properly without JavaScript enabled. Please enable it to continue.</strong>

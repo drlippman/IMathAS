@@ -70,7 +70,7 @@ function publicLevelSearch($items, $itemid, $level) {
  */
 function assessIsPublic($DBH, $aid, $cid) {
     $stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE id=? AND courseid=? AND 
-        ver>1 AND (avail=2 OR (avail=1 AND startdate<=? AND enddate>?)) AND password=''");
+        ver>1 AND (avail=2 OR (avail=1 AND startdate<=? AND enddate>?) OR (avail=1 AND reviewdate=2000000000)) AND password=''");
     $stm->execute(array($aid, $cid, time(), time()));
     if ($stm->fetchColumn(0) === false) {
         return false;
