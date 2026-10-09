@@ -56,7 +56,11 @@ class FileUploadAnswerBox implements AnswerBox
         if (!empty($ansprompt)) {
             $out .= "$ansprompt ";
         }
-        if (!isset($GLOBALS['useeditor']) || $GLOBALS['useeditor'] !== 'review') {
+        if (!empty($GLOBALS['basic_nofileupload'])) {
+            // anonymous (basic) mode: uploads aren't allowed
+            $out .= '<span class="noticetext" id="qn' . $qn . '">' .
+                _('File upload questions are not available in this mode.') . '</span>';
+        } else if (!isset($GLOBALS['useeditor']) || $GLOBALS['useeditor'] !== 'review') {
             $out .= "<input type=\"file\" name=\"qn$qn\" id=\"qn$qn\" class=\"filealt\"";
             if (empty($answerformat)) {
                 $answerformat = str_replace(' ','',Sanitize::getFileWhitelist());
@@ -114,7 +118,9 @@ class FileUploadAnswerBox implements AnswerBox
             $sa .= $answer;
         }
 
-        if ($scoremethod == 'takeanythingorblank' && !$hasPrevSubmittedFile) {
+        if ($scoremethod == 'takeanythingorblank' && !$hasPrevSubmittedFile &&
+            empty($GLOBALS['basic_nofileupload'])
+        ) {
             $params['submitblank'] = 1;
         }
 

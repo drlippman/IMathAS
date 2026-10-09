@@ -54,6 +54,10 @@ foreach ($out['interquestion_text'] as $k => $v) {
 // choose questions and seeds (as practice, so no "same for all students" collisions)
 list($qids, $seeds) = $assess_info->assignQuestionsAndSeeds(true);
 
+$isdrill = ($assess_info->getSetting('displaymethod') === 'drill');
+$itemorder = $assess_info->getSetting('itemorder');
+$dispnames = $assess_info->getSetting('drillsettings')['dispnames'];
+
 $questions = array();
 foreach ($qids as $qn => $qid) {
     $q = $assess_info->getQuestionSettings($qid);
@@ -69,6 +73,9 @@ foreach ($qids as $qn => $qid) {
     $q['showwork'] = 0;
     // regens_max is only supplied for by_question; the client needs it either way
     $q['regens_max'] = $q['regens_max'] ?? $assess_info->getQuestionSetting($qid, 'regens_max');
+    if ($isdrill) {
+        $q['dispname'] = basic_drill_dispname($qid, $qn, $qids, $itemorder, $dispnames);
+    }
     $questions[] = $q;
 }
 $out['questions'] = $questions;
@@ -79,3 +86,32 @@ $out['srready'] = ($_SESSION['userprefs']['graphdisp'] == 0 &&
     $_SESSION['userprefs']['drawentry'] == 0);
 
 echo json_encode($out, JSON_INVALID_UTF8_IGNORE);
+
+/**
+ * Drill display name for a question; same rules as
+ * AssessRecord::getDrillDispname (pool groups use the group label, with a
+ * slot number when the group selects more than one question).
+ */
+function basic_drill_dispname($qid, $qn, $qids, $itemorder, $dispnames) {
+    $group = null;
+    foreach ($itemorder as $entry) {
+        if (is_array($entry) && $entry['type'] === 'pool' && in_array($qid, $entry['qids'])) {
+            $group = $entry;
+            break;
+        }
+    }
+    if ($group === null) {
+        return (is_array($dispnames) && !empty($dispnames['qn' . $qid])) ? $dispnames['qn' . $qid] : '';
+    }
+    if ($group['grouplabel'] === '' || $group['n'] <= 1) {
+        return $group['grouplabel'];
+    }
+    $matching = array();
+    foreach ($qids as $otherQn => $otherQid) {
+        if (in_array($otherQid, $group['qids'])) {
+            $matching[] = $otherQn;
+        }
+    }
+    sort($matching);
+    return $group['grouplabel'] . ' ' . (array_search($qn, $matching) + 1);
+}

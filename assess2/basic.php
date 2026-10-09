@@ -36,6 +36,8 @@ foreach ($prefdefaults as $key => $def) {
     $_SESSION['userprefs'][$key] = $def;
   }
 }
+// no rich text editor in anonymous mode (it allows uploads)
+$_SESSION['userprefs']['useed'] = 0;
 foreach (array('graphdisp', 'mathdisp', 'useed') as $key) {
   $_SESSION[$key] = $_SESSION['userprefs'][$key];
 }
@@ -51,7 +53,6 @@ $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/ma
 
 $flexwidth = true;
 $nologo = true;
-$useeditor = "noinit";
 $pagetitle = _('Practice');
 require_once '../header.php';
 ?>

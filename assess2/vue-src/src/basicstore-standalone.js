@@ -12,6 +12,7 @@ import { reactive, nextTick } from 'vue';
 import Router from './router';
 import { mapInterquestionTexts, mapInterquestionPages } from '@/mixins/maptexts';
 import { scoreQuestion, totalScore } from './scoring';
+import { newDrill, startRun, stopRun, recordCompletion, timedOut, processProgress, drillCredit } from './drill';
 
 export const store = reactive({
   assessInfo: null,
@@ -64,6 +65,66 @@ export const store = reactive({
 const qstate = {};
 export function getQuestionState () {
   return qstate;
+}
+
+// Persistence: resume an in-progress attempt after a refresh.  Everything is
+// wrapped in try/catch, since storage can be unavailable or blocked.
+const STORAGE_PREFIX = 'imasbasic-';
+const NOSAVE_KEYS = ['html', 'jsparams', 'soln', 'solnopts', 'rendered', 'parts',
+  'score', 'rawscore', 'gbscore', 'gbrawscore', 'status', 'try', 'canretry',
+  'canretry_primary', 'tries_remaining', 'tries_remaining_range', 'canregen',
+  'regens_remaining', 'has_details', 'did_jump_to_ans', 'drillend_in',
+  'drilllastoutcome'];
+let saveTimer = null;
+
+function loadSaved (aid) {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_PREFIX + aid);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (d && d.v === 1) { return d; }
+    }
+  } catch (e) {
+    // empty
+  }
+  return null;
+}
+
+function clearSaved (aid) {
+  try {
+    window.localStorage.removeItem(STORAGE_PREFIX + aid);
+  } catch (e) {
+    // empty
+  }
+}
+
+function saveNow () {
+  saveTimer = null;
+  const ai = store.assessInfo;
+  if (!ai || !ai.has_active_attempt || store.attemptEnded || !ai.questions) { return; }
+  try {
+    const questions = ai.questions.map(q => {
+      const o = {};
+      for (const k in q) {
+        if (NOSAVE_KEYS.indexOf(k) === -1) { o[k] = q[k]; }
+      }
+      return o;
+    });
+    window.localStorage.setItem(STORAGE_PREFIX + store.aid, JSON.stringify({
+      v: 1,
+      starttime: ai.starttime,
+      questions: questions,
+      qstate: qstate
+    }));
+  } catch (e) {
+    // empty
+  }
+}
+
+function scheduleSave () {
+  if (saveTimer === null) {
+    saveTimer = window.setTimeout(saveNow, 50);
+  }
 }
 
 function curVersion (qn) {
@@ -129,6 +190,7 @@ export const actions = {
         response = this.initAssessInfo(response);
         response = this.processSettings(response);
         store.assessInfo = response;
+        this.restoreSaved();
         if (typeof callback !== 'undefined' && callback !== null) {
           callback();
         }
@@ -139,6 +201,25 @@ export const actions = {
       .always(() => {
         store.inTransit = false;
       });
+  },
+  // if an attempt was in progress when the page was last closed, restore it;
+  // the Launch page then offers to resume it
+  restoreSaved () {
+    const ai = store.assessInfo;
+    const saved = loadSaved(store.aid);
+    if (!saved || !saved.questions || saved.questions.length !== ai.questions.length) {
+      return;
+    }
+    saved.questions.forEach((sq, qn) => {
+      Object.assign(ai.questions[qn], sq);
+    });
+    for (const qn in saved.qstate) {
+      qstate[qn] = saved.qstate[qn];
+    }
+    ai.starttime = saved.starttime;
+    ai.has_active_attempt = true;
+    ai.resumed = true;
+    this.refreshAll();
   },
   // fill in fields the views expect that the server would normally supply
   initAssessInfo (data) {
@@ -168,7 +249,8 @@ export const actions = {
       qstate[qn] = {
         versions: [newVersion(q.qid, q.seed)],
         usedQids: [q.qid],
-        usedSeeds: [q.seed]
+        usedSeeds: [q.seed],
+        drill: newDrill()
       };
       Object.assign(q, {
         try: 0,
@@ -187,9 +269,20 @@ export const actions = {
   },
   startAssess (dopractice, password, newGroupMembers, callback, previewAll) {
     window.imathasDraw.reset();
+    if (store.attemptEnded) {
+      // retaking: reload the assessment for a fresh set of questions
+      store.attemptEnded = false;
+      this.loadAssessData(() => this.startAssess(dopractice, password, newGroupMembers, callback, previewAll));
+      return;
+    }
     const ai = store.assessInfo;
-    // start fresh, in case we're retaking
-    this.initAssessInfo(ai);
+    const resuming = !!ai.resumed;
+    delete ai.resumed;
+    if (!resuming) {
+      // start fresh
+      clearSaved(store.aid);
+      this.initAssessInfo(ai);
+    }
     store.autosaveQueue = {};
     store.autosaveTimeactive = {};
     store.initValues = {};
@@ -200,12 +293,16 @@ export const actions = {
     store.inAssess = true;
     store.attemptEnded = false;
     ai.has_active_attempt = true;
-    ai.starttime = Date.now();
+    if (!resuming) {
+      ai.starttime = Date.now();
+    }
     let extra = {};
     if (ai.timelimit > 0) {
+      const elapsed = Math.floor((Date.now() - ai.starttime) / 1000);
       extra = {
-        timelimit_expiresin: ai.timelimit,
-        timelimit_gracein: ai.overtime_grace > 0 ? ai.timelimit + ai.overtime_grace : 0
+        timelimit_expiresin: Math.max(0, ai.timelimit - elapsed),
+        timelimit_gracein: ai.overtime_grace > 0
+          ? Math.max(0, ai.timelimit + ai.overtime_grace - elapsed) : 0
       };
     }
     extra.questions = ai.questions;
@@ -213,7 +310,18 @@ export const actions = {
     delete extra.questions;
     Object.assign(ai, extra);
     store.inProgress = true;
+    if (resuming && ai.timelimit > 0 && extra.timelimit_expiresin <= 0 &&
+      !(extra.timelimit_gracein > 0)
+    ) {
+      // time ran out while the page was closed
+      store.inTransit = true;
+      this.finishAttempt().catch(e => this.handleError(e.message)).then(() => {
+        store.inTransit = false;
+      });
+      return;
+    }
 
+    scheduleSave();
     const route = () => {
       if (typeof callback !== 'undefined' && callback !== null) {
         callback();
@@ -318,7 +426,10 @@ export const actions = {
       curVersion(qn).jumped = true;
     }
     let ver = curVersion(qn);
-    const show = this.computeShowAns(qn, opts.forceAnswers);
+    // a regen starts a fresh version, so nothing is shown yet
+    const show = opts.regen
+      ? { showansparts: {}, hasAny: false, jumped: false }
+      : this.computeShowAns(qn, opts.forceAnswers);
     const data = {
       aid: store.aid,
       qn: qn,
@@ -390,11 +501,82 @@ export const actions = {
       .then(() => { store.inTransit = false; });
   },
   startDrill (qn) {
-    this.handleError('unsupported_displaymethod');
+    if (store.inTransit) {
+      window.setTimeout(() => this.startDrill(qn), 20);
+      return;
+    }
+    const q = store.assessInfo.questions[qn];
+    const rec = qstate[qn];
+    const fresh = rec.drill.complete || rec.versions.length > 1;
+    delete q.drilllastoutcome;
+    startRun(rec.drill, store.assessInfo.drillsettings, Date.now());
+    store.inTransit = true;
+    store.errorMsg = null;
+    let p;
+    if (fresh) {
+      // a previous run finished; start over from a new version
+      rec.versions = [curVersion(qn)];
+      p = this.loadQuestionInternal(qn, { regen: true, drillregen: true })
+        .then(() => { rec.versions.splice(0, 1); });
+    } else {
+      p = this.loadQuestionInternal(qn);
+    }
+    p.catch(e => this.handleError(e.message)).then(() => {
+      this.refreshQuestion(qn);
+      store.inTransit = false;
+    });
   },
-  stopDrill (qn) {},
-  advanceDrill (qn) {},
-  handleDrillTimeout (qn) {},
+  stopDrill (qn) {
+    stopRun(qstate[qn].drill);
+    this.refreshQuestion(qn);
+  },
+  advanceDrill (qn) {
+    if (store.inTransit) {
+      window.setTimeout(() => this.advanceDrill(qn), 20);
+      return;
+    }
+    qstate[qn].drill.awaitingNext = false;
+    delete store.assessInfo.questions[qn].drilllastoutcome;
+    store.inTransit = true;
+    this.loadQuestionInternal(qn, { regen: true, drillregen: true })
+      .catch(e => this.handleError(e.message))
+      .then(() => { store.inTransit = false; });
+  },
+  handleDrillTimeout (qn) {
+    // go through the normal submit flow, forced, since there may be nothing
+    // new to submit when the timer runs out
+    this.submitQuestion([qn], false, true);
+  },
+  // after scoring in drill mode: decide whether to continue, pause, regen or finish
+  drillAfterScore (qns, changed) {
+    const ai = store.assessInfo;
+    let p = Promise.resolve();
+    if (ai.displaymethod !== 'drill') { return p; }
+    const settings = ai.drillsettings;
+    qns.forEach(qn => {
+      qn = parseInt(qn);
+      const d = qstate[qn].drill;
+      const q = ai.questions[qn];
+      delete q.drilllastoutcome;
+      const now = Date.now();
+      if (!changed.hasOwnProperty(qn)) {
+        // nothing submitted: just finish a timed-out run
+        if (d.status && timedOut(d, settings, now)) {
+          recordCompletion(d, settings, qstate[qn].versions.length, now);
+        }
+        this.refreshQuestion(qn);
+        return;
+      }
+      const res = processProgress(q, d, settings, qstate[qn].versions.length, now);
+      if (typeof res === 'object') {
+        p = p.then(() => this.loadQuestionInternal(qn, { regen: true, drillregen: true }))
+          .then(() => { q.drilllastoutcome = res.regen; });
+      } else {
+        this.refreshQuestion(qn);
+      }
+    });
+    return p;
+  },
   prepForSave (qns) { // qns is array of ids, or 'all' to callback on all
     for (let k in window.callbackstack) {
       k = parseInt(k);
@@ -441,8 +623,33 @@ export const actions = {
     } else {
       q.did_jump_to_ans = false;
     }
+    if (ai.displaymethod === 'drill') {
+      this.syncDrill(qn);
+    }
     this.processSettings({ questions: { [qn]: q } });
     ai.score = totalScore(ai.questions);
+    scheduleSave();
+  },
+  // copy the drill record onto the question object, and apply the drill
+  // score rule: full credit if any completed run had a correct answer
+  syncDrill (qn) {
+    const q = store.assessInfo.questions[qn];
+    const d = qstate[qn].drill;
+    q.drillstatus = d.status;
+    q.drillcount = d.count;
+    q.drillresults = d.results.slice();
+    q.drillcomplete = d.complete;
+    q.drillawaitingnext = d.awaitingNext;
+    if (d.end !== null) {
+      q.drillend_in = Math.max(0, Math.round((d.end - Date.now()) / 1000));
+    } else {
+      delete q.drillend_in;
+    }
+    const credit = drillCredit(d);
+    q.score = credit ? q.points_possible : 0;
+    q.gbscore = q.score;
+    q.rawscore = credit ? 1 : 0;
+    q.gbrawscore = q.rawscore;
   },
   submitAssessment () {
     let warnMsg = 'header-confirm_assess_submit';
@@ -574,7 +781,7 @@ export const actions = {
       for (const qn in response.questions) {
         this.recordScore(parseInt(qn), response.questions[qn]);
       }
-    }).then(finish).catch(e => {
+    }).then(() => this.drillAfterScore(qns, changedQuestions)).then(finish).catch(e => {
       this.handleError(e.message);
     }).then(() => {
       store.inTransit = false;
@@ -634,6 +841,7 @@ export const actions = {
     clearTimeout(store.timelimit_timer);
     store.attemptEnded = true;
     store.inProgress = false;
+    clearSaved(store.aid);
     if (ai.submitby === 'by_assessment') {
       ai.has_active_attempt = false;
     }

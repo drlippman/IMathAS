@@ -49,6 +49,10 @@ if (isset($_REQUEST['graphdisp'])) {
     $_SESSION['userprefs']['graphdisp'] = filter_var($_REQUEST['graphdisp'], FILTER_SANITIZE_NUMBER_INT);
     $_SESSION['userprefs']['drawentry'] = $_SESSION['userprefs']['graphdisp'];
 }
+// anonymous mode allows no uploads: no rich text editor (essay), and file
+// upload answer boxes are replaced with a notice
+$_SESSION['userprefs']['useed'] = 0;
+$GLOBALS['basic_nofileupload'] = true;
 foreach (array('graphdisp', 'mathdisp', 'useed') as $key) {
     $_SESSION[$key] = $_SESSION['userprefs'][$key];
 }
