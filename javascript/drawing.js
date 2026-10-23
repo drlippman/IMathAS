@@ -34,12 +34,15 @@
    	1: solid dot
    	2: open dot
    tptypes
+	4.1: solid triangle marker (single point marker)
+	4.2: solid square marker (single point marker)
 	5: line
 	5.1:  dashed line
 	5.2:  ray (no arrow)
 	5.3:  line segment
 	5.4:  vector
 	5.9:  rectangle
+	5.8:  trapezoidal-approx
 	6: parabola
 	6.1: horiz parabola
 	6.2: half parabola
@@ -104,7 +107,8 @@ var clickmightbenewcurve = false;
 var hasTouchTimer = null;
 var isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 var tpModeN = {
-	"5": 2, "5.1": 2, "5.2": 2, "5.3": 2, "5.4": 2, "5.9": 2,
+	"4.1": 1, "4.2": 1,
+	"5": 2, "5.1": 2, "5.2": 2, "5.3": 2, "5.4": 2, "5.8": 2, "5.9": 2,
 	"6": 2, "6.1": 2, "6.2": 2, "6.3": 2, "6.5": 2, "6.6": 2, "6.7": 3,
 	"7": 2, "7.2": 2, "7.4": 2, "7.5": 2,
 	"8": 2, "8.2": 2, "8.3": 2, "8.4": 2, "8.5": 3, "8.6": 3,
@@ -274,9 +278,12 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
 				{"mode":9, "descr":_("Cosine"), inN: 2, "input":_("Enter a point at the start of a phase, then a point half a phase further")},
 				{"mode":9.1, "descr":_("Sine"), inN: 2, "input":_("Enter a point at the start of a phase, then a point a quarter phase further")}
 			],
+			"triangledot": [{"mode":4.1, "descr":_("Triangle marker"), inN: 1, "input":_("Enter the coordinates of the triangle")}],
+			"squaredot": [{"mode":4.2, "descr":_("Square marker"), inN: 1, "input":_("Enter the coordinates of the square")}],
 			"tan": [{"mode":9.2, "descr":_("Tangent"), inN: 3, "input":_("Enter the inflection point of the tangent, then a point on a vertical asymptote, then a point on the graph")}],
 			"sec": [{"mode":9.3, "descr":_("Secant"), inN: 2, "input":_("Enter a point at a peak of the secant and a point at the trough of the next segment")}],
 			"vector": [{"mode":5.4, "descr":_("Vector"), inN: 2, "input":_("Enter the starting and ending point of the vector")}],
+			"trapapprox": [{"mode":5.8, "descr":_("Trapezoid"), inN: 2, "input":_("Two corners of the trapezoid will be on the x-axis. Enter the other two corners")}],
 			"rect": [{"mode":5.9, "descr":_("Rectangle"), inN: 2, "input":_("Enter two opposite corners of the rectangle")}],
 		},
 		"basic": {
@@ -348,7 +355,11 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
                 adda11ydraw(tarnum, 2, pixcoordstopointlist(odots[tarnum][i], tarnum));
             }
             for (var i=0;i<tplines[tarnum].length;i++) {
-                adda11ydraw(tarnum, tptypes[tarnum][i], pixcoordstopointlist(tplines[tarnum][i][0], tarnum)+","+pixcoordstopointlist(tplines[tarnum][i][1], tarnum));
+                var tpvals = [];
+                for (var j=0;j<tplines[tarnum][i].length;j++) {
+                    tpvals.push(pixcoordstopointlist(tplines[tarnum][i][j], tarnum));
+                }
+                adda11ydraw(tarnum, tptypes[tarnum][i], tpvals.join(","));
             }
             for (var i=0;i<ineqlines[tarnum].length;i++) {
                 adda11ydraw(tarnum, ineqtypes[tarnum][i], pixcoordstopointlist(ineqlines[tarnum][i][0], tarnum)+","+pixcoordstopointlist(ineqlines[tarnum][i][1], tarnum)+","+pixcoordstopointlist(ineqlines[tarnum][i][2], tarnum));
@@ -573,7 +584,7 @@ function encodea11ydraw(qn) {
 			} else if (mode<1) {
 				enclines.push('('+outpts.join('),(')+')');
                 lines[tarnum].push(outptsraw);
-			} else if (mode>=5 && mode<10) {
+			} else if (mode>=4 && mode<10) {
 				enctplines.push('('+mode+','+outpts.join(',')+')');
                 tplines[tarnum].push(outptsraw);
                 tptypes[tarnum].push(mode);
@@ -628,7 +639,7 @@ function addTarget(tarnum,target,imgpath,formel,xmin,xmax,ymin,ymax,imgborder,im
 	if (tptypes[tarnum]==null) {tptypes[tarnum] = new Array();}
 	if (ineqlines[tarnum]==null) {ineqlines[tarnum] = new Array();}
 	if (ineqtypes[tarnum]==null) {ineqtypes[tarnum] = new Array();}
-	if (defmode>=5) {
+	if (defmode>=4) {
 		drawstyle[tarnum] = 1;
 	} else {
 		drawstyle[tarnum] = 0;
@@ -701,6 +712,7 @@ function settool(curel,tarnum,mode) {
 }
 function setDrawMode(tarnum,mode) {
 	targets[tarnum].mode = mode;
+	setCursor('pen', tarnum);
 }
 function setDotLine(tarnum,onoff) {
 	targets[tarnum].dotline = onoff;
@@ -857,39 +869,32 @@ function drawTarget(x,y,skipencode) {
 						ctx.stroke();
 					}
 				}
-			} else if (ineqtypes[curTarget][i] <= 10.4) {//quadratic inequality shading
-				if (ineqtypes[curTarget][i]==10.3) {//solid parabola
-					if (x2 != ineqlines[curTarget][i][0][0]) {
-						if (y2==ineqlines[curTarget][i][0][1]) {
-							ctx.moveTo(0,y2);
-							ctx.lineTo(targets[curTarget].imgwidth,y2);
-						} else {
-							var stretch = (y2 - ineqlines[curTarget][i][0][1])/((x2 - ineqlines[curTarget][i][0][0])*(x2 - ineqlines[curTarget][i][0][0]));
-							if (y2>ineqlines[curTarget][i][0][1]) {
-								//crosses at y=imgheight
-								var inta = Math.sqrt((targets[curTarget].imgheight - ineqlines[curTarget][i][0][1])/stretch)+ineqlines[curTarget][i][0][0];
-								var intb = -1*Math.sqrt((targets[curTarget].imgheight - ineqlines[curTarget][i][0][1])/stretch)+ineqlines[curTarget][i][0][0];
-								var cnty = ineqlines[curTarget][i][0][1] - (targets[curTarget].imgheight - ineqlines[curTarget][i][0][1]);
-								var qy = targets[curTarget].imgheight;
-							} else {
-								var inta = Math.sqrt((0 - ineqlines[curTarget][i][0][1])/stretch)+ineqlines[curTarget][i][0][0];
-								var intb = -1*Math.sqrt((0 - ineqlines[curTarget][i][0][1])/stretch)+ineqlines[curTarget][i][0][0];
-								var cnty = 2*ineqlines[curTarget][i][0][1];
-								var qy = 0;
-							}
-							var cp1x = inta + 2.0/3.0*(ineqlines[curTarget][i][0][0] - inta);
-							var cp1y = qy + 2.0/3.0*(cnty - qy);
-							var cp2x = cp1x + (intb - inta)/3.0;
-							var cp2y = cp1y;
-							ctx.moveTo(inta,qy);
-							ctx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,intb,qy);
-						}
+			} else if (ineqtypes[curTarget][i] <= 10.4) {//quadratic inequality
+				var vx = ineqlines[curTarget][i][0][0];
+				var vy = ineqlines[curTarget][i][0][1];
+				if (x2 != vx) {
+					ctx.save();
+					if (ineqtypes[curTarget][i]==10.4) {//dashed parabola
+						ctx.setLineDash([8,8]);
+					}
+					// draw each half out from the vertex, so dashes are anchored there
+					if (y2==vy) {
+						ctx.moveTo(vx,vy);
+						ctx.lineTo(0,vy);
+						ctx.moveTo(vx,vy);
+						ctx.lineTo(targets[curTarget].imgwidth,vy);
+					} else {
+						var stretch = (y2 - vy)/((x2 - vx)*(x2 - vx));
+						var qy = (y2>vy) ? targets[curTarget].imgheight : 0;
+						var dx = Math.sqrt((qy - vy)/stretch);
+						// quadratic bezier with horizontal tangent at vertex is exact
+						ctx.moveTo(vx,vy);
+						ctx.quadraticCurveTo(vx + dx/2,vy,vx + dx,qy);
+						ctx.moveTo(vx,vy);
+						ctx.quadraticCurveTo(vx - dx/2,vy,vx - dx,qy);
 					}
 					ctx.stroke();
-				} else {//10.4, dashed parabola
-					if(x2 != ineqlines[curTarget][i][0][0]){
-						dashedParabola(ctx,ineqlines[curTarget][i][0][0],ineqlines[curTarget][i][0][1],x2,y2,targets[curTarget].imgwidth,targets[curTarget].imgheight);
-					}
+					ctx.restore();
 				}
 			} else { //abs ineq
                 if (x2!=ineqlines[curTarget][i][0][0]) {
@@ -917,7 +922,7 @@ function drawTarget(x,y,skipencode) {
                 }
             }
 		}
-        if (ineqtypes[curTarget][i] == targets[curTarget].mode) {
+        if (ineqtypes[curTarget][i] == targets[curTarget].mode || targets[curTarget].mode==-1) {
             ctx.beginPath();
             for (var j=0; j<ineqlines[curTarget][i].length; j++) {
                 if (j==2) {
@@ -941,7 +946,21 @@ function drawTarget(x,y,skipencode) {
 	}
 	ctx.strokeStyle = "rgb(0,0,255)";
 	for (var i=0;i<tplines[curTarget].length; i++) {
-		if (tptypes[curTarget][i]>=5 && tptypes[curTarget][i]<5.5) {//if a tpline
+		if (tptypes[curTarget][i]==4.1 || tptypes[curTarget][i]==4.2) {//solid triangle or square marker
+			var mx = tplines[curTarget][i][0][0];
+			var my = tplines[curTarget][i][0][1];
+			ctx.beginPath();
+			if (tptypes[curTarget][i]==4.1) {
+				ctx.moveTo(mx, my-6);
+				ctx.lineTo(mx+6, my+5);
+				ctx.lineTo(mx-6, my+5);
+				ctx.closePath();
+			} else {
+				ctx.rect(mx-5, my-5, 10, 10);
+			}
+			ctx.fill();
+			ctx.beginPath();
+		} else if (tptypes[curTarget][i]>=5 && tptypes[curTarget][i]<5.5) {//if a tpline
 			var slope = null;
 			var x2 = null;
 			var y2 = null; var u, uperp;
@@ -1029,6 +1048,30 @@ function drawTarget(x,y,skipencode) {
 				ctx.lineTo(x2,y1);
 				ctx.lineTo(x2,y2);
 				ctx.lineTo(x1,y2);
+				ctx.closePath();
+				ctx.save();
+				ctx.fillStyle = "rgba(0,0,255,0.2)"; // 20% opacity fill matching the rgb(0,0,255) stroke used for tplines
+				ctx.fill();
+				ctx.restore();
+			}
+		} else if (tptypes[curTarget][i]==5.8) { //if a tp trapezoid
+			var y2 = null;
+			var x2 = null;
+			if (tplines[curTarget][i].length==2) {
+				x2 = tplines[curTarget][i][1][0];
+				y2 = tplines[curTarget][i][1][1];
+			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+				x2 = x;
+				y2 = y;
+			}
+			if (x2 != null) {
+				var x1 = tplines[curTarget][i][0][0];
+				var y1 = tplines[curTarget][i][0][1];
+				var originy = targets[curTarget].ymax*targets[curTarget].pixpery + targets[curTarget].imgborder;
+				ctx.moveTo(x1,originy);
+				ctx.lineTo(x1,y1);
+				ctx.lineTo(x2,y2);
+				ctx.lineTo(x2,originy);
 				ctx.closePath();
 				ctx.save();
 				ctx.fillStyle = "rgba(0,0,255,0.2)"; // 20% opacity fill matching the rgb(0,0,255) stroke used for tplines
@@ -1927,6 +1970,13 @@ function drawTarget(x,y,skipencode) {
 			ctx.lineTo(linefirstx+arrowsize,linefirsty-arrowsize);
 		}
 		ctx.stroke();
+		if (targets[curTarget].mode==-1) {
+			ctx.fillStyle = "rgb(255,0,0)";
+			for (var j=0;j<lines[curTarget][i].length; j++) {
+				ctx.fillRect(lines[curTarget][i][j][0]-3,lines[curTarget][i][j][1]-3,6,6);
+			}
+			ctx.fillStyle = 'rgba(0,0,255,.5)';
+		}
 		if (targets[curTarget].dotline>1) {
 			var ml = lines[curTarget][i].length-1;
 			if (ml<1) {continue;}
@@ -1982,7 +2032,7 @@ function drawTarget(x,y,skipencode) {
 
 	for (var i=0;i<tplines[curTarget].length; i++) {
 		//draw control points
-		if (tptypes[curTarget][i]==targets[curTarget].mode) {
+		if ((tptypes[curTarget][i]==targets[curTarget].mode || targets[curTarget].mode==-1) && tpModeN[tptypes[curTarget][i]] > 1) {
 			ctx.fillStyle = "rgb(255,0,0)";
 			for (var j=0; j<tplines[curTarget][i].length; j++) {
 				ctx.fillRect(tplines[curTarget][i][j][0]-3,tplines[curTarget][i][j][1]-3,6,6);
@@ -2007,7 +2057,7 @@ function deleteCurve(curveType,num) {
 		odots[curTarget].splice(num,1);
 	} else if (curveType>=0 && curveType<1) {
 		lines[curTarget].splice(num,1);
-	} else if (curveType>=5 && curveType<10) { //if twopoint, delete line
+	} else if (curveType>=4 && curveType<10) { //if twopoint, delete line
 		tplines[curTarget].splice(num,1);
 		tptypes[curTarget].splice(num,1);
 		curTPcurve = null;
@@ -2161,7 +2211,7 @@ function drawMouseDown(ev) {
 				}
 				if (curLine!=null && foundpt[0]<1 && curLine!=foundpt[1]) {
 					foundpt = null;
-				} else if (curTPcurve!=null & foundpt[0]>=5 && foundpt[0]<10 && curTPcurve!=foundpt[1]) {
+				} else if (curTPcurve!=null & foundpt[0]>=4 && foundpt[0]<10 && curTPcurve!=foundpt[1]) {
 					foundpt = null;
 				} else if (curIneqcurve!=null && foundpt[0]>=10 && foundpt[0]<11 && curIneqcurve!=foundpt[1]) {
 					foundpt = null;
@@ -2195,12 +2245,18 @@ function drawMouseDown(ev) {
 						curLine = null;
 						dragObj = null;
 					}
-				} else if (targets[curTarget].mode>=5 && targets[curTarget].mode<10) {//in twopoint mode
+				} else if (targets[curTarget].mode>=4 && targets[curTarget].mode<10) {//in twopoint mode
 					if (curTPcurve==null) { //start new tpline
 						tplines[curTarget].push([[mouseOff.x,mouseOff.y]]);
 						curTPcurve = tplines[curTarget].length-1;
 						tptypes[curTarget][curTPcurve] = targets[curTarget].mode;
-						mouseisdown = false;
+						if (tpModeN[targets[curTarget].mode]==1) {
+							//single point marker; done, like a dot. allow dragging
+							dragObj = {mode: targets[curTarget].mode, num: curTPcurve, subnum: 0};
+							curTPcurve = null;
+						} else {
+							mouseisdown = false;
+						}
 					} else {//in existing line
 						tplines[curTarget][curTPcurve].push([mouseOff.x,mouseOff.y]);
 						if (tplines[curTarget][curTPcurve].length==tpModeN[targets[curTarget].mode]) {
@@ -2272,14 +2328,14 @@ function drawMouseDown(ev) {
 					setCursor('move');
 					//targets[curTarget].el.style.cursor = 'move';
 					dragObj = {mode: 2, num: foundpt[1]};
-				} else if (foundpt[0]>=5 && foundpt[0]<10) { //if point is on twopoint
+				} else if (foundpt[0]>=4 && foundpt[0]<10) { //if point is on twopoint
 					if (curTPcurve == null) {
 						setCursor('move');
 						//targets[curTarget].el.style.cursor = 'move';
 						//start dragging
 						dragObj = {mode: foundpt[0], num: foundpt[1], subnum: foundpt[2]};
 						oldpointpos = tplines[curTarget][foundpt[1]][foundpt[2]];
-						clickmightbenewcurve = true;
+						clickmightbenewcurve = (tpModeN[foundpt[0]] > 1);
 						//curTPcurve = foundpt[1];
 					}
 				} else if (foundpt[0]>=10 && foundpt[0]<11) { //if point is on ineqline
@@ -2367,7 +2423,7 @@ function findnearpoint(thetarget,mouseOff) {
 			}
 		}
 	}
-	if ((targets[thetarget].mode>=5 && targets[thetarget].mode<10) || targets[thetarget].mode==-1) { //if in tpline mode
+	if ((targets[thetarget].mode>=4 && targets[thetarget].mode<10) || targets[thetarget].mode==-1) { //if in tpline mode
 		for (var i=tplines[thetarget].length-1; i>=0; i--) { //check lines
 			for (var j=tplines[thetarget][i].length-1; j>=0; j--) {
 				if (tptypes[thetarget][i]!=targets[thetarget].mode && targets[thetarget].mode!=-1) {
@@ -2409,7 +2465,7 @@ function drawMouseUp(ev) {
 		if (targets[curTarget].snaptogridx > 0) {mouseOff = snaptogrid(mouseOff,curTarget);}
 		var releaseInTarget = (mouseOff.x>-1 && mouseOff.x<targets[curTarget].width && mouseOff.y>-1 && mouseOff.y<targets[curTarget].height);
 		if (clickmightbenewcurve==true) {
-			if (targets[curTarget].mode>=5 && targets[curTarget].mode<10) {
+			if (targets[curTarget].mode>=4 && targets[curTarget].mode<10) {
 				tplines[curTarget].push([[mouseOff.x,mouseOff.y]]);
 				curTPcurve = tplines[curTarget].length-1;
 				tptypes[curTarget][curTPcurve] = targets[curTarget].mode;
@@ -2466,7 +2522,7 @@ function drawMouseUp(ev) {
 				drawTarget();
 			}
 		}
-		if (curLine==null && curTPcurve == null) {
+		if (curLine==null && curTPcurve == null && targets[curTarget].mode != -1) {
 			setCursor('move');
 			//targets[curTarget].el.style.cursor = 'move';
 		} else {
@@ -2514,7 +2570,7 @@ function drawMouseUp(ev) {
 				lines[curTarget].splice(dragObj.num,1);
 			} else if (dragObj.mode==0) { //if line, return pt to orig pos
 				lines[curTarget][dragObj.num][dragObj.subnum] = oldpointpos;
-			} else if (dragObj.mode>=5 && dragObj.mode<10) { //if twopoint, delete line
+			} else if (dragObj.mode>=4 && dragObj.mode<10) { //if twopoint, delete line
 				tplines[curTarget].splice(dragObj.num,1);
 				tptypes[curTarget].splice(dragObj.num,1);
 				//tplines[curTarget][dragObj.num][dragObj.subnum] = oldpointpos;
@@ -2628,10 +2684,16 @@ function drawMouseMove(ev) {
 		//are we inside target region?
 		if (mouseOff.x>-1 && mouseOff.x<targets[curTarget].width && mouseOff.y>-1 && mouseOff.y<targets[curTarget].height) {
 			if (dragObj==null) { //notdragging{
-				if (mouseisdown && targets[curTarget].mode==-1) { //erasing
+				if (targets[curTarget].mode==-1) { //erasing
 					var foundpt = findnearpoint(curTarget,mouseOff);
 					if (foundpt!=null) {
-						deleteCurve(foundpt[0], foundpt[1]);
+						if (mouseisdown) {
+							deleteCurve(foundpt[0], foundpt[1]);
+						} else {
+							setCursor('not-allowed');
+						}
+					} else {
+						setCursor('default');
 					}
 					return;
 				}
@@ -2706,7 +2768,7 @@ function drawMouseMove(ev) {
 					dots[curTarget][dragObj.num] = [mouseOff.x,mouseOff.y];
 				} else if (dragObj.mode==2) {
 					odots[curTarget][dragObj.num] = [mouseOff.x,mouseOff.y];
-				} else if (dragObj.mode>=5 && dragObj.mode<10) {
+				} else if (dragObj.mode>=4 && dragObj.mode<10) {
 					tplines[curTarget][dragObj.num][dragObj.subnum] = [mouseOff.x,mouseOff.y];
 				} else if (dragObj.mode>=10 && dragObj.mode<11) {
 					ineqlines[curTarget][dragObj.num][dragObj.subnum] = [mouseOff.x,mouseOff.y];
@@ -2728,10 +2790,14 @@ function drawMouseMove(ev) {
 }
 function setCursor(cursor, target) {
 	target = target || curTarget;
-
+	if (targets[target].mode == -1) {
+		if (cursor != 'not-allowed') {
+			cursor = 'default';
+		}
+	}
 	if (targets[target].cursor != cursor) {
 		var fmt = isSafari ? 'png' : 'svg';
-		if (cursor=='move') {
+		if (cursor=='move' || cursor=='default' || cursor=='not-allowed') {
 			targets[target].el.style.cursor = cursor;
 		} else if (cursor=='pen') {
 			targets[target].el.style.cursor = 'url('+staticroot+'/img/penup.'+fmt+') 0 0, auto';
@@ -3104,82 +3170,6 @@ function chgnormtype(id) {
 		document.getElementById("normleft"+id).style.width = (maxp-minp)+"px";
 	}
 	normupdatevalues(id);
-}
-
-//a parabola given two points,
-//context to draw on - ctx
-//the vertex - (Vx,Vy)
-//another point on the parabola - (x,y)
-//screen width - sw
-//screen height - sh
-function dashedParabola(ctx,Vx,Vy,x,y,sw,sh){
-
-	if (y==Vy) {//horizontal line across screen
-		ctx.moveTo(0,y);
-		ctx.dashedLine(0,y,sw,y);
-	}
-
-	else{
-		//find out where the parabola touches the edge of the screen
-        	var a = (y-Vy)/((x-Vx)*(x-Vx));
-		var b = -2*a*Vx;
-	    	var shift = 0;
-		if(y > Vy){//hits image height, not 0
-			shift = sh;
-		}
-        	var c = a*Vx*Vx+Vy - shift;
-
-        	//calculate control points
-		var discr = Math.sqrt(b*b-4*a*c);
-		c += shift;
-        	var p0x = (-b - discr)/(2*a);
-		var p0y = a*p0x*p0x + b*p0x + c;
-
-		var p2x = (-b + discr)/(2*a);
-		var p2y = p0y;
-
-        	if(p2x < p0x){
-            		var temp = p0x;
-            		p0x = p2x;
-            		p2x = temp;
-        	}
-
-        	var stroke = 8;//length of dashes
-        	var strokeSqr = stroke*stroke;
-		var xChange = p2x - p0x;
-		var px = Vx;
-        	var py = Vy;
-        	var counter = 0;
-		while(px > p0x-5 && px>-5) {
-
-			if(counter%2 == 0)
-                		ctx.moveTo(px,py);
-            		else
-                		ctx.lineTo(px,py);
-
-            		//px -= Math.sqrt(strokeSqr/(1+Math.pow(2*a*(px-Vx),2)));
-            		px -= Math.min(Math.sqrt(strokeSqr/(1+Math.pow(2*a*(px-Vx),2))), Math.sqrt(stroke/Math.abs(a)));
-            		py = a*px*px+b*px+c;
-            		counter++;
-		}
-
-        	px = Vx;
-        	py = Vy;
-        	counter = 0;
-        	while(px < p2x+5 && px < sw+5){
-           		if(counter%2 == 0)
-                		ctx.moveTo(px,py);
-            		else
-                		ctx.lineTo(px,py);
-
-            		//px += Math.sqrt(strokeSqr/(1+Math.pow(2*a*(px-Vx),2)));
-            		px += Math.min(Math.sqrt(strokeSqr/(1+Math.pow(2*a*(px-Vx),2))), Math.sqrt(stroke/Math.abs(a)));
-            		py = a*px*px+b*px+c;
-            		counter++;
-        	}
-
-	}
-	ctx.stroke();
 }
 
 //a parabola given two points,

@@ -195,7 +195,7 @@ $vueData = array(
 		</span><br class=form />
 	</div>
 
-	<div v-show="avail==1 && (edatetype=='edate' || datesbylti==1 || (datesbylti>0 && enddate<2000000000))">
+	<div v-show="avail==1 && (edatetype=='edate' || datesbylti>0)">
 		<span class=form><?php echo _('Practice mode');?>:</span>
 		<span class=formright>
 			<label>
@@ -633,7 +633,7 @@ $vueData = array(
 							<button class="slim" type="button" @click="reqscorearr.splice(index, 1)"><?php echo _('Remove');?></button>
 						</li>
 						<li>
-							<select v-model="newAssessId">
+							<select v-model="newAssessId" id="newAssessId">
 								<option value=""><?php echo _('Add prerequisite');?>…</option>
 								<option v-for="a in availableAssessmentsForPrereqs" :key="a.value" :value="a.value">
 									{{ a.text }}
@@ -833,6 +833,7 @@ $vueData = array(
 				<select id="isgroup" name="isgroup" v-model="isgroup">
 					<option value="0"><?php echo _('Not a group assessment');?></option>
 					<option value="2"><?php echo _('Students create their own groups');?></option>
+					<option value="4"><?php echo _('Students create their own groups, same section');?></option>
 					<option value="3"><?php echo _('Instructor created groups');?></option>
 				</select>
 			</span><br class="form" />

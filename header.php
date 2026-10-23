@@ -60,7 +60,7 @@ var usertype = <?php if (isset($teacherid)) { echo 2; } else if (isset($tutorid)
 <?php if (!empty($CFG['nocommathousandsseparator'])) { echo 'var commasep = false;'; } ?>
 <?php if (isset($CFG['S3']['altendpoint'])) { echo 'var altfilesendpoint = "'.Sanitize::encodeStringForDisplay($CFG['S3']['altendpoint']).'";';} ?>
 </script>
-<script src="<?php echo $staticroot;?>/javascript/general.js?v=072126"></script>
+<script src="<?php echo $staticroot;?>/javascript/general.js?v=102227"></script>
 <?php
 // override allowedImgDomains if set in config
 if (isset($CFG['GEN']['allowedImgDomains'])) {
@@ -123,7 +123,7 @@ if (!isset($_SESSION['mathdisp'])) {
 }
 echo "<script src=\"$staticroot/javascript/mathparser_min.js?v=031126\"></script>\n";
 if (isset($_SESSION['graphdisp']) && $_SESSION['graphdisp']==1) {
-	echo "<script src=\"$staticroot/javascript/ASCIIsvg_min.js?v=070426\"></script>\n";
+	echo "<script src=\"$staticroot/javascript/ASCIIsvg_min.js?v=102226\"></script>\n";
 	echo "<script>var usingASCIISvg = true;</script>";
 	//echo "<script src=\"$imasroot/course/editor/plugins/AsciiSvg/ASCIIsvgAddon.js\"></script>\n";
 } else if (isset($_SESSION['graphdisp'])) {
@@ -131,12 +131,50 @@ if (isset($_SESSION['graphdisp']) && $_SESSION['graphdisp']==1) {
 }
 
 if (isset($useeditor) && $_SESSION['useed']==1) {
+    // stored HTML loaded into editors (e.g. in textareas) holds pre-signed private file
+    // URLs; sign them for this viewer so images preview while editing. Saving converts back.
+    require_once __DIR__ . '/includes/filehandler.php';
+    ob_start(function ($buf) { return signfileurls($buf); });
     echo '<script src="'.$staticroot.'/tinymce8/tinymce.min.js?v=060225" referrerpolicy="origin" crossorigin="anonymous"></script>';
 
 	echo "\n";
 	echo '<script>';
 	echo 'var coursetheme = "'.$coursetheme.'";';
 	echo 'var tinymceUseSnippets = '.($myrights>10?1:0).';';
+	if ((!empty($editorpublicids) && !empty($teacherid) && !empty($cid) && !empty($userid)) ||
+		(!empty($editorquestionids) && !empty($userid) && $myrights >= 20) ||
+		(!empty($editorassessctx) && !empty($userid))
+	) {
+		// Server grants "store publicly" to course-page text editors and question editors via
+		// signed, scoped tokens. The upload handler re-checks rights (teacher of the course /
+		// question author) at upload time.
+		require_once __DIR__ . '/includes/filehandler.php';
+		try {
+			$editorctxmap = array();
+			if (!empty($editorpublicids) && !empty($teacherid) && !empty($cid) && !empty($userid)) {
+				$editorctxtoken = filesig_makectxtoken('coursepage', intval($cid), intval($userid));
+				foreach (explode(',', $editorpublicids) as $editorctxid) {
+					$editorctxmap[trim($editorctxid)] = $editorctxtoken;
+				}
+			}
+			if (!empty($editorquestionids) && !empty($userid) && $myrights >= 20) {
+				$editorctxtoken = filesig_makectxtoken('question', 0, intval($userid));
+				foreach (explode(',', $editorquestionids) as $editorctxid) {
+					$editorctxmap[trim($editorctxid)] = $editorctxtoken;
+				}
+			}
+			if (!empty($editorassessctx) && !empty($userid)) {
+				// editors inside assessments aren't known in advance: '*' applies to all of them.
+				// $editorassessctx is the assessment id.
+				// Uploads go to a locked, non-overwritable folder.
+				$editorctxmap['*'] = filesig_makectxtoken('assess', intval($editorassessctx), intval($userid));
+			}
+			echo 'var editorUploadCtx = '.json_encode($editorctxmap).';';
+			echo 'var editorPublicNotice = '.json_encode(_('Files uploaded in course documents and questions are not secured, and can be accessed by anyone who can guess the address.  Do not upload files with private information.')).';';
+		} catch (RuntimeException $e) {
+			// signing not configured: uploads stay private
+		}
+	}
 	if (!isset($CFG['GEN']['noFileBrowser'])) {
 		echo 'var filePickerCallBackFunc = filePickerCallBack;';
 	} else {

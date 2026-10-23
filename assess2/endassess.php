@@ -122,6 +122,13 @@ $assessInfoOut['endmsg'] = AssessUtils::getEndMsg(
     $assess_info->getSetting('points_possible')
 );
 
+if (isset($_SESSION['isdiag']) && $assessInfoOut['submitby'] == 'by_assessment' && !$canViewAll) {
+  AssessUtils::sendDiagResultsEmail(
+    Sanitize::onlyInt($_SESSION['isdiag']), $uid, $aid, $totalScore,
+    $assess_info->getSetting('points_possible'), $assessInfoOut['endmsg']
+  );
+}
+
 $assessInfoOut['newexcused'] = $assess_record->get_new_excused();
 
 if (isset($_POST['redirect'])) {

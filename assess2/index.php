@@ -63,12 +63,12 @@ if ($assess2Sandboxed) {
   $placeinhead .= 'var imathasSandboxed = true;';
 }
 $placeinhead .= '</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=CIlteuka" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=DdBt36a-" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=070726">
-  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v=020226">';
+  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 if ($isltilimited || $inTreeReader) {
   $placeinhead .= '<script>var exiturl = "";</script>';
 } else if ($isdiag) {
@@ -78,6 +78,7 @@ if ($isltilimited || $inTreeReader) {
 }
 $nologo = true;
 $useeditor = "noinit";
+$editorassessctx = $aid; // assessment id; editor uploads go to a locked folder, see header.php
 $pagetitle = _('Assessment');
 require_once '../header.php';
 
@@ -85,11 +86,20 @@ if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$i
   echo "<div class=breadcrumb>";
   if ((!isset($usernameinheader) || $usernameinheader==false) && $userfullname != ' ') {
     echo '<span class="floatright hideinmobile">';
+    if ($isltilimited && (isset($tutorid) || isset($teacherid))) {
+      // is teacher. See if they have new messages 
+      $stm = $DBH->prepare("SELECT COUNT(id) FROM imas_msgs WHERE msgto=:msgto AND viewed=0 AND deleted<2");
+      $stm->execute(array(':msgto'=>$userid));
+      $msgcnt = $stm->fetchColumn(0);
+      if ($msgcnt > 0) {
+        echo '<a href="'.$linkBaseUrl.'/msgs/newmsglist.php?cid=0" class="noticetext" target="_blank">', sprintf(_('New Messages (%d)'), Sanitize::onlyFloat($msgcnt)), '</a> ';
+      }
+    }
     echo "<span id=\"myname\">".Sanitize::encodeStringForDisplay($userfullname)."</span> ";
     echo '</span>';
   }
   if ($isltilimited) {
-    echo "$breadcrumbbase ", _('Assessment'), "</div>";
+    echo "$breadcrumbbase ", _('Assessment'),"</div>";
   } else {
   // Absolute links; these pages are only ever served from the main site.
     echo $breadcrumbbase . ' <a href="'.$linkBaseUrl.'/course/course.php?cid='.$cid.'">';
@@ -115,11 +125,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=CtBPVgxy"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=YjW5cQos"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=ChAbkNis"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=CtBPVgxy"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=C0-5nKnV"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=YjW5cQos"></script>
 <?php
 }
 

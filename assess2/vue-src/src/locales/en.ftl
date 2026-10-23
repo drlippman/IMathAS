@@ -205,6 +205,7 @@ question-jump_warn = This will use up your remaining tries at this version of th
 question-showwork = Show work here by typing it or attaching a file or picture
 question-showwork_n = Work for question {$n}
 question-uploadwork = Show work here by attaching a file or picture
+question-prep-upload = Preparing upload...
 question-uploading = Uploading...
 question-intronext = To begin, navigate to a question using the selector or > Next button above.
 question-firstq = First Question
@@ -677,6 +678,8 @@ gradebook-latepass_blocked_toofew = Use of a LatePass is currently blocked becau
 gradebook-clear_latepass_block = Clear Block
 gradebook-showwork = View Work
 gradebook-hidework = Hide Work
+gradebook-nowork = No Work Added
+gradebook-workon = ShowWork Enabled
 gradebook-show_excused = Show Auto-Excused
 gradebook-hide_excused = Hide Auto-Excused
 gradebook-excused_list = Based on the results of this assessment, the following assessments have been excused:
@@ -702,6 +705,8 @@ gradebook-manualbutton0 = Release grade
 gradebook-manualstatus1 = Grade has been released to the student
 gradebook-manualbutton1 = Un-Release grade
 gradebook-release_on_save = Release grade to student on Save
+gradebook-attempt_score = Score on this attempt
+gradebook-scoredirty = Score does not reflect unsaved changes
 
 # Work
 work-add = Add Work

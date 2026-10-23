@@ -229,7 +229,9 @@ if (isset($_GET['add'])) {
 			exit;
 		}
 
-		$messagePost = Sanitize::incomingHtml($_POST['message']);
+		// remove the "write your reply above this line" helper text
+		$messagePost = preg_replace('/<p\b[^>]*class="[^"]*\bmsgmarker\b[^"]*"[^>]*>.*?<\/p>\s*/s', '', $_POST['message']);
+		$messagePost = Sanitize::incomingHtml($messagePost);
 		$subjectPost = Sanitize::stripHtmlTags($_POST['subject']);
 		if (trim($subjectPost) == '') {
 			$subjectPost = '(' . _('none') . ')';
@@ -424,12 +426,17 @@ if (isset($_GET['add'])) {
 		$ishelpmsg = false;
 
 		if (isset($_GET['toquote']) || isset($_GET['replyto'])) {
-			$stm = $DBH->prepare("SELECT title,message,courseid FROM imas_msgs WHERE id=:id AND msgto=:msgto");
+			$stm = $DBH->prepare("SELECT imas_msgs.title,imas_msgs.message,imas_msgs.courseid,imas_msgs.senddate,imas_users.FirstName,imas_users.LastName FROM imas_msgs LEFT JOIN imas_users ON imas_users.id=imas_msgs.msgfrom WHERE imas_msgs.id=:id AND imas_msgs.msgto=:msgto");
 			$stm->execute(array(':id' => $replyto, ':msgto' => $userid));
-			list($title, $message, $courseid) = $stm->fetch(PDO::FETCH_NUM);
+			$row = $stm->fetch(PDO::FETCH_NUM);
+			if ($row === false) {
+				echo 'Invalid message to reply to';
+				exit;
+			}
+			list($title, $message, $courseid, $quotesenddate, $quotefirst, $quotelast) = $row;
 			$title = _("Re: ") . $title;
 			if (isset($_GET['toquote'])) {
-				$message = '<br/><hr/>' . _('In reply to:') . '<br/>' . $message;
+				$message = '<br/><hr/><p class="small msgmarker"><em>' . _('Write your reply above this line.') . '</em></p><p>' . sprintf(_('On %s at %s, %s wrote:'), tzdate('M j, Y', $quotesenddate), tzdate('g:i a', $quotesenddate),Sanitize::encodeStringForDisplay($quotefirst . ' ' . $quotelast)) . '</p>' . $message;
 			} else {
 				$message = '';
 			}
@@ -461,8 +468,11 @@ if (isset($_GET['add'])) {
 				}, $message);
 			}
 			$message = preg_replace('/(`[^`]*`)/', "<span class=\"AM\">$1</span>", $message);
-			$qinfo = 'Question ID ' . Sanitize::onlyInt($parts[1]) . ', seed ' . Sanitize::onlyInt($parts[2]);
-			$message = '<br/><hr/>' . $qinfo . '<br/><br/>' . $message;
+			$qinfo = _('Question ID') . ' ' . Sanitize::onlyInt($parts[1]);
+			if ($parts[3] === 'reperr') {
+				$qinfo .= ', seed ' . Sanitize::onlyInt($parts[2]);
+			}
+			$message = '<br/><hr/><p class="small msgmarker"><em>' . _('Write your message above this line.') . '</em></p><p>' . $qinfo . '</p><br/>' . $message;
 			//$message .= '<span class="hidden">QREF::'.htmlentities($_GET['quoteq']).'</span>';
 			if (isset($parts[3]) && $parts[3] === 'reperr') {
 				$title = "Problem with question ID " . Sanitize::onlyInt($parts[1]);

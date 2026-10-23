@@ -98,14 +98,15 @@ export default {
           });
         }
       }
+      out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
       return out;
     },
     showMax () {
-      return (store.assessInfo.isgroup === 2);
+      return (store.assessInfo.isgroup === 2 || store.assessInfo.isgroup === 4);
     },
     canAddMembers () {
       return (!this.canViewAll &&
-        store.assessInfo.isgroup === 2 &&
+        (store.assessInfo.isgroup === 2 || store.assessInfo.isgroup === 4) &&
         this.groupMembers.length < store.assessInfo.groupmax
       );
     },

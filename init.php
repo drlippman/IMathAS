@@ -36,7 +36,7 @@ if (isset($CFG['hooks']['init'])) {
 	require_once $CFG['hooks']['init'];
 }
 
-$lastvueupdate = '20260713';
+$lastvueupdate = '20261019';
 
 // setup session stuff
 if (!function_exists('disallowsSameSiteNone')) {
@@ -65,7 +65,9 @@ function disallowsSameSiteNone () {
 }
 }
 if (isset($sessionpath)) { session_save_path($sessionpath);}
-ini_set('session.gc_maxlifetime', $CFG['GEN']['sessionmaxlife'] ?? 432000);
+// don't accept client-supplied session ids that don't exist server-side
+ini_set('session.use_strict_mode', 1);
+ini_set('session.gc_maxlifetime',$CFG['GEN']['sessionmaxlife'] ?? 432000);
 if (isset($CFG['GEN']['gc_divisor'])) {
     ini_set('session.gc_divisor', $CFG['GEN']['gc_divisor']);
 }

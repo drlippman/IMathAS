@@ -108,11 +108,15 @@
 	}
 
 	function filter($str) {
-		global $userfullname,$urlmode,$imasroot;
+		global $userfullname,$urlmode,$imasroot,$filterdir;
 		if ($urlmode == 'https://') {
 			$str = str_replace(array('http://www.youtube.com','http://youtu.be'),array('https://www.youtube.com','https://youtu.be'), $str);
 		}
         $str = str_replace('"http://quietube.com/v.php/http','"http', $str);
+		if (strpos($str,'getfile.php?')!==false) { //pre-signed private file URLs -> signed for this viewer
+			require_once "$filterdir/../includes/filehandler.php";
+			$str = signfileurls($str);
+		}
 		if (strip_tags($str)==$str) {
 			$str = str_replace("\n","<br/>\n",$str);
 		}
@@ -287,6 +291,11 @@
 		global $imasroot;
 		$str = preg_replace('/<canvas.*?\'(\w+\.png)\'.*?\/script>/','<div><img src="'.$imasroot.'/filter/graph/imgs/$1" alt="Graph"/></div>',$str);
 		$str = preg_replace('/<script.*?\/script>/','',$str);  //strip scripts
+		$str = preg_replace(
+			'/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i',
+			'',
+			$str
+		); // strip inline javascript
         $str = preg_replace('/<input[^>]*Preview[^>]*>/','',$str); //strip preview buttons
         $str = preg_replace('/<button[^>]*>Preview.*?<\/button>/','',$str); //strip preview buttons
 		if ($stripbuttons) {

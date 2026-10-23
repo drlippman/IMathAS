@@ -21,7 +21,10 @@
         </li>
         <li>
           <input type="file" ref="fileinput" @change="uploadFile" />
-          <span class="noticetext" v-if="uploading">
+          <span class="noticetext" v-if="uploading === 2">
+            {{ $t('question-prep-upload') }}
+          </span>
+          <span class="noticetext" v-if="uploading === 1">
             {{ $t('question-uploading') }}
           </span>
         </li>
@@ -55,7 +58,7 @@ export default {
     return {
       objTinymce: null,
       filelist: [],
-      uploading: false
+      uploading: 0
     };
   },
   computed: {
@@ -141,6 +144,7 @@ export default {
       this.objTinymce.focus();
     },
     uploadFile: function () {
+      this.uploading = 2;
       window.doImageUploadResize(this.$refs.fileinput, (el) => {
         if (!el.files || el.files.length === 0) {
           actions.handleError('file_error_cant_read');
@@ -156,7 +160,11 @@ export default {
         const data = new FormData();
         data.append('type', 'attach');
         data.append('file', el.files[0]);
-        this.uploading = true;
+        // token putting the upload in the locked per-assessment folder
+        if (window.editorUploadCtx && window.editorUploadCtx['*']) {
+          data.append('ctx', window.editorUploadCtx['*']);
+        }
+        this.uploading = 1;
         sandboxAjax('uploadfile', {
           url: store.APIbase + '../tinymce8/upload_handler.php',
           type: 'POST',
@@ -171,11 +179,18 @@ export default {
             }
           })
           .fail(response => {
-            actions.handleError('file_upload_error');
+            const message = response.responseJSON?.error   // if the PHP sends JSON
+                            || response.responseText       // plain-text body fallback
+                            || response.statusText;
+            if (message) {
+              actions.handleError({title: this.$t('error-file_upload_error'), msg: message});
+            } else {
+              actions.handleError('file_upload_error');
+            }
           })
           .always(() => {
             this.$refs.fileinput.value = null;
-            this.uploading = false;
+            this.uploading = 0;
           });
       });
     },
@@ -190,7 +205,7 @@ export default {
           sandboxAjax('uploadfile', {
             url: store.APIbase + '../tinymce8/upload_handler.php',
             type: 'POST',
-            data: { remove: todel }
+            data: { remove: todel, ctx: (window.editorUploadCtx && window.editorUploadCtx['*']) || '' }
           });
         }
       };

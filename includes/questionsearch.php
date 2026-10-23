@@ -378,8 +378,8 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         }
     } else if ($searchtype == 'assess' && count($libs) > 0) {
         $llist = implode(',', array_map('intval', $libs));
-        $stm = $DBH->prepare("SELECT id,name,itemorder FROM imas_assessments WHERE id IN ($llist) AND courseid=?");
-        $stm->execute([$cid]);
+        $stm = $DBH->prepare("SELECT id,name,itemorder FROM imas_assessments WHERE id IN ($llist) AND (courseid=? OR courseid IN (SELECT courseid FROM imas_teachers WHERE userid=?))");
+        $stm->execute([$cid, $userid]);
         $aidnames = [];
         $qidmap = [];
         while ($row = $stm->fetch(PDO::FETCH_NUM)) {
@@ -399,6 +399,15 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
     $rightsand = []; // for libid>0
     $rightsand2 = []; // for libid=0
     $searchvals2 = $searchvals;
+    $noprivate = isset($search['private']) && $search['private'] == 0;
+    if ($noprivate) {
+        $rightsand[] = 'iq.userights>0';
+        $rightsand2[] = 'iq.userights>0';
+    }
+    if (isset($search['public']) && $search['public'] == 0) {
+        $rightsand[] = 'iq.userights=0';
+        $rightsand2[] = 'iq.userights=0';
+    }
     if (!empty($search['mine'])) {
         $rightsand[] = '(iq.ownerid=?)';
         $searchvals[] = $userid;
@@ -406,20 +415,10 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $searchvals2[] = $userid;
     } else {
         if (!empty($options['isadmin'])) {
-            if (isset($search['private']) && $search['private'] == 0) {
-                $rightsand[] = 'iq.userights>0';
-                $rightsand2[] = 'iq.userights>0';
-            }
-            if (isset($search['public']) && $search['public'] == 0) {
-                $rightsand[] = 'iq.userights=0';
-                $rightsand2[] = 'iq.userights=0';
-            }
+            // no additional restrictions
         } else if (!empty($options['isgroupadmin'])) {
             $admingroupid = $options['isgroupadmin'];
-            if (isset($search['private']) && $search['private'] == 0) {
-                $rightsand[] = 'iq.userights>0';
-                $rightsand2[] = 'iq.userights>0';
-            } else if ($searchtype != 'assess') {
+            if (!$noprivate && $searchtype != 'assess') {
                 $rightsand[] = '(imas_users.groupid=? OR iq.userights>0)';
                 $searchvals[] = $admingroupid;
                 // groupid limit for unassigned is handled by separate query; only need here if no libquery
@@ -427,10 +426,6 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
                     $rightsand2[] = '(imas_users.groupid=? OR iq.userights>0)';
                     $searchvals2[] = $admingroupid;
                 }
-            }
-            if (isset($search['public']) && $search['public'] == 0) {
-                $rightsand[] = 'iq.userights=0';
-                $rightsand2[] = 'iq.userights=0';
             }
             if ($searchtype != 'assess' && isset($search['id'])) {
                 // no unassigned is handled by libquery; only need here if no libquery
@@ -452,18 +447,11 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
                 $searchvals2[] = $admingroupid;
             }
         } else {
-            if (isset($search['private']) && $search['private'] == 0) {
-                $rightsand[] = 'iq.userights>0';
-                $rightsand2[] = 'iq.userights>0';
-            } else if ($searchtype != 'assess') {
+            if (!$noprivate && $searchtype != 'assess') {
                 $rightsand[] = '(iq.ownerid=? OR iq.userights>0)';
                 $searchvals[] = $userid;
                 $rightsand2[] = '(iq.ownerid=? OR iq.userights>0)';
                 $searchvals2[] = $userid;
-            }
-            if (isset($search['public']) && $search['public'] == 0) {
-                $rightsand[] = 'iq.userights=0';
-                $rightsand2[] = 'iq.userights=0';
             }
             if ($searchtype != 'assess' && isset($search['id'])) {
                 // no unassigned is handled by libquery; only need here if no libquery
@@ -497,7 +485,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $rightsquery2 = '';
     }
 
-    if ($searchtype == 'all' && empty($wholewords) && !$searchintext && !empty($search['terms'])) {
+    if ($searchtype == 'all' && empty($wholewords) && !$searchintext && !empty($search['terms']) && empty($search['mine'])) {
         return _('Cannot search all libraries without at least one 3+ letter word in the search terms');
     }
     if ($searchtype == 'all' && $searchquery === '') {
@@ -648,9 +636,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         if (!empty($options['getowner'])) {
             $row['ownername'] = Sanitize::encodeStringForDisplay($row['LastName'].', '.$row['FirstName']);
         }
-        if (!empty($options['includeowner'])) {
-            $row['ownershort'] = Sanitize::encodeStringForDisplay($row['LastName'].','.substr($row['FirstName'],0,1));
-        }
+        $row['ownershort'] = Sanitize::encodeStringForDisplay($row['LastName'].','.substr($row['FirstName'],0,1));
         unset($row['LastName']);
         unset($row['FirstName']);
         $row['extrefval'] = 0;

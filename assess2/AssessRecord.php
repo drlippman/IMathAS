@@ -566,15 +566,30 @@ class AssessRecord
     $style = $drillsettings['style'];
     $n = $drillsettings['n'];
 
-    $qobj = $this->getQuestionObject($qn, true, false, false);
-    $isCorrect = ($qobj['status'] === 'correct');
-    $triesExhausted = ($qobj['try'] >= $qobj['tries_max']);
+    $qobj = $this->getQuestionObject($qn, true, true, false);
+
+    if (empty($qobj['parts'])) {
+      // not tried yet
+      return;
+    }
+    $isCorrect = true;
+    $triesExhausted = true;
     $timedOut = ($style === 'time_maxcorrect' && !empty($qdata['drillend']) && $this->now >= $qdata['drillend']);
+
+    foreach ($qobj['parts'] as $qpart) {
+      if (($qpart['rawscore'] ?? 0) < 1) {
+        $isCorrect = false;
+        if ($qpart['try'] < $qobj['tries_max']) {
+          $triesExhausted = false;
+        }
+      }
+    }
 
     if (!$isCorrect && !$triesExhausted && !$timedOut) {
       // still eligible for another try on this version; nothing to do
       return;
     }
+    
 
     // this version is done (correct, out of tries, or time expired) -
     // update running progress per the style's rule
@@ -806,10 +821,32 @@ class AssessRecord
       return 0;
     }
     $workcutoff = $this->assess_info->getSetting('workcutoff');
-    if ($workcutoff == 0) {
-        return 0;
+    if ($workcutoff == 0 || $this->assessRecord['lastchange'] == 0) {
+      return 0;
     } else {
-        return $this->assessRecord['lastchange'] + $workcutoff*60;
+      $lastaver = $this->getAssessVer('last');
+      $enddate = $this->assess_info->getSetting('enddate');
+      // need to see if we're in "after" period.
+      // for by_assessment, we'll only get here after submission, so only first
+      // condition will apply, but we keep the rest in the chain as fallback
+      // and for by_question
+      if ($this->assess_info->getSetting('submitby') == 'by_assessment' &&
+        $lastaver['status'] == 1
+      ) {
+        // quiz-style submitted; set cutoff based on lastchange
+        return $lastaver['lastchange'] + $workcutoff*60;
+      } else if (!empty($lastaver['timelimit_end'])) {
+        // had timelimit; set cutoff based on timelimit expiration
+        $grace = $this->getTimeLimitGrace();
+        if (!empty($grace)) {
+          return $grace + $workcutoff*60;
+        } else {
+          return $this->getTimeLimitExpires() + $workcutoff*60;
+        }
+      } else if ($enddate < 2000000000) {
+        // set cutoff based on enddate
+        return $enddate + $workcutoff*60;
+      }
     }
   }
 
@@ -1040,6 +1077,11 @@ class AssessRecord
         if ($submitby == 'by_assessment') {
           // only mark as submitted if by_assessment
           $this->data['assess_versions'][$lastver]['status'] = $active ? 0 : 1;
+          if (!$active) {
+            // record time submit/finalize was done
+            // lastchange may be earlier if submitted after-the-fact
+            $this->data['assess_versions'][$lastver]['subat'] = time();
+          }
         } else {
           // if by_question and not started, mark started
           if ($this->data['assess_versions'][$lastver]['status'] === -1 && $active) {
@@ -1507,6 +1549,7 @@ class AssessRecord
     $is_available = ($this->assess_info->getSetting('available') === 'yes');
     $by_assessment = ($this->assess_info->getSetting('submitby') === 'by_assessment');
     $showscores = $this->assess_info->getSetting('showscores');
+    $scoresInGb = $this->assess_info->getSetting('scoresingb');
 
     foreach ($this->data['assess_versions'] as $k=>$ver) {
       // if it's a submitted version or an active one no longer available
@@ -1520,10 +1563,12 @@ class AssessRecord
         }
         // show score if forced, or
         // if by_question and not available and showscores is allowed, or
-        // if by_assessment and submitted and showscores is allowed
+        // if by_assessment and submitted and showscores is allowed and (not manual or released)
         if ($force_scores ||
           (!$by_assessment && !$is_available && $showscores === 'during') ||
-          ($by_assessment && $ver['status'] == 1 && $showscores !== 'none')
+          ($by_assessment && $ver['status'] == 1 && $showscores !== 'none' &&
+            ($scoresInGb !== 'manual' || ($this->assessRecord['status2']&1) === 1)
+          )
         ) {
           $out[$k]['score'] = $ver['score'];
         }
@@ -1819,7 +1864,7 @@ class AssessRecord
     if ($include_scores) {
       $out['gbscore'] = $aver['questions'][$qn]['score'];
       $out['gbrawscore'] = $aver['questions'][$qn]['rawscore'];
-      $out['feedback'] = $curq['feedback'] ?? '';
+      $out['feedback'] = $this->prepFeedbackOut($curq['feedback'] ?? '');
     }
 
     // set tries
@@ -1989,7 +2034,7 @@ class AssessRecord
       }
       if ($ver == 'last' && ($this->assess_info->getQuestionSetting($curq['qid'],'showwork') & 2) == 2) {
         $qver = $this->getQuestionVer($qn, $ver);
-        $out['work'] = isset($qver['work']) ? $qver['work'] : '';
+        $out['work'] = isset($qver['work']) ? signfileurls($qver['work']) : '';
       }
     }
 
@@ -2003,7 +2048,7 @@ class AssessRecord
    */
   public function getGenShowwork($ver = 'last') {
     $aver = $this->getAssessVer($ver);
-    return [$aver['swgen'] ?? '', isset($aver['swgentime']) ? tzdate("n/j/y, g:i a", $aver['starttime'] + $aver['swgentime']) : ''];
+    return [signfileurls($aver['swgen'] ?? ''), isset($aver['swgentime']) ? tzdate("n/j/y, g:i a", $aver['starttime'] + $aver['swgentime']) : ''];
   }
 
   /**
@@ -2127,7 +2172,25 @@ class AssessRecord
    */
   public function getGenFeedback($ver = 'last') {
     $assessver = $this->getAssessVer($ver);
-    return ($assessver['feedback'] ?? '');
+    return $this->prepFeedbackOut($assessver['feedback'] ?? '');
+  }
+
+  /**
+   * Prepare stored feedback HTML for output.
+   * Teachers in the gradebook get it loaded into an editor, so only sign file
+   * URLs (saving reverses that). Everyone else gets it displayed, so run filter().
+   * @param  string $html
+   * @return string
+   */
+  private function prepFeedbackOut($html) {
+    if ($html === null || $html === '') {
+      return '';
+    }
+    if ($this->teacherInGb) {
+      require_once __DIR__ . '/../includes/filehandler.php';
+      return signfileurls($html);
+    }
+    return filter($html);
   }
 
   /**
@@ -2326,7 +2389,7 @@ class AssessRecord
   public function getQuestionHtml($qn, $ver = 'last', $clearans = false, $force_scores = false, $force_answers = false, $tryToShow = 'last', $includeCorrect = false) {
     // get assessment attempt data for given version
     $qver = $this->getQuestionVer($qn, $ver);
-    $work = isset($qver['work']) ? $qver['work'] : '';
+    $work = isset($qver['work']) ? signfileurls($qver['work']) : '';
     $worktime = '0';
     if (!empty($qver['worktime'])) {
         $worktime = tzdate("n/j/y, g:i a", intval($qver['worktime']) + intval($this->assessRecord['starttime']));
@@ -2380,7 +2443,7 @@ class AssessRecord
     $usedAutosave = array();
 
     if (isset($autosave['work'])) {
-      $work = $autosave['work'];
+      $work = signfileurls($autosave['work']);
       $usedAutosave[] = 'work';
     }
 
@@ -3012,6 +3075,7 @@ class AssessRecord
   public function reTotalAssess($rescoreQs = 'all') {
     $by_question = ($this->assess_info->getSetting('submitby') == 'by_question');
     $keepscore = $this->assess_info->getSetting('keepscore');
+    $is_drill = ($this->assess_info->getSetting('displaymethod') === 'drill');
 
     $points = $this->assess_info->getAllQuestionPoints();
     $this->parseData();
@@ -3083,12 +3147,22 @@ class AssessRecord
         if ($by_question) {
           $curAver['questions'][$qn]['scored_version'] = $qScoredVer;
         }
-        if (!empty($curAver['questions'][$qn]['drillcomplete'])) {
-          // drill was completed - full credit regardless of the underlying
-          // per-part grading of the final try (distinct from scoreoverride,
-          // which is reserved for manual teacher grade overrides)
-          $curAver['questions'][$qn]['score'] = round($points[$curQver['qid']] + 1e-8, 2);
-          $curAver['questions'][$qn]['rawscore'] = 1;
+        if ($is_drill) {
+          $curAver['questions'][$qn]['score'] = 0;
+          $curAver['questions'][$qn]['rawscore'] = 0;
+          if (!empty($curAver['questions'][$qn]['drillresults'])) {
+            // drill was completed - full credit regardless of the underlying
+            // per-part grading of the final try (distinct from scoreoverride,
+            // which is reserved for manual teacher grade overrides)
+            foreach ($curAver['questions'][$qn]['drillresults'] as $dres) {
+              // make sure at least one correct
+              if ($dres['correct'] > 0) {
+                $curAver['questions'][$qn]['score'] = round($points[$curQver['qid']] + 1e-8, 2);
+                $curAver['questions'][$qn]['rawscore'] = 1;
+                break;
+              }
+            }
+          }
         } else {
           $curAver['questions'][$qn]['score'] = round($maxQscore + 1e-8,2);
           $curAver['questions'][$qn]['rawscore'] = round($maxQrawscore + 1e-8,4);
@@ -3671,6 +3745,7 @@ class AssessRecord
         if ($out['feedback'] == '') {
             $out['feedback'] = $this->assess_info->getSetting('deffeedbacktext');
         }
+        $out['feedback'] = $this->prepFeedbackOut($out['feedback']);
       }
       $out['starttime'] = $aver['starttime'];
       $out['questions'] = $this->getGbQuestionsData($qVerToGet);
@@ -3682,7 +3757,7 @@ class AssessRecord
         $aver['score'],
         $this->assess_info->getSetting('points_possible')
       );
-      if ($this->assess_info->getSetting('singleshowwork')) {
+      if ($this->assess_info->getSetting('singleshowwork') & 8) {
         [$out['swgen'], $out['swgentime']] = $this->getGenShowwork($av);
       }
     }
@@ -3842,7 +3917,7 @@ class AssessRecord
       $out['timeactive'] = $this->calcTimeActive($qdata);
       $out['ver'] = $by_question ? $qver : $aver;
       if ($showScores) {
-        $out['feedback'] = $qdata['feedback'] ?? '';
+        $out['feedback'] = $this->prepFeedbackOut($qdata['feedback'] ?? '');
       }
       $out['other_tries'] = $this->getPreviousTries($qdata['tries'], $dispqn !== null ? $dispqn : $qn, $out);
       // include autosaves if teacher and last asssess & question version
@@ -4445,7 +4520,9 @@ class AssessRecord
           }*/
           $out[$pn][] = $outstr;
         } else if ($qtype == 'essay') {
-          $out[$pn][] = $parttrydata[$tn]['stuans'] ?? '';
+          // text-editor uploads in answers are private; sign for this viewer
+          require_once __DIR__ . "/../includes/filehandler.php";
+          $out[$pn][] = signfileurls($parttrydata[$tn]['stuans'] ?? '');
         } else if (($qtype == 'matrix' || $qtype == 'calcmatrix') && isset($GLOBALS['answersize'][$partref])) {
           $chunks = array_chunk(explode('|', $parttrydata[$tn]['stuans'] ?? ''), $GLOBALS['answersize'][$partref][1]);
           foreach ($chunks as $k=>$v) {

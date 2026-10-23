@@ -48,6 +48,7 @@ class ScoreEngine
         'requiretimes',
         'requiretimeslistpart',
         'scoremethod',
+        'overridescore',
         'snaptogrid',
         'strflags',
         'questions',
@@ -734,7 +735,12 @@ class ScoreEngine
                   );
             }
             if (isset($scorePartResult)) {
-                $raw[$partnum] = $scorePartResult->getRawScore();
+                if (isset($overridescore) && is_array($overridescore) && 
+                    isset($overridescore[$partnum]) && $overridescore[$partnum] >= 0 && $overridescore[$partnum]<=1) {
+                    $raw[$partnum] = $overridescore[$partnum];
+                } else {
+                    $raw[$partnum] = $scorePartResult->getRawScore();
+                }
             }
             
 

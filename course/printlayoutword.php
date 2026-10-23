@@ -179,38 +179,38 @@ if ($overwriteBody==1) {
     if (empty($_COOKIE['fromltimenu'])) {
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
-	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">Add/Remove Questions</a> ";
-	echo "&gt; Print Test</div>\n";
+	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">"._('Add/Remove Questions')."</a> ";
+	echo "&gt; "._('Print Test')."</div>\n";
 
     echo '<div class="cpmid">';
     if ($courseUIver == 1) {
-        echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for in-browser printing</a> | ';
+        echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Generate for in-browser printing').'</a> | ';
     }
-    echo '<a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for cut-and-paste</a></div>';
+    echo '<a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Generate for cut-and-paste').'</a></div>';
 
 	echo "<h1>"._('Generate Word Version')."</h1>";
 
   echo '<h2>'.Sanitize::encodeStringForDisplay($line['name']).'</h2>';
 
-	echo '<p>This page will help you create a copy of this assessment as a Word 2007+ file that you can then edit for printing.</p>';
+	echo '<p>'._('This page will help you create a copy of this assessment as a Word 2007+ file that you can then edit for printing.').'</p>';
 
 	echo "<form method=\"post\" action=\"printlayoutword.php?cid=$cid&aid=$aid&from=$from\" class=\"nolimit\">\n";
-	echo '<span class="form">Number of different versions to generate:</span><span class="formright"><input type=text name=versions value="1" size="3"></span><br class="form"/>';
-	echo '<span class="form">Format?</span><span class="formright"><input type="radio" name="format" value="trad" checked="checked" /> Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3.<br/>';
-	echo '<input type="radio" name="format" value="trad2" /> Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3, but repick questions from question pools on each version, and reshuffle questions (if enabled in assessment settings) on each version.<br/>';
-	echo '<input type="radio" name="format" value="inter"/> Multiple forms grouped by question - 1a 1b 2a 2b</span><br class="form"/>';
-	echo '<span class="form">Generate answer keys?</span><span class="formright"> <input type=radio name=keys value=1 checked=1>Yes <input type=radio name=keys value=0>No</span><br class="form"/>';
-	echo '<span class="form">Question separator:</span><span class="formright"><input type=text name="qsep" value="" /></span><br class="form"/>';
-	echo '<span class="form">Version separator:</span><span class="formright"><input type=text name="vsep" value="+++++++++++++++" /> Use PAGEBREAK for a page break</span><br class="form"/>';
-	echo '<span class="form">Include question numbers and point values:</span><span class="formright"><input type="checkbox" name="showqn" checked="checked" /> </span><br class="form"/>';
-	echo '<span class="form">Hide text entry lines?</span><span class="formright"><input type=checkbox name=hidetxtboxes checked="checked" ></span><br class="form"/>';
-	echo '<span class="form">Include between-question text?</span><span class="formright"><input type=checkbox name=showtexts ></span><br class="form"/>';
-	echo '<span class="form">Include detailed solutions?</span><span class="formright"><input type=checkbox name=detsoln ></span><br class="form"/>';
+	echo '<span class="form">'._('Number of different versions to generate:').'</span><span class="formright"><input type=text name=versions value="1" size="3"></span><br class="form"/>';
+	echo '<span class="form">'._('Format?').'</span><span class="formright"><input type="radio" name="format" value="trad" checked="checked" /> '._('Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3.').'<br/>';
+	echo '<input type="radio" name="format" value="trad2" /> '._('Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3, but repick questions from question pools on each version, and reshuffle questions (if enabled in assessment settings) on each version.').'<br/>';
+	echo '<input type="radio" name="format" value="inter"/> '._('Multiple forms grouped by question - 1a 1b 2a 2b').'</span><br class="form"/>';
+	echo '<span class="form">'._('Generate answer keys?').'</span><span class="formright"> <input type=radio name=keys value=1 checked=1>'._('Yes').' <input type=radio name=keys value=0>'._('No').'</span><br class="form"/>';
+	echo '<span class="form">'._('Question separator:').'</span><span class="formright"><input type=text name="qsep" value="" /></span><br class="form"/>';
+	echo '<span class="form">'._('Version separator:').'</span><span class="formright"><input type=text name="vsep" value="+++++++++++++++" /> '._('Use PAGEBREAK for a page break').'</span><br class="form"/>';
+	echo '<span class="form">'._('Include question numbers:').'</span><span class="formright"><input type="checkbox" name="showqn" checked="checked" /> </span><br class="form"/>';
+	echo '<span class="form">'._('Include point values:').'</span><span class="formright"><input type="checkbox" name="showpts" checked="checked" /> </span><br class="form"/>';
+	echo '<span class="form">'._('Hide text entry lines?').'</span><span class="formright"><input type=checkbox name=hidetxtboxes checked="checked" ></span><br class="form"/>';
+	echo '<span class="form">'._('Include between-question text?').'</span><span class="formright"><input type=checkbox name=showtexts ></span><br class="form"/>';
+	echo '<span class="form">'._('Include detailed solutions?').'</span><span class="formright"><input type=checkbox name=detsoln ></span><br class="form"/>';
 
-	echo '<p>NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, ';
-	echo 'select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.</p>';
+	echo '<p>'._('NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.').'</p>';
 
-	echo '<div class="submit"><input type="submit" value="Continue"/></div></form>';
+	echo '<div class="submit"><input type="submit" value="'._('Continue').'"/></div></form>';
 
 
 } else {
@@ -321,9 +321,9 @@ if ($overwriteBody==1) {
                     }
                 }
 				if ($courseUIver > 1) {
-					list($newout,$sa[$j][$i],$detsol[$j][$i]) = printq2($i,$qn[$questions[$i]],$seeds[$i],$points[$questions[$i]],isset($_REQUEST['showqn']));
+					list($newout,$sa[$j][$i],$detsol[$j][$i]) = printq2($i,$qn[$questions[$i]],$seeds[$i],$points[$questions[$i]],isset($_REQUEST['showqn']),isset($_REQUEST['showpts']));
 				} else {
-					list($newout,$sa[$j][$i]) = printq($i,$qn[$questions[$i]],$seeds[$i],$points[$questions[$i]],isset($_REQUEST['showqn']));
+					list($newout,$sa[$j][$i]) = printq($i,$qn[$questions[$i]],$seeds[$i],$points[$questions[$i]],isset($_REQUEST['showqn']),isset($_REQUEST['showpts']));
 				}
 				$out .= $newout;
 			}
@@ -399,9 +399,9 @@ if ($overwriteBody==1) {
 			for ($j=0; $j<$copies;$j++) {
 				if ($j>0) { $out .= '<p>'.$_REQUEST['qsep'].'</p>';}
 				if ($courseUIver > 1) {
-					list($newout,$sa[],$detsol[]) = printq2($i,$qn[$questions[$i]],$seeds[$j][$i],$points[$questions[$i]],isset($_REQUEST['showqn']));
+					list($newout,$sa[],$detsol[]) = printq2($i,$qn[$questions[$i]],$seeds[$j][$i],$points[$questions[$i]],isset($_REQUEST['showqn']),isset($_REQUEST['showpts']));
 				} else {
-				list($newout,$sa[]) = printq($i,$qn[$questions[$i]],$seeds[$j][$i],$points[$questions[$i]],isset($_REQUEST['showqn']));
+				list($newout,$sa[]) = printq($i,$qn[$questions[$i]],$seeds[$j][$i],$points[$questions[$i]],isset($_REQUEST['showqn']),isset($_REQUEST['showpts']));
 				}
 				$out .= $newout;
 			}
@@ -449,19 +449,18 @@ if ($overwriteBody==1) {
 
 	require_once "../header.php";
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	echo "&gt; Print Test</div>\n";
+	echo "&gt; "._('Print Test')."</div>\n";
 
    	echo '<div class="cpmid">';
     if ($courseUIver == 1) {
-        echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for in-browser printing</a> | ';
+        echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Generate for in-browser printing').'</a> | ';
     }
-    echo '<a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for cut-and-paste</a></div>';
+    echo '<a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Generate for cut-and-paste').'</a></div>';
 
 
 	echo "<h1>"._('Generate Word Version')."</h1>";
 	echo '<p>'._('Assessment is prepared, and ready for conversion').'.</p>';
-	echo '<p>NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, ';
-	echo 'select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.</p>';
+	echo '<p>'._('NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.').'</p>';
 	echo '<form id="theform" method="post" action="'.$pandocurl.'/html2docx.php">';
 	echo '<p><label><input type="checkbox" name="darkgrid"> '._('Darken graph grid lines').'</label><br/>';
 	echo '<label><input type="checkbox" name="doubleimgs"> '._('Double image sizes').'</label></p>';
@@ -512,7 +511,7 @@ if ($overwriteBody==1) {
 	exit;
 }
 
-function printq2($qn,$qsetid,$seed,$pts,$showpts) {
+function printq2($qn,$qsetid,$seed,$pts,$showqn,$showpts) {
 	global $a2,$isfinal,$imasroot,$urlmode;
 	$state = array(
 		'seeds' => array($qn => $seed),
@@ -528,8 +527,11 @@ function printq2($qn,$qsetid,$seed,$pts,$showpts) {
 	} else {
 		$retstrout .= "<div class=m id=\"trq$qn\">\n";
 	}
+	if ($showqn) {
+		$retstrout .= ($qn+1).'. ';
+	}
 	if ($showpts) {
-		$retstrout .= ($qn+1).'. ('.$pts.' pts) ';
+		$retstrout .= '('.$pts.' pts) ';
 	}
 	$retstrout .= "<div>\n";
 	$retstrout .= printfilter($res['html']) . '</div>';
@@ -538,7 +540,7 @@ function printq2($qn,$qsetid,$seed,$pts,$showpts) {
 	return array($retstrout, $res['jsparams']['ans'], (($res['solnopts']&5)==5)?$res['soln']:'');
 }
 
-function printq($qn,$qsetid,$seed,$pts,$showpts) {
+function printq($qn,$qsetid,$seed,$pts,$showqn,$showpts) {
 	global $RND,$DBH,$isfinal,$imasroot,$urlmode;
 	$RND->srand($seed);
 	$stm = $DBH->prepare("SELECT qtype,control,qcontrol,qtext,answer,hasimg FROM imas_questionset WHERE id=:id");
@@ -653,8 +655,11 @@ function printq($qn,$qsetid,$seed,$pts,$showpts) {
 	} else {
 		$retstrout .= "<div class=m id=\"trq$qn\">\n";
 	}
+	if ($showqn) {
+		$retstrout .= ($qn+1).'. ';
+	}
 	if ($showpts) {
-		$retstrout .= ($qn+1).'. ('.$pts.' pts) ';
+		$retstrout .= '('.$pts.' pts) ';
 	}
 	$retstrout .= "<div>\n";
 	//$retstrout .= $toevalqtext;

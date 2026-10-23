@@ -75,8 +75,8 @@ $assessInfoOut['questions'] = $assess_record->getAllQuestionObjects($showscores,
 getShowWorkAfter($assessInfoOut, $assess_record, $assess_info);
 
 // get single work
-if ($assess_info->getSetting('singleshowwork')) {
-  $assessInfoOut['swgen'] = $assess_record->getGenShowwork();
+if ($assess_info->getSetting('singleshowwork') & 8) {
+  [$assessInfoOut['swgen'], $assessInfoOut['swgentime']] = $assess_record->getGenShowwork();
 }
 
 //prep date display

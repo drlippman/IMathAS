@@ -14,6 +14,7 @@ require_once __DIR__.'/../lti/LTI_Grade_Update.php';
  * @param int	 $ptsposs	Points possible
  * @param boolean $sendnow   true to send in the next update, false (default)
  *                          to send after the $CFG-set queuedelay.
+ * @param ?int	  $addtime	The time the submission should indicate it was made
  * @param boolean $isstu    whether it was a student initiated grade change
  */
 function addToLTIQueue($sourcedid, $key, $grade, $ptsposs = 1, $sendnow=false, $isstu=true, $addtime=null) {
@@ -23,7 +24,7 @@ function addToLTIQueue($sourcedid, $key, $grade, $ptsposs = 1, $sendnow=false, $
 
 	$query = 'INSERT INTO imas_ltiqueue (hash, sourcedid, grade, ptsposs, failures, sendon, isstu, addedon) ';
 	$query .= 'VALUES (:hash, :sourcedid, :grade, :ptsposs, 0, :sendon, :isstu, :addedon) ON DUPLICATE KEY UPDATE ';
-	$query .= 'grade=VALUES(grade),ptsposs=VALUES(ptsposs),sendon=VALUES(sendon),sourcedid=VALUES(sourcedid),failures=0,isstu=GREATEST(isstu,VALUES(isstu)) ';
+	$query .= 'grade=VALUES(grade),ptsposs=VALUES(ptsposs),sendon=VALUES(sendon),sourcedid=VALUES(sourcedid),failures=0,isstu=GREATEST(isstu,VALUES(isstu)),addedon=VALUES(addedon) ';
 
 	$stm = $DBH->prepare($query);
 	$stm->execute(array(
@@ -43,33 +44,34 @@ $aidtotalpossible = array();
 //use this if we don't know the total possible
 function calcandupdateLTIgrade($sourcedid,$aid,$uid,$scores,$sendnow=false,$aidposs=-1,$isstu=true,$addtime=null) {
 	global $DBH, $aidtotalpossible;
-  if ($aidposs == -1) {
-    if (isset($aidtotalpossible[$aid])) {
-      $aidposs = $aidtotalpossible[$aid];
-    } else {
-  		$stm = $DBH->prepare("SELECT ptsposs,itemorder,defpoints FROM imas_assessments WHERE id=:id");
-  		$stm->execute(array(':id'=>$aid));
-  		$line = $stm->fetch(PDO::FETCH_ASSOC);
-  		if ($line['ptsposs']==-1) {
-  			$line['ptsposs'] = updatePointsPossible($aid, $line['itemorder'], $line['defpoints']);
-  		}
-  		$aidposs = $line['ptsposs'];
-  	}
-  }
-	$allans = true;
-  if (is_array($scores)) {
-    // old assesses
-    $total = 0;
-  	for ($i =0; $i < count($scores);$i++) {
-  		if ($allans && strpos($scores[$i],'-1')!==FALSE) {
-  			$allans = false;
-  		}
-  		if (getpts($scores[$i])>0) { $total += getpts($scores[$i]);}
-  	}
-  } else {
-    // new assesses
-    $total = $scores;
-  }
+	if ($aidposs == -1) {
+		if (isset($aidtotalpossible[$aid])) {
+			$aidposs = $aidtotalpossible[$aid];
+		} else {
+			$stm = $DBH->prepare("SELECT ptsposs,itemorder,defpoints FROM imas_assessments WHERE id=:id");
+			$stm->execute(array(':id'=>$aid));
+			$line = $stm->fetch(PDO::FETCH_ASSOC);
+			if ($line['ptsposs']==-1) {
+				$line['ptsposs'] = updatePointsPossible($aid, $line['itemorder'], $line['defpoints']);
+			}
+			$aidposs = $line['ptsposs'];
+		}
+	}
+	$allans = false;
+	if (is_array($scores)) {
+		// old assesses
+		$total = 0;
+		$allans = true;
+		for ($i =0; $i < count($scores);$i++) {
+			if ($allans && strpos($scores[$i],'-1')!==FALSE) {
+				$allans = false;
+			}
+			if (getpts($scores[$i])>0) { $total += getpts($scores[$i]);}
+		}
+	} else {
+		// new assesses
+		$total = $scores;
+	}
 
 	$grade = max(0,$total);
 	return updateLTIgrade('update',$sourcedid,$aid,$uid,$grade,$aidposs,$allans||$sendnow,$isstu,$addtime);
@@ -121,12 +123,14 @@ function updateLTIgrade($action,$sourcedid,$aid,$uid,$grade=0,$aidposs=1,$sendno
 	} else {
 		$grade = 0;
 	}
-    updateLTI1p1grade($action,$sourcedid,$aid,$uid,$grade,$sendnow);
+    updateLTI1p1grade($action,$sourcedid,$aid,$uid,$grade,$sendnow,false,$isstu ? $addtime : null);
   }
 }
 
 // for 1.1, grade is a number 0-1
-function updateLTI1p1grade($action,$sourcedid,$aid,$uid,$grade=0,$sendnow=false) {
+// if $checkResponse is true, waits for the LMS response and returns array(ok, response text)
+// $addtime: unix time of submission to report, or null to omit
+function updateLTI1p1grade($action,$sourcedid,$aid,$uid,$grade=0,$sendnow=false,$checkResponse=false,$addtime=null) {
   global $DBH,$testsettings,$cid,$CFG,$userid;
 
 	//otherwise, send now
@@ -187,9 +191,9 @@ function updateLTI1p1grade($action,$sourcedid,$aid,$uid,$grade=0,$sendnow=false)
 		}
 		if ($secret != '') {
 			if ($action=='update') {
-				return sendLTIOutcome('update',$ltikey,$secret,$ltiurl,$lti_sourcedid,$grade);
+				return sendLTIOutcome('update',$ltikey,$secret,$ltiurl,$lti_sourcedid,$grade,$checkResponse,$addtime,$aid.'-'.$uid);
 			} else if ($action=='delete') {
-				return sendLTIOutcome('delete',$ltikey,$secret,$ltiurl,$lti_sourcedid);
+				return sendLTIOutcome('delete',$ltikey,$secret,$ltiurl,$lti_sourcedid,0,$checkResponse);
 			} else {
 				return false;
 			}
@@ -518,9 +522,32 @@ function normalizeGrade($grade) {
 	return number_format($grade,8);
 }
 
-function sendLTIOutcome($action,$key,$secret,$url,$sourcedid,$grade=0,$checkResponse=false) {
+// Builds optional LTI 1.1 XML fragments: submission time and submission review URL
+// $addtime: unix time of submission, or null to omit
+// $hash: aid-uid string for the submission review URL, or null to omit
+function getLTI1p1OutcomeExtras($addtime, $hash) {
+	$submission = '';
+	$resultdata = '';
+	if (!empty($addtime)) {
+		$submission = '<submissionDetails><submittedAt>'
+			. date('Y-m-d\TH:i:s', $addtime) . '.000' . date('P', $addtime)
+			. '</submittedAt></submissionDetails>';
+	}
+	/* TODO: Add submission review endpoint for LTI 1.1
+	if (!empty($hash) && !empty($GLOBALS['basesiteurl'])) {
+		$reviewurl = $GLOBALS['basesiteurl'] . 'TODO?submissionreview=' . $hash;
+		$resultdata = '<resultData><ltiLaunchUrl>'
+			. htmlspecialchars($reviewurl, ENT_XML1 | ENT_QUOTES, 'UTF-8')
+			. '</ltiLaunchUrl></resultData>';
+	}
+	*/
+	return array($submission, $resultdata);
+}
 
-	$grade = normalizeGrade($grade);	
+function sendLTIOutcome($action,$key,$secret,$url,$sourcedid,$grade=0,$checkResponse=false,$addtime=null,$hash=null) {
+
+	$grade = normalizeGrade($grade);
+	list($submission, $resultdata) = getLTI1p1OutcomeExtras($addtime, $hash);
 
 	$method="POST";
 	$content_type = "application/xml";
@@ -535,6 +562,7 @@ function sendLTIOutcome($action,$key,$secret,$url,$sourcedid,$grade=0,$checkResp
 		</imsx_POXHeader>
 		<imsx_POXBody>
 			<OPERATION>
+				SUBMISSION
 				<resultRecord>
 					<sourcedGUID>
 						<sourcedId>SOURCEDID</sourcedId>
@@ -544,6 +572,7 @@ function sendLTIOutcome($action,$key,$secret,$url,$sourcedid,$grade=0,$checkResp
 							<language>en-us</language>
 							<textString>GRADE</textString>
 						</resultScore>
+						RESULTDATA
 					</result>
 				</resultRecord>
 			</OPERATION>
@@ -572,8 +601,8 @@ function sendLTIOutcome($action,$key,$secret,$url,$sourcedid,$grade=0,$checkResp
 	if ($action=='update') {
 	    $operation = 'replaceResultRequest';
 	    $postBody = str_replace(
-		array('SOURCEDID', 'GRADE', 'OPERATION','MESSAGE'),
-		array($sourcedid, $grade, $operation, uniqid()),
+		array('SOURCEDID', 'GRADE', 'OPERATION','MESSAGE','SUBMISSION','RESULTDATA'),
+		array($sourcedid, $grade, $operation, uniqid(), $submission, $resultdata),
 		$body);
 	} else if ($action=='read') {
 	    $operation = 'readResultRequest';
@@ -596,9 +625,10 @@ function sendLTIOutcome($action,$key,$secret,$url,$sourcedid,$grade=0,$checkResp
 }
 
 
-function prepLTIOutcomePost($action,$key,$secret,$url,$sourcedid,$grade=0) {
+function prepLTIOutcomePost($action,$key,$secret,$url,$sourcedid,$grade=0,$addtime=null,$hash=null) {
 
 	$grade = normalizeGrade($grade);
+	list($submission, $resultdata) = getLTI1p1OutcomeExtras($addtime, $hash);
 
 	$body = '<?xml version = "1.0" encoding = "UTF-8"?>
 	<imsx_POXEnvelopeRequest xmlns = "http://www.imsglobal.org/services/ltiv1p1/xsd/imsoms_v1p0">
@@ -610,6 +640,7 @@ function prepLTIOutcomePost($action,$key,$secret,$url,$sourcedid,$grade=0) {
 		</imsx_POXHeader>
 		<imsx_POXBody>
 			<OPERATION>
+				SUBMISSION
 				<resultRecord>
 					<sourcedGUID>
 						<sourcedId>SOURCEDID</sourcedId>
@@ -619,6 +650,7 @@ function prepLTIOutcomePost($action,$key,$secret,$url,$sourcedid,$grade=0) {
 							<language>en-us</language>
 							<textString>GRADE</textString>
 						</resultScore>
+						RESULTDATA
 					</result>
 				</resultRecord>
 			</OPERATION>
@@ -647,8 +679,8 @@ function prepLTIOutcomePost($action,$key,$secret,$url,$sourcedid,$grade=0) {
 	if ($action=='update') {
 	    $operation = 'replaceResultRequest';
 	    $postBody = str_replace(
-		array('SOURCEDID', 'GRADE', 'OPERATION','MESSAGE'),
-		array($sourcedid, $grade, $operation, uniqid()),
+		array('SOURCEDID', 'GRADE', 'OPERATION','MESSAGE','SUBMISSION','RESULTDATA'),
+		array($sourcedid, $grade, $operation, uniqid(), $submission, $resultdata),
 		$body);
 	} else if ($action=='read') {
 	    $operation = 'readResultRequest';

@@ -70,6 +70,13 @@ function reporterror($err) {
 	exit;
 }
 
+function ltiUserCanTeach($userid) {
+	global $DBH;
+	$stm = $DBH->prepare('SELECT rights FROM imas_users WHERE id=?');
+	$stm->execute(array($userid));
+	return ($stm->fetchColumn(0) > 19);
+}
+
 function generateToolState() {
 	if (function_exists("random_bytes")) {
 		$token = bin2hex(random_bytes(64));
@@ -100,6 +107,28 @@ function do112relaunch() {
 		<input type=hidden name="platform_state" value="'.Sanitize::encodeUrlParam($_REQUEST['platform_state']).'">
 		</form><script>document.getElementById("theform").submit();</script></body></html>';
 	exit;
+}
+
+/*
+ * OAuthRequest::from_request only signs query string, urlencoded POST body,
+ * and Authorization header params, while the launch code reads $_REQUEST,
+ * which could include unsigned values (e.g. multipart POST body, cookies).
+ * After signature verification, replace $_REQUEST with the verified params,
+ * and make sure values read before verification weren't different.
+ */
+function useVerifiedLaunchParams($request, $ltiuserid, $ltikey) {
+	$params = $request->get_parameters();
+	foreach ($params as $k => $v) {
+		if (is_array($v)) {
+			$params[$k] = end($v);  // same as PHP: last duplicate wins
+		}
+	}
+	if (($params['user_id'] ?? null) !== $ltiuserid ||
+		($params['oauth_consumer_key'] ?? null) !== $ltikey
+	) {
+		reporterror(_("Unable to launch - launch parameters do not match the signed request"));
+	}
+	$_REQUEST = $params;
 }
 
 function verify112relaunch() {
@@ -208,7 +237,7 @@ if (isset($_GET['launch'])) {
 	$pref = 0;
 	$flexwidth = true;
 	$nologo = true;
-	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js\" ></script>";
+	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
 	require_once "header.php";
 	echo "<h3>Connecting to $installname</h3>";
     echo "<form id=\"postbackform\" method=\"post\" action=\"" . $imasroot . "/bltilaunch.php?launch=true\" ";
@@ -283,15 +312,20 @@ if (isset($_GET['launch'])) {
 		} else {
 			if (!empty($_POST['curSID']) && !empty($_POST['curPW'])) {
 				//provided current SID/PW pair
-				$stm = $DBH->prepare('SELECT password,id,mfa FROM imas_users WHERE SID=:sid');
+				$stm = $DBH->prepare('SELECT password,id,mfa,jsondata FROM imas_users WHERE SID=:sid');
+				require_once __DIR__.'/includes/loginlimit.php';
 				$stm->execute(array(':sid'=>$_POST['curSID']));
 				//if (mysql_num_rows($result)==0) {
 				$row = $stm->fetch(PDO::FETCH_NUM);
 				if ($row === false) {
 					$infoerr = 'Username (key) is not valid';
 				} else {
-					list($realpw,$tmpuserid,$mfadata) = $row; //DB mysql_result($result,0,0);
-					if (password_verify($_POST['curPW'],$realpw)) {
+					list($realpw,$tmpuserid,$mfadata,$jsondata) = $row; //DB mysql_result($result,0,0);
+						if (login_isBlocked($jsondata)) {
+							$infoerr = 'Too many invalid logins - please wait a minute before trying again, or use the forgot password link to reset your password';
+							unset($tmpuserid);
+						} else if (password_verify($_POST['curPW'],$realpw)) {
+							login_resetFailures($tmpuserid, $jsondata);
                         if ($mfadata != '') {
                             $mfadata = json_decode($mfadata, true);
                             if (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all') {
@@ -312,6 +346,7 @@ if (isset($_GET['launch'])) {
                         $userid= $tmpuserid;
 					} else {
 						$infoerr = 'Existing username/password provided are not valid.';
+						login_recordFailure($tmpuserid, $jsondata);
 						if (isset($CFG['cloudwatch_loginlog'])) {
 							require_once __DIR__.'/includes/CloudWatchLogger.php';
 							addLoginLog('login_failure', $tmpuserid, [
@@ -618,6 +653,8 @@ if (isset($_GET['launch'])) {
 		reporterror($e->getMessage());
 	}
 	$store->mark_nonce_used($request);
+	useVerifiedLaunchParams($request, $ltiuserid, $ltikey);
+	$ltiorg = empty($_REQUEST['tool_consumer_instance_guid']) ? 'Unknown' : $_REQUEST['tool_consumer_instance_guid'];
 
 	$keyparts = explode('_',$ltikey);
 	$_SESSION['lti_origkey'] = $ltikey;
@@ -720,7 +757,7 @@ if (isset($_GET['launch'])) {
 	//if there was a mixup and multiple records were created, use the first one
 	$query .= "ORDER BY iu.rights, lti.id";
 	$stm = $DBH->prepare($query);
-	$stm->execute(array(':org'=>"$shortorg:%", ':ltiuserid'=>$ltiuserid));
+	$stm->execute(array(':org'=>addcslashes($shortorg, "%_\\").":%", ':ltiuserid'=>$ltiuserid));
 	$userrow = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($userrow !== false) { //yup, we know them
 		$userid = $userrow['userid'];
@@ -864,7 +901,7 @@ $shortorg = $orgparts[0];
 $query = "SELECT placementtype,typeid FROM imas_lti_placements WHERE ";
 $query .= "contextid=:contextid AND linkid=:linkid AND typeid>0 AND org LIKE :org";
 $stm = $DBH->prepare($query);
-$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':linkid'=>$_SESSION['lti_resource_link_id'], ':org'=>"$shortorg:%"));
+$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':linkid'=>$_SESSION['lti_resource_link_id'], ':org'=>addcslashes($shortorg, "%_\\").":%"));
 $placementrow = $stm->fetch(PDO::FETCH_NUM);
 if ($placementrow === false) {
 	if (isset($_SESSION['place_aid'])) {
@@ -880,7 +917,7 @@ if ($placementrow === false) {
 
 		//look to see if we've already linked this context_id with a course
 		$stm = $DBH->prepare('SELECT courseid,copiedfrom FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org');
-		$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>"$shortorg:%"));
+		$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>addcslashes($shortorg, "%_\\").":%"));
 		$lticourserow = $stm->fetch(PDO::FETCH_NUM);
 		if ($lticourserow === false) {
             if ($aidsourcecid == -1) { // not enough info to proceed
@@ -911,6 +948,12 @@ if ($placementrow === false) {
 
 				if (isset($_POST['docoursecopy']) && $_POST['docoursecopy']=="useother" && !empty($_POST['useothercoursecid'])) {
 					$destcid = $_POST['useothercoursecid'];
+					// verify teacher on course
+					$stm = $DBH->prepare('SELECT id FROM imas_teachers WHERE courseid=? AND userid=?');
+					$stm->execute([$destcid, $userid]);
+					if ($stm->fetchColumn(0) === false) {
+						reporterror(_("Invalid course."));
+					}
 					$copycourse = "no";
 					$ltilog = ['copy'=>'useother', 'cid'=>$destcid];
 				} else if (isset($_POST['docoursecopy']) && $_POST['docoursecopy']=="makecopy") {
@@ -1022,11 +1065,15 @@ if ($placementrow === false) {
 				reporterror(_("Course link not established yet.  Notify your instructor they need to click this assignment to set it up."));
 			}
 			if ($copycourse == "yes") {
+				if (!ltiUserCanTeach($userid)) {
+					reporterror(_("Your account does not have sufficient rights to create a course."));
+				}
 				//create a course
 				//creating a copy of a template course
 				$blockcnt = 1;
 				$itemorder = serialize(array());
 				$randkey = uniqid();
+				$ltisecret = bin2hex(random_bytes(5)); // 10 chars, independent of enrollkey
 				$allowunenroll = isset($CFG['CPS']['allowunenroll'])?$CFG['CPS']['allowunenroll'][0]:0;
 				$copyrights = isset($CFG['CPS']['copyrights'])?$CFG['CPS']['copyrights'][0]:0;
 				$msgset = isset($CFG['CPS']['msgset'])?$CFG['CPS']['msgset'][0]:0;
@@ -1045,7 +1092,7 @@ if ($placementrow === false) {
 				$stm = $DBH->prepare($query);
 				$stm->execute(array(':name'=>$_SESSION['lti_context_label'], ':ownerid'=>$userid, ':enrollkey'=>$randkey,
 					':allowunenroll'=>$allowunenroll, ':copyrights'=>$copyrights, ':msgset'=>$msgset, ':showlatepass'=>$showlatepass, ':itemorder'=>$itemorder,
-					':available'=>$avail, ':theme'=>$theme, ':ltisecret'=>$randkey, ':blockcnt'=>$blockcnt));
+					':available'=>$avail, ':theme'=>$theme, ':ltisecret'=>$ltisecret, ':blockcnt'=>$blockcnt));
 				$destcid = $DBH->lastInsertId();
 
 				//call hook, if defined
@@ -1385,7 +1432,7 @@ if ($_SESSION['lti_keytype']=='cc-of') {
 
 	//look to see if we've already linked this context_id with a course
 	$stm = $DBH->prepare("SELECT courseid FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org");
-	$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>"$shortorg:%"));
+	$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>addcslashes($shortorg, "%_\\").":%"));
 	$courselinkcid = $stm->fetchColumn(0);
 	if ($courselinkcid === false) {
 		//if instructor, see if the source course is ours
@@ -1581,7 +1628,14 @@ if ($linkparts[0]=='cid' || $linkparts[0]=='aid' || $linkparts[0]=='placein' || 
 			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
 			if ($stm->fetch(PDO::FETCH_NUM) === false) {
 				//reporterror("error - you are not an instructor or tutor on the $installname course this link is associated with.  If you are team-teaching this course, have the other instructor add you as a teacher or tutor on $installname then try again.");
-				$stm = $DBH->prepare("INSERT INTO imas_teachers (userid,courseid) VALUES (:userid, :courseid)");
+				if (ltiUserCanTeach($userid)) {
+					$stm = $DBH->prepare("INSERT INTO imas_teachers (userid,courseid) VALUES (:userid, :courseid)");
+					$addedAs = 'Add Teachers';
+				} else {
+					// insufficient rights to be a teacher; add as tutor
+					$stm = $DBH->prepare("INSERT INTO imas_tutors (userid,courseid) VALUES (:userid, :courseid)");
+					$addedAs = 'Add Tutors';
+				}
 				$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
 				require_once 'includes/TeacherAuditLog.php';
 				TeacherAuditLog::addTracking(
@@ -1589,7 +1643,7 @@ if ($linkparts[0]=='cid' || $linkparts[0]=='aid' || $linkparts[0]=='placein' || 
 					"Course Settings Change",
 					null,
 					[
-						'action' => 'Add Teachers',
+						'action' => $addedAs,
 						'added' => $userid,
 						'via' => 'auto by LTI'
 					]
@@ -1757,6 +1811,8 @@ $_SESSION['userid'] = $userid;
 $_SESSION['time'] = $now;
 $_SESSION['started'] = $now;
 if ($createnewsession) {
+	// identity here is asserted by the LMS, not by password/MFA; see validate.php
+	$_SESSION['is_lti_login'] = true;
 	if (isset($CFG['cloudwatch_loginlog'])) {
 		require_once __DIR__.'/includes/CloudWatchLogger.php';
 		addLoginLog('login_success', $userid, [
@@ -1895,7 +1951,7 @@ if (isset($_GET['launch'])) {
 	}*/
 	$flexwidth = true;
 	$nologo = true;
-	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js\" ></script>";
+	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
 	require_once "header.php";
 	echo "<h3>Connecting to $installname</h3>";
     echo "<form id=\"postbackform\" method=\"post\" action=\"".$imasroot."/bltilaunch.php?launch=true\" ";
@@ -1968,14 +2024,18 @@ if (isset($_GET['launch'])) {
 		} else {
 			if (!empty($_POST['curSID']) && !empty($_POST['curPW'])) {
 				//provided current SID/PW pair
-				$stm = $DBH->prepare("SELECT password,id,mfa FROM imas_users WHERE SID=:SID");
+				require_once __DIR__.'/includes/loginlimit.php';
+				$stm = $DBH->prepare("SELECT password,id,mfa,jsondata FROM imas_users WHERE SID=:SID");
 				$stm->execute(array(':SID'=>$_POST['curSID']));
 				$row = $stm->fetch(PDO::FETCH_NUM);
 				if ($row === false) {
 					$infoerr = 'Username (key) is not valid';
 				} else {
-					list($realpw,$queryuserid,$mfadata) = $row;
-					if (password_verify($_POST['curPW'],$realpw)) {
+					list($realpw,$queryuserid,$mfadata,$jsondata) = $row;
+					if (login_isBlocked($jsondata)) {
+						$infoerr = 'Too many invalid logins - please wait a minute before trying again, or use the forgot password link to reset your password';
+					} else if (password_verify($_POST['curPW'],$realpw)) {
+						login_resetFailures($queryuserid, $jsondata);
                         $userid = $queryuserid;
                         if ($mfadata != '') {
                             $mfadata = json_decode($mfadata, true);
@@ -1996,6 +2056,7 @@ if (isset($_GET['launch'])) {
                         }
 					} else {
 						$infoerr = 'Existing username/password provided are not valid.';
+						login_recordFailure($queryuserid, $jsondata);
 						if (isset($CFG['cloudwatch_loginlog'])) {
 							require_once __DIR__.'/includes/CloudWatchLogger.php';
 							addLoginLog('login_failure', $queryuserid, [
@@ -2260,6 +2321,8 @@ if (isset($_GET['launch'])) {
 		reporterror($e->getMessage());
 	}
 	$store->mark_nonce_used($request);
+	useVerifiedLaunchParams($request, $ltiuserid, $ltikey);
+	$ltiorg = empty($_REQUEST['tool_consumer_instance_guid']) ? 'Unknown' : $_REQUEST['tool_consumer_instance_guid'];
 
 	$keyparts = explode('_',$ltikey);
 	$_SESSION['lti_origkey'] = $ltikey;
@@ -2413,7 +2476,7 @@ if (isset($_GET['launch'])) {
 	//if there was a mixup and multiple records were created, use the first one
 	$query .= "ORDER BY iu.rights, lti.id";
 	$stm = $DBH->prepare($query);
-	$stm->execute(array(':org'=>"$shortorg:%", ':ltiuserid'=>$ltiuserid));
+	$stm->execute(array(':org'=>addcslashes($shortorg, "%_\\").":%", ':ltiuserid'=>$ltiuserid));
 	$useridcol = $stm->fetchColumn(0);
 	if ($useridcol !== false) {
 		$userid = $useridcol;
@@ -2530,13 +2593,13 @@ if (((count($keyparts)==1 || $_SESSION['lti_keytype']=='gc') && $_SESSION['lti_k
 	$query = "SELECT placementtype,typeid FROM imas_lti_placements WHERE ";
     $query .= "contextid=:contextid AND linkid=:linkid AND typeid>0 AND org LIKE :org";
 	$stm = $DBH->prepare($query);
-	$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':linkid'=>$_SESSION['lti_resource_link_id'], ':org'=>"$shortorg:%"));
+	$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':linkid'=>$_SESSION['lti_resource_link_id'], ':org'=>addcslashes($shortorg, "%_\\").":%"));
 	$placementrow2 = $stm->fetch(PDO::FETCH_NUM);
 	if ($placementrow2 === false) {
 		if (isset($_SESSION['place_aid'])) {
 			//look to see if we've already linked this context_id with a course
 			$stm = $DBH->prepare("SELECT courseid FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org");
-			$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>"$shortorg:%"));
+			$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>addcslashes($shortorg, "%_\\").":%"));
 			$lticourserow2 = $stm->fetchColumn(0);
 			if ($lticourserow2 === false) {
 				if ($_SESSION['lti_keytype']=='cc-g') {
@@ -2553,11 +2616,15 @@ if (((count($keyparts)==1 || $_SESSION['lti_keytype']=='gc') && $_SESSION['lti_k
 						reporterror(_("Course link not established yet"));
 					}
 					if ($copycourse) {
+						if (!ltiUserCanTeach($userid)) {
+							reporterror(_("Your account does not have sufficient rights to create a course."));
+						}
 						//create a course
 						//creating a copy of a template course
 						$blockcnt = 1;
 						$itemorder = serialize(array());
 						$randkey = uniqid();
+						$ltisecret = bin2hex(random_bytes(5)); // 10 chars, independent of enrollkey
 						$allowunenroll = isset($CFG['CPS']['allowunenroll'])?$CFG['CPS']['allowunenroll'][0]:0;
 						$copyrights = isset($CFG['CPS']['copyrights'])?$CFG['CPS']['copyrights'][0]:0;
 						$msgset = isset($CFG['CPS']['msgset'])?$CFG['CPS']['msgset'][0]:0;
@@ -2573,7 +2640,7 @@ if (((count($keyparts)==1 || $_SESSION['lti_keytype']=='gc') && $_SESSION['lti_k
 						$stm = $DBH->prepare($query);
 						$stm->execute(array(':name'=>$_SESSION['lti_context_label'], ':ownerid'=>$userid, ':enrollkey'=>$randkey, 
 							':allowunenroll'=>$allowunenroll, ':copyrights'=>$copyrights, ':msgset'=>$msgset, ':showlatepass'=>$showlatepass, ':itemorder'=>$itemorder,
-							':available'=>$avail, ':theme'=>$theme, ':ltisecret'=>$randkey, ':blockcnt'=>$blockcnt));
+							':available'=>$avail, ':theme'=>$theme, ':ltisecret'=>$ltisecret, ':blockcnt'=>$blockcnt));
 						$destcid  = $DBH->lastInsertId();
 
 						//call hook, if defined
@@ -3051,6 +3118,8 @@ $_SESSION['userid'] = $userid;
 $_SESSION['time'] = $now;
 $_SESSION['started'] = $now;
 if ($createnewsession) {
+	// identity here is asserted by the LMS, not by password/MFA; see validate.php
+	$_SESSION['is_lti_login'] = true;
 	if (isset($CFG['cloudwatch_loginlog'])) {
 		require_once __DIR__.'/includes/CloudWatchLogger.php';
 		addLoginLog('login_success', $userid, [

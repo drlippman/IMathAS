@@ -20,8 +20,18 @@ ini_set("max_execution_time", "120");
 
 if (isset($_POST['remove'])) {
     $res = false;
-    if (strpos($_POST['remove'], "ufiles/$userid/") !== false) {
-        $res = deleteuserfile($userid, basename($_POST['remove']));
+    $rmurl = rawurldecode($_POST['remove']);
+    if (stripos($rmurl, "/afiles/") !== false) {
+        // files uploaded inside assessments are locked, except that they can be removed
+        // from within the same assessment they were uploaded in
+        [$rmstatus, $rmaid] = editoruploadassessstatus($_POST['ctx'] ?? '');
+        if ($rmstatus === 'valid' && preg_match('~ufiles/(\d+)/afiles/(\d+)/([^/?&#]+)$~', $rmurl, $m) &&
+            intval($m[1]) === intval($userid) && intval($m[2]) === $rmaid
+        ) {
+            $res = deleteassessuserfile($userid, $rmaid, $m[3]);
+        }
+    } else if (strpos($_POST['remove'], "ufiles/$userid/") !== false) {
+        $res = deleteuserfile($userid, rawurldecode(basename($_POST['remove'])));
     }
     echo '{"done": '.($res?'true':'false').'}';
     exit;
@@ -32,13 +42,13 @@ if (isset($_POST['remove'])) {
   reset ($_FILES);
   if (count($_FILES)==0) {
     error_log('upload_handler fail: upload empty');
-    header("HTTP/1.0 500 Upload failed.");
+    header("HTTP/1.0 500 " . _("Upload failed"));
     exit;
   }
   $tempkey = key($_FILES);
   $temp = current($_FILES);
   if (Sanitize::isFilenameBlacklisted(str_replace(' ','_',$temp['name']))) {
-    header("HTTP/1.0 500 Invalid file type.");
+    header("HTTP/1.0 500 " . _('Invalid file type'));
     exit;
   }
   $temp['name'] = Sanitize::sanitizeFilenameAndCheckBlacklist(str_replace(' ','_',$temp['name']));
@@ -53,7 +63,7 @@ if (isset($_POST['remove'])) {
 
     // Sanitize input
     if (preg_match("/([^\w\s\d\-_~,;:\[\]\(\).])|([\.]{2,})/", $temp['name'])) {
-        header("HTTP/1.0 500 Invalid file name.");
+        header("HTTP/1.0 500 " . _("Invalid file name"));
         exit;
     }
 
@@ -80,7 +90,7 @@ if (isset($_POST['remove'])) {
     if (isset($_POST['type']) && $_POST['type'] == 'attach') {
       // already checked for blacklisted earlier
     } else if (!in_array($extension, array("gif", "jpg", "png", "jpeg", "svg"))) {
-        header("HTTP/1.0 500 Invalid extension.");
+        header("HTTP/1.0 500 " . _("Invalid extension"));
         exit;
     }
 
@@ -95,25 +105,48 @@ if (isset($_POST['remove'])) {
     	    $filename = implode('.',$filenamepts);
     	    $skipcheck = true;
     }
+    // uploads from within an assessment go in a locked subfolder.  A correctly signed but
+    // expired assessment token is refused rather than stored unprotected.
+    [$assessstatus, $assessaid] = editoruploadassessstatus($_POST['ctx'] ?? '');
+    if ($assessstatus === 'expired') {
+      header("HTTP/1.0 403 Forbidden");
+      exit;
+    }
+    $storeprefix = "ufiles/$userid/" . ($assessstatus === 'valid' ? "afiles/$assessaid/" : '');
     $filename0 = $filenamepts[0];
-    while (!$skipcheck && doesfileexist('ufiles', "ufiles/$userid/".$filename)) {
+    // in assessments, always uniquify (even mceclip/imagetool names) so nothing is replaced
+    while ((!$skipcheck || $assessstatus === 'valid') && doesfileexist('ufiles', $storeprefix.$filename)) {
 	$filenamepts[0] = $filename0.'_'.$ncnt;
 	$filename = implode('.',$filenamepts);
 	$ncnt++;
     }
-    if (storeuploadedfile($tempkey,"ufiles/$userid/".$filename,"public")) {
+    // public only for course-page text editors with a valid server-issued token
+    // and current teacher rights; everything else is private.
+    $ispublicupload = editoruploadispublic($_POST['ctx'] ?? '');
+    $storekey = $storeprefix.$filename;
+    if (!$ispublicupload) {
+      try {
+        filesig_getsecrets('pre');
+      } catch (RuntimeException $e) {
+        error_log('upload_handler: ' . $e->getMessage());
+        header("HTTP/1.0 500 File signing is not configured");
+        exit;
+      }
+    }
+    if (storeuploadedfile($tempkey,$storekey,$ispublicupload?"public":"private")) {
 
       // Respond to the successful upload with JSON.
       // Use a location key to specify the path to the saved image resource.
       // { location : '/your/uploaded/image/file'}
-      echo json_encode(array('location' => getuserfileurl("ufiles/$userid/".$filename)));
+      // Private uploads return a pre-signed URL that filter() converts at display time.
+      echo json_encode(array('location' => $ispublicupload ? getuserfileurl($storekey) : geteditorfileurl($storekey)));
     } else {
       error_log('upload_handler failed to save: ' . print_r($temp, true));
-      header("HTTP/1.0 500 Unable to Save");
+      header("HTTP/1.0 500 " . _("Unable to Save"));
     }
   } else {
     // Notify editor that the upload failed
     error_log('upload_handler fail: not is_uploaded_file: ' . print_r($temp, true));
-    header("HTTP/1.0 500 Server Error");
+    header("HTTP/1.0 500 " . _("Server Error"));
   }
 ?>

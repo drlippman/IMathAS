@@ -590,6 +590,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 	var cssmode = css || false;
 	var inlinemode = inline || false;
 	var selectorstr = '';
+	var usertype = window.usertype || 0;
 	if (edmode=="exact") { //list of IDs
 		selectorstr = '#'+edids.split(/,/).join(",#");
 	} else if (edmode=="textareas") { //class-based selection
@@ -638,7 +639,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		branding: false,
 		promotion: false,
 		sandbox_iframes: false,
-		resize: "both",
+		resize: !inline ? "both" : false,
 		width: '100%',
 		height: 150,
 		content_style: "body.mce-content-body {background-color: " + (coursetheme.match(/_dark/) ? "#000" : "#fff") + " !important;}",
@@ -650,7 +651,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
         autolink_pattern: /^(https?:\/\/|www\.)(.+)$/i,
 		text_patterns: false,
 		mobile: {
-			toolbar_mode: 'sliding'
+			toolbar_mode: 'wrap'
 		},
 		init_instance_callback: function(editor) {
 			if (inIframe()) {
@@ -711,7 +712,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 	// on smaller start, move bold to bottom for longer retention while resizing
 	if (document.documentElement.clientWidth<465) {
 		edsetup.toolbar1 = "myEdit myInsert styles forecolor backcolor";
-		edsetup.toolbar2 = "bullist numlist outdent indent bold italic asciimath asciisvg saveclose";
+		edsetup.toolbar2 = "bullist numlist outdent indent bold italic asciimath mathquill asciisvg saveclose";
 	}
 	// handle these in CSS for better responsiveness
 	/*
@@ -740,11 +741,37 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 				e.preventDefault();
 			}
 		});
+		// The image plugin's upload tab has no hook for extra content, so add the
+		// "uploads are public" notice below its dropzone when this editor uploads publicly.
+		editor.on('OpenWindow', function() {
+			var uctx = getEditorUploadCtx();
+			// assessment uploads are private, so no "public" notice
+			if (!uctx || uctx.indexOf('assess.') === 0 || !window.editorPublicNotice) {
+				return;
+			}
+			var dialog = document.querySelector('.tox-dialog');
+			if (!dialog) { return; }
+			var addNotice = function() {
+				// image plugin dropzone, or the attach plugin's file input
+				var dz = dialog.querySelector('.tox-dropzone-container') ||
+					dialog.querySelector('#attach-upload');
+				if (dz && !dialog.querySelector('.editor-public-notice')) {
+					var n = document.createElement('div');
+					n.className = 'notice editor-public-notice';
+					n.textContent = window.editorPublicNotice;
+					dz.parentNode.insertBefore(n, dz.nextSibling);
+				}
+			};
+			addNotice();
+			// dropzone is rendered when the Upload tab is selected
+			var obs = new MutationObserver(addNotice);
+			obs.observe(dialog, {childList: true, subtree: true});
+			editor.once('CloseWindow', function() { obs.disconnect(); });
+		});
 		if (setupfunction) {
 			setupfunction.call(this, editor);
 		}
 	}
-	
     if (extendsetup) {
         edsetup = Object.assign(edsetup, extendsetup);
     }
@@ -757,7 +784,10 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 };
 
 function filePickerCallBack(callback, value, meta) {
-	var connector = imasroot+"/tinymce8/file_manager.php";
+	// Sandboxed pages are on the sandbox domain, where file_manager.php would be
+	// refused (non-questionview scope). Load it from the main site instead; it
+	// only talks back to us via postMessage.
+	var connector = (window.imathasSandboxed && typeof basesiteurl !== 'undefined' ? basesiteurl : imasroot) + "/tinymce8/file_manager.php";
 
 	switch (meta.filetype) {
 		case "image":
@@ -766,6 +796,10 @@ function filePickerCallBack(callback, value, meta) {
 		case "file":
 			connector += "?type=files";
 			break;
+	}
+	var uploadctx = getEditorUploadCtx();
+	if (uploadctx) {
+		connector += "&ctx=" + encodeURIComponent(uploadctx);
 	}
 	tinyMCE.activeEditor.windowManager.openUrl({
 		url : connector,
@@ -781,6 +815,17 @@ function filePickerCallBack(callback, value, meta) {
 			}
         }
 	});
+}
+// Server-issued token (see header.php) letting course-page text editors store
+// uploads publicly.  Map of editor id -> token; absent means uploads are private.
+function getEditorUploadCtx() {
+	try {
+		if (window.editorUploadCtx && window.tinymce && tinymce.activeEditor) {
+			// '*' applies to editors whose ids aren't known in advance (assessments)
+			return window.editorUploadCtx[tinymce.activeEditor.id] || window.editorUploadCtx['*'] || '';
+		}
+	} catch (e) {}
+	return '';
 }
 const image_upload_handler = (blobInfo, progress, isattach) => new Promise((resolve, reject) => {
   // A sandboxed frame is never issued a CSRF token, so CSRFP.addCsrfpHeader()
@@ -807,7 +852,7 @@ const image_upload_handler = (blobInfo, progress, isattach) => new Promise((reso
 
     xhr.onload = () => {
       if (xhr.status === 403) {
-        reject({ message: 'HTTP Error: ' + xhr.statusText, remove: true });
+        reject({ message: _('Upload not permitted. If this page has been open for a long time, reload it and try again.'), remove: true });
         return;
       }
 
@@ -847,6 +892,10 @@ const image_upload_handler = (blobInfo, progress, isattach) => new Promise((reso
 	if (isattach === true) {
 		formData.append('type', 'attach');
 	}
+	var uploadctx = getEditorUploadCtx();
+	if (uploadctx) {
+		formData.append('ctx', uploadctx);
+	}
 	if (sandboxed) {
 		sandboxAjax('uploadfile', {
 			url: imasroot+'/tinymce8/upload_handler.php',
@@ -860,6 +909,10 @@ const image_upload_handler = (blobInfo, progress, isattach) => new Promise((reso
 			}
 			resolve(json.location);
 		}).fail(function(jqXHR, textStatus) {
+			if (jqXHR && jqXHR.status === 403) {
+				reject({ message: _('Upload not permitted. If this page has been open for a long time, reload it and try again.'), remove: true });
+				return;
+			}
 			reject({message:'Image upload failed: ' + textStatus, remove:true});
 		});
 	} else {
@@ -867,6 +920,23 @@ const image_upload_handler = (blobInfo, progress, isattach) => new Promise((reso
 	}
   });
 
+});
+
+// fix for tinymce inline menubuttons not working in android chrome
+var tiny_blockResize = false;
+$(function() {
+	window.addEventListener('resize', function(e) {
+		if (tiny_blockResize) {
+			e.stopImmediatePropagation();
+			tiny_blockResize = false;
+		}
+	}, true);
+
+	document.addEventListener('pointerdown', function(e) {
+	if (e.target.closest(".tox-tbtn--select")) {
+		tiny_blockResize = true;
+	}
+	},true);
 });
 
 function imascleanup(type, value) {
@@ -1423,6 +1493,48 @@ jQuery(document).ready(function($) {
 });
 
 
+function setupCopyTableButtons(base) {
+	$(base).find('button.copytablebtn').not('.prepped').each(function(i,btn) {
+		$(btn).addClass('prepped').on('click', function() {
+			var tb = $(btn).closest('div.copytablewrap').find('table').get(0);
+			if (!tb) { return; }
+			var rows = [];
+			for (var i = 0; i < tb.rows.length; i++) {
+				var row = [];
+				for (var j = 0; j < tb.rows[i].cells.length; j++) {
+					var c = tb.rows[i].cells[j];
+					row.push(c.textContent.replace(/\s+/g, ' ').trim());
+					for (var k = 1; k < (parseInt(c.colSpan) || 1); k++) {
+						row.push('');
+					}
+				}
+				rows.push(row.join('\t'));
+			}
+			var t = rows.join('\n');
+			var orig = btn.textContent;
+			var done = function() {
+				btn.textContent = btn.getAttribute('data-copied') || _('Copied!');
+				setTimeout(function() { btn.textContent = orig; }, 1500);
+			};
+			var fallback = function() {
+				var a = document.createElement('textarea');
+				a.value = t;
+				a.style.position = 'fixed';
+				a.style.opacity = 0;
+				document.body.appendChild(a);
+				a.select();
+				try { document.execCommand('copy'); done(); } catch (e) {}
+				document.body.removeChild(a);
+			};
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(t).then(done, fallback);
+			} else {
+				fallback();
+			}
+		});
+	});
+}
+
 function initlinkmarkup(base) {
 	if (typeof isImathasAssessment != 'undefined') {
 		$(base).find('a:not([target])').not('.textsegment a, .mce-content-body a').each(addBlankTarget);
@@ -1436,6 +1548,7 @@ function initlinkmarkup(base) {
 	setIframeSpinner(base);
     setupToggler(base);
 	setupToggler2(base);
+	setupCopyTableButtons(base);
     setupPopuplinks(base);
     //setupToggleResize(base);
 	$(base).fitVids();
@@ -2338,7 +2451,7 @@ function doImageUploadResize(el, callback) {
 	let inputtype;
 	let originalFile;
 	let that;
-	if (el instanceof HTMLElement) {
+	if (el instanceof HTMLElement && el.files) {
 		that = el; // input node
     	originalFile = el.files[0];
 		inputtype = 'file';
@@ -2358,7 +2471,10 @@ function doImageUploadResize(el, callback) {
         var img = document.createElement('img');
         var canvas = document.createElement('canvas');
 
-        img.src = e.target.result
+        img.src = e.target.result;
+		img.onerror = function () {
+			callback(el, false);
+		};
         img.onload = function () {
             var ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0);
@@ -2383,6 +2499,10 @@ function doImageUploadResize(el, callback) {
             ctx.drawImage(img, 0, 0, width, height);
 
             canvas.toBlob(function (blob) {
+				if (!blob) {
+					callback(el, false);
+					return;
+				}
 				if (inputtype === 'blob') {
 					if (typeof callback === 'function') {
 						callback(blob, true);
@@ -2406,6 +2526,9 @@ function doImageUploadResize(el, callback) {
             }, 'image/jpeg', .95);
         }
     }
+	reader.onerror = function () {
+		callback(el, false);
+	};
     reader.readAsDataURL(originalFile);
 }
 

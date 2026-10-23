@@ -32,7 +32,7 @@ class StringScorePart implements ScorePart
 
         $defaultreltol = .0015;
 
-        $optionkeys = ['answer', 'strflags', 'scoremethod', 'answerformat', 'variables', 'requiretimes'];
+        $optionkeys = ['answer', 'strflags', 'scoremethod', 'answerformat', 'variables', 'requiretimes', 'scoremethod'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
         }
@@ -131,14 +131,14 @@ class StringScorePart implements ScorePart
             foreach($gaarr as $j=>$givenans) {
                 $givenans = trim($givenans);
                 
-                if ($answerformat == "logic") {
+                if ($answerformat == "logic" && $scoremethod !== "default") {
                     if (comparelogic($givenans, $answer, $variables)) {
                         $correct += 1;
                         $foundloc = $j;
                     } 
                     continue; // skip normal processing
                 }
-                if ($answerformat == "setexp") {
+                if ($answerformat == "setexp" && $scoremethod !== "default") {
                     if (comparesetexp($givenans, $answer, $variables)) {
                         $correct += 1;
                         $foundloc = $j;
@@ -221,6 +221,9 @@ class StringScorePart implements ScorePart
                             if (empty($flags['all_words'])) {
                                 $foundloc = $j;
                                 break 2;
+                            } else {
+                                // if there are multiple 'or' answers, don't want to check all; move to next $answer
+                                continue 2;
                             }
                         }
                     } else if (isset($flags['regex'])) {
@@ -257,6 +260,9 @@ class StringScorePart implements ScorePart
             $score = $correct/count($anarr) - ($gaarrcnt-count($anarr))/($gaarrcnt+count($anarr));
         }
         if ($score<0) { $score = 0; }
+        if ($score < .99 && $scoremethod == 'allornothing' && $answerformat == 'list') {
+            $score = 0;
+        }
         $scorePartResult->setRawScore($score);
         return $scorePartResult;
         //return $correct;

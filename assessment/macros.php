@@ -24,6 +24,7 @@ array_push(
     'root',
     'is_numeric',
     'is_nan',
+    'is_string',
     'sign',
     'sgn',
     'dechex',
@@ -53,7 +54,10 @@ array_push(
     'intval',
     'floatval',
     'uniqid',
-    'levenshtein'
+    'levenshtein',
+    'trim',
+    'rtrim',
+    'ltrim'
 );
 
 require_once __DIR__ . '/macros/randomizers.php';

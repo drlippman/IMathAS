@@ -147,7 +147,8 @@ if ($myrights<20) {
       'scorenonzero' => array(($qn+1) => -1),
       'scoreiscorrect' => array(($qn+1) => -1),
       'partattemptn' => array($qn => array()),
-      'rawscores' => array($qn => array())
+      'rawscores' => array($qn => array()),
+	  'useda11yalt' => array($qn => false)
     );
   }
   $a2->setState($state);
@@ -286,7 +287,7 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
 
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2supp.js?v=041522" type="text/javascript"></script>';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=070726">
-  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v=020226">';
+  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 $placeinhead .= '<style>form > hr { border: 0; border-bottom: 1px solid #ddd;}</style>';
 $placeinhead .= '<script>
   function loadNewVersion() {
@@ -534,6 +535,11 @@ if ($overwriteBody==1) {
     'showallparts' => ($hasSeqParts && !empty($_GET['showallparts'])),
     'showteachernotes' => true
   ]);
+  //update useda11yalt if changed
+  if ($disp['useda11yalt'] != $state['useda11yalt'][$qn]) {
+	$state['useda11yalt'][$qn] = $disp['useda11yalt'];
+	$a2->setState($state);
+  }
   $gentime = microtime(true) - $starttime;
   if (isset($_SESSION['userprefs']['useeqed']) && $_SESSION['userprefs']['useeqed'] == 0) {
       $disp['jsparams']['noMQ'] = true;

@@ -95,14 +95,14 @@ class DrawingAnswerBox implements AnswerBox
                         $pts = explode(':', $grid[$i]);
                         foreach ($pts as $k => $v) {
                             if ($v[0] === "h") {
-                                $pts[$k] = ($k<2) ? "h" . evalbasic(substr($v, 1)) : $v;
+                                $pts[$k] = ($k<2) ? "h" . self::evalGridValue(substr($v, 1)) : $v;
                             } else {
-                                $pts[$k] = ($k<2) ? evalbasic($v) : $v;
+                                $pts[$k] = ($k<2) ? self::evalGridValue($v) : $v;
                             }
                         }
                         $settings[$i] = implode(':', $pts);
                     } else {
-                        $settings[$i] = evalbasic($grid[$i]);
+                        $settings[$i] = self::evalGridValue($grid[$i]);
                     }
                 }
             }
@@ -476,6 +476,12 @@ class DrawingAnswerBox implements AnswerBox
                             $def = 5.9;}
                         $out .= ' alt="Rectangle"/>';
                     }
+                    if (in_array('trapapprox', $answerformat)) {
+                        $out .= "<img src=\"$staticroot/img/tpsvg/tptrapa.svg\" data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"5.8\" ";
+                        if (count($answerformat) > 1 && $answerformat[1] == 'trapapprox') {$out .= 'class="sel" ';
+                            $def = 5.8;}
+                        $out .= ' alt="Trapezoid"/>';
+                    }
                     if (in_array('trig', $answerformat)) {
                         $out .= "<img src=\"$staticroot/img/tpsvg/tpcos.svg\" data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"9\" ";
                         if (count($answerformat) > 1 && $answerformat[1] == 'trig') {$out .= 'class="sel" ';
@@ -506,6 +512,18 @@ class DrawingAnswerBox implements AnswerBox
                         if (count($answerformat) > 1 && $answerformat[1] == 'opendot') {$out .= 'class="sel" ';
                             $def = 2;}
                         $out .= ' alt="Open dot"/>';
+                    }
+                    if (in_array('triangledot', $answerformat)) {
+                        $out .= "<img src=\"$staticroot/img/tpsvg/tptridot.svg\" data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"4.1\" ";
+                        if (count($answerformat) > 1 && $answerformat[1] == 'triangledot') {$out .= 'class="sel" ';
+                            $def = 4.1;}
+                        $out .= ' alt="Triangle marker"/>';
+                    }
+                    if (in_array('squaredot', $answerformat)) {
+                        $out .= "<img src=\"$staticroot/img/tpsvg/tpsqdot.svg\" data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"4.2\" ";
+                        if (count($answerformat) > 1 && $answerformat[1] == 'squaredot') {$out .= 'class="sel" ';
+                            $def = 4.2;}
+                        $out .= ' alt="Square marker"/>';
                     }
                 } else if ($answerformat[0] == 'numberline') {
                     $def = 0.5;
@@ -543,9 +561,6 @@ class DrawingAnswerBox implements AnswerBox
                             $out .= "data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"0.5\">" . _('Line Segment') . "</span>";
                         } else if ($answerformat[$i] == 'freehand') {
                             $out .= "data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"0.7\">" . _('Freehand Draw') . "</span>";
-                            if ($answerformat[0] == 'freehand' && count($answerformat) == 1) {
-                                $out .= "<span data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"-1\">" . _('Eraser') . "</span>";
-                            }
                         } else if ($answerformat[$i] == 'dot') {
                             $out .= "data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"1\">" . _('Dot') . "</span>";
                         } else if ($answerformat[$i] == 'opendot') {
@@ -574,6 +589,11 @@ class DrawingAnswerBox implements AnswerBox
                     } else {
                         $def = 0;
                     }
+                }
+                if (in_array($answerformat[0], ['inequality', 'twopoint', 'numberline'])) {
+                    $out .= "<img src=\"$staticroot/img/tpsvg/tperaser.svg\" data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"-1\" alt=\"Eraser\" title=\""._('Eraser')."\"/>";
+                } else {
+                    $out .= "<span data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"-1\">" . _('Eraser') . "</span>";
                 }
                 $out .= '</span></div>';
             }
@@ -650,7 +670,21 @@ class DrawingAnswerBox implements AnswerBox
                 if ($answerformat[0] == 'inequality') {
                     $saarr[$k] = makepretty($function[0]) . ',' . $ineqcolors[$k % 3];
                 } else {
-                    if (count($function) == 2 || (count($function) == 3 && ($function[2] == 'open' || $function[2] == 'closed'))) { //is dot
+                    if (count($function) == 3 && ($function[2] == 'triangle' || $function[2] == 'square')) { //solid triangle or square marker
+                        $mx = evalbasic($function[0], true);
+                        $my = evalbasic($function[1], true);
+                        $mdx = 6 * ($settings[1] - $settings[0]) / ($settings[6] - 2 * $imgborder);
+                        $mdy = 6 * ($settings[3] - $settings[2]) / ($settings[7] - 2 * $imgborder);
+                        if ($function[2] == 'triangle') {
+                            $mpts = [[$mx, $my + $mdy], [$mx + $mdx, $my - $mdy * 0.85], [$mx - $mdx, $my - $mdy * 0.85], [$mx, $my + $mdy]];
+                            $recttext[] = sprintf(_('Triangle marker at (%s,%s), color %s.'), $mx, $my, $defcolor);
+                        } else {
+                            $mpts = [[$mx - $mdx * 0.85, $my - $mdy * 0.85], [$mx + $mdx * 0.85, $my - $mdy * 0.85], [$mx + $mdx * 0.85, $my + $mdy * 0.85], [$mx - $mdx * 0.85, $my + $mdy * 0.85], [$mx - $mdx * 0.85, $my - $mdy * 0.85]];
+                            $recttext[] = sprintf(_('Square marker at (%s,%s), color %s.'), $mx, $my, $defcolor);
+                        }
+                        $mstr = implode(',', array_map(function ($p) { return '[' . $p[0] . ',' . $p[1] . ']'; }, $mpts));
+                        $rectcmds[] = 'stroke="' . $defcolor . '";strokewidth=1;fill="' . $defcolor . '";path([' . $mstr . ']);fill="none";';
+                    } else if (count($function) == 2 || (count($function) == 3 && ($function[2] == 'open' || $function[2] == 'closed'))) { //is dot
                         $saarr[$k] = $function[1] . ',' . $defcolor . ',' . $function[0] . ',' . $function[0];
                         if (count($function) == 2 || $function[2] == 'closed') {
                             $saarr[$k] .= ',closed';
@@ -683,8 +717,15 @@ class DrawingAnswerBox implements AnswerBox
                         $ry1 = evalbasic($function[2], true);
                         $rx2 = evalbasic($function[3], true);
                         $ry2 = evalbasic($function[4], true);
-                        $rectcmds[] = 'stroke="' . $defcolor . '";strokewidth=2;fillopacity=0.2;fill="trans' . $defcolor .'";rect([' . $rx1 . ',' . $ry1 . '],[' . $rx2 . ',' . $ry2 . ']);fill="none";';
+                        $rectcmds[] = 'stroke="' . $defcolor . '";strokewidth=2;fillopacity=0.2;fill="trans' . $defcolor .'";rect([' . $rx1 . ',' . $ry1 . '],[' . $rx2 . ',' . ($ry2 + ($ry1==$ry2 ? (($settings[3] - $settings[2])/1000) : 0)) . ']);fill="none";';
                         $recttext[] = sprintf(_('Rectangle with opposite corners (%s,%s) and (%s,%s), color %s.'), $rx1, $ry1, $rx2, $ry2, $defcolor);
+                    } else if ($function[0] == 'trapapprox') { // form "rect,x1,y1,x2,y2"
+                        $rx1 = evalbasic($function[1], true);
+                        $ry1 = evalbasic($function[2], true);
+                        $rx2 = evalbasic($function[3], true);
+                        $ry2 = evalbasic($function[4], true);
+                        $rectcmds[] = 'stroke="' . $defcolor . '";strokewidth=2;fillopacity=0.2;fill="trans' . $defcolor .'";path([[' . $rx1 . ',' . $ry1 . '],[' . $rx2 . ',' . ($ry2 + ($ry1==$ry2 ? (($settings[3] - $settings[2])/1000) : 0)) . '],[' . $rx2 . ',0],[' . $rx1 . ',0],[' . $rx1 . ',' . $ry1 . ']]);fill="none";';
+                        $recttext[] = sprintf(_('Trapezoid with one side on the x-axis and other side with corners (%s,%s) and (%s,%s), color %s.'), $rx1, $ry1, $rx2, $ry2, $defcolor);
                     } else if ($function[0] == 'verthyperbola') {
                         //(y-yc)^2/a^2 -  (x-xc)^2/b^2 = 1
                         $saarr[$k] = "sqrt($function[3]^2*(1+(x-$function[1])^2/($function[4])^2))+$function[2],$defcolor,,,,,2";
@@ -1025,5 +1066,22 @@ class DrawingAnswerBox implements AnswerBox
     public function getPreviewLocation(): string
     {
         return $this->previewLocation;
+    }
+
+    /**
+     * A grid value as DrawingScorePart reads it (evalbasic with $doextra), so the student draws on
+     * the window the grader maps their pixels back through; plain evalbasic() leaves "-2^3" or
+     * "sqrt(64)" unevaluated. When that is not a finite number ('auto', '2**3') the grader cannot
+     * use the window anyway, so keep the old reading: it preserves showplot's 'auto' and keeps NAN
+     * out of json_encode().
+     */
+    private static function evalGridValue($v)
+    {
+        $val = evalbasic($v, true);
+        if (!is_nicenumber($val)) {
+            echo sprintf(_('Invalid grid value: %s'), $v);
+            return 0;
+        }
+        return $val;
     }
 }

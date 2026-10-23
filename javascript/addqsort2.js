@@ -161,11 +161,21 @@ function refreshTable() {
             var col = $(this).closest("td,th").index();
             var row = $(this).closest("tr").index();
             var rtype = $(this).closest("tbody,thead")[0].nodeName;
-            curqlastfocus = [rtype, row, col];
+            curqlastfocus = [rtype, row, col, (this.id || "").substring(0, 4)];
         });
     if (curqlastfocus.length > 0) {
-        $("#curqtbl "+curqlastfocus[0]+ " tr").eq(curqlastfocus[1])
-            .find("td,th").eq(curqlastfocus[2]).find("input,button,a").focus();
+        var focuscands = $("#curqtbl "+curqlastfocus[0]+ " tr").eq(curqlastfocus[1])
+            .find("td,th").eq(curqlastfocus[2]).find("input,button,a,select");
+        if (curqlastfocus[3] !== "") {
+            // multiple inputs can share a cell (e.g. groups); match on id prefix
+            var idmatch = focuscands.filter(function () {
+                return this.id.substring(0, 4) === curqlastfocus[3];
+            });
+            if (idmatch.length > 0) {
+                focuscands = idmatch;
+            }
+        }
+        focuscands.first().focus();
     }
     $("#noqs").toggle(itemarray.length == 0);
     $("#curqform").toggle(itemarray.length != 0);
@@ -827,6 +837,7 @@ function groupSelected() {
     var form = document.getElementById("curqform");
     var grppoints = 0;
     var grpextracredit = 0;
+    var hasgroup = -1;
     for (var e = form.elements.length - 1; e > -1; e--) {
         var el = form.elements[e];
         if (
@@ -835,13 +846,14 @@ function groupSelected() {
             el.value != "ignore" &&
             !el.value.match(":text") &&
             el.id.match("qc")
-        ) {
+        ) { 
             val = el.value.split(":")[0];
             if (val.indexOf("-") > -1) {
                 //is group
                 val = val.split("-")[0];
                 grppoints = itemarray[val][2][0][4]; //point values from first in group
                 grpextracredit = itemarray[val][2][0][9];
+                hasgroup = val;  // first group will be used
             } else {
             }
             isnew = true;
@@ -851,7 +863,7 @@ function groupSelected() {
                 }
             }
             if (isnew) {
-                grplist.push(val);
+                grplist.push(parseInt(val));
             }
         }
     }
@@ -859,7 +871,8 @@ function groupSelected() {
         $("#curqtbl input[type=checkbox]").prop("checked", false);
         return;
     }
-    var to = grplist[grplist.length - 1];
+    // use existing group if found; otherwise use last
+    var to = (hasgroup>-1) ? hasgroup : grplist[grplist.length - 1];
     var existingcnt = 0;
     if (itemarray[to].length < 6) {
         //moving to existing group
@@ -877,9 +890,15 @@ function groupSelected() {
         itemarray[to] = [1, 0, [existing], 1, ''];
         existingcnt = 1;
     }
-    for (i = 0; i < grplist.length - 1; i++) {
+    for (i = 0; i < grplist.length; i++) {
+        // don't move dest item
+        if (grplist[i] == to) { continue; }
         //going from last in current to first in current
         tomove = itemarray.splice(grplist[i], 1);
+        // adjust indexing if items is before dest
+        if (grplist[i] < to) {
+            to--;
+        }
         if (tomove[0].length < 6) {
             //if grouping a group
             for (var j = 0; j < tomove[0][2].length; j++) {
@@ -1329,7 +1348,17 @@ function generateTable() {
                         } else if (itemarray[i][1] == 1) {
                             html += _(" with");
                         }
-                        html += _(" replacement") + "</td>";
+                        html += _(" replacement");
+                        if (itemarray[i][4]) {
+                            html += '. ';
+                            if (displaymethod == 'drill') {
+                                html += '<br/>' + _("Display name") + ': ';
+                            } else {
+                                html +=  _("Label") + ': ';
+                            }
+                            html += itemarray[i][4] ?? '';
+                        }
+                        html += "</td>";
                         //html += "<td class=\"c nowrap\"><input size=2 class=c id=\"grppts-"+i+"\" value=\""+curgrppoints+"\" data-lastval=\""+curgrppoints+"\"/>";
                         html += '<td class="c nowrap">' + curgrppoints;
                         if (itemarray[i][0] > 1) {

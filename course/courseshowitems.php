@@ -144,6 +144,7 @@ function getAssessDD($i, $typeid, $parent, $itemid, $thisaddassess, $ver, $name)
     $out .= " <li><a href=\"#\" onclick=\"return moveDialog('$parent','$itemid');\">" . _('Move') . '</a></li>';
     $out .= " <li><a href=\"deleteassessment.php?id=$typeid&block=$parent&cid=$cid&remove=ask\">" . _('Delete') . "</a></li>";
     $out .= " <li><a href=\"copyoneitem.php?cid=$cid&copyid=$itemid&backref=$itemid\">" . _('Copy') . "</a></li>";
+    $out .= " <li><a href=\"#\" onclick=\"return copyToDialog('$itemid');\">" . _('Copy to...') . "</a></li>";
     if ($ver > 1) {
         $out .= " <li><a href=\"gb-itemanalysis2.php?cid=$cid&aid=$typeid\">" . _('Grades') . "</a></li>";
     } else {
@@ -166,6 +167,7 @@ function getDrillDD($i, $typeid, $parent, $itemid, $name)
     $out .= " <li><a href=\"#\" onclick=\"return moveDialog('$parent','$itemid');\">" . _('Move') . '</a></li>';
     $out .= " <li><a href=\"deletedrillassess.php?id=$typeid&block=$parent&cid=$cid&remove=ask\">" . _('Delete') . "</a></li>";
     $out .= " <li><a href=\"copyoneitem.php?cid=$cid&copyid=$itemid&backref=$itemid\">" . _('Copy') . "</a></li>";
+    $out .= " <li><a href=\"#\" onclick=\"return copyToDialog('$itemid');\">" . _('Copy to...') . "</a></li>";
     $out .= " <li><a href=\"gb-viewdrill.php?cid=$cid&daid=$typeid\">" . _('Scores') . '</a></li>';
     $out .= " <li><a href=\"contentstats.php?cid=$cid&type=D&id=$typeid\">" . _('Stats') . '</a></li>';
     $out .= '</ul>';
@@ -188,6 +190,7 @@ function getBasicDD($i, $typeid, $parent, $itemid, $typename, $statsletter, $sho
     } else {
         $out .= " <li><a href=\"copyoneitem.php?cid=$cid&copyid=$itemid&backref=$itemid\">" . _('Copy') . "</a></li>";
     }
+    $out .= " <li><a href=\"#\" onclick=\"return copyToDialog('$itemid');\">" . _('Copy to...') . "</a></li>";
     if ($showstats) {
         $out .= " <li><a href=\"contentstats.php?cid=$cid&type=$statsletter&id=$typeid\">" . _('Stats') . '</a></li>';
     }
@@ -793,7 +796,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             $nothidden = true;
             $showgreyedout = false;
             $preReqNote = '';
-            if ($line['reqscorejson'] !== '' && $line['enddate'] > $now
+            if ($line['reqscorejson'] !== '' && ($line['enddate'] > $now || $viewall)
                 && (!isset($exceptions[$items[$i]]) || ($exceptions[$items[$i]]['waivereqscore']&1) == 0)
             ) {
                 [$meetsPrereq, $prereqstr] = meetsReqScore(json_decode($line['reqscorejson'],true), true);
@@ -1454,7 +1457,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 $icon = 'web';
             } else if (substr(strip_tags($line['text']), 0, 5) == "file:") {
                 $filename = substr(strip_tags($line['text']), 5);
-                $alink = getcoursefileurl($filename); //$imasroot . "/course/files/".$filename;
+                $alink = getcoursefileurl($filename, false, $line['filever'] ?? 0);
                 $ext = substr($filename, strrpos($filename, '.') + 1);
                 switch ($ext) {
                     case 'xlsx':

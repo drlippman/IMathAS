@@ -227,8 +227,40 @@ if (!(isset($teacherid))) {
 
                 $stm = $DBH->prepare("SELECT outcomes FROM imas_courses WHERE id=:id");
 				$stm->execute(array(':id'=>$cid));
-				$row = $stm->fetch(PDO::FETCH_NUM);
-				if ($row[0] != '') {
+				$oldoutcomes = $stm->fetchColumn(0);
+				$outcomesarr = unserialize($oldoutcomes);
+				if (!is_array($outcomesarr)) {
+					$outcomesarr = array();
+				}
+				$stm = $DBH->prepare("SELECT outcomes FROM imas_courses WHERE id=:id");
+				$stm->execute(array(':id'=>$ctc));
+				$inoutcomes = $stm->fetchColumn(0);
+				$inoutcomesarr = unserialize($inoutcomes);
+				if (is_array($inoutcomesarr)) {
+					function mapoutcomes($arr, $outcomes, $newoutcomes) {
+						$out = [];
+						foreach ($arr as $k=>$v) {
+							if (is_array($v)) {
+								$mappedinner = mapoutcomes($arr[$k]['outcomes'], $outcomes, $newoutcomes);
+								if (!empty($mappedinner)) {
+									$outel = $v;
+									$outel['outcomes'] = $mappedinner;
+									$out[] = $outel;
+								}
+							} else if (in_array($outcomes[$v], $newoutcomes)) { // only add outcome if new
+								$out[] = $outcomes[$v];
+							}
+						}
+						return $out;
+					}
+					$mappedinoutcomes = mapoutcomes($inoutcomesarr, $outcomes, $newoutcomes);
+					if (!empty($mappedinoutcomes)) {
+						foreach ($mappedinoutcomes as $v) {
+							$outcomesarr[] = $v;
+						}
+					}
+				}
+				/*if ($row[0] != '') {
 					//already has outcomes, so we'll just add to the end of the existing list new outcomes
 					$stm = $DBH->prepare("SELECT outcomes FROM imas_courses WHERE id=:id");
 					$stm->execute(array(':id'=>$cid));
@@ -261,6 +293,7 @@ if (!(isset($teacherid))) {
 					}
 					updateoutcomes($outcomesarr);
 				}
+				*/
 				$newoutcomearr = serialize($outcomesarr);
 				$stm = $DBH->prepare("UPDATE imas_courses SET outcomes=:outcomes WHERE id=:id");
 				$stm->execute(array(':outcomes'=>$newoutcomearr, ':id'=>$cid));
@@ -325,14 +358,14 @@ if (!(isset($teacherid))) {
 				$stm->execute(array(':id'=>$cid));
 				$items = unserialize($stm->fetchColumn(0));
 				if ($_POST['addto']=="none") {
-					array_splice($items,count($items),0,$newitems);
+					array_splice($items,$_POST['addwhere']=='top' ? 0 : count($items),0,$newitems);
 				} else {
 					$blocktree = explode('-',$_POST['addto']);
 					$sub =& $items;
 					for ($i=1;$i<count($blocktree);$i++) {
 						$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
 					}
-					array_splice($sub,count($sub),0,$newitems);
+					array_splice($sub,$_POST['addwhere']=='top' ? 0 : count($sub),0,$newitems);
 				}
 				$itemorder = serialize($items);
 				if ($itemorder!='') {
@@ -441,8 +474,8 @@ if (!(isset($teacherid))) {
 
 if (!isset($_GET['loadothers']) && !isset($_GET['loadothergroup'])) {
 $placeinhead = '<script src="'.$staticroot.'/javascript/copyitemslist.js?v=081125" type="text/javascript"></script>';
-$placeinhead .= '<script src="'.$staticroot.'/javascript/accessibletree.js?v=071126"></script>';
-$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=071126" type="text/css" />';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/accessibletree.js?v=072126"></script>';
+$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=072126" type="text/css" />';
 
 require_once "../header.php";
 }
@@ -677,6 +710,15 @@ $excludeAssess = ($sourceUIver > $destUIver);
 			<?php
 writeHtmlSelect ("addto",$page_blockSelect['val'],$page_blockSelect['label'],$selectedVal=null,$defaultLabel=_("Main Course Page"),$defaultVal="none",$actions=null);
 ?>
+		</li>
+		<li class="selectonly">
+			<label for=addwhere>
+				<?php echo _('Add where in block:'); ?>
+			</label>
+			<select id=addwhere name=addwhere>
+				<option value="top"><?php echo _('Top of block');?></option>
+				<option value="end" selected><?php echo _('End of block');?></option>
+			</select>
 		</li>
 
 <?php

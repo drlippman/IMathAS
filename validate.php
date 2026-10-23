@@ -11,7 +11,10 @@ if (isset($CFG['hooks']['validate'])) {
     require_once $CFG['hooks']['validate'];
 }
 
-session_start();
+if (!session_start()) {
+    echo sprintf(_("Error.  Please %s try again%s"), "<a href=\"$imasroot/index.php\">", "</a>");
+    exit;
+}
 $sessionid = session_id();
 
 $myrights = 0;
@@ -38,8 +41,8 @@ if (!isset($CFG['CPS']['miniicons'])) {
 
 //check for bad sessionids.
 if (strlen($sessionid) < 10) {
-    if (function_exists('session_regenerate_id')) {session_regenerate_id();}
-    echo sprintf(_("Error.  Please %s try again%s"), "<a href=\"$imasroot/index.php\">", "<a href=\"$imasroot/index.php\">", "</a>");
+    if (session_status() === PHP_SESSION_ACTIVE && function_exists('session_regenerate_id')) {session_regenerate_id();}
+    echo sprintf(_("Error.  Please %s try again%s"), "<a href=\"$imasroot/index.php\">", "</a>");
     exit;
 }
 
@@ -68,7 +71,7 @@ if (!empty($_SESSION['userid'])) { // logged in
 }
 
 $hasusername = isset($userid);
-$haslogin = (isset($_POST['password']) && isset($_POST['username'])) || !empty($_POST['passkeyCredentialId']);
+$haslogin = (isset($_POST['password']) && isset($_POST['username'])) || !empty($_POST['passkeyCredentialId']) || !empty($_POST['googleLoginToken']);
 
 if (!$hasusername && !$haslogin && isset($_GET['guestaccess']) && isset($CFG['GEN']['guesttempaccts'])) {
     if (empty($_SERVER['HTTP_REFERER'])) {
@@ -85,7 +88,7 @@ if (!$hasusername && !$haslogin && isset($_GET['guestaccess']) && isset($CFG['GE
             $cid = 0;
         }
 
-        $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js\" ></script>";
+        $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
         if (isset($_SERVER['QUERY_STRING'])) {
             $querys = '?' . Sanitize::fullQueryString($_SERVER['QUERY_STRING']) . '&guestaccess=true';
         } else {
@@ -172,14 +175,14 @@ if ($haslogin && !$hasusername) {
         $line['password'] = password_hash('temp', PASSWORD_DEFAULT);
 
         $_POST['usedetected'] = true;
-    } else if (empty($_POST['passkeyCredentialId'])) {
+    } else if (empty($_POST['passkeyCredentialId']) && empty($_POST['googleLoginToken'])) {
         $query = "SELECT id,password,rights,groupid,jsondata,mfa FROM imas_users WHERE SID=:SID";
         $stm = $DBH->prepare($query);
         $stm->execute(array(':SID' => $_POST['username']));
         $line = $stm->fetch(PDO::FETCH_ASSOC);
         if ($line != false) {
-            $json_data = json_decode($line['jsondata'], true);
-            if (isset($json_data['login_blockuntil']) && time() < $json_data['login_blockuntil']) {
+            require_once __DIR__ . '/includes/loginlimit.php';
+            if (login_isBlocked($line['jsondata'])) {
                 echo _('Too many invalid logins - please wait a minute before trying again, or use the forgot password link to reset your password');
                 exit;
             }
@@ -255,6 +258,51 @@ if ($haslogin && !$hasusername) {
         }
     }
 
+    // Check for Google sign-in login next
+    $googleApproved = false;
+
+    if (!empty($_POST['googleLoginToken'])) {
+        $googleToken = $_POST['googleLoginToken'];
+        if (isset($_POST['mfatoken']) && !empty($_SESSION['google_login_verified'][$googleToken])) {
+            // MFA follow-up submission for a Google login that was already verified below.
+            // The googleLoginToken is single-use and already consumed, so reuse the userid
+            // we already proved instead of re-verifying it.
+            $userid = $_SESSION['google_login_verified'][$googleToken];
+            $stm = $DBH->prepare("SELECT id, password, rights, groupid, jsondata, mfa, SID FROM imas_users WHERE id=:id");
+            $stm->execute([':id' => $userid]);
+            $line = $stm->fetch(PDO::FETCH_ASSOC);
+            if ($line) {
+                $_POST['username'] = $line['SID'];
+                $json_data = json_decode($line['jsondata'], true);
+                $googleApproved = true;
+            }
+        } else if (!empty($_SESSION['google_login_pending'][$googleToken])) {
+            $userid = $_SESSION['google_login_pending'][$googleToken];
+            unset($_SESSION['google_login_pending'][$googleToken]); // consume - single use
+
+            $stm = $DBH->prepare("SELECT id, password, rights, groupid, jsondata, mfa, SID FROM imas_users WHERE id=:id");
+            $stm->execute([':id' => $userid]);
+            $line = $stm->fetch(PDO::FETCH_ASSOC);
+
+            if ($line) {
+                $_POST['username'] = $line['SID'];
+                $json_data = json_decode($line['jsondata'], true);
+                $googleApproved = true;
+                // Remember this verified login so a follow-up MFA submission
+                // (which resends the same, now-spent, googleLoginToken) doesn't
+                // need a still-valid pending token to succeed.
+                $_SESSION['google_login_verified'] = [$googleToken => $userid];
+            }
+        }
+        if (!$googleApproved) {
+            require_once __DIR__ . "/header.php";
+            echo '<p class="noticetext">' . _('Your Google sign-in has expired or was already used. Please try signing in with Google again.') . '</p>';
+            echo '<p><a href="' . $GLOBALS['basesiteurl'] . '/index.php">' . _('Return to login') . '</a></p>';
+            require_once __DIR__ . '/footer.php';
+            exit;
+        }
+    }
+
     if (!empty($line['mfa'])) {
         require_once __DIR__.'/includes/mfa.php';
         $mfadata = json_decode($line['mfa'], true);
@@ -266,7 +314,7 @@ if ($haslogin && !$hasusername) {
         $formAction = $GLOBALS['basesiteurl'] . substr($_SERVER['SCRIPT_NAME'], strlen($imasroot)) . Sanitize::encodeStringForDisplay($querys);    
     }
 
-    if ($line != false && (password_verify($_POST['password'], $line['password']) || $passkeyApproved)) {
+    if ($line != false && (password_verify($_POST['password'] ?? '', $line['password']) || $passkeyApproved || $googleApproved)) {
         if (empty($_POST['tzname']) && (!isset($_POST['tzoffset']) || $_POST['tzoffset'] == '') && strpos(basename($_SERVER['PHP_SELF']), 'upgrade.php') === false) {
             echo _('Uh oh, something went wrong.  Please go back and try again');
             exit;
@@ -309,11 +357,8 @@ if ($haslogin && !$hasusername) {
                 $_SESSION['tzname'] = Sanitize::simpleASCII($_POST['tzname']);
             }
 
-            if (isset($json_data['login_errors'])) {
-                unset($json_data['login_errors']);
-                unset($json_data['login_blockuntil']);
-                $line['jsondata'] = json_encode($json_data);
-            }
+            require_once __DIR__ . '/includes/loginlimit.php';
+            $line['jsondata'] = login_clearFailures($line['jsondata']);
 
             $stm = $DBH->prepare("UPDATE imas_users SET lastaccess=:lastaccess,jsondata=:jsondata WHERE id=:id");
             $stm->execute(array(':lastaccess' => $now, ':jsondata' => $line['jsondata'], ':id' => $userid));
@@ -324,13 +369,10 @@ if ($haslogin && !$hasusername) {
             (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all') 
         ) {
             $loginmfaverified = false;
-            if (isset($_COOKIE['gatl']) && isset($mfadata['logintrusted'])) {
-                foreach ($mfadata['logintrusted'] as $mfatoken) {
-                    if ($mfatoken == $_COOKIE['gatl']) {
-                        $loginmfaverified = true;
-                        break;
-                    }
-                }
+            if (isset($_COOKIE['gatl']) && isset($mfadata['logintrusted']) &&
+                mfa_tokenTrusted($mfadata['logintrusted'], $_COOKIE['gatl'])
+            ) {
+                $loginmfaverified = true;
             }
             if (!$loginmfaverified && isset($_POST['mfatoken'])) {
                 $loginmfaverified = mfa_verify($mfadata, $formAction, $line['id']);
@@ -341,12 +383,36 @@ if ($haslogin && !$hasusername) {
             }
         }
         // do actual login
+        // issue a new session id (dropping the old one) so a pre-login session id can't be reused
+        session_regenerate_id(true);
+        $sessionid = session_id();
         $_SESSION['userid'] = $userid;
         $_SESSION['time'] = $now;
         $_SESSION['started'] = $now;
         unset($loginmfaverified);
         unset($_SESSION['challenge']); //challenge is used up - forget it.
         unset($_SESSION['passkey_login_verified']);
+        unset($_SESSION['google_login_verified']);
+        unset($_SESSION['is_lti_login']); // a real login isn't limited like an LTI-established session
+
+        // If this login was submitted from the "Sign in with Google" link-existing-account
+        // form (it carries the link token), this successful (rate-limited, MFA-gated) login
+        // is the trigger to link the verified Google identity to this account. Any other
+        // login just discards the pending identity.
+        if (!empty($_SESSION['google_pending_profile'])) {
+            require_once __DIR__ . '/includes/googleoauth.php';
+            $pendingGoogle = GoogleOAuthManager::getPendingProfileForToken($_POST['googlelinktoken'] ?? '');
+            if ($pendingGoogle !== null) {
+                $googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
+                try {
+                    $googleMgr->linkUser($userid, $pendingGoogle['sub'], $pendingGoogle['email']);
+                } catch (Exception $e) {
+                    // e.g. this Google identity or account is already linked elsewhere - skip
+                    // the link silently rather than blocking an otherwise-successful login.
+                }
+            }
+            unset($_SESSION['google_pending_profile']);
+        }
 
         if (isset($CFG['cloudwatch_loginlog'])) {
             require_once __DIR__.'/includes/CloudWatchLogger.php';
@@ -364,7 +430,7 @@ if ($haslogin && !$hasusername) {
         }
 
         $needToForcePasswordReset = false;
-        if (!$passkeyApproved && $_POST['username'] != 'guest') {
+        if (!$passkeyApproved && !$googleApproved && $_POST['username'] != 'guest') {
             if (isset($CFG['acct']['passwordMinlength']) && strlen($_POST['password']) < $CFG['acct']['passwordMinlength']) {
                 $needToForcePasswordReset = true;
             } else if (isset($CFG['acct']['passwordFormat'])) {
@@ -397,15 +463,8 @@ if ($haslogin && !$hasusername) {
         }
 
         if ($line != false) {
-            if (!isset($json_data['login_errors'])) {
-                $json_data['login_errors'] = 0;
-            }
-            $json_data['login_errors']++;
-            if ($json_data['login_errors'] > 3) {
-                $json_data['login_blockuntil'] = time() + 60;
-            }
-            $stm = $DBH->prepare("UPDATE imas_users SET jsondata=:jsondata WHERE id=:id");
-            $stm->execute(array(':jsondata' => json_encode($json_data), ':id' => $line['id']));
+            require_once __DIR__ . '/includes/loginlimit.php';
+            login_recordFailure($line['id'], $line['jsondata']);
             if (isset($CFG['cloudwatch_loginlog'])) {
                 require_once __DIR__.'/includes/CloudWatchLogger.php';
                 if ($badsession) {
@@ -517,19 +576,26 @@ if ($hasusername) {
     }
     $myspecialrights = $line['specialrights'];
     $userHasAdminMFA = false;
-    if (($myrights > 40 || $myspecialrights > 0) && !empty($line['mfa']) && empty($_SESSION['mfaadminverified'])) {
-        $mfadata = json_decode($line['mfa'], true);
-        if (isset($_COOKIE['gat']) && isset($mfadata['trusted'])) {
-            foreach ($mfadata['trusted'] as $mfatoken) {
-                if ($mfatoken == $_COOKIE['gat']) {
+    // Admin-level rights need admin MFA to be verified this session, if the account has MFA.
+    // Sessions established by an LMS launch skip password and MFA (delegated to the LMS), so
+    // for those, accounts without MFA never get admin-level rights; they have to log in
+    // directly. (is_lti_login isn't named lti* so it survives the clearing of lti* session
+    // keys on visiting index.php.)
+    if (($myrights > 40 || $myspecialrights > 0) && empty($_SESSION['mfaadminverified']) &&
+        (!empty($line['mfa']) || !empty($_SESSION['is_lti_login']))
+    ) {
+        if (!empty($line['mfa'])) {
+            $mfadata = json_decode($line['mfa'], true);
+            if (isset($_COOKIE['gat']) && isset($mfadata['trusted'])) {
+                require_once __DIR__ . '/includes/mfa.php';
+                if (mfa_tokenTrusted($mfadata['trusted'], $_COOKIE['gat'])) {
                     $_SESSION['mfaadminverified'] = true;
-                    break;
                 }
             }
         }
         if (empty($_SESSION['mfaadminverified'])) {
-            $userHasAdminMFA = true;
-            $myrights = 40;
+            $userHasAdminMFA = !empty($line['mfa']); // offer the MFA entry prompt only if they can use it
+            $myrights = min($myrights, 40);
             $myspecialrights = 0;
         }
     }
@@ -648,7 +714,7 @@ if ($hasusername) {
         if ($_SESSION['ltiitemtype'] == 1) {
             if (strpos(basename($_SERVER['PHP_SELF']), 'showtest.php') === false && isset($_GET['cid']) && $_SESSION['ltiitemid'] != $_GET['cid']) {
                 echo "You do not have access to this page";
-                echo "<a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid={$_SESSION['ltiitemid']}\">Return to course page</a>";
+                echo "<a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=" . Sanitize::onlyInt($_SESSION['ltiitemid']) . "\">Return to course page</a>";
                 exit;
             }
             $breadcrumbbase = '';
@@ -980,7 +1046,7 @@ function generaterandstring()
     $chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     $pass = '';
     for ($i = 0; $i < 10; $i++) {
-        $pass .= substr($chars, rand(0, 61), 1);
+        $pass .= substr($chars, random_int(0, 61), 1);
     }
     return $pass;
 }

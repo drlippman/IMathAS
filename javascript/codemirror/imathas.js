@@ -108,7 +108,8 @@
         + " addimageborder formatcomplex array_keys array_values comparelogic comparesetexp stuansready comparentuples"
         + " comparenumberswithunits isset atan2 keepif checkanswerformat preg_match preg_replace is_nan intval"
         + " comparesameform comparecomplex splicearray getsigfigs checksigfigs prettysigfig_instring prettyreal_instring"
-        + " round_instring setupmathquillfillin simplifyexpr floatval levenshtein uniqid";
+        + " round_instring setupmathquillfillin simplifyexpr floatval levenshtein uniqid trim rtrim ltrim compareintervals"
+        + " is_nicenumber is_string";
   //builtin
   imathasBuiltin += " loadlibrary importcodefrom includecodefrom setseed";
   //math
@@ -123,7 +124,7 @@
     // chemistry
     imathasBuiltin += " chem_disp chem_mathdisp chem_isotopedisp chem_getsymbol chem_getnumber chem_getname chem_getweight chem_getmeltingpoint chem_getboilingpoint chem_getfamily chem_randelementbyfamily chem_diffrandelementsbyfamily chem_getrandcompound chem_getdiffrandcompounds chem_decomposecompound chem_getcompoundmolmass chem_randanion chem_randcation chem_makeioniccompound chem_getsolubility chem_eqndisp chem_balancereaction chem_vsepr";
     // chgbase
-    imathasBuiltin += " baseconvert asciitodec dectoascii draw_mayan_number draw_babylonian_number";
+    imathasBuiltin += " baseconvert asciitodec dectoascii draw_mayan_number draw_babylonian_number decbin bindec bitwise_xor";
     // complex
     imathasBuiltin += " cx_add cx_arg cx_conj cx_cubicRoot cx_div cx_format2pol cx_format2std cx_matrixreduce cx_modul cx_mul cx_quadRoot cx_prettyquadRoot cx_plot cx_pow cx_polEu cx_pol2std cx_root cx_std2pol cx_sub";
     // construct2
@@ -140,6 +141,8 @@
     imathasBuiltin += " finderiv_payout finderiv_fwdprice finderiv_fwdpricediv finderiv_fwdcontract finderiv_bsm finderiv_immdate finderiv_equityfutdate finderiv_convertrate finderiv_fairforwardrate finderiv_fra finderiv_checkpayout";
     // fractions
     imathasBuiltin += " fractionrand fractiondiffdrands fractiondiffdrandsfrom fractionparse fractiontomixed fractiontodecimal fractionadd fractionsubtract fractionmultiply fractiondivide fractionreduce fractionneg fractionpower fractionroot";
+    // fractions2
+    imathasBuiltin += " diffrandfractions randfractions randfraction simplifyfraction dispsimplifyfraction fractionnumerator fractiondenominator isreducedfraction makerepeatingdecimal repeatingdecimal2fraction";
     // functioneval
     imathasBuiltin += " fe_lpfnc";
     // geogebra
@@ -197,7 +200,7 @@
     // diffeq 
     imathasBuiltin += " diffeq_slopefield";
 
-  var imathasSpecialVars = keywords("$abstolerance $ansprompt $anstypes $answeights $answer $answerbox $answerboxsize $answerformat $answers $answersize $answertitle $background $displayformat $domain $formatfeedbackon $grid $hidepreview $hidetips $matchlist $noshuffle $partialcredit $partweights $previewloc $questions $questiontitle $reltolerance $reqdecimals $reqsigfigs $requiretimes $requiretimeslistpart $scoremethod $showanswer $showanswerloc $snaptogrid $strflags $variables $defaults");
+  var imathasSpecialVars = keywords("$abstolerance $ansprompt $anstypes $answeights $answer $answerbox $answerboxsize $answerformat $answers $answersize $answertitle $background $displayformat $domain $formatfeedbackon $grid $hidepreview $hidetips $matchlist $noshuffle $partialcredit $partweights $previewloc $questions $questiontitle $reltolerance $reqdecimals $reqsigfigs $requiretimes $requiretimeslistpart $scoremethod $overridescore $showanswer $showanswerloc $snaptogrid $strflags $variables $defaults");
   var imathasDisallowedVars = keywords("$link $qidx $qnidx $seed $qdata $toevalqtxt $la $laarr $shanspt $GLOBALS $laparts $anstype $kidx $iidx $tips $optionsPack $partla $partnum $score $disallowedvar $allowedmacros $wherecount $countcnt $myrights $myspecialrights");
   CodeMirror.registerHelper("hintWords", "php", [imathasKeywords, imathasAtoms, imathasBuiltin].join(" ").split(" "));
   CodeMirror.registerHelper("wordChars", "php", /[\w$]/);

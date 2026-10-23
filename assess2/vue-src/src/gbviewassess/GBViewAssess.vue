@@ -322,6 +322,7 @@
             <gb-showwork
               :work = "aData.assess_versions[curAver].swgen"
               :worktime = "aData.assess_versions[curAver].swgentime"
+              :showwork = "1"
               :showall = "showAllWork"
               :previewfiles = "op_previewFiles"
             />
@@ -412,6 +413,7 @@
                     v-if="!sidebysideon"
                     :work = "qdata[curQver[qn]].work"
                     :worktime = "qdata[curQver[qn]].worktime"
+                    :showwork = "qdata[curQver[qn]].showwork"
                     :showall = "showAllWork"
                     :previewfiles = "op_previewFiles"
                   />
@@ -423,6 +425,7 @@
                     v-if="sidebysideon"
                     :work = "qdata[curQver[qn]].work"
                     :worktime = "qdata[curQver[qn]].worktime"
+                    :showwork = "qdata[curQver[qn]].showwork"
                     :showall = "showAllWork"
                     :previewfiles = "op_previewFiles"
                   />
@@ -445,6 +448,14 @@
             :lastq = "lastQ"
             :textlist = "textList"
           />
+        </div>
+        <div v-if="canEdit">
+          <strong>
+            {{ $t('gradebook-attempt_score') }}: {{ curAttemptScore }}.
+          </strong>
+          <span v-if="scoreDirty">
+            {{ $t('gradebook-scoredirty' )}}.
+          </span>
         </div>
         <gb-feedback
           qn="gen"
@@ -490,7 +501,7 @@
             {{ $t('gradebook-savenext') }}
           </button>
           <span v-if="savedMsg !== ''" class="noticetext">
-            {{ savedMsg }}
+            {{ savedMsg }}&nbsp;
           </span>
           <button
             v-if="hasExit"
@@ -863,6 +874,13 @@ export default {
     },
     hasSingleShowwork () {
       return (this.aData.assess_versions[store.curAver].hasOwnProperty('swgen'));   // during
+    },
+    curAttemptScore () {
+      const aver = this.aData.assess_versions[store.curAver];
+      return aver.score + '/' + this.aData.points_possible;
+    },
+    scoreDirty () {
+      return store.scoreDirty;
     }
   },
   methods: {

@@ -886,8 +886,9 @@
 	$placeinhead = '';
 
 	$useeditor = "noinit";
+	$editorquestionids = "qtext,solution"; //question editors: uploads stored publicly
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/codemirror-compressed.js?v=091522"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/imathas.js?v=070426"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/imathas.js?v=101926"></script>';
 	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/codemirror/codemirror_min.css?v=091522">';
 
 	//$placeinhead .= '<script src="//sagecell.sagemath.org/embedded_sagecell.js"></script>'.PHP_EOL;
@@ -1006,9 +1007,6 @@ if ($viewonly) {
 </p>
 <?php
 if (!isset($line['ownerid']) || isset($_GET['template']) || $line['ownerid']==$userid || ($line['userights']==3 && $line['groupid']==$groupid) || $isadmin || ($isgrpadmin && $line['groupid']==$groupid)) {
-    if (isset($qrightsdef) && $qrightsdef > 0) {
-        echo '<p class=noticetext>'._('Note: The "make questions public by default" setting has been removed. To make a question public you must now explicitly set the use rights.').'</p>';
-    }
     echo '<p>';
 	echo '<label for=userights>'._('Use Rights:').'</label> <select name="userights" id="userights">';
 	echo "<option value=\"0\" ";

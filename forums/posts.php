@@ -129,7 +129,7 @@ if ($page >= 1 && isset($_GET['edge']) && ($_GET['edge']==='first' || $_GET['edg
 if ($type=='threadsearch' || $type=='postsearch') {
 	$redirecturl = $GLOBALS['basesiteurl'] . "/forums/forums.php?cid=$cid";
 } else if ($type=='allnew') {
-	$redirecturl = $GLOBALS['basesiteurl'] . "/index.php";
+	$redirecturl = $GLOBALS['basesiteurl'] . "/index.php?";
 } else if ($type=='coursenew') {
 	$redirecturl = $GLOBALS['basesiteurl'] . "/forums/newthreads.php?cid=$cid";
 } else if ($type=='courseflagged') {
@@ -248,7 +248,7 @@ if ($groupsetid>0) {
 }
 $placeinhead = '';
 if ($haspoints && $caneditscore && $rubric != 0) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=101025"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=102226"></script>';
 	require_once "../includes/rubric.php";
 }
 
@@ -265,7 +265,7 @@ require_once "posthandler.php";
 $pagetitle = "Posts";
 $placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/forums/forums.css?ver=011825" type="text/css" />';
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/posts.js?v=021326"></script>';
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/forumthreadcache.js?v=071526"></script>';
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/forumthreadcache.js?v=090226"></script>';
 //$placeinhead = "<style type=\"text/css\">\n@import url(\"$imasroot/forums/forums.css\");\n</style>\n";
 if ($caneditscore && $_SESSION['useed']!=0) {
 	$useeditor = "noinit";
@@ -465,7 +465,7 @@ if (empty($_GET['embed'])) {
     if ($type=='threadsearch' || $type=='postsearch') {
 		echo "<a href=\"forums.php?cid=$cid\">Forum Search</a> ";
 	} else if ($type=='allnew') {
-		echo "<a href=\"$imasroot/index.php\">"._('Home')."</a> ";
+		echo "<a href=\"thread.php?cid=$cid&forum=$forumid&page=1\">".Sanitize::encodeStringForDisplay($forumname)."</a> ";
 	} else if ($type=='coursenew') {
 		echo "<a href=\"newthreads.php?cid=$cid\">New Threads</a> ";
 	} else if ($type=='courseflagged') {
@@ -751,12 +751,12 @@ function printchildren($base,$restricttoowner=false) {
 			}
 			for ($i=0;$i<count($fl)/2;$i++) {
 				//if (count($fl)>2) {echo '<li>';}
-				echo '<a href="'.getuserfileurl('ffiles/'.$child.'/'.$fl[2*$i+1]).'" target="_blank">';
+				echo '<a href="'.getprivfileurl('ffiles/'.$child.'/'.$fl[2*$i+1]).'" target="_blank">';
 				$extension = ltrim(strtolower(strrchr($fl[2*$i+1],".")),'.');
 				if (isset($itemicons[$extension])) {
-					echo "<img alt=\"$extension\" src=\"$staticroot/img/{$itemicons[$extension]}\" class=\"mida\"/> ";
+					echo "<img alt=\"$extension\" src=\"$staticroot/img/{$itemicons[$extension]}\" class=\"mida\" style=\"width:24px\"/> ";
 				} else {
-					echo "<img alt=\"doc\" src=\"$staticroot/img/doc.png\" class=\"mida\"/> ";
+					echo "<img alt=\"doc\" src=\"$staticroot/img/doc.png\" class=\"mida\" style=\"width:24px\"/> ";
 				}
 				echo $fl[2*$i].'</a> ';
 				//if (count($fl)>2) {echo '</li>';}

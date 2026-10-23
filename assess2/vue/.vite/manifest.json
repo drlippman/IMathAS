@@ -1,0 +1,146 @@
+{
+  "_i18n-legacy.js?v=Bv_n1q1k": {
+    "file": "js/i18n-legacy.js?v=Bv_n1q1k",
+    "name": "i18n",
+    "dynamicImports": [
+      "src/locales/de-legacy.ftl?raw",
+      "_i18n-legacy.js?v=Bv_n1q1k"
+    ]
+  },
+  "gbviewassess-legacy.html": {
+    "file": "js/gbviewassess-legacy.js?v=DOksq5hW",
+    "name": "gbviewassess",
+    "src": "gbviewassess-legacy.html",
+    "isEntry": true,
+    "imports": [
+      "_i18n-legacy.js?v=Bv_n1q1k"
+    ]
+  },
+  "index-legacy.html": {
+    "file": "js/index-legacy.js?v=YjW5cQos",
+    "name": "index",
+    "src": "index-legacy.html",
+    "isEntry": true,
+    "imports": [
+      "_i18n-legacy.js?v=Bv_n1q1k"
+    ],
+    "dynamicImports": [
+      "src/views/Videocued-legacy.vue",
+      "src/views/Livepoll-legacy.vue",
+      "src/views/Drill-legacy.vue"
+    ]
+  },
+  "src/locales/de-legacy.ftl?raw": {
+    "file": "js/de-legacy.js?v=B4OeDOSK",
+    "name": "de",
+    "src": "src/locales/de-legacy.ftl?raw",
+    "isDynamicEntry": true
+  },
+  "src/views/Drill-legacy.vue": {
+    "file": "js/Drill-legacy.js?v=Bd1558U9",
+    "name": "Drill",
+    "src": "src/views/Drill-legacy.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_i18n-legacy.js?v=Bv_n1q1k",
+      "index-legacy.html"
+    ]
+  },
+  "src/views/Livepoll-legacy.vue": {
+    "file": "js/Livepoll-legacy.js?v=ynfZXZ2U",
+    "name": "Livepoll",
+    "src": "src/views/Livepoll-legacy.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_i18n-legacy.js?v=Bv_n1q1k",
+      "index-legacy.html"
+    ]
+  },
+  "src/views/Videocued-legacy.vue": {
+    "file": "js/Videocued-legacy.js?v=B9j3zLg4",
+    "name": "Videocued",
+    "src": "src/views/Videocued-legacy.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_i18n-legacy.js?v=Bv_n1q1k",
+      "index-legacy.html"
+    ]
+  },
+  "vite/legacy-polyfills-legacy": {
+    "file": "js/polyfills-legacy.js?v=COtWR4h8",
+    "name": "polyfills",
+    "src": "vite/legacy-polyfills-legacy",
+    "isEntry": true
+  },
+  "_i18n.js?v=BS14PzN8": {
+    "file": "js/i18n.js?v=BS14PzN8",
+    "name": "i18n",
+    "dynamicImports": [
+      "src/locales/de.ftl?raw",
+      "_i18n.js?v=BS14PzN8"
+    ]
+  },
+  "gbviewassess.html": {
+    "file": "js/gbviewassess.js?v=DyBKxkwm",
+    "name": "gbviewassess",
+    "src": "gbviewassess.html",
+    "isEntry": true,
+    "imports": [
+      "_i18n.js?v=BS14PzN8"
+    ]
+  },
+  "index.html": {
+    "file": "js/index.js?v=C0-5nKnV",
+    "name": "index",
+    "src": "index.html",
+    "isEntry": true,
+    "imports": [
+      "_i18n.js?v=BS14PzN8"
+    ],
+    "dynamicImports": [
+      "src/views/Videocued.vue",
+      "src/views/Livepoll.vue",
+      "src/views/Drill.vue"
+    ]
+  },
+  "src/locales/de.ftl?raw": {
+    "file": "js/de.js?v=muz4TvYJ",
+    "name": "de",
+    "src": "src/locales/de.ftl?raw",
+    "isDynamicEntry": true
+  },
+  "src/views/Drill.vue": {
+    "file": "js/Drill.js?v=DcXDQwER",
+    "name": "Drill",
+    "src": "src/views/Drill.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_i18n.js?v=BS14PzN8",
+      "index.html"
+    ]
+  },
+  "src/views/Livepoll.vue": {
+    "file": "js/Livepoll.js?v=DJTI-ebB",
+    "name": "Livepoll",
+    "src": "src/views/Livepoll.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_i18n.js?v=BS14PzN8",
+      "index.html"
+    ]
+  },
+  "src/views/Videocued.vue": {
+    "file": "js/Videocued.js?v=biWsV5xt",
+    "name": "Videocued",
+    "src": "src/views/Videocued.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_i18n.js?v=BS14PzN8",
+      "index.html"
+    ]
+  },
+  "style.css": {
+    "file": "css/style.css?v=DdBt36a-",
+    "src": "style.css"
+  }
+}

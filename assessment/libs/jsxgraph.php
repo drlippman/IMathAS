@@ -49,7 +49,7 @@ $allowedmacros[] = "jsxUnsuspendUpdate";
 $allowedmacros[] = "jsxSetChild";
 
 function jsx_getlibrarylink() {
-	return $GLOBALS['staticroot'] . '/assessment/libs/jsxgraphcore.js';
+	return $GLOBALS['staticroot'] . '/assessment/libs/jsxgraphcore.js?v=100626';
 	//return "https://cdn.jsdelivr.net/npm/jsxgraph@1.12.2/distrib/jsxgraphcore.js";
 }
 function jsx_getcsslink() {
@@ -174,7 +174,8 @@ function jsxSlider (&$board, $param, $ops=array()) {
 		$fontcolor = !empty($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 		$name = !empty($ops['name']) ? $ops['name'] : '';
 		$decimals = !empty($ops['decimals']) ? $ops['decimals'] : $fixedout;
-		
+		$arialabel = isset($ops['arialabel']) ? str_replace('this.','self.',$ops['arialabel']) : "'Slider {$name} value ' + Math.round(Math.pow(10, {$decimals}) * self.Value()) / Math.pow(10, {$decimals})";
+
 		if (!isset($ops['position'])) {
 			
 			$relpos = true;
@@ -210,6 +211,7 @@ function jsxSlider (&$board, $param, $ops=array()) {
 		$out .= " [{$min},{$defaultval},{$max}]],
 			{
 				snapWidth: {$step},
+				keyboardStep: {$step},
 				precision: {$decimals},
 				baseline: { fixed: true, highlight: false },
 				ticks: { fixed: true, highlight: false} ,
@@ -217,7 +219,12 @@ function jsxSlider (&$board, $param, $ops=array()) {
 				strokeColor: '{$color}',
 				name: '{$name}',
 				label: { color:'{$fontcolor}', fontSize: {$fontsize}, useMathJax: true, highlight: false },
-				tabindex: 0
+				tabindex: 0,
+				aria: {
+					enabled: true,
+					live: 'polite',
+					label: function (self) { return {$arialabel}}
+				}
 			})";
 			
 		// Set any remaining paramenters specified by user
@@ -278,7 +285,7 @@ function jsxPoint(&$board, $param, $ops=array()) {
 		$snapSizeY = isset($ops['ysnapsize']) ? $ops['ysnapsize'] : 1;
 		$trace = isset($ops['trace']) ? jsx_getbool($ops['trace']) : 'false';
 		$tabindex = ($fixed === 'false') ? 0 : -1;
-
+		
 		if ((isset($ops['xsnapsize'])) || (isset($ops['ysnapsize']))) {
 			$snapToGrid = 'true';
 		} else {
@@ -287,6 +294,14 @@ function jsxPoint(&$board, $param, $ops=array()) {
 
 		$fixedx = isset($ops['xsnapsize']) ? jsx_getdecimalplaces($snapSizeX) : 4;
 		$fixedy = isset($ops['ysnapsize']) ? jsx_getdecimalplaces($snapSizeY) : 4;
+
+		if (isset($ops['arialabel'])) {
+			$arialabel = str_replace('this.','self.',$ops['arialabel']);
+		} else if (strpos($label, 'this.') !== false) {
+			$arialabel = str_replace('this.','self.',$label);
+		} else {
+			$arialabel = "'Point {$label} at ' + Math.round(Math.pow(10, {$fixedx}) * self.X()) / Math.pow(10, {$fixedx}) + ' comma ' + Math.round(Math.pow(10, {$fixedy}) * self.Y()) / Math.pow(10, {$fixedy})";
+		}
 			
 		// Start making the point
 		$out = "window.{$id} = board_{$boardID}.create('point', ".jsx_pointToJS($param).",";
@@ -307,7 +322,22 @@ function jsxPoint(&$board, $param, $ops=array()) {
 			snapSizeX: {$snapSizeX},
 			snapSizeY: {$snapSizeY},
 			snapToGrid: {$snapToGrid},
-			tabindex: {$tabindex}
+			tabindex: {$tabindex},";
+		if ($fixed === 'false' || isset($ops['arialabel'])) {
+			$out .= "
+			aria: {
+				enabled: true,
+				live: 'polite',
+				label: function (self) { return {$arialabel}}
+			},";
+		}
+		if (isset($ops['keyboardstepx'])) {
+			$out .= " keyboardStepX: {$ops['keyboardstepx']},";
+		}
+		if (isset($ops['keyboardstepy'])) {
+			$out .= " keyboardStepY: {$ops['keyboardstepy']},";
+		}
+		$out .= "
 		})";
 		
 		// Set any remaining paramenters specified by user
@@ -386,6 +416,14 @@ function jsxGlider (&$board, $param, $ops=array()) {
 		$fixedx = isset($ops['xsnapsize']) ? jsx_getdecimalplaces($snapSizeX) : 4;
 		$fixedy = isset($ops['ysnapsize']) ? jsx_getdecimalplaces($snapSizeY) : 4;
 
+		if (isset($ops['arialabel'])) {
+			$arialabel = str_replace('this.','self.',$ops['arialabel']);
+		} else if (strpos($label, 'this.') !== false) {
+			$arialabel = str_replace('this.','self.',$label);
+		} else {
+			$arialabel = "'Glider {$label} at ' + Math.round(Math.pow(10, {$fixedx}) * self.X()) / Math.pow(10, {$fixedx}) + ' comma ' + Math.round(Math.pow(10, {$fixedy}) * self.Y()) / Math.pow(10, {$fixedy})";
+		}
+
 		// Begin object creation
 		$out = "window.{$id} = board_{$boardID}.create('glider', [";
 		$out .= jsx_valueToJS($param[0][0]).", ";
@@ -406,7 +444,16 @@ function jsxGlider (&$board, $param, $ops=array()) {
 			snapSizeX: {$snapSizeX},
 			snapSizeY: {$snapSizeY},
 			snapToGrid: {$snapToGrid},
-			tabindex: {$tabindex}
+			tabindex: {$tabindex},
+			aria: {
+				enabled: true,
+				live: 'polite',
+				label: function (self) { return {$arialabel}}
+			},";
+		if (isset($ops['keyboardstep'])) {
+			$out .= " keyboardStep: {$ops['keyboardstep']},";
+		}
+		$out .= "
         })";
 		
 		if (isset($ops['attributes'])) { 
@@ -1313,7 +1360,16 @@ function jsxText (&$board, $param, $ops=array()) {
 		$anchor = isset($ops['anchor']) ? $ops['anchor'] : false;
 		$anchorX = isset($ops['anchorX']) ? $ops['anchorX'] : false;
 		$anchorY = isset($ops['anchorY']) ? $ops['anchorY'] : false;
-		
+		$arialabel = isset($ops['arialabel']) ? $ops['arialabel'] : '';
+
+		if ($arialabel !== '') {
+			if (count(jsx_getobjectreferences($arialabel)) > 0) {
+				$arialabel = "function() { return {$arialabel}; }";
+			} else {
+				$arialabel = "'{$arialabel}'";
+			}
+		}
+
 		// Begin object creation
 
 		$out = "window.{$id} = board_{$boardID}.create('text', [";
@@ -1393,6 +1449,12 @@ function jsxText (&$board, $param, $ops=array()) {
             $anchorY = preg_replace('/[^\w\-]/','',$anchorY);
 			$out .= "anchorY: '{$anchorY}',"; 
 		}
+		if ($arialabel !== '') {
+			$out .= "aria: {enabled: true, live: 'polite', label: {$arialabel}},";
+		} else {
+			$out .= "aria: {enabled: true, live: 'polite'},";
+		}
+		
         $out .= "})";
 		
 		if (isset($ops['attributes'])) { 
@@ -1506,7 +1568,16 @@ function jsxFunction(&$board, $f, $ops=array()) {
 	$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : '16';
 	$isBounds = (isset($ops['domain']) && count($ops['domain']) == 2) ? true : false;
 	$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
-  
+	$arialabel = isset($ops['arialabel']) ? $ops['arialabel'] : $label;
+
+	if ($arialabel !== '') {
+		if (count(jsx_getobjectreferences($arialabel)) > 0) {
+			$arialabel = "function() { return {$arialabel}; }";
+		} else {
+			$arialabel = "'{$arialabel}'";
+		}
+	}
+
 	$objects = jsx_getobjectreferences($f);
   
 	// Here we preserve the text of the function so it can be used in other objects
@@ -1534,7 +1605,17 @@ function jsxFunction(&$board, $f, $ops=array()) {
 		highlight: false,
 		visible: {$visible},
 		label: { color: '{$fontcolor}', fontSize: {$fontsize}, useMathJax: true, highlight: false },
-		withLabel: {$haslabel}
+		withLabel: {$haslabel},";
+
+	if ($label !== '' || $arialabel !== '') {
+		$out .= "
+		aria: {
+			enabled: true,
+			live: 'polite',
+			label: {$arialabel}
+		}";
+	}
+	$out .= "
 	})";
   
 	if (isset($ops['attributes'])) {
@@ -1821,7 +1902,7 @@ function jsx_getscript () {
 }
 
 // Set up a board. Auxillary functions
-function jsx_setupboard ($label, $width, $height, $centered) {
+function jsx_setupboard ($label, $width, $height, $centered, $description = '') {
 	
 	$cntrd = $centered === 'true' ? "margin:auto;" : "";
 	$ratio = 100 * ($height / $width);
@@ -1831,6 +1912,10 @@ function jsx_setupboard ($label, $width, $height, $centered) {
   
 	// make board
 	$out .= "<div class='jxgboardwrapper' style='max-width:{$width}px; max-height:{$height}px; {$cntrd}'>";
+	if ($description !== '') {
+		// sibling of the role=application board so it stays navigable in browse mode
+		$out .= '<div class="sr-only">' . Sanitize::encodeStringForDisplay($description) . '</div>';
+	}
 	$out .= "<div id='jxgboard_{$label}' style='background-color:#FFF; width:100%; height:0px; padding-bottom:{$ratio}%;'></div>";
 	$out .= "</div>";
   
@@ -1868,7 +1953,6 @@ function jsx_creategeometryboard($label, $ops) {
 	$pan = isset($ops['pan']) ? jsx_getbool($ops['pan']) : 'true';
 	$centered = isset($ops['centered']) ? jsx_getbool($ops['centered']) : 'false';
     $title = Sanitize::encodeStringForJavascript($ops['title'] ?? '');
-    $description = Sanitize::encodeStringForJavascript($ops['description'] ?? '');
   
 	//set the min and max x-values if provided, else default to [-5, 5]
 	$xmin = isset($ops['bounds'][0]) ? $ops['bounds'][0] : -5;
@@ -1882,6 +1966,8 @@ function jsx_creategeometryboard($label, $ops) {
         axis: false,
         showCopyright: false,
         showNavigation: {$navBar},
+		role: 'application',
+		announcer: { enabled: true, delay: 400 },
         zoom: {
 			enabled: {$zoom},
             factorX: 1.25,
@@ -1894,10 +1980,10 @@ function jsx_creategeometryboard($label, $ops) {
             enabled: {$pan},
             needshift: false
         },
-        title: '$title $description'
+        title: '$title'
     });";
 
-	$boardinit = jsx_setupboard($label, $width, $height, $centered);
+	$boardinit = jsx_setupboard($label, $width, $height, $centered, $ops['description'] ?? '');
 	return substr_replace($boardinit, $out, strpos($boardinit, "/*INSERTHERE*/"), 0);
 }
 
@@ -1913,7 +1999,6 @@ function jsx_createrectangularboard ($label, $ops = array()) {
 	$pan = isset($ops['pan']) ? jsx_getbool($ops['pan']) : 'true';
 	$centered = isset($ops['centered']) ? jsx_getbool($ops['centered']) : 'false';
     $title = Sanitize::encodeStringForJavascript($ops['title'] ?? '');
-    $description = Sanitize::encodeStringForJavascript($ops['description'] ?? '');
 
 	//set the min and max x-values if provided, else default to [-5, 5]
 	$xmin = isset($ops['bounds'][0]) ? $ops['bounds'][0] : -5;
@@ -1950,6 +2035,8 @@ function jsx_createrectangularboard ($label, $ops = array()) {
              axis: false,
              showCopyright: false,
              showNavigation: {$navBar},
+			 role: 'application',
+			 announcer: { enabled: true, delay: 400 },
              zoom: {
 				enabled: {$zoom},
 				factorX: 1.25,
@@ -1962,7 +2049,7 @@ function jsx_createrectangularboard ($label, $ops = array()) {
 				enabled: {$pan},
 				needshift: false
 			 },
-             title: '$title $description'
+             title: '$title'
            });";
 
 	$out .= "var xTicks{$label}, yTicks{$label};";
@@ -2029,7 +2116,7 @@ function jsx_createrectangularboard ($label, $ops = array()) {
              });
 			 yaxis{$label}.setLabel('{$yaxis_label}');";
 	  
-	$boardinit = jsx_setupboard($label, $width, $height, $centered);
+	$boardinit = jsx_setupboard($label, $width, $height, $centered, $ops['description'] ?? '');
     return substr_replace($boardinit, $out, strpos($boardinit, "/*INSERTHERE*/"), 0);
 
 }
@@ -2044,7 +2131,6 @@ function jsx_createpolarboard ($label, $ops=array()) {
 	$pan = isset($ops['pan']) ? jsx_getbool($ops['pan']) : 'false';
 	$centered = isset($ops['centered']) ? jsx_getbool($ops['centered']) : 'false';
     $title = Sanitize::encodeStringForJavascript($ops['title'] ?? '');
-    $description = Sanitize::encodeStringForJavascript($ops['description'] ?? '');
 
 	//set the min and max x-values if provided, else default to [-5, 5]
 	$rmax = isset($ops['r'][0]) ? (float) $ops['r'][0] : 5;
@@ -2076,6 +2162,8 @@ function jsx_createpolarboard ($label, $ops=array()) {
 			axis: false,
 			showCopyright: false,
 			showNavigation: {$navBar},
+			role: 'application',
+			announcer: { enabled: true, delay: 400 },
 			zoom: {
 				enabled: {$zoom},
 				factorX: 1.25,
@@ -2088,7 +2176,7 @@ function jsx_createpolarboard ($label, $ops=array()) {
 				enabled: {$pan},
 				needshift: false
 			},
-            title: '$title $description'
+            title: '$title'
 		});
 	";
 
@@ -2233,7 +2321,7 @@ function jsx_createpolarboard ($label, $ops=array()) {
 	}
     
 	// Get initial board, add this output string to it.
-    $boardinit = jsx_setupboard($label, $size, $boardHeight, $centered);
+    $boardinit = jsx_setupboard($label, $size, $boardHeight, $centered, $ops['description'] ?? '');
     return substr_replace($boardinit, $out, strpos($boardinit, "/*INSERTHERE*/"), 0);
 }
 
