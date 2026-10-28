@@ -52,6 +52,8 @@ var sandboxDomainOrigin = <?php echo json_encode($sandboxDomain); ?>;
     getquestions: apibase + 'getquestions.php',
     uselatepass: apibase + 'uselatepass.php',
     livepollstatus: apibase + 'livepollstatus.php',
+    heartbeat: apibase + 'heartbeat.php',
+    releaseclaim: apibase + 'releaseclaim.php',
     uploadfile: { url: apibase + '../tinymce8/upload_handler.php', dataType: 'json' }
   };
   // The only cid/aid this conduit will ever forward a call against - read

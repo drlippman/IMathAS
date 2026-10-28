@@ -132,8 +132,6 @@ while($line=$stm->fetch(PDO::FETCH_ASSOC)) {
 				$classes = 'qfilter-perfect';
 			} else if ($qdata['gbscore']>0) {
 				$classes = 'qfilter-nonzero';
-			} else if ($qdata['status'] != 'unattempted') {
-				$classes = 'qfilter-zero';
 			} else {
 				$unattempted = true;
 				foreach ($qdata['parts'] as $partdata) {

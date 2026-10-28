@@ -20,7 +20,7 @@ if (isset($CFG['hooks']['header'])) {
 <?php
 require_once __DIR__ . "/includes/jqueryload.php";
 ?>
-<link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=071226";?>" type="text/css">
+<link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=102426";?>" type="text/css">
 <?php
 require_once __DIR__ . "/includes/coursethemesetup.php";
 if (isset($CFG['GEN']['favicon'])) {
@@ -60,7 +60,7 @@ var usertype = <?php if (isset($teacherid)) { echo 2; } else if (isset($tutorid)
 <?php if (!empty($CFG['nocommathousandsseparator'])) { echo 'var commasep = false;'; } ?>
 <?php if (isset($CFG['S3']['altendpoint'])) { echo 'var altfilesendpoint = "'.Sanitize::encodeStringForDisplay($CFG['S3']['altendpoint']).'";';} ?>
 </script>
-<script src="<?php echo $staticroot;?>/javascript/general.js?v=102227"></script>
+<script src="<?php echo $staticroot;?>/javascript/general.js?v=102726"></script>
 <?php
 // override allowedImgDomains if set in config
 if (isset($CFG['GEN']['allowedImgDomains'])) {

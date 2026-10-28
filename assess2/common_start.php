@@ -28,7 +28,13 @@ if (!$isRealStudent) {
   $studentinfo = array('latepasses' => 0, 'timelimitmult' => 1);
 }
 
-// extend time for uploads
+// If another session owns this attempt (timed/passworded assessments), refuse.
+// startassess and loadassess set $skipClaimCheck: startassess makes the claim
+// itself, and loadassess returns only settings, no question content.
+if ($isRealStudent && empty($skipClaimCheck) && !empty($_GET['aid'])) {
+  require_once __DIR__ . '/AssessClaim.php';
+  AssessClaim::verify($userid, intval($_GET['aid']));
+}
 
 
 /**
@@ -82,7 +88,8 @@ if (!empty($_POST['practice']) && $_POST['practice'] === 'false') {
 
 if (empty($common_start_skip_headers)) {
   if ($_SERVER['HTTP_HOST'] == 'localhost') {
-    //to help with development, while vue runs on 8080
+    // to help with development, while vue runs on 8080
+    // be sure to disable csrfp for vue dev
     if (!empty($CFG['assess2-use-vue-dev'])) {
       header('Access-Control-Allow-Origin: '. $CFG['assess2-use-vue-dev-address']);
     }

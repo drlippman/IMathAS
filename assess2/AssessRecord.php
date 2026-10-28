@@ -868,6 +868,9 @@ class AssessRecord
    */
   public function getLastChange() {
     $this->parseData();
+    if (empty($this->assessRecord['lastchange'])) { 
+      return 0;
+    }
     return $this->assessRecord['lastchange'];
   }
 
@@ -2961,7 +2964,7 @@ class AssessRecord
     foreach ($question_versions as $qver) {
       $outall[] = $qver['qid'];
     }
-    return array($out, $outall);
+    return array($out, array_values(array_unique($outall)));
   }
 
   /**
@@ -2996,7 +2999,7 @@ class AssessRecord
         $outall[] = $qver['qid'];
       }
     }
-    return array($out, array_unique($outall));
+    return array($out, array_values(array_unique($outall)));
   }
 
   /**
@@ -4508,7 +4511,7 @@ class AssessRecord
             $parttrydata[$tn]['stuans'] ?? '',
             $GLOBALS['drawinitdata'][$partref]
           );
-        } else if ($qtype == 'file' && strpos($parttrydata[$tn]['stuans'], '@FILE')!==false) {
+        } else if ($qtype == 'file' && strpos($parttrydata[$tn]['stuans'] ?? '', '@FILE')!==false) {
           $file = preg_replace('/@FILE:(.+?)@/',"$1",$parttrydata[$tn]['stuans'] ?? '');
           $url = getasidfileurl($file);
           $extension = substr($url,strrpos($url,'.')+1,3);

@@ -62,8 +62,11 @@ function tipshow(el,tip, e) {
 		document.getElementsByTagName("body")[0].appendChild(tipobj);
 	}
 	curtipel = el;
+	// data-tip is plain text (it may come from user-authored content); newlines are kept.
+	// HTML is only allowed via the tip argument, which must come from trusted code.
+	tipobj.style.whiteSpace = "pre-line";
 	if (el.hasAttribute("data-tip")) {
-		tipobj.innerHTML = el.getAttribute("data-tip");
+		tipobj.textContent = el.getAttribute("data-tip");
 	} else {
 		tipobj.innerHTML = tip;
 	}
@@ -81,34 +84,35 @@ function tipshow(el,tip, e) {
 	var p = findPos(el);
 
 	if (self.innerHeight) {
-                x = self.innerWidth;
-        } else if (document.documentElement && document.documentElement.clientHeight) {
-                x = document.documentElement.clientWidth;
-        } else if (document.body) {
-                x = document.body.clientWidth;
-        }
-        var scrOfX = 0;
-        if( typeof( window.pageYOffset ) == 'number' ) {
+		x = self.innerWidth;
+	} else if (document.documentElement && document.documentElement.clientHeight) {
+		x = document.documentElement.clientWidth;
+	} else if (document.body) {
+		x = document.body.clientWidth;
+	}
+	var scrOfX = 0;
+	if( typeof( window.pageYOffset ) == 'number' ) {
 	    scrOfX = window.pageXOffset;
-	  } else if( document.body && ( document.body.scrollLeft || document.body.scrollTop ) ) {
-	    scrOfX = document.body.scrollLeft;
-	  } else if( document.documentElement && ( document.documentElement.scrollLeft || document.documentElement.scrollTop ) ) {
-	    scrOfX = document.documentElement.scrollLeft;
-	  }
+	} else if( document.body && ( document.body.scrollLeft || document.body.scrollTop ) ) {
+		scrOfX = document.body.scrollLeft;
+	} else if( document.documentElement && ( document.documentElement.scrollLeft || document.documentElement.scrollTop ) ) {
+		scrOfX = document.documentElement.scrollLeft;
+	}
 
-        x += scrOfX;
-        if ((p[0] + tipobj.offsetWidth)>x-10) {
-        	p[0] = x - tipobj.offsetWidth - 30;
-        	$(tipobj).addClass("tipright");
-        } else {
-        	$(tipobj).removeClass("tipright");
-        }
-
+    x += scrOfX;
+	if ((p[0] + tipobj.offsetWidth)>x-10) {
+		p[0] = x - tipobj.offsetWidth - 30;
+		$(tipobj).addClass("tipright");
+	} else {
+		$(tipobj).removeClass("tipright");
+	}
+	var tiptop = p[1] - tipobj.offsetHeight;
 	tipobj.style.left = (p[0]+15) + "px";
-	if (p[1] < 30) {
+	var scrY = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
+	if (tiptop - scrY < 5) { // not enough room above in the visible viewport
 		tipobj.style.top = (p[1]+20) + "px";
 	} else {
-		tipobj.style.top = (p[1]-tipobj.offsetHeight) + "px";
+		tipobj.style.top = tiptop + "px";
 	}
 }
 
@@ -121,6 +125,15 @@ function tipout(e) {
 		curtipel.removeAttribute("aria-describedby");
 	}
 	curtipel = null;
+}
+// set up tip show/hide listeners on elements with data-tip within base.
+// Skips form fields (data-tip there is used by the question entry tips)
+function setupTooltips(base) {
+	jQuery(base || 'body').find('[data-tip]')
+		.not('input, textarea, select, .tipready')
+		.addClass('tipready')
+		.on('mouseenter focus', function() { tipshow(this); })
+		.on('mouseleave blur', function() { tipout(); });
 }
 jQuery(function() {
 	jQuery(document).on('keyup', function(e) {
@@ -611,7 +624,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		toolbar2: " alignleft aligncenter alignright | bullist numlist outdent indent  | attach link unlink image | table | asciimath mathquill asciisvg | saveclose",
 		extended_valid_elements : 'iframe[src|width|height|name|align|allowfullscreen|frameborder|style|class],param[name|value],@[sscr],asvg[sscr|src|type|style|alt]',
 		custom_elements: 'asvg',
-        content_css : staticroot+(cssmode==1?'/assessment/mathtest.css,':'/imascore.css,')+staticroot+'/themes/'+coursetheme,
+        content_css : inline ? '' : (staticroot+(cssmode==1?'/assessment/mathtest.css,':'/imascore.css,')+staticroot+'/themes/'+coursetheme),
 		AScgiloc : imasroot+'/filter/graph/svgimg.php',
 		mathquill_latex_endpoint : AMTcgiloc,
 		convert_urls: false,
@@ -1550,6 +1563,7 @@ function initlinkmarkup(base) {
 	setupToggler2(base);
 	setupCopyTableButtons(base);
     setupPopuplinks(base);
+	setupTooltips(base);
     //setupToggleResize(base);
 	$(base).fitVids();
     resizeResponsiveIframes(base, true);

@@ -322,7 +322,7 @@ function processScriptQueueNext() {
 function setupTips(id, tip, longtip) {
   var el = document.getElementById(id);
   if (!el) { return; }
-  el.setAttribute('data-tip', tip);
+  el.setAttribute('data-entrytip', tip);
   var ref = id.substr(2).split(/-/)[0];
   if (!document.getElementById("tips"+ref)) {
     $("body").append($("<div>", {class:"hidden", id:"tips"+ref}).html(longtip));
@@ -413,10 +413,9 @@ function setScoreMarkers(base) {
           "aria-label": _('Incorrect, wrong format'),
           "data-tip": _('Your answer is equivalent to the correct answer, but is not simplified or is in the wrong format'),
           "data-tooltipclass": "dropdown-pane tooltip-pane"
-      }).on('mouseover focus', function () {tipshow(this)})
-      .on('mouseleave blur', tipout)
-      .html('<svg style="vertical-align:middle;margin-left:3px;" viewBox="0 0 24 24" width="18" height="18" stroke="rgb(255,85,0)" stroke-width="2" stroke-linecap="round" fill="none" role="img" aria-hidden=true><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12" y2="16"></line></svg>')
+      }).html('<svg style="vertical-align:middle;margin-left:3px;" viewBox="0 0 24 24" width="18" height="18" stroke="rgb(255,85,0)" stroke-width="2" stroke-linecap="round" fill="none" role="img" aria-hidden=true><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12" y2="16"></line></svg>')
   );
+  setupTooltips(base);
 }
 
 function initClearScoreMarkers() {
@@ -1441,6 +1440,15 @@ function AMnumfuncPrepVar(qn,str) {
           return part;
         });
         dispstr = dispstr.split(vars[i]).join('{:'+cparts.join(' ')+':}');
+		  } else if (!isgreek && vars[i].match(/^(hat|bar|vec)\([^\(]*?\)$/)) {
+        // hat(x), bar(x), vec(x): leave alone unless the base is a
+        // multi-letter non-greek word, in which case quote just the base
+        var hm = vars[i].match(/^(hat|bar|vec)\(([^\(]*?)\)$/);
+        if (hm[2].length>1 && /^[a-zA-Z0-9]+$/.test(hm[2]) &&
+          greekletters.indexOf(hm[2].toLowerCase())==-1
+        ) {
+          dispstr = dispstr.split(vars[i]).join(hm[1]+'("'+hm[2]+'")');
+        }
 		  } else if (!isgreek && vars[i].replace(/[^\w_]/g,'').length>1) {
 			  varstoquote.push(vars[i]);
 		  }

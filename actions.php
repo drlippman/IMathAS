@@ -697,6 +697,8 @@ function modalDonePostMessageScript(): string {
 
 	require_once "init.php";
 	if (isset($_GET['action']) && $_GET['action']=="logout") {
+		require_once "assess2/AssessClaim.php";
+		AssessClaim::release();
 		$_SESSION = array();
 		if (isset($_COOKIE[session_name()])) {
 			setsecurecookie(session_name(), '', time()-42000, true);
@@ -746,6 +748,11 @@ function modalDonePostMessageScript(): string {
 			
 			$stm = $DBH->prepare("UPDATE imas_users SET password=:newpw,forcepwreset=0 WHERE id=:uid LIMIT 1");
 			$stm->execute(array(':uid'=>$userid, ':newpw'=>$newpw));
+			if ($_GET['action']=="forcechgpwd") {
+				// chgpwd logs below, after reloading jsondata
+				require_once './includes/chglog.php';
+				addAccountChangeLog($userid, ['chgpw'=>1]);
+			}
 
             require_once 'includes/mfa.php';
             mfa_clearTrustedDevices($userid);

@@ -107,14 +107,14 @@ function getQuestions($line) {
                 }
                 $lastgroupq = $breakq - $shift;
                 shuffle($thisgroup);
-                $newqout = array_merge($newqout, $thisgroup);
+                $newqout = array_merge($newqout, array_values($thisgroup));
             }
             $thisgroup = [];
             for ($i=$lastgroupq;$i < count($questions); $i++) {
                 $thisgroup[] = $questions[$i];
             }
             shuffle($thisgroup);
-            $qout = array_merge($newqout, $thisgroup);
+            $questions = array_merge($newqout, array_values($thisgroup));
           } else {
             shuffle($questions);
           }
@@ -195,18 +195,18 @@ if ($overwriteBody==1) {
 	echo '<p>'._('This page will help you create a copy of this assessment as a Word 2007+ file that you can then edit for printing.').'</p>';
 
 	echo "<form method=\"post\" action=\"printlayoutword.php?cid=$cid&aid=$aid&from=$from\" class=\"nolimit\">\n";
-	echo '<span class="form">'._('Number of different versions to generate:').'</span><span class="formright"><input type=text name=versions value="1" size="3"></span><br class="form"/>';
-	echo '<span class="form">'._('Format?').'</span><span class="formright"><input type="radio" name="format" value="trad" checked="checked" /> '._('Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3.').'<br/>';
-	echo '<input type="radio" name="format" value="trad2" /> '._('Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3, but repick questions from question pools on each version, and reshuffle questions (if enabled in assessment settings) on each version.').'<br/>';
-	echo '<input type="radio" name="format" value="inter"/> '._('Multiple forms grouped by question - 1a 1b 2a 2b').'</span><br class="form"/>';
-	echo '<span class="form">'._('Generate answer keys?').'</span><span class="formright"> <input type=radio name=keys value=1 checked=1>'._('Yes').' <input type=radio name=keys value=0>'._('No').'</span><br class="form"/>';
-	echo '<span class="form">'._('Question separator:').'</span><span class="formright"><input type=text name="qsep" value="" /></span><br class="form"/>';
-	echo '<span class="form">'._('Version separator:').'</span><span class="formright"><input type=text name="vsep" value="+++++++++++++++" /> '._('Use PAGEBREAK for a page break').'</span><br class="form"/>';
-	echo '<span class="form">'._('Include question numbers:').'</span><span class="formright"><input type="checkbox" name="showqn" checked="checked" /> </span><br class="form"/>';
-	echo '<span class="form">'._('Include point values:').'</span><span class="formright"><input type="checkbox" name="showpts" checked="checked" /> </span><br class="form"/>';
-	echo '<span class="form">'._('Hide text entry lines?').'</span><span class="formright"><input type=checkbox name=hidetxtboxes checked="checked" ></span><br class="form"/>';
-	echo '<span class="form">'._('Include between-question text?').'</span><span class="formright"><input type=checkbox name=showtexts ></span><br class="form"/>';
-	echo '<span class="form">'._('Include detailed solutions?').'</span><span class="formright"><input type=checkbox name=detsoln ></span><br class="form"/>';
+	echo '<label class="form" for="versions">'._('Number of different versions to generate:').'</label><span class="formright"><input type=text name=versions id=versions value="1" size="3"></span><br class="form"/>';
+	echo '<span class="form" id="formatlbl">'._('Format?').'</span><span class="formright" role="radiogroup" aria-labelledby="formatlbl"><label><input type="radio" name="format" value="trad" checked="checked" /> '._('Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3.').'</label><br/>';
+	echo '<label><input type="radio" name="format" value="trad2" /> '._('Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3, but repick questions from question pools on each version, and reshuffle questions (if enabled in assessment settings) on each version.').'</label><br/>';
+	echo '<label><input type="radio" name="format" value="inter"/> '._('Multiple forms grouped by question - 1a 1b 2a 2b').'</label></span><br class="form"/>';
+	echo '<span class="form" id="keyslbl">'._('Generate answer keys?').'</span><span class="formright" role="radiogroup" aria-labelledby="keyslbl"> <label><input type=radio name=keys value=1 checked=1>'._('Yes').'</label> <label><input type=radio name=keys value=0>'._('No').'</label></span><br class="form"/>';
+	echo '<label class="form" for="qsep">'._('Question separator:').'</label><span class="formright"><input type=text name="qsep" id="qsep" value="" /></span><br class="form"/>';
+	echo '<label class="form" for="vsep">'._('Version separator:').'</label><span class="formright"><input type=text name="vsep" id="vsep" value="+++++++++++++++" aria-describedby="vsephelp" /> <span id="vsephelp">'._('Use PAGEBREAK for a page break').'</span></span><br class="form"/>';
+	echo '<label class="form" for="showqn">'._('Include question numbers:').'</label><span class="formright"><input type="checkbox" name="showqn" id="showqn" checked="checked" /> </span><br class="form"/>';
+	echo '<label class="form" for="showpts">'._('Include point values:').'</label><span class="formright"><input type="checkbox" name="showpts" id="showpts" checked="checked" /> </span><br class="form"/>';
+	echo '<label class="form" for="hidetxtboxes">'._('Hide text entry lines?').'</label><span class="formright"><input type=checkbox name=hidetxtboxes id=hidetxtboxes checked="checked" ></span><br class="form"/>';
+	echo '<label class="form" for="showtexts">'._('Include between-question text?').'</label><span class="formright"><input type=checkbox name=showtexts id=showtexts ></span><br class="form"/>';
+	echo '<label class="form" for="detsoln">'._('Include detailed solutions?').'</label><span class="formright"><input type=checkbox name=detsoln id=detsoln ></span><br class="form"/>';
 
 	echo '<p>'._('NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.').'</p>';
 
@@ -463,12 +463,79 @@ if ($overwriteBody==1) {
 	echo '<p>'._('NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.').'</p>';
 	echo '<form id="theform" method="post" action="'.$pandocurl.'/html2docx.php">';
 	echo '<p><label><input type="checkbox" name="darkgrid"> '._('Darken graph grid lines').'</label><br/>';
-	echo '<label><input type="checkbox" name="doubleimgs"> '._('Double image sizes').'</label></p>';
+	echo '<label><input type="checkbox" name="usesvg" id="usesvg" checked="checked"> '._('Use scalable (SVG) graphs. Higher quality, but requires a recent version of Word.').'</label><br/>';
+	echo '<label id="doubleimgslbl" style="display:none"><input type="checkbox" name="doubleimgs"> '._('Double image sizes').'</label></p>';
 
 	echo '<p><input type="submit" value="'._("Convert to Word").'"/> ';
 	echo '<a href="printlayoutword.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Change print settings').'</a></p>';
 	echo '<textarea name="html" style="visibility:hidden">'.Sanitize::encodeStringForDisplay($out).'</textarea>';
 	echo '</form>';
+	?>
+	<script>
+	// If SVG is selected, render the asciisvg <embed> graphs in the browser,
+	// and replace them in the html with the generated svg (as data-URI images)
+	// before the form is posted to the pandoc server.
+	function embedsToSVG(html, darkgrid) {
+		var wrap = document.createElement('div');
+		wrap.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden';
+		document.body.appendChild(wrap);
+		wrap.innerHTML = html.replace(/^[\s\S]*?<body[^>]*>/i, '').replace(/<\/body>[\s\S]*$/i, '');
+		try {
+			if (typeof window.drawPics === 'function') {
+				window.drawPics(wrap);
+			}
+			var embeds = wrap.querySelectorAll('embed');
+			for (var i = 0; i < embeds.length; i++) {
+				var emb = embeds[i];
+				var id = emb.id.replace(/-embed$/, '');
+				var svg = null;
+				var cands = wrap.querySelectorAll('svg');
+				for (var j = 0; j < cands.length; j++) {
+					if (cands[j].id === id) { svg = cands[j]; break; }
+				}
+				if (svg === null) { continue; }
+				// remove interactive/screen-reader extras
+				var junk = svg.querySelectorAll('#magglass1,#magglass2,#magglass3,#pointerpos');
+				for (var k = 0; k < junk.length; k++) { junk[k].remove(); }
+				var sr = wrap.querySelector('[id="' + id + '-srlabel"]');
+				if (sr) { sr.remove(); }
+				var w = svg.getAttribute('width'), h = svg.getAttribute('height');
+				svg.removeAttribute('style');
+				svg.removeAttribute('aria-hidden');
+				var xml = new XMLSerializer().serializeToString(svg);
+				if (darkgrid) { xml = xml.replace(/stroke="#757575"/gi, 'stroke="#646464"'); }
+				var img = document.createElement('img');
+				img.setAttribute('src', 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(xml))));
+				if (w) { img.setAttribute('width', w); }
+				if (h) { img.setAttribute('height', h); }
+				img.setAttribute('alt', emb.getAttribute('alt') || svg.getAttribute('alt') || 'Graph');
+				img.setAttribute('style', 'vertical-align: middle;');
+				svg.remove();
+				emb.parentNode.replaceChild(img, emb);
+			}
+			return '<!DOCTYPE html><html><body>' + wrap.innerHTML + '</body></html>';
+		} finally {
+			wrap.remove();
+		}
+	}
+	function toggleDoubleImgs() {
+		document.getElementById('doubleimgslbl').style.display = document.getElementById('usesvg').checked ? 'none' : '';
+	}
+	document.getElementById('usesvg').addEventListener('change', toggleDoubleImgs);
+	toggleDoubleImgs();
+	document.getElementById('theform').addEventListener('submit', function(e) {
+		var ta = this.elements['html'];
+		if (!document.getElementById('usesvg').checked || ta.dataset.svgdone) { return; }
+		try {
+			ta.value = embedsToSVG(ta.value, this.elements['darkgrid'].checked);
+			ta.dataset.svgdone = 1;
+		} catch (err) {
+			console.log(err);
+			document.getElementById('usesvg').checked = false; toggleDoubleImgs();
+		}
+	});
+	</script>
+	<?php
 
 	/*
 
