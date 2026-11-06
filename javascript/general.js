@@ -1013,6 +1013,17 @@ function setselectbycookie() {
 }
 addLoadEvent(setselectbycookie);
 
+// Base URL for requests that need the main site's session (cookies, etc.).
+// On the sandbox domain, imasroot would resolve to the sandbox host instead.
+function mainSiteRoot() {
+	if (typeof sandboxDomainOrigin !== 'undefined' && sandboxDomainOrigin &&
+		window.location.origin === sandboxDomainOrigin &&
+		typeof basesiteurl !== 'undefined' && basesiteurl
+	) {
+		return basesiteurl;
+	}
+	return imasroot;
+}
 var recordedunload = false;
 function recclick(type,typeid,info,txt) {
 	if (cid>0) {
@@ -1029,11 +1040,11 @@ function recclick(type,typeid,info,txt) {
             if (extradata != '') {
                 fd.append('unloadinglinked', m[1]);
             }
-            navigator.sendBeacon(imasroot+'/course/rectrack.php?cid='+cid, fd);
+            navigator.sendBeacon(mainSiteRoot()+'/course/rectrack.php?cid='+cid, fd);
         } else {
             jQuery.ajax({
                 type: "POST",
-                url: imasroot+'/course/rectrack.php?cid='+cid,
+                url: mainSiteRoot()+'/course/rectrack.php?cid='+cid,
                 data: "type="+encodeURIComponent(type)+"&typeid="+encodeURIComponent(typeid)+"&info="+encodeURIComponent(info+'::'+txt)+extradata
             });
         }
@@ -1343,13 +1354,35 @@ function convertheic2(href, divid) {
   });
 }
 
+// true if the link points off-site. When a sandbox domain is in use, the main
+// and sandbox domains count as the same site, so links between them are not
+// treated as external.
+function isExternalLink(el) {
+	if (el.host === window.location.host) {
+		return false;
+	}
+	if (typeof sandboxDomainOrigin !== 'undefined' && sandboxDomainOrigin) {
+		var sitehosts = [sandboxDomainOrigin];
+		if (typeof basesiteurl !== 'undefined' && basesiteurl) {
+			sitehosts.push(basesiteurl);
+		}
+		for (var j = 0; j < sitehosts.length; j++) {
+			var a = document.createElement('a');
+			a.href = sitehosts[j];
+			if (a.host && a.host === el.host) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
 function addNoopener(i,el) {
-	if (!el.rel && el.target && el.host !== window.location.host) {
+	if (!el.rel && el.target && isExternalLink(el)) {
 		el.setAttribute("rel", "noopener noreferrer");
 	}
 }
 function addBlankTarget(i,el) {
-	if (el.host !== window.location.host) {
+	if (isExternalLink(el)) {
 		el.setAttribute("target", "_blank");
 	}
 }
@@ -1617,7 +1650,7 @@ jQuery(function($) {
 		if (!btn.attr("data-loaded")) {
 			$.ajax({
 					type: "GET",
-					url: imasroot+'/lti/ltimenu.php?launchid=' +
+					url: mainSiteRoot()+'/lti/ltimenu.php?launchid=' +
 						encodeURIComponent(window.sessionStorage.getItem('LTI1p3_launchid'))
 			}).done(function(msg) {
 				$("#ltimenudiv").html(msg);
@@ -2170,7 +2203,9 @@ function initSandboxBridge() {
 function sandboxAjax(endpoint, options) {
 	options = options || {};
 	var isFormData = (typeof FormData !== 'undefined') && (options.data instanceof FormData);
-	if (!window.imathasSandboxed) {
+	// imathasLegacySandboxed pages (see assessment/sandboxconduit.php) only
+	// proxy editor uploads; everything else uses the page's own token.
+	if (!window.imathasSandboxed || (window.imathasLegacySandboxed && endpoint !== 'uploadfile')) {
 		return jQuery.ajax({
 			url: options.url,
 			type: options.type || 'POST',

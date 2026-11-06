@@ -267,7 +267,7 @@ if ($courseUIver > 1) {
 } else {
     require_once "../assessment/header.php";
 }
-echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">" . Sanitize::encodeStringForDisplay($coursename) . "</a> ";
+echo "<div class=breadcrumb>$breadcrumbbase <a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=$cid\">" . Sanitize::encodeStringForDisplay($coursename) . "</a> ";
 echo "&gt; " . _("Drill Assessment") . "</div>";
 
 echo '<div id="headerdrillassess" class="pagetitle"><h1>' . _("Drill Assessment") . '</h1></div>';

@@ -55,7 +55,25 @@ var imasroot = '<?php echo $imasroot; ?>'; var cid = <?php echo (isset($cid) && 
 //} else {
 	echo '<script src="https://code.jquery.com/jquery-1.12.4.min.js" integrity="sha256-ZosEbRLbNQzLpnKIkEdrPv7lOy9C27hHQ+Xp8a4MxAQ=" crossorigin="anonymous"></script>';	echo '<script>window.jQuery || document.write(\'<script src="'.$staticroot.'/javascript/jquery.min.js"><\/script>\')</script>';
 //}
-echo "<script type=\"text/javascript\">imasroot = '$imasroot';staticroot='$staticroot';var sandboxDomainOrigin = " . json_encode(!empty($CFG['sandbox-domain']) ? rtrim($CFG['sandbox-domain'], '/') : '') . ";</script>";
+echo "<script type=\"text/javascript\">imasroot = '$imasroot';";
+echo "staticroot='$staticroot';";
+echo "var basesiteurl = " . json_encode($GLOBALS['basesiteurl']) . ";";
+echo "var sandboxDomainOrigin = " . json_encode(!empty($CFG['sandbox-domain']) ? rtrim($CFG['sandbox-domain'], '/') : '') . ";";
+// Legacy pages that render editors on the sandbox domain set
+// $useSandboxConduit = true; editor uploads are then relayed through
+// assessment/sandboxconduit.php on the main domain.
+$useSandboxConduit = !empty($useSandboxConduit) && !empty($userid) &&
+	isset($useeditor) && !empty($_SESSION['useed']);
+if ($useSandboxConduit) {
+	require_once __DIR__ . '/../includes/sandboxconduitscope.php';
+	$useSandboxConduit = onSandboxHost();
+}
+if ($useSandboxConduit) {
+	// imathasLegacySandboxed: only 'uploadfile' goes through the conduit;
+	// this page's other requests use its own questionview token directly.
+	echo 'imathasSandboxed = true; imathasLegacySandboxed = true;';
+}
+echo "</script>";
 
 if (isset($CFG['locale'])) {
 	$lang = substr($CFG['locale'],0,2);
@@ -250,6 +268,11 @@ if (!empty($isfw)) {
 } else {
 	echo "<body>\n";
 }
+if ($useSandboxConduit) {
+	$conduitSrc = $GLOBALS['basesiteurl'] . '/assessment/sandboxconduit.php';
+	echo '<iframe id="apiconduit" title="" src="' . Sanitize::encodeStringForDisplay($conduitSrc) . '" style="display:none;" aria-hidden="true"></iframe>';
+	echo '<script>initSandboxBridge();</script>';
+}
 
 $insertinheaderwrapper = ' ';
 echo '<div class=mainbody>';
@@ -268,27 +291,27 @@ if (isset($cid) && !isset($flexwidth) && !isset($hideAllHeaderNav) && empty($isd
 	echo '<div id="navlistcont" role="navigation" aria-label="'._('Course Navigation').'">';
 	echo '<ul id="navlist">';
 
-	echo "<li><a href=\"$imasroot/course/course.php?cid=$cid\">Course</a></li> ";
+	echo "<li><a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=$cid\">Course</a></li> ";
 	if ($coursemsgset<4) { //messages
-		echo "<li><a href=\"$imasroot/msgs/msglist.php?cid=$cid\">Messages</a></li> ";
+		echo "<li><a href=\"{$GLOBALS['basesiteurl']}/msgs/msglist.php?cid=$cid\">Messages</a></li> ";
 	}
 
 	if (($coursetoolset&2)==0) { //forums
-		echo "<li><a href=\"$imasroot/forums/forums.php?cid=$cid\">Forums</a></li>";
+		echo "<li><a href=\"{$GLOBALS['basesiteurl']}/forums/forums.php?cid=$cid\">Forums</a></li>";
 	}
 
 	if (isset($teacherid)) { //Roster
-		echo "<li><a href=\"$imasroot/course/listusers.php?cid=$cid\">Roster</a></li>\n";
+		echo "<li><a href=\"{$GLOBALS['basesiteurl']}/course/listusers.php?cid=$cid\">Roster</a></li>\n";
 	}
 
 	if (($coursetoolset&1)==0) { //Calendar
-		echo "<li><a href=\"$imasroot/course/showcalendar.php?cid=$cid\">Calendar</a></li>\n";
+		echo "<li><a href=\"{$GLOBALS['basesiteurl']}/course/showcalendar.php?cid=$cid\">Calendar</a></li>\n";
 	}
 
-	echo "<li><a href=\"$imasroot/course/gradebook.php?cid=$cid\">Gradebook</a></li>"; //Gradebook
+	echo "<li><a href=\"{$GLOBALS['basesiteurl']}/course/gradebook.php?cid=$cid\">Gradebook</a></li>"; //Gradebook
 
 	if (!isset($haslogout)) { //Log out
-		echo "<li><a href=\"$imasroot/actions.php?action=logout\">Log Out</a></li>";
+		echo "<li><a href=\"{$GLOBALS['basesiteurl']}/actions.php?action=logout\">Log Out</a></li>";
 	}
 	echo '</ul>';
 

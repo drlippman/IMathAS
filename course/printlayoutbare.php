@@ -63,21 +63,21 @@ if ($overwriteBody==1) {
 	require_once "../header.php";
     echo "<div class=breadcrumb>$breadcrumbbase ";
     if (empty($_COOKIE['fromltimenu'])) {
-        echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+        echo " <a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
-	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">Add/Remove Questions</a> ";
+	echo "<a href=\"{$GLOBALS['basesiteurl']}/course/$addq.php?cid=$cid&aid=$aid\">Add/Remove Questions</a> ";
 	echo "&gt; Print Test</div>\n";
 
     if ($courseUIver == 1 || isset($CFG['GEN']['pandocserver'])) {
         echo '<div class="cpmid">';
         if ($courseUIver == 1) {
-            echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for in-browser printing</a>';
+            echo '<a href="'.$GLOBALS['basesiteurl'].'/course/printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for in-browser printing</a>';
         }
 	if (isset($CFG['GEN']['pandocserver'])) {
             if ($courseUIver == 1) {
                 echo ' | ';
 	}
-            echo '<a href="printlayoutword.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for Word</a>';
+            echo '<a href="'.$GLOBALS['basesiteurl'].'/course/printlayoutword.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for Word</a>';
         }
 	echo '</div>';
     }
@@ -360,7 +360,7 @@ if ($overwriteBody==1) {
 	$licurl = $GLOBALS['basesiteurl'] . '/course/showlicense.php?id=' . implode('-',$qn);
 	echo '<hr/><p style="font-size:70%">License info at: <a href="'.Sanitize::url($licurl).'">'.Sanitize::encodeStringForDisplay($licurl).'</a></p>';
 
-	echo "<div class=cbutn><a href=\"course.php?cid=$cid\">Return to course page</a></div>\n";
+	echo "<div class=cbutn><a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=$cid\">Return to course page</a></div>\n";
 
 
 

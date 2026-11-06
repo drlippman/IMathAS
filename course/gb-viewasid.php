@@ -154,7 +154,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 				}
 			}
 		}
-		header('Location: ' . $GLOBALS['basesiteurl'] ."/course/gb-viewasid.php?stu=$stu&asid=$asid&from=$from&cid=$cid&uid=$get_uid");
+		header('Location: ' . $GLOBALS['sandboxbaseurl'] ."/course/gb-viewasid.php?stu=$stu&asid=$asid&from=$from&cid=$cid&uid=$get_uid");
 
 	}
 	//PROCESS ANY TODOS
@@ -238,7 +238,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			':userid' => $get_uid,
             ':courseid' => $cid
 		));
-		header('Location: ' . $GLOBALS['basesiteurl'] ."/course/gb-viewasid.php?stu=$stu&asid=$asid&from=$from&cid=$cid&uid=$get_uid");
+		header('Location: ' . $GLOBALS['sandboxbaseurl'] ."/course/gb-viewasid.php?stu=$stu&asid=$asid&from=$from&cid=$cid&uid=$get_uid");
 
 	}
 	if (isset($_REQUEST['breakfromgroup']) && $isteacher) {
@@ -248,7 +248,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$stm->execute(array(':id'=>$asid));
 			$row = $stm->fetch(PDO::FETCH_NUM);
 			removegroupmember($row[1],$row[0]);
-			header('Location: ' . $GLOBALS['basesiteurl'] ."/course/gb-viewasid.php?stu=$stu&asid={$asid}&from=$from&cid=$cid&uid=$get_uid");
+			header('Location: ' . $GLOBALS['sandboxbaseurl'] ."/course/gb-viewasid.php?stu=$stu&asid={$asid}&from=$from&cid=$cid&uid=$get_uid");
 		} else {
 			$overwriteBody = true;
 			$body = getconfirmheader();
@@ -324,7 +324,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 	        );
 				}
 			}
-			header('Location: ' . $GLOBALS['basesiteurl'] ."/course/gb-viewasid.php?stu=$stu&asid=$asid&from=$from&cid=$cid&uid=$get_uid");
+			header('Location: ' . $GLOBALS['sandboxbaseurl'] ."/course/gb-viewasid.php?stu=$stu&asid=$asid&from=$from&cid=$cid&uid=$get_uid");
 		} else {
 			$isgroup = isasidgroup($asid);
 			$overwriteBody = true;
@@ -437,7 +437,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
         }
       }
       if ($err == '') {
-        header('Location: ' . $GLOBALS['basesiteurl'] ."/course/gb-viewasid.php?stu=$stu&asid=$asid&from=$from&cid=$cid&uid=$get_uid");
+        header('Location: ' . $GLOBALS['sandboxbaseurl'] ."/course/gb-viewasid.php?stu=$stu&asid=$asid&from=$from&cid=$cid&uid=$get_uid");
         exit;
       }
 			//unset($_GET['asid']);
@@ -581,6 +581,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			exit;
 		}
 		$useeditor='review';
+		$useSandboxConduit = true;
 		$_SESSION['coursetheme'] = $coursetheme;
 		$_SESSION['isteacher'] = $isteacher;
 		if ($isteacher || $istutor) {
@@ -637,29 +638,29 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 
 		echo "<div class=breadcrumb>$breadcrumbbase ";
 		if (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0) {
-			echo "<a href=\"course.php?cid=".Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+			echo "<a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=".Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 
 			if ($stu>0) {
-				echo "<a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
-				echo "&gt; <a href=\"gradebook.php?stu=$stu&cid=$cid\">Student Detail</a> &gt; ";
-				$backurl = "gradebook.php?stu=$stu&cid=$cid";
+				echo "<a href=\"{$GLOBALS['basesiteurl']}/course/gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
+				echo "&gt; <a href=\"{$GLOBALS['basesiteurl']}/course/gradebook.php?stu=$stu&cid=$cid\">Student Detail</a> &gt; ";
+				$backurl = "{$GLOBALS['basesiteurl']}/course/gradebook.php?stu=$stu&cid=$cid";
 			} else if ($_GET['from']=="isolate") {
-				echo " <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
-				echo "&gt; <a href=\"isolateassessgrade.php?cid=$cid&aid={$line['assessmentid']}\">View Scores</a> &gt; ";
-				$backurl = "isolateassessgrade.php?cid=$cid&aid={$line['assessmentid']}";
+				echo " <a href=\"{$GLOBALS['basesiteurl']}/course/gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
+				echo "&gt; <a href=\"{$GLOBALS['basesiteurl']}/course/isolateassessgrade.php?cid=$cid&aid={$line['assessmentid']}\">View Scores</a> &gt; ";
+				$backurl = "{$GLOBALS['basesiteurl']}/course/isolateassessgrade.php?cid=$cid&aid={$line['assessmentid']}";
 			} else if ($_GET['from']=="gisolate") {
-				echo "<a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
-				echo "&gt; <a href=\"isolateassessbygroup.php?cid=$cid&aid={$line['assessmentid']}\">View Group Scores</a> &gt; ";
-				$backurl = "isolateassessbygroup.php?cid=$cid&aid={$line['assessmentid']}";
+				echo "<a href=\"{$GLOBALS['basesiteurl']}/course/gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
+				echo "&gt; <a href=\"{$GLOBALS['basesiteurl']}/course/isolateassessbygroup.php?cid=$cid&aid={$line['assessmentid']}\">View Group Scores</a> &gt; ";
+				$backurl = "{$GLOBALS['basesiteurl']}/course/isolateassessbygroup.php?cid=$cid&aid={$line['assessmentid']}";
 			} else if ($_GET['from']=='stugrp') {
-				echo "<a href=\"managestugrps.php?cid=$cid&aid={$line['assessmentid']}\">Student Groups</a> &gt; ";
-				$backurl = "managestugrps.php?cid=$cid&aid={$line['assessmentid']}";
+				echo "<a href=\"{$GLOBALS['basesiteurl']}/course/managestugrps.php?cid=$cid&aid={$line['assessmentid']}\">Student Groups</a> &gt; ";
+				$backurl = "{$GLOBALS['basesiteurl']}/course/managestugrps.php?cid=$cid&aid={$line['assessmentid']}";
 			} else if ($_GET['from']=='gbtesting') {
-				echo "<a href=\"gb-testing.php?stu=0&cid=$cid\">Diagnostic Gradebook</a> &gt; ";
-				$backurl = "gb-testing.php?stu=0&cid=$cid";
+				echo "<a href=\"{$GLOBALS['basesiteurl']}/course/gb-testing.php?stu=0&cid=$cid\">Diagnostic Gradebook</a> &gt; ";
+				$backurl = "{$GLOBALS['basesiteurl']}/course/gb-testing.php?stu=0&cid=$cid";
 			} else {
-				echo "<a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> &gt; ";
-				$backurl = "gradebook.php?stu=0&cid=$cid";
+				echo "<a href=\"{$GLOBALS['basesiteurl']}/course/gradebook.php?stu=0&cid=$cid\">Gradebook</a> &gt; ";
+				$backurl = "{$GLOBALS['basesiteurl']}/course/gradebook.php?stu=0&cid=$cid";
 			}
 		}
 		if ($overwriteBody) { //doing a confirm action
@@ -796,17 +797,17 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 				$lpnote = ($exception['islatepass']>0)?" (LatePass)":"";
 				if ($useexception) {
 					echo "<p>Has exception$lpnote, with due date: ".tzdate("F j, Y, g:i a",$exped);
-					echo "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid=$asid&from=$from&stu=$stu'\">Edit Exception</button>";
+					echo "  <button type=\"button\" onclick=\"window.location.href='{$GLOBALS['basesiteurl']}/course/exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid=$asid&from=$from&stu=$stu'\">Edit Exception</button>";
 					echo "<br/>Original Due Date: ". ($line['enddate']==2000000000?"None":tzdate("F j, Y, g:i a",$line['enddate']));
 				} else {
 					echo "<p>Had exception$lpnote, with due date: ".tzdate("F j, Y, g:i a",$exped);
-					echo "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid=$asid&from=$from&stu=$stu'\">Edit Exception</button>";
+					echo "  <button type=\"button\" onclick=\"window.location.href='{$GLOBALS['basesiteurl']}/course/exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid=$asid&from=$from&stu=$stu'\">Edit Exception</button>";
 					echo "<br/>Assessment Due Date is being used instead: ". ($line['enddate']==2000000000?"None":tzdate("F j, Y, g:i a",$line['enddate']));
 
 				}
 			} else {
 				echo "<p>Due Date: ". ($line['enddate']==2000000000?"None":tzdate("F j, Y, g:i a",$line['enddate']));
-				echo "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid={$asid}&from=$from&stu=$stu'\">Make Exception</button>";
+				echo "  <button type=\"button\" onclick=\"window.location.href='{$GLOBALS['basesiteurl']}/course/exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid={$asid}&from=$from&stu=$stu'\">Make Exception</button>";
 			}
 			echo "</p>";
 			if ($LPblocked) {
@@ -1142,18 +1143,18 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 					echo '<br/>';
 				}
 				if ($isteacher) {
-					echo "<br/><a target=\"_blank\" href=\"$imasroot/msgs/msglist.php?cid=$cid&add=new&quoteq=$i-$qsetid-{$seeds[$i]}-{$line['assessmentid']}-{$line['ver']}&to=$get_uid\">Use in Msg</a>";
+					echo "<br/><a target=\"_blank\" href=\"{$GLOBALS['basesiteurl']}/msgs/msglist.php?cid=$cid&add=new&quoteq=$i-$qsetid-{$seeds[$i]}-{$line['assessmentid']}-{$line['ver']}&to=$get_uid\">Use in Msg</a>";
 					//having issues with greybox in assessments
 					//echo '<br/>';
 					//echo "<a href=\"#\" onclick=\"GB_show('Send Message','$imasroot/course/sendmsgmodal.php?sendtype=msg&cid=$cid&quoteq=$i-$qsetid-{$seeds[$i]}&to={$get_uid}',800,'auto')\" title=\"Send Message\">", _('Use in Message'), "</a>";
 
 
 					echo " | <a href=\"gb-viewasid.php?stu=$stu&cid=$cid&from=$from&asid={$asid}&uid=$get_uid&clearq=$i\">Clear Score</a> ";
-					echo "(Question ID: <a href=\"$imasroot/course/moddataset.php?id=$qsetid&cid=$cid&qid={$questions[$i]}&aid=$aid\">$qsetid</a>";
+					echo "(Question ID: <a href=\"{$GLOBALS['basesiteurl']}/course/moddataset.php?id=$qsetid&cid=$cid&qid={$questions[$i]}&aid=$aid\">$qsetid</a>";
 					echo ' Seed: '.Sanitize::onlyInt($seeds[$i]);
 					if (isset($CFG['GEN']['sendquestionproblemsthroughcourse'])) {
 						$quoteq = 'quoteq='.Sanitize::encodeUrlParam("0-$qsetid-{$seeds[$i]}-reperr-{$GLOBALS['assessver']}");
-						echo ". <a href=\"$imasroot/msgs/msglist.php?add=new&cid={$CFG['GEN']['sendquestionproblemsthroughcourse']}&to={$owners[$questions[$i]]}&title=Problem%20with%20question%20id%20$qsetid&$quoteq\" target=\"_blank\">Message owner</a> to report problems.";
+						echo ". <a href=\"{$GLOBALS['basesiteurl']}/msgs/msglist.php?add=new&cid={$CFG['GEN']['sendquestionproblemsthroughcourse']}&to={$owners[$questions[$i]]}&title=Problem%20with%20question%20id%20$qsetid&$quoteq\" target=\"_blank\">Message owner</a> to report problems.";
 					}
 					echo ')';
 
@@ -1219,7 +1220,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			}
 			echo "</div></p>";
 			if (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0) {
-				echo "<p><a href=\"gradebook.php?stu=$stu&cid=$cid\">Return to GradeBook</a></p>\n";
+				echo "<p><a href=\"{$GLOBALS['basesiteurl']}/course/gradebook.php?stu=$stu&cid=$cid\">Return to GradeBook</a></p>\n";
 			}
 		}
 		echo "</form>";
@@ -1239,9 +1240,9 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			previewpop.focus();
 		}</script>";
 		require_once "../header.php";
-		echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=". Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-		echo "&gt; <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
-		if ($stu>0) {echo "&gt; <a href=\"gradebook.php?stu=$stu&cid=$cid\">Student Detail</a> ";}
+		echo "<div class=breadcrumb>$breadcrumbbase <a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=". Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+		echo "&gt; <a href=\"{$GLOBALS['basesiteurl']}/course/gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
+		if ($stu>0) {echo "&gt; <a href=\"{$GLOBALS['basesiteurl']}/course/gradebook.php?stu=$stu&cid=$cid\">Student Detail</a> ";}
 		echo "&gt; Detail</div>";
 
 		$isdiag = false;
@@ -1387,7 +1388,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 
 		echo "<p>Total:  $totpt / $totposs  ($pc %)</p>\n";
 
-		echo "<p><a href=\"gradebook.php?stu=$stu&cid=$cid\">Return to GradeBook</a></p>\n";
+		echo "<p><a href=\"{$GLOBALS['basesiteurl']}/course/gradebook.php?stu=$stu&cid=$cid\">Return to GradeBook</a></p>\n";
 		require_once "../footer.php";
 
 	}

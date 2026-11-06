@@ -469,7 +469,7 @@ echo '<input type=hidden name=state id=state value="'.Sanitize::encodeStringForD
 
 echo '<div class="mce-content-body" style="text-align:right;font-size:70%;margin-right:5px;">';
 echo '<a style="color:#666" href="embedq2prefs.php" target="_blank">'._('Prefs').'</a> ';
-echo '<a style="color:#666" target="_blank" href="course/showlicense.php?id='.$qsid.'">'._('License').'</a>';
+echo '<a style="color:#666" target="_blank" href="'.$GLOBALS['basesiteurl'].'/course/showlicense.php?id='.$qsid.'">'._('License').'</a>';
 echo '</div>';
 echo '<script>
     $(function() {

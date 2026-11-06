@@ -171,10 +171,10 @@ if (isset($_SESSION['drill']) && empty($_GET['id'])) {
 
 	if ($_SESSION['drill']['mode']=='cntup' || $_SESSION['drill']['mode']=='cntdown') {
 		echo '<html><body>';
-		echo "<a href=\"" . $GLOBALS['basesiteurl'] . "/course/quickdrill.php$public\">Start</a>";
+		echo "<a href=\"" . $GLOBALS['sandboxbaseurl'] . "/course/quickdrill.php$public\">Start</a>";
 		echo '</body></html>';
 	} else {
-		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/quickdrill.php$public" . "&r=" . Sanitize::randomQueryStringParam());
+		header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/course/quickdrill.php$public" . "&r=" . Sanitize::randomQueryStringParam());
 	}
 	exit;
 }
@@ -214,7 +214,7 @@ $useeditor = 1;
 $useeqnhelper = 0;
 require_once "../assessment/header.php";
 if ($cid!=0) {
-	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 	echo "&gt; Drill</div>";
 }
 
@@ -248,7 +248,7 @@ if (isset($n) && count($scores)==$n && !$showans) {  //if student has completed 
 	if ($minutes>0) { echo "$minutes minutes ";}
 	echo "$seconds seconds</p>";
 	echo "<p>Score:  ".Sanitize::onlyFloat($curscore)." out of ".count($scores)." possible</p>";
-	$addr = $GLOBALS['basesiteurl'] . "/course/quickdrill.php?id=$qsetid&cid=$cid&sa=$sa&n=$n$publica";
+	$addr = $GLOBALS['sandboxbaseurl'] . "/course/quickdrill.php?id=$qsetid&cid=$cid&sa=$sa&n=$n$publica";
 	echo "<p><a href=\"$addr\">Again</a></p>";
 	if (!isset($_SESSION['drillresults'][$qsetid])) {
 		$_SESSION['drillresults'][$qsetid] = array();
@@ -267,7 +267,7 @@ if (isset($nc) && $curscore==$nc) {  //if student has completed their nc questio
 	echo "$seconds seconds</p>";
 
 	echo "<p>".count($scores)." tries used</p>";
-	$addr = $GLOBALS['basesiteurl'] . "/course/quickdrill.php?id=$qsetid&cid=$cid&sa=$sa&nc=$nc$publica";
+	$addr = $GLOBALS['sandboxbaseurl'] . "/course/quickdrill.php?id=$qsetid&cid=$cid&sa=$sa&nc=$nc$publica";
 	echo "<p><a href=\"$addr\">Again</a></p>";
 	if (!isset($_SESSION['drillresults'][$qsetid])) {
 		$_SESSION['drillresults'][$qsetid] = array();
@@ -294,7 +294,7 @@ if ($timesup == true) { //if time has expired
 	if ($hours>0) { echo "$hours hours ";}
 	if ($minutes>0) { echo "$minutes minutes ";}
 	echo "$seconds seconds</p>";
-	$addr = $GLOBALS['basesiteurl'] . "/course/quickdrill.php?id=$qsetid&cid=$cid&sa=$sa&t=$timelimit$publica";
+	$addr = $GLOBALS['sandboxbaseurl'] . "/course/quickdrill.php?id=$qsetid&cid=$cid&sa=$sa&t=$timelimit$publica";
 	echo "<p><a href=\"$addr\">Again</a></p>";
 	if (!isset($_SESSION['drillresults'][$qsetid])) {
 		$_SESSION['drillresults'][$qsetid] = array();
@@ -525,7 +525,7 @@ function getpts($sc) {
 
 function linkgenerator() {
 	global $urlmode;
-	$addr = $GLOBALS['basesiteurl'] . "/course/quickdrill.php";
+	$addr = $GLOBALS['sandboxbaseurl'] . "/course/quickdrill.php";
 	?>
 <html>
 <head>

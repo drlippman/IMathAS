@@ -324,7 +324,7 @@ if ($overwriteBody==1) {
 		printf("<div id=intro>%s</div>\n", Sanitize::outgoingHtml($line['intro']));
 		echo "</div>\n";
 		if (!$isfinal) {
-			echo "<div class=cbutn><a href=\"printtest.php?cid=$cid&aid=$aid\">Cancel</a></div>\n";
+			echo "<div class=cbutn><a href=\"{$GLOBALS['basesiteurl']}/course/printtest.php?cid=$cid&aid=$aid\">Cancel</a></div>\n";
 		}
 		echo "</div>\n";
 
@@ -408,7 +408,7 @@ if ($overwriteBody==1) {
 	if ($isfinal) {
 		$licurl = $GLOBALS['basesiteurl'] . '/course/showlicense.php?id=' . implode('-',$qn);
 		echo '<hr/><p style="font-size:70%">License info at: <a href="'.Sanitize::url($licurl).'">'.Sanitize::encodeStringForDisplay($licurl).'</a></p>';
-		echo "<div class=cbutn><a href=\"course.php?cid=$cid\">Return to course page</a></div>\n";
+		echo "<div class=cbutn><a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=$cid\">Return to course page</a></div>\n";
 	}
 	echo "</form>\n";
 

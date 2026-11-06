@@ -142,7 +142,7 @@
 			showEnterAssessmentBreadcrumbs($adata['name']);
 			echo '<p>'._('This assessment is past the due date, and is now in un-graded review mode where no scores will be saved.').'</p>';
 			echo '<p>'.sprintf(_('You have %d LatePass(es) available which you could use to re-open the assignment for scored work.'), $latepasses).'</p>';
-			echo '<p><button type="button" onclick="window.location.href=\'../course/redeemlatepass.php?cid='.$cid.'&aid='.$aid.'\'">'._('Use LatePass').'</button> ';
+			echo '<p><button type="button" onclick="window.location.href=\'' . $GLOBALS['basesiteurl'] . '/course/redeemlatepass.php?cid='.$cid.'&aid='.$aid.'\'">'._('Use LatePass').'</button> ';
 			echo _('This will re-open the assessment for graded work').'</p>';
 			echo '<p><a href="showtest.php?cid='.$cid.'&id='.$aid.'&goreview=true">'.('Continue in Review Mode').'</a> ';
 			echo '<span class="noticetext">'._('If you open the assessment in un-graded review mode now, you will not be able to use a LatePass later').'</span></p>';
@@ -160,7 +160,7 @@
 			if ($adata['avail']>0 && $now>$activestartdate) {
 
 				if (!$actas && $canuselatepass) {
-					echo "<p><a href=\"$imasroot/course/redeemlatepass.php?cid=$cid&aid=$aid\">", _('Use LatePass'), "</a></p>";
+					echo "<p><a href=\"{$GLOBALS['basesiteurl']}/course/redeemlatepass.php?cid=$cid&aid=$aid\">", _('Use LatePass'), "</a></p>";
 				}
 
 				if (isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype']==0 && $_SESSION['ltiitemid']==$aid) {
@@ -371,7 +371,7 @@
 					$_SESSION['groupid'] = $stugroupid;
 				} else {
 					if ($adata['isgroup']==3) {
-						echo "<html><body>", _('You are not yet a member of a group.  Contact your instructor to be added to a group.'), "  <a href=\"$imasroot/course/course.php?cid=".Sanitize::courseId($_GET['cid'])."\">Back</a></body></html>";
+						echo "<html><body>", _('You are not yet a member of a group.  Contact your instructor to be added to a group.'), "  <a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=".Sanitize::courseId($_GET['cid'])."\">Back</a></body></html>";
 						exit;
 					}
 					$stm = $DBH->prepare("INSERT INTO imas_stugroups (name,groupsetid) VALUES ('Unnamed group',:groupsetid)");
@@ -466,7 +466,7 @@
 				$_SESSION['timelimitmult'] = 1.0;
 			}
 			session_write_close();
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assessment/showtest.php");
+			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php");
 			exit;
 		} else { //returning to test
 
@@ -478,7 +478,7 @@
 				deleteasidfilesbyquery2('userid',$userid,$aid,1);
 				$stm = $DBH->prepare("DELETE FROM imas_assessment_sessions WHERE userid=:userid AND assessmentid=:assessmentid LIMIT 1");
 				$stm->execute(array(':userid'=>$userid, ':assessmentid'=>$aid));
-				header('Location: ' . $GLOBALS['basesiteurl'] . "/assessment/showtest.php?cid=" . Sanitize::courseId($_GET['cid']) . "&id=$aid");
+				header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=" . Sanitize::courseId($_GET['cid']) . "&id=$aid");
 				exit;
 			}
 			//Return to test.
@@ -540,7 +540,7 @@
 				}
 			}
 			session_write_close();
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assessment/showtest.php");
+			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php");
 		}
 		exit;
 	}
@@ -672,14 +672,14 @@
 	if (isset($_POST['asidverify']) && $_POST['asidverify']!=$testid) {
 		echo "<html><body>", _('Error.  It appears you have opened another assessment since you opened this one. ');
 		echo _('Only one open assessment can be handled at a time. Please reopen the assessment and try again. ');
-		echo "<a href=\"../course/course.php?cid={$testsettings['courseid']}\">", _('Return to course page'), "</a>";
+		echo "<a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid={$testsettings['courseid']}\">", _('Return to course page'), "</a>";
 		echo '</body></html>';
 		exit;
 	}
 	//verify group is ok
 	if ($testsettings['isgroup']>0 && !$isteacher &&  ($line['agroupid']==0 || ($_SESSION['groupid']>0 && $line['agroupid']!=$_SESSION['groupid']))) {
 		echo "<html><body>", _('Error.  Looks like your group has changed for this assessment. Please reopen the assessment and try again.');
-		echo "<a href=\"../course/course.php?cid={$testsettings['courseid']}\">", _('Return to course page'), "</a>";
+		echo "<a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid={$testsettings['courseid']}\">", _('Return to course page'), "</a>";
 		echo '</body></html>';
 		exit;
 	}
@@ -1120,7 +1120,7 @@
 			deleteasidfilesbyquery2('userid',$userid,$testsettings['id'],1);
 			$stm = $DBH->prepare("DELETE FROM imas_assessment_sessions WHERE userid=:userid AND assessmentid=:assessmentid LIMIT 1");
 			$stm->execute(array(':userid'=>$userid, ':assessmentid'=>$testsettings['id']));
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assessment/showtest.php?cid={$testsettings['courseid']}&id={$testsettings['id']}");
+			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid={$testsettings['courseid']}&id={$testsettings['id']}");
 			exit;
 		}
 
@@ -1160,6 +1160,7 @@
 	header("Cache-Control: no-cache, must-revalidate"); // HTTP/1.1
 	header("Expires: Mon, 26 Jul 1997 05:00:00 GMT"); // Date in the past
 	$useeditor = 1;
+	$useSandboxConduit = true;
 if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater'])) {
 
 	$cid = $testsettings['courseid'];
@@ -1214,7 +1215,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 
 	if (!$isdiag && !$isltilimited && empty($_SESSION['intreereader'])) {
 		if (isset($_SESSION['actas'])) {
-			echo "<div class=breadcrumb>$breadcrumbbase <a href=\"../course/course.php?cid={$testsettings['courseid']}\">{$_SESSION['coursename']}</a> ";
+			echo "<div class=breadcrumb>$breadcrumbbase <a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid={$testsettings['courseid']}\">{$_SESSION['coursename']}</a> ";
 			echo "&gt; <a href=\"../course/gb-viewasid.php?cid={$testsettings['courseid']}&amp;asid=$testid&amp;uid={$_SESSION['actas']}\">", _('Gradebook Detail'), "</a> ";
 			echo "&gt; ", _('View as student'), "</div>";
 		} else {
@@ -1223,11 +1224,11 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 			if (!isset($usernameinheader) || $usernameinheader==false) {
 				echo '<span class="floatright hideinmobile">';
 				if ($userfullname != ' ') {
-					echo "<a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','$imasroot/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\" title=\""._('User Preferences')."\" aria-label=\""._('Edit User Preferences')."\">";
+					echo "<a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','{$GLOBALS['basesiteurl']}/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\" title=\""._('User Preferences')."\" aria-label=\""._('Edit User Preferences')."\">";
 					echo "<span id=\"myname\">".Sanitize::encodeStringForDisplay($userfullname)."</span> ";
 					echo "<img style=\"vertical-align:top\" src=\"$staticroot/img/gears.svg\" alt=\"\"/></a>";
 				} else {
-					echo "<a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','$imasroot/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\">";
+					echo "<a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','{$GLOBALS['basesiteurl']}/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\">";
 					echo "<span id=\"myname\">".('User Preferences')."</span></a>";
 				}
 				echo '</span>';
@@ -1235,7 +1236,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 			if (isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype']==0) {
 				echo "$breadcrumbbase ", _('Assessment'), "</div>";
 			} else {
-				echo "$breadcrumbbase <a href=\"../course/course.php?cid={$testsettings['courseid']}\">{$_SESSION['coursename']}</a> ";
+				echo "$breadcrumbbase <a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid={$testsettings['courseid']}\">{$_SESSION['coursename']}</a> ";
 
 				echo "&gt; ", _('Assessment'), "</div>";
 			}
@@ -1243,11 +1244,11 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 	} else if ($isltilimited) {
 		echo '<div class="floatright">';
 		if ($userfullname != ' ') {
-			echo "<p><a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','$imasroot/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\" title=\""._('User Preferences')."\" aria-label=\""._('Edit User Preferences')."\">";
+			echo "<p><a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','{$GLOBALS['basesiteurl']}/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\" title=\""._('User Preferences')."\" aria-label=\""._('Edit User Preferences')."\">";
 			echo "<span id=\"myname\">".Sanitize::encodeStringForDisplay($userfullname)."</span> ";
 			echo "<img style=\"vertical-align:top\" src=\"$staticroot/img/gears.svg\" alt=\"\"/></a></p>";
 		} else {
-			echo "<p><a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','$imasroot/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\">";
+			echo "<p><a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','{$GLOBALS['basesiteurl']}/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\">";
 			echo "<span id=\"myname\">".('User Preferences')."</span></a></p>";
 		}
 		$out = '';
@@ -1255,7 +1256,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 			$stm = $DBH->prepare("SELECT COUNT(id) FROM imas_msgs WHERE msgto=:msgto AND courseid=:courseid AND viewed=0 AND deleted<2");
 			$stm->execute(array(':msgto'=>$userid, ':courseid'=>$cid));
 			$msgcnt = $stm->fetchColumn(0);
-			$out .= "<a href=\"$imasroot/msgs/msglist.php?cid=$cid\" onclick=\"return confirm('". _('This will discard any unsaved work.'). "');\">". _('Messages'). " ";
+			$out .= "<a href=\"{$GLOBALS['basesiteurl']}/msgs/msglist.php?cid=$cid\" onclick=\"return confirm('". _('This will discard any unsaved work.'). "');\">". _('Messages'). " ";
 			if ($msgcnt>0) {
 				$out .= '<span class="noticetext">('.$msgcnt.' new)</span>';
 			}
@@ -1266,7 +1267,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 			list($useexception, $canundolatepass, $canuselatepass) = $exceptionfuncs->getCanUseAssessException($exceptionrow, $testsettings);
 		}
 		if ($canuselatepass && !$isreview) {
-			$out .= "<a href=\"$imasroot/course/redeemlatepass.php?cid=$cid&aid={$testsettings['id']}\" onclick=\"return confirm('". _('This will discard any unsaved work.'). "');\">". _('Redeem LatePass'). "</a> ";
+			$out .= "<a href=\"{$GLOBALS['basesiteurl']}/course/redeemlatepass.php?cid=$cid&aid={$testsettings['id']}\" onclick=\"return confirm('". _('This will discard any unsaved work.'). "');\">". _('Redeem LatePass'). "</a> ";
 		}
 		if ($out != '') {
 			echo '<p>'.$out.'</p>';
@@ -1282,11 +1283,11 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 	} else if ($isdiag) {
 		echo '<div class="floatright">';
 		if ($userfullname != ' ') {
-			echo "<p><a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','$imasroot/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\" title=\""._('User Preferences')."\" aria-label=\""._('Edit User Preferences')."\">";
+			echo "<p><a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','{$GLOBALS['basesiteurl']}/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\" title=\""._('User Preferences')."\" aria-label=\""._('Edit User Preferences')."\">";
 			echo "<span id=\"myname\">".Sanitize::encodeStringForDisplay($userfullname)."</span> ";
 			echo "<img style=\"vertical-align:top\" src=\"$staticroot/img/gears.svg\" alt=\"\"/></a></p>";
 		} else {
-			echo "<p><a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','$imasroot/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\">";
+			echo "<p><a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','{$GLOBALS['basesiteurl']}/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\">";
 			echo "<span id=\"myname\">".('User Preferences')."</span></a></p>";
 		}
 		echo '</div>';
@@ -1736,7 +1737,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 					}
 				}
 				if ($allowregen && $qi[$questions[$last]]['allowregen']==1) {
-					$regenhref = $GLOBALS['basesiteurl'].'/assessment/'."showtest.php?action=shownext&amp;to=$last&amp;regen=$last";
+					$regenhref = $GLOBALS['sandboxbaseurl'].'/assessment/'."showtest.php?action=shownext&amp;to=$last&amp;regen=$last";
 					echo '<p><button type=button onclick="window.location.href=\''.$regenhref.'\'">'._('Try another similar question').'</button></p>';
 					//echo "<p><a href=\"showtest.php?action=shownext&to=$last&amp;regen=$last\">", _('Try another similar question'), "</a></p>\n";
 				}
@@ -1865,7 +1866,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 					if ($reattemptsremain && !$immediatereattempt && $reattemptduring) {
 						echo "<a href=\"showtest.php?action=skip&amp;to=$qn&amp;reattempt=$qn\">", _('Reattempt last question'), "</a>, ";
 					}
-					$regenhref = $GLOBALS['basesiteurl'].'/assessment/'."showtest.php?action=skip&amp;to=$qn&amp;regen=$qn";
+					$regenhref = $GLOBALS['sandboxbaseurl'].'/assessment/'."showtest.php?action=skip&amp;to=$qn&amp;regen=$qn";
 					echo '<button type=button onclick="window.location.href=\''.$regenhref.'\'">'._('Try another similar question').'</button>';
 					//echo "<a href=\"showtest.php?action=skip&amp;to=$qn&amp;regen=$qn\">", _('Try another similar question'), "</a>";
 					if ($immediatereattempt) {
@@ -2029,7 +2030,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 						$reattemptsremain = true;
 					}
 					if ($allowregen && $qi[$questions[$next]]['allowregen']==1) {
-						$regenhref = $GLOBALS['basesiteurl'].'/assessment/'."showtest.php?action=skip&amp;to=$next&amp;regen=$next";
+						$regenhref = $GLOBALS['sandboxbaseurl'].'/assessment/'."showtest.php?action=skip&amp;to=$next&amp;regen=$next";
 						echo '<p><button type=button onclick="window.location.href=\''.$regenhref.'\'">'._('Try another similar question').'</button></p>';
 						//echo "<p><a href=\"showtest.php?action=skip&amp;to=$next&amp;regen=$next\">", _('Try another similar question'), "</a></p>\n";
 					}
@@ -2115,7 +2116,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 					}
 				}
 				if ($allowregen && $qi[$questions[$qn]]['allowregen']==1) {
-					$regenhref = $GLOBALS['basesiteurl'].'/assessment/'."showtest.php?action=seq&amp;to=$qn&amp;regen=$qn";
+					$regenhref = $GLOBALS['sandboxbaseurl'].'/assessment/'."showtest.php?action=seq&amp;to=$qn&amp;regen=$qn";
 					echo '<p><button type=button onclick="window.location.href=\''.$regenhref.'\'">'._('Try another similar question').'</button></p>';
 					//echo "<p><a href=\"showtest.php?action=seq&amp;to=$qn&amp;regen=$qn\">", _('Try another similar question'), "</a></p>\n";
 				}
@@ -2322,7 +2323,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 
 			}
 			if ($allowregen && $qi[$questions[$qn]]['allowregen']==1) {
-				$regenhref = $GLOBALS['basesiteurl'].'/assessment/'."showtest.php?regen=$qn&amp;page=$page&amp;r=".Sanitize::randomQueryStringParam()."#embedqwrapper$qn";
+				$regenhref = $GLOBALS['sandboxbaseurl'].'/assessment/'."showtest.php?regen=$qn&amp;page=$page&amp;r=".Sanitize::randomQueryStringParam()."#embedqwrapper$qn";
 				echo '<p><button type=button onclick="window.location.href=\''.$regenhref.'\'">'._('Try another similar question').'</button></p>';
 
 				//echo "<p><a href=\"showtest.php?regen=$qn&page=$page#embedqwrapper$qn\">", _('Try another similar question'), "</a></p>\n";
@@ -2849,7 +2850,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 				echo '<div><button class="hamburger" id="videocuedmenubtn" aria-label="Video Navigation Menu" aria-hidden="true" aria-expanded="false" aria-controls="videonav"><span class="hamburger-box"><span class="hamburger-inner"></span></span></button></div>';
 				$intro = '';
 			}
-			echo '<script type="text/javascript">var assesspostbackurl="' . $GLOBALS['basesiteurl'] . '/assessment/showtest.php?embedpostback=true&action=scoreembed&page='.Sanitize::encodeUrlParam($_GET['page']).'";</script>';
+			echo '<script type="text/javascript">var assesspostbackurl="' . $GLOBALS['sandboxbaseurl'] . '/assessment/showtest.php?embedpostback=true&action=scoreembed&page='.Sanitize::encodeUrlParam($_GET['page']).'";</script>';
 			echo '<script type="text/javascript">$(function() { embedEnterHandler("qform");});</script>';
 			//using the full test scoreall action for timelimit auto-submits
 			echo "<form id=\"qform\" method=\"post\" enctype=\"multipart/form-data\" action=\"showtest.php?action=scoreall\" onsubmit=\"return doonsubmit(this,false,true)\">\n";
@@ -2978,7 +2979,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 						echo '<div class="prequestion">';
 						echo "<p>", _('No attempts remain on this problem.'), "</p>";
 						if ($allowregen && $qi[$questions[$i]]['allowregen']==1) {
-							$regenhref = $GLOBALS['basesiteurl'].'/assessment/'."showtest.php?regen=$i&amp;r=".Sanitize::randomQueryStringParam()."#embedqwrapper$i";
+							$regenhref = $GLOBALS['sandboxbaseurl'].'/assessment/'."showtest.php?regen=$i&amp;r=".Sanitize::randomQueryStringParam()."#embedqwrapper$i";
 							echo '<p><button type=button onclick="window.location.href=\''.$regenhref.'\'">'._('Try another similar question').'</button></p>';
 
 							//echo "<p><a href=\"showtest.php?regen=$i#embedqwrapper$i\">", _('Try another similar question'), "</a></p>\n";
@@ -3050,7 +3051,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 
 
 		} else if ($testsettings['displaymethod']=='LivePoll') {
-			echo '<script type="text/javascript">var assesspostbackurl="' . $GLOBALS['basesiteurl'] . '/assessment/showtest.php?embedpostback=true";</script>';
+			echo '<script type="text/javascript">var assesspostbackurl="' . $GLOBALS['sandboxbaseurl'] . '/assessment/showtest.php?embedpostback=true";</script>';
 			echo "<input type=\"hidden\" id=\"asidverify\" name=\"asidverify\" value=\"$testid\" />";
 			echo '<input type="hidden" id="disptime" name="disptime" value="'.time().'" />';
 			echo "<input type=\"hidden\" id=\"isreview\" name=\"isreview\" value=\"". ($isreview?1:0) ."\" />";
@@ -3764,14 +3765,14 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 			if ($or != '') {
 				echo ' '._('or').' ';
 			}
-			echo "<a href=\"../diag/index.php?id=$diagid\">", _('Exit Assessment'), "</a>\n";
+			echo "<a href=\"{$GLOBALS['basesiteurl']}/diag/index.php?id=$diagid\">", _('Exit Assessment'), "</a>\n";
 		} else if ($isltilimited || !empty($_SESSION['intreereader'])) {
 
 		} else {
 			if ($or != '') {
 				echo ' '._('or').' ';
 			}
-			echo "<a href=\"../course/course.php?cid={$testsettings['courseid']}\">", _('Return to Course Page'), "</a>\n";
+			echo "<a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid={$testsettings['courseid']}\">", _('Return to Course Page'), "</a>\n";
 		}
 		echo '</p>';
 	}

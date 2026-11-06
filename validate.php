@@ -675,7 +675,7 @@ if ($hasusername) {
         if ($_SESSION['diag_aver'][0] == 1 &&
             !in_array(basename($urlparts['path']), array('showtest.php', 'ltiuserprefs.php'))
         ) {
-            header('Location: ' . $GLOBALS['basesiteurl'] . "/assessment/showtest.php?r=" . Sanitize::randomQueryStringParam());
+            header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?r=" . Sanitize::randomQueryStringParam());
             exit;
         } else if ($_SESSION['diag_aver'][0] > 1 &&
             strpos($_SERVER['PHP_SELF'], 'assess2/') === false &&
@@ -723,7 +723,7 @@ if ($hasusername) {
                 if (isset($_SESSION['ltiitemver']) && $_SESSION['ltiitemver'] > 1) {
                     $breadcrumbbase = "<a href=\"{$GLOBALS['basesiteurl']}/assess2/?cid=" . Sanitize::courseId($_GET['cid']) . "&aid={$_SESSION['ltiitemid']}\">Assignment</a> &gt; ";
                 } else {
-                    $breadcrumbbase = "<a href=\"{$GLOBALS['basesiteurl']}/assessment/showtest.php?cid=" . Sanitize::courseId($_GET['cid']) . "&id={$_SESSION['ltiitemid']}\">Assignment</a> &gt; ";
+                    $breadcrumbbase = "<a href=\"{$GLOBALS['sandboxbaseurl']}/assessment/showtest.php?cid=" . Sanitize::courseId($_GET['cid']) . "&id={$_SESSION['ltiitemid']}\">Assignment</a> &gt; ";
                 }
             } else {
                 $breadcrumbbase = '';
@@ -747,7 +747,7 @@ if ($hasusername) {
                 if (isset($_SESSION['ltiitemver']) && $_SESSION['ltiitemver'] > 1) {
                     header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid={$_SESSION['ltiitemid']}&r=" . Sanitize::randomQueryStringParam());
                 } else {
-                    header('Location: ' . $GLOBALS['basesiteurl'] . "/assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}&r=" . Sanitize::randomQueryStringParam());
+                    header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}&r=" . Sanitize::randomQueryStringParam());
                 }
                 exit;
             }

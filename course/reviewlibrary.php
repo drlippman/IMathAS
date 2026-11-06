@@ -32,19 +32,19 @@ if ($myrights<20) {
 	}
 
 	if ($_GET['cid']==="admin") {
-		$curBreadcrumb = "$breadcrumbbase <a href=\"../admin/admin2.php\">Admin</a>";
-		$curBreadcrumb .= "&gt; <a href=\"managelibs.php?cid=admin\">Manage Libraries</a> &gt; Review Library";
+		$curBreadcrumb = "$breadcrumbbase <a href=\"{$GLOBALS['basesiteurl']}/admin/admin2.php\">Admin</a>";
+		$curBreadcrumb .= "&gt; <a href=\"{$GLOBALS['basesiteurl']}/course/managelibs.php?cid=admin\">Manage Libraries</a> &gt; Review Library";
 		if ($myrights == 100) {
 			$isadmin = true;
 		} else if ($myrights==75) {
 			$isgrpadmin = true;
 		}
 	} else if ($_GET['cid']==0) {
-		$curBreadcrumb = "<a href=\"../index.php\">Home</a> ";
-		$curBreadcrumb .= "&gt; <a href=\"managelibs.php?cid=$cid\">Manage Libraries</a> &gt; Review Library";
+		$curBreadcrumb = "<a href=\"{$GLOBALS['basesiteurl']}/index.php\">Home</a> ";
+		$curBreadcrumb .= "&gt; <a href=\"{$GLOBALS['basesiteurl']}/course/managelibs.php?cid=$cid\">Manage Libraries</a> &gt; Review Library";
 	} else {
-		$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a>";
-		$curBreadcrumb .= "&gt; <a href=\"managelibs.php?cid=$cid\">Manage Libraries</a> &gt; Review Library";
+		$curBreadcrumb = "$breadcrumbbase <a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a>";
+		$curBreadcrumb .= "&gt; <a href=\"{$GLOBALS['basesiteurl']}/course/managelibs.php?cid=$cid\">Manage Libraries</a> &gt; Review Library";
 	}
 
 	if (!isset($_REQUEST['lib'])) {
@@ -454,7 +454,7 @@ if ($overwriteBody==1) {
 		</p>
 
 		<p>
-			<a href="#" onclick="window.open('<?php echo $imasroot;?>/help.php?section=writingquestions','Help','width=400,height=300,toolbar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width-420))">Writing Questions Help</a>
+			<a href="#" onclick="window.open('<?php echo $GLOBALS['basesiteurl'];?>/help.php?section=writingquestions','Help','width=400,height=300,toolbar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width-420))">Writing Questions Help</a>
 			<a href="#" onclick="window.open('<?php echo $imasroot;?>/assessment/libs/libhelp.php','Help','width=400,height=300,toolbar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width-420))">Macro Library Help</a><BR>
 			Switch to:
 			<input type=button id=entrymode value="<?php if ($twobx) {echo "4-box entry";} else {echo "2-box entry";}?>" onclick="swapentrymode()" <?php if ($lineQSet['qcontrol']!='' || $lineQSet['answer']!='') echo "DISABLED"; ?>/>

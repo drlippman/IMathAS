@@ -54,3 +54,13 @@ function verifySandboxConduitScope(): ?array {
     }
     return $scope;
 }
+
+// True if the current request is being served from $CFG['sandbox-domain'].
+function onSandboxHost(): bool {
+    global $CFG;
+    if (empty($CFG['sandbox-domain'])) {
+        return false;
+    }
+    $hostPort = preg_replace('#^https?://#i', '', rtrim($CFG['sandbox-domain'], '/'));
+    return isset($_SERVER['HTTP_HOST']) && strcasecmp($_SERVER['HTTP_HOST'], $hostPort) === 0;
+}

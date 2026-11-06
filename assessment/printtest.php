@@ -134,7 +134,7 @@
 				} else {
 					if (!$isteacher) {
 						echo "Assessment is closed";
-						echo "<br/><a href=\"../course/course.php?cid={$testsettings['courseid']}\">Return to course page</a>";
+						echo "<br/><a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid={$testsettings['courseid']}\">Return to course page</a>";
 						exit;
 					}
 				}
@@ -145,7 +145,7 @@
 			} else {
 				if (!$isteacher) {
 					echo "Assessment is closed";
-					echo "<br/><a href=\"../course/course.php?cid={$testsettings['courseid']}\">Return to course page</a>";
+					echo "<br/><a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid={$testsettings['courseid']}\">Return to course page</a>";
 					exit;
 				}
 			}
