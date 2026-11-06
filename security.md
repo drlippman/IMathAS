@@ -14,6 +14,11 @@ You can allow passkeys as an alternative login method by
 enabling `$CFG['allow_passkeys']` and ensuring your loginpage
 includes the needed passkey login code; see `loginpage.php.dist`.
 
+You can allow Google signin as an alternative login method by 
+enabling `$CFG['allow_google_login']`, and setting the needed
+id and secret in the CFG, and adding the necessary code to your
+loginpage.php.
+
 ## Cross-Site Request Forgery
 
 There are a few levels/options here, depending on your need.
@@ -27,9 +32,7 @@ There are a few levels/options here, depending on your need.
 - Advanced: Since the system allows question writers to write 
   raw HTML and Javascript, there is the potential for a 
   malicious instuctor to write questions that initiate same-site
-  requests. With the basic CSRFP, the token is scoped so 
-  question-displaying pages can't POST to other pages, but they
-  can still GET. To prevent this the system can sandbox 
+  requests. To prevent this the system can sandbox 
   question display onto a separate domain. This requires setting 
   up a second subdomain that shares a cookie with the main domain.  
   That can be www.site.com and sb.site.com with domainlevel -2, 
