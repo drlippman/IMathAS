@@ -3,6 +3,7 @@
 //(c) 2007 David Lippman
 	$init_csrfp_scope = 'questionview';
 	require_once "../init.php";
+	require_once "../includes/sandboxdomainredirect.php";
 	require_once "../includes/TeacherAuditLog.php";
 
 	$isteacher = isset($teacherid);
@@ -239,7 +240,7 @@
                     'asid' => 'average', 'r' => Sanitize::randomQueryStringParam(),)));
 		} else {
 			$page++;
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/gradeallq.php?"
+			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/course/gradeallq.php?"
 				. Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
 					'qid' => $qid, 'page' => $page, 'r' => Sanitize::randomQueryStringParam(),)));
 		}
@@ -298,7 +299,7 @@
 	$placeinhead .= "<script type=\"text/javascript\">";
 	$placeinhead .= 'function jumptostu() { ';
 	$placeinhead .= '       var stun = document.getElementById("stusel").value; ';
-	$address = $GLOBALS['basesiteurl'] . "/course/gradeallq.php?";
+	$address = $GLOBALS['sandboxbaseurl'] . "/course/gradeallq.php?";
 	$address .= Sanitize::generateQueryStringFromMap(array('stu'=>$stu, 'cid'=>$cid, 'gbmode'=>$gbmode, 'aid'=>$aid, 'qid'=>$qid, 'ver'=>$ver));
 	$placeinhead .= "       var toopen = '$address&page=' + stun;\n";
 	$placeinhead .= "  	window.location = toopen; \n";

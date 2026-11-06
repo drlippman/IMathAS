@@ -326,7 +326,7 @@
 				echo '<span class="noticetext">Withdrawn</span> ';
 			}
 			echo Sanitize::encodeStringForDisplay($descrips[$qid]) . "</td>";
-			echo "<td><a href=\"gradeallq.php?stu=" . Sanitize::encodeUrlParam($stu) . "&cid=$cid&asid=average&aid=" . Sanitize::onlyInt($aid) . "&qid=" . Sanitize::onlyInt($qid) . "\" ";
+			echo "<td><a href=\"" . $GLOBALS['sandboxbaseurl'] . "/course/gradeallq.php?stu=" . Sanitize::encodeUrlParam($stu) . "&cid=$cid&asid=average&aid=" . Sanitize::onlyInt($aid) . "&qid=" . Sanitize::onlyInt($qid) . "\" ";
 			if (isset($needmanualgrade[$qid])) {
 				echo 'class="manualgrade" ';
 			}

@@ -1,6 +1,7 @@
 <?php
 	$init_csrfp_scope = 'questionview';
 	require_once "../init.php";
+	require_once "../includes/sandboxdomainredirect.php";
 	$isteacher = (isset($teacherid) || !empty($_SESSION['isteacher']));
 	if (!isset($_SESSION['sessiontestid']) && !$isteacher) {
 		echo "<html><body>Error. </body></html>\n";

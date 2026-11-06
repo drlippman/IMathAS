@@ -42,17 +42,21 @@ There are a few levels/options here, depending on your need.
   include any path in these, only protocol and domain; imasroot
   will be appended for path when needed. 
 
+Note that even with the Advanced setup, a malicious question 
+can make some post requests to question displaying pages, or 
+postMessage requests through the sandboxing conduit. As much 
+as possible, the scope of what it can touch is limited to 
+minimize the potential impact.  
+
+Note that if using the Advanced approach, uploads through the 
+editor will stop working on legacy assessment pages (showtest, 
+gb-viewasid, etc.)
+
 Note that the file upload whitelist won't allow `.html` or `.js`
 files by default if you're using a local filestore, and if 
 using AWS S3, it will always use the AWS domain for those types
 of files, ensuring no same-site requests are coming from
 user uploaded files.
-
-Note that even with the Advanced setup, a malicious question 
-can make some post requests to question displaying pages, or 
-postMessage requests through the sandboxing conduit. As much 
-as possible, the scope of what it can touch is limited to 
-minimize the potential impact.
 
 For testing on a development server, you can likely use
 `http://www.test.localhost` and `http://sb.test.localhost` for 
