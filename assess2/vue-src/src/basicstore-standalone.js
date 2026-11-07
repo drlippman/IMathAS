@@ -70,11 +70,6 @@ export function getQuestionState () {
 // Persistence: resume an in-progress attempt after a refresh.  Everything is
 // wrapped in try/catch, since storage can be unavailable or blocked.
 const STORAGE_PREFIX = 'imasbasic-';
-const NOSAVE_KEYS = ['html', 'jsparams', 'soln', 'solnopts', 'rendered', 'parts',
-  'score', 'rawscore', 'gbscore', 'gbrawscore', 'status', 'try', 'canretry',
-  'canretry_primary', 'tries_remaining', 'tries_remaining_range', 'canregen',
-  'regens_remaining', 'has_details', 'did_jump_to_ans', 'drillend_in',
-  'drilllastoutcome'];
 let saveTimer = null;
 
 function loadSaved (aid) {
@@ -82,7 +77,7 @@ function loadSaved (aid) {
     const raw = window.localStorage.getItem(STORAGE_PREFIX + aid);
     if (raw) {
       const d = JSON.parse(raw);
-      if (d && d.v === 1) { return d; }
+      if (d && d.v === 2) { return d; }
     }
   } catch (e) {
     // empty
@@ -98,22 +93,48 @@ function clearSaved (aid) {
   }
 }
 
+// Score history for by_assessment quizzes: [{ date, score }], kept per assessment
+const HIST_PREFIX = 'imasbasichist-';
+
+function loadHistory (aid) {
+  try {
+    const raw = window.localStorage.getItem(HIST_PREFIX + aid);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (Array.isArray(d)) { return d; }
+    }
+  } catch (e) {
+    // empty
+  }
+  return [];
+}
+
+function saveHistory (aid, hist) {
+  try {
+    window.localStorage.setItem(HIST_PREFIX + aid, JSON.stringify(hist));
+  } catch (e) {
+    // empty
+  }
+}
+
+function clearHistory (aid) {
+  try {
+    window.localStorage.removeItem(HIST_PREFIX + aid);
+  } catch (e) {
+    // empty
+  }
+}
+
 function saveNow () {
   saveTimer = null;
   const ai = store.assessInfo;
   if (!ai || !ai.has_active_attempt || store.attemptEnded || !ai.questions) { return; }
   try {
-    const questions = ai.questions.map(q => {
-      const o = {};
-      for (const k in q) {
-        if (NOSAVE_KEYS.indexOf(k) === -1) { o[k] = q[k]; }
-      }
-      return o;
-    });
+    // question settings are always reloaded from the server, so only the
+    // attempt itself (start time and per-question versions/tries) is kept
     window.localStorage.setItem(STORAGE_PREFIX + store.aid, JSON.stringify({
-      v: 1,
+      v: 2,
       starttime: ai.starttime,
-      questions: questions,
       qstate: qstate
     }));
   } catch (e) {
@@ -175,6 +196,12 @@ export const actions = {
     store.inTransit = true;
     store.errorMsg = null;
     store.inAssess = false;
+    if (doreset) {
+      // wipe everything stored for this assessment: in-progress work and history
+      clearSaved(store.aid);
+      clearHistory(store.aid);
+      store.attemptEnded = false;
+    }
     window.$.ajax({
       url: store.APIbase + 'basicloadassess.php?aid=' + encodeURIComponent(store.aid) +
         '&cid=' + encodeURIComponent(store.cid),
@@ -208,12 +235,18 @@ export const actions = {
   restoreSaved () {
     const ai = store.assessInfo;
     const saved = loadSaved(store.aid);
-    if (!saved || !saved.questions || saved.questions.length !== ai.questions.length) {
+    if (!saved || !saved.qstate) { return; }
+    // discard if the assessment's questions have changed since it was saved
+    const same = ai.questions.length === Object.keys(saved.qstate).length &&
+      ai.questions.every((q, qn) => {
+        const rec = saved.qstate[qn];
+        return rec && rec.versions && rec.versions.length > 0 &&
+          rec.usedQids && rec.usedQids[0] === q.qid;
+      });
+    if (!same) {
+      clearSaved(store.aid);
       return;
     }
-    saved.questions.forEach((sq, qn) => {
-      Object.assign(ai.questions[qn], sq);
-    });
     for (const qn in saved.qstate) {
       qstate[qn] = saved.qstate[qn];
     }
@@ -224,11 +257,18 @@ export const actions = {
   },
   // fill in fields the views expect that the server would normally supply
   initAssessInfo (data) {
+    const byAssess = data.submitby === 'by_assessment';
+    // history survives restarts: prefer the in-memory copy, else storage
+    const hist = !byAssess ? []
+      : (data.prev_attempts && data.prev_attempts.length > 0
+        ? data.prev_attempts : loadHistory(store.aid));
     Object.assign(data, {
       in_practice: false,
       has_active_attempt: false,
-      prev_attempts: [],
-      scored_attempt: {},
+      prev_attempts: hist,
+      scored_attempt: hist.length > 0 ? { score: hist[hist.length - 1].score } : {},
+      // no real limit on retakes; the settings list hides this value
+      allowed_attempts: byAssess ? 9999 : data.allowed_attempts,
       can_retake: true,
       can_use_latepass: 0,
       latepasses_avail: 0,
@@ -238,6 +278,7 @@ export const actions = {
       singleshowwork: 0,
       groupmax: 0,
       userfullname: '',
+      standalone: true,
       retakewait: 0,
       timelimit_multiplier: 1,
       show_results: true
@@ -850,7 +891,15 @@ export const actions = {
     }
     ai.score = totalScore(ai.questions);
     ai.scored_attempt = { score: ai.score };
-    ai.prev_attempts = [{ score: ai.score }];
+    if (ai.submitby === 'by_assessment') {
+      ai.prev_attempts = ai.prev_attempts.concat([{
+        date: new Date().toLocaleString(),
+        score: ai.score
+      }]);
+      saveHistory(store.aid, ai.prev_attempts);
+    } else {
+      ai.prev_attempts = [{ score: ai.score }];
+    }
     ai.can_retake = (ai.submitby === 'by_question') ? false : true;
     // scores may now be visible, and answers may now show
     return this.loadAllQuestions(false, true).then(() => {

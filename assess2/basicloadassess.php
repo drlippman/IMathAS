@@ -32,7 +32,6 @@ $out = $assess_info->extractSettings($include_from_assess_info);
 
 // features that need a user or a server record are off
 $out['help_features'] = array('message' => false, 'forum' => 0);
-$out['allowed_attempts'] = 1;
 $out['available'] = 'yes';
 $out['isgroup'] = 0;
 $out['can_view_all'] = false;

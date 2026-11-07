@@ -69,7 +69,8 @@ export default {
         }
 
         // retakes
-        if (settings.submitby === 'by_assessment' && settings.allowed_attempts > 1) {
+        if (settings.submitby === 'by_assessment' && settings.allowed_attempts > 1 &&
+          settings.allowed_attempts < 9999) {
           out.push(this.getAttemptsObj());
         }
 

@@ -83,7 +83,7 @@
         </button>
       </p>
       <p v-if="showReset">
-        {{ $t('launch-resetmsg') }}
+        {{ aInfo.standalone ? $t('launch-resetmsg_stored') : $t('launch-resetmsg') }}
         <br/>
         <button
           type="button"
@@ -236,7 +236,7 @@ export default {
       return store.assessInfo.can_view_all && !this.aInfo.view_as_stu;
     },
     showReset () {
-      return this.aInfo.is_teacher &&
+      return (this.aInfo.is_teacher || this.aInfo.standalone) &&
         !this.aInfo.view_as_stu &&
         (this.aInfo.has_active_attempt ||
           this.aInfo.prev_attempts.length > 0 ||
@@ -309,7 +309,15 @@ export default {
       actions.endAssess();
     },
     doReset () {
-      actions.loadAssessData(null, true);
+      if (this.aInfo.standalone) {
+        store.confirmObj = {
+          body: 'launch-resetconfirm',
+          ok: 'launch-doreset',
+          action: () => actions.loadAssessData(null, true)
+        };
+      } else {
+        actions.loadAssessData(null, true);
+      }
     },
     updateNewGroup (newMembers) {
       this.newGroupMembers = newMembers;
