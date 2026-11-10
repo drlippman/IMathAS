@@ -328,7 +328,8 @@ export default {
     showUserPrefs () {
       window.GB_show(
         this.$t('lti-userprefs'),
-        store.APIbase + '../admin/ltiuserprefs.php?cid=' + store.cid + '&greybox=true',
+        store.APIbase + '../admin/ltiuserprefs.php?' +
+          (window.basicApp ? 'public=1' : 'cid=' + store.cid) + '&greybox=true',
         800, 'auto', true, 0, 0,
         { label: 'Update Info', func: 'doSubmit' }
       );

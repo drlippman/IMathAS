@@ -79,8 +79,8 @@ if (!empty($_SERVER['HTTP_REFERER']) && basename((string) parse_url($_SERVER['HT
   <strong>We're sorry but <?php echo $installname; ?> doesn't work properly without JavaScript enabled. Please enable it to continue.</strong>
 </noscript>
 <div id="app"></div>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic.js?v=z-fKDAQe"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic-legacy.js?v=DAAched5"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic.js?v=Bm-gIWeG"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic-legacy.js?v=BCuB5RDs"></script>
 <?php
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">
   <span id="ehddtext"></span>
