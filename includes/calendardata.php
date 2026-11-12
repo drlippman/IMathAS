@@ -94,6 +94,8 @@ function getCalendarEventData($cid, $userid, $stuview = false) {
 	$secmap = array('A'=>array(), 'F'=>array());
 	if (isset($studentid) && !empty($studentinfo['section'])) {
 		$secmap = loadSectionDates($cid, $studentinfo['section']);
+	} else if (isset($tutorid) && !empty($tutorsection)) {
+		$secmap = loadSectionDates($cid, $tutorsection);
 	}
 	$secAids = array_map('intval', array_keys($secmap['A']));
 	$secFids = array_map('intval', array_keys($secmap['F']));

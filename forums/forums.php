@@ -96,6 +96,14 @@
 			}
 		}
 	}
+	// section dates for section-limited tutors (display only; tutors still see all forums)
+	if (isset($tutorid) && !isset($teacherid) && !empty($tutorsection)) {
+		require_once "../includes/sectiondates.php";
+		$secmap = loadSectionDates($cid, $tutorsection);
+		foreach ($forumdata as $fid=>$fd) {
+			$forumdata[$fid] = applySectionForum($fd, $secmap);
+		}
+	}
 	//pull exceptions, as they may extend the enddate
 	$exceptions = array();
 	if (isset($studentid) && !$inInstrStuView && count($forumdata)>0) {

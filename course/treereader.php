@@ -354,8 +354,15 @@ function printlist($items) {
 				 $stm = $DBH->prepare("SELECT name,summary,startdate,enddate,reviewdate,LPcutoff,deffeedback,reqscore,reqscorejson,reqscoretype,avail,allowlate,timelimit,displaymethod,ver,id,date_by_lti FROM imas_assessments WHERE id=:id AND courseid=:cid");
 				 $stm->execute(array(':id'=>$typeid, ':cid'=>$cid));
 				 $line = $stm->fetch(PDO::FETCH_ASSOC);
+				 global $tutorid, $tutorsection;
+				 $datesec = '';
 				 if (!$viewall && !empty($studentinfo['section'])) {
-					 $line = applySectionAssess($line, loadSectionDates($cid, $studentinfo['section']));
+					 $datesec = $studentinfo['section'];
+				 } else if ($viewall && isset($tutorid) && !empty($tutorsection)) {
+					 $datesec = $tutorsection;
+				 }
+				 if ($datesec !== '') {
+					 $line = applySectionAssess($line, loadSectionDates($cid, $datesec));
 				 }
 				 if (isset($exceptions[$item])) {
 				 	 $useexception = $exceptionfuncs->getCanUseAssessException($exceptions[$item], $line, true);

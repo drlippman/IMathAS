@@ -83,6 +83,13 @@
 		$calsection = $_SESSION[$cid.'viewcalsec'];
 		$calsectionedit = $editingon;
 	}
+	if (!isset($teacherid) && !$viewcalasstu && isset($studentid)) {
+		// real student (or student view): use their own section
+		$calsection = trim((string) ($studentinfo['section'] ?? ''));
+	} else if (!isset($teacherid) && isset($tutorid) && !empty($tutorsection)) {
+		// section-limited tutor
+		$calsection = $tutorsection;
+	}
 
 	require_once "../includes/exceptionfuncs.php";
 
