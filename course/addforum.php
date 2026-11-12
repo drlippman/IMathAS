@@ -251,10 +251,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			require_once "../includes/sectiondates.php";
 			$secchanges = saveSectionDatesFromForm($cid, 'F', $newforumid, $_POST['sectiondates_json'] ?? null,
 				array('startdate'=>$startdate, 'enddate'=>$enddate));
-			if (!empty($secchanges) && !empty($_GET['id'])) {
-				require_once "../includes/TeacherAuditLog.php";
-				TeacherAuditLog::addTracking($cid, "Forum Settings Change", $newforumid, array('section_dates'=>$secchanges));
-			}
 		}
 		$stm = $DBH->prepare("SELECT id FROM imas_forum_subscriptions WHERE forumid=:forumid AND userid=:userid");
 		$stm->execute(array(':forumid'=>$newforumid, ':userid'=>$userid));
@@ -643,7 +639,13 @@ if ($overwriteBody==1) {
 		if (cur === '') { sel.selectedIndex = 0; }
 		var newname = el('input', {type:'text', size:20, maxlength:40, 'data-k':'newsection', 'aria-label':L['new'], style:'display:none'});
 		newname.value = data.newsection || '';
-		sel.addEventListener('change', function() { newname.style.display = (sel.value === '__new__') ? '' : 'none'; });
+		// date fields stay hidden until a section is chosen (or a new section name is typed)
+		var fwrap = el('div');
+		function updFields() {
+			fwrap.style.display = (sel.value === '' || (sel.value === '__new__' && newname.value.replace(/^\s+|\s+$/g, '') === '')) ? 'none' : '';
+		}
+		sel.addEventListener('change', function() { newname.style.display = (sel.value === '__new__') ? '' : 'none'; updFields(); });
+		newname.addEventListener('input', updFields);
 		var rm = el('button', {type:'button', 'class':'secondarybtn'}, L.remove);
 		rm.addEventListener('click', function() { list.removeChild(box); });
 		box.appendChild(sel); box.appendChild(document.createTextNode(' '));
@@ -671,14 +673,16 @@ if ($overwriteBody==1) {
 			function upd() { wrap.style.display = (m.value === 'date') ? '' : 'none'; }
 			m.addEventListener('change', upd); upd();
 			line.appendChild(m); line.appendChild(wrap);
-			box.appendChild(line);
+			fwrap.appendChild(line);
 		});
+		box.appendChild(fwrap);
 		for (var i = 0; i < options.length; i++) {
 			if (options[i].nostudents && options[i].name.toLowerCase() === cur.toLowerCase()) {
 				box.appendChild(el('div', {'class':'noticetext'}, L.nostudents));
 			}
 		}
 		newname.style.display = (sel.value === '__new__') ? '' : 'none';
+		updFields();
 		list.appendChild(box);
 	}
 	initial.forEach(addRow);

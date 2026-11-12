@@ -548,12 +548,23 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm = $DBH->prepare($query);
 			$stm->execute($qarr);
 
-			if ($taken && $stm->rowCount()>0) {
+			// section dates
+			$secchanges = array();
+			if ($dates_by_lti == 0 && $toset['avail'] == 1) {
+				require_once "../includes/sectiondates.php";
+				$secchanges = saveSectionDatesFromForm($cid, 'A', $assessmentId, $_POST['sectiondates_json'] ?? null,
+					array('startdate' => $toset['startdate'] ?? $curassess['startdate'], 'enddate' => $toset['enddate'] ?? $curassess['enddate']));
+			}
+
+			if ($taken && ($stm->rowCount()>0 || !empty($secchanges))) {
 				$metadata = array();
 				foreach ($curassess as $k=>$v) {
 					if (isset($toset[$k]) && $toset[$k] != $v) {
 						$metadata[$k] = ['old'=>$v, 'new'=>$toset[$k]];
 					}
+				}
+				if (!empty($secchanges)) {
+					$metadata['section_dates'] = $secchanges;
 				}
 				$result = TeacherAuditLog::addTracking(
 				    $cid,
@@ -597,17 +608,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				}
 			}
 			*/
-			// section dates
-			if ($dates_by_lti == 0 && $toset['avail'] == 1) {
-				require_once "../includes/sectiondates.php";
-				$secchanges = saveSectionDatesFromForm($cid, 'A', $assessmentId, $_POST['sectiondates_json'] ?? null,
-					array('startdate' => $toset['startdate'] ?? $curassess['startdate'], 'enddate' => $toset['enddate'] ?? $curassess['enddate']));
-				if (!empty($secchanges)) {
-					TeacherAuditLog::addTracking($cid, "Assessment Settings Change", $assessmentId,
-						array('section_dates' => $secchanges));
-				}
-			}
-
 			// Delete any teacher or tutor attempts on this assessment
 			$query = 'DELETE iar FROM imas_assessment_records AS iar JOIN
 				imas_teachers AS usr ON usr.userid=iar.userid AND usr.courseid=?

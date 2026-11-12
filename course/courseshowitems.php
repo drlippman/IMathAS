@@ -43,8 +43,9 @@ function sectionDatesNote($itemid, $canedit, $br = false)
     if (!isset($marks[$itemid])) {return '';}
     $names = implode(', ', $marks[$itemid]);
     $label = (count($marks[$itemid]) > 2) ? sprintf(_('%d sections'), count($marks[$itemid])) : $names;
-    return ($br ? '<br/>' : ' ') . '<span class="small sectiondatemark" title="' .
-        Sanitize::encodeStringForDisplay(sprintf(_('Different dates for sections: %s'), $names)) . '">(' .
+    return ($br ? '<br/>' : ' ') . '<span class="small sectiondatemark"' .
+        (count($marks[$itemid]) > 2 ? 'data-tip="' . Sanitize::encodeStringForDisplay(sprintf(_('Different dates for sections: %s'), $names)) . '"' : '')
+        .'>(' .
         sprintf(_('Section dates: %s'), Sanitize::encodeStringForDisplay($label)) . ')</span>';
 }
 function enditem($canedit)
