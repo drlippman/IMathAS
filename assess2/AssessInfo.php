@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/../includes/exceptionfuncs.php';
 require_once __DIR__ . '/../includes/Rand.php';
+require_once __DIR__ . '/../includes/sectiondates.php';
 /**
  * Primary class for working with assessment settings
  */
@@ -20,6 +21,7 @@ class AssessInfo
   private $exception = null;
   private $exceptionfunc = null;
   private $resetdata = array();
+  private $sectionBase = null;
 
 
  /**
@@ -74,8 +76,46 @@ class AssessInfo
       }
 
       $this->assessData = self::normalizeSettings($assessData);
+      // remember course-default dates so section dates can be (re)applied per student
+      $this->sectionBase = [
+        'startdate' => $this->assessData['startdate'],
+        'enddate' => $this->assessData['enddate'],
+        'LPcutoff' => $this->assessData['LPcutoff'],
+      ];
 
       $this->setAvailable();
+  }
+
+  /**
+   * Apply (or clear) section dates over the assessment's default dates.
+   * Must be called before setException, since individual exceptions are
+   * evaluated relative to the section dates.
+   * Safe to call repeatedly with different sections.
+   * @param  string $section  the student's section ('' for none)
+   * @return void
+   */
+  public function setSection($section) {
+    if ($this->sectionBase === null) { return; }
+    $row = $this->sectionBase;
+    $row['id'] = $this->curAid;
+    $row['date_by_lti'] = $this->assessData['date_by_lti'] ?? 0;
+    $section = trim((string) $section);
+    if ($section !== '') {
+      $row = applySectionAssess($row, loadSectionDates($this->cid, $section));
+    }
+    $this->assessData['startdate'] = $row['startdate'];
+    $this->assessData['enddate'] = $row['enddate'];
+    $this->assessData['LPcutoff'] = $row['LPcutoff'];
+    $this->assessData['enddate_in'] = $row['enddate'] - time() - 5;
+    $this->assessData['latepass_enddate'] = self::calcLatepassEnddate(
+      $row['enddate'], $row['LPcutoff'], $this->assessData['allowlate']);
+    // keep reset data in sync, so setException resets to the section dates
+    if (!empty($this->resetdata)) {
+      foreach (['startdate','enddate','enddate_in','latepass_enddate'] as $key) {
+        $this->resetdata[$key] = $this->assessData[$key];
+      }
+    }
+    $this->setAvailable();
   }
 
 
@@ -89,6 +129,9 @@ class AssessInfo
    * @return void
    */
   public function loadException($uid, $isstu, $latepasses=0, $latepasshrs=24, $courseenddate=2000000000) {
+    if ($isstu) {
+      $this->setSection(getStudentSection($this->cid, $uid));
+    }
     if (!$isstu && $this->assessData['date_by_lti'] > 0 && isset($_SESSION['lti_duedate'])) {
       // fake exception for teachers from LTI
       $fakeexception = [
@@ -1240,6 +1283,31 @@ class AssessInfo
 
 
  /**
+  * Get latest date latepass can extend to
+  * @param  int $enddate   the (default or section) due date
+  * @param  int $LPcutoff  latepass cutoff, 0 for none
+  * @param  int $allowlate the allowlate setting
+  * @return int
+  */
+  private static function calcLatepassEnddate($enddate, $LPcutoff, $allowlate) {
+    if ($allowlate == 0) {
+        $lp_enddate = $enddate;
+    } else {
+        $allowlate = ($allowlate % 10) - 1; // ignore "allow use after"
+        if ($allowlate == 0) { // this is now "unlimited"
+            $lp_enddate = 2000000000;
+        } else {
+            $lp_enddate = strtotime("+".($GLOBALS['latepasshrs']*$allowlate)." hours", $enddate);
+        }
+    }
+    $lp_enddate = min($lp_enddate, $GLOBALS['courseenddate']);
+    if ($LPcutoff > 0) {
+        $lp_enddate = min($lp_enddate, $LPcutoff);
+    }
+    return $lp_enddate;
+  }
+
+ /**
   * Normalizes assessment settings pulled from the database
   * @param  array $settings   Assessment settings assoc array from the database.
   * @return array             Normalized $settings.
@@ -1438,23 +1506,8 @@ class AssessInfo
     }
     $settings['earlybonus'] = [$settings['earlybonus']%100, floor($settings['earlybonus'] / 100)]; 
 
-    // get latest date latepass can extend to
-    $allowlate = $settings['allowlate'];
-    if ($settings['allowlate'] == 0) {
-        $lp_enddate = $settings['enddate'];
-    } else {
-        $allowlate = ($settings['allowlate'] % 10) - 1; // ignore "allow use after"
-        if ($allowlate == 0) { // this is now "unlimited"
-            $lp_enddate = 2000000000;
-        } else {
-            $lp_enddate = strtotime("+".($GLOBALS['latepasshrs']*$allowlate)." hours", $settings['enddate']);
-        }
-    }
-    
-    $settings['latepass_enddate'] = min($lp_enddate, $GLOBALS['courseenddate']);
-    if ($settings['LPcutoff'] > 0) {
-        $settings['latepass_enddate'] = min($settings['latepass_enddate'], $settings['LPcutoff']);
-    }
+    $settings['latepass_enddate'] = self::calcLatepassEnddate(
+      $settings['enddate'], $settings['LPcutoff'], $settings['allowlate']);
 
     //unpack itemorder
     $itemorder = json_decode($settings['itemorder'], true);

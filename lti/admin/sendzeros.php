@@ -52,6 +52,13 @@ if ($lastrun === null || $lastrun == 0) {
 
 $now = time();
 
+// effective due date for a student: section due date if one is set (and the
+// assessment's dates aren't set by the LMS), otherwise the assessment's date.
+// Section matching uses the table's case-insensitive collation.
+$effend = "(CASE WHEN ia.date_by_lti=0 AND ise.enddate IS NOT NULL THEN ise.enddate ELSE ia.enddate END)";
+$sectionjoin = "LEFT JOIN imas_section_exceptions AS ise ON ise.itemtype='A' AND
+        ise.itemid=ia.id AND ise.courseid=ia.courseid AND ise.section=istu.section";
+
 // get zeros to send, default due dates:
 $query = "SELECT ia.id,ilu.ltiuserid,ilu.org,ili.lineitem,iar.status,iar.score,
     istu.userid
@@ -61,12 +68,13 @@ $query = "SELECT ia.id,ilu.ltiuserid,ilu.org,ili.lineitem,iar.status,iar.score,
     JOIN imas_lti_lineitems AS ili ON ili.itemtype=0 AND ili.typeid=ia.id AND ili.lticourseid=ilc.id
     JOIN imas_students AS istu ON ic.id=istu.courseid
     JOIN imas_ltiusers AS ilu ON ilu.userid=istu.userid AND ilu.org=ilc.org
+    $sectionjoin
     LEFT JOIN imas_exceptions AS ie ON ie.userid=istu.userid AND
         ie.assessmentid=ia.id AND ie.itemtype='A'
     LEFT JOIN imas_assessment_records AS iar ON iar.userid=istu.userid AND
         iar.assessmentid=ia.id
-    WHERE ia.enddate < :now AND ia.enddate > :lastrun AND
-        (ie.enddate IS NULL OR ie.is_lti=1 OR ie.enddate<ia.enddate)
+    WHERE $effend < :now AND $effend > :lastrun AND
+        (ie.enddate IS NULL OR ie.is_lti=1 OR ie.enddate<$effend)
     AND (iar.userid IS NULL OR iar.lastchange=0 OR 
         (ia.submitby='by_assessment' AND (iar.status&64)=0))";
 
@@ -96,12 +104,13 @@ $query = "SELECT ia.id,ilu.ltiuserid,ilu.org,ili.lineitem,iar.status,iar.score,
     JOIN imas_lti_lineitems AS ili ON ili.itemtype=0 AND ili.typeid=ia.id AND ili.lticourseid=ilc.id
     JOIN imas_students AS istu ON ia.courseid=istu.courseid
     JOIN imas_ltiusers AS ilu ON ilu.userid=istu.userid AND ilu.org=ilc.org
+    $sectionjoin
     JOIN imas_exceptions AS ie ON ie.userid=istu.userid AND
         ie.assessmentid=ia.id AND ie.itemtype='A'
     LEFT JOIN imas_assessment_records AS iar ON iar.userid=istu.userid AND
         iar.assessmentid=ia.id
     WHERE ie.enddate < :now AND ie.enddate > :lastrun AND 
-        ie.is_lti=0 AND ie.enddate>ia.enddate
+        ie.is_lti=0 AND ie.enddate>$effend
     AND (iar.userid IS NULL OR iar.lastchange=0 OR 
             (ia.submitby='by_assessment' AND (iar.status&64)=0))";
 

@@ -16,13 +16,15 @@
 		exit;
 	}
 
-	$stm = $DBH->prepare("SELECT allowlate,postby,replyby,enddate FROM imas_forums WHERE id=:id AND courseid=:cid");
+	$stm = $DBH->prepare("SELECT id,allowlate,postby,replyby,enddate,startdate FROM imas_forums WHERE id=:id AND courseid=:cid");
 	$stm->execute(array(':id'=>$fid, ':cid'=>$cid));
 	$fdata = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($fdata === false) { 
 		echo 'Invalid forum';
 		exit;
 	}
+	require_once "../includes/sectiondates.php";
+	$fdata = applyStudentSectionForum($cid, $fdata);
 	$allowlate = $fdata['allowlate'];
 	$postby = $fdata['postby'];
 	$replyby = $fdata['replyby'];

@@ -481,12 +481,16 @@ Date.prototype.getWeekDays = function(d) {
   	for (var i=0;i<cnt;i++) {
   		var out = [];
 
-  		if (document.getElementById("sdatetype"+i).value == 0) {
+  		if (document.getElementById("sdatetype"+i).value == 'd') {
+  			out.push('D');
+  		} else if (document.getElementById("sdatetype"+i).value == 0) {
   			out.push(0);
   		} else {
   			out.push(document.getElementById("sdate"+i).value + "~" + document.getElementById("stime"+i).value);
   		}
-  		if (document.getElementById("edatetype"+i).value == 0) {
+  		if (document.getElementById("edatetype"+i).value == 'd') {
+  			out.push('D');
+  		} else if (document.getElementById("edatetype"+i).value == 0) {
   			out.push(2000000000);
   		} else {
   			out.push(document.getElementById("edate"+i).value + "~" + document.getElementById("etime"+i).value);
@@ -501,7 +505,9 @@ Date.prototype.getWeekDays = function(d) {
   			out.push('NA');
   		}
   		if (includeforums && document.getElementById("fpdatetype"+i)) {
-  			if (document.getElementById("fpdatetype"+i).value == 0) {
+  			if (document.getElementById("fpdatetype"+i).value == 'd') {
+  				out.push("D");
+  			} else if (document.getElementById("fpdatetype"+i).value == 0) {
   				out.push("N");
   			} else if (document.getElementById("fpdatetype"+i).value == 2) {
   				out.push("A");
@@ -512,7 +518,9 @@ Date.prototype.getWeekDays = function(d) {
   			out.push('NA');
   		}
   		if (includeforums && document.getElementById("frdatetype"+i)) {
-  			if (document.getElementById("frdatetype"+i).value == 0) {
+  			if (document.getElementById("frdatetype"+i).value == 'd') {
+  				out.push("D");
+  			} else if (document.getElementById("frdatetype"+i).value == 0) {
   				out.push("N");
   			} else if (document.getElementById("frdatetype"+i).value == 2) {
   				out.push("A");
@@ -523,7 +531,9 @@ Date.prototype.getWeekDays = function(d) {
   			out.push('NA');
   		}
   		if (includeassess && document.getElementById("lpdatetype"+i)) {
-  			if (document.getElementById("lpdatetype"+i).value == 0) {
+  			if (document.getElementById("lpdatetype"+i).value == 'd') {
+  				out.push("D");
+  			} else if (document.getElementById("lpdatetype"+i).value == 0) {
   				out.push("N");
   			} else {
   				out.push(document.getElementById("lpdate"+i).value + "~" + document.getElementById("lptime"+i).value);

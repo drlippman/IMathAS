@@ -29,6 +29,10 @@
 		exit;
 	}
 	list($forumsettings, $replyby, $defdisplay, $forumname, $pointspos, $rubric, $tutoredit, $groupsetid,$autoscore) = $row;
+	// section reply-by date for students
+	require_once "../includes/sectiondates.php";
+	$secrow = applyStudentSectionForum($cid, ['replyby'=>$replyby], $forumid);
+	$replyby = $secrow['replyby'];
 	
 
 	if (isset($_GET['markallread'])) {

@@ -4,6 +4,7 @@
 
 require_once "../init.php";
 require_once "../includes/exceptionfuncs.php";
+require_once "../includes/sectiondates.php";
 
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($instrPreviewId)) { // loaded by a NON-teacher
 	echo "You are not enrolled in this course. Please return to the <a href=\"../index.php\">Home Page</a> and enroll";
@@ -300,7 +301,11 @@ if (!$viewall) {
 		$exceptionfuncs = new ExceptionFuncs($userid, $cid, false);
 	}
 	//update block start/end dates to show blocks containing items with exceptions
-	if (count($exceptions)>0) {
+	$sectionExceptions = array();
+	if (!$viewall && !empty($studentinfo['section'])) {
+		$sectionExceptions = loadSectionItemDates($cid, $studentinfo['section']);
+	}
+	if (count($exceptions)>0 || !empty($sectionExceptions)) {
 		upsendexceptions($items);
 	}
 }
@@ -346,9 +351,12 @@ function printlist($items) {
 			if ($line['itemtype']=='Assessment') {
 				//TODO check availability, timelimit, etc.
 				//TODO: reqscoreaid, latepasses
-				 $stm = $DBH->prepare("SELECT name,summary,startdate,enddate,reviewdate,LPcutoff,deffeedback,reqscore,reqscorejson,reqscoretype,avail,allowlate,timelimit,displaymethod,ver FROM imas_assessments WHERE id=:id AND courseid=:cid");
+				 $stm = $DBH->prepare("SELECT name,summary,startdate,enddate,reviewdate,LPcutoff,deffeedback,reqscore,reqscorejson,reqscoretype,avail,allowlate,timelimit,displaymethod,ver,id,date_by_lti FROM imas_assessments WHERE id=:id AND courseid=:cid");
 				 $stm->execute(array(':id'=>$typeid, ':cid'=>$cid));
 				 $line = $stm->fetch(PDO::FETCH_ASSOC);
+				 if (!$viewall && !empty($studentinfo['section'])) {
+					 $line = applySectionAssess($line, loadSectionDates($cid, $studentinfo['section']));
+				 }
 				 if (isset($exceptions[$item])) {
 				 	 $useexception = $exceptionfuncs->getCanUseAssessException($exceptions[$item], $line, true);
 				 	 if ($useexception) {
@@ -491,7 +499,7 @@ function printlist($items) {
 	return array($out,$isopen);
 }
 function upsendexceptions(&$items) {
-	   global $exceptions;
+	   global $exceptions, $sectionExceptions;
 	   $minsdate = 9999999999;
 	   $maxedate = 0;
 	   foreach ($items as $k=>$item) {
@@ -513,6 +521,11 @@ function upsendexceptions(&$items) {
 				  // return ($exceptions[$item]);
 				   if ($exceptions[$item]['startdate']<$minsdate) { $minsdate = $exceptions[$item]['startdate'];}
 				   if ($exceptions[$item]['enddate']>$maxedate) { $maxedate = $exceptions[$item]['enddate'];}
+			   }
+			   if (!empty($sectionExceptions[$item]) && $sectionExceptions[$item]['itemtype']=='A') {
+				   $se = $sectionExceptions[$item];
+				   if ($se['startdate']!==null && $se['startdate']<$minsdate) { $minsdate = $se['startdate'];}
+				   if ($se['enddate']!==null && $se['enddate']>$maxedate) { $maxedate = $se['enddate'];}
 			   }
 		   }
 	   }

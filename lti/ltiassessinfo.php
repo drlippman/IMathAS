@@ -143,6 +143,13 @@ if ($line['avail']==0) {
 } else if ($line['avail']==1 && $line['startdate']<$now && $line['enddate']>$now) { //regular show
     echo _("Currently available to students.")."  ";
     echo sprintf(_("Available until %s"), formatdate($line['enddate']));
+    require_once "../includes/sectiondates.php";
+    $stm = $DBH->prepare("SELECT section FROM imas_section_exceptions WHERE itemtype='A' AND itemid=? ORDER BY section");
+    $stm->execute(array($typeid));
+    $secnames = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+    if (count($secnames) > 0) {
+        echo '</p><p>'.sprintf(_('Students in these sections have different dates: %s.'), Sanitize::encodeStringForDisplay(implode(', ', $secnames)));
+    }
 } else {
     echo sprintf(_('Currently unavailable to students. Available %s until %s'),formatdate($line['startdate']),formatdate($line['enddate']));
 }

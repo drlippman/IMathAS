@@ -18,11 +18,33 @@ if (isset($_GET['callength']) && isset($_GET['cid'])) {
 
 require_once "filehandler.php";
 require_once 'reqscorefuncs.php';
+require_once 'sectiondates.php';
 
 function showcalendar($refpage, $toprightheader = '') {
 global $DBH;
 global $imasroot,$cid,$userid,$teacherid,$latepasses,$urlmode, $latepasshrs, $myrights;
 global $tzoffset, $tzname, $editingon, $exceptionfuncs, $courseUIver, $excused, $courseenddate;
+global $calsection, $calsectionedit, $studentinfo, $studentid;
+
+// section whose dates are shown: set by showcalendar.php for instructor section view
+// and view-as-student; otherwise the current student's own section
+if (!isset($calsection)) {
+	if (!isset($teacherid) && isset($studentid) && !isset($_SESSION['stuview'])) {
+		$calsection = trim((string) ($studentinfo['section'] ?? ''));
+	} else {
+		$calsection = '';
+	}
+}
+if (!isset($calsectionedit)) {
+	$calsectionedit = false;
+}
+$secmap = loadSectionDates($cid, $calsection);
+// items with section dates must not be dropped by default-date SQL prefilters
+$secAids = array_map('intval', array_keys($secmap['A']));
+$secFids = array_map('intval', array_keys($secmap['F']));
+$secAor = count($secAids) > 0 ? ' OR ia.id IN ('.implode(',', $secAids).')' : '';
+$secAor2 = count($secAids) > 0 ? ' OR id IN ('.implode(',', $secAids).')' : '';
+$secFor = count($secFids) > 0 ? ' OR id IN ('.implode(',', $secFids).')' : '';
 
 $now= intval(time());
 
@@ -152,19 +174,20 @@ $byid = array();
 $k = 0;
 $bestscores_stm = null;
 if ($latepasses > 0 && $courseUIver > 1) {
-	$query = 'SELECT ia.id,ia.name,ia.startdate,ia.enddate,ia.LPcutoff,ia.reviewdate,';
+	$query = 'SELECT ia.id,ia.name,ia.startdate,ia.enddate,ia.LPcutoff,ia.reviewdate,ia.date_by_lti,';
 	$query .= 'ia.gbcategory,ia.reqscorejson,ia.reqscoretype,ia.timelimit,';
 	$query .= 'ia.allowlate,ia.caltag,ia.calrtag,ia.ver,iar.status ';
 	$query .= 'FROM imas_assessments AS ia LEFT JOIN imas_assessment_records AS iar ';
 	$query .= 'ON ia.id=iar.assessmentid AND iar.userid=:uid WHERE ia.avail=1 AND ';
-	$query .= 'ia.date_by_lti<>1 AND ia.courseid=:courseid AND ia.enddate<2000000000 ORDER BY ia.name';
+	$query .= 'ia.date_by_lti<>1 AND ia.courseid=:courseid AND (ia.enddate<2000000000'.$secAor.') ORDER BY ia.name';
 	$stm = $DBH->prepare($query);
 	$stm->execute(array(':courseid'=>$cid, ':uid'=>$userid));
 } else {
-	$stm = $DBH->prepare("SELECT id,name,startdate,enddate,LPcutoff,reviewdate,gbcategory,reqscorejson,reqscoretype,timelimit,allowlate,caltag,calrtag,ver FROM imas_assessments WHERE avail=1 AND date_by_lti<>1 AND courseid=:courseid AND enddate<2000000000 ORDER BY name");
+	$stm = $DBH->prepare("SELECT id,name,startdate,enddate,LPcutoff,reviewdate,date_by_lti,gbcategory,reqscorejson,reqscoretype,timelimit,allowlate,caltag,calrtag,ver FROM imas_assessments WHERE avail=1 AND date_by_lti<>1 AND courseid=:courseid AND (enddate<2000000000$secAor2) ORDER BY name");
 	$stm->execute(array(':courseid'=>$cid));
 }
 while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+	$row = applySectionAssess($row, $secmap);
 	$canundolatepass = false;
 	$canuselatepass = false;
 
@@ -549,7 +572,7 @@ while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 }
 
 if ($editingon) {
-    $query = "SELECT id,name,postby,replyby,startdate,enddate,caltag,allowlate FROM imas_forums WHERE (enddate>$exlowertime OR avail=2) AND avail>0 AND courseid=:courseid ORDER BY name";
+    $query = "SELECT id,name,postby,replyby,startdate,enddate,caltag,allowlate FROM imas_forums WHERE (enddate>$exlowertime OR avail=2$secFor) AND avail>0 AND courseid=:courseid ORDER BY name";
 } else {
     $query = "SELECT id,name,postby,replyby,startdate,enddate,caltag,allowlate FROM imas_forums WHERE avail>0 AND courseid=:courseid ORDER BY name";
 	// removed to allow for exceptions:
@@ -558,6 +581,7 @@ if ($editingon) {
 $stm = $DBH->prepare($query); //times were calcualated in flow - safe
 $stm->execute(array(':courseid'=>$cid));
 while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+	$row = applySectionForum($row, $secmap);
 	if (($row['startdate']>$now && !isset($teacherid))) {
 		//continue;
 	}
@@ -842,6 +866,9 @@ $lastdate = end($dates);
 echo '<div id="calwrap">';
 echo '<script type="text/javascript">';
 echo "cid = $cid;";
+if ($calsectionedit) {
+	echo 'calsection = '.json_encode($calsection).';';
+}
 echo "var curcalstart = $today;";
 echo "caleventsarr = ".json_encode($jsarr, JSON_HEX_TAG|JSON_INVALID_UTF8_IGNORE).";";
 echo '$(function() {
@@ -870,7 +897,11 @@ for ($i=0;$i<count($hdrs);$i++) {
 					$style = ' style="background-color:'.Sanitize::encodeStringForCSS($colors[$k]).'"';
 				}
 				//echo $assess[$ids[$i][$j]][$k];
-				echo "<span class=\"calitem\" id=\"".Sanitize::encodeStringForDisplay($itemidref[$k])."\" $style>";
+				$lockclass = '';
+				if ($calsectionedit && !in_array(substr($itemidref[$k],0,2), array('AS','AE','FS','FE','FP','FR'))) {
+					$lockclass = ' calitemlocked'; // default-only item: not editable in section view
+				}
+				echo "<span class=\"calitem$lockclass\" id=\"".Sanitize::encodeStringForDisplay($itemidref[$k])."\" $style>";
 				if ($editingon) {
 					$type = $itemidref[$k][1];
 					if ($type=='S') {

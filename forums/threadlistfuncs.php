@@ -78,7 +78,8 @@ function courseThreadWhereClause($cid, $filterMode, $isteacher, $userid, $now) {
 	$fromwhere = "FROM imas_forum_threads ";
 	$fromwhere .= "JOIN imas_forums ON imas_forum_threads.forumid=imas_forums.id AND imas_forum_threads.lastposttime<:now ";
 	if (!$isteacher) {
-		$fromwhere .= "AND (imas_forums.avail=2 OR (imas_forums.avail=1 AND imas_forums.startdate<$now && imas_forums.enddate>$now)) ";
+		require_once __DIR__ . "/../includes/sectiondates.php";
+		$fromwhere .= "AND " . forumOpenCondition($userid, [$cid], $now) . " ";
 	}
 	$fromwhere .= "LEFT JOIN imas_forum_views AS mfv ON mfv.threadid=imas_forum_threads.id AND mfv.userid=:userid ";
 	$fromwhere .= "WHERE imas_forums.courseid=:courseid ";

@@ -6,6 +6,7 @@
 require_once "../init.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
+require_once "../includes/sectiondates.php";
 
 /*** pre-html data manipulation, including function code *******/
 
@@ -22,7 +23,118 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 } else {
 	$cid = Sanitize::courseId($_GET['cid']);
 
-	if (isset($_POST['chgcnt'])) {
+	// section mode: edit section dates instead of default dates
+	$mcdsection = '';
+	$mcdsections = getCourseSections($cid);
+	if (!empty($_GET['section'])) {
+		foreach ($mcdsections as $sec) {
+			if ($sec['name'] === $_GET['section']) { $mcdsection = $sec['name']; break; }
+		}
+		if ($mcdsection === '') {
+			echo 'Invalid section';
+			exit;
+		}
+	}
+
+	if (isset($_POST['chgcnt']) && $mcdsection !== '') {
+		// SECTION MODE SAVE: only fields changed from their prefilled (effective) values are written
+		require_once "../includes/parsedatetime.php";
+		$cnt = intval($_POST['chgcnt']);
+		$defs = array('A'=>array(), 'F'=>array());
+		$stm = $DBH->prepare("SELECT id,name,startdate,enddate,LPcutoff,date_by_lti FROM imas_assessments WHERE courseid=?");
+		$stm->execute(array($cid));
+		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) { $defs['A'][$row['id']] = $row; }
+		$stm = $DBH->prepare("SELECT id,name,startdate,enddate,postby,replyby,0 AS date_by_lti FROM imas_forums WHERE courseid=?");
+		$stm->execute(array($cid));
+		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) { $defs['F'][$row['id']] = $row; }
+		$secmap = loadSectionDates($cid, $mcdsection);
+		$metadata = array();
+		$errors = array();
+		$pdt = function ($str) {
+			$pts = explode('~', $str);
+			return parsedatetime($pts[0], $pts[1] ?? '', 0);
+		};
+		for ($i = 0; $i < $cnt; $i++) {
+			$data = explode(',', $_POST['data'.$i] ?? '');
+			if (count($data) < 9) { continue; }
+			$type = $data[6];
+			$id = intval($data[7]);
+			if ($type == 'Assessment') { $itype = 'A'; } else if ($type == 'Forum') { $itype = 'F'; } else { continue; }
+			if (!isset($defs[$itype][$id]) || $defs[$itype][$id]['date_by_lti'] > 0) { continue; }
+			$def = $defs[$itype][$id];
+			$existing = $secmap[$itype][$id] ?? null;
+			$fields = sectionDateFields($itype);
+			$cur = array(); // current section values (null = inherits default)
+			$eff = array(); // current effective values
+			foreach ($fields as $f) {
+				$cur[$f] = ($existing && $existing[$f] !== null) ? (int) $existing[$f] : null;
+				$eff[$f] = ($cur[$f] !== null) ? $cur[$f] : (int) $def[$f];
+			}
+			// posted tokens: 'D' means use the default; otherwise a date value
+			$posted = array();
+			$posted['startdate'] = ($data[0] == 'D') ? null : (($data[0] == '0') ? 0 : $pdt($data[0]));
+			$posted['enddate'] = ($data[1] == 'D') ? null : (($data[1] == '2000000000') ? 2000000000 : $pdt($data[1]));
+			$present = array('startdate', 'enddate');
+			if ($itype == 'A') {
+				if ($data[5] != 'NA') {
+					$posted['LPcutoff'] = ($data[5] == 'D') ? null : (($data[5] == 'N') ? 0 : $pdt($data[5]));
+					$present[] = 'LPcutoff';
+				}
+			} else {
+				foreach (array('postby'=>3, 'replyby'=>4) as $f=>$ix) {
+					if ($data[$ix] != 'NA') {
+						$posted[$f] = ($data[$ix] == 'D') ? null : (($data[$ix] == 'N') ? 0 : (($data[$ix] == 'A') ? 2000000000 : $pdt($data[$ix])));
+						$present[] = $f;
+					}
+				}
+			}
+			$vals = array();
+			foreach ($present as $f) {
+				$v = $posted[$f];
+				if ($v === null) {
+					if ($cur[$f] !== null) { $vals[$f] = null; } // switched back to default
+				} else if ($cur[$f] === null || abs($v - $cur[$f]) >= 60) {
+					$vals[$f] = $v; // new or changed section date
+				}
+			}
+			if (count($vals) == 0) { continue; }
+			$neweff = array();
+			foreach ($fields as $f) {
+				if (array_key_exists($f, $vals)) {
+					$neweff[$f] = ($vals[$f] === null) ? (int) $def[$f] : $vals[$f];
+				} else {
+					$neweff[$f] = $eff[$f];
+				}
+			}
+			if ($neweff['enddate'] <= $neweff['startdate']) {
+				$errors[] = $def['name'];
+				continue;
+			}
+			if ($itype == 'A' && isset($vals['LPcutoff']) && $vals['LPcutoff'] > 0 && $vals['LPcutoff'] <= $neweff['enddate']) {
+				$vals['LPcutoff'] = 0;
+			}
+			saveSectionDates($cid, $itype, $id, $mcdsection, $vals);
+			foreach ($vals as $f=>$v) {
+				$metadata[$type][$id][$f] = array('old'=>$cur[$f], 'new'=>$v);
+			}
+		}
+		if (!empty($metadata)) {
+			TeacherAuditLog::addTracking($cid, "Mass Date Change", null, array('section'=>$mcdsection) + $metadata);
+		}
+		if (!empty($_GET['quick'])) {
+			echo count($errors) > 0 ? sprintf(_('Not saved (end must be after start): %s'), implode('; ', $errors)) : "saved";
+		} else if (count($errors) > 0) {
+			require_once "../header.php";
+			echo '<p>'._('Other changes were saved, but these items were not changed because the end date must be after the start date:').'</p><ul>';
+			foreach ($errors as $en) { echo '<li>'.Sanitize::encodeStringForDisplay($en).'</li>'; }
+			echo '</ul><p><a href="masschgdates.php?cid='.$cid.'&section='.Sanitize::encodeUrlParam($mcdsection).'">'._('Back to Mass Change Dates').'</a></p>';
+			require_once "../footer.php";
+		} else {
+			$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
+			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid$btf" . "&r=" . Sanitize::randomQueryStringParam());
+		}
+		exit;
+	} else if (isset($_POST['chgcnt'])) {
 		$metadata = array();
 
 		$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
@@ -373,7 +485,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		exit;
 	} else { //DEFAULT DATA MANIPULATION
 		$pagetitle = "Mass Change Dates";
-		$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/masschgdates.js?v=063025\"></script>";
+		$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/masschgdates.js?v=111227\"></script>";
 		$placeinhead .= "<style>
 		.show {display:inline;} 
 		.hide {display:none;} 
@@ -448,10 +560,24 @@ if ($overwriteBody==1) {
 	echo "&gt; Mass Change Dates</div>\n";
 	echo '<div id="headermasschgdates" class="pagetitle"><h1>Mass Change Dates</h1></div>';
 
-	echo "<script type=\"text/javascript\">var filteraddr = \"$imasroot/course/masschgdates.php?cid=$cid&orderby=" . Sanitize::encodeUrlParam($orderby) . "\";";
+	$mcdsecq = ($mcdsection !== '') ? '&section=' . Sanitize::encodeUrlParam($mcdsection) : '';
+	echo "<script type=\"text/javascript\">var filteraddr = \"$imasroot/course/masschgdates.php?cid=$cid&orderby=" . Sanitize::encodeUrlParam($orderby) . $mcdsecq . "\";";
 
-	echo "var orderaddr = \"$imasroot/course/masschgdates.php?cid=$cid&filter=" . Sanitize::encodeUrlParam($filter) . "\";</script>";
+	echo "var orderaddr = \"$imasroot/course/masschgdates.php?cid=$cid&filter=" . Sanitize::encodeUrlParam($filter) . $mcdsecq . "\";</script>";
 
+	echo '<script type="text/javascript">function chgmcdsection(el) { window.location = "masschgdates.php?cid='.$cid.'&section=" + encodeURIComponent(el.value); }</script>';
+	if (count($mcdsections) > 0) {
+		echo '<p><label>'._('Dates for:').' <select id="mcdsection" onchange="chgmcdsection(this)">';
+		echo '<option value="">'._('Default (all students)').'</option>';
+		foreach ($mcdsections as $sec) {
+			echo '<option value="'.Sanitize::encodeStringForDisplay($sec['name']).'"'.($sec['name'] === $mcdsection ? ' selected' : '').'>';
+			echo Sanitize::encodeStringForDisplay($sec['name'].($sec['nostudents'] ? ' '._('(no students)') : '')).'</option>';
+		}
+		echo '</select></label></p>';
+	}
+	if ($mcdsection !== '') {
+		echo '<p>'.sprintf(_('Showing dates for section %s. Only assessments and forums can have section dates. Choose "Default" in a date selector to use the default date for that field; any other choice is saved as a section date.'), '<b>'.Sanitize::encodeStringForDisplay($mcdsection).'</b>').'</p>';
+	}
 	echo '<p><label>Order by: <select id="orderby" onchange="chgorderby()">';
 	echo '<option value="0" ';
 	if ($orderby==0) {echo 'selected="selected"';}
@@ -583,10 +709,26 @@ if ($overwriteBody==1) {
 	$types = array();
 	$courseorder = array();
 	$pres = array();
+	$mcdmap = array('A'=>array(), 'F'=>array());
+	$mcdovr = array();
+	$mcddef = array();
+	if ($mcdsection !== '') {
+		$mcdmap = loadSectionDates($cid, $mcdsection);
+	}
 	if ($filter=='all' || $filter=='assessments') {
-		$stm = $DBH->prepare("SELECT name,startdate,enddate,reviewdate,id,avail,LPcutoff FROM imas_assessments WHERE courseid=:courseid ");
+		$stm = $DBH->prepare("SELECT name,startdate,enddate,reviewdate,id,avail,LPcutoff,date_by_lti FROM imas_assessments WHERE courseid=:courseid ");
 		$stm->execute(array(':courseid'=>$cid));
 		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+			if ($mcdsection !== '') {
+				if ($row[7] > 0) { continue; } // dates set by LTI
+				$mcddef['Assessment'.$row[4]] = array('startdate'=>$row[1], 'enddate'=>$row[2], 'LPcutoff'=>$row[6]*1);
+				$o = $mcdmap['A'][$row[4]] ?? null;
+				if ($o) {
+					foreach (array('startdate'=>1, 'enddate'=>2, 'LPcutoff'=>6) as $f=>$ix) {
+						if ($o[$f] !== null) { $row[$ix] = (int) $o[$f]; $mcdovr['Assessment'.$row[4]][$f] = true; }
+					}
+				}
+			}
 			$types[] = "Assessment";
 			$names[] = $row[0];
 			$startdates[] = $row[1];
@@ -600,7 +742,7 @@ if ($overwriteBody==1) {
 			if ($orderby==3) {$courseorder[] = ($itemscourseorder['Assessment'.$row[4]] ?? PHP_INT_MAX);}
 		}
 	}
-	if ($filter=='all' || $filter=='inlinetext') {
+	if (($filter=='all' || $filter=='inlinetext') && $mcdsection === '') {
 		$stm = $DBH->prepare("SELECT title,startdate,enddate,id,avail FROM imas_inlinetext WHERE courseid=:courseid ");
 		$stm->execute(array(':courseid'=>$cid));
 		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
@@ -617,7 +759,7 @@ if ($overwriteBody==1) {
 			if ($orderby==3) {$courseorder[] = ($itemscourseorder['InlineText'.$row[3]] ?? PHP_INT_MAX);}
 		}
 	}
-	if ($filter=='all' || $filter=='linkedtext') {
+	if (($filter=='all' || $filter=='linkedtext') && $mcdsection === '') {
 		$stm = $DBH->prepare("SELECT title,startdate,enddate,id,avail FROM imas_linkedtext WHERE courseid=:courseid ");
 		$stm->execute(array(':courseid'=>$cid));
 		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
@@ -638,6 +780,15 @@ if ($overwriteBody==1) {
 		$stm = $DBH->prepare("SELECT name,startdate,enddate,id,avail,postby,replyby FROM imas_forums WHERE courseid=:courseid ");
 		$stm->execute(array(':courseid'=>$cid));
 		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+			if ($mcdsection !== '') {
+				$mcddef['Forum'.$row[3]] = array('startdate'=>$row[1], 'enddate'=>$row[2], 'postby'=>$row[5], 'replyby'=>$row[6]);
+				$o = $mcdmap['F'][$row[3]] ?? null;
+				if ($o) {
+					foreach (array('startdate'=>1, 'enddate'=>2, 'postby'=>5, 'replyby'=>6) as $f=>$ix) {
+						if ($o[$f] !== null) { $row[$ix] = (int) $o[$f]; $mcdovr['Forum'.$row[3]][$f] = true; }
+					}
+				}
+			}
 			$types[] = "Forum";
 			$names[] = $row[0];
 			$startdates[] = $row[1];
@@ -652,7 +803,7 @@ if ($overwriteBody==1) {
 			if ($orderby==3) {$courseorder[] = ($itemscourseorder['Forum'.$row[3]] ?? PHP_INT_MAX);}
 		}
 	}
-	if ($filter=='all' || $filter=='wikis') {
+	if (($filter=='all' || $filter=='wikis') && $mcdsection === '') {
 		$stm = $DBH->prepare("SELECT name,startdate,enddate,id,avail FROM imas_wikis WHERE courseid=:courseid ");
 		$stm->execute(array(':courseid'=>$cid));
 		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
@@ -669,7 +820,7 @@ if ($overwriteBody==1) {
 			if ($orderby==3) {$courseorder[] = ($itemscourseorder['Wiki'.$row[3]] ?? PHP_INT_MAX);}
 		}
 	}
-	if ($filter=='all' || $filter=='blocks') {
+	if (($filter=='all' || $filter=='blocks') && $mcdsection === '') {
 		$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id'=>$cid));
 		$items = unserialize($stm->fetchColumn(0));
@@ -728,6 +879,26 @@ if ($overwriteBody==1) {
 		$keys = array_keys($courseorder);
 	}
 
+	// in section mode, the date-type selects get a "Default: <value>" option, selected when not overridden
+	$fmtdef = function ($f, $v) {
+		if ($f == 'startdate' && $v == 0) { return _('Always'); }
+		if ($f == 'enddate' && $v == 2000000000) { return _('Always'); }
+		if ($f == 'LPcutoff' && $v == 0) { return _('No limit'); }
+		if (($f == 'postby' || $f == 'replyby') && $v == 0) { return _('Never'); }
+		if (($f == 'postby' || $f == 'replyby') && $v == 2000000000) { return _('Always'); }
+		return tzdate("n/j/Y g:i a", $v);
+	};
+	$secd = function ($type, $id, $f) use ($mcdsection, &$mcdovr) { // true if using the default
+		return ($mcdsection !== '' && empty($mcdovr[$type.$id][$f]));
+	};
+	$secselect = function ($name, $vals, $labels, $sel, $type, $id, $f, $attrs) use ($mcdsection, &$mcddef, $fmtdef, $secd) {
+		if ($mcdsection !== '') {
+			array_unshift($vals, 'd');
+			array_unshift($labels, _('Default').': '.$fmtdef($f, $mcddef[$type.$id][$f]));
+			if ($secd($type, $id, $f)) { $sel = 'd'; }
+		}
+		writeHtmlSelect($name, $vals, $labels, $sel, null, null, $attrs);
+	};
 	foreach ($keys as $i) {
 		echo '<tr class=grid>';
 		echo '<td>';
@@ -778,14 +949,14 @@ if ($overwriteBody==1) {
 			$keys[] = 2;
 			$vals[] = _('Always');
 		}
-		writeHtmlSelect("avail$cnt", $keys, $vals, $avails[$i], null, null, 'aria-labelledby="lbl'.$cnt.'" onchange="MCDtoggle(\'a\','.$cnt.')"');
+		writeHtmlSelect("avail$cnt", $keys, $vals, $avails[$i], null, null, 'aria-labelledby="lbl'.$cnt.'" onchange="MCDtoggle(\'a\','.$cnt.')"'.($mcdsection !== '' ? ' disabled' : ''));
 		echo '</td>';
 
 		// start date
 		echo '<td class="togdis'.($avails[$i]!=1?' dis':'').'">';
-		writeHtmlSelect("sdatetype$cnt", [0,1], ['Always', 'Date:'], $startdates[$i]==0 ? 0 : 1, null, null, 'aria-labelledby="lbl'.$cnt.'" onchange="MCDtoggle(\'s\','.$cnt.')"');
+		$secselect("sdatetype$cnt", [0,1], ['Always', 'Date:'], $startdates[$i]==0 ? 0 : 1, $types[$i], $ids[$i], 'startdate', 'aria-labelledby="lbl'.$cnt.'" onchange="MCDtoggle(\'s\','.$cnt.')"');
 
-		echo '<span id="sspan1'.$cnt.'" class="'.($startdates[$i]==0?'hide':'show').'">';
+		echo '<span id="sspan1'.$cnt.'" class="'.(($startdates[$i]==0 || $secd($types[$i],$ids[$i],'startdate'))?'hide':'show').'">';
 
 		if ($startdates[$i]==0) {
 			$sdate = tzdate("m/d/Y", $sdatebase);
@@ -804,9 +975,9 @@ if ($overwriteBody==1) {
 
 		// end date
 		echo '<td class="togdis'.($avails[$i]!=1?' dis':'').'">';
-		writeHtmlSelect("edatetype$cnt", [0,1], ['Always', 'Date:'], $enddates[$i]==2000000000 ? 0 : 1, null, null, 'aria-labelledby="lbl'.$cnt.'" onchange="MCDtoggle(\'e\','.$cnt.')"');
+		$secselect("edatetype$cnt", [0,1], ['Always', 'Date:'], $enddates[$i]==2000000000 ? 0 : 1, $types[$i], $ids[$i], 'enddate', 'aria-labelledby="lbl'.$cnt.'" onchange="MCDtoggle(\'e\','.$cnt.')"');
 
-		echo '<span id="espan1'.$cnt.'" class="'.($enddates[$i]==2000000000?'hide':'show').'">';
+		echo '<span id="espan1'.$cnt.'" class="'.(($enddates[$i]==2000000000 || $secd($types[$i],$ids[$i],'enddate'))?'hide':'show').'">';
 
 		if ($enddates[$i]==2000000000) {
 			$edate = tzdate("m/d/Y", $edatebase);
@@ -826,7 +997,7 @@ if ($overwriteBody==1) {
 
 		// review
 		echo '<td class="mca togdis'.($avails[$i]!=1?' dis':'').'">';
-		if ($types[$i]=='Assessment') {
+		if ($types[$i]=='Assessment' && $mcdsection === '') {
 			writeHtmlSelect("rdatetype$cnt", [0,1], ['Never', 'After Due'], $reviewdates[$i]==0 ? 0 : 1, null, null, 'aria-labelledby="lbl'.$cnt.'"');
 		}
 		echo '</td>';
@@ -834,7 +1005,7 @@ if ($overwriteBody==1) {
 		// latepass cutoff
 		echo '<td class="mca togdis'.($avails[$i]!=1?' dis':'').'">';
 		if ($types[$i]=='Assessment') {
-			writeHtmlSelect("lpdatetype$cnt", [0,1], ['No limit', 'Date:'], $LPcutoffs[$i]==0 ? 0 : 1, null, null, 'aria-labelledby="lbl'.$cnt.'" onchange="MCDtoggle(\'lp\','.$cnt.')"');
+			$secselect("lpdatetype$cnt", [0,1], ['No limit', 'Date:'], $LPcutoffs[$i]==0 ? 0 : 1, $types[$i], $ids[$i], 'LPcutoff', 'aria-labelledby="lbl'.$cnt.'" onchange="MCDtoggle(\'lp\','.$cnt.')"');
 
 			if ($LPcutoffs[$i]==0) {
 				$lpdate = tzdate("m/d/Y", $lpdatebase);
@@ -844,7 +1015,7 @@ if ($overwriteBody==1) {
 				$lptime = tzdate("g:i a",$LPcutoffs[$i]);
 			}
 
-			echo '<span id="lpspan1'.$cnt.'" class="'.($LPcutoffs[$i]==0?'hide':'show').'" aria-label="Latepass cutoff date">';
+			echo '<span id="lpspan1'.$cnt.'" class="'.(($LPcutoffs[$i]==0 || $secd($types[$i],$ids[$i],'LPcutoff'))?'hide':'show').'" aria-label="Latepass cutoff date">';
 			echo "<input type=text class=dateinp id=\"lpdate$cnt\" name=\"lpdate$cnt\" value=\"$lpdate\" onblur=\"ob(this)\"/>(";
 			echo "<span id=\"lpd$cnt\">".getshortday($lpdatebase).'</span>';
 			echo ") <a href=\"#\" onClick=\"displayDatePicker('lpdate$cnt', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></a>";
@@ -862,9 +1033,9 @@ if ($overwriteBody==1) {
 			} else {
 				$fpdatetype = 1;
 			}
-			writeHtmlSelect("fpdatetype$cnt", [0,1,2], ['Never', 'Date:', 'Always'], $fpdatetype, null, null, 'aria-labelledby="lbl'.$cnt.'" onchange="MCDtoggle(\'fp\','.$cnt.')"');
+			$secselect("fpdatetype$cnt", [0,1,2], ['Never', 'Date:', 'Always'], $fpdatetype, $types[$i], $ids[$i], 'postby', 'aria-labelledby="lbl'.$cnt.'" onchange="MCDtoggle(\'fp\','.$cnt.')"');
 
-			if ($fpdates[$i]==0 || $fpdates[$i]==2000000000) {
+			if ($fpdates[$i]==0 || $fpdates[$i]==2000000000 || $secd($types[$i],$ids[$i],'postby')) {
 				echo "<span id=\"fpspan1$cnt\" class=\"hide\">";
 			} else {
 				echo "<span id=\"fpspan1$cnt\" class=\"show\">";
@@ -896,9 +1067,9 @@ if ($overwriteBody==1) {
 			} else {
 				$frdatetype = 1;
 			}
-			writeHtmlSelect("frdatetype$cnt", [0,1,2], ['Never', 'Date:', 'Always'], $frdatetype, null, null, 'aria-labelledby="lbl'.$cnt.'" onchange="MCDtoggle(\'fr\','.$cnt.')"');
+			$secselect("frdatetype$cnt", [0,1,2], ['Never', 'Date:', 'Always'], $frdatetype, $types[$i], $ids[$i], 'replyby', 'aria-labelledby="lbl'.$cnt.'" onchange="MCDtoggle(\'fr\','.$cnt.')"');
 
-			if ($frdates[$i]==0 || $frdates[$i]==2000000000) {
+			if ($frdates[$i]==0 || $frdates[$i]==2000000000 || $secd($types[$i],$ids[$i],'replyby')) {
 				echo "<span id=\"frspan1$cnt\" class=\"hide\">";
 			} else {
 				echo "<span id=\"frspan1$cnt\" class=\"show\">";
@@ -941,7 +1112,7 @@ if ($overwriteBody==1) {
 	}
 	echo '</tbody></table>';
 	echo '</form>';
-	echo "<form id=\"realform\" method=post action=\"masschgdates.php?cid=$cid\" onsubmit=\"prepforsubmit(this)\">";
+	echo "<form id=\"realform\" method=post action=\"masschgdates.php?cid=$cid$mcdsecq\" onsubmit=\"prepforsubmit(this)\">";
 	echo "<input type=hidden id=\"chgcnt\" name=\"chgcnt\" value=\"$cnt\" />";
 	echo '<p><input type=submit value="Save Changes"/></p>';
 	echo '</form><p>&nbsp;</p>';

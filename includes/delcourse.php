@@ -24,6 +24,8 @@ function deleteCourse($cid) {
         delete_custom_items_by_course($cid);
     }
 
+	$stm = $DBH->prepare("DELETE FROM imas_section_exceptions WHERE courseid=:id");
+	$stm->execute(array(':id'=>$cid));
 	$stm = $DBH->prepare("DELETE FROM imas_courses WHERE id=:id");
 	$stm->execute(array(':id'=>$cid));
 	$stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE courseid=:courseid");

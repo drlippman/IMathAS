@@ -4,6 +4,7 @@ require_once __DIR__ . "/updateptsposs.php";
 require_once __DIR__ . "/migratesettings.php";
 require_once __DIR__ . "/reqscorefuncs.php";
 require_once __DIR__ . "/courselinkinc.php";
+require_once __DIR__ . "/sectiondates.php";
 
 //boost operation time
 
@@ -177,6 +178,8 @@ function copyitem($itemid, $gbcats = false, $sethidden = false)
         $newtypeid = $DBH->lastInsertId();
         if ($sourcecid != $cid) {
             $forumtrack[$typeid] = $newtypeid;
+        } else {
+            copySectionDates('F', $typeid, $newtypeid, $cid); // same course: keep section dates
         }
         if ($rubric != 0) {
             $frubrictrack[$newtypeid] = $rubric;
@@ -337,6 +340,9 @@ function copyitem($itemid, $gbcats = false, $sethidden = false)
         }
         $stm->execute($queryarr);
         $newtypeid = $DBH->lastInsertId();
+        if (intval($sourcecid) == intval($cid) && empty($row['date_by_lti'])) {
+            copySectionDates('A', $typeid, $newtypeid, $cid); // same course: keep section dates
+        }
         if ($reqscorejson != '') {
             $reqscoretrack[$newtypeid] = $reqscorejson;
         }

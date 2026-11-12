@@ -149,6 +149,10 @@
 			$stm->execute(array(':name'=>$aname, ':name2'=>htmlentities($aname), ':courseid'=>$line['courseid']));
 			$adata = $stm->fetch(PDO::FETCH_ASSOC);
 			if ($adata !== false) {
+				require_once "../includes/sectiondates.php";
+				$secv = applySectionAssessDatesBySection($line['courseid'], $adata['id'], getStudentSection($line['courseid'], $line['msgfrom']),
+					array('startdate'=>$adata['startdate'], 'enddate'=>$adata['enddate'], 'LPcutoff'=>$adata['LPcutoff']));
+				$adata = array_merge($adata, $secv);
 				$due = $adata['enddate'];
 
 				//list($aid,$due) = $stm->fetch(PDO::FETCH_NUM);

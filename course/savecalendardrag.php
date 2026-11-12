@@ -71,6 +71,60 @@ if ($itemtype == 'B') {
 	}
 	exit;
 }
+if (!empty($_GET['section'])) {
+	// section view: only assessment/forum start, end, post-by, reply-by dates are editable
+	require_once "../includes/sectiondates.php";
+	$ok = ($itemtype == 'A' && in_array($itempart, array('S','E'))) ||
+		($itemtype == 'F' && in_array($itempart, array('S','E','P','R')));
+	if (!$ok) {
+		echo '{"res":"error", "error":"this date is not editable per section"}';
+		exit;
+	}
+	$section = '';
+	foreach (getCourseSections($cid) as $sec) {
+		if ($sec['name'] === $_GET['section']) { $section = $sec['name']; break; }
+	}
+	if ($section === '') {
+		echo '{"res":"error", "error":"invalid section"}';
+		exit;
+	}
+	$stype = $itemtype;
+	$sfields = sectionDateFields($stype);
+	if ($stype == 'A') {
+		$stm = $DBH->prepare("SELECT startdate,enddate,date_by_lti FROM imas_assessments WHERE id=:id AND courseid=:courseid");
+	} else {
+		$stm = $DBH->prepare("SELECT startdate,enddate,postby,replyby,0 AS date_by_lti FROM imas_forums WHERE id=:id AND courseid=:courseid");
+	}
+	$stm->execute(array(':id'=>$itemid, ':courseid'=>$cid));
+	$def = $stm->fetch(PDO::FETCH_ASSOC);
+	if ($def === false) {
+		echo '{"res":"error", "error":"invalid item id"}';
+		exit;
+	}
+	if ($def['date_by_lti'] > 0) {
+		echo '{"res":"error", "error":"dates for this assessment are set by LTI"}';
+		exit;
+	}
+	$secrow = loadSectionDates($cid, $section);
+	$cur = $secrow[$stype][$itemid] ?? array();
+	$eff = array();
+	foreach ($sfields as $f) {
+		$eff[$f] = (isset($cur[$f]) && $cur[$f] !== null) ? $cur[$f] : ($def[$f] ?? null);
+	}
+	$newdate = adjustDate($eff[$field], $year,$month,$day);
+	$neweff = $eff;
+	$neweff[$field] = $newdate;
+	if ($neweff['enddate'] <= $neweff['startdate']) {
+		echo '{"res":"error", "error":"the end date must be after the start date"}';
+		exit;
+	}
+	saveSectionDates($cid, $stype, $itemid, $section, array($field => $newdate));
+	require_once "../includes/TeacherAuditLog.php";
+	TeacherAuditLog::addTracking($cid, $stype == 'A' ? "Assessment Settings Change" : "Forum Settings Change", $itemid,
+		array('section_dates' => array($section => array('old' => $eff[$field], 'new' => $newdate, 'field' => $field))));
+	echo '{"res":"ok","success":"Set section date"}';
+	exit;
+}
 $stm = $DBH->prepare("SELECT $field FROM $table WHERE id=:id AND courseid=:courseid");
 $stm->execute(array(':id'=>$itemid, ':courseid'=>$cid));
 $row = $stm->fetch(PDO::FETCH_NUM);

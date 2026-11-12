@@ -1563,6 +1563,10 @@ if ($linkparts[0]=='cid') {
 		if ($line['avail']==0) {
 			//reporterror("This assessment is closed");
 		}
+		if ($line['date_by_lti']==0) { // section dates
+			require_once "./includes/sectiondates.php";
+			$line = applySectionAssess($line, loadSectionDates($cid, getStudentSection($cid, $userid)));
+		}
 		$stm = $DBH->prepare("SELECT startdate,enddate,islatepass,is_lti FROM imas_exceptions WHERE userid=:userid AND assessmentid=:assessmentid AND itemtype='A'");
 		$stm->execute(array(':userid'=>$userid, ':assessmentid'=>$aid));
 		$exceptionrow = $stm->fetch(PDO::FETCH_ASSOC);
@@ -2898,6 +2902,10 @@ if ($keyparts[0]=='cid' || $keyparts[0]=='placein' || $keyparts[0]=='LTIkey') {
 		//}
 		if ($line['avail']==0) {
 			//reporterror("This assessment is closed");
+		}
+		if ($line['date_by_lti']==0) { // section dates
+			require_once "./includes/sectiondates.php";
+			$line = applySectionAssess($line, loadSectionDates($cid, getStudentSection($cid, $userid)));
 		}
 		$stm2 = $DBH->prepare("SELECT startdate,enddate,islatepass,is_lti FROM imas_exceptions WHERE userid=:userid AND assessmentid=:assessmentid AND itemtype='A'");
 		$stm2->execute(array(':userid'=>$userid, ':assessmentid'=>$aid));

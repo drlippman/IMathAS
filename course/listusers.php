@@ -6,6 +6,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/sectiondates.php";
 
 
 /*** pre-html data manipulation, including function code *******/
@@ -71,7 +72,9 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 
 		if (isset($_POST['submit'])) {
 			$keys = array_keys($_POST['sec'] ?? []);
+			$existingsections = getCourseSections($cid);
 			foreach ($keys as $stuid) {
+				$_POST['sec'][$stuid] = resolveSectionInput($cid, $_POST['sec'][$stuid], $_POST['sec_new'][$stuid] ?? '', $existingsections);
 				if ($_POST['sec'][$stuid]=='') {
 					$_POST['sec'][$stuid] = null;
 			  }
@@ -306,10 +309,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 				$msgout = '<p>Username, name, email, and password left unchanged.</p>';
 			}
 			$code = $_POST['code'];
-			$section = $_POST['section'];
-			if (trim($_POST['section'])==='') {
-				$section = null;
-			}
+			$section = resolveSectionInput($cid, $_POST['section'], $_POST['section_new'] ?? '');
 			if (trim($_POST['code'])==='') {
 				$code = null;
 			}
@@ -624,6 +624,7 @@ if ($overwriteBody==1) {
 <?php
 
 	if (isset($_GET['assigncode'])) {
+		$coursesections = getCourseSections($cid);
 ?>
 	<form method=post action="listusers.php?cid=<?php echo $cid ?>&assigncode=1">
 		<table class=gb>
@@ -643,7 +644,7 @@ if ($overwriteBody==1) {
                 <td><span class="pii-full-name" id="n<?php echo $i;?>"><?php echo Sanitize::encodeStringForDisplay($line['LastName']) . ", " . Sanitize::encodeStringForDisplay($line['FirstName']); ?></span>
                     <input type="hidden" name="uid[<?php echo Sanitize::onlyInt($line['id']); ?>]" value="<?php echo Sanitize::encodeStringForDisplay($line['userid']); ?>" />
                 </td>
-				<td><input type=text name="sec[<?php echo Sanitize::onlyInt($line['id']); ?>]" value="<?php echo Sanitize::encodeStringForDisplay($line['section']); ?>" aria-labelledby="n<?php echo $i;?>"/></td>
+				<td><?php echo sectionSelectHtml('sec['.Sanitize::onlyInt($line['id']).']', $line['section'], $coursesections, 'aria-labelledby="n'.$i.'"'); ?></td>
 				<td><input type=text name="code[<?php echo Sanitize::onlyInt($line['id']); ?>]" value="<?php echo Sanitize::encodeStringForDisplay($line['code']); ?>" aria-labelledby="n<?php echo $i;?>"/></td>
 			</tr>
 <?php
@@ -727,8 +728,8 @@ if ($overwriteBody==1) {
 		}
 		?>
 			<br/><input type="file" name="stupic"/></span><br class="form" />
-			<span class=form><?php echo _('Section (optional):'); ?></span>
-			<span class=formright><input type="text" name="section" value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['section']); ?>"/></span><br class=form>
+			<span class=form><label for="section"><?php echo _('Section (optional):'); ?></label></span>
+			<span class=formright><?php echo sectionSelectHtml('section', $lineStudent['section'], getCourseSections($cid), 'id="section"'); ?></span><br class=form>
 			<span class=form><?php echo _('Code (optional):'); ?></span>
 			<span class=formright><input type="text" name="code" value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['code']); ?>"/></span><br class=form>
 			<span class=form><?php echo _('Time Limit Multiplier:'); ?></span>

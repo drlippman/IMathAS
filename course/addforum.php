@@ -247,6 +247,15 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm->execute(array(':itemorder'=>$itemorder, ':id'=>$cid));
 
 		}
+		if ($_POST['avail']==1) {
+			require_once "../includes/sectiondates.php";
+			$secchanges = saveSectionDatesFromForm($cid, 'F', $newforumid, $_POST['sectiondates_json'] ?? null,
+				array('startdate'=>$startdate, 'enddate'=>$enddate));
+			if (!empty($secchanges) && !empty($_GET['id'])) {
+				require_once "../includes/TeacherAuditLog.php";
+				TeacherAuditLog::addTracking($cid, "Forum Settings Change", $newforumid, array('section_dates'=>$secchanges));
+			}
+		}
 		$stm = $DBH->prepare("SELECT id FROM imas_forum_subscriptions WHERE forumid=:forumid AND userid=:userid");
 		$stm->execute(array(':forumid'=>$newforumid, ':userid'=>$userid));
 		if ($stm->fetch(PDO::FETCH_NUM) !== false) {
@@ -405,6 +414,32 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$postbytime = $deftime;
 		}
 
+		// section dates data for the form
+		require_once "../includes/sectiondates.php";
+		$sectionOptions = getCourseSections($cid);
+		$sectionDatesData = array();
+		if (!empty($_GET['id'])) {
+			$stm = $DBH->prepare("SELECT section,startdate,enddate,postby,replyby FROM imas_section_exceptions WHERE itemtype='F' AND itemid=? ORDER BY section");
+			$stm->execute(array($forumid));
+			$fmt = function ($v, $defd, $deft, $zeromode, $maxmode) {
+				// returns [mode, date, time]
+				if ($v === null) { return array('inherit', $defd, $deft); }
+				if ($v == $maxmode) { return array((string) $maxmode, $defd, $deft); }
+				if ($v == 0 && $zeromode) { return array('0', $defd, $deft); }
+				return array('date', tzdate("m/d/Y", $v), tzdate("g:i a", $v));
+			};
+			while ($r = $stm->fetch(PDO::FETCH_ASSOC)) {
+				$row = array('section'=>$r['section'], 'newsection'=>'');
+				list($row['smode'], $row['sdate'], $row['stime']) = $fmt($r['startdate'], $sdate, $stime, true, -1);
+				list($row['emode'], $row['edate'], $row['etime']) = $fmt($r['enddate'], $edate, $etime, false, 2000000000);
+				list($row['pmode'], $row['pdate'], $row['ptime']) = $fmt($r['postby'], $postbydate, $postbytime, true, 2000000000);
+				list($row['rmode'], $row['rdate'], $row['rtime']) = $fmt($r['replyby'], $replybydate, $replybytime, true, 2000000000);
+				$sectionDatesData[] = $row;
+			}
+		}
+		$sectionFormDefaults = array('sdate'=>$sdate, 'stime'=>$stime, 'edate'=>$edate, 'etime'=>$etime,
+			'pdate'=>$postbydate, 'ptime'=>$postbytime, 'rdate'=>$replybydate, 'rtime'=>$replybytime);
+
         $sectionGroup = 0;
 		$stm = $DBH->prepare("SELECT id,name FROM imas_stugroupset WHERE courseid=:courseid ORDER BY name");
 		$stm->execute(array(':courseid'=>$cid));
@@ -552,6 +587,114 @@ if ($overwriteBody==1) {
 			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
 			at <input type=text size=10 name=etime value="<?php echo $etime;?>" aria-label="Available until time">
 		</span><BR class=form>
+
+		<span class=form><?php echo _('Section dates');?>:</span>
+		<span class=formright>
+			<div id="sectiondatelist"></div>
+			<button type=button class="secondarybtn" id="addsectiondates"><?php echo _('Add section dates');?></button>
+			<input type=hidden name="sectiondates_json" id="sectiondates_json" value="">
+			<br/><span class="small"><?php echo _('Section dates override the default start, end, new thread and reply dates for students in that section. Individual exceptions that are not later than the section dates are ignored.');?></span>
+		</span><br class="form"/>
+<script type="text/javascript">
+(function() {
+	var options = <?php echo json_encode($sectionOptions, JSON_INVALID_UTF8_IGNORE);?>;
+	var initial = <?php echo json_encode($sectionDatesData, JSON_INVALID_UTF8_IGNORE);?>;
+	var defs = <?php echo json_encode($sectionFormDefaults, JSON_INVALID_UTF8_IGNORE);?>;
+	var staticroot = <?php echo json_encode($staticroot);?>;
+	var L = <?php echo json_encode(array(
+		'section'=>_('Section'), 'select'=>_('Select...'), 'new'=>_('Add new section...'), 'nostu'=>_('(no students)'),
+		'remove'=>_('Remove'), 'same'=>_('Same as default'), 'at'=>_('at'),
+		'start'=>_('Available after'), 'startalways'=>_('Always until end date'), 'startdate'=>_('Available after'),
+		'end'=>_('Available until'), 'endalways'=>_('Always after start date'), 'enddate'=>_('Available until'),
+		'post'=>_('New threads by'), 'reply'=>_('Replies by'), 'always'=>_('Always'), 'never'=>_('Never'), 'before'=>_('Before'),
+		'nostudents'=>_('This section currently has no students.')
+	), JSON_INVALID_UTF8_IGNORE);?>;
+	// field definitions: label, mode key, date key, time key, choices [value,label]
+	var fields = [
+		{label:L.start, m:'smode', d:'sdate', t:'stime', ch:[['0',L.startalways],['date',L.startdate]]},
+		{label:L.end, m:'emode', d:'edate', t:'etime', ch:[['2000000000',L.endalways],['date',L.enddate]]},
+		{label:L.post, m:'pmode', d:'pdate', t:'ptime', ch:[['2000000000',L.always],['0',L.never],['date',L.before]]},
+		{label:L.reply, m:'rmode', d:'rdate', t:'rtime', ch:[['2000000000',L.always],['0',L.never],['date',L.before]]}
+	];
+	var counter = 0;
+	var list = document.getElementById('sectiondatelist');
+	function el(tag, attrs, text) {
+		var e = document.createElement(tag);
+		for (var k in attrs) { e.setAttribute(k, attrs[k]); }
+		if (text !== undefined) { e.textContent = text; }
+		return e;
+	}
+	function addRow(data) {
+		var n = counter++;
+		var box = el('div', {'class':'sectiondatebox', 'style':'border:1px solid #999; padding:6px; margin-bottom:6px'});
+		var sel = el('select', {'aria-label':L.section, 'data-k':'section'});
+		sel.appendChild(el('option', {value:'', disabled:'disabled'}, L.select));
+		var found = false;
+		var cur = data.section || '';
+		options.forEach(function(o) {
+			var opt = el('option', {value:o.name}, o.name + (o.nostudents ? ' ' + L.nostu : ''));
+			if (o.name.toLowerCase() === cur.toLowerCase()) { opt.selected = true; found = true; }
+			sel.appendChild(opt);
+		});
+		if (cur !== '' && !found) {
+			var opt = el('option', {value:cur}, cur); opt.selected = true; sel.appendChild(opt);
+		}
+		sel.appendChild(el('option', {value:'__new__'}, L['new']));
+		if (cur === '') { sel.selectedIndex = 0; }
+		var newname = el('input', {type:'text', size:20, maxlength:40, 'data-k':'newsection', 'aria-label':L['new'], style:'display:none'});
+		newname.value = data.newsection || '';
+		sel.addEventListener('change', function() { newname.style.display = (sel.value === '__new__') ? '' : 'none'; });
+		var rm = el('button', {type:'button', 'class':'secondarybtn'}, L.remove);
+		rm.addEventListener('click', function() { list.removeChild(box); });
+		box.appendChild(sel); box.appendChild(document.createTextNode(' '));
+		box.appendChild(newname); box.appendChild(document.createTextNode(' '));
+		box.appendChild(rm);
+		fields.forEach(function(f) {
+			var line = el('div');
+			line.appendChild(el('span', {}, f.label + ': '));
+			var m = el('select', {'data-k':f.m, 'aria-label':f.label});
+			m.appendChild(el('option', {value:'inherit'}, L.same));
+			f.ch.forEach(function(c) { m.appendChild(el('option', {value:c[0]}, c[1])); });
+			m.value = data[f.m] || 'inherit';
+			var wrap = el('span', {style:'display:none'});
+			var dname = 'sf_' + n + '_' + f.d;
+			var di = el('input', {type:'text', size:10, name:dname, 'data-k':f.d, 'aria-label':f.label});
+			di.value = data[f.d] || defs[f.d];
+			var a = el('a', {href:'#'});
+			a.appendChild(el('img', {src:staticroot + '/img/cal.svg', alt:'Calendar'}));
+			a.addEventListener('click', function(ev) { ev.preventDefault(); displayDatePicker(dname, a); });
+			var ti = el('input', {type:'text', size:8, 'data-k':f.t, 'aria-label':f.label});
+			ti.value = data[f.t] || defs[f.t];
+			wrap.appendChild(document.createTextNode(' '));
+			wrap.appendChild(di); wrap.appendChild(document.createTextNode(' ')); wrap.appendChild(a);
+			wrap.appendChild(document.createTextNode(' ' + L.at + ' ')); wrap.appendChild(ti);
+			function upd() { wrap.style.display = (m.value === 'date') ? '' : 'none'; }
+			m.addEventListener('change', upd); upd();
+			line.appendChild(m); line.appendChild(wrap);
+			box.appendChild(line);
+		});
+		for (var i = 0; i < options.length; i++) {
+			if (options[i].nostudents && options[i].name.toLowerCase() === cur.toLowerCase()) {
+				box.appendChild(el('div', {'class':'noticetext'}, L.nostudents));
+			}
+		}
+		newname.style.display = (sel.value === '__new__') ? '' : 'none';
+		list.appendChild(box);
+	}
+	initial.forEach(addRow);
+	document.getElementById('addsectiondates').addEventListener('click', function() { addRow({}); });
+	var form = document.getElementById('sectiondates_json').form;
+	form.addEventListener('submit', function() {
+		var out = [];
+		list.querySelectorAll('.sectiondatebox').forEach(function(box) {
+			var row = {};
+			box.querySelectorAll('[data-k]').forEach(function(inp) { row[inp.getAttribute('data-k')] = inp.value; });
+			out.push(row);
+		});
+		document.getElementById('sectiondates_json').value = JSON.stringify(out);
+	});
+})();
+</script>
 		</div>
 
 		<div><a href="#" onclick="groupToggleAll(1);return false;">Expand All</a>

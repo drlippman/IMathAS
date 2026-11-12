@@ -105,3 +105,37 @@ foreach ($xxtests as $test) {
 
 
 
+echo '<h2>section dates overlay tests</h2>';
+require_once "../includes/sectiondates.php";
+$secbase = ['id'=>5, 'startdate'=>1000, 'enddate'=>2000, 'LPcutoff'=>3000, 'date_by_lti'=>0];
+// each test is [description, row, section map, expected fields (subset of result)]
+$sectests = [
+	['no section row: unchanged', $secbase, ['A'=>[]], ['startdate'=>1000, 'enddate'=>2000, 'LPcutoff'=>3000]],
+	['NULL fields inherit', $secbase, ['A'=>[5=>['startdate'=>null, 'enddate'=>2500, 'LPcutoff'=>null]]], ['startdate'=>1000, 'enddate'=>2500, 'LPcutoff'=>3000]],
+	['0 start is a real value (always)', $secbase, ['A'=>[5=>['startdate'=>0, 'enddate'=>null, 'LPcutoff'=>null]]], ['startdate'=>0, 'enddate'=>2000]],
+	['2000000000 end is a real value (no due date)', $secbase, ['A'=>[5=>['startdate'=>null, 'enddate'=>2000000000, 'LPcutoff'=>null]]], ['enddate'=>2000000000]],
+	['LPcutoff before new end is dropped', $secbase, ['A'=>[5=>['startdate'=>null, 'enddate'=>4000, 'LPcutoff'=>null]]], ['enddate'=>4000, 'LPcutoff'=>0]],
+	['date_by_lti ignores section dates', array_merge($secbase, ['date_by_lti'=>1]), ['A'=>[5=>['startdate'=>null, 'enddate'=>2500, 'LPcutoff'=>null]]], ['enddate'=>2000]],
+	['other assessment ids are not affected', $secbase, ['A'=>[6=>['startdate'=>null, 'enddate'=>2500, 'LPcutoff'=>null]]], ['enddate'=>2000]],
+];
+foreach ($sectests as $test) {
+	$res = applySectionAssess($test[1], $test[2]);
+	$ok = true;
+	foreach ($test[3] as $k=>$v) {
+		if ($res[$k] != $v) { $ok = false; }
+	}
+	echo "Testing ".Sanitize::encodeStringForDisplay($test[0]).": ";
+	echo $ok ? '<span style="color:green">Pass</span>' : '<span style="color:red">Fail</span>';
+	echo '<br/>';
+}
+// original dates are kept as default_*
+$res = applySectionAssess($secbase, ['A'=>[5=>['startdate'=>null, 'enddate'=>2500, 'LPcutoff'=>null]]]);
+echo "Testing default_enddate is kept: ".(($res['default_enddate'] == 2000) ? '<span style="color:green">Pass</span>' : '<span style="color:red">Fail</span>').'<br/>';
+// forum overlay
+$forumrow = ['id'=>9, 'startdate'=>1000, 'enddate'=>2000, 'postby'=>1500, 'replyby'=>1800];
+$res = applySectionForum($forumrow, ['F'=>[9=>['startdate'=>null, 'enddate'=>null, 'postby'=>0, 'replyby'=>2500]]]);
+echo "Testing forum overlay (postby 0 kept): ".(($res['postby'] === 0 && $res['replyby'] == 2500 && $res['enddate'] == 2000) ? '<span style="color:green">Pass</span>' : '<span style="color:red">Fail</span>').'<br/>';
+// report helper
+$rows = ['north'=>['section'=>'North', 'startdate'=>null, 'enddate'=>2600, 'LPcutoff'=>null]];
+$res = applySectionRowToDates($rows, ' NORTH ', ['startdate'=>1000, 'enddate'=>2000, 'LPcutoff'=>3000]);
+echo "Testing section name matching is trimmed and case-insensitive: ".(($res['enddate'] == 2600) ? '<span style="color:green">Pass</span>' : '<span style="color:red">Fail</span>').'<br/>';
