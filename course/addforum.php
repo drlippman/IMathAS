@@ -589,7 +589,7 @@ if ($overwriteBody==1) {
 			<div id="sectiondatelist"></div>
 			<button type=button class="secondarybtn" id="addsectiondates"><?php echo _('Add section dates');?></button>
 			<input type=hidden name="sectiondates_json" id="sectiondates_json" value="">
-			<br/><span class="small"><?php echo _('Section dates override the default start, end, new thread and reply dates for students in that section. Individual exceptions that are not later than the section dates are ignored.');?></span>
+			<br/><span class="small"><?php echo _('Section dates override the default dates for students in that section.');?></span>
 		</span><br class="form"/>
 <script type="text/javascript">
 (function() {
@@ -603,7 +603,7 @@ if ($overwriteBody==1) {
 		'start'=>_('Available after'), 'startalways'=>_('Always until end date'), 'startdate'=>_('Available after'),
 		'end'=>_('Available until'), 'endalways'=>_('Always after start date'), 'enddate'=>_('Available until'),
 		'post'=>_('New threads by'), 'reply'=>_('Replies by'), 'always'=>_('Always'), 'never'=>_('Never'), 'before'=>_('Before'),
-		'nostudents'=>_('This section currently has no students.')
+		'nostudents'=>_('This section currently has no students.'), 'newname'=>_('New section name'), 'datelbl'=>_('date'), 'timelbl'=>_('time')
 	), JSON_INVALID_UTF8_IGNORE);?>;
 	// field definitions: label, mode key, date key, time key, choices [value,label]
 	var fields = [
@@ -623,7 +623,7 @@ if ($overwriteBody==1) {
 	function addRow(data) {
 		var n = counter++;
 		var box = el('div', {'class':'sectiondatebox', 'style':'border:1px solid #999; padding:6px; margin-bottom:6px'});
-		var sel = el('select', {'aria-label':L.section, 'data-k':'section'});
+		var sel = el('select', {id:'sf_' + n + '_section', 'data-k':'section'}); box.appendChild(el('label', {'for':'sf_' + n + '_section'}, L.section + ': '));
 		sel.appendChild(el('option', {value:'', disabled:'disabled'}, L.select));
 		var found = false;
 		var cur = data.section || '';
@@ -637,7 +637,7 @@ if ($overwriteBody==1) {
 		}
 		sel.appendChild(el('option', {value:'__new__'}, L['new']));
 		if (cur === '') { sel.selectedIndex = 0; }
-		var newname = el('input', {type:'text', size:20, maxlength:40, 'data-k':'newsection', 'aria-label':L['new'], style:'display:none'});
+		var newname = el('input', {type:'text', size:20, maxlength:40, 'data-k':'newsection', 'aria-label':L.newname, style:'display:none'});
 		newname.value = data.newsection || '';
 		// date fields stay hidden until a section is chosen (or a new section name is typed)
 		var fwrap = el('div');
@@ -653,19 +653,19 @@ if ($overwriteBody==1) {
 		box.appendChild(rm);
 		fields.forEach(function(f) {
 			var line = el('div');
-			line.appendChild(el('span', {}, f.label + ': '));
-			var m = el('select', {'data-k':f.m, 'aria-label':f.label});
+			line.appendChild(el('label', {'for':'sf_' + n + '_' + f.m}, f.label + ': '));
+			var m = el('select', {id:'sf_' + n + '_' + f.m, 'data-k':f.m});
 			m.appendChild(el('option', {value:'inherit'}, L.same));
 			f.ch.forEach(function(c) { m.appendChild(el('option', {value:c[0]}, c[1])); });
 			m.value = data[f.m] || 'inherit';
 			var wrap = el('span', {style:'display:none'});
 			var dname = 'sf_' + n + '_' + f.d;
-			var di = el('input', {type:'text', size:10, name:dname, 'data-k':f.d, 'aria-label':f.label});
+			var di = el('input', {type:'text', size:10, name:dname, 'data-k':f.d, 'aria-label':f.label + ' ' + L.datelbl});
 			di.value = data[f.d] || defs[f.d];
 			var a = el('a', {href:'#'});
 			a.appendChild(el('img', {src:staticroot + '/img/cal.svg', alt:'Calendar'}));
 			a.addEventListener('click', function(ev) { ev.preventDefault(); displayDatePicker(dname, a); });
-			var ti = el('input', {type:'text', size:8, 'data-k':f.t, 'aria-label':f.label});
+			var ti = el('input', {type:'text', size:8, 'data-k':f.t, 'aria-label':f.label + ' ' + L.timelbl});
 			ti.value = data[f.t] || defs[f.t];
 			wrap.appendChild(document.createTextNode(' '));
 			wrap.appendChild(di); wrap.appendChild(document.createTextNode(' ')); wrap.appendChild(a);

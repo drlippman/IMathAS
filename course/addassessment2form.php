@@ -183,7 +183,7 @@ $vueData = array(
 		<span class=form><?php echo _('Section dates');?>:</span>
 		<span class=formright>
 			<div v-for="(sd, i) in sectionDates" :key="i" class="sectiondatebox" style="border:1px solid #999; padding:6px; margin-bottom:6px">
-				<label :for="'sd_section'+i"><?php echo _('Section');?>:</label>
+				<label :for="'sd_section'+i"><?php echo _('Section');?>: </label>
 				<select :id="'sd_section'+i" v-model="sd.section">
 					<option value="" disabled><?php echo _('Select...');?></option>
 					<option v-for="opt in sectionOptions" :value="opt.name">{{ opt.name }}{{ opt.nostudents ? ' <?php echo _('(no students)');?>' : '' }}</option>
@@ -194,7 +194,7 @@ $vueData = array(
 				<button type=button class="secondarybtn" @click="removeSectionDates(i)"><?php echo _('Remove');?></button>
 				<!-- date fields stay hidden until a section is chosen (or a new section name is typed) -->
 				<div v-show="sd.section !== '' && (sd.section !== '__new__' || sd.newsection.trim() !== '')">
-				<span><?php echo _('Start');?>:</span>
+				<span><?php echo _('Start');?>: </span>
 				<select v-model="sd.smode" :aria-label="'<?php echo _('Section start');?>'">
 					<option value="inherit"><?php echo _('Same as default');?></option>
 					<option value="0"><?php echo _('Available always until end date');?></option>
@@ -206,7 +206,7 @@ $vueData = array(
 					<?php echo _('at');?> <input type=text size=8 v-model="sd.stime" aria-label="<?php echo _('show after time');?>">
 				</span>
 				<br/>
-				<span><?php echo _('End');?>:</span>
+				<span><?php echo _('End');?>: </span>
 				<select v-model="sd.emode" aria-label="<?php echo _('Section end');?>">
 					<option value="inherit"><?php echo _('Same as default');?></option>
 					<option value="2000000000"><?php echo _('Available always after start date');?></option>
@@ -219,7 +219,7 @@ $vueData = array(
 				</span>
 				<span v-show="allowlate > 0">
 					<br/>
-					<span><?php echo _('LatePass cutoff');?>:</span>
+					<span><?php echo _('LatePass cutoff');?>: </span>
 					<select v-model="sd.lpmode" aria-label="<?php echo _('Section latepass cutoff');?>">
 						<option value="inherit"><?php echo _('Same as default');?></option>
 						<option value="date"><?php echo _('No extensions past');?></option>
