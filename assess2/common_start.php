@@ -25,7 +25,12 @@ $isActualTeacher = $isteacher && !isset($instrPreviewId);
 $isRealStudent = (isset($studentid) && !isset($_SESSION['stuview']));
 
 if (!$isRealStudent) {
-  $studentinfo = array('latepasses' => 0, 'timelimitmult' => 1);
+  // keep section (loaded by validate.php; tutor's section for tutors) if there is one, so loadException can skip a lookup
+  $studentinfo = array(
+    'latepasses' => 0,
+    'timelimitmult' => 1,
+    'section' => $studentinfo['section'] ?? ($tutorsection ?? '')
+  );
 }
 
 // If another session owns this attempt (timed/passworded assessments), refuse.
