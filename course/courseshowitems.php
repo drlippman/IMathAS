@@ -1641,6 +1641,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 if ($viewall) {
                     echo '<span class="instrdates">';
                     echo "<br/>$show ";
+                    echo sectionDatesNote($items[$i], $canedit);
                     echo '</span>';
                 }
                 if ($canedit) {
@@ -1650,7 +1651,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     }
                     echo '</span>';
                 }
-                if ($duedates != '') {echo "<br/>$duedates"; echo sectionDatesNote($items[$i], $canedit);} else {echo sectionDatesNote($items[$i], $canedit, true);}
+                if ($duedates != '') {echo "<br/>$duedates"; }
                 if ($line['allowlate'] > 0 && isset($_SESSION['stuview'])) {
                     echo _(' LatePass Allowed');
                 } else if (!$canedit) {
@@ -1698,8 +1699,8 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 echo '<div class="itemhdr">';
                 echo getItemIcon('forum', 'forum', true);
                 echo "<div class=\"title grey\"><i>" . Sanitize::encodeStringForDisplay($line['name']) . "</i>";
-                echo "<br/><i>$show</i>\n";
-                echo "<br/><i>$duedates</i>" . sectionDatesNote($items[$i], $canedit) . "\n";
+                echo "<br/><i>$show</i>" . sectionDatesNote($items[$i], $canedit) . "\n";
+                echo "<br/><i>$duedates</i>\n";
                 if (!$canedit) {
                     if ($canuselatepassP || $canuselatepassR) {
                         echo " <a href=\"redeemlatepassforum.php?cid=$cid&fid=$typeid\">", _('Use LatePass'), "</a>";
@@ -1749,13 +1750,10 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     echo " <a href=\"../forums/thread.php?cid=$cid&forum={$line['id']}&type=new\" class=noticetext>", sprintf(_('New Posts (%s)'), $newpostcnts[$line['id']]), "</a>";
                 }
                 echo '<span class="instrdates">';
-                echo "<br/><i>$show </i>";
+                echo "<br/><i>$show </i>" . sectionDatesNote($items[$i], $canedit);
                 if ($duedates != '') {
                     echo "<br/><i>$duedates </i>";
-                    echo sectionDatesNote($items[$i], $canedit);
-                } else {
-                    echo sectionDatesNote($items[$i], $canedit, true);
-                }
+                } 
                 echo '</span>';
 
                 if ($canedit) {
