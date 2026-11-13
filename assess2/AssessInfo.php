@@ -126,11 +126,16 @@ class AssessInfo
    * @param  integer $latepasses  The number of latepasses the user has
    * @param  integer $latepasshrs How many hours latepasses extend due dates
    * @param  integer $courseenddate The course end date
+   * @param  string|null  $section     The student's section, if known
    * @return void
    */
-  public function loadException($uid, $isstu, $latepasses=0, $latepasshrs=24, $courseenddate=2000000000) {
+  public function loadException($uid, $isstu, $latepasses=0, $latepasshrs=24, $courseenddate=2000000000, $stusection = null) {
     if ($isstu) {
-      $this->setSection(getStudentSection($this->cid, $uid));
+      if ($stusection !== null) {
+        $this->setSection($stusection);
+      } else {
+        $this->setSection(getStudentSection($this->cid, $uid));
+      }
     }
     if (!$isstu && $this->assessData['date_by_lti'] > 0 && isset($_SESSION['lti_duedate'])) {
       // fake exception for teachers from LTI

@@ -70,18 +70,26 @@ if ($isstudent && $viewInGb == 'never') {
 $assess_info->loadQuestionSettings('all', true);
 
 // get user info
-$query = 'SELECT iu.FirstName, iu.LastName, istu.latepass, istu.timelimitmult ';
-$query .= 'FROM imas_users AS iu JOIN imas_students AS istu ON istu.userid=iu.id ';
-$query .= 'WHERE iu.id=? AND istu.courseid=?';
-$stm = $DBH->prepare($query);
-$stm->execute(array($uid, $cid));
-$studata = $stm->fetch(PDO::FETCH_ASSOC);
-if ($studata === false) {
-  echo '{"error": "invalid_uid"}';
-  exit;
+if (!$isRealStudent) {
+  $query = 'SELECT iu.FirstName, iu.LastName, istu.latepass, istu.timelimitmult, istu.section ';
+  $query .= 'FROM imas_users AS iu JOIN imas_students AS istu ON istu.userid=iu.id ';
+  $query .= 'WHERE iu.id=? AND istu.courseid=?';
+  $stm = $DBH->prepare($query);
+  $stm->execute(array($uid, $cid));
+  $studata = $stm->fetch(PDO::FETCH_ASSOC);
+  if ($studata === false) {
+    echo '{"error": "invalid_uid"}';
+    exit;
+  }
+  $studata['fullname'] = $studata['LastName'].', '.$studata['FirstName'];
+} else {
+  $studata['latepass'] = $studentinfo['latepasses'];
+  $studata['timelimitmult'] = $studentinfo['timelimitmult'];
+  $studata['fullname'] = $userfullname;
+  $studata['section'] = $studentinfo['section'];
 }
 
-$assess_info->loadException($uid, true, $studata['latepass'], $latepasshrs, $courseenddate);
+$assess_info->loadException($uid, true, $studata['latepass'], $latepasshrs, $courseenddate, $studata['section']);
 $assess_info->applyTimelimitMultiplier($studata['timelimitmult']);
 $assess_info->getLatePassStatus();
 
@@ -281,7 +289,7 @@ if ($assessInfoOut['available'] !== 'yes') {
   $assessInfoOut['has_unsubmitted_scored'] = $assess_record->hasUnsubmittedScored();
 }
 
-$assessInfoOut['userfullname'] = $studata['LastName'].', '.$studata['FirstName'];
+$assessInfoOut['userfullname'] = $studata['fullname'];
 
 // get records of all previous attempts, as well as HTML for the scored versions
 $assessInfoOut['assess_versions'] = $assess_record->getGbAssessData();
