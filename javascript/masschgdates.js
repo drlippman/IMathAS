@@ -414,6 +414,11 @@ Date.prototype.getWeekDays = function(d) {
 						$(els[i]).closest('tr').find('td.togdis').addClass('dis');
 					}
 
+				} else if (to=="d") { //use the section's default value
+					if (document.getElementById(type+"span1"+cnt)) {
+						document.getElementById(type+"span1"+cnt).className="hide";
+					}
+					document.getElementById(type+"datetype"+cnt).value = 'd';
 				} else {
 					if (to=="dates") { //swap from A/N to date
 						if (document.getElementById(type+"span1"+cnt)) {
@@ -578,16 +583,17 @@ Date.prototype.getWeekDays = function(d) {
 		  }
 		  elout.options[elout.options.length] = new Option('Dates','dates',false,false);
   	  }
+  	  if (mcdinsection && el.value!='a' && el.value!='r') {
+  	  	   elout.options[elout.options.length] = new Option('Default','d',false,false);
+  	  }
 
   }
 
   function toggleMCDincforum() {
   	  var cookiereg = new RegExp('mcdincforum'+cid+'=[^;]*','i');
   	  if (includeforums) {
-  	  	$('#MCDforumtoggle').text(_('Show Forum Dates'));
   	  	$('td.mcf, th.mcf').hide();
   	  } else {
-  	  	$('#MCDforumtoggle').text(_('Hide Forum Dates'));
   	  	$('td.mcf, th.mcf').show();
   	  }
   	  includeforums = !includeforums;
@@ -595,10 +601,8 @@ Date.prototype.getWeekDays = function(d) {
   function toggleMCDincassess() {
   	  var cookiereg = new RegExp('mcdincassess'+cid+'=[^;]*','i');
   	  if (includeassess) {
-  	  	$('#MCDassesstoggle').text(_('Show Assessment Dates'));
   	  	$('td.mca, th.mca').hide();
   	  } else {
-  	  	$('#MCDassesstoggle').text(_('Hide Assessment Dates'));
   	  	$('td.mca, th.mca').show();
   	  }
   	  includeassess = !includeassess;

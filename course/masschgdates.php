@@ -493,6 +493,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		td.dis label { font-style: italic; }
 		.dateinp { width: 10ch;}
 		.timeinp { width: 8ch;}
+		.cpmid { line-height: 1.5;}
+		.cpmid label { white-space: nowrap;}
 		</style>";
 	}
 }
@@ -565,78 +567,42 @@ if ($overwriteBody==1) {
 
 	echo "var orderaddr = \"$imasroot/course/masschgdates.php?cid=$cid&filter=" . Sanitize::encodeUrlParam($filter) . $mcdsecq . "\";</script>";
 
+	echo '<script type="text/javascript">var mcdinsection = '.($mcdsection !== '' ? 'true' : 'false').';</script>';
 	echo '<script type="text/javascript">function chgmcdsection(el) { window.location = "masschgdates.php?cid='.$cid.'&section=" + encodeURIComponent(el.value); }</script>';
-	if (count($mcdsections) > 0) {
-		echo '<p><label>'._('Dates for:').' <select id="mcdsection" onchange="chgmcdsection(this)">';
-		echo '<option value="">'._('Default (all students)').'</option>';
-		foreach ($mcdsections as $sec) {
-			echo '<option value="'.Sanitize::encodeStringForDisplay($sec['name']).'"'.($sec['name'] === $mcdsection ? ' selected' : '').'>';
-			echo Sanitize::encodeStringForDisplay($sec['name'].($sec['nostudents'] ? ' '._('(no students)') : '')).'</option>';
+		echo '<div class="cpmid">';
+		if (count($mcdsections) > 0) {
+			echo '<label>'._('Section:').' <select id="mcdsection" onchange="chgmcdsection(this)">';
+			echo '<option value="">'._('Default').'</option>';
+			foreach ($mcdsections as $sec) {
+				echo '<option value="'.Sanitize::encodeStringForDisplay($sec['name']).'"'.($sec['name'] === $mcdsection ? ' selected' : '').'>';
+				echo Sanitize::encodeStringForDisplay($sec['name'].($sec['nostudents'] ? ' '._('(no students)') : '')).'</option>';
+			}
+			echo '</select></label> &nbsp; ';
+		} 
+		echo '<label>' . _('Order by:').' <select id="orderby" onchange="chgorderby()">';
+		$opts = [0=>'Start Date', 1=>'End Date', 2=>'Name', 3=>'Course page'];
+		foreach ($opts as $k=>$v) {
+			echo '<option value="'.$k.'"'.($orderby==$k ? ' selected="selected"' : '').'>'.$v.'</option>';
 		}
-		echo '</select></label></p>';
-	}
-	if ($mcdsection !== '') {
-		echo '<p>'.sprintf(_('Showing dates for section %s. Only assessments and forums can have section dates. Choose "Default" in a date selector to use the default date for that field; any other choice is saved as a section date.'), '<b>'.Sanitize::encodeStringForDisplay($mcdsection).'</b>').'</p>';
-	}
-	echo '<p><label>Order by: <select id="orderby" onchange="chgorderby()">';
-	echo '<option value="0" ';
-	if ($orderby==0) {echo 'selected="selected"';}
-	echo '>Start Date</option>';
-	echo '<option value="1" ';
-	if ($orderby==1) {echo 'selected="selected"';}
-	echo '>End Date</option>';
-	echo '<option value="2" ';
-	if ($orderby==2) {echo 'selected="selected"';}
-	echo '>Name</option>';
-	echo '<option value="3" ';
-	if ($orderby==3) {echo 'selected="selected"';}
-	echo '>Course page</option>';
-	echo '</select></label> ';
-
-	echo '<label>Filter by type: <select id="filter" onchange="filteritems()">';
-	echo '<option value="all" ';
-	if ($filter=='all') {echo 'selected="selected"';}
-	echo '>All</option>';
-	echo '<option value="assessments" ';
-	if ($filter=='assessments') {echo 'selected="selected"';}
-	echo '>Assessments</option>';
-	echo '<option value="inlinetext" ';
-	if ($filter=='inlinetext') {echo 'selected="selected"';}
-	echo '>Inline Text</option>';
-	echo '<option value="linkedtext" ';
-	if ($filter=='linkedtext') {echo 'selected="selected"';}
-	echo '>Linked Text</option>';
-	echo '<option value="forums" ';
-	if ($filter=='forums') {echo 'selected="selected"';}
-	echo '>Forums</option>';
-	echo '<option value="wikis" ';
-	if ($filter=='wikis') {echo 'selected="selected"';}
-	echo '>Wikis</option>';
-	echo '<option value="blocks" ';
-	if ($filter=='blocks') {echo 'selected="selected"';}
-	echo '>Blocks</option>';
-	echo '</select></label> ';
-	if ($filter=='all' || $filter=='forums') {
-		echo '<button type="button" id="MCDforumtoggle" onclick="toggleMCDincforum()">';
-		if ($filter!='forums') {
-			echo _('Show Forum Dates');
-		} else {
-			echo _('Hide Forum Dates');
+		echo '</select></label> &nbsp; ';
+		echo '<label>' . _('Filter by type:').' <select id="filter" onchange="filteritems()">';
+		$opts = ['all'=>'All', 'assessments'=>'Assessments', 'inlinetext'=>'Inline Text', 'linkedtext'=>'Linked Text', 'forums'=>'Forums', 'wikis'=>'Wikis', 'blocks'=>'Blocks'];
+		foreach ($opts as $k=>$v) {
+			echo '<option value="'.$k.'"'.($filter==$k ? ' selected="selected"' : '').'>'.$v.'</option>';
 		}
-		echo '</button>';
-	}
-	if ($filter=='all' || $filter=='assessments') {
-		echo '<button type="button" id="MCDassesstoggle" onclick="toggleMCDincassess()">';
-		if ($filter!='assessments') {
-			echo _('Show Assessment Dates');
-		} else {
-			echo _('Hide Assessment Dates');
+		echo '</select></label>';
+		echo '<br/>';
+		if ($filter=='all' || $filter=='forums') {
+			echo '<label><input type="checkbox" id="MCDforumtoggle" onclick="toggleMCDincforum()"'.($filter=='forums' ? ' checked="checked"' : '').'> '._('Show forum dates').'</label> ';
 		}
-		echo '</button>';
-	}
-	echo '</p>';
-
-	echo "<p><label><input type=checkbox id=\"onlyweekdays\" checked=\"checked\"> Shift by weekdays only</label></p>";
+		if ($filter=='all' || $filter=='assessments') {
+			echo '<label><input type="checkbox" id="MCDassesstoggle" onclick="toggleMCDincassess()"'.($filter=='assessments' ? ' checked="checked"' : '').'> '._('Show assessment dates').'</label> ';
+		}
+		echo '<label><input type=checkbox id="onlyweekdays" checked="checked"> Shift by weekdays only</label>';
+		echo '</div>';
+		if ($mcdsection !== '') {
+			echo '<p>'.sprintf(_('Showing dates for section %s. Only assessments and forums can have section dates. Choose "Default" in a date selector to use the default date for that field; any other choice is saved as a section date.'), '<b>'.Sanitize::encodeStringForDisplay($mcdsection).'</b>').'</p>';
+		}
 	echo "<p>Once changing dates in one row, you select <i>Send down date and time change</i> from the Action pulldown to send the date change ";
 	echo "difference to all rows below.  You can select <i>Copy down time</i> or <i>Copy down date &amp; time</i> to copy the same time/date to all rows below.  ";
 	echo "If you click the checkboxes on the left, you can limit the update to those items. ";
@@ -652,7 +618,7 @@ if ($overwriteBody==1) {
 		<option value="r">Review Date</option>
 		<option value="lp">LatePass Cutoff</option>
 		<option value="fp">Forum Post By</option>
-		<option value="fp">Forum Reply By</option>
+		<option value="fr">Forum Reply By</option>
 		</select>';
 	echo ' to <select id="swapselected" aria-label="new attribute value">
 		<option value="0">Hidden</option>
@@ -820,7 +786,7 @@ if ($overwriteBody==1) {
 			if ($orderby==3) {$courseorder[] = ($itemscourseorder['Wiki'.$row[3]] ?? PHP_INT_MAX);}
 		}
 	}
-	if (($filter=='all' || $filter=='blocks') && $mcdsection === '') {
+	if ($mcdsection === '' ? ($filter=='all' || $filter=='blocks') : $orderby==3) { // in section mode, blocks are shown as structure-only rows
 		$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id'=>$cid));
 		$items = unserialize($stm->fetchColumn(0));
@@ -899,13 +865,34 @@ if ($overwriteBody==1) {
 		}
 		writeHtmlSelect($name, $vals, $labels, $sel, null, null, $attrs);
 	};
+	if ($mcdsection !== '' && $orderby==3) {
+		// drop structure-only block rows that have no visible items inside them
+		foreach ($keys as $ki=>$i) {
+			if ($types[$i] !== 'Block') { continue; }
+			$d = strlen($pres[$i]);
+			$hasitem = false;
+			for ($kj = $ki+1; $kj < count($keys); $kj++) {
+				$j = $keys[$kj];
+				if (strlen($pres[$j]) <= $d) { break; }
+				if ($types[$j] !== 'Block') { $hasitem = true; break; }
+			}
+			if (!$hasitem) { unset($keys[$ki]); }
+		}
+	}
 	foreach ($keys as $i) {
+		if ($types[$i] === 'Block' && $mcdsection !== '') {
+			// structure-only row: no checkbox or date controls, and not counted in $cnt
+			echo '<tr class=grid><td></td><td colspan="9" class="mcind'.strlen($pres[$i]).($avails[$i]==0?' dis':'').'">';
+			echo '<img width=16 alt="'.$types[$i].'" title="'.$types[$i].'" src="'.$staticroot.'/img/'.$CFG['CPS']['miniicons']['folder'].'"/>';
+			echo '<div>'.Sanitize::encodeStringForDisplay($names[$i]).'</div></td></tr>';
+			continue;
+		}
 		echo '<tr class=grid>';
 		echo '<td>';
 		echo "<input type=\"checkbox\" id=\"cb$cnt\" value=\"".strlen($pres[$i])."\" ";
 		if ($types[$i]=='Block') {echo 'onchange="MCDselectblockgrp(this,'.strlen($pres[$i]).')"';}
 		echo "/></td>";
-		if ($filter=='all') {
+		if ($filter=='all' || ($mcdsection !== '' && $orderby==3)) {
 			echo '<td class="mcind'.strlen($pres[$i]).' togdishid'.($avails[$i]==0?' dis':'').'">';
 		} else {
 			echo '<td class="togdishid'.($avails[$i]==0?' dis':'').'">';
