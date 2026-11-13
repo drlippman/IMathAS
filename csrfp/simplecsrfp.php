@@ -75,6 +75,19 @@ if (!defined('__CSRF_PROTECTOR__')) {
 			return $scope === 'default' ? CSRFP_TOKEN : CSRFP_TOKEN . '-' . $scope;
 		}
 
+		/*
+		 * Whether to suppress emitting the token (header script and form
+		 * input tags). Incoming POSTs are still validated in init(); this only
+		 * keeps the token out of the output, for pages that render
+		 * untrusted/question content and don't need to post anything.
+		 */
+		private static $suppressOutput = false;
+
+		public static function suppressOutput()
+		{
+			self::$suppressOutput = true;
+		}
+
 		public static function init($length = null, $action = null, $scope = 'default')
 		{
 			global $userid;
@@ -309,7 +322,10 @@ if (!defined('__CSRF_PROTECTOR__')) {
 		 */
 		public static function output_header_code()
 		{
-			$out = '<script type="text/javascript" src="' . self::$config['jsUrl'] . '"></script>';
+			if (self::$suppressOutput) {
+				return '';
+			}
+			$out ='<script type="text/javascript" src="' . self::$config['jsUrl'] . '"></script>';
 			$out .= '<script type="text/javascript">';
 			$out .= 'CSRFP.setToken("'.$_SESSION[self::sessionKey()].'");</script>';
 
@@ -330,6 +346,9 @@ if (!defined('__CSRF_PROTECTOR__')) {
 		 */
 		public static function ob_handler($buffer, $flags)
 		{
+			if (self::$suppressOutput) {
+				return $buffer;
+			}
 			// Even though the user told us to rewrite, we should do a quick heuristic
 		    // to check if the page is *actually* HTML. We don't begin rewriting until
 		    // we hit the first <html tag.

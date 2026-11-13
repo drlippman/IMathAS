@@ -112,7 +112,7 @@ if (isset($CFG['GEN']['favicon'])) {
 } else {
 	echo '<link rel="shortcut icon" href="/favicon.ico" />';
 }
-if (!empty($CFG['use_csrfp']) && class_exists('csrfProtector')) {
+if (!empty($CFG['use_csrfp']) && class_exists('csrfProtector') && empty($init_skip_csrfp)) {
 	echo csrfProtector::output_header_code();
 }
 

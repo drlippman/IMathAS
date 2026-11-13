@@ -101,6 +101,10 @@ if ($overwriteBody==1) {
 
 } else {
     $useeqnhelper = 0;
+	// results page doesn't post anything; keep the CSRFP token out of the output
+	if (class_exists('csrfProtector')) {
+		csrfProtector::suppressOutput();
+	}
 	require_once "../assessment/header.php";
 	$stm = $DBH->prepare("SELECT itemorder,shuffle,defpoints,name,intro FROM imas_assessments WHERE id=:id AND courseid=:cid");
 	$stm->execute(array(':id'=>$aid, ':cid'=>$cid));

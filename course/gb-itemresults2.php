@@ -7,7 +7,7 @@
 
 // does NOT work for randomized questions or matching.
 
-$init_csrfp_scope = 'questionview';
+$init_skip_csrfp = true;
 require_once "../init.php";
 require_once "../includes/sandboxdomainredirect.php";
 

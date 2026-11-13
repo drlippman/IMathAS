@@ -214,6 +214,9 @@ if ($overwriteBody==1) {
 
 
 } else {
+	if (class_exists('csrfProtector')) {
+		csrfProtector::suppressOutput();
+	}
   $GLOBALS['texdisp'] = true;
   $GLOBALS['texdoubleescape'] = true;
   $GLOBALS['hide-sronly'] = true;
