@@ -1121,6 +1121,38 @@ function gbtable() {
 		}
 	}
 
+	// section filter set: show that section's dates in the column headers
+	if ($secfilter != -1 && $limuser <= 0 && count($allSecDates) > 0) {
+		$fkey = sectionKey($secfilter);
+		if ($fkey !== '' && isset($allSecDates[$fkey])) {
+			foreach (($allSecDates[$fkey]['A'] ?? array()) as $said => $unused) {
+				if (!isset($assessidx[$said]) || !isset($assesscol[$said]) || !empty($ltiDated[$said])) { continue; }
+				$si = $assessidx[$said];
+				$hc = $assesscol[$said];
+				$secOfUser[-1] = $fkey; // sentinel pseudo-user in the filtered section
+				list($es, $ee, $elp) = $effAssessDates($si, -1);
+				unset($secOfUser[-1]);
+				$gb[0][1][$hc][3] = ($now < $es) ? 2 : (($now < $ee) ? 1 : 0);
+				if (isset($gb[0][1][$hc][11])) { $gb[0][1][$hc][11] = $ee; }
+				$gb[0][1][$hc][14] = $elp;
+			}
+			if (count($fdef) > 0) {
+				$fidx = array_flip($discuss);
+				foreach (($allSecDates[$fkey]['F'] ?? array()) as $sfid => $o) {
+					if (!isset($fidx[$sfid]) || !isset($discusscol[$sfid])) { continue; }
+					$d = $fdef[$fidx[$sfid]];
+					foreach (array('startdate','enddate','postby','replyby') as $ff) {
+						if ($o[$ff] !== null) { $d[$ff] = (int) $o[$ff]; }
+					}
+					list($fst, $fed) = $forumStatus($d);
+					$hc = $discusscol[$sfid];
+					$gb[0][1][$hc][3] = $fst;
+					if (isset($gb[0][1][$hc][11])) { $gb[0][1][$hc][11] = $fed; }
+				}
+			}
+		}
+	}
+
 	//pull exceptions
 	$exceptions = array();
 	$canuseexception = array();
