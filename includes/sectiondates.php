@@ -289,11 +289,11 @@ function saveSectionDatesFromForm($cid, $itemtype, $itemid, $json, $defaults) {
 
 		$new = array();
 		foreach ($fields as $f) {
-			list($mk, $dk, $tk) = $keymap[$f];
-			$mode = (string) ($r[$mk] ?? 'inherit');
+			list($modeKey, $dateKey, $timeKey) = $keymap[$f];
+			$mode = (string) ($r[$modeKey] ?? 'inherit');
 			$v = null;
 			if ($mode === 'date') {
-				$d = trim((string) ($r[$dk] ?? '')); $t = trim((string) ($r[$tk] ?? ''));
+				$d = trim((string) ($r[$dateKey] ?? '')); $t = trim((string) ($r[$timeKey] ?? ''));
 				if ($d !== '' && $t !== '' && strtotime($d . ' ' . $t) !== false) {
 					$v = parsedatetime($d, $t, null);
 				}
