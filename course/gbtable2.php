@@ -83,7 +83,10 @@ row[1][1][0][13] = timelimit if requested through $includetimelimit
 row[0][1][0][14] = LP cutoff
 row[0][1][0][15] = assess UI version (online only)
 row[0][1][0][16] = accepts work after assess (and is within cutoff)
-row[0][1][0][17] = section limit, if any 
+row[0][1][0][17] = section limit, if any
+row[0][1][0][18] = lowest avail status (0 past, 1 cur, 2 future) of default dates and any
+                   section's dates, when unfiltered and section dates exist. Unset if same as [3].
+                   For instructor display only; totals still use [3].
 
 row[0][2] category totals
 row[0][2][0][0] = "Category Name"
@@ -1094,6 +1097,9 @@ function gbtable() {
 				}
 				list($fst, $fed) = $forumStatus($d);
 				$availstuF[$sturow[$suid]][$sfid] = $fst;
+				if ($limuser <= 0 && $secfilter == -1 && $fst < ($gb[0][1][$discusscol[$sfid]][18] ?? $gb[0][1][$discusscol[$sfid]][3])) {
+					$gb[0][1][$discusscol[$sfid]][18] = $fst; // lowest status in any section
+				}
 				if ($limuser > 0 && $suid == $limuser) { // single student view: show their dates
 					$avail[$fi] = $fst;
 					$gb[0][1][$discusscol[$sfid]][3] = $fst;
@@ -1112,6 +1118,9 @@ function gbtable() {
 				list($es, $ee, $elp) = $effAssessDates($si, $suid);
 				$sst = ($now < $es) ? 2 : (($now < $ee) ? 1 : 0);
 				$availstu[$sturow[$suid]][$said] = $sst;
+				if ($limuser <= 0 && $secfilter == -1 && $sst < ($gb[0][1][$assesscol[$said]][18] ?? $gb[0][1][$assesscol[$said]][3])) {
+					$gb[0][1][$assesscol[$said]][18] = $sst; // lowest status in any section
+				}
 				if ($limuser > 0 && $suid == $limuser) { // single student view: show their dates
 					$avail[$si] = $sst;
 					$gb[0][1][$assesscol[$said]][3] = $sst;
