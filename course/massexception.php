@@ -576,40 +576,7 @@ require_once __DIR__."/../includes/checkdata.php";
 		echo "<p>" . _('No exceptions currently exist for the selected students.') . "</p>";
 	}
 	echo '</fieldset>';
-	// section dates that apply to the selected students (informational)
-	$stm = $DBH->prepare("SELECT DISTINCT section FROM imas_students WHERE courseid=? AND userid IN ($tolist) AND section IS NOT NULL AND section<>''");
-	$stm->execute(array($cid));
-	$secnames = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
-	if (count($secnames) > 0) {
-		$ph = Sanitize::generateQueryPlaceholders($secnames);
-		$stm = $DBH->prepare("SELECT se.section,se.itemtype,se.startdate,se.enddate,se.LPcutoff,se.postby,se.replyby,COALESCE(ia.name,i_f.name) AS itemname
-			FROM imas_section_exceptions AS se LEFT JOIN imas_assessments AS ia ON se.itemtype='A' AND ia.id=se.itemid
-			LEFT JOIN imas_forums AS i_f ON se.itemtype='F' AND i_f.id=se.itemid
-			WHERE se.courseid=? AND se.section IN ($ph) ORDER BY se.section,itemname");
-		$stm->execute(array_merge(array($cid), $secnames));
-		$secrows = $stm->fetchAll(PDO::FETCH_ASSOC);
-		if (count($secrows) > 0) {
-			$fmtsec = function ($f, $v) {
-				if ($f == 'startdate' && $v == 0) { return _('Always'); }
-				if (($f == 'enddate' || $f == 'postby' || $f == 'replyby') && $v == 2000000000) { return _('Always'); }
-				if (($f == 'postby' || $f == 'replyby') && $v == 0) { return _('Never'); }
-				if ($f == 'LPcutoff' && $v == 0) { return _('No limit'); }
-				return tzdate("m/d/y g:i a", $v);
-			};
-			$flabels = array('startdate'=>_('Start'), 'enddate'=>_('End'), 'LPcutoff'=>_('LatePass cutoff'), 'postby'=>_('PostBy'), 'replyby'=>_('ReplyBy'));
-			echo '<h2>'._('Section Dates').'</h2><fieldset><legend>'._('Section Dates').'</legend>';
-			echo '<p>'._('These dates apply to everyone in the section, and are the starting point for the exceptions above. Edit them from the assessment or forum settings, or with Mass Change Dates.').'</p><ul>';
-			foreach ($secrows as $srow) {
-				$parts = array();
-				foreach ($flabels as $f => $lbl) {
-					if ($srow[$f] !== null) { $parts[] = $lbl.': '.$fmtsec($f, $srow[$f]); }
-				}
-				echo '<li>'.Sanitize::encodeStringForDisplay($srow['itemname']).' ('.Sanitize::encodeStringForDisplay($srow['section']).') ';
-				echo '<em class=small>'.Sanitize::encodeStringForDisplay(implode(', ', $parts)).'</em></li>';
-			}
-			echo '</ul></fieldset>';
-		}
-	}
+	
     //start new form for new exceptions
     echo '</form>';
     echo str_replace('qform','qform2',$formtag);
