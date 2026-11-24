@@ -8,16 +8,10 @@
 
 /*
     TODO:  Adjust to look for course setting enabling send zeros
-        Add migration for indices:
 
-    ALTER TABLE imas_courses ADD INDEX (UIver);		>30s
-    ALTER TABLE imas_exceptions ADD INDEX (enddate);	16s
-    ALTER TABLE imas_exceptions ADD INDEX (is_lti);		4s
-    ALTER TABLE imas_ltiusers ADD INDEX (userid);		16s
-    ALTER TABLE imas_assessments ADD INDEX (submitby);
-    maybe:
-    ALTER TABLE imas_assessment_records ADD INDEX lastchange;
-    ALTER TABLE imas_assessment_records ADD INDEX status;
+    Requires indices added by migrations/20261123_sendzeros_indexes.php:
+    imas_assessments(enddate), imas_exceptions(enddate),
+    imas_section_exceptions(itemtype,enddate)
 */
 
 require_once "../../init_without_validate.php";
@@ -33,6 +27,34 @@ if (php_sapi_name() == "cli") {
 	exit;
 }
 
+// Explain mode: print EXPLAIN output for both queries over the last 24 hours,
+// without queuing anything or updating the last run time.
+//   CLI:  php sendzeros.php explain
+//   Web:  sendzeros.php?authcode=...&explain=1
+$explainmode = (php_sapi_name() == "cli")
+    ? in_array('explain', $argv ?? array(), true)
+    : !empty($_GET['explain']);
+if ($explainmode && php_sapi_name() != "cli") {
+    header('Content-Type: text/plain; charset=utf-8');
+}
+
+function explainQuery($label, $query, $params) {
+    global $DBH;
+    echo "=== $label ===
+";
+    $stm = $DBH->prepare('EXPLAIN ' . $query);
+    $stm->execute($params);
+    $rows = $stm->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as $row) {
+        echo implode(' | ', array_map(function ($v) {
+            return $v === null ? 'NULL' : $v;
+        }, $row)) . "
+";
+    }
+    echo "
+";
+}
+
 function addSendsToLTIQueue($values) {
     global $DBH;
     $ph = Sanitize::generateQueryPlaceholdersGrouped($values, 5);
@@ -40,7 +62,7 @@ function addSendsToLTIQueue($values) {
 	$query .= "(hash, sourcedid, grade, failures, sendon) VALUES $ph";
 
 	$stm = $DBH->prepare($query);
-	$stm->execute($vals);
+	$stm->execute($values);
 }
 
 // get last run
@@ -51,6 +73,9 @@ if ($lastrun === null || $lastrun == 0) {
 }
 
 $now = time();
+if ($explainmode) {
+    $lastrun = $now - 24*60*60;
+}
 
 // effective due date for a student: section due date if one is set (and the
 // assessment's dates aren't set by the LMS), otherwise the assessment's date.
@@ -59,10 +84,23 @@ $effend = "(CASE WHEN ia.date_by_lti=0 AND ise.enddate IS NOT NULL THEN ise.endd
 $sectionjoin = "LEFT JOIN imas_section_exceptions AS ise ON ise.itemtype='A' AND
         ise.itemid=ia.id AND ise.courseid=ia.courseid AND ise.section=istu.section";
 
+// Candidate assessments: a due date can only fall in the window via the
+// assessment's own enddate or a section row's enddate. Selecting these first
+// lets the enddate indices be used; the exact per-student check on $effend
+// is still applied below. The queries use SELECT STRAIGHT_JOIN so tables are
+// joined in the order written (otherwise the optimizer can start from
+// imas_courses and full-scan imas_ltiusers).
+$candidates = "(SELECT id FROM imas_assessments
+        WHERE enddate > :lastrun1 AND enddate < :now1
+    UNION
+    SELECT itemid AS id FROM imas_section_exceptions
+        WHERE itemtype='A' AND enddate > :lastrun2 AND enddate < :now2) AS cand";
+
 // get zeros to send, default due dates:
-$query = "SELECT ia.id,ilu.ltiuserid,ilu.org,ili.lineitem,iar.status,iar.score,
+$query = "SELECT STRAIGHT_JOIN ia.id,ilu.ltiuserid,ilu.org,ili.lineitem,iar.status,iar.score,
     istu.userid
-    FROM imas_assessments AS ia
+    FROM $candidates
+    JOIN imas_assessments AS ia ON ia.id=cand.id
     JOIN imas_courses AS ic ON ia.courseid=ic.id AND ic.UIver=2 AND ic.ltisendzeros=1
     JOIN imas_lti_courses AS ilc ON ilc.courseid=ic.id
     JOIN imas_lti_lineitems AS ili ON ili.itemtype=0 AND ili.typeid=ia.id AND ili.lticourseid=ilc.id
@@ -78,10 +116,16 @@ $query = "SELECT ia.id,ilu.ltiuserid,ilu.org,ili.lineitem,iar.status,iar.score,
     AND (iar.userid IS NULL OR iar.lastchange=0 OR 
         (ia.submitby='by_assessment' AND (iar.status&64)=0))";
 
-$stm = $DBH->prepare($query);
-$stm->execute(array(':now'=>$now, ':lastrun'=>$lastrun));
+$params = array(':now'=>$now, ':lastrun'=>$lastrun,
+    ':now1'=>$now, ':lastrun1'=>$lastrun, ':now2'=>$now, ':lastrun2'=>$lastrun);
+if ($explainmode) {
+    explainQuery('Query 1: default and section due dates', $query, $params);
+} else {
+    $stm = $DBH->prepare($query);
+    $stm->execute($params);
+}
 $vals = array();
-while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+while (!$explainmode && ($row = $stm->fetch(PDO::FETCH_ASSOC))) {
     $platform_id = substr($row['org'], 6);
     $sourcedid = 'LTI1.3:|:' . $row['ltiuserid'] . 
             ':|:' . $row['lineitem'] . ':|:' . $platform_id;
@@ -96,24 +140,29 @@ while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 
 // get zeros with exception due dates
 
-$query = "SELECT ia.id,ilu.ltiuserid,ilu.org,ili.lineitem,iar.status,iar.score,
+// Drive from imas_exceptions (enddate index), then the rest joins by key.
+$query = "SELECT STRAIGHT_JOIN ia.id,ilu.ltiuserid,ilu.org,ili.lineitem,iar.status,iar.score,
     istu.userid
-    FROM imas_assessments AS ia
+    FROM imas_exceptions AS ie
+    JOIN imas_assessments AS ia ON ie.assessmentid=ia.id
     JOIN imas_courses AS ic ON ia.courseid=ic.id AND ic.UIver=2 AND ic.ltisendzeros=1
     JOIN imas_lti_courses AS ilc ON ilc.courseid=ic.id
     JOIN imas_lti_lineitems AS ili ON ili.itemtype=0 AND ili.typeid=ia.id AND ili.lticourseid=ilc.id
-    JOIN imas_students AS istu ON ia.courseid=istu.courseid
+    JOIN imas_students AS istu ON ia.courseid=istu.courseid AND istu.userid=ie.userid
     JOIN imas_ltiusers AS ilu ON ilu.userid=istu.userid AND ilu.org=ilc.org
     $sectionjoin
-    JOIN imas_exceptions AS ie ON ie.userid=istu.userid AND
-        ie.assessmentid=ia.id AND ie.itemtype='A'
     LEFT JOIN imas_assessment_records AS iar ON iar.userid=istu.userid AND
         iar.assessmentid=ia.id
     WHERE ie.enddate < :now AND ie.enddate > :lastrun AND 
-        ie.is_lti=0 AND ie.enddate>$effend
+        ie.itemtype='A' AND ie.is_lti=0 AND ie.enddate>$effend
     AND (iar.userid IS NULL OR iar.lastchange=0 OR 
             (ia.submitby='by_assessment' AND (iar.status&64)=0))";
 
+if ($explainmode) {
+    explainQuery('Query 2: individual exception due dates', $query,
+        array(':now'=>$now, ':lastrun'=>$lastrun));
+    exit;
+}
 $stm = $DBH->prepare($query);
 $stm->execute(array(':now'=>$now, ':lastrun'=>$lastrun));
 while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
