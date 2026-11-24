@@ -118,6 +118,10 @@ if (!empty($_GET['section'])) {
 		echo '{"res":"error", "error":"the end date must be after the start date"}';
 		exit;
 	}
+	if (in_array($field, array('postby','replyby')) && $newdate < $neweff['startdate']) {
+		echo '{"res":"error", "error":"the date cannot be before the start date"}';
+		exit;
+	}
 	saveSectionDates($cid, $stype, $itemid, $section, array($field => $newdate));
 	require_once "../includes/TeacherAuditLog.php";
 	TeacherAuditLog::addTracking($cid, $stype == 'A' ? "Assessment Settings Change" : "Forum Settings Change", $itemid,
@@ -134,8 +138,49 @@ if ($row === false) {
 }
 
 $newdate = adjustDate($row[0],$year,$month,$day);
+	if ($itemtype == 'F' && in_array($itempart, array('P','R'))) {
+		$stm = $DBH->prepare("SELECT startdate FROM imas_forums WHERE id=:id AND courseid=:courseid");
+		$stm->execute(array(':id'=>$itemid, ':courseid'=>$cid));
+		$startval = $stm->fetchColumn(0);
+		if ($startval !== false && $newdate < $startval) {
+			echo '{"res":"error", "error":"the date cannot be before the start date"}';
+			exit;
+		}
+	}
+	if (in_array($itemtype, array('A','F','I','L')) && in_array($itempart, array('S','E'))) {
+		$other = ($field == 'startdate') ? 'enddate' : 'startdate';
+		$stm = $DBH->prepare("SELECT $other FROM $table WHERE id=:id AND courseid=:courseid");
+		$stm->execute(array(':id'=>$itemid, ':courseid'=>$cid));
+		$otherval = $stm->fetchColumn(0);
+		if ($otherval !== false && $otherval !== null) {
+			$bad = ($field == 'startdate') ? ($otherval <= $newdate) : ($newdate <= $otherval);
+			if ($bad) {
+				echo '{"res":"error", "error":"the end date must be after the start date"}';
+				exit;
+			}
+		}
+	}
 $stm = $DBH->prepare("UPDATE $table set $field=:field WHERE id=:id AND courseid=:courseid");
 $stm->execute(array(':field'=>$newdate, ':id'=>$itemid, ':courseid'=>$cid));
+if (($itemtype == 'A' || $itemtype == 'F') && $row[0] != $newdate) {
+	// match audit logging in addassessment2.php / addforum.php
+	if ($itemtype == 'A') {
+		// addassessment2 only logs if the assessment has been taken
+		$stm = $DBH->prepare("SELECT COUNT(iar.userid) FROM imas_assessment_records AS iar,imas_students WHERE iar.assessmentid=:assessmentid AND iar.userid=imas_students.userid AND imas_students.courseid=:courseid");
+		$stm->execute(array(':assessmentid'=>$itemid, ':courseid'=>$cid));
+		$dolog = ($stm->fetchColumn(0) > 0);
+	} else {
+		// addforum only logs if there are student posts in the forum
+		$stm = $DBH->prepare("SELECT id FROM imas_forum_posts WHERE forumid=? AND posttype=0 LIMIT 1");
+		$stm->execute(array($itemid));
+		$dolog = ($stm->fetchColumn(0) !== false);
+	}
+	if ($dolog) {
+		require_once "../includes/TeacherAuditLog.php";
+		TeacherAuditLog::addTracking($cid, $itemtype == 'A' ? "Assessment Settings Change" : "Forum Settings Change", $itemid,
+			array($field => array('old' => $row[0], 'new' => $newdate)));
+	}
+}
 echo '{"res":"ok","success":"In '.$table.' SET '.$field.' to '.$newdate.'"}';
 
 function adjustDate($val,$year,$month,$day) {

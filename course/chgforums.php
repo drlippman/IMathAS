@@ -5,6 +5,7 @@
 /*** master php includes *******/
 require_once "../init.php";
 require_once "../includes/htmlutil.php";
+require_once "../includes/TeacherAuditLog.php";
 
 if (!isset($teacherid)) {
 	echo "You need to log in as a teacher to access this page";
@@ -183,6 +184,21 @@ if (isset($_POST['checked'])) { //form submitted
 		$setslist = implode(',',$sets);
 		$stm = $DBH->prepare("UPDATE imas_forums SET $setslist WHERE id IN ($checkedlist);");
 		$stm->execute($qarr);
+		if ($stm->rowCount()>0) {
+			$metadata = array('forums'=>array_map('intval', $checked));
+			foreach ($qarr as $k=>$v) {
+				$metadata[ltrim($k, ':')] = $v;
+			}
+			if (count($sops)>0) {
+				$metadata['settings_ops'] = $sops;
+			}
+			TeacherAuditLog::addTracking(
+				$cid,
+				"Mass Forum Settings Change",
+				null,
+				$metadata
+			);
+		}
 	}
 	if (isset($_POST['chgsubscribe'])) {
 

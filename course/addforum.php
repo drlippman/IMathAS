@@ -5,6 +5,7 @@
 /*** master php includes *******/
 require_once "../init.php";
 require_once "../includes/htmlutil.php";
+require_once "../includes/TeacherAuditLog.php";
 
 /*** pre-html data manipulation, including function code *******/
 
@@ -194,9 +195,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 		if (!empty($_GET['id'])) {  //already have id; update
             $forumid = Sanitize::onlyInt($_GET['id']);
-			$stm = $DBH->prepare("SELECT groupsetid FROM imas_forums WHERE id=:id");
+			$stm = $DBH->prepare("SELECT * FROM imas_forums WHERE id=:id");
 			$stm->execute(array(':id'=>$forumid));
-			$oldgroupsetid = $stm->fetchColumn(0);
+			$oldforum = $stm->fetch(PDO::FETCH_ASSOC);
+			$oldgroupsetid = $oldforum['groupsetid'];
 			if ($oldgroupsetid!=$_POST['groupsetid']) {
 				//change of groupset; zero out stugroupid
 				$stm = $DBH->prepare("UPDATE imas_forum_threads SET stugroupid=0 WHERE forumid=:forumid");
@@ -247,10 +249,43 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm->execute(array(':itemorder'=>$itemorder, ':id'=>$cid));
 
 		}
+		$secchanges = array();
 		if ($_POST['avail']==1) {
 			require_once "../includes/sectiondates.php";
 			$secchanges = saveSectionDatesFromForm($cid, 'F', $newforumid, $_POST['sectiondates_json'] ?? null,
 				array('startdate'=>$startdate, 'enddate'=>$enddate));
+		}
+		if (!empty($_GET['id']) && !empty($oldforum)) {
+			// log only the settings that changed
+			$newvals = array('name'=>$forumname, 'description'=>$forumdesc, 'postinstr'=>$postinstruction,
+				'replyinstr'=>$replyinstruction, 'startdate'=>$startdate, 'enddate'=>$enddate, 'settings'=>$fsets,
+				'caltag'=>$caltag, 'defdisplay'=>$defaultdisplay, 'replyby'=>$replyby, 'postby'=>$postby,
+				'groupsetid'=>$groupsetid, 'points'=>$points, 'cntingb'=>$graded, 'tutoredit'=>$tutoredit,
+				'gbcategory'=>$gradebookcategory, 'avail'=>$available, 'sortby'=>$sortby, 'forumtype'=>$forumtype,
+				'taglist'=>$taglist, 'rubric'=>$rubric, 'outcomes'=>$outcomes, 'allowlate'=>$allowlate,
+				'autoscore'=>$autoscore);
+			$metadata = array();
+			foreach ($newvals as $k=>$v) {
+				if ((string) $oldforum[$k] !== (string) $v) {
+					$metadata[$k] = ['old'=>$oldforum[$k], 'new'=>$v];
+				}
+			}
+			if (!empty($secchanges)) {
+				$metadata['section_dates'] = $secchanges;
+			}
+			if (count($metadata)>0) {
+				// only log if there are student posts in the forum
+				$stm = $DBH->prepare("SELECT id FROM imas_forum_posts WHERE forumid=? AND posttype=0 LIMIT 1");
+				$stm->execute(array($forumid));
+				if ($stm->fetchColumn(0) !== false) {
+					TeacherAuditLog::addTracking(
+						$cid,
+						"Forum Settings Change",
+						$forumid,
+						$metadata
+					);
+				}
+			}
 		}
 		$stm = $DBH->prepare("SELECT id FROM imas_forum_subscriptions WHERE forumid=:forumid AND userid=:userid");
 		$stm->execute(array(':forumid'=>$newforumid, ':userid'=>$userid));
