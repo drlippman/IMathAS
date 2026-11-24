@@ -2593,8 +2593,11 @@ class AssessRecord
         (($qsdata['a11yalttype']&2)==2 && ($_SESSION['userprefs']['drawentry'] ?? 1)==0)
       ) {
         // sub out for accessible alt
-        $qsettings['questionsetid'] = $qsdata['a11yalt'];
-        $useda11yalt = true;
+        // only sub if the alt question still exists; otherwise show the original
+        if (!empty($qsdata['a11yalt']) && $this->assess_info->getQuestionSetData($qsdata['a11yalt']) !== null) {
+          $qsettings['questionsetid'] = $qsdata['a11yalt'];
+          $useda11yalt = true;
+        }
       }
     }
 
@@ -2756,7 +2759,9 @@ class AssessRecord
 
     if (!empty($qver['useda11yalt'])) {
       $qsdata = $this->assess_info->getQuestionSetData($qsettings['questionsetid']);
-      $qsettings['questionsetid'] = $qsdata['a11yalt'];
+      if (!empty($qsdata['a11yalt']) && $this->assess_info->getQuestionSetData($qsdata['a11yalt']) !== null) {
+        $qsettings['questionsetid'] = $qsdata['a11yalt'];
+      }
     }
 
     $scoreQuestionParams = new ScoreQuestionParams();
@@ -3947,6 +3952,19 @@ class AssessRecord
         $out['feedback'] = $this->prepFeedbackOut($qdata['feedback'] ?? '');
       }
       $out['other_tries'] = $this->getPreviousTries($qdata['tries'], $dispqn !== null ? $dispqn : $qn, $out);
+      // formatted date/time that each try was submitted
+      $out['other_tries_time'] = array();
+      $recStart = intval($this->assessRecord['starttime']);
+      if (is_array($qdata['tries'])) {
+        foreach ($qdata['tries'] as $pn=>$parttrydata) {
+          $out['other_tries_time'][$pn] = array();
+          foreach ($parttrydata as $tn=>$parttry) {
+            $subsecs = isset($parttry['sub']) ? ($this->data['submissions'][$parttry['sub']] ?? null) : null;
+            $out['other_tries_time'][$pn][$tn] = ($subsecs === null) ? null :
+              tzdate("n/j/y, g:i a", $recStart + $subsecs);
+          }
+        }
+      }
       // include autosaves if teacher and last asssess & question version
       if ($this->teacherInGb &&
         $aver == count($this->data['assess_versions'])-1 &&
@@ -3960,6 +3978,9 @@ class AssessRecord
             $autosavereformatted[$pn] = array(array('stuans'=>$val));
           }
           $out['autosaves'] = $this->getPreviousTries($autosavereformatted, $dispqn !== null ? $dispqn : $qn, $out);
+          // formatted date/time of last autosave
+          $out['autosave_time'] = isset($autosaves['time']) ?
+            tzdate("n/j/y, g:i a", intval($this->assessRecord['starttime']) + $autosaves['time']) : null;
         }
       }
     }

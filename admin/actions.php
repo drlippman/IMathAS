@@ -896,6 +896,9 @@ switch($_POST['action']) {
 				}
 				if ($_POST['usetemplate'] > 0 && $ctcinfo['UIver'] > 1) {
 					$destUIver = $ctcinfo['UIver'];
+				} else if ($_POST['usetemplate'] > 0 && empty($CFG['assess_upgrade_optout'])) {
+					//upgrade is mandatory unless opt-out is allowed
+					$destUIver = 2;
 				}
 			}
 
@@ -920,7 +923,8 @@ switch($_POST['action']) {
 			//}
 			$useweights = intval(isset($CFG['GBS']['useweights'])?$CFG['GBS']['useweights']:0);
 			$orderby = intval(isset($CFG['GBS']['orderby'])?$CFG['GBS']['orderby']:0);
-			$defgbmode = intval(isset($CFG['GBS']['defgbmode'])?$CFG['GBS']['defgbmode']:21);
+			require_once __DIR__ . '/../includes/gbmode.php';
+			$defgbmode = gbmodeDefault();
 			$usersort = intval(isset($CFG['GBS']['usersort'])?$CFG['GBS']['usersort']:0);
 
 			$stm = $DBH->prepare("INSERT INTO imas_gbscheme (courseid,useweights,orderby,defgbmode,usersort) VALUES (:courseid, :useweights, :orderby, :defgbmode, :usersort)");
@@ -1074,14 +1078,18 @@ switch($_POST['action']) {
 			*/
 			$DBH->commit();
 
+			$auditData = [
+				'action' => 'Course Created',
+				'via' => 'Home'
+			];
+			if (isset($_POST['usetemplate']) && $_POST['usetemplate']>0) {
+				$auditData['copied_from'] = intval($_POST['usetemplate']);
+			}
 			TeacherAuditLog::addTracking(
 				$cid,
 				"Course Settings Change",
 				null,
-				[
-					'action' => 'Course Created',
-					'via' => 'Home'
-				]
+				$auditData
 			);
 
 			$stm = $DBH->prepare("SELECT id FROM imas_users WHERE (rights=11 OR rights=76 OR rights=77) AND groupid=?");

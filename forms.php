@@ -38,6 +38,42 @@ if (isset($CFG['locale'])) {
 if ($_GET['action']=='chguserinfo') {
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
 }
+switch($_GET['action']) {
+	case "newuser":
+		$pagetitle = _('New Student Signup');
+		break;
+	case "googlelink":
+		$pagetitle = _('Sign in with Google');
+		break;
+	case "forcechgpwd":
+	case "chgpwd":
+		$pagetitle = _('Change Your Password');
+		break;
+	case "chguserinfo":
+		$pagetitle = _('User Profile');
+		break;
+	case "addpasskey":
+		$pagetitle = _('Add Passkey');
+		break;
+	case "enroll":
+		$pagetitle = _('Enroll in a Course');
+		break;
+	case "unenroll":
+		$pagetitle = _('Unenroll');
+		break;
+	case "resetpw":
+		$pagetitle = _('Reset Password');
+		break;
+	case "lookupusername":
+		$pagetitle = _('Lookup Username');
+		break;
+	case "forumwidgetsettings":
+		$pagetitle = _('Forum Widget Settings');
+		break;
+	case "adminmfanotice":
+		$pagetitle = _('Two-Factor Authentication Required');
+		break;
+}
 require_once "header.php";
 switch($_GET['action']) {
 	case "newuser":
@@ -51,7 +87,6 @@ switch($_GET['action']) {
 			echo '<p>'._('You signed in with Google. Finish creating your account below - your name and email have been filled in for you.')."</p>\n";
 		}
 		echo "<form id=\"newuserform\" class=limitaftervalidate method=post action=\"actions.php?action=newuser$gb\">\n";
-		echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
         echo "<span class=form><label for=\"SID\">$longloginprompt:</label></span> <input class=\"form pii-username\" type=\"text\" size=12 id=SID name=SID><BR class=\"form\">\n";
 		echo "<span class=\"form\"><label for=\"pw1\">",_('Choose a password:'),"</label></span><input class=\"form\" type=\"password\" size=20 id=pw1 name=pw1><BR class=\"form\">\n";
 		echo "<span class=\"form\"><label for=\"pw2\">",_('Confirm password:'),"</label></span> <input class=\"form\" type=\"password\" size=20 id=pw2 name=pw2><BR class=\"form\">\n";
@@ -114,7 +149,7 @@ switch($_GET['action']) {
                 }
 				echo '<div id="courseinfo">';
 				echo '<script type="text/javascript"> function courseselectupdate(el) { var c = document.getElementById("courseinfo"); var c2 = document.getElementById("selfenrollwarn"); ';
-				echo 'if (el.value==0) {c.style.display="";c2.style.display="none";} else {c.style.display="none";c2.style.display="";}}</script>';
+				echo 'if (el.value==0) {c.style.display="";c2.textContent="";} else {c.style.display="none";c2.textContent=c2.getAttribute("data-msg");}}</script>';
 			} else {
                 if (isset($CFG['GEN']['COPPA'])) {
                     echo '<p class="fullopt" style="display:none">';
@@ -139,9 +174,9 @@ switch($_GET['action']) {
 			echo '<span class="form"><label for="ekey">',_('Enrollment Key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey"/><br class="form"/>';
 			if ($doselfenroll) {
 				echo '</div>';
-				echo '<div id="selfenrollwarn" class=noticetext style="display:none;">',_('Warning: You have selected a non-credit self-study course. ');
-				echo sprintf(_('If you are using %s with an instructor-led course, this is NOT what you want; nothing you do in the self-study course will be viewable by your instructor or count towards your course.  For an instructor-led course, you need to enter the course ID and key provided by your instructor.'),$installname);
-				echo '</div>';
+				echo '<div id="selfenrollwarn" class="noticetext" role="status" data-msg="',Sanitize::encodeStringForDisplay(_('Warning: You have selected a non-credit self-study course. '));
+				echo Sanitize::encodeStringForDisplay(sprintf(_('If you are using %s with an instructor-led course, this is NOT what you want; nothing you do in the self-study course will be viewable by your instructor or count towards your course.  For an instructor-led course, you need to enter the course ID and key provided by your instructor.'),$installname));
+				echo '"></div>';
 			}
 		}
 		$_SESSION['challenge'] = bin2hex(random_bytes(16));
@@ -221,7 +256,6 @@ switch($_GET['action']) {
 		} else {
 			echo "<form id=\"pageform\" class=limitaftervalidate method=post action=\"actions.php?action=chgpwd$gb\">\n";
 		}
-        echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
 		echo "<span class=form><label for=\"oldpw\">",_('Enter old password'),":</label></span> <input class=form type=password id=oldpw name=oldpw size=40 /> <BR class=form>\n";
         if ($mfa !== '') {
             echo "<span class=form><label for=\"mfa\">",_('Enter 2-factor Authentication code'),":</label></span> <input class=form type=text id=mfa name=mfa size=10 /> <BR class=form>\n";
@@ -348,7 +382,6 @@ switch($_GET['action']) {
 
 		echo "<form id=\"pageform\" class=limitaftervalidate enctype=\"multipart/form-data\" method=post action=\"actions.php?action=chguserinfo$gb\">\n";
 		echo '<fieldset id="userinfoprofile"><legend>',_('Profile Settings'),'</legend>';
-        echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
         echo '<div id="infolive" aria-live="polite" class="sr-only"></div>';
 		echo "<span class=form><label for=\"firstname\">",_('Enter First Name'),":</label></span> <input class=\"form pii-first-name\" type=text size=20 id=firstname name=firstname autocomplete=\"given-name\" value=\"".Sanitize::encodeStringForDisplay($line['FirstName'])."\" /><br class=\"form\" />\n";
 		echo "<span class=form><label for=\"lastname\">",_('Enter Last Name'),":</label></span> <input class=\"form pii-first-name\" type=text size=20 id=lastname name=lastname autocomplete=\"family-name\" value=\"".Sanitize::encodeStringForDisplay($line['LastName'])."\"><BR class=form>\n";
@@ -768,7 +801,7 @@ switch($_GET['action']) {
 			echo '</select></p>';
 			echo '<div id="courseinfo">';
 			echo '<script type="text/javascript"> function courseselectupdate(el) { var c = document.getElementById("courseinfo"); var c2 = document.getElementById("selfenrollwarn"); ';
-			echo 'if (el.value==0) {c.style.display="";c2.style.display="none";} else {c.style.display="none";c2.style.display="";}}</script>';
+			echo 'if (el.value==0) {c.style.display="";c2.textContent="";} else {c.style.display="none";c2.textContent=c2.getAttribute("data-msg");}}</script>';
 		} else {
 			echo '<p>',_('Enter the course ID provided by your teacher.'),'</p>';
 			echo '<input type="hidden" name="courseselect" id="courseselect" value="0"/>';
@@ -777,12 +810,12 @@ switch($_GET['action']) {
 		echo '<span class="form"><label for="ekey">',_('Enrollment Key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey"/><br class="form"/>';
 		if ($doselfenroll) {
 			echo '</div>';
-			echo '<div id="selfenrollwarn" class=noticetext style="display:none;">',_('Warning: You have selected a non-credit self-study course. ');
-			echo sprintf(_('If you are using %s with an instructor-led course, this is NOT what you want; nothing you do in the self-study course will be viewable by your instructor or count towards your course. For an instructor-led course, you need to enter the course ID and key provided by your instructor.'),$installname);
-			echo '</div>';
+			echo '<div id="selfenrollwarn" class="noticetext" role="status" data-msg="',Sanitize::encodeStringForDisplay(_('Warning: You have selected a non-credit self-study course. '));
+			echo Sanitize::encodeStringForDisplay(sprintf(_('If you are using %s with an instructor-led course, this is NOT what you want; nothing you do in the self-study course will be viewable by your instructor or count towards your course. For an instructor-led course, you need to enter the course ID and key provided by your instructor.'),$installname));
+			echo '"></div>';
 		}
 		echo '<script type="text/javascript">
-		$("#pageform").validate({
+		$("#pageform").validate({errorElement: "span",
 			rules: {
 				cid: {
 					required: {depends: function(element) {return $("#courseselect").val()==0}}
@@ -813,7 +846,6 @@ switch($_GET['action']) {
 		}
 		echo '<div id="headerforms" class="pagetitle"><h1>',_('Reset Password'),'</h1></div>';
 		echo "<form id=\"pageform\" class=limitaftervalidate method=post action=\"actions.php?action=resetpw$gb\">\n";
-		echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
         if (isset($_GET['code'])) {
             require_once './includes/passwordreset.php';
             // verify reset code
@@ -840,9 +872,9 @@ switch($_GET['action']) {
 			}
 		} else {
 			echo "<p>",_('Enter your User Name below and click Submit.  An email will be sent to your email address on file.  A link in that email will reset your password.'),"</p>";
-			echo "<p><label for=username>",_('User Name'),"</label>: <input type=text class=\"pii-username\" name=\"username\" id=username /></p>";
+			echo "<p><label for=username>",_('User Name'),"</label>: <input type=text class=\"pii-username\" name=\"username\" id=username aria-required=true /></p>";
 			echo '<script type="text/javascript">
-			$("#pageform").validate({
+			$("#pageform").validate({errorElement: "span",
 				rules: {
 					username: { required: true}
 				},
@@ -865,9 +897,9 @@ switch($_GET['action']) {
 		echo '<div id="headerforms" class="pagetitle"><h1>',_('Lookup Username'),'</h1></div>';
 		echo "<form id=\"pageform\" method=post action=\"actions.php?action=lookupusername$gb\">\n";
 		echo _("If you can't remember your username, enter your email address below.  An email will be sent to your email address with your username. ");
-		echo "<p><label for=email>",_('Email'),"</label>: <input type=text class=\"pii-email\" name=\"email\" id=email /></p>";
+		echo "<p><label for=email>",_('Email'),"</label>: <input type=text class=\"pii-email\" name=\"email\" id=email aria-required=true /></p>";
 		echo '<script type="text/javascript">
-		$("#pageform").validate({
+		$("#pageform").validate({errorElement: "span",
 			rules: {
 				email: { required: true, email: true}
 			},

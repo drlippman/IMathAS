@@ -207,6 +207,9 @@ function vmitemsortgetcontainers($state, $n) {
 		$n = array();
 	}
 	list($initbasestr,$initobjstr,$cont) = explode('|',$state);
+	if (count($n)==0) {
+		$n = explode(';', $initbasestr);
+	}
 	//this is a very inelegant parsing of the container info
 	//the format is
 	//contname:el,el,el;contname2:el,el
@@ -389,7 +392,7 @@ function vmdrawinchruler($max=4,$val=0,$width=500,$height=80) {
 		$whole = floor($valx/16);
 		$alt .= " Arrow is pointing $offset divisions past $whole";
 	}
-	return showasciisvg($svg,$width,$height,$alt);
+	return showasciisvg($svg,$width,$height,$alt,false);
 }
 function vmdrawcmruler($max=4,$val=0,$width=500,$height=80) {
 	$maxx = ceil(10*$max+2);
@@ -410,7 +413,7 @@ function vmdrawcmruler($max=4,$val=0,$width=500,$height=80) {
 		$whole = floor($valx/10);
 		$alt .= " Arrow is pointing $offset divisions past $whole";
 	}
-	return showasciisvg($svg,$width,$height,$alt);
+	return showasciisvg($svg,$width,$height,$alt,false);
 }
 function vmdrawclock($hr,$min,$size=200) {
 	$fontsize = floor($size/12);
@@ -454,7 +457,7 @@ function vmdrawclock($hr,$min,$size=200) {
 			$alt .= $rem . ' marks past '.floor($min/5);
 		}
 	}
-	return showasciisvg($svg,$size,$size,$alt);
+	return showasciisvg($svg,$size,$size,$alt,false);
 }
 
 ?>
