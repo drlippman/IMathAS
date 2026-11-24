@@ -796,8 +796,13 @@ function setupDraw(qn) {
         }
       }
     });
-    $("#qnwrap"+qn+" .drawcanvas").before($('<span>', {class: 'sr-only', text: _('If you are using a screenreader, you should enable the keyboard drawing entry alternative in user preferences')}));
+    if (document.getElementById('drawdual'+qn) === null) {
+      $("#qnwrap"+qn+" .drawcanvas").before($('<span>', {class: 'sr-only', text: _('If you are using a screenreader, you should enable the keyboard drawing entry alternative in user preferences')}));
+    }
   }
+  $("#drawdual"+qn+" .drawmodebtn").off("click.drawmode").on("click.drawmode", function() {
+    imathasDraw.toggleDualMode(qn);
+  });
   $("#qn"+qn).parent().find(".a11ydrawadd:not(.inited)").off("click.adda11ydraw").on("click.adda11ydraw", function(event) {
     var qn = event.target.getAttribute('data-qn');
     $(event.target).addClass("inited");
