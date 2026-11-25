@@ -430,7 +430,7 @@ require_once "includes/sanitize.php";
 		if (isset($_POST['username'])) {
             if (!isset($_SESSION['challenge']) || $_POST['challenge'] !== $_SESSION['challenge'] ||
                 !empty($_POST['terms']) ||
-                !isset($_SESSION['resetpwstart']) || (time() - $_SESSION['resetpwstart']) < 3
+                !isset($_SESSION['resetpwstart']) || (time() - $_SESSION['resetpwstart']) < 1
             ) {
                 echo "Invalid submission";
                 exit;
