@@ -751,3 +751,39 @@ class Sanitize
 		return $safeName . $extension;
 	}
 }
+
+/**
+/**
+ * Open a minimal but complete HTML page, for quick error messages.
+ * Close with echoSimplePageEnd().
+ * @param string|null $title  page title; defaults to the site name
+ */
+function echoSimplePageStart(?string $title = null): void {
+	global $installname, $CFG;
+	if ($title === null) {
+		$title = $installname ?? 'IMathAS';
+	}
+	echo '<!DOCTYPE html>';
+	if (isset($CFG['locale'])) {
+		echo '<html lang="'.$CFG['locale'].'">';
+	} else {
+		echo '<html lang="en">';
+	}
+	echo '<head><meta charset="utf-8">';
+	echo '<title>' . Sanitize::encodeStringForDisplay($title) . '</title>';
+	echo '</head><body>';
+}
+
+function echoSimplePageEnd(): void {
+	echo "</body></html>\n";
+}
+
+/**
+ * Output a complete minimal page in one call.
+ * $html is trusted markup (callers must encode any user-supplied content).
+ */
+function echoSimplePage(string $html, ?string $title = null): void {
+	echoSimplePageStart($title);
+	echo $html;
+	echoSimplePageEnd();
+}

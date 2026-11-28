@@ -347,7 +347,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$body .= "&id=$newtextid";
 			}
 			$body .= "\">Try Again</a></p>\n";
-			echo "<html><body>$body</body></html>";
+			echoSimplePage($body, _('Error'));
 		} else {
 			$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=".$cid.$btf ."&r=" .Sanitize::randomQueryStringParam());

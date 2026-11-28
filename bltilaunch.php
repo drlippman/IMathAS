@@ -101,7 +101,7 @@ function do112relaunch() {
 	}
 
 	$_SESSION['lti_tool_state'] = generateToolState();
-	echo '<html><body><form id="theform" method="POST" action="'.Sanitize::encodeStringForDisplay($_REQUEST['relaunch_url']).'">
+	echo '<html lang="en"><body><form id="theform" method="POST" action="'.Sanitize::encodeStringForDisplay($_REQUEST['relaunch_url']).'">
 		<input type=hidden name="tool_state" value="'.Sanitize::encodeUrlParam($_SESSION['lti_tool_state']).'">
 		<input type=hidden name="platform_state" value="'.Sanitize::encodeUrlParam($_REQUEST['platform_state']).'">
 		</form><script>document.getElementById("theform").submit();</script></body></html>';

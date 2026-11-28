@@ -427,7 +427,8 @@ switch($_POST['action']) {
 		$stm->execute(array(':SID'=>$_POST['SID']));
 		$row = $stm->fetch(PDO::FETCH_NUM);
 		if ($row != null) {
-			echo "<html><body>",_("Username is already used."),"\n";
+			echoSimplePageStart(_('Error')); 
+			echo _("Username is already used."),"\n";
 			echo "<a href=\"forms.php?action=newadmin\">",_("Try Again"),"</a> ",_("or")," ";
 			echo "<a href=\"forms.php?action=chgrights&id={$row[0]}\">",_("Change rights for existing user"),"</a></body></html>\n";
 			exit;
@@ -1256,7 +1257,7 @@ switch($_POST['action']) {
 		$stm = $DBH->prepare("SELECT id FROM imas_groups WHERE name=:name");
 		$stm->execute(array(':name'=>$_POST['gpname']));
 		if ($stm->fetchColumn() !== false) {
-			echo "<html><body>Group name already exists.  <a href=\"forms.php?action=listgroups\">Try again</a></body></html>\n";
+			echoSimplePage("Group name already exists.  <a href=\"forms.php?action=listgroups\">Try again</a>", _('Error'));
 			exit;
 		}
 		$newGroupName = Sanitize::stripHtmlTags(trim($_POST['gpname']));
@@ -1269,7 +1270,7 @@ switch($_POST['action']) {
 		$stm = $DBH->prepare("SELECT id FROM imas_groups WHERE name=:name AND id<>:id");
 		$stm->execute(array(':name'=>$_POST['gpname'], ':id'=>$_GET['id']));
 		if ($stm->fetchColumn() !== false) {
-			echo "<html><body>Group name already exists.  <a href=\"forms.php?action=modgroup&id=".Sanitize::encodeUrlParam($_GET['id'])."\">Try again</a></body></html>\n";
+			echoSimplePage("Group name already exists.  <a href=\"forms.php?action=modgroup&id=".Sanitize::encodeUrlParam($_GET['id'])."\">Try again</a>", _('Error'));
 			exit;
 		}
 		$stm = $DBH->prepare("UPDATE imas_groups SET name=:name,parent=:parent WHERE id=:id");

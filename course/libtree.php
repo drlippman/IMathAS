@@ -18,7 +18,7 @@
 		}
 		echo <<<END
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <title>IMathAS Library Selection</title>
 END;

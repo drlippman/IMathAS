@@ -34,7 +34,9 @@ if (isset($_POST['data'])) {
 	}
 	echo "$tot records newly marked as wrong library";
 } else {
-	echo '<html><body><form method="post"><textarea name="data" rows="30" cols="80"></textarea>';
-	echo '<input type="submit"></form></body></html>';
+	echoSimplePageStart(); 
+	echo '<form method="post"><textarea name="data" rows="30" cols="80"></textarea>';
+	echo '<input type="submit"></form>'; 
+	echoSimplePageEnd();
 }
 ?>

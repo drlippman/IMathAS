@@ -314,7 +314,7 @@ if (!empty($createcourse)) {
 				)
 			);
 		}
-		echo '<html><head><script type="text/javascript">
+		echo '<html lang="en"><head><script type="text/javascript">
 			window.onload = function() {
 				document.getElementById("theform").submit();
 			}

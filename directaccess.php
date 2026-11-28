@@ -117,10 +117,10 @@
 				require_once "./includes/email.php";
 				send_email($_POST['email'], $sendfrom, $installname._(' Confirmation'), $message, array(), array(), 10);
 
-				echo "<html><body>\n";
+				echoSimplePageStart(_('Notice'));
 				echo _("Registration recorded.  You should shortly receive an email with confirmation instructions.");
 				echo "<a href=\"$imasroot/directaccess.php?cid=$cid\">",_("Back to login page"),"</a>\n";
-				echo "</body></html>\n";
+				echoSimplePageEnd();
 				exit;
 			} else {
 				$_POST['username'] = $_POST['SID'];

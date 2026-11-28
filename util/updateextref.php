@@ -30,8 +30,10 @@ if (isset($_POST['data'])) {
 		}
 	}
 } else {
-	echo '<html><body><b>Do NOT use this unless you know what you are doing.</b>';
+	echoSimplePageStart(); 
+	echo '<b>Do NOT use this unless you know what you are doing.</b>';
 	echo '<form method="post"><textarea name="data" rows="30" cols="80"></textarea>';
-	echo '<input type="submit"></form></body></html>';
+	echo '<input type="submit"></form>'; 
+	echoSimplePageEnd();
 }
 ?>

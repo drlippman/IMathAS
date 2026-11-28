@@ -82,7 +82,7 @@ if (strpos($url,'vimeo.com/')!==false) {
 	$out = '<iframe width="853" height="480" src="'.Sanitize::url($videoUrl).'" frameborder="0" allowfullscreen></iframe>';
 }
 if ($doembed) {
-	echo '<html><head><title>Video</title>';
+	echo '<html lang="en"><head><title>Video</title>';
 	echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
 	echo '<style type="text/css"> html, body {margin: 0px} html {padding:0px} body {padding: 10px;}</style>';
 	echo '<script type="text/javascript">childTimer = window.setInterval(function(){try{window.opener.popupwins[\'video\'] = window;} catch(e){}}, 300);imasroot="";</script>';

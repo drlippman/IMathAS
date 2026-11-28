@@ -787,18 +787,19 @@ require_once "includes/sanitize.php";
             $stm->execute(array(':now'=>time(), ':id'=>$userid));
             $_SESSION['started'] = time()+1;
 		} else {
-			echo "<html><body>",_("Password change failed"),".";
+			echoSimplePageStart(_('Error')); 
+			echo _("Password change failed"),".";
 			if ($oldpwok && count($pwerrors)>0) {
 				echo '<p>', implode('</p><p>', $pwerrors), '</p>';
 			}
 			echo "  <a href=\"forms.php?action=".Sanitize::simpleString($_GET['action']).$gb."\">",_("Try Again"),"</a>\n";
-			echo "</body></html>\n";
+			echoSimplePageEnd();
 			exit;
 		}
 
 	} else if (isset($_GET['action']) && $_GET['action']=="enroll") {
 		if ($myrights < 6) {
-			echo "<html><body>\n",_("Error: Guests can't enroll in courses"),"</body></html";
+			echoSimplePage(_("Error: Guests can't enroll in courses"), _('Error'));
 			exit;
 		}
 		if (isset($_POST['courseselect']) && $_POST['courseselect']>0) {
@@ -914,7 +915,7 @@ require_once "includes/sanitize.php";
 		}
 	} else if (isset($_POST['action']) && $_POST['action']=="unenroll") {
 		if ($myrights < 6) {
-			echo "<html><body>\n",_("Error: Guests can't unenroll from courses"),"</body></html>";
+			echoSimplePage(_("Error: Guests can't unenroll from courses"), _('Error'));
 			exit;
 		}
 		if (!isset($_GET['cid'])) {
@@ -1299,13 +1300,14 @@ require_once "includes/sanitize.php";
 		$stm->execute(array(':uid'=>$userid, ':hidelist'=>$hidelist));
 	} 
 	if ($isgb) {
-		echo '<html><body>',_('Changes Recorded.');
+		echoSimplePageStart(_('Notice')); 
+		echo _('Changes Recorded.');
 		if ($_GET['action']=="chguserinfo") {
 			echo ' ' . _('You may need to refresh the page to have new accessiblity settings applied.');
 		}
 		echo '<br/><input type="button" onclick="parent.GB_hide()" value="',_('Done'),'" />';
 		echo '<script>window.parent.$("#GB_footer button.primary").hide();</script>';
-		echo '</body></html>';
+		echoSimplePageEnd();
 	} else if (isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype']==0) {
 		$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=:id");
 		$stm->execute(array(':id'=>$_SESSION['ltiitemid']));
