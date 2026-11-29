@@ -152,8 +152,8 @@ $treedata = buildCourseLinkTree($items, $cid);
 <head>
 <meta charset="utf-8">
 <title><?php echo _('Insert Course Link'); ?></title>
-<script src="<?php echo $staticroot; ?>/javascript/accessibletree.js?v=072126"></script>
-<link rel="stylesheet" href="<?php echo $staticroot; ?>/javascript/accessibletree.css?v=072126" type="text/css" />
+<script src="<?php echo $staticroot; ?>/javascript/accessibletree.js?v=112926"></script>
+<link rel="stylesheet" href="<?php echo $staticroot; ?>/javascript/accessibletree.css?v=112926" type="text/css" />
 <style>
     /* body fills the dialog's iframe exactly (no outer scrollbar); only
        #clRoot scrolls internally, so there's a single scrollbar, not two. */
@@ -198,6 +198,7 @@ var clSelectedId = null;
 var clTreeWidget = new AccessibleTreeWidget(document.getElementById('clRoot'), courseLinkTreeData, {
     selectionMode: 'single',
     selectableItems: 'all',
+    autoFocus: true,
     onSelectionChange: function(selectedIds) {
         clSelectedId = selectedIds.length ? selectedIds[0] : null;
     }
