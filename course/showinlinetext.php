@@ -13,7 +13,7 @@
 		exit;
 	}
 	if (empty($inlinetextid)) {
-		echo "<html><body>No item specified. <a href=\"course.php?cid=$cid\">Try again</a></body></html>\n";
+		echoSimplePage("No item specified. <a href=\"course.php?cid=$cid\">Try again</a>", _('Error'));
 		exit;
 	}
 	$shownav = false;

@@ -84,7 +84,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
 
     $searchand = [];
     $searchvals = [];
-    $stopwords = ['about','are','com','for','from','how','that','the','this','was','what','when','where','will','with','und','www'];
+    $stopwords = ['about','are','com','for','from','how','that','the','this','was','what','when','where','who','will','with','und','www'];
 
     if ($searchtype != 'all' && !is_array($libs)) {
         $libs = explode(',', $libs);
@@ -117,10 +117,10 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
                 $searchvals[] = $names[2] . ',' . $names[0] . '%';
             }
             $authorbool = [];
-            if (isset($names[0]) && strlen($names[0])>2 && !in_array($names[0], $stopwords)) {
+            if (isset($names[0]) && strlen($names[0])>2 && !in_array(strtolower($names[0]), $stopwords)) {
                 $authorbool[] = '+'.$names[0];
             }
-            if (isset($names[2]) && strlen($names[2])>2 && !in_array($names[2], $stopwords)) {
+            if (isset($names[2]) && strlen($names[2])>2 && !in_array(strtolower($names[2]), $stopwords)) {
                 $authorbool[] = '+'.$names[2];
             }
             if (count($authorbool)>0) {
@@ -165,7 +165,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
                     $sgn = '-';
                     $v = substr($v, 1);
                 }
-                if (ctype_alnum($v) && strlen($v) > 2 && !in_array($v, $stopwords)) {
+                if (ctype_alnum($v) && strlen($v) > 2 && !in_array(strtolower($v), $stopwords)) {
                     $wholewords[] = $sgn . $v . '*';
                     unset($search['terms'][$k]);
                 }
@@ -349,7 +349,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
             $query .= "AND (imas_users.groupid=? OR il.userights>2 OR il.groupid=?)";
             $libqarr = [$groupid,$groupid];
         } else {
-            $query .= "AND ((ownerid=? OR userights>2) OR (userights>0 AND groupid=?))";
+            $query .= "AND ((il.ownerid=? OR il.userights>2) OR (il.userights>0 AND il.groupid=?))";
             $libqarr = [$userid, $groupid];
         }
         $stm = $DBH->prepare($query);
@@ -408,7 +408,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $rightsand[] = 'iq.userights>0';
         $rightsand2[] = 'iq.userights>0';
     }
-    if (isset($search['public']) && $search['public'] == 0) {
+    if (isset($search['public']) && $search['public'] == 0) { // no public
         $rightsand[] = 'iq.userights=0';
         $rightsand2[] = 'iq.userights=0';
     }
@@ -696,8 +696,14 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         }
     }
 
+    $rawcount = count($res); // before filtering, for paging
+
     // do sorting if needed
     if ($searchtype == 'assess') {
+        // skip questions not in the assessment's itemorder (orphaned rows)
+        $res = array_values(array_filter($res, function ($v) use ($qidmap) {
+            return isset($qidmap[$v['qid']]);
+        }));
         foreach ($res as $k => $v) {
             $res[$k]['grp'] = $qidmap[$v['qid']][0];
             $res[$k]['qn'] = $qidmap[$v['qid']][1];
@@ -735,7 +741,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $out = ['qs' => $res, 'type'=>'all', 'names' => []];
     }
     $out['offset'] = $offset;
-    if (count($res) == $max) {
+    if ($rawcount == $max) {
         $out['next'] = $offset + $max;
     }
     if ($offset > 0) {
@@ -860,22 +866,18 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
                         <input size=2 id="search-avgscore-max" aria-label="<?php echo _('Average score Maximum');?>">%
                     </div></div>
                     <div><?php echo _('Last Modified');?>: <div>
-                        <input size=8 id="search-lastmod-min" name="search-lastmod-min" aria-label="<?php echo _('last modified minimum date');?>">
-                        <a href="#" onClick="displayDatePicker('search-lastmod-min', this); return false">
-			            <img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
+                        <input class=dateinput id="search-lastmod-min" name="search-lastmod-min" aria-label="<?php echo _('last modified minimum date');?>">
+                        <button type="button" class="linkbutton" onClick="displayDatePicker('search-lastmod-min', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
                         to 
-                        <input size=8 id="search-lastmod-max" name="search-lastmod-max" aria-label="<?php echo _('last modified maximum date');?>">
-                        <a href="#" onClick="displayDatePicker('search-lastmod-max', this); return false">
-			            <img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
+                        <input class=dateinput id="search-lastmod-max" name="search-lastmod-max" aria-label="<?php echo _('last modified maximum date');?>">
+                        <button type="button" class="linkbutton" onClick="displayDatePicker('search-lastmod-max', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
                     </div></div>
                     <div><?php echo _('Created');?>: <div>
-                        <input size=8 id="search-created-min" name="search-created-min" aria-label="<?php echo _('created minimum date');?>">
-                        <a href="#" onClick="displayDatePicker('search-created-min', this); return false">
-			            <img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
+                        <input class=dateinput id="search-created-min" name="search-created-min" aria-label="<?php echo _('created minimum date');?>">
+                        <button type="button" class="linkbutton" onClick="displayDatePicker('search-created-min', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
                         to 
-                        <input size=8 id="search-created-max" name="search-created-max" aria-label="<?php echo _('created maximum date');?>">
-                        <a href="#" onClick="displayDatePicker('search-created-max', this); return false">
-			            <img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
+                        <input class=dateinput id="search-created-max" name="search-created-max" aria-label="<?php echo _('created maximum date');?>">
+                        <button type="button" class="linkbutton" onClick="displayDatePicker('search-created-max', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
                     </div></div>
                     <p><label><input type=checkbox id="search-mine" onclick="$('#search-intext-wrap').toggle(this.checked)"><?php echo _('Mine Only');?></label> 
 <?php

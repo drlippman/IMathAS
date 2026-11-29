@@ -13,7 +13,7 @@ session_start();
 $redir = Sanitize::url($_GET['redirect_url'] ?? '#');
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <script type="text/javascript">
 function redirect() {

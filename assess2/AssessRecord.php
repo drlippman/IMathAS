@@ -126,6 +126,24 @@ class AssessRecord
   }
 
   /**
+   * Get multiple-IP access info for the current user on this assessment.
+   * Only applies to timed or passworded assessments.
+   * @return array|null  ['ips'=>count, 'blocked'=>count], or null if not applicable
+   */
+  public function getMultiIPInfo() {
+    if (abs($this->assess_info->getSetting('timelimit')) == 0 &&
+      !$this->assess_info->hasPassword()
+    ) {
+      return null;
+    }
+    require_once __DIR__ . '/AssessClaim.php';
+    $res = AssessClaim::getMultiIPUsers(
+      $this->assess_info->getSetting('courseid'), $this->curAid, $this->curUid
+    );
+    return $res[$this->curUid] ?? null;
+  }
+
+  /**
    * Set if teacher in GB, for scores/answers
    * @param bool $val true if teacher/tutor
    */
@@ -790,7 +808,7 @@ class AssessRecord
    * @return [type] [description]
    */
   public function getStatus() {
-    return $this->assessRecord['status'];
+    return $this->assessRecord['status'] ?? 0;
   }
 
   /**
@@ -798,7 +816,7 @@ class AssessRecord
    * @return [type] [description]
    */
   public function getStatus2() {
-    return $this->assessRecord['status2'];
+    return $this->assessRecord['status2'] ?? 0;
   }
 
   /**
@@ -1914,6 +1932,9 @@ class AssessRecord
       $answeights = isset($curq['answeights']) ? $curq['answeights'] : array(1);
 
       $answeightTot = array_sum($answeights);
+      if ($answeightTot == 0) {
+        $answeightTot = 1; // avoid division by zero
+      }
 
       for ($pn = 0; $pn < count($answeights); $pn++) {
         // get part details
@@ -2285,6 +2306,9 @@ class AssessRecord
         }
       }
     }
+    if ($answeightTot == 0) {
+      $answeightTot = 1; // avoid division by zero
+    }
     // loop over each part
     for ($pn = 0; $pn < count($answeights); $pn++) {
       $partpenalty = array();
@@ -2569,8 +2593,11 @@ class AssessRecord
         (($qsdata['a11yalttype']&2)==2 && ($_SESSION['userprefs']['drawentry'] ?? 1)==0)
       ) {
         // sub out for accessible alt
-        $qsettings['questionsetid'] = $qsdata['a11yalt'];
-        $useda11yalt = true;
+        // only sub if the alt question still exists; otherwise show the original
+        if (!empty($qsdata['a11yalt']) && $this->assess_info->getQuestionSetData($qsdata['a11yalt']) !== null) {
+          $qsettings['questionsetid'] = $qsdata['a11yalt'];
+          $useda11yalt = true;
+        }
       }
     }
 
@@ -2732,7 +2759,9 @@ class AssessRecord
 
     if (!empty($qver['useda11yalt'])) {
       $qsdata = $this->assess_info->getQuestionSetData($qsettings['questionsetid']);
-      $qsettings['questionsetid'] = $qsdata['a11yalt'];
+      if (!empty($qsdata['a11yalt']) && $this->assess_info->getQuestionSetData($qsdata['a11yalt']) !== null) {
+        $qsettings['questionsetid'] = $qsdata['a11yalt'];
+      }
     }
 
     $scoreQuestionParams = new ScoreQuestionParams();
@@ -3923,6 +3952,19 @@ class AssessRecord
         $out['feedback'] = $this->prepFeedbackOut($qdata['feedback'] ?? '');
       }
       $out['other_tries'] = $this->getPreviousTries($qdata['tries'], $dispqn !== null ? $dispqn : $qn, $out);
+      // formatted date/time that each try was submitted
+      $out['other_tries_time'] = array();
+      $recStart = intval($this->assessRecord['starttime']);
+      if (is_array($qdata['tries'])) {
+        foreach ($qdata['tries'] as $pn=>$parttrydata) {
+          $out['other_tries_time'][$pn] = array();
+          foreach ($parttrydata as $tn=>$parttry) {
+            $subsecs = isset($parttry['sub']) ? ($this->data['submissions'][$parttry['sub']] ?? null) : null;
+            $out['other_tries_time'][$pn][$tn] = ($subsecs === null) ? null :
+              tzdate("n/j/y, g:i a", $recStart + $subsecs);
+          }
+        }
+      }
       // include autosaves if teacher and last asssess & question version
       if ($this->teacherInGb &&
         $aver == count($this->data['assess_versions'])-1 &&
@@ -3936,6 +3978,9 @@ class AssessRecord
             $autosavereformatted[$pn] = array(array('stuans'=>$val));
           }
           $out['autosaves'] = $this->getPreviousTries($autosavereformatted, $dispqn !== null ? $dispqn : $qn, $out);
+          // formatted date/time of last autosave
+          $out['autosave_time'] = isset($autosaves['time']) ?
+            tzdate("n/j/y, g:i a", intval($this->assessRecord['starttime']) + $autosaves['time']) : null;
         }
       }
     }
@@ -3986,6 +4031,9 @@ class AssessRecord
         $adjscore = round($score/$ptsposs + 1e-8, 5);
       } else {
         $answeightTot = array_sum($qdata['answeights']);
+        if ($answeightTot == 0) {
+          $answeightTot = 1; // avoid division by zero
+        }
         if ($qdata['answeights'][$pn] > 0) {
           $adjscore = round($score/($ptsposs * $qdata['answeights'][$pn]/$answeightTot) + 1e-8, 5);
         } else {
@@ -4901,6 +4949,9 @@ class AssessRecord
     $scoreonfirst = 0;
     $subsUsed = array();
     $answeightTot = array_sum($qdata['answeights']);
+    if ($answeightTot == 0) {
+      $answeightTot = 1; // avoid division by zero
+    }
 
     foreach ($qdata['tries'] as $pn=>$parttries) {
       if (!isset($parttries[0]['raw'])) { // no scored try on this part; don't record

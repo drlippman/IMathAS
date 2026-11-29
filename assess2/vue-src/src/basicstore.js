@@ -59,6 +59,7 @@ const lastLoadedTimes = [];
 let heartbeatTimer = null;
 let heartbeatCheckTimer = null;
 let heartbeatVisHandler = null;
+let heartbeatAjaxHandler = null;
 let heartbeatLeaveHandler = null;
 
 export const actions = {
@@ -1050,6 +1051,24 @@ export const actions = {
       return store.initValues[qn][fieldname];
     }
   },
+  /*
+   * Compare two HTML strings by parsed DOM, so differences in entity
+   * encoding (&amp;), attribute order, and self-closing slashes are ignored.
+   */
+  htmlEquivalent (a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string' ||
+      a.indexOf('<') === -1 || b.indexOf('<') === -1
+    ) {
+      return false;
+    }
+    // DOMParser gives an inert document: no scripts run, no resources load
+    const parser = new DOMParser();
+    const d1 = parser.parseFromString(a.trim(), 'text/html').body;
+    const d2 = parser.parseFromString(b.trim(), 'text/html').body;
+    d1.normalize();
+    d2.normalize();
+    return d1.isEqualNode(d2);
+  },
   clearInitValue (qn) {
     store.initValues[qn] = {};
   },
@@ -1102,7 +1121,10 @@ export const actions = {
           } else if (el.type === 'file' && document.getElementById(el.name + '-autosave') !== null) {
             thisChanged = true; // file with autosave input
           } else {
-            if (el.value.trim() !== actions.getInitValue(qn, el.name) && el.value.trim() !== '') {
+            const curVal = el.value.trim();
+            if (curVal !== '' && curVal !== actions.getInitValue(qn, el.name) &&
+              !(el.tagName === 'TEXTAREA' && actions.htmlEquivalent(curVal, actions.getInitValue(qn, el.name)))
+            ) {
               thisChanged = true;
             }
           }
@@ -1182,9 +1204,35 @@ export const actions = {
           lastOk = performance.now();
           store.claimOffline = false;
         })
-        .always(check);
+        .always(() => {
+          check();
+          schedule(); // retry after failures too
+        });
     };
-    heartbeatTimer = window.setInterval(beat, interval * 1000);
+    // (re)start the countdown to the next ping
+    const schedule = () => {
+      if (heartbeatAjaxHandler === null) {
+        return; // stopped
+      }
+      window.clearTimeout(heartbeatTimer);
+      heartbeatTimer = window.setTimeout(beat, interval * 1000);
+    };
+    // Successful requests to endpoints that verify the claim (common_start.php)
+    // refresh it server-side, so they count as a heartbeat and push back the
+    // next ping.
+    heartbeatAjaxHandler = (event, xhr, settings, data) => {
+      const url = settings.url || '';
+      if (url.indexOf(store.APIbase) === 0 &&
+        url.indexOf('loadassess.php') === -1 && // doesn't check the claim
+        data && typeof data === 'object' && !data.hasOwnProperty('error')
+      ) {
+        lastOk = performance.now();
+        store.claimOffline = false;
+        schedule();
+      }
+    };
+    window.$(document).on('ajaxSuccess', heartbeatAjaxHandler);
+    schedule();
     heartbeatCheckTimer = window.setInterval(check, 5000);
     // background tabs throttle timers, and sleeping devices stop them
     heartbeatVisHandler = () => {
@@ -1209,10 +1257,14 @@ export const actions = {
     window.addEventListener('pagehide', heartbeatLeaveHandler);
   },
   stopHeartbeat () {
-    window.clearInterval(heartbeatTimer);
+    window.clearTimeout(heartbeatTimer);
     window.clearInterval(heartbeatCheckTimer);
     heartbeatTimer = null;
     heartbeatCheckTimer = null;
+    if (heartbeatAjaxHandler !== null) {
+      window.$(document).off('ajaxSuccess', heartbeatAjaxHandler);
+      heartbeatAjaxHandler = null;
+    }
     if (heartbeatVisHandler !== null) {
       document.removeEventListener('visibilitychange', heartbeatVisHandler);
       heartbeatVisHandler = null;

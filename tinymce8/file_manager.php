@@ -144,13 +144,19 @@ fmInitFileList(<?php echo json_encode($rows, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_
 
 ?>
 <!DOCTYPE html>
-<html>
+<?php
+if (isset($CFG['locale'])) {
+	echo '<html lang="'.$CFG['locale'].'">';
+} else {
+	echo '<html lang="en">';
+}
+?>
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <title><?php echo _('File Manager'); ?></title>
 
 <script src="<?php echo $staticroot;?>/javascript/jquery.min.js"></script>
-<link href="file_manager/styles.css?v=2" rel="stylesheet" type="text/css">
+<link href="file_manager/styles.css?v=4" rel="stylesheet" type="text/css">
 <?php
 if (isset($CFG['locale'])) {
 	$lang = substr($CFG['locale'],0,2);

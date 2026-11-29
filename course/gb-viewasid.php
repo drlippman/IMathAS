@@ -21,11 +21,13 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 	}
 	$cid = Sanitize::courseId($_GET['cid']);
 	if (!isset($_GET['asid'])) {
-		echo '<html>Error - invalid assessment session ID</html>';
+		echo '<html lang="en"><body>Error - invalid assessment session ID</body></html>';
+		exit;
 	} else if ($_GET['asid']=='new' && $isteacher) {
 		$asid = 'new';
 	} else {
 		$asid = Sanitize::onlyInt($_GET['asid']);
+		require_once "../includes/checkdata.php";
 		$stm = $DBH->prepare("SELECT ias.userid,ia.courseid 
 			FROM imas_assessment_sessions AS ias
 			JOIN imas_assessments AS ia ON ia.id=ias.assessmentid
@@ -34,7 +36,8 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		$testdata = $stm->fetch(PDO::FETCH_ASSOC);
 		if ($testdata === false ||
 			(isset($studentid) && $testdata['userid'] != $userid) ||
-			(!isset($studentid) && $testdata['courseid'] != $cid)
+			(!isset($studentid) && $testdata['courseid'] != $cid) ||
+			(isset($tutorid) && !tutor_can_access_user($testdata['userid'], $cid))
 		) {
 			echo 'Invalid asid';
 			exit;
@@ -48,13 +51,8 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 	}
 
 	if ($isteacher || $istutor) {
-		if (isset($_SESSION[$cid.'gbmode'])) {
-			$gbmode =  $_SESSION[$cid.'gbmode'];
-		} else {
-			$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-			$stm->execute(array(':courseid'=>$cid));
-			$gbmode = $stm->fetchColumn(0);
-		}
+		require_once "../includes/gbmode.php";
+		$gbmode = loadGbMode($cid, false, false);
 		if (isset($_GET['stu']) && $_GET['stu']!='') {
 			$stu = Sanitize::onlyInt($_GET['stu']);
 		} else {
@@ -66,10 +64,10 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$from = 'gb';
 		}
 		//Gbmode : Links NC Dates
-		$totonleft = floor($gbmode/1000)%10 ; //0 right, 1 left
-		$links = ((floor($gbmode/100)%10)&1); //0: view/edit, 1 q breakdown
-		$hidenc = (floor($gbmode/10)%10)%4; //0: show all, 1 stu visisble (cntingb not 0), 2 hide all (cntingb 1 or 2)
-		$availshow = $gbmode%10; //0: past, 1 past&cur, 2 all
+		$totonleft = gbmodeGet($gbmode, 'totonleft'); //0 right, 1 left
+		$links = gbmodeGet($gbmode, 'links'); //0: view/edit, 1 q breakdown
+		$hidenc = gbmodeGet($gbmode, 'hidenc'); //0: show all, 1 stu visible (cntingb not 0), 2 hide all
+		$availshow = gbmodeGet($gbmode, 'availshow'); //0: past, 1 past&cur, 2 all, 3 past&attempted, 4 current only
 		if (isset($_GET['links'])) {
 			$links = intval($_GET['links']);
 		}
@@ -86,8 +84,8 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 	if ($asid=="new" && $isteacher) {
 		$aid = Sanitize::onlyInt($_GET['aid']);
 		//student could have started, so better check to make sure it still doesn't exist
-		$stm = $DBH->prepare("SELECT id FROM imas_assessment_sessions WHERE userid=:userid AND assessmentid=:assessmentid ORDER BY id");
-		$stm->execute(array(':userid'=>$get_uid, ':assessmentid'=>$aid));
+		$stm = $DBH->prepare("SELECT ias.id FROM imas_assessment_sessions AS ias JOIN imas_assessments AS ia ON ia.id=ias.assessmentid WHERE ias.userid=:userid AND ias.assessmentid=:assessmentid AND ia.courseid=:courseid ORDER BY ias.id");
+		$stm->execute(array(':userid'=>$get_uid, ':assessmentid'=>$aid, ':courseid'=>$cid));
 		$asid = $stm->fetchColumn(0);
 		if ($asid !== false) {
 		} else {
@@ -155,7 +153,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			}
 		}
 		header('Location: ' . $GLOBALS['sandboxbaseurl'] ."/course/gb-viewasid.php?stu=$stu&asid=$asid&from=$from&cid=$cid&uid=$get_uid");
-
+		exit;
 	}
 	//PROCESS ANY TODOS
 	if (isset($_REQUEST['clearattempt']) && $isteacher) {
@@ -585,7 +583,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		$_SESSION['coursetheme'] = $coursetheme;
 		$_SESSION['isteacher'] = $isteacher;
 		if ($isteacher || $istutor) {
-			$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=090725"></script>';
+			$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=112026"></script>';
 			require_once "../includes/rubric.php";
 			$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
 			if ($_SESSION['useed']!=0) {

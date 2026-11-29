@@ -21,6 +21,13 @@
           {{ $t('gradebook-'+ (aData.timelimit_ext > 0 ? 'has_timeext' : 'used_timeext'),
             {n: Math.abs(aData.timelimit_ext)}) }}
         </span>
+        <span v-if="aData.multi_ip" class="noticetext">
+          <br/>
+          {{ $t('gradebook-multi_ip') }}
+          <span v-if="aData.multi_ip.blocked > 0">
+            {{ $t('gradebook-multi_ip_blocked', { n: aData.multi_ip.blocked }) }}
+          </span>
+        </span>
       </div>
 
       <div>
@@ -181,6 +188,15 @@
               @click="setVerAsLast"
             >
               {{ $t('gradebook-set_as_last') }}
+            </button>
+          </div>
+          <div v-if="canEdit && hasUnscoredAutosaves">
+            {{ $t('gradebook-has_autosaves') }}
+            <button
+              type="button"
+              @click="submitVersion"
+            >
+              {{ $t('gradebook-score_autosaves') }}
             </button>
           </div>
           <div v-if="isUnsubmitted">
@@ -860,6 +876,18 @@ export default {
     isUnsubmitted () {
       return (this.aData.submitby === 'by_assessment' &&
         this.aData.assess_versions[store.curAver].status === 0);
+    },
+    hasUnscoredAutosaves () {
+      // by_question only; the server only sends autosaves to teachers,
+      // and only for the last version
+      if (!this.canEdit || this.aData.submitby !== 'by_question' || store.curAver !== 0) {
+        return false;
+      }
+      const qs = this.aData?.assess_versions?.[store.curAver]?.questions;
+      if (!qs) {
+        return false;
+      }
+      return qs.some(qvers => qvers.some(qv => qv.hasOwnProperty('autosaves')));
     },
     hasError () {
       return (store.errorMsg !== null);

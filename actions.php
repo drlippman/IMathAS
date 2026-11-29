@@ -446,7 +446,7 @@ function modalDonePostMessageScript(): string {
 		if (isset($_POST['username'])) {
             if (!isset($_SESSION['challenge']) || $_POST['challenge'] !== $_SESSION['challenge'] ||
                 !empty($_POST['terms']) ||
-                !isset($_SESSION['resetpwstart']) || (time() - $_SESSION['resetpwstart']) < 3
+                !isset($_SESSION['resetpwstart']) || (time() - $_SESSION['resetpwstart']) < 1
             ) {
                 echo "Invalid submission";
                 exit;
@@ -549,7 +549,8 @@ function modalDonePostMessageScript(): string {
 				// reset secrets are single-use; new ones are made when the next link is requested.
 				// A regular reset must not revoke recovery links (they may be the owner's
 				// only way back after a hijack).
-				unset($jsondata['pwresetsecret']);
+				unset($jsondata['pwreset']); // single-use: the active reset link is consumed
+				unset($jsondata['pwresetsecret']); // legacy JWT-style links
 				if ($linkdata['recoverylink']) {
 					// revoke this recovery link and any issued after it (not earlier ones)
 					require_once './includes/passwordreset.php';
@@ -730,7 +731,7 @@ function modalDonePostMessageScript(): string {
                 exit;
             }
         }
-		$oldpwok = password_verify($_POST['oldpw'],$line['password']);
+		$oldpwok = password_verify($_POST['oldpw'] ?? '',$line['password']);
 		if (!$oldpwok) {
 			login_recordFailure($userid, $line['jsondata']);
 		} else {
@@ -802,18 +803,19 @@ function modalDonePostMessageScript(): string {
             $stm->execute(array(':now'=>time(), ':id'=>$userid));
             $_SESSION['started'] = time()+1;
 		} else {
-			echo "<html><body>",_("Password change failed"),".";
+			echoSimplePageStart(_('Error')); 
+			echo _("Password change failed"),".";
 			if ($oldpwok && count($pwerrors)>0) {
 				echo '<p>', implode('</p><p>', $pwerrors), '</p>';
 			}
 			echo "  <a href=\"forms.php?action=".Sanitize::simpleString($_GET['action']).$gb."\">",_("Try Again"),"</a>\n";
-			echo "</body></html>\n";
+			echoSimplePageEnd();
 			exit;
 		}
 
 	} else if (isset($_GET['action']) && $_GET['action']=="enroll") {
 		if ($myrights < 6) {
-			echo "<html><body>\n",_("Error: Guests can't enroll in courses"),"</body></html";
+			echoSimplePage(_("Error: Guests can't enroll in courses"), _('Error'));
 			exit;
 		}
 		if (isset($_POST['courseselect']) && $_POST['courseselect']>0) {
@@ -929,7 +931,7 @@ function modalDonePostMessageScript(): string {
 		}
 	} else if (isset($_POST['action']) && $_POST['action']=="unenroll") {
 		if ($myrights < 6) {
-			echo "<html><body>\n",_("Error: Guests can't unenroll from courses"),"</body></html>";
+			echoSimplePage(_("Error: Guests can't unenroll from courses"), _('Error'));
 			exit;
 		}
 		if (!isset($_GET['cid'])) {
@@ -1078,7 +1080,7 @@ function modalDonePostMessageScript(): string {
                 require_once "footer.php";
                 exit;
             }
-            $oldpwok = password_verify($_POST['oldpw'],$oldpw);
+            $oldpwok = password_verify($_POST['oldpw'] ?? '',$oldpw);
             if ($oldpwok && $myrights>5) {
                 // pw ok; clear in DB, and in $jsondata so the later write doesn't restore it
                 login_resetFailures($userid, $jsondata);
@@ -1193,6 +1195,9 @@ function modalDonePostMessageScript(): string {
 
 		require_once "includes/userprefs.php";
 		storeUserPrefs();
+		if ($myrights>19) {
+			storeQsearchColPrefs();
+		}
 
         $jsondata = json_decode($jsondata,true);
 
@@ -1287,7 +1292,7 @@ function modalDonePostMessageScript(): string {
         //first, try to undelete the unassigned library item for any question with no undeleted library items
         $query = "UPDATE imas_library_items AS ili JOIN (SELECT qsetid FROM imas_library_items GROUP BY qsetid HAVING min(deleted)=1) AS tofix ON ili.qsetid=tofix.qsetid ";
         $query .= "JOIN imas_questionset AS iq ON ili.qsetid=iq.id ";
-        $query .= "SET ili.deleted=0 WHERE ili.libid=0 AND iq.deleted=0";
+        $query .= "SET ili.deleted=0,ili.lastmoddate=".time()." WHERE ili.libid=0 AND iq.deleted=0";
         $DBH->query($query);
 
         //if any still have no undeleted library items, then they must not have an unassigned entry to undelete, so add it
@@ -1377,13 +1382,14 @@ function modalDonePostMessageScript(): string {
 		$stm->execute(array(':uid'=>$userid, ':hidelist'=>$hidelist));
 	} 
 	if ($isgb) {
-		echo '<html><body>',_('Changes Recorded.');
+		echoSimplePageStart(_('Notice')); 
+		echo _('Changes Recorded.');
 		if ($_GET['action']=="chguserinfo") {
 			echo ' ' . _('You may need to refresh the page to have new accessiblity settings applied.');
 		}
 		echo '<br/><input type="button" onclick="parent.GB_hide()" value="',_('Done'),'" />';
 		echo '<script>window.parent.$("#GB_footer button.primary").hide();</script>';
-		echo '</body></html>';
+		echoSimplePageEnd();
 	} else if (isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype']==0) {
 		$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=:id");
 		$stm->execute(array(':id'=>$_SESSION['ltiitemid']));

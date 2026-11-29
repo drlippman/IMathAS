@@ -102,7 +102,7 @@ function do112relaunch() {
 	}
 
 	$_SESSION['lti_tool_state'] = generateToolState();
-	echo '<html><body><form id="theform" method="POST" action="'.Sanitize::encodeStringForDisplay($_REQUEST['relaunch_url']).'">
+	echo '<html lang="en"><body><form id="theform" method="POST" action="'.Sanitize::encodeStringForDisplay($_REQUEST['relaunch_url']).'">
 		<input type=hidden name="tool_state" value="'.Sanitize::encodeUrlParam($_SESSION['lti_tool_state']).'">
 		<input type=hidden name="platform_state" value="'.Sanitize::encodeUrlParam($_REQUEST['platform_state']).'">
 		</form><script>document.getElementById("theform").submit();</script></body></html>';
@@ -161,7 +161,7 @@ if (
 
 //check to see if accessiblity page is posting back
 if (isset($_GET['launch'])) {
-	if (empty($_SESSION['userid'])) {
+	if (empty($_SESSION['userid']) || empty($_SESSION['lti_key']) || !isset($_SESSION['ltiitemtype'])) {
 		reporterror(_("No authorized session exists. This is most likely caused by your browser blocking third-party cookies.  Please adjust your browser settings and try again. If you are using Safari, you may need to disable Prevent Cross-Site Tracking."));
 	}
 	$userid = $_SESSION['userid'];
@@ -228,7 +228,7 @@ if (isset($_GET['launch'])) {
 	}
 	exit;
 } else if (isset($_GET['accessibility'])) {
-	if (empty($_SESSION['userid'])) {
+	if (empty($_SESSION['userid']) || empty($_SESSION['lti_key']) || !isset($_SESSION['ltiitemtype'])) {
 		reporterror(_("No authorized session exists. This is most likely caused by your browser blocking third-party cookies.  Please adjust your browser settings and try again. If you are using Safari, you may need to disable Prevent Cross-Site Tracking."));
 	}
 	$userid = $_SESSION['userid'];
@@ -241,7 +241,7 @@ if (isset($_GET['launch'])) {
 	require_once "header.php";
 	echo "<h3>Connecting to $installname</h3>";
     echo "<form id=\"postbackform\" method=\"post\" action=\"" . $imasroot . "/bltilaunch.php?launch=true\" ";
-	if ($_SESSION['ltiitemtype']==0 && $_SESSION['ltitlwrds'] != '') {
+	if ($_SESSION['ltiitemtype']==0 && !empty($_SESSION['ltitlwrds'])) {
 		echo "onsubmit='return confirm(\"This assessment has a time limit of "
             .Sanitize::encodeStringForJavascript($_SESSION['ltitlwrds'])
             .".  Click OK to start or continue working on the assessment.\")' >";
@@ -268,7 +268,7 @@ if (isset($_GET['launch'])) {
 			var tz = jstz.determine();
 			document.getElementById("tzname").value = tz.name();
 			<?php
-			if ($_SESSION['ltiitemtype']!=0 || $_SESSION['ltitlwrds'] == '') {
+			if ($_SESSION['ltiitemtype']!=0 || empty($_SESSION['ltitlwrds'])) {
 				//auto submit the form
 				echo 'document.getElementById("postbackform").submit();';
 			}
@@ -306,6 +306,12 @@ if (isset($_GET['launch'])) {
 		if ($name_only) {
 			if (empty($_POST['firstname']) || empty($_POST['lastname'])) {
 				$infoerr = 'Please provide your name';
+			}
+			if ($ltirole=='learner') {
+				require_once __DIR__.'/includes/newusercommon.php';
+				if (studentTOSRequired() && empty($_POST['agree'])) {
+					$infoerr .= ' '._('You must agree to the Terms of Use to set up an account.');
+				}
 			}
 			$_POST['email'] = 'none@none.com';
 			$msgnot = 0;
@@ -347,8 +353,8 @@ if (isset($_GET['launch'])) {
 					} else {
 						$infoerr = 'Existing username/password provided are not valid.';
 						login_recordFailure($tmpuserid, $jsondata);
-						if (isset($CFG['cloudwatch_loginlog'])) {
-							require_once __DIR__.'/includes/CloudWatchLogger.php';
+						if (isset($CFG['keep_loginlog'])) {
+							require_once __DIR__.'/includes/LoginLogger.php';
 							addLoginLog('login_failure', $tmpuserid, [
 								'reason' => 'bad_pw',
 								'via' => 'LTI1.1',
@@ -435,25 +441,40 @@ if (isset($_GET['launch'])) {
 		//ask for student info
 		$flexwidth = true;
 		$nologo = true;
-		$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script>';
+		$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
 		require_once "header.php";
+		echo '<h1>'.sprintf(_('Connecting to %s'), Sanitize::encodeStringForDisplay($installname)).'</h1>';
 		if (isset($infoerr)) {
 			echo '<p class=noticetext>'.Sanitize::encodeStringForDisplay($infoerr).'</p>';
 		}
 
-		echo "<form method=\"post\" id=\"pageform\" class=\"limitaftervalidate\" action=\"".$imasroot."/bltilaunch.php?userinfo=set\" ";
+		echo "<form method=\"post\" id=\"pageform\" class=\"limitaftervalidate\" action=\"".$imasroot."/bltilaunch.php?userinfo=set\">";
 		if ($name_only) {
 			//using LTI for authentication; don't need username/password
 			//only request name
-			echo "<p>Please provide a little information about yourself:</p>";
-			echo "<span class=form><label for=\"firstname\">Enter First Name (given name):</label></span> <input class=form type=text size=20 id=firstname name=firstname autocomplete=\"given-name\"><BR class=form>\n";
-			echo "<span class=form><label for=\"lastname\">Enter Last Name (surname):</label></span> <input class=form type=text size=20 id=lastname name=lastname autocomplete=\"family-name\"><BR class=form>\n";
+			if (empty($_SESSION['LMSfirstname']) || empty($_SESSION['LMSlastname'])) {
+				echo "<p>Please provide a little information about yourself:</p>";
+			}
+			require_once __DIR__.'/includes/newusercommon.php';
+			$needTOS = ($ltirole=='learner' && studentTOSRequired());
+			if (!empty($_SESSION['LMSfirstname']) && !empty($_SESSION['LMSlastname'])) {
+				//already have name from LMS; no need to ask again
+				echo '<input type=hidden name=firstname value="'.Sanitize::encodeStringForDisplay($_SESSION['LMSfirstname']).'">';
+				echo '<input type=hidden name=lastname value="'.Sanitize::encodeStringForDisplay($_SESSION['LMSlastname']).'">';
+			} else {
+				echo "<span class=form><label for=\"firstname\">Enter First Name (given name):</label></span> <input class=form type=text size=20 id=firstname name=firstname aria-required=true autocomplete=\"given-name\" value=\"".Sanitize::encodeStringForDisplay($_SESSION['LMSfirstname'] ?? '')."\"><BR class=form>\n";
+				echo "<span class=form><label for=\"lastname\">Enter Last Name (surname):</label></span> <input class=form type=text size=20 id=lastname name=lastname aria-required=true autocomplete=\"family-name\" value=\"".Sanitize::encodeStringForDisplay($_SESSION['LMSlastname'] ?? '')."\"><BR class=form>\n";
+			}
+			if ($needTOS) {
+				echo getStudentTOSAgreeRow(true);
+			}
 			echo "<div class=submit><input type=submit value='Submit'></div>\n";
 			echo '<script type="text/javascript"> $(function() {
-				$("#pageform").validate({
+				$("#pageform").validate({errorElement: "span",
 					rules: {
 						firstname: {required: true},
-						lastname: {required: true}
+						lastname: {required: true}'.($needTOS ? ',
+						agree: {required: true}' : '').'
 					},
 					submitHandler: function(el,evt) {return submitlimiter(evt);}
 				});
@@ -499,16 +520,19 @@ if (isset($_GET['launch'])) {
 			echo "<div class=submit><input type=submit value='"._("Sign In")."'></div>\n";
 			if ($allow_acctcreation) {
 				echo "<p>".sprintf(_("If you do not already have an account on %s, provide the information below to create an account and enable automated signon from %s"),$installname,Sanitize::encodeStringForDisplay($ltiorgname))."</p>";
-				echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
                 echo "<span class=form><label for=\"SID\">".Sanitize::encodeStringForDisplay($longloginprompt).":</label></span> <input class=form type=text size=12 id=SID name=SID><BR class=form>\n";
-				echo "<span class=form><label for=\"pw1\">"._("Choose a password:")."</label></span><input class=form type=password size=20 id=pw1 name=pw1><BR class=form>\n";
+				require_once __DIR__.'/includes/newusercommon.php';
+				echo "<span class=form><label for=\"pw1\">"._("Choose a password:")."</label>".getPasswordHintHtml()."</span><input class=form type=password size=20 id=pw1 name=pw1><BR class=form>\n";
 				echo "<span class=form><label for=\"pw2\">"._("Confirm password:")."</label></span> <input class=form type=password size=20 id=pw2 name=pw2><BR class=form>\n";
 				echo "<span class=form><label for=\"firstname\">"._("Enter First Name:")."</label></span> <input class=form type=text value=\"".Sanitize::encodeStringForDisplay($deffirst)."\" size=20 id=firstname name=firstname autocomplete=\"given-name\"><BR class=form>\n";
 				echo "<span class=form><label for=\"lastname\">"._("Enter Last Name:")."</label></span> <input class=form type=text value=\"".Sanitize::encodeStringForDisplay($deflast)."\" size=20 id=lastname name=lastname autocomplete=\"family-name\"><BR class=form>\n";
 				echo "<span class=form><label for=\"email\">"._("Enter E-mail address:")."</label></span>  <input class=form type=email value=\"".Sanitize::encodeStringForDisplay($defemail)."\" size=60 id=email name=email autocomplete=\"email\"><BR class=form>\n";
 				echo "<span class=form><label for=\"msgnot\">"._("Notify me by email when I receive a new message:")."</label></span><input class=floatleft type=checkbox id=msgnot name=msgnot /><BR class=form>\n";
+				$needTOS = ($ltirole=='learner' && studentTOSRequired());
+				if ($needTOS) {
+					echo getStudentTOSAgreeRow();
+				}
 				echo "<div class=submit><input type=submit value='"._("Create Account")."'></div>\n";
-				require_once __DIR__.'/includes/newusercommon.php';
 				$requiredrules = array(
 					'curSID'=>'{depends: function(element) {return $("#SID").val()==""}}',
 					'curPW'=>'{depends: function(element) {return $("#SID").val()==""}}',
@@ -519,12 +543,17 @@ if (isset($_GET['launch'])) {
 					'lastname'=>'{depends: function(element) {return $("#SID").val()!=""}}',
 					'email'=>'{depends: function(element) {return $("#SID").val()!=""}}',
 				);
-				showNewUserValidation('pageform',array('curSID','curPW'), $requiredrules);
+				$extrareq = array('curSID','curPW');
+				if ($needTOS) {
+					$extrareq[] = 'agree';
+					$requiredrules['agree'] = '{depends: function(element) {return $("#SID").val()!=""}}';
+				}
+				showNewUserValidation('pageform',$extrareq, $requiredrules);
 
 			} else {
 				echo "<p>".sprintf(_("If you do not already have an account on %s, please visit the site to request an account."),$installname)."</p>";
 				echo '<script type="text/javascript"> $(function() {
-					$("#pageform").validate({
+					$("#pageform").validate({errorElement: "span",
 						rules: {
 							curSID: {required: true},
 							curPW: {required: true}
@@ -535,6 +564,9 @@ if (isset($_GET['launch'])) {
 			}
 		}
 		echo "</form>\n";
+		if (!empty($needTOS)) {
+			showStudentTOSText();
+		}
 		require_once "footer.php";
 		exit;
 
@@ -798,8 +830,11 @@ if (isset($_GET['launch'])) {
 		//has name information (should we skip?)
 		//domain level placement and (student or instructor with acceptable key rights)
 		//a _1 type placement and (student or instructor with acceptable key rights)
+		//but not if a student needs to agree to terms of use first
 
+		require_once __DIR__.'/includes/newusercommon.php';
 		if (((!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) || !empty($_REQUEST['lis_person_name_full'])) &&
+		   !($ltirole=='learner' && studentTOSRequired()) &&
 		   ((count($keyparts)==1 && $ltirole=='learner') || (count($keyparts)>2 && $keyparts[2]==1 && $ltirole=='learner') )) {
 			if (!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) {
 				$firstname = $_REQUEST['lis_person_name_given'];
@@ -1148,7 +1183,7 @@ if ($placementrow === false) {
 				$deflatepass = $r[5];
 				$sourceUIver = $r[6];
 				$courselevel = $r[7];
-				if (isset($_POST['usenewassess'])) {
+				if (isset($_POST['usenewassess']) || empty($CFG['assess_upgrade_optout'])) {
 					$destUIver = 2;
 					$convertAssessVer = 2;
 				} else {
@@ -1813,8 +1848,8 @@ $_SESSION['started'] = $now;
 if ($createnewsession) {
 	// identity here is asserted by the LMS, not by password/MFA; see validate.php
 	$_SESSION['is_lti_login'] = true;
-	if (isset($CFG['cloudwatch_loginlog'])) {
-		require_once __DIR__.'/includes/CloudWatchLogger.php';
+	if (isset($CFG['keep_loginlog'])) {
+		require_once __DIR__.'/includes/LoginLogger.php';
 		addLoginLog('login_success', $userid, [
 			'via' => 'LTI1.1',
 			'ltiuser' => [$_SESSION['ltiuserid'], $_SESSION['lti_key']]
@@ -1864,7 +1899,7 @@ if (!$promptforsettings && !$createnewsession && !($linkparts[0]=='aid' && $tlwr
 
 //check to see if accessiblity page is posting back
 if (isset($_GET['launch'])) {
-	if (empty($_SESSION['userid'])) {
+	if (empty($_SESSION['userid']) || empty($_SESSION['lti_key']) || !isset($_SESSION['ltiitemtype'])) {
 		reporterror(_("No authorized session exists. This is most likely caused by your browser blocking third-party cookies.  Please adjust your browser settings and try again. If you are using Safari, you may need to disable Prevent Cross-Site Tracking."));
 	}
 	$userid = $_SESSION['userid'];
@@ -1932,7 +1967,7 @@ if (isset($_GET['launch'])) {
 	}
 	exit;
 } else if (isset($_GET['accessibility'])) {
-	if (empty($_SESSION['userid'])) {
+	if (empty($_SESSION['userid']) || empty($_SESSION['lti_key']) || !isset($_SESSION['ltiitemtype'])) {
 		reporterror(_("No authorized session exists. This is most likely caused by your browser blocking third-party cookies.  Please adjust your browser settings and try again. If you are using Safari, you may need to disable Prevent Cross-Site Tracking."));
 	}
 	$userid = $_SESSION['userid'];
@@ -1955,7 +1990,7 @@ if (isset($_GET['launch'])) {
 	require_once "header.php";
 	echo "<h3>Connecting to $installname</h3>";
     echo "<form id=\"postbackform\" method=\"post\" action=\"".$imasroot."/bltilaunch.php?launch=true\" ";
-	if ($_SESSION['ltiitemtype']==0 && $_SESSION['ltitlwrds'] != '') {
+	if ($_SESSION['ltiitemtype']==0 && !empty($_SESSION['ltitlwrds'])) {
 		echo "onsubmit='return confirm(\"This assessment has a time limit of ".Sanitize::encodeStringForDisplay($_SESSION['ltitlwrds']).".  Click OK to start or continue working on the assessment.\")' >";
 		echo "<p class=noticetext>This assessment has a time limit of ".Sanitize::encodeStringForDisplay($_SESSION['ltitlwrds']).".</p>";
 		echo '<div class="textright"><input type="submit" value="Continue" /></div>';
@@ -1980,7 +2015,7 @@ if (isset($_GET['launch'])) {
 			var tz = jstz.determine();
 			document.getElementById("tzname").value = tz.name();
 			<?php
-			if ($_SESSION['ltiitemtype']!=0 || $_SESSION['ltitlwrds'] == '') {
+			if ($_SESSION['ltiitemtype']!=0 || empty($_SESSION['ltitlwrds'])) {
 				//auto submit the form
 				echo 'document.getElementById("postbackform").submit();';
 			}
@@ -2018,6 +2053,12 @@ if (isset($_GET['launch'])) {
 		if ($name_only) {
 			if (empty($_POST['firstname']) || empty($_POST['lastname'])) {
 				$infoerr = 'Please provide your name';
+			}
+			if ($ltirole=='learner') {
+				require_once __DIR__.'/includes/newusercommon.php';
+				if (studentTOSRequired() && empty($_POST['agree'])) {
+					$infoerr .= ' '._('You must agree to the Terms of Use to set up an account.');
+				}
 			}
 			$_POST['email'] = 'none@none.com';
 			$msgnot = 0;
@@ -2057,8 +2098,8 @@ if (isset($_GET['launch'])) {
 					} else {
 						$infoerr = 'Existing username/password provided are not valid.';
 						login_recordFailure($queryuserid, $jsondata);
-						if (isset($CFG['cloudwatch_loginlog'])) {
-							require_once __DIR__.'/includes/CloudWatchLogger.php';
+						if (isset($CFG['keep_loginlog'])) {
+							require_once __DIR__.'/includes/LoginLogger.php';
 							addLoginLog('login_failure', $queryuserid, [
 								'reason' => 'bad_pw',
 								'via' => 'LTI1.1',
@@ -2076,6 +2117,9 @@ if (isset($_GET['launch'])) {
 					} else {
 						require_once __DIR__.'/includes/newusercommon.php';
 						$infoerr = checkNewUserValidation();
+						if ($ltirole=='learner' && studentTOSRequired() && empty($_POST['agree'])) {
+							$infoerr .= '<p>'._('You must agree to the Terms of Use to set up an account.').'</p>';
+						}
 						//new info
 						if (isset($_POST['msgnot'])) {
 							$msgnot = 1;
@@ -2137,25 +2181,40 @@ if (isset($_GET['launch'])) {
 		//ask for student info
 		$nologo = true;
 		$flexwidth = true;
-		$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script>';
+		$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
 		require_once "header.php";
+		echo '<h1>'.sprintf(_('Connecting to %s'), Sanitize::encodeStringForDisplay($installname)).'</h1>';
 		if (isset($infoerr)) {
 			echo '<p class=noticetext>'.Sanitize::encodeStringForDisplay($infoerr).'</p>';
 		}
 
-		echo "<form method=\"post\" id=\"pageform\" class=\"limitaftervalidate\" action=\"".$imasroot."/bltilaunch.php?userinfo=set\" ";
+		echo "<form method=\"post\" id=\"pageform\" class=\"limitaftervalidate\" action=\"".$imasroot."/bltilaunch.php?userinfo=set\">";
 		if ($name_only) {
 			//using LTI for authentication; don't need username/password
 			//only request name
-			echo "<p>Please provide a little information about yourself:</p>";
-			echo "<span class=form><label for=\"firstname\">Enter First Name:</label></span> <input class=form type=text size=20 id=firstname name=firstname autocomplete=\"given-name\"><BR class=form>\n";
-			echo "<span class=form><label for=\"lastname\">Enter Last Name:</label></span> <input class=form type=text size=20 id=lastname name=lastname autocomplete=\"family-name\"><BR class=form>\n";
+			if (empty($_SESSION['LMSfirstname']) || empty($_SESSION['LMSlastname'])) {
+				echo "<p>Please provide a little information about yourself:</p>";
+			}
+			require_once __DIR__.'/includes/newusercommon.php';
+			$needTOS = ($ltirole=='learner' && studentTOSRequired());
+			if (!empty($_SESSION['LMSfirstname']) && !empty($_SESSION['LMSlastname'])) {
+				//already have name from LMS; no need to ask again
+				echo '<input type=hidden name=firstname value="'.Sanitize::encodeStringForDisplay($_SESSION['LMSfirstname']).'">';
+				echo '<input type=hidden name=lastname value="'.Sanitize::encodeStringForDisplay($_SESSION['LMSlastname']).'">';
+			} else {
+				echo "<span class=form><label for=\"firstname\">Enter First Name:</label></span> <input class=form type=text size=20 id=firstname name=firstname aria-required=true autocomplete=\"given-name\" value=\"".Sanitize::encodeStringForDisplay($_SESSION['LMSfirstname'] ?? '')."\"><BR class=form>\n";
+				echo "<span class=form><label for=\"lastname\">Enter Last Name:</label></span> <input class=form type=text size=20 id=lastname name=lastname aria-required=true autocomplete=\"family-name\" value=\"".Sanitize::encodeStringForDisplay($_SESSION['LMSlastname'] ?? '')."\"><BR class=form>\n";
+			}
+			if ($needTOS) {
+				echo getStudentTOSAgreeRow(true);
+			}
 			echo "<div class=submit><input type=submit value='Submit'></div>\n";
 			echo '<script type="text/javascript"> $(function() {
-				$("#pageform").validate({
+				$("#pageform").validate({errorElement: "span",
 					rules: {
 						firstname: {required: true},
-						lastname: {required: true}
+						lastname: {required: true}'.($needTOS ? ',
+						agree: {required: true}' : '').'
 					},
 					submitHandler: function(el,evt) {return submitlimiter(evt);}
 				});
@@ -2198,7 +2257,6 @@ if (isset($_GET['launch'])) {
 				echo "<p>Enter your username and ";
 				echo "password for $installname below to enable automated signon from ".Sanitize::encodeStringForDisplay($ltiorgname)."</p>";
 			}
-			echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
             echo "<span class=form><label for=\"curSID\">".Sanitize::encodeStringForDisplay($loginprompt).":</label></span> <input class=form type=text size=12 id=\"curSID\" name=\"curSID\"><BR class=form>\n";
 			echo "<span class=form><label for=\"curPW\">Password:</label></span><input class=form type=password size=20 id=\"curPW\" name=\"curPW\"><BR class=form>\n";
 			echo "<div class=submit><input type=submit value='Sign In'></div>\n";
@@ -2206,14 +2264,18 @@ if (isset($_GET['launch'])) {
 				echo "<p>If you do not already have an account on $installname, provide the information below to create an account ";
 				echo "and enable automated signon from ".Sanitize::encodeStringForDisplay($ltiorgname)."</p>";
 				echo "<span class=form><label for=\"SID\">".Sanitize::encodeStringForDisplay($longloginprompt).":</label></span> <input class=form type=text size=12 id=SID name=SID><BR class=form>\n";
-				echo "<span class=form><label for=\"pw1\">Choose a password:</label></span><input class=form type=password size=20 id=pw1 name=pw1><BR class=form>\n";
+				require_once __DIR__.'/includes/newusercommon.php';
+				echo "<span class=form><label for=\"pw1\">Choose a password:</label>".getPasswordHintHtml()."</span><input class=form type=password size=20 id=pw1 name=pw1><BR class=form>\n";
 				echo "<span class=form><label for=\"pw2\">Confirm password:</label></span> <input class=form type=password size=20 id=pw2 name=pw2><BR class=form>\n";
 				echo "<span class=form><label for=\"firstname\">Enter First Name:</label></span> <input class=form type=text autocomplete=\"given-name\" value=\"".Sanitize::encodeStringForDisplay($deffirst)."\" size=20 id=firstnam name=firstname><BR class=form>\n";
 				echo "<span class=form><label for=\"lastname\">Enter Last Name:</label></span> <input class=form type=text autocomplete=\"family-name\" value=\"".Sanitize::encodeStringForDisplay($deflast)."\" size=20 id=lastname name=lastname><BR class=form>\n";
 				echo "<span class=form><label for=\"email\">Enter E-mail address:</label></span>  <input class=form type=email autocomplete=\"email\" value=\"".Sanitize::encodeStringForDisplay($defemail)."\" size=60 id=email name=email><BR class=form>\n";
 				echo "<span class=form><label for=\"msgnot\">Notify me by email when I receive a new message:</label></span><input class=floatleft type=checkbox id=msgnot name=msgnot /><BR class=form>\n";
+				$needTOS = ($ltirole=='learner' && studentTOSRequired());
+				if ($needTOS) {
+					echo getStudentTOSAgreeRow();
+				}
 				echo "<div class=submit><input type=submit value='Create Account'></div>\n";
-				require_once __DIR__.'/includes/newusercommon.php';
 				$requiredrules = array(
 					'curSID'=>'{depends: function(element) {return $("#SID").val()==""}}',
 					'curPW'=>'{depends: function(element) {return $("#SID").val()==""}}',
@@ -2224,11 +2286,16 @@ if (isset($_GET['launch'])) {
 					'lastname'=>'{depends: function(element) {return $("#SID").val()!=""}}',
 					'email'=>'{depends: function(element) {return $("#SID").val()!=""}}',
 				);
-				showNewUserValidation('pageform',array('curSID','curPW'), $requiredrules);
+				$extrareq = array('curSID','curPW');
+				if ($needTOS) {
+					$extrareq[] = 'agree';
+					$requiredrules['agree'] = '{depends: function(element) {return $("#SID").val()!=""}}';
+				}
+				showNewUserValidation('pageform',$extrareq, $requiredrules);
 			} else {
 				echo "<p>If you do not already have an account on $installname, please visit the site to request an account.</p>";
 				echo '<script type="text/javascript"> $(function() {
-					$("#pageform").validate({
+					$("#pageform").validate({errorElement: "span",
 						rules: {
 							curSID: {required: true},
 							curPW: {required: true}
@@ -2239,6 +2306,9 @@ if (isset($_GET['launch'])) {
 			}
 		}
 		echo "</form>\n";
+		if (!empty($needTOS)) {
+			showStudentTOSText();
+		}
 		require_once "footer.php";
 		exit;
 
@@ -2488,7 +2558,9 @@ if (isset($_GET['launch'])) {
 		//domain level placement and (student or instructor with acceptable key rights)
 		//a _1 type placement and (student or instructor with acceptable key rights)
 
+		require_once __DIR__.'/includes/newusercommon.php';
 		if (((!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) || !empty($_REQUEST['lis_person_name_full'])) &&
+		   !($ltirole=='learner' && studentTOSRequired()) &&
 		   ((count($keyparts)==1 && $ltirole=='learner') || (count($keyparts)==1 && $keytype=='cc-vf' && $_SESSION['lti_keyrights']>75) ||
 		   (count($keyparts)>2 && $keyparts[2]==1 && $ltirole=='learner'))) {
 			if (!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) {
@@ -2940,7 +3012,7 @@ if ($keyparts[0]=='cid' || $keyparts[0]=='aid' || $keyparts[0]=='placein' || $ke
 				$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':section'=>$_SESSION['lti_context_label']));
 				require_once 'includes/TeacherAuditLog.php';
 				TeacherAuditLog::addTracking(
-					$destcid,
+					$cid,
 					"Roster Action",
 					null,
 					array(
@@ -3120,8 +3192,8 @@ $_SESSION['started'] = $now;
 if ($createnewsession) {
 	// identity here is asserted by the LMS, not by password/MFA; see validate.php
 	$_SESSION['is_lti_login'] = true;
-	if (isset($CFG['cloudwatch_loginlog'])) {
-		require_once __DIR__.'/includes/CloudWatchLogger.php';
+	if (isset($CFG['keep_loginlog'])) {
+		require_once __DIR__.'/includes/LoginLogger.php';
 		addLoginLog('login_success', $userid, [
 			'via' => 'LTI1.1',
 			'ltiuser' => [$_SESSION['ltiuserid'], $_SESSION['lti_key']]

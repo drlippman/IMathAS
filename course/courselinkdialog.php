@@ -148,7 +148,7 @@ $courseLinkItems = array();
 $treedata = buildCourseLinkTree($items, $cid);
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title><?php echo _('Insert Course Link'); ?></title>

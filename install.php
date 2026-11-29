@@ -1,7 +1,7 @@
 <?php
 //Config writer for IMathAS
 if (file_exists("config.php")) {
-	echo "<html><body>config.php already exists.  Aborting.  To reinstall, delete existing config.php</body></html>";
+	echo "<html lang=\"en\"><body>config.php already exists.  Aborting.  To reinstall, delete existing config.php</body></html>";
 	exit;
 }
 if (isset($_POST['dbserver'])) {
@@ -138,7 +138,7 @@ $file = fopen('config.php','w');
 $f =  fwrite($file,$contents);
 fclose($file);
 ?>
-<html>
+<html lang="en">
 <body>
 <?php
 if ($f!==false) {
@@ -181,7 +181,7 @@ if ($c6 && $c7 && $c8) {
 
 } else {
 ?>
-<html>
+<html lang="en">
 <head>
 <link rel="stylesheet" href="imascore.css" type="text/css" />
 <style type="text/css">

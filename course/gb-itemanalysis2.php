@@ -12,13 +12,8 @@
 		echo "This page not available to students";
 		exit;
 	}
-	if (isset($_SESSION[$cid.'gbmode'])) {
-		$gbmode =  $_SESSION[$cid.'gbmode'];
-	} else {
-		$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-		$stm->execute(array(':courseid'=>$cid));
-		$gbmode = $stm->fetchColumn(0);
-	}
+	require_once "../includes/gbmode.php";
+	$gbmode = loadGbMode($cid, false, false);
 	if (isset($_GET['stu']) && $_GET['stu']!='') {
 		$stu = Sanitize::onlyInt($_GET['stu']);
 	} else {
@@ -46,10 +41,10 @@
     $showpartdets = isset($_GET['partdetails']);
 
 	//Gbmode : Links NC Dates
-	$totonleft = floor($gbmode/1000)%10 ; //0 right, 1 left
-	$links = floor($gbmode/100)%10; //0: view/edit, 1 q breakdown
-	$hidenc = (floor($gbmode/10)%10)%4; //0: show all, 1 stu visisble (cntingb not 0), 2 hide all (cntingb 1 or 2)
-	$availshow = $gbmode%10; //0: past, 1 past&cur, 2 all
+	$totonleft = gbmodeGet($gbmode, 'totonleft'); //0 right, 1 left
+	$links = gbmodeGet($gbmode, 'links'); //0: view/edit, 1 q breakdown
+	$hidenc = gbmodeGet($gbmode, 'hidenc'); //0: show all, 1 stu visible (cntingb not 0), 2 hide all
+	$availshow = gbmodeGet($gbmode, 'availshow'); //0: past, 1 past&cur, 2 all, 3 past&attempted, 4 current only
 
 	$stm = $DBH->prepare("SELECT defpoints,name,itemorder,defoutcome,showhints,courseid,tutoredit,submitby,showwork FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
@@ -292,7 +287,7 @@
 	}
 	echo '</p>';
 	//echo '<a href="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">View Score List</a>.</p>';
-	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=060417\"></script>\n";
+	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>\n";
 	echo "<table class=gb id=myTable><thead>"; //<tr><td>Name</td>\n";
 	echo "<tr><th scope=\"col\"># <span class=\"sr-only\">Question Number</span></th><th scope=\"col\">Question</th><th scope=\"col\">Grade</th>";
 	//echo "<th scope=\"col\">Average Score<br/>All</th>";

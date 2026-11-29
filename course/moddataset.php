@@ -21,6 +21,9 @@
 		exit;
 	}
 
+	// variable names question code and image variables may not use (keep in sync with interpret5.php)
+	$disallowedvar = array('link','qidx','qnidx','seed','qdata','toevalqtxt','la','laarr','shanspt','GLOBALS','laparts','anstype','kidx','iidx','tips','optionsPack','partla','partnum','score','disallowedvar','allowedmacros','allowedConstants','wherecount','whilecount','forloopcnt','_forends','countcnt','myrights','myspecialrights','this','quesData','toevalsoln','doShowAnswer','doShowAnswerParts','teacherInGb','_SERVER','_POST','_GET','_FILES','_REQUEST','_SESSION','_COOKIE','_ENV','DBH','stm');
+
 	// Determine if this is an AJAX quicksave call
 	$quicksave = isset($_GET['quick']) ? true : false;
 
@@ -297,7 +300,6 @@
 					} else if ($row[2]!=$_POST['imgvar-'.$row[0]] || $row[3]!=$_POST['imgalt-'.$row[0]]) {
 						$newvar = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[0]]);
 						$newalt = Sanitize::stripHtmlTags($_POST['imgalt-'.$row[0]]);
-						$disallowedvar = array('link','qidx','qnidx','seed','qdata','toevalqtxt','la','laarr','shanspt','GLOBALS','laparts','anstype','kidx','iidx','tips','optionsPack','partla','partnum','score','disallowedvar','allowedmacros','wherecount','countcnt','myrights','myspecialrights');
 						if (in_array($newvar,$disallowedvar)) {
 							$errmsg .= "<p>".Sanitize::encodeStringForDisplay($newvar)." is not an allowed variable name</p>";
 						} else {
@@ -366,7 +368,6 @@
 						if ($row[0]!=$_POST['imgvar-'.$row[3]] || $row[2]!=$_POST['imgalt-'.$row[3]]) {
 							$newvar = $_POST['imgvar-'.$row[3]]; // sanitized above
 							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-'.$row[3]]);
-							$disallowedvar = array('link','qidx','qnidx','seed','qdata','toevalqtxt','la','laarr','shanspt','GLOBALS','laparts','anstype','kidx','iidx','tips','optionsPack','partla','partnum','score','disallowedvar','allowedmacros','wherecount','countcnt','myrights','myspecialrights');
 							if (!in_array($newvar,$disallowedvar)) {
 								$row[0] = $newvar;
 							}
@@ -393,7 +394,6 @@
 		if ($isok) {
 			//upload image files if attached
 			if (!empty($_FILES['imgfile']['name'])) {
-				$disallowedvar = array('link','qidx','qnidx','seed','qdata','toevalqtxt','la','GLOBALS','laparts','anstype','kidx','iidx','tips','options','partla','partnum','score');
 				$newvar = preg_replace('/[^\w\[\]]/','', $_POST['newimgvar']);
 				if (!is_uploaded_file($_FILES['imgfile']['tmp_name'])) {
 					switch($_FILES['imgfile']['error']){
@@ -894,9 +894,8 @@
 
 	$useeditor = "noinit";
 	$editorquestionids = "qtext,solution"; //question editors: uploads stored publicly
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/codemirror-compressed.js?v=091522"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/imathas.js?v=102426"></script>';
-	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/codemirror/codemirror_min.css?v=091522">';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.js?v=112526"></script>';
+	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.css?v=112426b">';
 
 	//$placeinhead .= '<script src="//sagecell.sagemath.org/embedded_sagecell.js"></script>'.PHP_EOL;
 	$placeinhead .= '<script type="text/javascript">
@@ -918,19 +917,18 @@
 	$placeinhead .= 'var canedit = ' . ($canedit ? "true" : "false") . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=060926"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=112426"></script>';
 
-	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=110621\" type=\"text/javascript\"></script>\n";
-	$placeinhead .= '<style type="text/css">.CodeMirror {font-size: medium;border: 1px solid #ccc;}
-		#ccbox .CodeMirror, #qtbox .CodeMirror {height: auto; clip-path: inset(0px);}
-		#ccbox .CodeMirror-scroll {min-height:220px; max-height:600px;}
-		#qtbox .CodeMirror-scroll {min-height:150px; max-height:600px;}
-		.CodeMirror-selectedtext {color: #ffffff !important;background-color: #3366AA;}
-		.CodeMirror-focused .CodeMirror-selected {background: #3366AA;}
-		.CodeMirror-selected {background: #666666;}
+	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=112226\" type=\"text/javascript\"></script>\n";
+	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
+		#ccbox .cm-editor, #qtbox .cm-editor {max-height:600px;}
+		#ccbox .cm-scroller, #qtbox .cm-scroller {min-height:220px;}
+		
+		.cm-editor { -webkit-text-size-adjust: 100%; }
         .dd-active {background-color: #eef;}
+		#description { width: 98% }
 		</style>';
-	$placeinhead .= "<link href=\"$staticroot/course/solver.css?ver=230616\" rel=\"stylesheet\">";
+	$placeinhead .= "<link href=\"$staticroot/course/solver.css?ver=111826\" rel=\"stylesheet\">";
 	$placeinhead .= "<style>.quickSaveButton {display:none;}</style>";
 
 	require_once "../header.php";
@@ -1031,7 +1029,7 @@ if (!isset($line['ownerid']) || isset($_GET['template']) || $line['ownerid']==$u
 	echo '</select><br>';
 	echo '<label for=license>' . _('License:').'</label> <select name="license" id="license" onchange="checklicense()">';
 	echo '<option value="0" '.($line['license']==0?'selected':'').'>Copyrighted</option>';
-	echo '<option value="1" '.($line['license']==1?'selected':'').'>IMathAS / WAMAP / MyOpenMath Community License (GPL + CC-BY)</option>';
+	echo '<option value="1" '.($line['license']==1?'selected':'').'>IMathAS / WAMAP / MyOpenMath Community License</option>';
 	echo '<option value="2" '.($line['license']==2?'selected':'').'>Public Domain</option>';
 	echo '<option value="3" '.($line['license']==3?'selected':'').'>Creative Commons Attribution-NonCommercial-ShareAlike</option>';
 	echo '<option value="4" '.($line['license']==4?'selected':'').'>Creative Commons Attribution-ShareAlike</option>';
@@ -1145,7 +1143,7 @@ if ($olnames !== '') {
 	echo ' | <a href="modtutorialq.php?'.Sanitize::encodeStringForDisplay($_SERVER['QUERY_STRING']).'">'._('Tutorial Style editor').'</a>';
 }?>
 </p>
-<div id=ccbox>
+<div id=ccbox class="skipmathrender">
 <label for=control><?php echo _('Common Control'); ?></label>: <span class="noselect"><span class=pointer onclick="incctrlboxsize('control')">[+]</span><span class=pointer onclick="decctrlboxsize('control')">[-]</span></span>
 <input type=button id="solveropenbutton" value="Solver">
 <button type="submit"><?php echo _("Save"); ?></button>
@@ -1157,7 +1155,7 @@ if ($olnames !== '') {
 </div>
 
 
-<div id=qtbox>
+<div id=qtbox class="skipmathrender">
 <label for=qtext><?php echo _('Question Text'); ?></label>: <span class="noselect"><span class=pointer onclick="incqtboxsize('qtext')">[+]</span><span class=pointer onclick="decqtboxsize('qtext')">[-]</span></span>
 <button type="button" onclick="toggleeditor('qtext')" ><?php echo _("Toggle Editor"); ?></button>
 <button type="submit"><?php echo _("Save"); ?></button>
@@ -1171,9 +1169,9 @@ if ($olnames !== '') {
 <?php
 if ($line['solution']=='') {
 	echo '<p><a href="#" onclick="$(this).parent().hide();$(\'#solutionwrapper\').show();initsolneditor();return false;">'._('Add a detailed solution').'</a></p>';
-	echo '<div id="solutionwrapper" style="display:none;">';
+	echo '<div id="solutionwrapper" class="skipmathrender" style="display:none;">';
 } else {
-	echo '<div id="solutionwrapper">';
+	echo '<div id="solutionwrapper" class="skipmathrender">';
 }
 ?>
 <label for="solution"><?php echo _('Detailed Solution:'); ?></label>
@@ -1303,7 +1301,7 @@ if ($line['deleted']==1 && ($myrights==100 || $line['ownerid']==$userid)) {
 $placeinfooter='
 <div id="solverpopup" style="display: none" class="solverpopup">
 	<div id="solvertopbar">
-		<div id="solverclosebutton">X</div>
+		<button type="button" id="solverclosebutton" class="closebtn" aria-label="Close"></button>
 		<span>Solver</span>
 	</div>
 	<div id="solverinsides">

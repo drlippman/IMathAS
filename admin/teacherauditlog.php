@@ -68,7 +68,11 @@ function getAllNames($allactions) {
             }
         } else if ($action['action'] == 'Unenroll') {
             $data = json_decode($action['metadata'], true);
-            $uids = array_merge($uids, explode(',', $data['unenrolled']));
+            // may be missing if metadata was truncated. Newer entries store an
+            // array of uid=>name; older ones a comma-separated string of uids
+            if (!empty($data['unenrolled']) && is_string($data['unenrolled'])) {
+                $uids = array_merge($uids, explode(',', $data['unenrolled']));
+            }
         }
     }
     $uids = array_values(array_unique($uids));
@@ -108,9 +112,20 @@ function mapMetadata($action) {
         $action['metadata'] = json_encode($data);
     } else if ($action['action'] == 'Unenroll') {
         $data = json_decode($action['metadata'], true);
-        $data['unenrolled'] = explode(',',$data['unenrolled']);
-        foreach ($data['unenrolled'] as $k=>$v) {
-            $data['unenrolled'][$k] = $stunames[$v] ?? $v;
+        if (!is_array($data) || !isset($data['unenrolled'], $data['grades'])) {
+            // bad or truncated metadata; leave as raw text
+            return $action;
+        }
+        if (is_string($data['unenrolled'])) { // old format: comma-separated uids
+            $data['unenrolled'] = explode(',',$data['unenrolled']);
+            foreach ($data['unenrolled'] as $k=>$v) {
+                $data['unenrolled'][$k] = $stunames[$v] ?? $v;
+            }
+        } else { // new format: uid=>name. Use stored names for the grades mapping too
+            foreach ($data['unenrolled'] as $uid=>$name) {
+                $stunames[$uid] = $name;
+            }
+            $data['unenrolled'] = array_values($data['unenrolled']);
         }
         $newgrades = [];
         foreach ($data['grades'] as $uid=>$grades) {
@@ -287,7 +302,7 @@ if ($overwriteBody==1) {
             echo '<tr class="'.$c.'">';
             echo '<td>' . formatdate($action['created_at']) . '</td>';
             echo "<td><span class='pii-full-name'>";
-						echo Sanitize::encodeStringForDisplay($stunames[$action['userid']]);
+						echo Sanitize::encodeStringForDisplay($stunames[$action['userid']] ?? _('Unknown'));
 						echo " (" . Sanitize::onlyInt($action['userid']) . ')</span></td>';
             echo '<td>' . Sanitize::encodeStringForDisplay($action['action']) . '</td>';
             echo '<td>' . Sanitize::onlyInt($action['itemid']) . '</td>';

@@ -88,7 +88,7 @@ VALUES
 (35, 1206685650334340, 1227157541, 1227157541, 1, \'Lippman, David\', 2, \'Graphing: axis labeling\', \'number\', \'$h = rand(50,80)\\n$v = rand(5,30)\\n\\n$g = showplot("$h+$v*x-9.8*x^2",0,5,0,100,"1:20","1:20",300,300)\\n\\n//adds border around main graph, in pixels: left, bottom, right, top\\n$g = addplotborder($g,55,40,5,10)\\n\\n//normal addlabel function, uses x,y location relative to graph coordinates\\n$g = addlabel($g,2,$h+2*$v-4*9.8,"f(x)","blue","aboveright")\\n\\n//new addlabelabs, uses pixel x,y location; 0,0 in bottom left\\n$g = addlabelabs($g,175,0,"Time (sec)","red","above")\\n\\n//addlabel and addlabelabs get new argument: text rotation angle\\n$g = addlabelabs($g,0,170,"Height (m)","red","right",90)\', \'\', \'$g\', \'\', \'\', 0, \'\');';
 $DBH->query($query);
 ?>
-<html>
+<html lang="en">
 <body>
 <p>Example library installed.  You can now delete setupdb.php, install.php, and installexamples.php if you want.</p>
 

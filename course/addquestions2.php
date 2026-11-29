@@ -93,7 +93,19 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				exit;
 			}
 		} else {
-			$checked = $_POST['nchecked'];
+			// keep only positive ints that correspond to existing questions
+			$checked = array_values(array_unique(array_filter(array_map('intval', (array) $_POST['nchecked']))));
+			if (count($checked) > 0) {
+				$stm = $DBH->prepare('SELECT id FROM imas_questionset WHERE deleted=0 AND id IN ('.Sanitize::generateQueryPlaceholders($checked).')');
+				$stm->execute($checked);
+				$validids = array_flip($stm->fetchAll(PDO::FETCH_COLUMN, 0));
+				$checked = array_values(array_filter($checked, function($v) use ($validids) { return isset($validids[$v]); }));
+			}
+			if (count($checked) == 0) {
+				header('Location: ' . $GLOBALS['basesiteurl'] . "/course/addquestions2.php?cid=$cid&aid=$aid&r=" .Sanitize::randomQueryStringParam());
+				exit;
+			}
+			$qids = [];
 			foreach ($checked as $qsetid) {
 				$query = "INSERT INTO imas_questions (assessmentid,points,attempts,penalty,questionsetid,showhints) ";
 				$query .= "VALUES (:assessmentid, :points, :attempts, :penalty, :questionsetid, :showhints);";
@@ -379,6 +391,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 	$address = $GLOBALS['basesiteurl'] . "/course/$addassess?cid=$cid&aid=$aid";
 	$testqpage = ($courseUIver>1) ? 'testquestion2.php' : 'testquestion.php';
+	require_once "../includes/userprefs.php";
+	$qscolmask = getQsearchColMask('addq');
 	$placeinhead = "<script type=\"text/javascript\">
         var previewqaddr = '{$GLOBALS['sandboxbaseurl']}/course/$testqpage?cid=$cid';
         var qsearchaddr = '$imasroot/course/qsearch.php?cid=$cid&aid=$aid';
@@ -386,10 +400,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var qsettingsaddr = '$imasroot/course/embedmodquestiongrid2.php?cid=$cid&aid=$aid';
 		var addqaddr = '$address';
         var assessver = '$aver';
+        var qscolmask = $qscolmask;
 		</script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=101026\"></script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=102326\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111026\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
@@ -471,7 +486,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     require_once '../includes/questionsearch.php';
     $search_parsed = parseSearchString($searchterms);
     $search_results = searchQuestions($search_parsed, $userid, $searchtype, $searchin, [
-        'existing' => $existingq
+        'existing' => $existingq,
+        'includelastmod' => ($qscolmask & 32) ? 1 : 0
     ]);
 }
 

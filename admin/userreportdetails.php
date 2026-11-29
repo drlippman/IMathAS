@@ -234,8 +234,8 @@ if ($myrights < 100 && (($myspecialrights&32)!=32)) {
 }
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js\"></script>\n";
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script>';
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>\n";
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
 $placeinhead .= '<style type="text/css">
 li.unhide {
   display: none;
@@ -283,7 +283,6 @@ if ($overwriteBody==1) {
   	  echo '<p class=noticetext>'.$errors.'</p>';
   }
   echo '<form method="post" id="pwform" class=limitaftervalidate>';
-  echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
   echo '<p><a href="#" onclick="$(\'#pwreset\').show();return false;">';
   echo _('Reset Password').'</a>';
   echo ' <span style="display:none;" id="pwreset"><label>'._('Set temporary password to: ');

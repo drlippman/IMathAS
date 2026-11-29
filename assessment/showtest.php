@@ -26,9 +26,9 @@
 		$teacherid=$instrPreviewId;
 	}
 	if (!isset($_SESSION['sessiontestid']) && !isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
-		echo "<html><body>";
+		echoSimplePageStart(_('Error'));
 		echo _("You are not authorized to view this page.  If you are trying to reaccess an assessment you've already started, access it from the course page");
-		echo "</body></html>\n";
+		echoSimplePageEnd();
 		exit;
 	}
 
@@ -36,6 +36,13 @@
 	$isreview = false;
 	if (isset($teacherid) && isset($_GET['actas'])) {
 		$userid = Sanitize::onlyInt($_GET['actas']);
+		// make sure the user being acted as is a student in this course
+		$stm = $DBH->prepare("SELECT 1 FROM imas_students WHERE userid=:userid AND courseid=:courseid");
+		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
+		if ($stm->fetchColumn() === false) {
+			echoSimplePage(_('Error. Invalid user for this course.'), _('Error'));
+			exit;
+		}
 		unset($teacherid);
 		$actas = true;
 	}
@@ -68,6 +75,10 @@
 		$stm = $DBH->prepare("SELECT deffeedback,startdate,enddate,reviewdate,LPcutoff,shuffle,itemorder,password,avail,isgroup,groupsetid,deffeedbacktext,timelimit,courseid,istutorial,name,allowlate,displaymethod,id,reqscorejson FROM imas_assessments WHERE id=:id");
 		$stm->execute(array(':id'=>$aid));
 		$adata = $stm->fetch(PDO::FETCH_ASSOC);
+		if ($adata === false || $adata['courseid'] != $cid) {
+			echoSimplePage(_('Error. Assessment not found in this course.'), _('Error'));
+			exit;
+		}
 		$now = time();
 		$assessmentclosed = false;
 		if ($adata['enddate']==2000000000 && $courseenddate<2000000000) {
@@ -346,8 +357,8 @@
 			list($qlist,$seedlist,$reviewseedlist,$scorelist,$attemptslist,$lalist) = generateAssessmentData($adata['itemorder'],$adata['shuffle'],$aid);
 
 			if ($qlist=='') {  //assessment has no questions!
-				echo '<html><body>', _('Assessment has no questions!');
-				echo "</body></html>\n";
+				echoSimplePageStart(_('Error')); echo _('Assessment has no questions!');
+				echoSimplePageEnd();
 				exit;
 			}
 
@@ -371,7 +382,7 @@
 					$_SESSION['groupid'] = $stugroupid;
 				} else {
 					if ($adata['isgroup']==3) {
-						echo "<html><body>", _('You are not yet a member of a group.  Contact your instructor to be added to a group.'), "  <a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=".Sanitize::courseId($_GET['cid'])."\">Back</a></body></html>";
+						echoSimplePageStart(_('Error')); echo _('You are not yet a member of a group.  Contact your instructor to be added to a group.'), "  <a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid=".Sanitize::courseId($_GET['cid'])."\">Back</a>"; echoSimplePageEnd();
 						exit;
 					}
 					$stm = $DBH->prepare("INSERT INTO imas_stugroups (name,groupsetid) VALUES ('Unnamed group',:groupsetid)");
@@ -547,7 +558,7 @@
 
 	//already started test
 	if (!isset($_SESSION['sessiontestid'])) {
-		echo "<html><body>", _('Error.  Access assessment from course page'), "</body></html>\n";
+		echoSimplePage(_('Error.  Access assessment from course page'), _('Error'));
 		exit;
 	}
 	$testid = $_SESSION['sessiontestid'];
@@ -670,17 +681,17 @@
 
 	//if submitting, verify it's the correct assessment
 	if (isset($_POST['asidverify']) && $_POST['asidverify']!=$testid) {
-		echo "<html><body>", _('Error.  It appears you have opened another assessment since you opened this one. ');
+		echoSimplePageStart(_('Error')); echo _('Error.  It appears you have opened another assessment since you opened this one. ');
 		echo _('Only one open assessment can be handled at a time. Please reopen the assessment and try again. ');
 		echo "<a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid={$testsettings['courseid']}\">", _('Return to course page'), "</a>";
-		echo '</body></html>';
+		echoSimplePageEnd();
 		exit;
 	}
 	//verify group is ok
 	if ($testsettings['isgroup']>0 && !$isteacher &&  ($line['agroupid']==0 || ($_SESSION['groupid']>0 && $line['agroupid']!=$_SESSION['groupid']))) {
-		echo "<html><body>", _('Error.  Looks like your group has changed for this assessment. Please reopen the assessment and try again.');
+		echoSimplePageStart(_('Error')); echo _('Error.  Looks like your group has changed for this assessment. Please reopen the assessment and try again.');
 		echo "<a href=\"{$GLOBALS['basesiteurl']}/course/course.php?cid={$testsettings['courseid']}\">", _('Return to course page'), "</a>";
-		echo '</body></html>';
+		echoSimplePageEnd();
 		exit;
 	}
 
@@ -979,7 +990,7 @@
 		if (isset($_SESSION['lastregen'])) {
 			if ($now-$_SESSION['lastregen']<$_SESSION['regendelay']) {
 				$_SESSION['regendelay'] = 5;
-				echo '<html><body><p>Hey, about slowing down and trying the problem before hitting regen?  Wait 5 seconds before trying again.</p><p></body></html>';
+				echoSimplePage('<p>Hey, about slowing down and trying the problem before hitting regen?  Wait 5 seconds before trying again.</p>');
 				$stm = $DBH->prepare("INSERT INTO imas_log (time,log) VALUES (:time, :log)");
 				$stm->execute(array(':time'=>$now, ':log'=>"Quickregen triggered by $userid"));
 				if (!isset($_SESSION['regenwarnings'])) {
@@ -1305,17 +1316,30 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 			$loginfo = "$userfullname creating group. ";
 			require_once "../includes/password.php";
 			
+			// users who may be added: students in the course not already in a group in this groupset
+			$stm = $DBH->prepare('SELECT i_sgm.userid FROM imas_stugroups as i_sg JOIN imas_stugroupmembers as i_sgm ON i_sg.id=i_sgm.stugroupid WHERE i_sg.groupsetid=:groupsetid');
+			$stm->execute(array(':groupsetid'=>$testsettings['groupsetid']));
+			$curingrp = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+			$stm = $DBH->prepare('SELECT userid FROM imas_students WHERE courseid=:courseid');
+			$stm->execute(array(':courseid'=>$testsettings['courseid']));
+			$eligible = array_diff($stm->fetchAll(PDO::FETCH_COLUMN, 0), $curingrp);
+			$addedusers = array();
+
 			for ($i=1;$i<$testsettings['groupmax'];$i++) {
 				if (isset($_POST['user'.$i]) && $_POST['user'.$i]!=0) {
+					$_POST['user'.$i] = Sanitize::onlyInt($_POST['user'.$i]);
+					if (!in_array($_POST['user'.$i], $eligible) || in_array($_POST['user'.$i], $addedusers)) {
+						continue;
+					}
+					$addedusers[] = $_POST['user'.$i];
 					$stm = $DBH->prepare("SELECT password,LastName,FirstName FROM imas_users WHERE id=:id");
 					$stm->execute(array(':id'=>$_POST['user'.$i]));
 					$thisuser = $stm->fetch(PDO::FETCH_ASSOC);
 					$thisusername = $thisuser['FirstName'] . ' ' . $thisuser['LastName'];
 					if ($testsettings['isgroup']==1) {
 						$actualpw = $thisuser['password'];
-						if (password_verify($_POST['pw'.$i],$actualpw)) {
+						if (!password_verify($_POST['pw'.$i] ?? '',$actualpw)) {
 							echo "<p>" . Sanitize::encodeStringForDisplay($thisusername) . ": ", _('password incorrect'), "</p>";
-							$errcnt++;
 							continue;
 						}
 					}

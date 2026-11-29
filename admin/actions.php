@@ -370,7 +370,8 @@ switch($_POST['action']) {
 
 		$toDelTable = array('user_prefs', 'students', 'teachers', 'tutors',
 			'assessment_sessions', 'assessment_records', 'exceptions', 'bookmarks',
-			'forum_views', 'forum_subscriptions', 'grades', 'ltiusers', 'stugroupmembers');
+			'forum_views', 'forum_subscriptions', 'grades', 'ltiusers', 'stugroupmembers',
+				'assess_claims');
 		foreach ($toDelTable as $table) {
 			$stm = $DBH->prepare("DELETE FROM imas_$table WHERE userid=:userid");
 			$stm->execute(array(':userid'=>$deluid));
@@ -426,7 +427,8 @@ switch($_POST['action']) {
 		$stm->execute(array(':SID'=>$_POST['SID']));
 		$row = $stm->fetch(PDO::FETCH_NUM);
 		if ($row != null) {
-			echo "<html><body>",_("Username is already used."),"\n";
+			echoSimplePageStart(_('Error')); 
+			echo _("Username is already used."),"\n";
 			echo "<a href=\"forms.php?action=newadmin\">",_("Try Again"),"</a> ",_("or")," ";
 			echo "<a href=\"forms.php?action=chgrights&id={$row[0]}\">",_("Change rights for existing user"),"</a></body></html>\n";
 			exit;
@@ -884,7 +886,9 @@ switch($_POST['action']) {
 				$stm = $DBH->prepare($query);
 				$stm->execute(array(':id'=>intval($_POST['usetemplate'])));
 				$ctcinfo = $stm->fetch(PDO::FETCH_ASSOC);
-				if (($ctcinfo['copyrights']==0 && $ctcinfo['ownerid'] != $courseownerid) ||
+				if ($ctcinfo['copyrights']<0 && $ctcinfo['ownerid'] != $courseownerid) {
+					$_POST['usetemplate'] = 0; //copying not allowed
+				} else if (($ctcinfo['copyrights']==0 && $ctcinfo['ownerid'] != $courseownerid) ||
 					($ctcinfo['copyrights']==1 && $ctcinfo['groupid']!=$groupid)) {
 					if ($ctcinfo['enrollkey'] != '' && $ctcinfo['enrollkey'] != $_POST['ctcekey']) {
 						//did not provide valid enrollment key
@@ -893,6 +897,9 @@ switch($_POST['action']) {
 				}
 				if ($_POST['usetemplate'] > 0 && $ctcinfo['UIver'] > 1) {
 					$destUIver = $ctcinfo['UIver'];
+				} else if ($_POST['usetemplate'] > 0 && empty($CFG['assess_upgrade_optout'])) {
+					//upgrade is mandatory unless opt-out is allowed
+					$destUIver = 2;
 				}
 			}
 
@@ -917,7 +924,8 @@ switch($_POST['action']) {
 			//}
 			$useweights = intval(isset($CFG['GBS']['useweights'])?$CFG['GBS']['useweights']:0);
 			$orderby = intval(isset($CFG['GBS']['orderby'])?$CFG['GBS']['orderby']:0);
-			$defgbmode = intval(isset($CFG['GBS']['defgbmode'])?$CFG['GBS']['defgbmode']:21);
+			require_once __DIR__ . '/../includes/gbmode.php';
+			$defgbmode = gbmodeDefault();
 			$usersort = intval(isset($CFG['GBS']['usersort'])?$CFG['GBS']['usersort']:0);
 
 			$stm = $DBH->prepare("INSERT INTO imas_gbscheme (courseid,useweights,orderby,defgbmode,usersort) VALUES (:courseid, :useweights, :orderby, :defgbmode, :usersort)");
@@ -1071,14 +1079,18 @@ switch($_POST['action']) {
 			*/
 			$DBH->commit();
 
+			$auditData = [
+				'action' => 'Course Created',
+				'via' => 'Home'
+			];
+			if (isset($_POST['usetemplate']) && $_POST['usetemplate']>0) {
+				$auditData['copied_from'] = intval($_POST['usetemplate']);
+			}
 			TeacherAuditLog::addTracking(
 				$cid,
 				"Course Settings Change",
 				null,
-				[
-					'action' => 'Course Created',
-					'via' => 'Home'
-				]
+				$auditData
 			);
 
 			$stm = $DBH->prepare("SELECT id FROM imas_users WHERE (rights=11 OR rights=76 OR rights=77) AND groupid=?");
@@ -1217,6 +1229,8 @@ switch($_POST['action']) {
 				$stm->execute(array(':userid'=>$uid));
 				$stm = $DBH->prepare("DELETE FROM imas_assessment_records WHERE userid=:userid");
 				$stm->execute(array(':userid'=>$uid));
+				$stm = $DBH->prepare("DELETE FROM imas_assess_claims WHERE userid=:userid");
+				$stm->execute(array(':userid'=>$uid));
 				$stm = $DBH->prepare("DELETE FROM imas_exceptions WHERE userid=:userid");
 				$stm->execute(array(':userid'=>$uid));
 				$stm = $DBH->prepare("DELETE FROM imas_grades WHERE userid=:userid");
@@ -1243,7 +1257,7 @@ switch($_POST['action']) {
 		$stm = $DBH->prepare("SELECT id FROM imas_groups WHERE name=:name");
 		$stm->execute(array(':name'=>$_POST['gpname']));
 		if ($stm->fetchColumn() !== false) {
-			echo "<html><body>Group name already exists.  <a href=\"forms.php?action=listgroups\">Try again</a></body></html>\n";
+			echoSimplePage("Group name already exists.  <a href=\"forms.php?action=listgroups\">Try again</a>", _('Error'));
 			exit;
 		}
 		$newGroupName = Sanitize::stripHtmlTags(trim($_POST['gpname']));
@@ -1256,7 +1270,7 @@ switch($_POST['action']) {
 		$stm = $DBH->prepare("SELECT id FROM imas_groups WHERE name=:name AND id<>:id");
 		$stm->execute(array(':name'=>$_POST['gpname'], ':id'=>$_GET['id']));
 		if ($stm->fetchColumn() !== false) {
-			echo "<html><body>Group name already exists.  <a href=\"forms.php?action=modgroup&id=".Sanitize::encodeUrlParam($_GET['id'])."\">Try again</a></body></html>\n";
+			echoSimplePage("Group name already exists.  <a href=\"forms.php?action=modgroup&id=".Sanitize::encodeUrlParam($_GET['id'])."\">Try again</a>", _('Error'));
 			exit;
 		}
 		$stm = $DBH->prepare("UPDATE imas_groups SET name=:name,parent=:parent WHERE id=:id");
@@ -1321,6 +1335,34 @@ switch($_POST['action']) {
 		break;
 	case "modfedpeers":
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
+		require_once "../includes/federationfuncs.php";
+		// a secret that is new or changed must be long enough; an unchanged existing one is left alone
+		$newsecret = (string) ($_POST['secret'] ?? '');
+		$checksecret = true;
+		if ($_GET['id'] != 'new') {
+			$stm = $DBH->prepare("SELECT secret FROM imas_federation_peers WHERE id=:id");
+			$stm->execute(array(':id'=>$_GET['id']));
+			$oldsecret = $stm->fetchColumn();
+			if ($oldsecret !== false && $oldsecret === $newsecret) { $checksecret = false; }
+		}
+		$fedErr = '';
+		if ($checksecret && strlen($newsecret) < FED_MIN_SECRET_LENGTH) {
+			$fedErr = sprintf(_('The shared secret must be at least %d characters. Use a long random value.'), FED_MIN_SECRET_LENGTH);
+		} else if ($checksecret && strlen($newsecret) > FED_MAX_SECRET_LENGTH) {
+			$fedErr = sprintf(_('The shared secret can be at most %d characters.'), FED_MAX_SECRET_LENGTH);
+		}
+		if ($fedErr !== '') {
+			$pagetitle = _('Federation Peer');
+			require_once "../header.php";
+			echo '<p class="noticetext">' . Sanitize::encodeStringForDisplay($fedErr) . '</p>';
+			if ($_GET['id'] == 'new') {
+				echo '<p><a href="forms.php?action=listfedpeers&from=' . Sanitize::encodeUrlParam($from) . '">' . _('Go back') . '</a></p>';
+			} else {
+				echo '<p><a href="forms.php?action=modfedpeers&id=' . Sanitize::onlyInt($_GET['id']) . '&from=' . Sanitize::encodeUrlParam($from) . '">' . _('Go back') . '</a></p>';
+			}
+			require_once "../footer.php";
+			exit;
+		}
 		if ($_GET['id']=='new') {
 			$query = "INSERT INTO imas_federation_peers (peername,peerdescription,secret,url,lastpull) VALUES ";
 			$query .= "(:peername, :peerdescription, :secret, :url, 0)";
@@ -1338,8 +1380,14 @@ switch($_POST['action']) {
 		break;
 	case "delfedpeers":
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
+		// also remove what was recorded about syncing with this peer
+		$delpeerid = intval($_GET['id']);
+		foreach (array('imas_federation_items', 'imas_federation_staged', 'imas_federation_pulls') as $feddeltable) {
+			$stm = $DBH->prepare("DELETE FROM $feddeltable WHERE peerid=:id");
+			$stm->execute(array(':id'=>$delpeerid));
+		}
 		$stm = $DBH->prepare("DELETE FROM imas_federation_peers WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
+		$stm->execute(array(':id'=>$delpeerid));
 		header('Location: ' . $GLOBALS['basesiteurl'] . '/admin/forms.php?action=listfedpeers&from='.Sanitize::encodeUrlParam($from));
 		exit;
 		break;

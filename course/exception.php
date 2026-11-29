@@ -343,17 +343,15 @@ if ($overwriteBody==1) {
 	<form method=post action="<?php echo Sanitize::encodeStringForDisplay($exceptionUrl); ?>">
 		<span class=form><?php echo _('Available After:'); ?></span>
 		<span class=formright>
-			<input type=text size=10 name=sdate value="<?php echo $sdate ?>" aria-label="<?php echo _('Available after date'); ?>">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="<?php echo _('Calendar'); ?>"/></A>
-			<?php echo _('at'); ?> <input type=text size=10 name=stime value="<?php echo $stime ?>" aria-label="<?php echo _('Available after time'); ?>">
+			<input type=text class=dateinput name=sdate value="<?php echo $sdate ?>" aria-label="<?php echo _('Available after date'); ?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="<?php echo _('Calendar'); ?>"/></button>
+			<?php echo _('at'); ?> <input type=text class=timeinput name=stime value="<?php echo $stime ?>" aria-label="<?php echo _('Available after time'); ?>">
 		</span><BR class=form>
 		<span class=form><?php echo _('Available Until:'); ?></span>
 		<span class=formright>
-			<input type=text size=10 name=edate value="<?php echo $edate ?>" aria-label="<?php echo _('Available until date'); ?>">
-			<a href="#" onClick="displayDatePicker('edate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="<?php echo _('Calendar'); ?>"/></A>
-			<?php echo _('at'); ?> <input type=text size=10 name=etime value="<?php echo $etime ?>" aria-label="<?php echo _('Available until time'); ?>">
+			<input type=text class=dateinput name=edate value="<?php echo $edate ?>" aria-label="<?php echo _('Available until date'); ?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="<?php echo _('Calendar'); ?>"/></button>
+			<?php echo _('at'); ?> <input type=text class=timeinput name=etime value="<?php echo $etime ?>" aria-label="<?php echo _('Available until time'); ?>">
 		</span><BR class=form>
 <?php
 if ($aVer == 1) { // only allow this option for old assess UI for now. TODO

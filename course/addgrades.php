@@ -133,6 +133,22 @@
 		}
 		$tutoredit = intval($_POST['tutoredit']);
 		$rubric = intval($_POST['rubric']);
+		if ($rubric != 0) {
+			// must be a rubric available to this course (same list as the rubric selector)
+			$stm = $DBH->prepare("SELECT id FROM imas_rubrics WHERE id=:id AND (ownerid IN (SELECT userid FROM imas_teachers WHERE courseid=:cid) OR groupid=:groupid)");
+			$stm->execute(array(':id'=>$rubric, ':cid'=>$cid, ':groupid'=>$groupid));
+			if ($stm->fetchColumn(0) === false) {
+				$rubric = 0;
+			}
+		}
+		$post_gbcat = intval($_POST['gbcat']);
+		if ($post_gbcat > 0) {
+			$stm = $DBH->prepare("SELECT id FROM imas_gbcats WHERE id=:id AND courseid=:cid");
+			$stm->execute(array(':id'=>$post_gbcat, ':cid'=>$cid));
+			if ($stm->fetchColumn(0) === false) {
+				$post_gbcat = 0;
+			}
+		}
 		$outcomes = array();
 		if (isset($_POST['outcomes'])) {
 			foreach ($_POST['outcomes'] as $o) {
@@ -148,14 +164,14 @@
 			$query .= "(:courseid, :name, :points, :showdate, :gbcategory, :cntingb, :tutoredit, :rubric, :outcomes) ";
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':courseid'=>$cid, ':name'=>$_POST['name'], ':points'=>$post_points, ':showdate'=>$showdate,
-				':gbcategory'=>$_POST['gbcat'], ':cntingb'=>$_POST['cntingb'], ':tutoredit'=>$tutoredit, ':rubric'=>$rubric, ':outcomes'=>$outcomes));
+				':gbcategory'=>$post_gbcat, ':cntingb'=>$_POST['cntingb'], ':tutoredit'=>$tutoredit, ':rubric'=>$rubric, ':outcomes'=>$outcomes));
 			$gbItem = $DBH->lastInsertId();
 			$isnewitem = true;
 		} else {
 			$query = "UPDATE imas_gbitems SET name=:name,points=:points,showdate=:showdate,gbcategory=:gbcategory,cntingb=:cntingb,";
 			$query .= "tutoredit=:tutoredit,rubric=:rubric,outcomes=:outcomes WHERE id=:id";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':name'=>$_POST['name'], ':points'=>$post_points, ':showdate'=>$showdate, ':gbcategory'=>$_POST['gbcat'],
+			$stm->execute(array(':name'=>$_POST['name'], ':points'=>$post_points, ':showdate'=>$showdate, ':gbcategory'=>$post_gbcat,
 				':cntingb'=>$_POST['cntingb'], ':tutoredit'=>$tutoredit, ':rubric'=>$rubric, ':outcomes'=>$outcomes, ':id'=>$gbItem));
 			$isnewitem = false;
 		}
@@ -271,6 +287,12 @@
 		$stm = $DBH->prepare("SELECT userid FROM imas_students WHERE courseid=?");
 		$stm->execute([$cid]);
 		$allstusincourse = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+		if (isset($tutorsection) && $tutorsection !== '') {
+			// section-limited tutors can only grade students in their section
+			$stm = $DBH->prepare("SELECT userid FROM imas_students WHERE courseid=? AND section=?");
+			$stm->execute([$cid, $tutorsection]);
+			$allstusincourse = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+		}
 
 		$submittedexcusals = array();
 		$submittedstu = array();
@@ -367,16 +389,9 @@
 		exit;
 	}
 
-	if (isset($_GET['gbmode']) && $_GET['gbmode']!='') {
-		$gbmode = $_GET['gbmode'];
-	} else if (isset($_SESSION[$cid.'gbmode']) && !isset($_GET['refreshdef'])) {
-		$gbmode =  $_SESSION[$cid.'gbmode'];
-	} else {
-		$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-		$stm->execute(array(':courseid'=>$cid));
-		$gbmode = $stm->fetchColumn(0);
-	}
-	$hidelocked = ((floor($gbmode/100)%10&2)); //0: show locked, 1: hide locked
+	require_once "../includes/gbmode.php";
+	$gbmode = loadGbMode($cid, true, false);
+	$hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
 
 	if (isset($tutorsection) && $tutorsection!='') {
 		$secfilter = $tutorsection;
@@ -558,7 +573,7 @@
 				if (is_array($v)) { //outcome group
 					$outcomes[] = array($v['name'], 1);
 					flattenarr($v['outcomes'], 2);
-				} else if ($v !== '') {
+				} else if ($v !== '' && $v !== null) {
 					$outcomes[] = array($v, $deftype);
 				}
 			}
@@ -580,9 +595,9 @@
 <span class=formright role=group aria-labelledby="stypelbl">
 	<label><input type=radio name="sdatetype" value="0" <?php if ($showdate=='0') {echo "checked=1";}?>/> Always</label><br/>
 	<input type=radio name="sdatetype" value="sdate" <?php if ($showdate!='0') {echo "checked=1";}?> aria-label="Date"/>
-		<input type=text size=10 name=sdate value="<?php echo Sanitize::encodeStringForDisplay($sdate);?>" aria-label="show after date">
-		<a href="#" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-		at <input type=text size=10 name=stime value="<?php echo Sanitize::encodeStringForDisplay($stime);?>" aria-label="show after time"></span>
+		<input type=text class=dateinput name=sdate value="<?php echo Sanitize::encodeStringForDisplay($sdate);?>" aria-label="show after date">
+		<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+		at <input type=text class=timeinput name=stime value="<?php echo Sanitize::encodeStringForDisplay($stime);?>" aria-label="show after time"></span>
 <br class=form />
 
 <?php
@@ -711,7 +726,7 @@
 			echo '<input type=button value="Expand Feedback Boxes" onClick="togglefeedback(this)"/> ';
 		}
 		if ($hassection) {
-			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js\"></script>\n";
+			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>\n";
 		}
 		if ($_GET['grades']=='all') {
 			echo '<button type="button" id="useqa" onclick="togglequickadd(this)">'._("Use Quicksearch Entry").'</button>';

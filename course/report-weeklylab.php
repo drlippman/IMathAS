@@ -49,16 +49,9 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) { //loaded by 
 	$body = _("You need to log in as a teacher to access this page\n");
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
 
-	if (isset($_GET['gbmode']) && $_GET['gbmode']!='') {
-		$gbmode = $_GET['gbmode'];
-	} else if (isset($_SESSION[$cid.'gbmode'])) {
-		$gbmode =  $_SESSION[$cid.'gbmode'];
-	} else {
-		$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-		$stm->execute(array(':courseid'=>$cid));
-		$gbmode = $stm->fetchColumn(0);
-	}
-	$hidelocked = ((floor($gbmode/100)%10&2)); //0: show locked, 1: hide locked
+	require_once "../includes/gbmode.php";
+	$gbmode = loadGbMode($cid, true, false);
+	$hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
 
 	if (isset($_POST['interval'])) {
 		//settings update postback
@@ -177,6 +170,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) { //loaded by 
 		$uid = $line['userid'];
 		if (!isset($st[$uid])) { continue; } //not a student we're reporting on
 		$aid = $line['assessmentid'];
+		if (!isset($assessmentInfo[$aid])) { continue; }
 		$totalAttemptCount++;
     $assessmentInfo[$aid]['attempts']++;
 
@@ -188,7 +182,8 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) { //loaded by 
 		$st[$uid]['totalPointsOnAttempted'] += $pts;
 		$st[$uid]['totalPointsPossibleOnAttempted'] += $assessmentInfo[$aid]['possible'];
 		$assessmentInfo[$aid]['totalPointsEarned'] += $pts;
-
+		if ($assessmentInfo[$aid]['possible'] == 0) { continue;}
+		
 		if ($assessmentInfo[$aid]['minscore']!=0 && $useminscore) { //use minscore
 			$minscore = $assessmentInfo[$aid]['minscore'];
 			if (($minscore<10000 && $pts<$minscore) || ($minscore>10000 && $pts<($minscore-10000)/100*$assessmentInfo[$aid]['possible'])) {
@@ -223,6 +218,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) { //loaded by 
 		if (!isset($st[$uid])) { continue; } //not a student we're reporting on
 		$aid = $line['assessmentid'];
 		$totalAttemptCount++;
+		if (!isset($assessmentInfo[$aid])) { continue; }
     $assessmentInfo[$aid]['attempts']++;
 
 		//get student scores
@@ -232,6 +228,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) { //loaded by 
 		$st[$uid]['totalPointsOnAttempted'] += $pts;
 		$st[$uid]['totalPointsPossibleOnAttempted'] += $assessmentInfo[$aid]['possible'];
 		$assessmentInfo[$aid]['totalPointsEarned'] += $pts;
+		if ($assessmentInfo[$aid]['possible'] == 0) { continue;}
 
 		if ($assessmentInfo[$aid]['minscore']!=0 && $useminscore) { //use minscore
 			$minscore = $assessmentInfo[$aid]['minscore'];
@@ -287,7 +284,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) { //loaded by 
 			}
 		}
 	</script>';
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=062216\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>\n";
 }
 
 /******* begin html output ********/

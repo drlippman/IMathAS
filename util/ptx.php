@@ -52,6 +52,7 @@ if (isset($_GET['seed'])) {
 } else {
 	$seed = rand(1,9999);
 }
+$seed = ($seed%10000) + 10000;
 
 foreach ($qsetlist as $qn=>$qsetid) {
 	if (!empty($qsetid)) {
@@ -143,7 +144,7 @@ function mbxproc($qn,$qsetid,$seed) {
 	} else {
 		list($answerbox,$tips[0],$shans[0]) = makeanswerbox($qdata['qtype'],$qn,$la,$options,0);
 	}
-  eval("\$evaledqtext = \"$toevalqtxt\";");
+  eval(qtextEvalCode('evaledqtext', $toevalqtxt));
   $statement = mbxfilter($evaledqtext);
 
   if (strpos($toevalqtxt,'$answerbox')===false) {

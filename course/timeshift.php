@@ -224,10 +224,8 @@ if ($overwriteBody==1) {
 		</span><br class=form>
 		<label for=sdate class=form>Change date to:</label>
 		<span class=formright>
-			<input type=text size=10 name="sdate" id="sdate" value="<?php echo $sdate ?>">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/>
-			</a>
+			<input type=text class=dateinput name="sdate" id="sdate" value="<?php echo $sdate ?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 		</span><br class=form>
 		<div class=submit><input type=submit value="Change Dates"></div>
 	</form>

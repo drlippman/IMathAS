@@ -21,7 +21,7 @@ require_once __DIR__ . "/../includes/sanitize.php";
 		require_once "../init_without_validate.php";
 	}
 	if (!isset($_GET['id'])) {
-		echo "<html><body>No item specified.</body></html>\n";
+		echoSimplePage("No item specified.", _('Error'));
 		exit;
 	}
 	$id = intval($_GET['id']);

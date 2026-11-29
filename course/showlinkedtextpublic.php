@@ -83,7 +83,7 @@
 	$ispublic = true;
 
 	if (!isset($_GET['id'])) {
-		echo "<html><body>No item specified.</body></html>\n";
+		echoSimplePage("No item specified.", _('Error'));
 		exit;
 	}
 	$stm = $DBH->prepare("SELECT text,title FROM imas_linkedtext WHERE id=:id AND courseid=:cid");

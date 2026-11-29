@@ -38,6 +38,8 @@
 	  as requirements for the password
 	$CFG['acct']['passwordFormaterror'] = a custom error message to display if the
 		password does not match the requirement.
+	$CFG['acct']['passwordreqs'] = optional text displayed in small type below
+		new password entry fields (e.g. describing password requirements)
 	$CFG['acct']['emailFormat'] = a single regex string or array of regexs
 	  as requirements for the email
 	$CFG['acct']['emailFormaterror'] = a custom error message to display if the
@@ -169,7 +171,8 @@
 	 $CFG['AMS']['guesslib'] = true;  //guess library based on where most questions are from
 
 	 //and most of the gradebook settings
-	 $CFG['GBS']['defgbmode'] = 1011;    //default gradebook mode
+	 $CFG['GBS']['gbmode'] = 137;        //default gradebook mode; a bitfield, see includes/gbmode.php
+	                                     //(the old decimal-format $CFG['GBS']['defgbmode'] is still read, and converted)
 	 $CFG['GBS']['orderby'] = 1;         //default gradebook ordering
 	 $CFG['GBS']['lockheader'] = true;   //lock headers?
 

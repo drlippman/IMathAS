@@ -43,7 +43,7 @@ h5,h6 {
 	font-size: 1em;
 }
 
-a:link, span.link, .breadcrumb a:visited, #leftcontent a:visited, 
+a:link, span.link, button.linkbutton, .breadcrumb a:visited, #leftcontent a:visited, 
 .cp a:visited, .cpmid a:visited, #homelinkbox a:visited, .headerwrapper a:visited {
 	color: #3333ff;
 }
@@ -91,20 +91,20 @@ input:invalid {
 	background-color: #faa;
 }
 .noticetext, a.noticetext, a.noticetext:link, a.noticetext:visited {
-	color: #db0000 !important;
+	color: #bd0000 !important;
 }
-label.error {
-	color: #db0000;
+label.error, span.error {
+	color: #bd0000;
 	font-style: italic;
 	display: block;
 }
-input.form + label.error {
+input.form + label.error, input.form + span.error {
 	float: left;
 	display: inline;
 	margin-left: 10px;
 }
 
-input[type=checkbox] + label.error {
+input[type=checkbox] + label.error, input[type=checkbox] + span.error {
 	float:none;
 	display: inline;
 	margin-left: 10px;
@@ -330,12 +330,33 @@ th[aria-sort]::after {
 }
 th[aria-sort="ascending"]::after {
 	content: "\2191";
+	content: "\2191" / "";  /* empty alt text: not read by screen readers */
 }
 th[aria-sort="descending"]::after {
 	content: "\2193";
+	content: "\2193" / "";
 }
-th[tabindex] {
+th.tsortable {
 	cursor:pointer;
+}
+th.tsortable button.tsortbtn:not(.sr-only) {
+	background: none;
+	border: 0;
+	padding: 0;
+	margin: 0;
+	font: inherit;
+	color: inherit;
+	text-align: inherit;
+	cursor: pointer;
+}
+/* the th shows the focus ring (via :focus-within), so skip it on the button */
+th.tsortable button.tsortbtn:focus,
+th.tsortable button.tsortbtn:focus-visible {
+	outline: none;
+}
+th.tsortable:focus-within {
+	outline: 2px solid #005fcc;
+	outline-offset: -2px;
 }
 td.c, th.c, input.c {
 	text-align: center;
@@ -414,18 +435,33 @@ div.submit {
 	width: 400px;
 	text-align: right;
 }
-span#leftcontenttoggle {
+button#leftcontenttoggle {
 	display:none;
 	vertical-align:middle;
 	padding: 0px 5px;
+	margin: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	line-height: 1;
+	cursor: pointer;
 }
-span#leftcontenttoggle:hover {
+button#leftcontenttoggle img {
+	vertical-align: middle;
+}
+button#leftcontenttoggle:hover {
 	background-color: #eee;
 }
-span#leftcontenttoggle.leftcontentactive {
+button#leftcontenttoggle.leftcontentactive {
 	background-color: #eee;
 }
-
+.timeinput {
+	width: 8ch;
+}
+.dateinput {
+	width: 10ch;
+}
 @media only screen and (max-width: 800px) {
 	span.form, label.form {
 		width: auto;
@@ -633,24 +669,24 @@ div.ddmenu {
 	font-size: 90%;
 	text-align: center;
 	color: #505050;
-	background-color: #ece9d8;
+	background-color: #f6f6f6;
 	border: 1px solid #AAAAAA;
 	}
 .dpTD {
-	border: 1px solid #ece9d8;
+	border: 1px solid #f6f6f6;
 	}
 .dpDayHighlightTD {
 	background-color: #CCCCCC;
 	border: 1px solid #AAAAAA;
 	}
 .dpTDHover {
-	background-color: #aca998;
+	background-color: #ddd;
 	border: 1px solid #888888;
 	cursor: pointer;
-	color: red;
+	color: #900;
 	}
 .dpDayTD {
-	background-color: #CCCCCC;
+	background-color: #757575;
 	border: 1px solid #AAAAAA;
 	color: white;
 	}
@@ -658,16 +694,15 @@ div.ddmenu {
 	font-weight: bold;
 	}
 .dpDayHighlight {
-	color: #4060ff;
+	color: #052FFF;
 	font-weight: bold;
 	}
 .dpButton, .dpTodayButton {
 	font-size: 90%;
-	color: gray;
-	background: #d8e8ff;
-	font-weight: bold;
-	padding: 0px;
-	}
+	color: #000;
+	background: #fff;
+	padding: 1px 5px;
+}
 
 /*div.inactivewrapper, div.activewrapper {
 	margin: 0px;
@@ -956,6 +991,20 @@ button.plain {
 button.plain:hover, button.plain:active {
 	background-color: #e3e3ff;
 }
+/* button that looks like a link, for actions that open dialogs */
+button.linkbutton, button.linkbutton:hover, button.linkbutton:focus, button.linkbutton:active {
+	background: none;
+	border: 0;
+	border-radius: 0;
+	margin: 0;
+	padding: 0;
+	font: inherit;
+	cursor: pointer;
+	text-align: inherit;
+}
+button.linkbutton:focus-visible {
+	text-decoration: underline;
+}
 
 
 #GB_overlay {
@@ -1055,6 +1104,10 @@ button.plain:hover, button.plain:active {
 #GB_caption a, #GB_caption a:hover, #GB_caption a:focus {
 	color: #fff;
 	text-decoration: none;
+	padding: 0px 5px;
+}
+#GB_caption button.closebtn, #GB_caption button.closebtn:hover, #GB_caption button.closebtn:focus {
+	color: #fff;
 }
 
 .fullwrap, .dialog-overlay {
@@ -1225,6 +1278,42 @@ div.multiselitem {
 	font-family: sans-serif;
 	color: #6d6d6d;
 	text-decoration: none;
+}
+.delx button.closebtn, .delx button.closebtn:hover, .delx button.closebtn:focus {
+	color: #6d6d6d;
+}
+
+/* Close / delete icon button. Markup:
+   <button type="button" class="closebtn" aria-label="Close"></button>
+   The X is an SVG mask filled with currentColor, so set the icon colour with color. */
+button.closebtn, button.closebtn:hover, button.closebtn:focus, button.closebtn:active {
+	display: inline-block;
+	vertical-align: middle;
+	box-sizing: border-box;
+	width: 1.4em;
+	height: 1.4em;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+button.closebtn::before {
+	content: "";
+	display: block;
+	width: 100%;
+	height: 100%;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 2l8 8M10 2l-8 8' stroke='%23000' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") center / 70% no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 2l8 8M10 2l-8 8' stroke='%23000' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") center / 70% no-repeat;
+	forced-color-adjust: none;
+}
+@media (forced-colors: active) {
+	button.closebtn::before {
+		background-color: ButtonText;
+	}
 }
 
 pre {

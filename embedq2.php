@@ -110,7 +110,7 @@ $showtips = 2;
 $stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id=:id");
 $stm->execute(array(':id' => $qsid));
 $line = $stm->fetch(PDO::FETCH_ASSOC);
-if ($line === false || $line['userights'] == 0) {
+if ($line === false || $line['userights'] == 0 || $line['deleted'] > 0) {
     echo 'Question not available';
     exit;
 }
@@ -341,7 +341,7 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
 }
 
 $placeinhead .= '<script src="' . $staticroot . '/javascript/assess2supp.js?v=091126" type="text/javascript"></script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=070726">
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=112226">
   <link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 
 // setup resize message sender
@@ -452,7 +452,7 @@ echo '<div class="questionwrap">';
 if (!$state['jssubmit'] && $state['hidescoreval'] != 1) {
     echo '<div id="results'.$qn.'"></div>';
 }
-echo '<div class="questionpane">';
+echo '<div class="questionpane skipmathrender">';
 echo '<div class="question" id="questionwrap'.$qn.'">';
 echo '</div></div>';
 if (!$state['jssubmit']) {

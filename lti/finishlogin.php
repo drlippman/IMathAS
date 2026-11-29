@@ -85,8 +85,8 @@ if ($localuserid === false) {
       } else {
         $err = _('Existing username or password is not valid');
         login_recordFailure($tmpuserid, $jsondata);
-        if (isset($CFG['cloudwatch_loginlog'])) {
-            require_once __DIR__.'/../includes/CloudWatchLogger.php';
+        if (isset($CFG['keep_loginlog'])) {
+            require_once __DIR__.'/../includes/LoginLogger.php';
             addLoginLog('login_failure', $tmpuserid, [
                 'reason' => 'bad_pw',
                 'via' => 'LTI1.3',
@@ -103,6 +103,9 @@ if ($localuserid === false) {
     // create new account
     require_once __DIR__.'/../includes/newusercommon.php';
     $err = checkNewUserValidation();
+    if ($role == 'Learner' && studentTOSRequired() && empty($_POST['agree'])) {
+      $err .= '<p>' . _('You must agree to the Terms of Use to set up an account.') . '</p>';
+    }
 
     $groupid = 0;
     if ($role == 'Instructor') {
@@ -134,7 +137,10 @@ if ($localuserid === false) {
   } else if ($role=='Learner') {
     // create no-direct-login student account
     $email = '';
-    if (!empty($_POST['firstname'])) {
+    require_once __DIR__.'/../includes/newusercommon.php';
+    if (studentTOSRequired() && empty($_POST['agree'])) {
+      $err = _('You must agree to the Terms of Use to set up an account.');
+    } else if (!empty($_POST['firstname'])) {
       $firstname = $_POST['firstname'];
       $lastname = $_POST['lastname'];
     } else if ($name = parse_name_from_launch($launch->get_launch_data())) {
@@ -187,8 +193,8 @@ if (!isset($_SESSION['userid'])) {
   session_regenerate_id(true);
   // identity here is asserted by the LMS, not by password/MFA; see validate.php
   $_SESSION['is_lti_login'] = true;
-  if (isset($CFG['cloudwatch_loginlog'])) {
-      require_once __DIR__.'/../includes/CloudWatchLogger.php';
+  if (isset($CFG['keep_loginlog'])) {
+      require_once __DIR__.'/../includes/LoginLogger.php';
       addLoginLog('login_success', $localuserid, [
           'via' => 'LTI1.3',
           'ltiuser' => [$ltiuserid, $platform_id]

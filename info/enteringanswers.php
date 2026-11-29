@@ -3,7 +3,7 @@
 	$dbsetup = true; //prevents connection to database
 	require_once "../init_without_validate.php";
 ?>
-<html>
+<html lang="en">
 <head>
 <title><?php echo $installname; ?></title>
 <link rel="stylesheet" href="<?php echo $staticroot;?>/infopages.css" type="text/css">

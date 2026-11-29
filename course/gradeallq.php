@@ -17,16 +17,9 @@
 
 	$cid = Sanitize::courseId($_GET['cid']);
 	$stu = $_GET['stu'];
-	if (isset($_GET['gbmode']) && $_GET['gbmode']!='') {
-	$gbmode = $_GET['gbmode'];
-	} else if (isset($_SESSION[$cid.'gbmode'])) {
-		$gbmode =  $_SESSION[$cid.'gbmode'];
-	} else {
-		$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-		$stm->execute(array(':courseid'=>$cid));
-		$gbmode = $stm->fetchColumn(0);
-	}
-	$hidelocked = ((floor($gbmode/100)%10&2)); //0: show locked, 1: hide locked
+	require_once "../includes/gbmode.php";
+	$gbmode = loadGbMode($cid, true, false);
+	$hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
 	$aid = Sanitize::onlyInt($_GET['aid']);
 	$qid = Sanitize::onlyInt($_GET['qid']);
 	if (isset($_GET['ver'])) {
@@ -126,7 +119,9 @@
 		}
 		$cnt = 0;
 		$updatedata = array();
+		require_once "../includes/checkdata.php";
 		while($line=$stm->fetch(PDO::FETCH_ASSOC)) {
+			if (isset($tutorid) && !tutor_can_access_user($line['userid'], $cid)) { continue; }
 			$GLOBALS['assessver'] = $line['ver'];
 			$feedback = json_decode($line['feedback'], true);
 			if ($feedback === null) {
@@ -295,7 +290,7 @@
 
 	$useeditor='review';
 	$useSandboxConduit = true;
-	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=090725"></script>';
+	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=112026"></script>';
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
 	$placeinhead .= "<script type=\"text/javascript\">";
 	$placeinhead .= 'function jumptostu() { ';

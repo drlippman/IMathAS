@@ -256,14 +256,17 @@ if (!isset($_GET['daid'])) {
 $useeditor = "summary";
 $editorpublicids = "summary"; //editors for course-page text: uploads stored publicly (instructors only)
 $testqpage = ($courseUIver>1) ? 'testquestion2.php' : 'testquestion.php';
+require_once "../includes/userprefs.php";
+$qscolmask = getQsearchColMask('addq');
 $placeinhead = "<script type=\"text/javascript\">
 		var previewqaddr = '{$GLOBALS['sandboxbaseurl']}/course/$testqpage?cid=$cid';
 		var qsearchaddr = '$imasroot/course/qsearch.php?cid=$cid&did=$daid';
+		var qscolmask = $qscolmask;
 		</script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addquestions.js\"></script>";
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/tablesorter.js"></script>';
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/tablesorter.js?v=112426"></script>';
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=102326\"></script>";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111026\"></script>";
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=060823\" type=\"text/css\" />";
 require_once "../header.php";
 
@@ -292,7 +295,8 @@ if (isset($_SESSION['searchind'.$daid])) {
 require_once '../includes/questionsearch.php';
 $search_parsed = parseSearchString($searchterms);
 $search_results = searchQuestions($search_parsed, $userid, $searchtype, $searchin, [
-	'existing' => $itemids
+	'existing' => $itemids,
+	'includelastmod' => ($qscolmask & 32) ? 1 : 0
 ]);
 
 echo '<script type="text/javascript">';
@@ -391,19 +395,17 @@ printf("<form id=\"selform\" method=\"post\" action=\"adddrillassess.php?cid=%s&
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
 			Always until end date</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php writeHtmlChecked($startdate,'0',1) ?> aria-label="Available after a date"/>
-			<input type=text size=10 name=sdate value="<?php echo $sdate;?>" aria-label="available after date">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=10 name=stime value="<?php echo $stime;?>" aria-label="available after time">
+			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="available after date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="available after time">
 		</span><BR class=form>
 
 		<span class=form>Available Until:</span><span class=formright>
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/> Always after start date</label><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="Available until a date"/>
-			<input type=text size=10 name=edate value="<?php echo $edate;?>" aria-label="available until date">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=10 name=etime value="<?php echo $etime;?>" aria-label="available until time">
+			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="available until date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>" aria-label="available until time">
 		</span><BR class=form>
 
 		<label for=caltag class=form>Calendar Tag:</label>

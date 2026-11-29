@@ -75,7 +75,7 @@
 	}
 
 	if (!($line['public']&1)) {
-		echo "<html><body>", _('This diagnostic is not currently available to be taken'), "</body></html>";
+		echoSimplePage(_('This diagnostic is not currently available to be taken'), _('Error'));
 		exit;
 	}
 	$userip = $_SERVER['REMOTE_ADDR'];
@@ -110,8 +110,10 @@
 if (isset($_POST['SID'])) {
 	$_POST['SID'] = trim(str_replace('-','',$_POST['SID']));
 	if (trim($_POST['SID'])=='' || trim($_POST['firstname'])=='' || trim($_POST['lastname'])=='') {
-		echo "<html><body>", _('Please enter your ID, first name, and lastname.'), "  <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
-			exit;
+		echoSimplePageStart(_('Error')); 
+		echo _('Please enter your ID, first name, and lastname.'), "  <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
+		echoSimplePageEnd();
+		exit;
 	}
 
 	$entrytype = substr($entryformat,0,1); //$entryformat[0];
@@ -138,7 +140,8 @@ if (isset($_POST['SID'])) {
 	}
 	$pattern .= '$/i';
 	if (!preg_match($pattern,$_POST['SID'])) {
-		echo "<html><body>", _('Your ID is not valid.  It should contain'), " ";
+		echoSimplePageStart(_('Error')); 
+		echo _('Your ID is not valid.  It should contain'), " ";
 		if ($entrydig>0 && $entrytype!='E') {
 			echo Sanitize::encodeStringForDisplay($entrydig).' ';
 		}
@@ -150,12 +153,15 @@ if (isset($_POST['SID'])) {
 			echo _('an email address');
 		}
 		echo " <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
+		echoSimplePageEnd();
 		exit;
 	}
 
 	if ($_POST['course']==-1) {
-		echo "<html><body>", Sanitize::encodeStringForDisplay(sprintf(_('Please make selections for "%1$s" and "%2$s".'), $line['sel1name'], $line['sel2name'])), "  <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
-			exit;
+		echoSimplePageStart(_('Error')); 
+		echo Sanitize::encodeStringForDisplay(sprintf(_('Please make selections for "%1$s" and "%2$s".'), $line['sel1name'], $line['sel2name'])), "  <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
+		echoSimplePageEnd();
+		exit;
 	}
     if (!isset($_POST['teachers'])) {
         $_POST['teachers'] = '';
@@ -219,7 +225,9 @@ if (isset($_POST['SID'])) {
 				if ($pwcol !== false && strtoupper($pwcol)==strtoupper($_POST['passwd'])) {
 
 				} else {
-					echo "<html><body>", _('Error, password incorrect or expired.'), "  <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
+					echoSimplePageStart(_('Error')); 
+					echo _('Error, password incorrect or expired.'), "  <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
+					echoSimplePageEnd();
 					exit;
 				}
 			}
@@ -260,6 +268,7 @@ if (isset($_POST['SID'])) {
             if ($emailpts[0] != $sel1[$_POST['course']]) {
                 echo sprintf(_('You can only continue on the original diagnostic, %s'), Sanitize::encodeStringForDisplay($emailpts[0]));
                 echo " <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Back'), "</a>\n";
+                echoSimplePageEnd();
                 exit;
             }
         }

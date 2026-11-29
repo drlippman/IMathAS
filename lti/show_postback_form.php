@@ -10,6 +10,8 @@ function show_postback_form($launch, $db, $err='') {
   $promptForName = false;
   $promptForAcctCreation = false;
   $promptForLogin = false;
+  $needTOS = false;
+  $promptForTOS = false;
 
   $role = standardize_role($launch->get_roles());
   $contextid = $launch->get_platform_context_id();
@@ -36,6 +38,13 @@ function show_postback_form($launch, $db, $err='') {
         $promptForLogin = true;
         $promptForAcctCreation = true;
       }
+      // new student accounts require agreeing to terms of use, if configured
+      require_once __DIR__.'/../includes/newusercommon.php';
+      $needTOS = studentTOSRequired();
+      if ($needTOS && !$promptForLogin) {
+        // need to show the form so they can agree, even if we have their name
+        $promptForTOS = true;
+      }
     }
   } else if ($role == 'Instructor') {
     if ($localuserid === false) {
@@ -45,7 +54,7 @@ function show_postback_form($launch, $db, $err='') {
       // associated with this deployment; we'll only trust LTI to create instructors
       // if we recognize the deployment and can assign them to a group
       if (!empty($GLOBALS['CFG']['LTI']['allow_instr_create'])) {
-        $groups = $this->db->get_groups($platform_id, $launch->get_deployment_id());
+        $groups = $db->get_groups($platform_id, $launch->get_deployment_id());
         if (count($groups)>0) {
           $promptForAcctCreation = true;
         }
@@ -67,7 +76,7 @@ function show_postback_form($launch, $db, $err='') {
   $flexwidth = true;
 	$nologo = true;
 	$placeinhead = "<script type=\"text/javascript\" src=\"$imasroot/javascript/jstz_min.js?v=102226\" ></script>";
-  $placeinhead .= '<script type="text/javascript" src="'.$imasroot.'/javascript/jquery.validate.min.js?v=122917"></script>';
+  $placeinhead .= '<script type="text/javascript" src="'.$imasroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$imasroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
 
 	require_once "../header.php";
 	echo '<h1>'.sprintf(_('Connecting to %s'),$installname).'</h1>';
@@ -76,7 +85,6 @@ function show_postback_form($launch, $db, $err='') {
   }
   echo '<form id=postbackform method=post class="limitaftervalidate" action="finishlogin.php">';
   echo '<input type=hidden name=launchid value="'.Sanitize::encodeStringForDisplay($launch->get_launch_id()).'"/>';
-  echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
 
   if ($promptForLogin) {
     echo '<p>'.sprintf(_('If you already have an account on %s, please enter your username and password below to enable automated signin.'), $installname).'</p>';
@@ -89,7 +97,8 @@ function show_postback_form($launch, $db, $err='') {
     if ($promptForAcctCreation) {
       echo '<p>'.sprintf(_('If you do not already have an account on %s, provide the information below to create an account and enable automated signon'),$installname).'</p>';
       echo '<span class=form><label for="SID">'.Sanitize::encodeStringForDisplay($GLOBALS['longloginprompt']).':</label></span> <input class=form type=text size=12 id=SID name=SID><BR class=form>';
-      echo '<span class=form><label for="pw1">'._('Choose a password').':</label></span><input class=form type=password size=20 id=pw1 name=pw1><BR class=form>';
+      require_once __DIR__.'/../includes/newusercommon.php';
+      echo '<span class=form><label for="pw1">'._('Choose a password').':</label>'.getPasswordHintHtml().'</span><input class=form type=password size=20 id=pw1 name=pw1><BR class=form>';
       echo '<span class=form><label for="pw2">'._('Confirm password').':</label></span> <input class=form type=password size=20 id=pw2 name=pw2><BR class=form>';
       echo '<span class=form><label for="firstname">'._('Enter First Name').':</label></span> <input class=form type=text autocomplete="given-name" value="'.Sanitize::encodeStringForDisplay($deffirst).'" size=20 id=firstname name=firstname><BR class=form>';
       echo '<span class=form><label for="lastname">'._('Enter Last Name').':</label></span> <input class=form type=text autocomplete="family-name" value="'.Sanitize::encodeStringForDisplay($deflast).'" size=20 id=lastname name=lastname><BR class=form>';
@@ -104,8 +113,10 @@ function show_postback_form($launch, $db, $err='') {
         echo '</select><br class=form>';
       }
 
+      if ($needTOS) {
+        echo getStudentTOSAgreeRow();
+      }
       echo '<div class=submit><button type=submit>'._('Create Account').'</button></div>';
-      require_once __DIR__.'/../includes/newusercommon.php';
       $requiredrules = array(
         'curSID'=>'{depends: function(element) {return $("#SID").val()==""}}',
         'curPW'=>'{depends: function(element) {return $("#SID").val()==""}}',
@@ -116,10 +127,15 @@ function show_postback_form($launch, $db, $err='') {
         'lastname'=>'{depends: function(element) {return $("#SID").val()!=""}}',
         'email'=>'{depends: function(element) {return $("#SID").val()!=""}}',
       );
-      showNewUserValidation('postbackform',array('curSID','curPW'), $requiredrules);
+      $extrareq = array('curSID','curPW');
+      if ($needTOS) {
+        $extrareq[] = 'agree';
+        $requiredrules['agree'] = '{depends: function(element) {return $("#SID").val()!=""}}';
+      }
+      showNewUserValidation('postbackform', $extrareq, $requiredrules);
     } else {
       echo '<script type="text/javascript"> $(function() {
-        $("#postbackform").validate({
+        $("#postbackform").validate({errorElement: "span",
           rules: {
             curSID: {required: true},
             curPW: {required: true}
@@ -131,16 +147,22 @@ function show_postback_form($launch, $db, $err='') {
         echo '<p>'.sprintf(_('If you need an account, please visit the %s website to request an account'), $installname).'</p>';
       }
     }
-  } else if ($promptForName) {
-    echo '<p>'._('Please provide a little information about yourself').'</p>';
-    echo '<span class=form><label for="firstname">'._('Enter First Name').':</label></span> <input class=form type=text autocomplete="given-name" value="'.Sanitize::encodeStringForDisplay($deffirst).'" size=20 id=firstname name=firstname><BR class=form>';
-    echo '<span class=form><label for="lastname">'._('Enter Last Name').':</label></span> <input class=form type=text autocomplete="family-name" value="'.Sanitize::encodeStringForDisplay($deflast).'" size=20 id=lastname name=lastname><BR class=form>';
+  } else if ($promptForName || $promptForTOS) {
+    if ($promptForName) {
+      echo '<p>'._('Please provide a little information about yourself').'</p>';
+      echo '<span class=form><label for="firstname">'._('Enter First Name').':</label></span> <input class=form type=text autocomplete="given-name" value="'.Sanitize::encodeStringForDisplay($deffirst).'" size=20 id=firstname name=firstname aria-required=true><BR class=form>';
+      echo '<span class=form><label for="lastname">'._('Enter Last Name').':</label></span> <input class=form type=text autocomplete="family-name" value="'.Sanitize::encodeStringForDisplay($deflast).'" size=20 id=lastname name=lastname aria-required=true><BR class=form>';
+    }
+    if ($needTOS) {
+      echo getStudentTOSAgreeRow(true);
+    }
     echo '<div class=submit><button type=submit>'._('Continue').'</button></div>';
     echo '<script type="text/javascript"> $(function() {
-      $("#pageform").validate({
+      $("#postbackform").validate({errorElement: "span",
         rules: {
-          firstname: {required: true},
-          lastname: {required: true}
+          '.($promptForName ? 'firstname: {required: true},
+          lastname: {required: true}' : '').($promptForName && $needTOS ? ',' : '').($needTOS ? '
+          agree: {required: true}' : '').'
         },
         submitHandler: function(el,evt) {return submitlimiter(evt);}
       });
@@ -157,7 +179,7 @@ function show_postback_form($launch, $db, $err='') {
             document.getElementById("tzname").value = tz.name();
             window.sessionStorage.setItem('LTI1p3_launchid','<?php echo Sanitize::encodeStringForDisplay($launch->get_launch_id());?>');
       <?php
-      if (!$promptForLogin && !$promptForName) {
+      if (!$promptForLogin && !$promptForName && !$promptForTOS) {
         echo 'document.getElementById("postbackform").submit();';
       }
       ?>
@@ -165,5 +187,8 @@ function show_postback_form($launch, $db, $err='') {
 	</script>
   <?php
   echo '</form>';
+  if ($needTOS) {
+    showStudentTOSText();
+  }
   require_once '../footer.php';
 }

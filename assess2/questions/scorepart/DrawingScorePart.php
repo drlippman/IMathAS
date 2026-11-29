@@ -32,7 +32,7 @@ class DrawingScorePart implements ScorePart
 
         $defaultreltol = .0015;
 
-        $optionkeys = ['grid', 'snaptogrid', 'answerformat', 'scoremethod', 'reltolerance', 'abstolerance'];
+        $optionkeys = ['overridescore', 'grid', 'snaptogrid', 'answerformat', 'scoremethod', 'reltolerance', 'abstolerance'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
         }
@@ -53,6 +53,9 @@ class DrawingScorePart implements ScorePart
 
         if ($multi) { $qn = ($qn+1)*1000+$partnum; }
         $scorePartResult->setLastAnswerAsGiven($givenans);
+        if (isset($overridescore) && is_numeric($overridescore)) {
+            return $scorePartResult;
+        }
 
         if ($givenans=='') {
             $scorePartResult->setRawScore(0);
@@ -1688,12 +1691,9 @@ class DrawingScorePart implements ScorePart
                     if (abs($ansexp[2]-$exps[$i][5])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    //check left point if base>1
-                    if ($ansexp[1]>1 && abs($ansexp[0]*safepow($ansexp[1],$exps[$i][0]) - $exps[$i][1]) >$defpttol*$reltolerance) {
-                        continue;
-                    }
-                    //check right point if base<=
-                    if ($ansexp[1]<=1 && abs($ansexp[0]*safepow($ansexp[1],$exps[$i][2]) - $exps[$i][3]) >$defpttol*$reltolerance) {
+                    //check the point closer to the asymptote, regardless of entry order
+                    $pi = (abs($exps[$i][1]) <= abs($exps[$i][3])) ? 0 : 2;
+                    if (abs($ansexp[0]*safepow($ansexp[1],$exps[$i][$pi]) - $exps[$i][$pi+1]) >$defpttol*$reltolerance) {
                         continue;
                     }
                     if ($scores[$scoretype[$key]][$key] == 1) {
@@ -1722,12 +1722,9 @@ class DrawingScorePart implements ScorePart
                     if (abs($anslog[2]-$logs[$i][5])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    //check bottom point if base>1
-                    if ($anslog[1]>1 && abs($anslog[0]*safepow($anslog[1],$logs[$i][0]) - $logs[$i][1]) >$defpttol*$reltolerance) {
-                        continue;
-                    }
-                    //check top point if base<=
-                    if ($anslog[1]<=1 && abs($anslog[0]*safepow($anslog[1],$logs[$i][2]) - $logs[$i][3]) >$defpttol*$reltolerance) {
+                    //check the point closer to the asymptote, regardless of entry order
+                    $pi = (abs($logs[$i][1]) <= abs($logs[$i][3])) ? 0 : 2;
+                    if (abs($anslog[0]*safepow($anslog[1],$logs[$i][$pi]) - $logs[$i][$pi+1]) >$defpttol*$reltolerance) {
                         continue;
                     }
                     if ($scores[$scoretype[$key]][$key] == 1) {
@@ -2327,8 +2324,10 @@ class DrawingScorePart implements ScorePart
                     $x = $k*$step;
                     $coordx = ($x - $imgborder)/$pixelsperx + $settings[0]+1E-10;
                     $coordy = $func(['x'=>$coordx]);
-                    if ($coordy>$settings[2] && $coordy<$settings[3]) {
-                        $anslines[$key][$k] = $settings[7] - ($coordy-$settings[2])*$pixelspery - $imgborder;
+                    $coordypix = $settings[7] - ($coordy-$settings[2])*$pixelspery - $imgborder;
+                    // same bounds test (with tolerance) as used for the student's drawn points
+                    if ($coordypix>$imgborder-1e-6 && $coordypix<($settings[7]-$imgborder+1e-6)) {
+                        $anslines[$key][$k] = $coordypix;
                         if (!isset($anslineptcnt[$k])) {
                             $anslineptcnt[$k] =1;
                         } else {
@@ -2386,7 +2385,9 @@ class DrawingScorePart implements ScorePart
                         if (!isset($linedata[$k])) { $linedata[$k] = []; }
                         $x = $k*$step;
                         $y = round($line[$i-1][1] + $m*($x-$line[$i-1][0]),10);
-                        if ($y>$imgborder && $y<($settings[7]-$imgborder)) {
+                        // tolerance so a point exactly on the grid edge counts as inside,
+                        // matching how the answer points are sampled above
+                        if ($y>$imgborder-1e-6 && $y<($settings[7]-$imgborder+1e-6)) {
                             if ($scoremethod != 'ignoreoverlap' || !in_array($y,$linedata[$k])) {
                                 $linedata[$k][] = $y;
                                 $totinterp++;

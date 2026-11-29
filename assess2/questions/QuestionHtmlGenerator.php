@@ -262,6 +262,7 @@ class QuestionHtmlGenerator
         // Eval the question writer's question code.
         // In older questions, code is broken up into three parts.
         // In "modern" questions, the last two parts are empty.
+        $GLOBALS['mqfillinparts'] = []; // set by setupmathquillfillin
         try {
           $db_qsetid = $this->questionParams->getDbQuestionSetId();
           $controlinterpcode = interpret('control', $quesData['qtype'], $quesData['control'], 1, [$db_qsetid]);
@@ -401,6 +402,7 @@ class QuestionHtmlGenerator
             foreach ($defaults as $kidx => $atIdx) {
                 if (!in_array($kidx, self::ALLOWED_QUESTION_WRITER_VARS)) { continue; }
                 if ($quesData['qtype'] == "multipart" && is_array($anstypes)) {
+                    if (isset(${$kidx}) && !is_array(${$kidx})) { continue; } // scalar applies to all parts
                     for ($_pnidx=0; $_pnidx < count($anstypes); $_pnidx++) {
                         if (!isset(${$kidx}[$_pnidx])) {
                             ${$kidx}[$_pnidx] = $atIdx;
@@ -488,16 +490,26 @@ class QuestionHtmlGenerator
                     }
                     $answeights = array_map('trim', $answeights);
                     if (count($answeights) != count($anstypes)) {
+                        echo 'Error: length $answeights and $anstypes do not match';
                         $answeights = array_fill_keys(array_keys($anstypes), 1); 
                     }
                     $answeights = array_map(function($v) {
                         if (is_numeric($v)) { 
                             return $v;
                         } else {
-                            return evalbasic($v);
+                            $v = evalbasic($v);
+                            return is_numeric($v) ? $v : 0;
                         }
                     }, $answeights);
                     ksort($answeights);
+                    if (count(array_diff_key($anstypes, $answeights)) > 0) {
+                        echo 'Error: length or keys of $answeights and $anstypes do not match';
+                        // keys of $answeights don't match keys of $anstypes
+                        $answeights = array_fill_keys(array_keys($anstypes), 1);
+                    }
+                    if (array_sum($answeights) == 0) {
+                        $answeights = array_fill_keys(array_keys($anstypes), 1);
+                    }
                 } else {
                     if (count($anstypes)>1) {
                         $answeights = array_fill_keys(array_keys($anstypes), 1);
@@ -799,7 +811,11 @@ class QuestionHtmlGenerator
         $GLOBALS['qgenbreak1'] = __LINE__;
         try {
           $prep = \genVarInit($qtextvars);
-          eval($prep . "\$evaledqtext = \"$toevalqtxt\";"); // This creates $evaledqtext.
+          $evalcode = $prep . "\$evaledqtext = \"$toevalqtxt\";";
+          if (($evalerr = \validateInterpretedCode($evalcode)) !== '') {
+              throw new \RuntimeException($evalerr);
+          }
+          eval($evalcode); // This creates $evaledqtext.
 
         /*
          * Eval the solution code.
@@ -808,7 +824,11 @@ class QuestionHtmlGenerator
          */
          $GLOBALS['qgenbreak2'] = __LINE__;
          $prep = \genVarInit($solnvars);
-         eval($prep . "\$evaledsoln = \"$toevalsoln\";"); // This creates $evaledsoln.
+         $evalcode = $prep . "\$evaledsoln = \"$toevalsoln\";";
+         if (($evalerr = \validateInterpretedCode($evalcode)) !== '') {
+             throw new \RuntimeException($evalerr);
+         }
+         eval($evalcode); // This creates $evaledsoln.
        } catch (\Throwable $t) {
           $this->addError(
               _('Caught error while evaluating the text in this question: ')

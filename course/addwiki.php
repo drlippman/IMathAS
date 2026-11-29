@@ -298,10 +298,9 @@ if ($started) {
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
 			Always until end date</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php  writeHtmlChecked($startdate,'0',1) ?> aria-label="show after a date"/>
-			<input type=text size=10 name=sdate value="<?php echo $sdate;?>" aria-label="show after date">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=10 name=stime value="<?php echo $stime;?>" aria-label="show after time">
+			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="show after date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="show after time">
 		</span><BR class=form>
 
 		<span class=form>Available Until:</span>
@@ -309,10 +308,9 @@ if ($started) {
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/>
 			 Always after start date</label><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="show until a date"/>
-			<input type=text size=10 name=edate value="<?php echo $edate;?>" aria-label="show until date">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=10 name=etime value="<?php echo $etime;?>" aria-label="show until time">
+			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="show until date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>" aria-label="show until time">
 		</span><BR class=form>
 		</div>
 		<label for=groupsetid class=form>Group wiki?</label><span class=formright>
@@ -331,10 +329,9 @@ if ($started) {
 			<label><input type=radio name="rdatetype" value="Always" <?php if ($revisedate==2000000000) { echo "checked=1";}?>/>Always</label><br/>
 			<label><input type=radio name="rdatetype" value="Never" <?php if ($revisedate==0) { echo "checked=1";}?>/>Never</label><br/>
 			<label><input type=radio name="rdatetype" value="Date" <?php if ($revisedate<2000000000 && $revisedate>0) { echo "checked=1";}?>/>Before</label>:
-			<input type=text size=10 name="rdate" value="<?php echo $rdate;?>" aria-label="edit before date">
-			<a href="#" onClick="displayDatePicker('rdate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=10 name=rtime value="<?php echo $rtime;?>" aria-label="edit before time">
+			<input type=text class=dateinput name="rdate" value="<?php echo $rdate;?>" aria-label="edit before date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('rdate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=rtime value="<?php echo $rtime;?>" aria-label="edit before time">
 		</span><br class="form" />
 
 		<div class=submit><input type=submit value="<?php echo $savetitle;?>"></div>

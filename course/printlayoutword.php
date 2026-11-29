@@ -43,6 +43,7 @@ if ($line === false) {
 }
 
 function getQuestions($line) {
+	global $qn;
 	$ioquestions = explode(",",$line['itemorder']);
 	$questions = array();
 	foreach($ioquestions as $k=>$q) {
@@ -126,7 +127,13 @@ function getQuestions($line) {
         array_push($questions, $lastq);
     }
 
-	return $questions;
+	$filtered = [];
+	foreach ($questions as $q) {
+		if (!empty($qn[$q])) {
+			$filtered[] = $q;
+		}
+	}
+	return $filtered;
 }
 
 $fixedn = array();
@@ -234,7 +241,7 @@ if ($overwriteBody==1) {
 	$curdir = rtrim(dirname(__FILE__), '/\\');
 	require_once "$curdir/../filter/filter.php";
 
-	$out = '<!DOCTYPE html><html><body>';
+	$out = '<!DOCTYPE html><html lang="en"><body>';
 
     $texts = [];
 	if (($introjson=json_decode($line['intro'], true))!==null) { //is json intro
@@ -313,7 +320,7 @@ if ($overwriteBody==1) {
 
 			for ($i=0; $i<$numq; $i++) {
                 if ($i>0) { $out .= '<p>'.$_REQUEST['qsep'].'</p>';}
-                if (!empty($_REQUEST['showtexts'])) {
+                if (!empty($_REQUEST['showtexts']) && !empty($line['texts'])) {
                     foreach ($line['texts'] as $k=>$v) {
                         if ($v['displayBefore'] == $i) {
                             if (!empty($v['ispage']) && !empty($v['pagetitle'])) {
@@ -330,7 +337,7 @@ if ($overwriteBody==1) {
 				}
 				$out .= $newout;
 			}
-			if (!empty($_REQUEST['showtexts'])) {
+			if (!empty($_REQUEST['showtexts']) && !empty($line['texts'])) {
 				foreach ($line['texts'] as $k=>$v) {
 					if ($v['displayBefore'] >= $numq) {
 						if (!empty($v['ispage']) && !empty($v['pagetitle'])) {
@@ -389,7 +396,7 @@ if ($overwriteBody==1) {
 		$out .= "</div>\n";
 		for ($i=0; $i<$numq; $i++) {
             if ($i>0) { $out .= '<p>'.$_REQUEST['qsep'].'</p>';}
-            if (!empty($_REQUEST['showtexts'])) {
+            if (!empty($_REQUEST['showtexts']) && !empty($line['texts'])) {
                 foreach ($line['texts'] as $k=>$v) {
                     if ($v['displayBefore'] == $i) {
                         if (!empty($v['ispage']) && !empty($v['pagetitle'])) {
@@ -516,7 +523,7 @@ if ($overwriteBody==1) {
 				svg.remove();
 				emb.parentNode.replaceChild(img, emb);
 			}
-			return '<!DOCTYPE html><html><body>' + wrap.innerHTML + '</body></html>';
+			return '<!DOCTYPE html><html lang="en"><body>' + wrap.innerHTML + '</body></html>';
 		} finally {
 			wrap.remove();
 		}
@@ -733,7 +740,7 @@ function printq($qn,$qsetid,$seed,$pts,$showqn,$showpts) {
 	}
 	$retstrout .= "<div>\n";
 	//$retstrout .= $toevalqtext;
-	eval("\$evaledqtext = \"$toevalqtxt\";");
+	eval(qtextEvalCode('evaledqtext', $toevalqtxt));
   // fix [AB] fields
   if (strpos($evaledqtext,'[AB')!==false) {
 		if (is_array($answerbox)) {

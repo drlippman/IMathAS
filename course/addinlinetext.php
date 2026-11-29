@@ -194,7 +194,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 		}
 		$DBH->commit();
-		if ($_FILES['userfile']['name']!='') {
+		if (!empty($_FILES['userfile']['name'])) {
 			$uploaddir = rtrim(dirname(__FILE__), '/\\') .'/files/';
 			$userfilename = Sanitize::sanitizeFilenameAndCheckBlacklist(basename(str_replace('\\','/',$_FILES['userfile']['name'])));
 			$filename = $userfilename;
@@ -508,10 +508,9 @@ $(function() { chghidetitle(); });
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
 			 Always until end date</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php writeHtmlChecked($startdate,'0',1) ?> aria-label="Available after a date"/>
-			<input type=text size=10 name=sdate value="<?php echo $sdate;?>" aria-label="available after date">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=10 name=stime value="<?php echo $stime;?>" aria-label="available after time">
+			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="available after date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="available after time">
 		</span><BR class=form>
 
 		<span class=form>Available Until:</span>
@@ -519,10 +518,9 @@ $(function() { chghidetitle(); });
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/>
 			Always after start date</label><br/>
 			<input type=radio name="edatetype" value="edate" <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="available until a date"/>
-			<input type=text size=10 name=edate value="<?php echo $edate;?>" aria-label="available until date">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=10 name=etime value="<?php echo $etime;?>" aria-label="available until time">
+			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="available until date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>" aria-label="available until time">
 		</span><BR class=form>
 
 		<span class=form>Place on Calendar?</span>
@@ -538,9 +536,8 @@ $(function() { chghidetitle(); });
 		<span class=formright>
 			<label><input type=radio name="altoncal" value="0" <?php writeHtmlChecked($altoncal,0); ?> /> No</label><br/>
 			<label><input type=radio name="altoncal" value="1" <?php writeHtmlChecked($altoncal,1); ?> /> Yes, on</label>
-			<input type=text size=10 name="cdate" value="<?php echo $sdate;?>" aria-label="date on calendar">
-			<a href="#" onClick="displayDatePicker('cdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a> <br/>
+			<input type=text class=dateinput name="cdate" value="<?php echo $sdate;?>" aria-label="date on calendar">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('cdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button> <br/>
 			<label>With tag: <input name="altcaltag" type=text size=8 value="<?php echo Sanitize::encodeStringForDisplay($line['caltag']); ?>"/></label>
 		</span><BR class=form>
 		</div>

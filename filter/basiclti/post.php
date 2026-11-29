@@ -36,7 +36,7 @@ $stm = $DBH->prepare("SELECT * from imas_external_tools WHERE id=:id AND (course
 $stm->execute(array(':id'=>$tool, ':courseid'=>$cid, ':groupid'=>$groupid));
 $line = $stm->fetch(PDO::FETCH_ASSOC);
 if ($line === false) {
-	echo '<html><body>Invalid tool</body></html>';
+	echoSimplePage('Invalid tool', _('Error'));
 	exit;
 }
 
@@ -123,7 +123,7 @@ if ($toolcustomurl!='') {
 }
 
 if ($line['url']=='') {
-	echo '<html><body>This tool does not have a default launch URL.  Custom launch URL is required.</body></html>';
+	echoSimplePage('This tool does not have a default launch URL.  Custom launch URL is required.', _('Error'));
 	exit;
 }
 

@@ -35,11 +35,10 @@ $viewfull = true;
 if ($isteacher || $istutor) {
   $stm = $DBH->prepare("SELECT defgbmode,usersort FROM imas_gbscheme WHERE courseid=:courseid");
   $stm->execute(array(':courseid'=>$cid));
-  list($gbmode,$usersort) = $stm->fetch(PDO::FETCH_NUM);
-  if (isset($_SESSION[$cid.'gbmode'])) {
-    $gbmode =  $_SESSION[$cid.'gbmode'];
-  } 
-  if (((floor($gbmode/100)%10)&1) == 1) {
+  list($defgbmode,$usersort) = $stm->fetch(PDO::FETCH_NUM);
+  require_once __DIR__ . '/../includes/gbmode.php';
+  $gbmode = loadGbMode($cid, false, false, $defgbmode);
+  if (gbmodeGet($gbmode, 'links') == 1) {
     $viewfull = false;
   }
 }
@@ -51,6 +50,11 @@ $assess_info = new AssessInfo($DBH, $aid, $cid, false);
 if ($istutor) {
   $tutoredit = $assess_info->getSetting('tutoredit');
   if ($tutoredit == 2) { // no Access
+    echo '{"error": "no_access"}';
+    exit;
+  }
+  require_once '../includes/checkdata.php';
+  if (!tutor_can_access_user($uid, $cid)) {
     echo '{"error": "no_access"}';
     exit;
   }
@@ -169,7 +173,7 @@ $include_from_assess_info = array(
   'scoresingb', 'viewingb', 'latepass_status', 'help_features', 'attemptext',
   'displaymethod', 'drillsettings'
 );
-if ($_REQUEST['loadtexts'] == 1) {
+if (!empty($_REQUEST['loadtexts'])) {
     $include_from_assess_info[] = 'intro';
     $include_from_assess_info[] = 'interquestion_text';
     $include_from_assess_info[] = 'resources';
@@ -237,6 +241,11 @@ if ($isActualTeacher || ($istutor && ($tutoredit&1) == 1)) {
     );
   }
   $assessInfoOut['can_message'] = ($coursemsgset < 4);
+  // flag access from multiple IPs on timed/passworded assessments
+  $multiIP = $assess_record->getMultiIPInfo();
+  if ($multiIP !== null) {
+    $assessInfoOut['multi_ip'] = $multiIP;
+  }
 } else {
   $assessInfoOut['can_edit_scores'] = false;
 }
@@ -320,7 +329,7 @@ if ($isActualTeacher || $istutor) {
 		$query .= " AND istu.section=? ";
         $qarr[] = $secfilter;
 	}
-    $hidelocked = ((floor($gbmode/100)%10&2)); //0: show locked, 1: hide locked
+    $hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
 	if ($hidelocked) {
 		$query .= ' AND istu.locked=0 ';
 	}

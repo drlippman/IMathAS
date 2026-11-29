@@ -100,14 +100,16 @@ function tipshow(el,tip, e) {
 	}
 
     x += scrOfX;
-	if ((p[0] + tipobj.offsetWidth)>x-10) {
+	if ((p[0] + 15 + tipobj.offsetWidth)>x-10) {
 		p[0] = x - tipobj.offsetWidth - 30;
 		$(tipobj).addClass("tipright");
 	} else {
 		$(tipobj).removeClass("tipright");
 	}
+	tipobj.style.left = Math.max(5, p[0]+15) + "px";
+	// measure height only after final horizontal placement, since the
+	// available width (and so line wrapping) depends on left position
 	var tiptop = p[1] - tipobj.offsetHeight;
-	tipobj.style.left = (p[0]+15) + "px";
 	var scrY = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
 	if (tiptop - scrY < 5) { // not enough room above in the visible viewport
 		tipobj.style.top = (p[1]+20) + "px";
@@ -163,7 +165,7 @@ function popupwindow(id,content,width,height,scroll) {
 		popupwins[id] = window.open(content,id,attr);
 	} else {
 		var win1 = window.open('',id,attr);
-		win1.document.write('<html><head><title>Popup</title></head><body>');
+		win1.document.write('<html lang=en><head><title>Popup</title></head><body>');
 		win1.document.write(content);
 		win1.document.write('</body></html>');
 		win1.document.close();
@@ -334,8 +336,7 @@ function GB_show(caption,url,width,height,overlay,posstyle,showbelow,callback) {
 		document.getElementsByTagName("body")[0].appendChild(gb_window);
 		GB_loaded  = true;
 		jQuery("#GB_caption").on('mousedown touchstart', function(e) {
-			if (e.target.nodeName.toLowerCase()=='input' || e.target.nodeName.toLowerCase()=='button'
-				|| e.target.nodeName.toLowerCase()=='a') {
+			if (jQuery(e.target).closest('input,button,a').length > 0) {
 				return;
 			}
 			var gbwin = document.getElementById("GB_window");
@@ -404,7 +405,7 @@ function GB_show(caption,url,width,height,overlay,posstyle,showbelow,callback) {
         document.getElementById("GB_loading").style.display = 'none';
 	}
     jQuery("#GB_frameholder").isolatedScroll();
-    document.getElementById("GB_caption").innerHTML = '<span class="floatright"><a href="#" class="pointer" onclick="GB_hide();return false;" aria-label="Close">[X]</a></span><span id="GB_title">'+caption+'</span>';
+    document.getElementById("GB_caption").innerHTML = '<span class="floatright"><button type="button" class="closebtn" onclick="GB_hide()" aria-label="Close"></button></span><span id="GB_title">'+caption+'</span>';
 	if (url.match(/libtree/)) {
         document.getElementById("GB_footer").innerHTML = '<button type="button" class="primary" onclick="document.getElementById(\'GB_frame\').contentWindow.setlib()">Use Libraries</button> <button type=button onclick="GB_hide()">Close</button>';
 		var h = (self.innerHeight || (de&&de.clientHeight) || document.body.clientHeight) - 30;
@@ -430,6 +431,7 @@ function GB_show(caption,url,width,height,overlay,posstyle,showbelow,callback) {
         document.getElementById("GB_overlay").style.display = "block";
         document.getElementById("GB_footer").style.display = "block";
         document.getElementsByTagName("body")[0].style.overflow = "hidden";
+        GB_setinert(true);
     } else {
         document.getElementById("GB_overlay").style.display = "none";
         document.getElementById("GB_footer").style.display = "none";
@@ -497,10 +499,55 @@ function GB_show(caption,url,width,height,overlay,posstyle,showbelow,callback) {
             GB_retainfocus(evt);
         }
     });
+    $(document).off('focusin.GB');
+    if (overlay !== false) {
+        // backstop for focus moves that don't come from a Tab keydown
+        // (screen reader virtual cursor, programmatic focus, etc.)
+        $(document).on('focusin.GB', function(evt) {
+            var gbwin = document.getElementById("GB_window");
+            if (gbwin.style.display != "none" && !gbwin.contains(evt.target)) {
+                gbwin.focus();
+            }
+        });
+    }
     document.getElementById("GB_window").focus();
+}
+// Make everything outside the GB window inert (and hidden from AT) while a modal GB is open
+function GB_setinert(on) {
+    if (on) {
+        if (document.querySelector('[data-gbinert]')) { return; }
+        $("body").children().each(function() {
+            if (this.id == 'GB_window' || this.id == 'GB_overlay' || /^(SCRIPT|STYLE|LINK)$/.test(this.tagName)) {
+                return;
+            }
+            var $el = $(this);
+            $el.attr('data-gbinert', $el.attr('aria-hidden') === undefined ? '' : $el.attr('aria-hidden'))
+                .attr('aria-hidden', 'true').prop('inert', true);
+        });
+    } else {
+        $('[data-gbinert]').each(function() {
+            var prev = this.getAttribute('data-gbinert');
+            this.removeAttribute('data-gbinert');
+            this.inert = false;
+            if (prev === '') { this.removeAttribute('aria-hidden'); } else { this.setAttribute('aria-hidden', prev); }
+        });
+    }
 }
 function GB_doneload() {
 	document.getElementById("GB_loading").style.display = "none";
+	// keydown inside the iframe doesn't bubble to the parent document,
+	// so close on Escape from within the frame too (same-origin only)
+	try {
+		var gbframe = document.getElementById("GB_frame");
+		var gbdoc = gbframe && gbframe.contentDocument;
+		if (gbdoc) {
+			$(gbdoc).off('keydown.GB').on('keydown.GB', function(evt) {
+				if (evt.keyCode == 27 && document.getElementById("GB_window").style.display != "none") {
+					GB_hide();
+}
+			});
+		}
+	} catch (e) {}
 }
 function GB_hide() {
     document.getElementById("GB_window").style.display = "none";
@@ -508,7 +555,8 @@ function GB_hide() {
         document.getElementById("GB_overlay").style.display = "none";
         document.getElementsByTagName("body")[0].style.overflow = "";
 	}
-    $(document).off('keydown.GB');
+    $(document).off('keydown.GB focusin.GB');
+    GB_setinert(false);
     if (GB_sourceel) {
         GB_sourceel.focus();
     }
@@ -548,14 +596,19 @@ function GB_invokeFrameCallback() {
 }
 
 function GB_retainfocus(evt) {
+    var $tabbable = $("#GB_window").find("a[href],button,input,select,textarea,iframe,[tabindex]")
+        .filter(function() {
+            return !this.disabled && this.type != 'hidden' && this.tabIndex >= 0 && $(this).is(":visible");
+        });
+    if ($tabbable.length == 0) { return; }
     if (!document.getElementById("GB_window").contains(document.activeElement)) {
-        $("#GB_window").find("a,button,input").first().focus();
+        $tabbable.first().focus();
     } else {
-        if (evt.shiftKey && $("#GB_window").find("a,button,input").first()[0] == document.activeElement) {
-            $("#GB_window").find("a,button,input").last().focus();
+        if (evt.shiftKey && $tabbable.first()[0] == document.activeElement) {
+            $tabbable.last().focus();
             evt.preventDefault();
-        } else if (!evt.shiftKey && $("#GB_window").find("a,button,input").last()[0] == document.activeElement) {
-            $("#GB_window").find("a,button,input").first().focus();
+        } else if (!evt.shiftKey && $tabbable.last()[0] == document.activeElement) {
+            $tabbable.first().focus();
             evt.preventDefault();
         }
     }
@@ -617,7 +670,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		selector: selectorstr,
 		inline: inlinemode,
 		license_key: 'gpl',
-		cache_suffix: '?v=071126b',
+		cache_suffix: '?v=112326',
 		plugins: "lists advlist autolink image charmap anchor searchreplace code link media table rollups asciimath asciisvg attach snippet emoticons accordion ableplayer drawing mathquill" + (usertype>0?" courselink":""),
 		menubar: false,
 		toolbar1: "myEdit myInsert styles | bold italic underline subscript superscript | forecolor backcolor | snippet code",
@@ -652,6 +705,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		branding: false,
 		promotion: false,
 		sandbox_iframes: false,
+		draggable_modal: true,
 		resize: !inline ? "both" : false,
 		width: '100%',
 		height: 150,
@@ -841,6 +895,13 @@ function getEditorUploadCtx() {
 	return '';
 }
 const image_upload_handler = (blobInfo, progress, isattach) => new Promise((resolve, reject) => {
+  // Inline SVGs (e.g. asciimath plugin's rendered equations) must stay as data: URIs.
+  // Resolving with the same data URI leaves the img src unchanged.
+  if (!isattach && blobInfo.blob().type === 'image/svg+xml') {
+	resolve('data:image/svg+xml;base64,' + blobInfo.base64());
+	return;
+  }
+
   // A sandboxed frame is never issued a CSRF token, so CSRFP.addCsrfpHeader()
   // below would have nothing to attach and the request would just be
   // rejected server-side - route through the same postMessage bridge as
@@ -1717,7 +1778,11 @@ jQuery(document).ready(function($) {
 		var $ancestor = $el.parent();
 		while (parentBg === 'rgba(0, 0, 0, 0)' || parentBg === 'transparent') {
 			$ancestor = $ancestor.parent();
-			if (!$ancestor.length) break;
+			// stop at the document node (parent of <html>), which has no styles
+			if (!$ancestor.length || $ancestor[0].nodeType !== 1) {
+				parentBg = 'Canvas'; // everything was transparent; use page background
+				break;
+			}
 			parentBg = $ancestor.css('background-color');
 		}
 		$el.css('background-color', parentBg);
@@ -1914,7 +1979,7 @@ jQuery('input.filealt').each(function(i,el) { initFileAlt(el);});
         "iframe[src*='youtube.com']",
         "iframe[src*='youtube-nocookie.com']",
         "iframe[src*='loom.com']",
-		"iframe[src*='ableplayer.php'"
+        "iframe[src*='ableplayer.php']"
       ];
 
       var $allVideos = $(this).find(selectors.join(','));
@@ -2007,8 +2072,7 @@ jQuery(document).ready(function($) {
 		}
 		e.preventDefault();
 	}
-	$("#topnavmenu").on("click", toggleHeaderMobileMenuList)
-	   .on("keydown", function(e) { if (e.which===13 || e.which==32) { toggleHeaderMobileMenuList(e);}});
+	$("#topnavmenu").on("click", toggleHeaderMobileMenuList);
 });
 var sagecellcounter = 0;
 function initSageCell(base) {
@@ -2589,6 +2653,10 @@ $(function() {
 			$("div.scrollpane[tabindex=-1]").first().focus();
 		} else if ($("div.pagetitle").length > 0) {
 			$("div.pagetitle").attr("tabindex","-1").focus();
+		} else if ($("#header").length > 0) {
+			$("#header").attr("tabindex","-1").focus();
+		} else if ($("h1").length > 0) {
+			$("h1").attr("tabindex","-1").focus();
 		}
 	});
 });

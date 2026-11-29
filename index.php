@@ -7,6 +7,12 @@
 require_once "./init.php";
 $now = time();
 
+if (isset($_GET['unsetbackupdb']) && $myrights == 100) {
+	unset($_SESSION['usebackupserver']);
+	header('Location: ' . $imasroot . '/index.php');
+	exit;
+}
+
 //0: classes you're teaching
 //1: classes you're tutoring
 //2: classes you're taking
@@ -59,7 +65,7 @@ $placeinhead = '
    }
    #homefullwidth { clear: both;}
   </style>';
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js\"></script>\n";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>\n";
 if ($showpostsgadget) {
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=090226\"></script>\n";
 }
@@ -428,6 +434,11 @@ if ($myrights==100 || ($myspecialrights&64)!=0) {
 		echo '. <a href="admin/approvepending2.php?from=home">'._('Approve Pending Instructor Accounts').'</a>';
 	}
 }
+if ($myrights == 100 && !empty($_SESSION['usebackupserver'])) {
+	echo '<div class="sysnotice"><b>Using backup database:</b> ';
+	echo Sanitize::encodeStringForDisplay($_SESSION['usebackupserver']) . '. ';
+	echo '<a href="index.php?unsetbackupdb=1">Switch back to the normal database</a></div>';
+}
 if (isset($tzname) && isset($_SESSION['logintzname']) && $tzname!=$_SESSION['logintzname']) {
 	echo '<div class="sysnotice">'.sprintf(_('Notice: You have requested that times be displayed based on the <b>%s</b> time zone, and your computer is reporting you are currently in a different time zone. Be aware that times will display based on the %s timezone as requested, not your local time'),$tzname,$tzname).'</div>';
 }
@@ -609,7 +620,7 @@ function printCourseLine($data, $type=null) {
 		// echo ' <a class="noticetext" href="forums/newthreads.php?from=home&cid='.Sanitize::encodeUrlParam($data['id']).'">', sprintf(_('Posts (%d)'), $newpostcnt[$data['id']]), '</a>';
 	}
 	if ($type != 'teach' || ($data['ownerid']==$userid && $myrights<40) || $myrights<20) {
-		echo '<div class="delx"><a href="#" onclick="return hidefromcourselist(this,'.$data['id'].',\''.$type.'\');" title="'._("Hide from course list").'" aria-label="'._("Hide from course list").'">x</a></div>';
+		echo '<div class="delx"><button type="button" class="closebtn" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');" title="'._("Hide from course list").'" aria-label="'._("Hide from course list").'"></button></div>';
 	}
 	echo '</li>';
 

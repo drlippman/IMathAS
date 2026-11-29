@@ -195,6 +195,7 @@ class ScoreEngine
             foreach ($defaults as $kidx => $atIdx) {
                 if (!in_array($kidx, self::VARS_FOR_SCOREPART_EVALS)) { continue; }
                 if ($quesData['qtype'] == "multipart" && is_array($anstypes)) {
+                    if (isset(${$kidx}) && !is_array(${$kidx})) { continue; } // scalar applies to all parts
                     for ($_pnidx=0; $_pnidx < count($anstypes); $_pnidx++) {
                         if (!isset(${$kidx}[$_pnidx]) && 
                             ($anstypes[$_pnidx] !== 'draw' || ($kidx !== 'abstolerance' && $kidx !== 'reltolerance'))
@@ -275,6 +276,10 @@ class ScoreEngine
         /*
 	     * Package local variables for scorepart().
 	     */
+        // don't allow un-indexed overridescore in multipart
+        if ($quesData['qtype'] == "multipart" && isset($overridescore) && !is_array($overridescore)) {
+            unset($overridescore);
+        }
 
         // These may have been defined by the question writer.
         $varsForScorepart = array();
@@ -316,7 +321,6 @@ class ScoreEngine
          *
          * FIXME: Need to handle conditional questions.
          */
-
         $scoreQuestionParams->setVarsForScorePart($varsForScorepart);
 
         if ($quesData['qtype'] == "multipart") {
@@ -359,8 +363,10 @@ class ScoreEngine
             // only log if hasn't been edited in a few hours
             $errortolog = implode('; ', $this->errors);
             
+            // only log if the question is not deleted
             $query = 'INSERT INTO imas_questionerrorlog (qsetid, seed, etime, ehash, error, ownerid)
-                VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE etime=VALUES(etime)';
+                SELECT ?,?,?,?,?,? FROM imas_questionset WHERE id=? AND deleted=0
+                ON DUPLICATE KEY UPDATE etime=VALUES(etime)';
             $stm = $this->dbh->prepare($query);
             $stm->execute([
                 $scoreQuestionParams->getDbQuestionSetId(),
@@ -368,7 +374,8 @@ class ScoreEngine
                 time(),
                 md5($errortolog),
                 $errortolog,
-                $quesData['ownerid']
+                $quesData['ownerid'],
+                $scoreQuestionParams->getDbQuestionSetId()
             ]);
             
         }
@@ -651,6 +658,7 @@ class ScoreEngine
             echo '$anstypes not defined - will cause scoring issues';
             $anstypes = [];
         }
+
         /*
          * Begin scoring.
          */
@@ -675,10 +683,15 @@ class ScoreEngine
                 if (is_numeric($v)) { 
                     return $v;
                 } else {
-                    return evalbasic($v);
+                    $v = evalbasic($v);
+                    return is_numeric($v) ? $v : 0;
                 }
             }, $answeights);
             ksort($answeights);
+            if (count(array_diff_key($anstypes, $answeights)) > 0) {
+                // keys of $answeights don't match keys of $anstypes
+                $answeights = array_fill_keys(array_keys($anstypes), 1);
+            }
             if (array_sum($answeights)==0) {
                 $answeights = array_fill_keys(array_keys($anstypes), 1); 
             }
@@ -736,7 +749,8 @@ class ScoreEngine
             }
             if (isset($scorePartResult)) {
                 if (isset($overridescore) && is_array($overridescore) && 
-                    isset($overridescore[$partnum]) && $overridescore[$partnum] >= 0 && $overridescore[$partnum]<=1) {
+                    isset($overridescore[$partnum]) && is_numeric($overridescore[$partnum]) &&
+                    $overridescore[$partnum] >= 0 && $overridescore[$partnum]<=1) {
                     $raw[$partnum] = $overridescore[$partnum];
                 } else {
                     $raw[$partnum] = $scorePartResult->getRawScore();
@@ -830,6 +844,13 @@ class ScoreEngine
                                            array $qdata): array
     {
         $qnidx = $scoreQuestionParams->getQuestionNumber();
+        $optionsPack = $scoreQuestionParams->getVarsForScorePart();
+        // We need to "unpack" these into locally scoped variables.
+        foreach (['overridescore','scoremethod'] as $v) {
+            if (isset($optionsPack[$v])) {
+                ${$v} = $optionsPack[$v];
+            } 
+        }
 
         $scoreQuestionParams
             ->setAnswerType($qdata['qtype'])
@@ -856,6 +877,10 @@ class ScoreEngine
                 $score = 0;
             }
         }
+        if (isset($overridescore) && is_numeric($overridescore) && 
+            $overridescore >= 0 && $overridescore<=1) {
+            $score = $overridescore;
+        } 
         $returnData = array(
             'scores' => array(round($score, 3)),
             'rawScores' => array(round($score, 3)),

@@ -92,7 +92,7 @@ $stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id IN ($ph)");
 $stm->execute($QS['id']);
 $qsdata = array();
 while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-    if ($row['userights'] == 0) { continue; }
+    if ($row['userights'] == 0 || $row['deleted'] > 0) { continue; }
     $qsdata[$row['id']] = $row;
 }
 if (!isset($_POST['state'])) {
@@ -305,7 +305,7 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
 }
 
 $placeinhead .= '<script src="' . $staticroot . '/javascript/assess2supp.js?v=092224" type="text/javascript"></script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=070726">
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=112226">
   <link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 
 // setup resize message sender
@@ -391,7 +391,7 @@ echo '<a href="embedq2prefs.php" target="_blank" class="sr-only">'._('Edit displ
 
 echo '<div><ul id="errorslist" style="display:none" class="small"></ul></div>';
 for ($qn=0; $qn < $numq; $qn++) {
-    echo '<div class="questionwrap">';
+    echo '<div class="questionwrap skipmathrender">';
     if (!$state['jssubmit']) {
         echo '<div id="results'.$qn.'"></div>';
     }

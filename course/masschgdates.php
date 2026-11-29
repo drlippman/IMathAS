@@ -526,7 +526,7 @@ if ($overwriteBody==1) {
 		<option value="r">Review Date</option>
 		<option value="lp">LatePass Cutoff</option>
 		<option value="fp">Forum Post By</option>
-		<option value="fp">Forum Reply By</option>
+		<option value="fr">Forum Reply By</option>
 		</select>';
 	echo ' to <select id="swapselected" aria-label="new attribute value">
 		<option value="0">Hidden</option>
@@ -560,6 +560,7 @@ if ($overwriteBody==1) {
 					    flattenitems($item['items'],$addto,$parent.'-'.($k+1),$pre.' ');
                     }
 				} else {
+					if (!isset($itemsassoc[$item])) { continue; } // orphaned item id
 					$addto[] = $itemsassoc[$item];
 					$prefix[$itemsassoc[$item]] = $pre;
 				}
@@ -596,7 +597,7 @@ if ($overwriteBody==1) {
 			$avails[] = $row[5];
 			$LPcutoffs[] = $row[6]*1;
 			if (isset($prefix['Assessment'.$row[4]])) {$pres[] = $prefix['Assessment'.$row[4]];} else {$pres[] = '';}
-			if ($orderby==3) {$courseorder[] = $itemscourseorder['Assessment'.$row[4]];}
+			if ($orderby==3) {$courseorder[] = ($itemscourseorder['Assessment'.$row[4]] ?? PHP_INT_MAX);}
 		}
 	}
 	if ($filter=='all' || $filter=='inlinetext') {
@@ -613,7 +614,7 @@ if ($overwriteBody==1) {
 			$avails[] = $row[4];
 			$LPcutoffs[] = -1;
 			if (isset($prefix['InlineText'.$row[3]])) {$pres[] = $prefix['InlineText'.$row[3]];} else {$pres[] = '';}
-			if ($orderby==3) {$courseorder[] = $itemscourseorder['InlineText'.$row[3]];}
+			if ($orderby==3) {$courseorder[] = ($itemscourseorder['InlineText'.$row[3]] ?? PHP_INT_MAX);}
 		}
 	}
 	if ($filter=='all' || $filter=='linkedtext') {
@@ -630,7 +631,7 @@ if ($overwriteBody==1) {
 			$avails[] = $row[4];
 			$LPcutoffs[] = -1;
 			if (isset($prefix['LinkedText'.$row[3]])) {$pres[] = $prefix['LinkedText'.$row[3]];} else {$pres[] = '';}
-			if ($orderby==3) {$courseorder[] = $itemscourseorder['LinkedText'.$row[3]];}
+			if ($orderby==3) {$courseorder[] = ($itemscourseorder['LinkedText'.$row[3]] ?? PHP_INT_MAX);}
 		}
 	}
 	if ($filter=='all' || $filter=='forums') {
@@ -648,7 +649,7 @@ if ($overwriteBody==1) {
 			$avails[] = $row[4];
 			$LPcutoffs[] = -1;
 			if (isset($prefix['Forum'.$row[3]])) {$pres[] = $prefix['Forum'.$row[3]];} else {$pres[] = '';}
-			if ($orderby==3) {$courseorder[] = $itemscourseorder['Forum'.$row[3]];}
+			if ($orderby==3) {$courseorder[] = ($itemscourseorder['Forum'.$row[3]] ?? PHP_INT_MAX);}
 		}
 	}
 	if ($filter=='all' || $filter=='wikis') {
@@ -665,7 +666,7 @@ if ($overwriteBody==1) {
 			$avails[] = $row[4];
 			$LPcutoffs[] = -1;
 			if (isset($prefix['Wiki'.$row[3]])) {$pres[] = $prefix['Wiki'.$row[3]];} else {$pres[] = '';}
-			if ($orderby==3) {$courseorder[] = $itemscourseorder['Wiki'.$row[3]];}
+			if ($orderby==3) {$courseorder[] = ($itemscourseorder['Wiki'.$row[3]] ?? PHP_INT_MAX);}
 		}
 	}
 	if ($filter=='all' || $filter=='blocks') {
@@ -679,7 +680,7 @@ if ($overwriteBody==1) {
 				if (is_array($item)) {
 					$ids[] = $parent.'-'.($k+1).'-'.$item['id'];
 					$types[] = "Block";
-					if ($orderby==3) {$courseorder[] = $itemscourseorder['Block'.$parent.'-'.($k+1)];}
+					if ($orderby==3) {$courseorder[] = ($itemscourseorder['Block'.$parent.'-'.($k+1)] ?? PHP_INT_MAX);}
 					$names[] = $item['name'];
 					$startdates[] = $item['startdate'];
 					$enddates[] = $item['enddate'];
@@ -688,7 +689,7 @@ if ($overwriteBody==1) {
 					$LPcutoffs[] = -1;
 					$fpdates[] = -1; $frdates[] = -1;
 					if (isset($prefix['Block'.$parent.'-'.($k+1)])) {$pres[] = $prefix['Block'.$parent.'-'.($k+1)];} else {$pres[] = '';}
-					if (count($item['items'])>0) {
+					if (!empty($item['items']) && is_array($item['items'])) {
 						getblockinfo($item['items'],$parent.'-'.($k+1));
 					}
 				}
@@ -796,7 +797,7 @@ if ($overwriteBody==1) {
 
 		echo "<input type=text class=dateinp id=\"sdate$cnt\" name=\"sdate$cnt\" value=\"$sdate\" onblur=\"ob(this)\" aria-label=\"Start Date\"/>(";
 		echo "<span id=\"sd$cnt\">".getshortday($sdatebase).'</span>';
-		echo ") <a href=\"#\" onClick=\"displayDatePicker('sdate$cnt', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></a>";
+		echo ") <button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('sdate$cnt', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button>";
 
 		echo " at <input type=text class=timeinp id=\"stime$cnt\" name=\"stime$cnt\" value=\"$stime\" aria-label=\"Start Time\">";
 		echo '</span></td>';
@@ -818,7 +819,7 @@ if ($overwriteBody==1) {
 		echo "<input type=text class=dateinp id=\"edate$cnt\" name=\"edate$cnt\" value=\"$edate\" onblur=\"ob(this)\" aria-label=\"End Date\"/>(";
 		echo "<span id=\"ed$cnt\">".getshortday($edatebase).'</span>';
 		//echo ") <a href=\"#\" onClick=\"cal1.select(document.forms[0].edate$cnt,'anchor2$cnt','MM/dd/yyyy',document.forms[0].edate$cnt.value); return false;\" NAME=\"anchor2$cnt\" ID=\"anchor2$cnt\"><img src=\"../img/cal.svg\" alt=\"Calendar\"/></a>";
-		echo ") <a href=\"#\" onClick=\"displayDatePicker('edate$cnt', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></a>";
+		echo ") <button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('edate$cnt', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button>";
 
 		echo " at <input type=text class=timeinp id=\"etime$cnt\" name=\"etime$cnt\" value=\"$etime\" aria-label=\End Time\">";
 		echo '</span></td>';
@@ -846,7 +847,7 @@ if ($overwriteBody==1) {
 			echo '<span id="lpspan1'.$cnt.'" class="'.($LPcutoffs[$i]==0?'hide':'show').'" aria-label="Latepass cutoff date">';
 			echo "<input type=text class=dateinp id=\"lpdate$cnt\" name=\"lpdate$cnt\" value=\"$lpdate\" onblur=\"ob(this)\"/>(";
 			echo "<span id=\"lpd$cnt\">".getshortday($lpdatebase).'</span>';
-			echo ") <a href=\"#\" onClick=\"displayDatePicker('lpdate$cnt', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></a>";
+			echo ") <button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('lpdate$cnt', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button>";
 			echo " at <input type=text class=timeinp id=\"lptime$cnt\" name=\"lptime$cnt\" value=\"$lptime\" aria-label=\"Latepass cutoff time\"></span>";
 		}
 		echo '</td>';
@@ -879,7 +880,7 @@ if ($overwriteBody==1) {
 			echo "<input type=text class=dateinp id=\"fpdate$cnt\" name=\"fpdate$cnt\" value=\"$fpdate\" onblur=\"ob(this)\" aria-label=\"Forum post-by date\"/>(";
 			echo "<span id=\"fpd$cnt\">".getshortday($fpdatebase).'</span>';
 			//echo ") <a href=\"#\" onClick=\"cal1.select(document.forms[0].fpdate$cnt,'anchor3$cnt','MM/dd/yyyy',document.forms[0].fpdate$cnt.value); return false;\" NAME=\"anchor3$cnt\" ID=\"anchor3$cnt\"><img src=\"../img/cal.svg\" alt=\"Calendar\"/></a>";
-			echo ") <a href=\"#\" onClick=\"displayDatePicker('fpdate$cnt', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></a>";
+			echo ") <button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('fpdate$cnt', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button>";
 
 			echo " at <input type=text class=timeinp id=\"fptime$cnt\" name=\"fptime$cnt\" value=\"$fptime\" aria-label=\"Forum post-by time\"></span>";
 		}
@@ -913,7 +914,7 @@ if ($overwriteBody==1) {
 			echo "<input type=text class=dateinp id=\"frdate$cnt\" name=\"frdate$cnt\" value=\"$frdate\" onblur=\"ob(this)\" aria-label=\"Forum reply-by date\"/>(";
 			echo "<span id=\"frd$cnt\">".getshortday($frdatebase).'</span>';
 			//echo ") <a href=\"#\" onClick=\"cal1.select(document.forms[0].frdate$cnt,'anchor3$cnt','MM/dd/yyyy',document.forms[0].frdate$cnt.value); return false;\" NAME=\"anchor3$cnt\" ID=\"anchor3$cnt\"><img src=\"../img/cal.svg\" alt=\"Calendar\"/></a>";
-			echo ") <a href=\"#\" onClick=\"displayDatePicker('frdate$cnt', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></a>";
+			echo ") <button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('frdate$cnt', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button>";
 
 			echo " at <input type=text class=timeinp id=\"frtime$cnt\" name=\"frtime$cnt\" value=\"$frtime\" aria-label=\"Forum reply-by time\"></span>";
 		}

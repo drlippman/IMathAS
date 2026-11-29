@@ -348,10 +348,9 @@ foreach($forumitems as $id=>$name) {
 	<label><input type=radio name="postby" value="Always" checked="checked"/>Always</label><br/>
 	<label><input type=radio name="postby" value="Never" />Never</label><br/>
 	<label><input type=radio name="postby" value="Date" />Before</label>:
-	<input type=text size=10 name="postbydate" value="<?php echo $postbydate;?>" aria-label="create threads by date">
-	<a href="#" onClick="displayDatePicker('postbydate', this); return false">
-	<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-	at <input type=text size=10 name=postbytime value="<?php echo $postbytime;?>" aria-label="create threads by time">
+	<input type=text class=dateinput name="postbydate" value="<?php echo $postbydate;?>" aria-label="create threads by date">
+	<button type="button" class="linkbutton" onClick="displayDatePicker('postbydate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+	at <input type=text class=timeinput name=postbytime value="<?php echo $postbytime;?>" aria-label="create threads by time">
 
 	</td>
 </tr>
@@ -363,10 +362,9 @@ foreach($forumitems as $id=>$name) {
 	<label><input type=radio name="replyby" value="Always" checked="checked"/>Always</label><br/>
 	<label><input type=radio name="replyby" value="Never" />Never</label><br/>
 	<label><input type=radio name="replyby" value="Date" />Before</label>:
-	<input type=text size=10 name="replybydate" value="<?php echo $replybydate;?>" aria-label="reply by date">
-	<a href="#" onClick="displayDatePicker('replybydate', this); return false">
-	<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-	at <input type=text size=10 name=replybytime value="<?php echo $replybytime;?>" aria-label="reply by time">
+	<input type=text class=dateinput name="replybydate" value="<?php echo $replybydate;?>" aria-label="reply by date">
+	<button type="button" class="linkbutton" onClick="displayDatePicker('replybydate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+	at <input type=text class=timeinput name=replybytime value="<?php echo $replybytime;?>" aria-label="reply by time">
 
 	</td>
 </tr>

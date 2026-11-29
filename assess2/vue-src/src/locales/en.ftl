@@ -49,7 +49,7 @@ launch-view_as_stu = Acting as student: {$name}
 launch-scorelist = Score List
 launch-itemanalysis = Item Analysis
 launch-gblinks = Gradebook Links
-launch-a11ywarn = If you are using a screenreader, you should turn on the graph and drawing accessibility options.
+launch-a11ywarn = If you are using a screenreader, you should turn on the drawing accessibility option, and set math entry to calculator-style.
 
 # Closed section
 closed-hidden = This assessment is not currently available.
@@ -632,6 +632,8 @@ gradebook-gb_score = Score in Gradebook
 gradebook-override = Override score
 gradebook-overridden = Overridden by teacher
 gradebook-assess_excused = This assessment has been excused.
+gradebook-multi_ip = This student accessed this assessment from more than one IP address, which could be a sign of the assessment being shared. It can also happen innocently, such as when switching between wifi and mobile data.
+gradebook-multi_ip_blocked = { $n } attempt(s) to open it from another session were blocked.
 gradebook-unexcuse = Unexcuse
 gradebook-view_as_stu = View as student
 gradebook-print = Print version
@@ -667,6 +669,8 @@ gradebook-try_n = Try {$n}
 gradebook-autosaves = Autosaves
 gradebook-autosave_info = Autosaves have been entered by the student but not submitted for grading, so are not included in the scoring.
 gradebook-autosave_byassess = Autosaves will be scored when the assessment attempt is submitted for scoring.
+gradebook-has_autosaves = This student has autosaved answers that have not been submitted for scoring.
+gradebook-score_autosaves = Score autosaves now
 gradebook-view_edit = View/Edit Question
 gradebook-show_all_ans = Show All Answers
 gradebook-show_all_work = Show All Work

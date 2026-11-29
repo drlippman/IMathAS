@@ -93,7 +93,9 @@ function getloadassessdata($cid,$aid,$uid) {
     // get time limit extension info 
     if ($assessInfoOut['timelimit'] > 0 && !empty($assess_info->getSetting('timeext'))) {
         $assessInfoOut['timelimit_ext'] = $assess_info->getSetting('timeext');
-        if (!$assessInfoOut['has_active_attempt'] && ($assess_record->getStatus()&64)==64 &&
+        if ($assess_record->hasRecord() && 
+        	!$assessInfoOut['has_active_attempt'] && 
+        ($assess_record->getStatus()&64)==64 &&
         $assessInfoOut['timelimit_ext'] > 0 &&
         $assessInfoOut['available'] === 'yes'
         ) {
@@ -237,7 +239,7 @@ function getloadassessdata($cid,$aid,$uid) {
 
     $assessInfoOut['summary'] = filter($assessInfoOut['summary']);
 
-    $assessInfoOut['srready'] = ($_SESSION['userprefs']['graphdisp'] == 0 && $_SESSION['userprefs']['drawentry'] == 0);
+    $assessInfoOut['srready'] = ($_SESSION['userprefs']['drawentry'] == 0 && $_SESSION['userprefs']['useeqed']);
 
     //prep date display
     prepDateDisp($assessInfoOut);
