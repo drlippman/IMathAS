@@ -414,7 +414,7 @@ if ($myrights<20) {
 		if (isset($_POST['qtochg'])) {
 			if (!isset($_POST['libs'])) {
 				$overwriteBody = 1;
-				$body = "<html><body>No library selected.  <a href=\"manageqset.php?cid=$cid\">Go back</a></body></html>\n";
+				$body = "<!DOCTYPE html><html lang=\"en\"><body>No library selected.  <a href=\"manageqset.php?cid=$cid\">Go back</a></body></html>\n";
 			}
 			$lib = $_POST['libs'];
 			$qtochg = explode(',',$_POST['qtochg']);

@@ -165,7 +165,7 @@ function popupwindow(id,content,width,height,scroll) {
 		popupwins[id] = window.open(content,id,attr);
 	} else {
 		var win1 = window.open('',id,attr);
-		win1.document.write('<html><head><title>Popup</title></head><body>');
+		win1.document.write('<html lang=en><head><title>Popup</title></head><body>');
 		win1.document.write(content);
 		win1.document.write('</body></html>');
 		win1.document.close();

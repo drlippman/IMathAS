@@ -1,4 +1,5 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
 <title>ASCIISvg Reference</title>
 <link rel="stylesheet" href="../assessment/libs/help.css?v=112325" type="text/css" />
