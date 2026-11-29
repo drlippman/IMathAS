@@ -11,7 +11,7 @@
 		exit;
 	}
 	if (empty($linkedtextid)) {
-		echo "<html><body>No item specified. <a href=\"course.php?cid=$cid\">Try again</a></body></html>\n";
+		echoSimplePage("No item specified. <a href=\"course.php?cid=$cid\">Try again</a>", _('Error'));
 		exit;
 	}
 	if (isset($_SERVER['HTTP_REFERER']) && strpos($_SERVER['HTTP_REFERER'],'treereader')!==false) {

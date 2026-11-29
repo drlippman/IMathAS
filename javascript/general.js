@@ -165,7 +165,7 @@ function popupwindow(id,content,width,height,scroll) {
 		popupwins[id] = window.open(content,id,attr);
 	} else {
 		var win1 = window.open('',id,attr);
-		win1.document.write('<html><head><title>Popup</title></head><body>');
+		win1.document.write('<html lang=en><head><title>Popup</title></head><body>');
 		win1.document.write(content);
 		win1.document.write('</body></html>');
 		win1.document.close();
@@ -636,7 +636,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		selector: selectorstr,
 		inline: inlinemode,
 		license_key: 'gpl',
-		cache_suffix: '?v=111126',
+		cache_suffix: '?v=112326',
 		plugins: "lists advlist autolink image charmap anchor searchreplace code link media table rollups asciimath asciisvg attach snippet emoticons accordion ableplayer drawing mathquill" + (usertype>0?" courselink":""),
 		menubar: false,
 		toolbar1: "myEdit myInsert styles | bold italic underline subscript superscript | forecolor backcolor | snippet code",
@@ -1670,7 +1670,11 @@ jQuery(document).ready(function($) {
 		var $ancestor = $el.parent();
 		while (parentBg === 'rgba(0, 0, 0, 0)' || parentBg === 'transparent') {
 			$ancestor = $ancestor.parent();
-			if (!$ancestor.length) break;
+			// stop at the document node (parent of <html>), which has no styles
+			if (!$ancestor.length || $ancestor[0].nodeType !== 1) {
+				parentBg = 'Canvas'; // everything was transparent; use page background
+				break;
+			}
 			parentBg = $ancestor.css('background-color');
 		}
 		$el.css('background-color', parentBg);

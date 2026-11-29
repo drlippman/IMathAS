@@ -330,12 +330,29 @@ th[aria-sort]::after {
 }
 th[aria-sort="ascending"]::after {
 	content: "\2191";
+	content: "\2191" / "";  /* empty alt text: not read by screen readers */
 }
 th[aria-sort="descending"]::after {
 	content: "\2193";
+	content: "\2193" / "";
 }
 th.tsortable {
 	cursor:pointer;
+}
+th.tsortable button.tsortbtn:not(.sr-only) {
+	background: none;
+	border: 0;
+	padding: 0;
+	margin: 0;
+	font: inherit;
+	color: inherit;
+	text-align: inherit;
+	cursor: pointer;
+}
+/* the th shows the focus ring (via :focus-within), so skip it on the button */
+th.tsortable button.tsortbtn:focus,
+th.tsortable button.tsortbtn:focus-visible {
+	outline: none;
 }
 th.tsortable:focus-within {
 	outline: 2px solid #005fcc;
@@ -439,7 +456,12 @@ button#leftcontenttoggle:hover {
 button#leftcontenttoggle.leftcontentactive {
 	background-color: #eee;
 }
-
+.timeinput {
+	width: 8ch;
+}
+.dateinput {
+	width: 10ch;
+}
 @media only screen and (max-width: 800px) {
 	span.form, label.form {
 		width: auto;
@@ -647,11 +669,11 @@ div.ddmenu {
 	font-size: 90%;
 	text-align: center;
 	color: #505050;
-	background-color: #eee;
+	background-color: #f6f6f6;
 	border: 1px solid #AAAAAA;
 	}
 .dpTD {
-	border: 1px solid #eee;
+	border: 1px solid #f6f6f6;
 	}
 .dpDayHighlightTD {
 	background-color: #CCCCCC;

@@ -238,7 +238,7 @@ if ($overwriteBody==1) {
 	$curdir = rtrim(dirname(__FILE__), '/\\');
 	require_once "$curdir/../filter/filter.php";
 
-	$out = '<!DOCTYPE html><html><body>';
+	$out = '<!DOCTYPE html><html lang="en"><body>';
 
     $texts = [];
 	if (($introjson=json_decode($line['intro'], true))!==null) { //is json intro
@@ -520,7 +520,7 @@ if ($overwriteBody==1) {
 				svg.remove();
 				emb.parentNode.replaceChild(img, emb);
 			}
-			return '<!DOCTYPE html><html><body>' + wrap.innerHTML + '</body></html>';
+			return '<!DOCTYPE html><html lang="en"><body>' + wrap.innerHTML + '</body></html>';
 		} finally {
 			wrap.remove();
 		}

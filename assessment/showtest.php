@@ -25,9 +25,9 @@
 		$teacherid=$instrPreviewId;
 	}
 	if (!isset($_SESSION['sessiontestid']) && !isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
-		echo "<html><body>";
+		echoSimplePageStart(_('Error'));
 		echo _("You are not authorized to view this page.  If you are trying to reaccess an assessment you've already started, access it from the course page");
-		echo "</body></html>\n";
+		echoSimplePageEnd();
 		exit;
 	}
 
@@ -39,7 +39,7 @@
 		$stm = $DBH->prepare("SELECT 1 FROM imas_students WHERE userid=:userid AND courseid=:courseid");
 		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
 		if ($stm->fetchColumn() === false) {
-			echo "<html><body>", _('Error. Invalid user for this course.'), "</body></html>";
+			echoSimplePage(_('Error. Invalid user for this course.'), _('Error'));
 			exit;
 		}
 		unset($teacherid);
@@ -75,7 +75,7 @@
 		$stm->execute(array(':id'=>$aid));
 		$adata = $stm->fetch(PDO::FETCH_ASSOC);
 		if ($adata === false || $adata['courseid'] != $cid) {
-			echo "<html><body>", _('Error. Assessment not found in this course.'), "</body></html>";
+			echoSimplePage(_('Error. Assessment not found in this course.'), _('Error'));
 			exit;
 		}
 		$now = time();
@@ -356,8 +356,8 @@
 			list($qlist,$seedlist,$reviewseedlist,$scorelist,$attemptslist,$lalist) = generateAssessmentData($adata['itemorder'],$adata['shuffle'],$aid);
 
 			if ($qlist=='') {  //assessment has no questions!
-				echo '<html><body>', _('Assessment has no questions!');
-				echo "</body></html>\n";
+				echoSimplePageStart(_('Error')); echo _('Assessment has no questions!');
+				echoSimplePageEnd();
 				exit;
 			}
 
@@ -381,7 +381,7 @@
 					$_SESSION['groupid'] = $stugroupid;
 				} else {
 					if ($adata['isgroup']==3) {
-						echo "<html><body>", _('You are not yet a member of a group.  Contact your instructor to be added to a group.'), "  <a href=\"$imasroot/course/course.php?cid=".Sanitize::courseId($_GET['cid'])."\">Back</a></body></html>";
+						echoSimplePageStart(_('Error')); echo _('You are not yet a member of a group.  Contact your instructor to be added to a group.'), "  <a href=\"$imasroot/course/course.php?cid=".Sanitize::courseId($_GET['cid'])."\">Back</a>"; echoSimplePageEnd();
 						exit;
 					}
 					$stm = $DBH->prepare("INSERT INTO imas_stugroups (name,groupsetid) VALUES ('Unnamed group',:groupsetid)");
@@ -557,7 +557,7 @@
 
 	//already started test
 	if (!isset($_SESSION['sessiontestid'])) {
-		echo "<html><body>", _('Error.  Access assessment from course page'), "</body></html>\n";
+		echoSimplePage(_('Error.  Access assessment from course page'), _('Error'));
 		exit;
 	}
 	$testid = $_SESSION['sessiontestid'];
@@ -680,17 +680,17 @@
 
 	//if submitting, verify it's the correct assessment
 	if (isset($_POST['asidverify']) && $_POST['asidverify']!=$testid) {
-		echo "<html><body>", _('Error.  It appears you have opened another assessment since you opened this one. ');
+		echoSimplePageStart(_('Error')); echo _('Error.  It appears you have opened another assessment since you opened this one. ');
 		echo _('Only one open assessment can be handled at a time. Please reopen the assessment and try again. ');
 		echo "<a href=\"../course/course.php?cid={$testsettings['courseid']}\">", _('Return to course page'), "</a>";
-		echo '</body></html>';
+		echoSimplePageEnd();
 		exit;
 	}
 	//verify group is ok
 	if ($testsettings['isgroup']>0 && !$isteacher &&  ($line['agroupid']==0 || ($_SESSION['groupid']>0 && $line['agroupid']!=$_SESSION['groupid']))) {
-		echo "<html><body>", _('Error.  Looks like your group has changed for this assessment. Please reopen the assessment and try again.');
+		echoSimplePageStart(_('Error')); echo _('Error.  Looks like your group has changed for this assessment. Please reopen the assessment and try again.');
 		echo "<a href=\"../course/course.php?cid={$testsettings['courseid']}\">", _('Return to course page'), "</a>";
-		echo '</body></html>';
+		echoSimplePageEnd();
 		exit;
 	}
 
@@ -989,7 +989,7 @@
 		if (isset($_SESSION['lastregen'])) {
 			if ($now-$_SESSION['lastregen']<$_SESSION['regendelay']) {
 				$_SESSION['regendelay'] = 5;
-				echo '<html><body><p>Hey, about slowing down and trying the problem before hitting regen?  Wait 5 seconds before trying again.</p><p></body></html>';
+				echoSimplePage('<p>Hey, about slowing down and trying the problem before hitting regen?  Wait 5 seconds before trying again.</p>');
 				$stm = $DBH->prepare("INSERT INTO imas_log (time,log) VALUES (:time, :log)");
 				$stm->execute(array(':time'=>$now, ':log'=>"Quickregen triggered by $userid"));
 				if (!isset($_SESSION['regenwarnings'])) {

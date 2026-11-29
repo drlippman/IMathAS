@@ -135,12 +135,10 @@ if ($overwriteBody==1) {
 		echo '<a href="logingrid.php?cid='.$cid.'&start='.($start+7*24*60*60).'">Show following week</a>. ';
 	}
 ?>
-	Show <input type="text" size="10" name="sdate" value="<?php echo $sdate;?>" aria-label="Start date">
-	<a href="#" onClick="displayDatePicker('sdate', this); return false">
-	<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a> through
-	<input type="text" size="10" name="edate" value="<?php echo $edate;?>" aria-label="End date">
-	<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-	<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
+	Show <input type="text" class="dateinput" name="sdate" value="<?php echo $sdate;?>" aria-label="Start date">
+	<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button> through
+	<input type="text" class="dateinput" name="edate" value="<?php echo $edate;?>" aria-label="End date">
+	<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 	<button type="submit" name="daterange" value="go">Go</button></p>
     </form>
 <?php

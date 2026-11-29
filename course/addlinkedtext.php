@@ -347,7 +347,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$body .= "&id=$newtextid";
 			}
 			$body .= "\">Try Again</a></p>\n";
-			echo "<html><body>$body</body></html>";
+			echoSimplePage($body, _('Error'));
 		} else {
 			$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=".$cid.$btf ."&r=" .Sanitize::randomQueryStringParam());
@@ -711,19 +711,17 @@ if ($overwriteBody==1) {
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
 			<?php echo _("Always until end date"); ?></label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php writeHtmlChecked($startdate,'0',1) ?> aria-label="<?php echo _('show after a date'); ?>"/>
-			<input type=text size=10 name=sdate value="<?php echo $sdate;?>" aria-label="<?php echo _('show after date'); ?>">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=10 name=stime value="<?php echo $stime;?>" aria-label="<?php echo _('show after time'); ?>">
+			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="<?php echo _('show after date'); ?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="<?php echo _('show after time'); ?>">
 		</span><BR class=form>
 
 		<span class=form><?php echo _("Available Until:"); ?></span><span class=formright>
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/> <?php echo _("Always after start date"); ?></label><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="<?php echo _('show until a date'); ?>"/>
-			<input type=text size=10 name=edate value="<?php echo $edate;?>" aria-label="<?php echo _('show until date'); ?>">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=10 name=etime value="<?php echo $etime;?>" aria-label="<?php echo _('show until time'); ?>">
+			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="<?php echo _('show until date'); ?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>" aria-label="<?php echo _('show until time'); ?>">
 		</span><BR class=form>
 
 		<span class=form><?php echo _("Place on Calendar?"); ?></span>
@@ -739,9 +737,8 @@ if ($overwriteBody==1) {
 		<span class=formright>
 			<label><input type=radio name="altoncal" value="0" <?php writeHtmlChecked($altoncal,0); ?> /> No</label><br/>
 			<label><input type=radio name="altoncal" value="1" <?php writeHtmlChecked($altoncal,1); ?> /> Yes, on</label>
-			<input type=text size=10 name="cdate" value="<?php echo $sdate;?>" aria-label="Show on calendar date">
-			<a href="#" onClick="displayDatePicker('cdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a> <br/>
+			<input type=text class=dateinput name="cdate" value="<?php echo $sdate;?>" aria-label="Show on calendar date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('cdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button> <br/>
 			<label><?php echo _("With tag:"); ?> <input name="altcaltag" type=text size=8 value="<?php echo Sanitize::encodeStringForDisplay($line['caltag']);?>"/>
 		</span><BR class=form>
 		</div>

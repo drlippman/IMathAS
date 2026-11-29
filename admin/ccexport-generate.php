@@ -287,7 +287,7 @@ function getorg($it,$parent,&$res,$ind,$mod_depth) {
 				$ccnt++;
 
 				$fp = fopen($newdir.'/'.$htmldir.'inlinetext'.intval($iteminfo[$item][1]).'.html','w');
-				fwrite($fp,'<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">');
+				fwrite($fp,'<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">');
 				fwrite($fp,'<title>'.htmlentities($row[0]).'</title>');
 				fwrite($fp,'<meta name="identifier" content="RES'.$iteminfo[$item][0].intval($iteminfo[$item][1]).'"/>');
 				if ($linktype=="canvas") {
@@ -378,7 +378,7 @@ function getorg($it,$parent,&$res,$ind,$mod_depth) {
 					$canvout .= "<position>$ccnt</position> <indent>".max($mod_depth-1,0)."</indent> </item>";
 					$ccnt++;
 					$fp = fopen($newdir.'/'.$htmldir.'linkedtext'.intval($iteminfo[$item][1]).'.html','w');
-					fwrite($fp,'<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">');
+					fwrite($fp,'<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">');
 					fwrite($fp,'<title>'.htmlentities($row[0]).'</title>');
 					fwrite($fp,'<meta name="identifier" content="RES'.$iteminfo[$item][0].$iteminfo[$item][1].'"/>');
 					if ($linktype=="canvas") {
@@ -507,7 +507,7 @@ function getorg($it,$parent,&$res,$ind,$mod_depth) {
 					fwrite($fp,'</assignment>');
 					fclose($fp);
 					$fp = fopen($newdir.'/assn'.intval($iteminfo[$item][1]).'/assignmenthtml'.intval($iteminfo[$item][1]).'.html','w');
-					fwrite($fp,'<html><body> </body></html>');
+					fwrite($fp,'<html lang="en"><body> </body></html>');
 					fclose($fp);
 					$resitem =  '<resource identifier="RES'.$iteminfo[$item][0].$iteminfo[$item][1].'" type="associatedcontent/imscc_xmlv1p1/learning-application-resource" href="assn'.$iteminfo[$item][1].'/assignmenthtml'.$iteminfo[$item][1].'.html">'."\n";
 					$resitem .= '  <file href="assn'.$iteminfo[$item][1].'/assignmenthtml'.$iteminfo[$item][1].'.html" />'."\n";
@@ -555,7 +555,7 @@ function getorg($it,$parent,&$res,$ind,$mod_depth) {
 				$ccnt++;
 
 				$fp = fopen($newdir.'/'.$htmldir.'wikitext'.intval($iteminfo[$item][1]).'.html','w');
-				fwrite($fp,'<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">');
+				fwrite($fp,'<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">');
 				fwrite($fp,'<title>'.htmlentities($row[0]).'</title>');
 				fwrite($fp,'<meta name="identifier" content="RES'.$iteminfo[$item][0].$iteminfo[$item][1].'"/>');
 				if ($linktype=="canvas") {

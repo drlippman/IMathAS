@@ -135,7 +135,7 @@
 		header('Content-Disposition: attachment; filename="gradebook-'.$cid.'.xls"');
 		header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
 		header('Pragma: public');
-		echo '<html><head>';
+		echo '<html lang="en"><head>';
 		echo '<style type="text/css">';
 		require_once "../imascore.css";
 		require_once "../themes/modern.css";

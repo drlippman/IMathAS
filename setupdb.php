@@ -3,7 +3,7 @@ $dbsetup = true;
 $use_local_sessions = true;
 $init_session_start = true;
 require_once "init_without_validate.php";
-?><html>
+?><html lang="en">
 <head>
 <link rel="stylesheet" href="imascore.css" type="text/css">
 </head>

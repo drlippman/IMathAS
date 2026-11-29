@@ -595,9 +595,9 @@
 <span class=formright role=group aria-labelledby="stypelbl">
 	<label><input type=radio name="sdatetype" value="0" <?php if ($showdate=='0') {echo "checked=1";}?>/> Always</label><br/>
 	<input type=radio name="sdatetype" value="sdate" <?php if ($showdate!='0') {echo "checked=1";}?> aria-label="Date"/>
-		<input type=text size=10 name=sdate value="<?php echo Sanitize::encodeStringForDisplay($sdate);?>" aria-label="show after date">
-		<a href="#" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-		at <input type=text size=10 name=stime value="<?php echo Sanitize::encodeStringForDisplay($stime);?>" aria-label="show after time"></span>
+		<input type=text class=dateinput name=sdate value="<?php echo Sanitize::encodeStringForDisplay($sdate);?>" aria-label="show after date">
+		<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+		at <input type=text class=timeinput name=stime value="<?php echo Sanitize::encodeStringForDisplay($stime);?>" aria-label="show after time"></span>
 <br class=form />
 
 <?php
@@ -726,7 +726,7 @@
 			echo '<input type=button value="Expand Feedback Boxes" onClick="togglefeedback(this)"/> ';
 		}
 		if ($hassection) {
-			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112026\"></script>\n";
+			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>\n";
 		}
 		if ($_GET['grades']=='all') {
 			echo '<button type="button" id="useqa" onclick="togglequickadd(this)">'._("Use Quicksearch Entry").'</button>';

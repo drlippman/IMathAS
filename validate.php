@@ -138,9 +138,9 @@ if (!$hasusername && !$haslogin && isset($CFG['GEN']['guesttempaccts']) &&
     }
 }
 if (isset($_GET['checksess']) && !$hasusername) {
-    echo '<html><body>';
+    echoSimplePageStart(_('Error'));
     echo _('Unable to establish a session. This is most likely caused by your browser blocking third-party cookies.  Please adjust your browser settings and try again.');
-    echo '</body></html>';
+    echoSimplePageEnd();
     exit;
 }
 $verified = false;

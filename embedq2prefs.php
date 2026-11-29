@@ -9,7 +9,7 @@ if ($_SERVER['HTTP_HOST'] == 'localhost') {
     $secure = '; Secure; SameSite=None;';
 }
 ?>
-<html>
+<html lang="en">
 <head>
     <title><?php echo _('Embedded Questions User Preferences');?></title>
     <script>

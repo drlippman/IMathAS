@@ -3,7 +3,7 @@
 	require_once "../init.php";
 	$isteacher = (isset($teacherid) || !empty($_SESSION['isteacher']));
 	if (!isset($_SESSION['sessiontestid']) && !$isteacher) {
-		echo "<html><body>Error. </body></html>\n";
+		echoSimplePage("Error. ", _('Error'));
 		exit;
 	}
 	if ($isteacher && isset($_GET['scored'])) {
@@ -67,14 +67,14 @@
 	$stm->execute(array(':id'=>$testid));
 	$line = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($line === false) {
-		echo "<html><body>Error. Invalid assessment session.</body></html>\n";
+		echoSimplePage("Error. Invalid assessment session.", _('Error'));
 		exit;
 	}
 	$stm = $DBH->prepare("SELECT * FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$line['assessmentid']));
 	$testsettings = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($testsettings === false) {
-		echo "<html><body>Error. Invalid assessment.</body></html>\n";
+		echoSimplePage("Error. Invalid assessment.", _('Error'));
 		exit;
 	}
 	if ($isteacher && isset($_GET['asid'])) {
@@ -88,7 +88,7 @@
 			$teachercid = 0;
 		}
 		if ($teachercid == 0 || $testsettings['courseid'] != $teachercid) {
-			echo "<html><body>Error. Not authorized to view this assessment.</body></html>\n";
+			echoSimplePage("Error. Not authorized to view this assessment.", _('Error'));
 			exit;
 		}
 	}

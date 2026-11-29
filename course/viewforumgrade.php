@@ -94,9 +94,9 @@
 			}
 		}
 		if ($embedded) {
-			echo '<html><body><p>'._('Saved').'</p>';
+			echoSimplePageStart(_('Notice')); echo '<p>'._('Saved').'</p>';
 			echo '<p><button type=button onclick="parent.GB_hide()">'._('Done').'</button></p>';
-			echo '</body></html>';
+			echoSimplePageEnd();
 			exit;
 		} else {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/gradebook.php?stu=$stu&cid=$cid&r=" . Sanitize::randomQueryStringParam());

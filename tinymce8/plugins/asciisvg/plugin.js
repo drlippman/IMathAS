@@ -62,7 +62,7 @@
                 alt = "";
             }
 			// put parameters to pass up in query string
-            var dialogUrl = url + '/asciisvgdlg.htm?v=2' + 
+            var dialogUrl = url + '/asciisvgdlg.htm?v=3' + 
                 '&plugin_url=' + encodeURIComponent(url) +
                 '&isnew=' + encodeURIComponent(isnew) +
                 '&sscr=' + encodeURIComponent(sscr) +

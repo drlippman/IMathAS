@@ -203,10 +203,9 @@ foreach($gbitems as $id=>$name) {
 	<td role=group aria-labelledby="opshowafter">
 		<label><input type=radio name="sdatetype" value="0"/> Always</label><br/>
 		<input type=radio name="sdatetype" value="sdate" checked="checked" aria-label="Date"/>
-		<input type=text size=10 name=sdate value="<?php echo $sdate;?>" aria-label="show after date">
-		<a href="#" onClick="displayDatePicker('sdate', this); return false">
-		<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-		at <input type=text size=10 name=stime value="<?php echo $stime;?>" aria-label="show after time">
+		<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="show after date">
+		<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+		at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="show after time">
 	</td>
 </tr>
 <tr>

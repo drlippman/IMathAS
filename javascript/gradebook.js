@@ -68,15 +68,15 @@ function setupGBpercents() {
   	}
     if (p = el.textContent.match(/^\s*(\d+\.?\d*)\s*\/\s*(\d+\.?\d*)\s*$/)) {
       var pct = p[2]>0?Math.round( 1000*p[1]/p[2] )/10:0;
-			$(el).attr("data-ptv", p[0]).attr("data-pct", pct)
-				.attr("title", gbmod.pts==1?p[0]+"pts":pct+"%");
+			$(el).attr("data-ptv", p[0]).attr("data-pct", pct);
+				//.attr("title", gbmod.pts==1?p[0]+"pts":pct+"%");
 			if (gbmod.pts!=0) {
 				$(el).text(pct+"%");
 			}
     } else if (p = el.textContent.match(/^\s*(\d+(\.\d*)?)\s*$/)) {
       var pct = colpts[col]>0?Math.round( 1000*p[1]/colpts[col] )/10:0;
-			$(el).attr("data-ptv", p[0]).attr("data-pct", pct)
-				.attr("title", gbmod.pts==1?p[0]+"pts":pct+"%");
+			$(el).attr("data-ptv", p[0]).attr("data-pct", pct);
+				//.attr("title", gbmod.pts==1?p[0]+"pts":pct+"%");
 			if (gbmod.pts!=0) {
 				$(el).text(pct+"%");
 			}
@@ -101,13 +101,13 @@ $(function() {
 			var gbmode = gbSetField(gbmodebase, "showpercents", val);
 			if (val == 0) { //show points
 				$("*[data-ptv]").each(function() {
-					$(this).text($(this).attr("data-ptv"))
-					 .attr("title", $(this).attr("data-pct")+"%");
+					$(this).text($(this).attr("data-ptv"));
+					// .attr("title", $(this).attr("data-pct")+"%");
 				});
 			} else { //show percents
 				$("*[data-pct]").each(function() {
-					$(this).text($(this).attr("data-pct")+"%")
-					 .attr("title", $(this).attr("data-ptv")+"pts");
+					$(this).text($(this).attr("data-pct")+"%");
+					// .attr("title", $(this).attr("data-ptv")+"pts");
 				});
 			}
 			$.ajax({
