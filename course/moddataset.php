@@ -917,12 +917,16 @@
 	$placeinhead .= 'var canedit = ' . ($canedit ? "true" : "false") . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=112426"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=112926"></script>';
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=112226\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
-		#ccbox .cm-editor, #qtbox .cm-editor {max-height:600px;}
-		#ccbox .cm-scroller, #qtbox .cm-scroller {min-height:220px;}
+		#ccbox .cm-editor, #qtbox .cm-editor, #solutionwrapper .cm-editor {max-height:600px;}
+		#ccbox .cm-scroller, #qtbox .cm-scroller, #solutionwrapper .cm-scroller {min-height:220px;}
+			.boxexpanded .cm-editor {max-height:none !important;}
+			.sizetoggle svg {width:1em; height:1em; vertical-align:-0.125em; fill:none; stroke:currentColor; stroke-width:1.5;}
+			.sizetoggle .icon-collapse, .sizetoggle[aria-pressed=true] .icon-expand {display:none;}
+			.sizetoggle[aria-pressed=true] .icon-collapse {display:inline;}
 		
 		.cm-editor { -webkit-text-size-adjust: 100%; }
         .dd-active {background-color: #eef;}
@@ -1144,7 +1148,15 @@ if ($olnames !== '') {
 }?>
 </p>
 <div id=ccbox class="skipmathrender">
-<label for=control><?php echo _('Common Control'); ?></label>: <span class="noselect"><span class=pointer onclick="incctrlboxsize('control')">[+]</span><span class=pointer onclick="decctrlboxsize('control')">[-]</span></span>
+<?php
+function sizeToggleButton($id) {
+	return '<button type="button" class="sizetoggle" aria-pressed="false" aria-label="'._('Expand to fit content').'" title="'._('Expand to fit content').'" onclick="toggleboxsize(\''.$id.'\')">'
+	. '<svg class="icon-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4-4 4 4M4 10l4 4 4-4"/></svg>'
+	. '<svg class="icon-collapse" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l4 4 4-4M4 14l4-4 4 4"/></svg>'
+	. '</button> ';
+}
+?>
+<label for=control><?php echo _('Common Control'); ?></label>: <?php echo sizeToggleButton('control'); ?>
 <input type=button id="solveropenbutton" value="Solver">
 <button type="submit"><?php echo _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
@@ -1156,7 +1168,7 @@ if ($olnames !== '') {
 
 
 <div id=qtbox class="skipmathrender">
-<label for=qtext><?php echo _('Question Text'); ?></label>: <span class="noselect"><span class=pointer onclick="incqtboxsize('qtext')">[+]</span><span class=pointer onclick="decqtboxsize('qtext')">[-]</span></span>
+<label for=qtext><?php echo _('Question Text'); ?></label>: <?php echo sizeToggleButton('qtext'); ?>
 <button type="button" onclick="toggleeditor('qtext')" ><?php echo _("Toggle Editor"); ?></button>
 <button type="submit"><?php echo _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
@@ -1175,7 +1187,7 @@ if ($line['solution']=='') {
 }
 ?>
 <label for="solution"><?php echo _('Detailed Solution:'); ?></label>
-<span class="noselect"><span class=pointer onclick="incqtboxsize('solution')">[+]</span><span class=pointer onclick="decqtboxsize('solution')">[-]</span></span>
+<?php echo sizeToggleButton('solution'); ?>
 <button type="button" onclick="toggleeditor('solution')" ><?php echo _("Toggle Editor"); ?></button>
 <button type="submit"><?php echo _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />

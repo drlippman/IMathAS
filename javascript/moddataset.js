@@ -3,8 +3,11 @@ var qEditor = [];
 
 function toggleeditor(el) {
 	var qtextbox = document.getElementById(el);
+	setboxexpanded(el, false); // reset expanded state when switching editors
 	if ((el == "qtext" && editoron == 0) || (el == "solution" && seditoron == 0)) {
 		if (typeof qEditor[el] != "undefined") {
+			// remember the CodeMirror height so TinyMCE can start with a similar content area
+			qtextbox.dataset.contentheight = qEditor[el].dom.offsetHeight;
 			qEditor[el].toTextArea();
 		}
 		qtextbox.rows += 3;
@@ -103,31 +106,54 @@ function changea11ytype() {
 		$("#a11yaltwarn").hide();
 	}
 }
-// Resize a CM6 editor by delta px, starting from its current displayed height. The height must
-// be read before the max-height/min-height limits are lifted, or an editor capped by max-height
-// reports its full content height instead.
-function resizeCMEditor(view, delta) {
-	var h = $(view.dom).height();
-	$(view.dom).css("min-height", 0).css("max-height", "none");
-	$(view.dom).find(".cm-scroller").css("min-height", 0).css("max-height", "none");
-	IMathASCM.setSize(view, "100%", Math.max(60, h + delta));
+// Expand/collapse toggle for the editor boxes.
+// CodeMirror: the .boxexpanded class on the wrapper lifts the max-height (see CSS in moddataset.php).
+// TinyMCE: the container is sized to fit the content, capped so the editor fits in the viewport
+// (keeping the toolbar visible).
+var boxwrap = { control: "ccbox", qtext: "qtbox", solution: "solutionwrapper" };
+function isTinyActive(id) {
+	return (id == "qtext" && editoron) || (id == "solution" && seditoron);
 }
-function incctrlboxsize() {
-	resizeCMEditor(controlEditor, 28);
+function toggleboxsize(id) {
+	var wrap = document.getElementById(boxwrap[id]);
+	setboxexpanded(id, !wrap.classList.contains("boxexpanded"));
 }
-function decctrlboxsize() {
-	resizeCMEditor(controlEditor, -28);
+function fitTinyBox(ed) {
+	var cont = ed.getContainer();
+	var iframe = cont && cont.querySelector(".tox-edit-area__iframe");
+	if (!iframe) { return; }
+	var chrome = cont.offsetHeight - iframe.offsetHeight;
+	var contentH = ed.getBody().offsetHeight + 24;
+	var maxH = Math.max(window.innerHeight - 40, cont.__origH || 0);
+	cont.style.height = Math.max(cont.__origH || 0, Math.min(contentH + chrome, maxH)) + "px";
 }
-function incqtboxsize(id) {
-	if (!editoron) {
-		resizeCMEditor(qEditor[id], 28);
-		document.getElementById(id).rows += 2;
+function setboxexpanded(id, expanded) {
+	var wrap = document.getElementById(boxwrap[id]);
+	if (!wrap) { return; }
+	var btn = wrap.querySelector(".sizetoggle");
+	wrap.classList.toggle("boxexpanded", expanded);
+	if (btn) {
+		var label = expanded ? _("Restore default height") : _("Expand to fit content");
+		btn.setAttribute("aria-pressed", expanded ? "true" : "false");
+		btn.setAttribute("aria-label", label);
+		btn.title = label;
 	}
-}
-function decqtboxsize(id) {
-	if (!editoron) {
-		resizeCMEditor(qEditor[id], -28);
-		document.getElementById(id).rows -= 2;
+	if (isTinyActive(id) && window.tinymce && tinymce.get(id)) {
+		var ed = tinymce.get(id);
+		var cont = ed.getContainer();
+		if (expanded) {
+			cont.__origH = cont.offsetHeight;
+			if (!ed.__fitBound) {
+				ed.__fitBound = true;
+				ed.on("input keyup change SetContent", function () {
+					if (wrap.classList.contains("boxexpanded")) { fitTinyBox(ed); }
+				});
+			}
+			fitTinyBox(ed);
+			cont.scrollIntoView({ block: "nearest" });
+		} else if (cont.__origH) {
+			cont.style.height = cont.__origH + "px";
+		}
 	}
 }
 $(function () {
@@ -396,4 +422,4 @@ if (FormData){ // Only allow quicksave if FormData object exists
 	$(function() {
 		$(".quickSaveButton, .quickSaveNotice").remove();
 	});
-}
+}

@@ -706,6 +706,14 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 				var baseel = editor.getElement();
 				var textareaHeight = baseel.rows ? (baseel.rows-5)*16+108 : 400;
 				var desiredMinHeight = 150;
+				if (baseel.dataset.contentheight && editor.editorContainer) {
+					// size the content area to the requested height; add toolbar/statusbar chrome
+					var iframeel = editor.editorContainer.querySelector('.tox-edit-area__iframe');
+					if (iframeel) {
+						textareaHeight = parseInt(baseel.dataset.contentheight) +
+							editor.editorContainer.offsetHeight - iframeel.offsetHeight;
+					}
+				}
 				
 				if (textareaHeight > desiredMinHeight && editor.editorContainer) {
 					editor.editorContainer.style.height = textareaHeight + 'px';
