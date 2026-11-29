@@ -1295,7 +1295,7 @@ function showasciisvg($script, $width = 200, $height = 200, $alt = null, $explor
     // $explorable = false: graph is hidden from assistive tech and not keyboard-explorable;
     // the text alternative in $alt is used instead.
     $noexp = (!$explorable && empty($GLOBALS['hide-sronly'])) ? " data-noexplore='1'" : '';
-    $out = "<embed type='image/svg+xml' align='middle' width='$width' height='$height' script='$script'$noexp />";
+    $out = "<embed type='image/svg+xml' align='middle' width='$width' height='$height'$noexp script='$script' />";
     if (empty($GLOBALS['hide-sronly']) && !empty($alt)) {
         $out .= '<div class="sr-only">' . $alt . '<wbr/></div>';
     }
