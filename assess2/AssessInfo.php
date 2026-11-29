@@ -22,6 +22,7 @@ class AssessInfo
   private $exceptionfunc = null;
   private $resetdata = array();
   private $sectionBase = null;
+  private $sectionRows = null; // this assessment's section rows, by sectionKey; loaded on first use
 
 
  /**
@@ -100,8 +101,21 @@ class AssessInfo
     $row['id'] = $this->curAid;
     $row['date_by_lti'] = $this->assessData['date_by_lti'] ?? 0;
     $section = trim((string) $section);
-    if ($section !== '') {
-      $row = applySectionAssess($row, loadSectionDates($this->cid, $section));
+    if ($section !== '' && empty($row['date_by_lti'])) {
+      if ($this->sectionRows === null) {
+        // one query for all sections, so per-student loops (gradeallq2,
+        // AssessHelpers) don't query again for each section
+        $this->sectionRows = array();
+        $stm = $this->DBH->prepare("SELECT section,startdate,enddate,LPcutoff FROM imas_section_exceptions WHERE itemtype='A' AND itemid=?");
+        $stm->execute(array($this->curAid));
+        while ($r = $stm->fetch(PDO::FETCH_ASSOC)) {
+          $this->sectionRows[sectionKey($r['section'])] = $r;
+        }
+      }
+      $k = sectionKey($section);
+      if (isset($this->sectionRows[$k])) {
+        $row = applySectionAssess($row, array('A' => array($this->curAid => $this->sectionRows[$k])));
+      }
     }
     $this->assessData['startdate'] = $row['startdate'];
     $this->assessData['enddate'] = $row['enddate'];

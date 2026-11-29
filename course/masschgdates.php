@@ -39,6 +39,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	if (isset($_POST['chgcnt']) && $mcdsection !== '') {
 		// SECTION MODE SAVE: only fields changed from their prefilled (effective) values are written
 		require_once "../includes/parsedatetime.php";
+		$DBH->beginTransaction(); // all rows and the audit log are saved together
 		$cnt = intval($_POST['chgcnt']);
 		$defs = array('A'=>array(), 'F'=>array());
 		$stm = $DBH->prepare("SELECT id,name,startdate,enddate,LPcutoff,date_by_lti FROM imas_assessments WHERE courseid=?");
@@ -110,8 +111,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$errors[] = $def['name'];
 				continue;
 			}
-			if ($itype == 'A' && isset($vals['LPcutoff']) && $vals['LPcutoff'] > 0 && $vals['LPcutoff'] <= $neweff['enddate']) {
-				$vals['LPcutoff'] = 0;
+			// an LPcutoff before the due date is meaningless: drop it (inherit), as the item forms do
+			if ($itype == 'A' && isset($vals['LPcutoff']) && $vals['LPcutoff'] > 0 && $vals['LPcutoff'] < $neweff['enddate']) {
+				$vals['LPcutoff'] = null;
+				if ($cur['LPcutoff'] === null) { unset($vals['LPcutoff']); } // no change
+				if (count($vals) == 0) { continue; }
 			}
 			saveSectionDates($cid, $itype, $id, $mcdsection, $vals);
 			foreach ($vals as $f=>$v) {
@@ -121,6 +125,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		if (!empty($metadata)) {
 			TeacherAuditLog::addTracking($cid, "Mass Date Change", null, array('section'=>$mcdsection) + $metadata);
 		}
+		$DBH->commit();
 		if (!empty($_GET['quick'])) {
 			echo count($errors) > 0 ? sprintf(_('Not saved (end must be after start): %s'), implode('; ', $errors)) : "saved";
 		} else if (count($errors) > 0) {
@@ -135,6 +140,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		}
 		exit;
 	} else if (isset($_POST['chgcnt'])) {
+		$DBH->beginTransaction(); // all item updates, the itemorder and the audit log are saved together
 		$metadata = array();
 
 		$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
@@ -475,6 +481,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$metadata
 			);
 		}
+		$DBH->commit();
 
 		if (!empty($_GET['quick'])) {
 			echo "saved";

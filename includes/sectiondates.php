@@ -74,13 +74,32 @@ function canonicalSectionName($cid, $name, $existing = null) {
 }
 
 /**
+ * Per-request caches used by the loaders below, by name. Returned by reference.
+ * Cleared by clearSectionDatesCache(), which the write functions call, so a
+ * read after a write in the same request sees the new rows.
+ */
+function &sectionDatesCache($name) {
+	static $caches = array();
+	if (!isset($caches[$name])) { $caches[$name] = array(); }
+	return $caches[$name];
+}
+
+function clearSectionDatesCache() {
+	foreach (array('dates', 'marks', 'forumopen') as $name) {
+		$c = &sectionDatesCache($name);
+		$c = array();
+		unset($c);
+	}
+}
+
+/**
  * Load all section-date rows for a section of a course.
  * Returns ['A'=>[itemid=>row], 'F'=>[itemid=>row]]. Cached per request.
  * The section column uses the default case-insensitive collation.
  */
 function loadSectionDates($cid, $section) {
 	global $DBH;
-	static $cache = array();
+	$cache = &sectionDatesCache('dates');
 	$section = trim((string) $section);
 	$k = $cid . '|' . sectionKey($section);
 	if (isset($cache[$k])) {
@@ -233,6 +252,7 @@ function saveSectionDates($cid, $itemtype, $itemid, $section, $vals) {
 		$stm = $DBH->prepare("INSERT INTO imas_section_exceptions (courseid,itemtype,itemid,section,$cols) VALUES (?,?,?,?,$ph)");
 		$stm->execute(array_merge(array($cid, $itemtype, $itemid, $section), array_values($new)));
 	}
+	clearSectionDatesCache();
 	return true;
 }
 
@@ -246,6 +266,7 @@ function deleteSectionDates($itemtype, $itemid, $section = null) {
 		$stm = $DBH->prepare('DELETE FROM imas_section_exceptions WHERE itemtype=? AND itemid=? AND section=?');
 		$stm->execute(array($itemtype, $itemid, $section));
 	}
+	clearSectionDatesCache();
 }
 
 /**
@@ -484,6 +505,7 @@ function copySectionDates($itemtype, $oldid, $newid, $cid) {
 		SELECT courseid,itemtype,?,section,startdate,enddate,LPcutoff,postby,replyby
 		FROM imas_section_exceptions WHERE itemtype=? AND itemid=? AND courseid=?');
 	$stm->execute(array($newid, $itemtype, $oldid, $cid));
+	clearSectionDatesCache();
 }
 
 /**
@@ -492,7 +514,7 @@ function copySectionDates($itemtype, $oldid, $newid, $cid) {
  */
 function getSectionDateMarks($cid) {
 	global $DBH;
-	static $cache = array();
+	$cache = &sectionDatesCache('marks');
 	if (isset($cache[$cid])) { return $cache[$cid]; }
 	$out = array();
 	$stm = $DBH->prepare("SELECT items.id,se.section FROM imas_section_exceptions AS se JOIN imas_items AS items
@@ -517,7 +539,7 @@ function getSectionDateMarks($cid) {
  */
 function forumOpenCondition($userid, $courseids, $now, $a = 'imas_forums') {
 	global $DBH;
-	static $cache = array();
+	$cache = &sectionDatesCache('forumopen');
 	$now = intval($now);
 	$default = "($a.avail=2 OR ($a.avail=1 AND $a.startdate<$now AND $a.enddate>$now))";
 	$cids = array_values(array_unique(array_map('intval', (array) $courseids)));
