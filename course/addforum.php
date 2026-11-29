@@ -536,10 +536,9 @@ if ($overwriteBody==1) {
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
 			Always until end date</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php  writeHtmlChecked($startdate,'0',1) ?> aria-label="Available after a date"/>
-			<input type=text size=10 name=sdate value="<?php echo $sdate;?>" aria-label="Available after date">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=10 name=stime value="<?php echo $stime;?>" aria-label="Available after time">
+			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="Available after date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="Available after time">
 		</span><BR class=form>
 
 		<span class=form>Available Until:</span>
@@ -547,10 +546,9 @@ if ($overwriteBody==1) {
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/>
 			 Always after start date</label><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="Available until a date"/>
-			<input type=text size=10 name=edate value="<?php echo $edate;?>" aria-label="Available until date">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=10 name=etime value="<?php echo $etime;?>" aria-label="Available until time">
+			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="Available until date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>" aria-label="Available until time">
 		</span><BR class=form>
 		</div>
 
@@ -673,10 +671,9 @@ if ($overwriteBody==1) {
 			<label><input type=radio name="postby" value="Always" <?php if ($postby==2000000000) { echo "checked=1";}?>/>Always</label><br/>
 			<label><input type=radio name="postby" value="Never" <?php if ($postby==0) { echo "checked=1";}?>/>Never</label><br/>
 			<label><input type=radio name="postby" value="Date" <?php if ($postby<2000000000 && $postby>0) { echo "checked=1";}?>/>Before</label>:
-			<input type=text size=10 name="postbydate" value="<?php echo $postbydate;?>" aria-label="post before date">
-			<a href="#" onClick="displayDatePicker('postbydate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=10 name=postbytime value="<?php echo $postbytime;?>" aria-label="post before time">
+			<input type=text class=dateinput name="postbydate" value="<?php echo $postbydate;?>" aria-label="post before date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('postbydate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=postbytime value="<?php echo $postbytime;?>" aria-label="post before time">
 		</span><br class="form"/>
 
 		<span class=form>Students can reply to posts:</span>
@@ -684,10 +681,9 @@ if ($overwriteBody==1) {
 			<label><input type=radio name="replyby" value="Always" <?php if ($replyby==2000000000) { echo "checked=1";}?>/>Always</label><br/>
 			<label><input type=radio name="replyby" value="Never" <?php if ($replyby==0) { echo "checked=1";}?>/>Never</label><br/>
 			<label><input type=radio name="replyby" value="Date" <?php if ($replyby<2000000000 && $replyby>0) { echo "checked=1";}?>/>Before</label>:
-			<input type=text size=10 name="replybydate" value="<?php echo Sanitize::encodeStringForDisplay($replybydate);?>" aria-label="reply before date">
-			<a href="#" onClick="displayDatePicker('replybydate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=10 name=replybytime value="<?php echo Sanitize::encodeStringForDisplay($replybytime);?>" aria-label="reply before time">
+			<input type=text class=dateinput name="replybydate" value="<?php echo Sanitize::encodeStringForDisplay($replybydate);?>" aria-label="reply before date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('replybydate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=replybytime value="<?php echo Sanitize::encodeStringForDisplay($replybytime);?>" aria-label="reply before time">
 		</span><br class="form" />
 		<label for=allowlate class=form>Allow use of LatePasses?: </label>
 		<span class=formright>

@@ -156,10 +156,9 @@ $vueData = array(
 				<input type=radio name="sdatetype" value="sdate" v-model="sdatetype"/>
 				<?php echo _('Available after');?>
 			</label>
-			<input type=text size=10 name="sdate" v-model="sdate" aria-label="<?php echo _('show after date');?>">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=8 name=stime v-model="stime" aria-label="<?php echo _('show after time');?>">
+			<input type=text class=dateinput name="sdate" v-model="sdate" aria-label="<?php echo _('show after date');?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime v-model="stime" aria-label="<?php echo _('show after time');?>">
 		</span><br class="form"/>
 
 		<span class=form id=untillabel><?php echo _('Available Until');?>:</span>
@@ -172,10 +171,9 @@ $vueData = array(
 				<input type=radio name="edatetype" value="edate" v-model="edatetype"/>
 				<?php echo _('Due');?>
 			</label>
-			<input type=text size=10 name="edate" v-model="edate" aria-label="<?php echo _('show until date');?>">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', '<?php echo _('Start date');?>'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			<?php echo _('at') ?> <input type=text size=8 name=etime v-model="etime" aria-label="<?php echo _('show until time');?>">
+			<input type=text class=dateinput name="edate" v-model="edate" aria-label="<?php echo _('show until date');?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', '<?php echo _('Start date');?>'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			<?php echo _('at') ?> <input type=text class=timeinput name=etime v-model="etime" aria-label="<?php echo _('show until time');?>">
 		</span><br class="form"/>
 	</div>
 	<div v-show="avail==1 && datesbylti>0">
@@ -570,10 +568,9 @@ $vueData = array(
 					</label>
 					<span v-show="dolpcutoff">
 						<?php echo _('No extensions past');?>
-						<input type=text size=10 name="lpdate" v-model="lpdate" aria-label="<?php echo _('latepass cutoff date');?>">
-						<a href="#" onClick="displayDatePicker('lpdate', this); return false">
-						<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-						at <input type=text size=8 name=lptime v-model="lptime" aria-label="<?php echo _('latepass cutoff time');?>">
+						<input type=text class=dateinput name="lpdate" v-model="lpdate" aria-label="<?php echo _('latepass cutoff date');?>">
+						<button type="button" class="linkbutton" onClick="displayDatePicker('lpdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+						at <input type=text class=timeinput name=lptime v-model="lptime" aria-label="<?php echo _('latepass cutoff time');?>">
 					</span>
 				</span>
 			</span><br class=form />

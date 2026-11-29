@@ -462,11 +462,10 @@ if ($overwriteBody==1) {
 		<label><input type=radio name="sdatetype" value="now"/> <?php echo _('Now'); ?></label><br/>
 		<label><input type=radio name="sdatetype" value="sdate" <?php  writeHtmlChecked($startdate,0,1) ?>/>
 		<span class="sr-only"><?php echo _('the following date'); ?></label>
-		<input type=text size=10 name="sdate" value="<?php echo $sdate;?>" 
+		<input type=text class=dateinput name="sdate" value="<?php echo $sdate;?>" 
 		aria-label="<?php echo _('available after this date');?>">
-		<a href="#" onClick="displayDatePicker('sdate', this); return false">
-		<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-		at <input type=text size=10 name=stime value="<?php echo $stime;?>"
+		<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+		at <input type=text class=timeinput name=stime value="<?php echo $stime;?>"
 		aria-label="<?php echo _('available after this time');?>">
 	</span>
 	<BR class=form>
@@ -477,11 +476,10 @@ if ($overwriteBody==1) {
 		<?php echo _('Always after start date'); ?></label><br/>
 		<label><input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?>/>
 		<span class="sr-only"><?php echo _('the following date'); ?></label>
-		<input type=text size=10 name=edate value="<?php echo $edate;?>"
+		<input type=text class=dateinput name=edate value="<?php echo $edate;?>"
 		aria-label="<?php echo _('available until this date');?>">
-		<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-		<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-		at <input type=text size=10 name=etime value="<?php echo $etime;?>"
+		<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+		at <input type=text class=timeinput name=etime value="<?php echo $etime;?>"
 		aria-label="<?php echo _('available until this time');?>">
 	</span>
 	<BR class=form>

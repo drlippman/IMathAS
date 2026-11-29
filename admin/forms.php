@@ -1000,18 +1000,16 @@ switch($_GET['action']) {
 		} else {
 			$edate = tzdate("m/d/Y",$enddate);
 		}
-		echo '<label>'._('Start').': <input type=text size=10 name="sdate" value="'.$sdate.'"></label>
-			<a href="#" onClick="displayDatePicker(\'sdate\', this); return false">
-			<img src="'.$staticroot.'/img/cal.svg" alt="Calendar"/></a> ';
-		echo '<label>'._('End').': <input type=text size=10 name="edate" value="'.$edate.'"></label>
-			<a href="#" onClick="displayDatePicker(\'edate\', this); return false">
-			<img src="'.$staticroot.'/img/cal.svg" alt="Calendar"/></a> ';
+		echo '<label>'._('Start').': <input type=text class=dateinput name="sdate" value="'.$sdate.'"></label>
+			<button type="button" class="linkbutton" onClick="displayDatePicker(\'sdate\', this); return false"><img src="'.$staticroot.'/img/cal.svg" alt="Calendar"/></button> ';
+		echo '<label>'._('End').': <input type=text class=dateinput name="edate" value="'.$edate.'"></label>
+			<button type="button" class="linkbutton" onClick="displayDatePicker(\'edate\', this); return false"><img src="'.$staticroot.'/img/cal.svg" alt="Calendar"/></button> ';
 		echo '</span><br class=form />';
 
 		if (!isset($CFG['CPS']['deftime']) || $CFG['CPS']['deftime'][1]==1) {
 			echo "<span class=form>",_("Default start/end time for new items"),":</span><span class=formright>";
-			echo '<label>'._('Start').': <input name="defstime" type="text" size="8" value="'.Sanitize::encodeStringForDisplay($defstimedisp).'"/></label>, ';
-			echo '<label>'._('End').': <input name="deftime" type="text" size="8" value="'.Sanitize::encodeStringForDisplay($deftimedisp).'"/></label>';
+			echo '<label>'._('Start').': <input name="defstime" type="text" class="timeinput" value="'.Sanitize::encodeStringForDisplay($defstimedisp).'"/></label>, ';
+			echo '<label>'._('End').': <input name="deftime" type="text" class="timeinput" value="'.Sanitize::encodeStringForDisplay($deftimedisp).'"/></label>';
 			echo '</span><br class="form"/>';
 		}
 

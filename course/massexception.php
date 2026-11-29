@@ -678,13 +678,13 @@ require_once __DIR__."/../includes/checkdata.php";
 		$etime = (($hr==0)?12:$hr).':'.(($min<10)?'0':'').$min.' '.$am;
 		//$etime = tzdate("g:i a",$wk);
 		echo "<span class=form>" . _('Available After:') . "</span><span class=formright>";
-		echo "<input type=text size=10 name=sdate value=\"$sdate\" aria-label=\"" . _('available after date') . "\">\n";
-		echo "<a href=\"#\" onClick=\"displayDatePicker('sdate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></A>\n";
-		echo _('at') . " <input type=text size=10 name=stime value=\"$stime\" aria-label=\"" . _('available after time') . "\"></span><BR class=form>\n";
+		echo "<input type=text class=dateinput name=sdate value=\"$sdate\" aria-label=\"" . _('available after date') . "\">\n";
+		echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('sdate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></button>\n";
+		echo _('at') . " <input type=text class=timeinput name=stime value=\"$stime\" aria-label=\"" . _('available after time') . "\"></span><BR class=form>\n";
 
-		echo "<span class=form>" . _('Available Until:') . "</span><span class=formright><input type=text size=10 name=edate value=\"$edate\" aria-label=\"" . _('available until date') . "\">\n";
-		echo "<a href=\"#\" onClick=\"displayDatePicker('edate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></A>\n";
-		echo _('at') . " <input type=text size=10 name=etime value=\"$etime\" aria-label=\"" . _('available until time') . "\"></span><BR class=form>\n";
+		echo "<span class=form>" . _('Available Until:') . "</span><span class=formright><input type=text class=dateinput name=edate value=\"$edate\" aria-label=\"" . _('available until date') . "\">\n";
+		echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('edate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></button>\n";
+		echo _('at') . " <input type=text class=timeinput name=etime value=\"$etime\" aria-label=\"" . _('available until time') . "\"></span><BR class=form>\n";
 
 		echo _("Set Exception for assessments:") . " ";
 		echo _('Check:') . ' <a href="#" onclick="return chkAllNone(\'qform2\',\'addexc[]\',true)">' . _('All') . '</a> <a href="#" onclick="return chkAllNone(\'qform2\',\'addexc[]\',false)">' . _('None') . '</a>. ';
@@ -720,13 +720,13 @@ require_once __DIR__."/../includes/checkdata.php";
 		echo '<option value="P" checked">' . _('Override Post By only') . '</option>';
 		echo '<option value="R" checked">' . _('Override Reply By only') . '</option></select></span><br class="form"/>';
 
-		echo "<span class=form>" . _('Post By:') . "</span><span class=formright><input type=text size=10 name=pbdate value=\"$pbdate\" aria-label=\"" . _('post by date') . "\">\n";
-		echo "<a href=\"#\" onClick=\"displayDatePicker('pbdate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></A>\n";
-		echo _('at') . " <input type=text size=10 name=pbtime value=\"$pbtime\" aria-label=\"" . _('post by time') . "\"></span><BR class=form>\n";
+		echo "<span class=form>" . _('Post By:') . "</span><span class=formright><input type=text class=dateinput name=pbdate value=\"$pbdate\" aria-label=\"" . _('post by date') . "\">\n";
+		echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('pbdate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></button>\n";
+		echo _('at') . " <input type=text class=timeinput name=pbtime value=\"$pbtime\" aria-label=\"" . _('post by time') . "\"></span><BR class=form>\n";
 
-		echo "<span class=form>" . _('Reply By:') . "</span><span class=formright><input type=text size=10 name=rbdate value=\"$rbdate\" aria-label=\"" . _('reply by date') . "\">\n";
-		echo "<a href=\"#\" onClick=\"displayDatePicker('rbdate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></A>\n";
-		echo _('at') . " <input type=text size=10 name=rbtime value=\"$rbtime\" aria-label=\"" . _('reply by time') . "\"></span><BR class=form>\n";
+		echo "<span class=form>" . _('Reply By:') . "</span><span class=formright><input type=text class=dateinput name=rbdate value=\"$rbdate\" aria-label=\"" . _('reply by date') . "\">\n";
+		echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('rbdate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></button>\n";
+		echo _('at') . " <input type=text class=timeinput name=rbtime value=\"$rbtime\" aria-label=\"" . _('reply by time') . "\"></span><BR class=form>\n";
 
 
 

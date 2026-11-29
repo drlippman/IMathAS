@@ -995,10 +995,9 @@ if ($overwriteBody==1) {
 			<input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,"0",0); ?>/>
 			Always until end date<br/>
 			<input type=radio name="sdatetype" value="sdate" <?php writeHtmlChecked($startdate,"0",1); ?>/>
-			<input type=text size=10 name="sdate" value="<?php echo $sdate;?>">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=8 name=stime value="<?php echo $stime;?>">
+			<input type=text class=dateinput name="sdate" value="<?php echo $sdate;?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>">
 		</span><BR class=form>
 
 		<span class=form>Available Until:</span>
@@ -1009,10 +1008,9 @@ if ($overwriteBody==1) {
 			 	 echo 'until the course end date, '.tzdate("n/j/Y", $courseenddate);
 			 }?><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,"2000000000",1); ?>/>
-			<input type=text size=10 name="edate" value="<?php echo $edate;?>">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=8 name=etime value="<?php echo $etime;?>">
+			<input type=text class=dateinput name="edate" value="<?php echo $edate;?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>">
 		</span><BR class=form>
 <?php
 	} else { //dates_by_lti is on
@@ -1256,10 +1254,9 @@ if ($overwriteBody==1) {
 				</label>
 				<span id=lpcutoffwrap <?php if ($line['LPcutoff']==0) {echo 'style="display: none;"';}?>>
 				<label for=lpcutoff>No extensions past</label>
-				<input type=text size=10 name="lpdate" value="<?php echo $lpdate;?>">
-				<a href="#" onClick="displayDatePicker('lpdate', this, 'edate', 'due date'); return false">
-				<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-				at <input type=text size=8 name=lptime value="<?php echo $lptime;?>">
+				<input type=text class=dateinput name="lpdate" value="<?php echo $lpdate;?>">
+				<button type="button" class="linkbutton" onClick="displayDatePicker('lpdate', this, 'edate', 'due date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+				at <input type=text class=timeinput name=lptime value="<?php echo $lptime;?>">
 				</span>
 			</span><BR class=form>
 
