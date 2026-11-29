@@ -8,7 +8,7 @@
 	<script src="https://ajax.googleapis.com/ajax/libs/jquery/1.12.4/jquery.min.js" type="text/javascript"></script>
 	<script type="text/javascript" src="../../../javascript/mathparser_min.js?v=031126"></script>
 	<script type="text/javascript" src="../../../javascript/ASCIIsvg_min.js?v=070426"></script>
-	<script type="text/javascript" src="js/asciisvgdlg.js?v=041926"></script>
+	<script type="text/javascript" src="js/asciisvgdlg.js?v=112826"></script>
 	<style type="text/css">
 	svg {
 		overflow: hidden;
@@ -16,8 +16,15 @@
 	body {
 		font-family: sans-serif;
 	}
-	.sr-only {
-		display: none;
+	.fld {
+		display: inline-block;
+		white-space: nowrap;
+	}
+	.num { width: 6ch; }
+	.num-sm { width: 3ch; }
+	.num-md { width: 4ch; }
+	hr {
+		margin: .4em 0;
 	}
 	</style>
 </head>
@@ -26,98 +33,110 @@
 <form onsubmit="AsciisvgDialog.insert();return false;" action="#">
 <div id="options">
 <div class="orow">
-<label for="eqntype">Equation type:</label> <select id="eqntype" onchange="AsciisvgDialog.changetype()">
-<option value="func">y=f(x)</option>
-<option value="polar">r=f(t)</option>
-<option value="param">x=f(t),y=g(t)</option>
-<option value="slope">dy/dx = f(x,y)</option>
-<option value="label">label</option>
-</select>
-&nbsp;&nbsp;
-<label for="equation" id="eq1lbl">f(x)=</label> <input type="text" id="equation" size="15" value="sin(x)"/> <label for="eqn2" id="eq2lbl"><i></i></label><span id="eq2"><i></i></span>
-&nbsp;<label for="xstart" id="xblbl1">from</label> 
-<input type="text" id="xstart" style="width:6ch;" value=""/> <label for="xend" id="xblbl2">to</label> 
-<input type="text" id="xend" style="width:6ch;" value=""/>
+	<span class="fld"><label for="eqntype">Equation type:</label>
+	<select id="eqntype" onchange="AsciisvgDialog.changetype()">
+		<option value="func">y=f(x)</option>
+		<option value="polar">r=f(t)</option>
+		<option value="param">x=f(t),y=g(t)</option>
+		<option value="slope">dy/dx = f(x,y)</option>
+		<option value="label">label</option>
+	</select></span>
+	<span class="fld"><label for="equation" id="eq1lbl">f(x)=</label>
+	<input type="text" id="equation" size="15" value="sin(x)"/></span>
+	<span class="fld"><label for="eqn2" id="eq2lbl"><i></i></label><span id="eq2"><i></i></span></span>
+	<span class="fld"><label for="xstart" id="xblbl1">from</label>
+	<input type="text" id="xstart" class="num" value=""/>
+	<label for="xend" id="xblbl2">to</label>
+	<input type="text" id="xend" class="num" value=""/></span>
 </div>
-<HR>
-<div class="orow"></div>
-<label for="gcolor">Color:</label> <select id="gcolor">
-	<option value="black">Black</option>
-	<option value="red">Red</option>
-	<option value="orange">Orange</option>
-	<option value="yellow">Yellow</option>
-	<option value="green">Green</option>
-	<option value="blue">Blue</option>
-	<option value="purple">Purple</option>
-</select>
-<label for="strokewidth">Width:</label> <select id="strokewidth">
-	<option value="1">1</option>
-	<option value="2">2</option>
-	<option value="3">3</option>
-	<option value="4">4</option>
-</select>
-<label for="strokedash">Line:</label> <select id="strokedash">
-	<option value="none">Solid</option>
-	<option value="2">Dotted</option>
-	<option value="5">Dashed</option>
-	<option value="5 2">Tight Dash</option>
-	<option value="7 3 2 3">Dash-Dot</option>
-</select>
+<hr/>
+<div class="orow">
+	<span class="fld"><label for="gcolor">Color:</label>
+	<select id="gcolor">
+		<option value="black">Black</option>
+		<option value="red">Red</option>
+		<option value="orange">Orange</option>
+		<option value="yellow">Yellow</option>
+		<option value="green">Green</option>
+		<option value="blue">Blue</option>
+		<option value="purple">Purple</option>
+	</select></span>
+	<span class="fld"><label for="strokewidth">Width:</label>
+	<select id="strokewidth">
+		<option value="1">1</option>
+		<option value="2">2</option>
+		<option value="3">3</option>
+		<option value="4">4</option>
+	</select></span>
+	<span class="fld"><label for="strokedash">Line:</label>
+	<select id="strokedash">
+		<option value="none">Solid</option>
+		<option value="2">Dotted</option>
+		<option value="5">Dashed</option>
+		<option value="5 2">Tight Dash</option>
+		<option value="7 3 2 3">Dash-Dot</option>
+	</select></span>
+	<span class="fld"><label for="gstart">Start with:</label>
+	<select id="gstart">
+		<option value="none">Nothing</option>
+		<option value="arrow">Arrow</option>
+		<option value="opendot">Open Dot</option>
+		<option value="dot">Dot</option>
+	</select></span>
+	<span class="fld"><label for="gend">End with:</label>
+	<select id="gend">
+		<option value="none">Nothing</option>
+		<option value="arrow">Arrow</option>
+		<option value="opendot">Open Dot</option>
+		<option value="dot">Dot</option>
+	</select></span>
+</div>
+</div>
+<hr/>
+<div class="orow">
+	<span class="fld">
+	<label for="xmin">xmin:</label> <input type="text" id="xmin" class="num" value="-7.5" onchange="AsciisvgDialog.graphit()"/>
+	<label for="xmax">xmax:</label> <input type="text" id="xmax" class="num" value="7.5" onchange="AsciisvgDialog.graphit()"/>
+	<label for="xscl">xscl:</label> <input type="text" id="xscl" class="num-sm" value="1" onchange="AsciisvgDialog.graphit()"/>
+	</span>
 
-<label for="gstart">Start with:</label> <select id="gstart">
-	<option value="none">Nothing</option>
-	<option value="arrow">Arrow</option>
-	<option value="opendot">Open Dot</option>
-	<option value="dot">Dot</option>
-</select>
-<label for="gend">End with:</label> <select id="gend">
-	<option value="none">Nothing</option>
-	<option value="arrow">Arrow</option>
-	<option value="opendot">Open Dot</option>
-	<option value="dot">Dot</option>
-</select>
+	<span class="fld">
+	<label for="ymin">ymin:</label> <input type="text" id="ymin" class="num" value="-5" onchange="AsciisvgDialog.graphit()"/>
+	<label for="ymax">ymax:</label> <input type="text" id="ymax" class="num" value="5" onchange="AsciisvgDialog.graphit()"/>
+	<label for="yscl">yscl:</label> <input type="text" id="yscl" class="num-sm" value="1" onchange="AsciisvgDialog.graphit()"/>
+</span>
 </div>
-</div>
-<HR>
+<hr/>
 <div class="orow">
-<label for="xmin">xmin:</label> <input type="text" id="xmin" style="width:6ch;" value="-7.5" onChange='AsciisvgDialog.graphit()'/>
-<label for="xmax">xmax:</label> <input type="text" id="xmax" style="width:6ch;" value="7.5" onChange='AsciisvgDialog.graphit()'/>
-<label for="xscl">xscl:</label> <input type="text" id="xscl" style="width:3ch;" value="1" onChange='AsciisvgDialog.graphit()'/>
-&nbsp;&nbsp;
-<label for="ymin">ymin:</label> <input type="text" id="ymin" style="width:6ch;" value="-5" onChange='AsciisvgDialog.graphit()'/>
-<label for="ymax">ymax:</label> <input type="text" id="ymax" style="width:6ch;" value="5" onChange='AsciisvgDialog.graphit()'/>
-<label for="yscl">yscl:</label> <input type="text" id="yscl" style="width:3ch;" value="1" onChange='AsciisvgDialog.graphit()'/>
+	<span class="fld"><input type="checkbox" id="labels" value="Show Labels" onclick="AsciisvgDialog.graphit()" checked/> <label for="labels">Show axis labels.</label></span>
+	<span class="fld"><input type="checkbox" id="grid" value="Show Grid" onclick="AsciisvgDialog.graphit()" checked/> <label for="grid">Show XY grid.</label></span>
+	<span class="fld"><label for="gwidth">Resize to:</label>
+	<input type="text" id="gwidth" class="num-md" value="300"/>
+	<label for="gheight">by</label>
+	<input type="text" id="gheight" class="num-md" value="200"/></span>
+	<input type="button" value="Update" onclick="AsciisvgDialog.graphit()"/>
 </div>
-<HR>
+<hr/>
 <div class="orow">
-<label for="labels">Show axis labels:</label> <input type="checkbox" id="labels" value="Show Labels" onClick='AsciisvgDialog.graphit()' CHECKED/>
-<label for="grid">Show XY grid:</label> <input type="checkbox" id="grid" value="Show Grid" onClick='AsciisvgDialog.graphit()' CHECKED/>
-&nbsp;&nbsp;
-<label for="gwidth">Resize to:</label> <input type="text" id="gwidth" style="width:4ch;" value="300"/> <label for="gheight">by</label> 
-<input type="text" id="gheight" style="width:4ch;" value="200"/>
-<input type="button" value="Update" onclick="AsciisvgDialog.graphit()"/>
-</div>
-<HR>
-<div class="orow">
-<input type="button" value="Add Graph" onclick="AsciisvgDialog.addgraph()"/>
-<label for="graphs">Graphs:</label> <select id="graphs" onchange="AsciisvgDialog.loadeqn()"></select>
-<input type="button" value="Replace Selected Graph" onclick="AsciisvgDialog.replacegraph()"/>
-<input type="button" value="Remove" onclick="AsciisvgDialog.removegraph()"/>
-<label for="alignment" class="sr-only" style="position:absolute;left:-9999px">Alignment</label>
-<select id="alignment" onchange="AsciisvgDialog.graphit()">
-<option value="text-top">Top</option>
-<option value="middle">Middle</option>
-<option value="text-bottom">Bottom</option>
-<option value="left">Float left</option>
-<option value="right">Float right</option>
-</select>
+	<input type="button" value="Add Graph" onclick="AsciisvgDialog.addgraph()"/>
+	<span class="fld"><label for="graphs">Graphs:</label>
+	<select id="graphs" onchange="AsciisvgDialog.loadeqn()"></select></span>
+	<input type="button" value="Replace Selected Graph" onclick="AsciisvgDialog.replacegraph()"/>
+	<input type="button" value="Remove" onclick="AsciisvgDialog.removegraph()"/>
+	<select id="alignment" onchange="AsciisvgDialog.graphit()" aria-label="Alignment">
+		<option value="text-top">Top</option>
+		<option value="middle">Middle</option>
+		<option value="text-bottom">Bottom</option>
+		<option value="left">Float left</option>
+		<option value="right">Float right</option>
+	</select>
 </div>
 <hr/>
 <div id="preview"><embed id="previewsvg" type="image/svg+xml" style="width: 300px; height: 200px; vertical-align: middle; float: none;" sscr="-7.5,7.5,-5,5,1,1,1,1,1,300,200" /></div>
 <img style="display:none;" id="previewimg" />
 <div style="display:flex; margin-top:5px; gap:5px;">
 	<label for="alt">Custom alt text:</label>
-	<textarea rows=1 id=alt style="flex:1;resize:vertical"></textarea>
+	<textarea rows="1" id="alt" style="flex:1;min-width:0;resize:vertical"></textarea>
 </div>
 
 </form>
