@@ -708,11 +708,11 @@ if ($overwriteBody==1) {
            echo 'var blockiconsrc="'.$staticroot.'/img/'.$CFG['CPS']['miniicons']['folder'].'";';
 		   echo 'var caneditallnames=true;';
 		   echo "</script>";
-		   echo "<script src=\"$staticroot/javascript/nestedjq.js?v=021426\"></script>";
+		   echo "<script src=\"$staticroot/javascript/nestedjq.js?v=112926\"></script>";
 		   echo '<p><button type="button" onclick="quickviewexpandAll()">'._("Expand All").'</button> ';
 		   echo '<button type="button" onclick="quickviewcollapseAll()">'._("Collapse All").'</button> ';
 		   echo '<button type="button" onclick="addnewblock()">'._("Add Block").'</button></p>';
-		   echo '<div class="sr-only" tabindex=0 onfocus="this.className=\'\'">'._('Keyboard instructions: In the tree, use arrow keys to move within the tree. On an item, press Tab to edit the title and access links. To rearrange, press Space to select the item, then use the arrow keys to rearrange the item up or down, left to move out of a branch, right to move into a branch when positioned below it. Press Space again to deselect.').'</div>';
+		   echo '<div id="qviewtree-kbhelp" class="sr-only" tabindex=0 onfocus="this.className=\'\'">'._('Keyboard instructions: In the tree, use the Up and Down arrow keys to move between items, Right to expand a group or move into it, Left to collapse a group or move to its parent, and Home or End to jump to the first or last item. Type a letter to jump to an item starting with that letter. On an item, press Tab to reach the title edit box and the item links, or press Enter or F2 to edit the title. While editing, press Enter to finish or Escape to cancel. Press Escape in the links to return to the item. To rearrange, press Space to pick up the item, then use Up and Down to move it, Left to move it out of a group, and Right to move it into the group just above it. Press Space again to drop it, or Escape to cancel the move.').'</div>';
 		   echo '<ul id=qviewtree class=qview>';
 		   quickview($items,0);
 		   echo '</ul>';
