@@ -689,7 +689,7 @@ if ($overwriteBody==1) {
 		fields.forEach(function(f) {
 			var line = el('div');
 			line.appendChild(el('label', {'for':'sf_' + n + '_' + f.m}, f.label + ': '));
-			var m = el('select', {id:'sf_' + n + '_' + f.m, 'data-k':f.m});
+			var m = el('select', {id:'sf_' + n + '_' + f.m, 'data-k':f.m, style:'field-sizing:content'});
 			m.appendChild(el('option', {value:'inherit'}, L.same));
 			f.ch.forEach(function(c) { m.appendChild(el('option', {value:c[0]}, c[1])); });
 			m.value = data[f.m] || 'inherit';

@@ -194,33 +194,31 @@ $vueData = array(
 				<button type=button class="secondarybtn" @click="removeSectionDates(i)"><?php echo _('Remove');?></button>
 				<!-- date fields stay hidden until a section is chosen (or a new section name is typed) -->
 				<div v-show="sd.section !== '' && (sd.section !== '__new__' || sd.newsection.trim() !== '')">
-				<span><?php echo _('Start');?>: </span>
-				<select v-model="sd.smode" :aria-label="'<?php echo _('Section start');?>'">
+				<label :for="'sd_smode'+i"><?php echo _('Available After');?>: </label>
+				<select v-model="sd.smode" :id="'sd_smode'+i" style="field-sizing:content">
 					<option value="inherit"><?php echo _('Same as default');?></option>
 					<option value="0"><?php echo _('Available always until end date');?></option>
 					<option value="date"><?php echo _('Available after');?></option>
-				</select>
-				<span v-show="sd.smode=='date'">
+				</select> <span v-show="sd.smode=='date'">
 					<input type=text size=10 :name="'sd_sdate'+i" v-model="sd.sdate" aria-label="<?php echo _('show after date');?>">
 					<a href="#" @click.prevent="displayDatePicker('sd_sdate'+i, $event.currentTarget)"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
 					<?php echo _('at');?> <input type=text size=8 v-model="sd.stime" aria-label="<?php echo _('show after time');?>">
 				</span>
 				<br/>
-				<span><?php echo _('End');?>: </span>
-				<select v-model="sd.emode" aria-label="<?php echo _('Section end');?>">
+				<label :for="'sd_emode'+i"><?php echo _('Available Until');?>: </label>
+				<select v-model="sd.emode" :id="'sd_emode'+i" style="field-sizing:content">
 					<option value="inherit"><?php echo _('Same as default');?></option>
 					<option value="2000000000"><?php echo _('Available always after start date');?></option>
 					<option value="date"><?php echo _('Due');?></option>
-				</select>
-				<span v-show="sd.emode=='date'">
+				</select> <span v-show="sd.emode=='date'">
 					<input type=text size=10 :name="'sd_edate'+i" v-model="sd.edate" aria-label="<?php echo _('show until date');?>">
 					<a href="#" @click.prevent="displayDatePicker('sd_edate'+i, $event.currentTarget)"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
 					<?php echo _('at');?> <input type=text size=8 v-model="sd.etime" aria-label="<?php echo _('show until time');?>">
 				</span>
 				<span v-show="allowlate > 0">
 					<br/>
-					<span><?php echo _('LatePass cutoff');?>: </span>
-					<select v-model="sd.lpmode" aria-label="<?php echo _('Section latepass cutoff');?>">
+					<label :for="'sd_lpmode'+i"><?php echo _('LatePass cutoff');?>: </label>
+					<select v-model="sd.lpmode" :id="'sd_lpmode'+i">
 						<option value="inherit"><?php echo _('Same as default');?></option>
 						<option value="date"><?php echo _('No extensions past');?></option>
 					</select>
