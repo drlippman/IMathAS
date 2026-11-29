@@ -1,28 +1,28 @@
 {
-  "_i18n-legacy.js?v=C0jg2hip": {
-    "file": "js/i18n-legacy.js?v=C0jg2hip",
+  "_i18n-legacy.js?v=D0oWT22R": {
+    "file": "js/i18n-legacy.js?v=D0oWT22R",
     "name": "i18n",
     "dynamicImports": [
       "src/locales/de-legacy.ftl?raw",
-      "_i18n-legacy.js?v=C0jg2hip"
+      "_i18n-legacy.js?v=D0oWT22R"
     ]
   },
   "gbviewassess-legacy.html": {
-    "file": "js/gbviewassess-legacy.js?v=D5821fWg",
+    "file": "js/gbviewassess-legacy.js?v=TLDo4Y_H",
     "name": "gbviewassess",
     "src": "gbviewassess-legacy.html",
     "isEntry": true,
     "imports": [
-      "_i18n-legacy.js?v=C0jg2hip"
+      "_i18n-legacy.js?v=D0oWT22R"
     ]
   },
   "index-legacy.html": {
-    "file": "js/index-legacy.js?v=CVY6UABV",
+    "file": "js/index-legacy.js?v=DFZ-kjdy",
     "name": "index",
     "src": "index-legacy.html",
     "isEntry": true,
     "imports": [
-      "_i18n-legacy.js?v=C0jg2hip"
+      "_i18n-legacy.js?v=D0oWT22R"
     ],
     "dynamicImports": [
       "src/views/Videocued-legacy.vue",
@@ -37,33 +37,33 @@
     "isDynamicEntry": true
   },
   "src/views/Drill-legacy.vue": {
-    "file": "js/Drill-legacy.js?v=GPvaWGVo",
+    "file": "js/Drill-legacy.js?v=CkkTUeq_",
     "name": "Drill",
     "src": "src/views/Drill-legacy.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_i18n-legacy.js?v=C0jg2hip",
-      "index-legacy.html"
+      "index-legacy.html",
+      "_i18n-legacy.js?v=D0oWT22R"
     ]
   },
   "src/views/Livepoll-legacy.vue": {
-    "file": "js/Livepoll-legacy.js?v=Dca174Mm",
+    "file": "js/Livepoll-legacy.js?v=CuyVHe9w",
     "name": "Livepoll",
     "src": "src/views/Livepoll-legacy.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_i18n-legacy.js?v=C0jg2hip",
-      "index-legacy.html"
+      "index-legacy.html",
+      "_i18n-legacy.js?v=D0oWT22R"
     ]
   },
   "src/views/Videocued-legacy.vue": {
-    "file": "js/Videocued-legacy.js?v=CcYgklKN",
+    "file": "js/Videocued-legacy.js?v=CFJi7NsW",
     "name": "Videocued",
     "src": "src/views/Videocued-legacy.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_i18n-legacy.js?v=C0jg2hip",
-      "index-legacy.html"
+      "index-legacy.html",
+      "_i18n-legacy.js?v=D0oWT22R"
     ]
   },
   "vite/legacy-polyfills-legacy": {
@@ -72,30 +72,30 @@
     "src": "vite/legacy-polyfills-legacy",
     "isEntry": true
   },
-  "_i18n.js?v=DmXq1jpA": {
-    "file": "js/i18n.js?v=DmXq1jpA",
+  "_i18n.js?v=DAJZV0ka": {
+    "file": "js/i18n.js?v=DAJZV0ka",
     "name": "i18n",
     "dynamicImports": [
       "src/locales/de.ftl?raw",
-      "_i18n.js?v=DmXq1jpA"
+      "_i18n.js?v=DAJZV0ka"
     ]
   },
   "gbviewassess.html": {
-    "file": "js/gbviewassess.js?v=ClcZyBW7",
+    "file": "js/gbviewassess.js?v=X5RxxKSw",
     "name": "gbviewassess",
     "src": "gbviewassess.html",
     "isEntry": true,
     "imports": [
-      "_i18n.js?v=DmXq1jpA"
+      "_i18n.js?v=DAJZV0ka"
     ]
   },
   "index.html": {
-    "file": "js/index.js?v=DLZv3OST",
+    "file": "js/index.js?v=CHpfXL8K",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_i18n.js?v=DmXq1jpA"
+      "_i18n.js?v=DAJZV0ka"
     ],
     "dynamicImports": [
       "src/views/Videocued.vue",
@@ -110,33 +110,33 @@
     "isDynamicEntry": true
   },
   "src/views/Drill.vue": {
-    "file": "js/Drill.js?v=V4FuehZ1",
+    "file": "js/Drill.js?v=MR6wVVZK",
     "name": "Drill",
     "src": "src/views/Drill.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_i18n.js?v=DmXq1jpA",
-      "index.html"
+      "index.html",
+      "_i18n.js?v=DAJZV0ka"
     ]
   },
   "src/views/Livepoll.vue": {
-    "file": "js/Livepoll.js?v=C--I0rot",
+    "file": "js/Livepoll.js?v=Cz1vA6n2",
     "name": "Livepoll",
     "src": "src/views/Livepoll.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_i18n.js?v=DmXq1jpA",
-      "index.html"
+      "index.html",
+      "_i18n.js?v=DAJZV0ka"
     ]
   },
   "src/views/Videocued.vue": {
-    "file": "js/Videocued.js?v=Bp5juv5Z",
+    "file": "js/Videocued.js?v=D-wpnIg-",
     "name": "Videocued",
     "src": "src/views/Videocued.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_i18n.js?v=DmXq1jpA",
-      "index.html"
+      "index.html",
+      "_i18n.js?v=DAJZV0ka"
     ]
   },
   "style.css": {
