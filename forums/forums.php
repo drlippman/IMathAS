@@ -64,7 +64,9 @@
 	//get general forum info and page order
 	$now = time();
 	$query = "SELECT * FROM imas_forums WHERE imas_forums.courseid=:courseid";
-	$hassectiondates = (!$isteacher && isset($studentid) && !$inInstrStuView && !empty($studentinfo['section']));
+	require_once "../includes/sectiondates.php";
+	$datesection = currentDateSection(); // student's or section-limited tutor's section
+	$hassectiondates = (!$isteacher && isset($studentid) && $datesection !== '');
 	if ($hassectiondates) {
 		//start date check has to wait until section dates are applied
 		$query .= " AND (imas_forums.avail=2 OR imas_forums.avail=1)";
@@ -85,23 +87,15 @@
 		}
 	}
 
-	// section dates for students
-	if (isset($studentid) && !$inInstrStuView && !empty($studentinfo['section'])) {
-		require_once "../includes/sectiondates.php";
-		$secmap = loadSectionDates($cid, $studentinfo['section']);
+	// section dates; for students, also do the start date check skipped in the query.
+	// (Section-limited tutors just see their section's dates; they still see all forums.)
+	if ($datesection !== '') {
+		$secmap = loadSectionDates($cid, $datesection);
 		foreach ($forumdata as $fid=>$fd) {
 			$forumdata[$fid] = applySectionForum($fd, $secmap);
-			if ($forumdata[$fid]['avail']==1 && $forumdata[$fid]['startdate']>=$now) {
+			if ($hassectiondates && $forumdata[$fid]['avail']==1 && $forumdata[$fid]['startdate']>=$now) {
 				unset($forumdata[$fid]);
 			}
-		}
-	}
-	// section dates for section-limited tutors (display only; tutors still see all forums)
-	if (isset($tutorid) && !isset($teacherid) && !empty($tutorsection)) {
-		require_once "../includes/sectiondates.php";
-		$secmap = loadSectionDates($cid, $tutorsection);
-		foreach ($forumdata as $fid=>$fd) {
-			$forumdata[$fid] = applySectionForum($fd, $secmap);
 		}
 	}
 	//pull exceptions, as they may extend the enddate

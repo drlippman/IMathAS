@@ -28,7 +28,7 @@ $exceptions = array();
 $sectionExceptions = array(); // section dates, widen block windows like exceptions do
 if (!$viewall && isset($studentinfo['latepasses'])) {
 	$exceptions = loadExceptions($cid, $userid);
-	$sectionExceptions = loadSectionItemDates($cid, $studentinfo['section'] ?? '');
+	$sectionExceptions = loadSectionItemDates($cid, currentDateSection());
 	require_once "../includes/exceptionfuncs.php";
 	$exceptionfuncs = new ExceptionFuncs($userid, $cid, true, $studentinfo['latepasses'], $latepasshrs);
 }

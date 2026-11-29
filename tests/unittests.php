@@ -135,7 +135,30 @@ echo "Testing default_enddate is kept: ".(($res['default_enddate'] == 2000) ? '<
 $forumrow = ['id'=>9, 'startdate'=>1000, 'enddate'=>2000, 'postby'=>1500, 'replyby'=>1800];
 $res = applySectionForum($forumrow, ['F'=>[9=>['startdate'=>null, 'enddate'=>null, 'postby'=>0, 'replyby'=>2500]]]);
 echo "Testing forum overlay (postby 0 kept): ".(($res['postby'] === 0 && $res['replyby'] == 2500 && $res['enddate'] == 2000) ? '<span style="color:green">Pass</span>' : '<span style="color:red">Fail</span>').'<br/>';
-// report helper
-$rows = ['north'=>['section'=>'North', 'startdate'=>null, 'enddate'=>2600, 'LPcutoff'=>null]];
-$res = applySectionRowToDates($rows, ' NORTH ', ['startdate'=>1000, 'enddate'=>2000, 'LPcutoff'=>3000]);
-echo "Testing section name matching is trimmed and case-insensitive: ".(($res['enddate'] == 2600) ? '<span style="color:green">Pass</span>' : '<span style="color:red">Fail</span>').'<br/>';
+// forum shown always: section start/end ignored, postby/replyby still apply
+$res = applySectionForum($forumrow + ['avail'=>2], ['F'=>[9=>['startdate'=>5000, 'enddate'=>6000, 'postby'=>null, 'replyby'=>2500]]]);
+echo "Testing forum avail=2 ignores section start/end: ".(($res['startdate'] == 1000 && $res['enddate'] == 2000 && $res['replyby'] == 2500) ? '<span style="color:green">Pass</span>' : '<span style="color:red">Fail</span>').'<br/>';
+// course-wide helper
+$csd = CourseSectionDates::fromData(
+	['North'=>['A'=>[5=>['startdate'=>null, 'enddate'=>2600, 'LPcutoff'=>null], 7=>['startdate'=>null, 'enddate'=>2600, 'LPcutoff'=>null]],
+		'F'=>[9=>['startdate'=>null, 'enddate'=>null, 'postby'=>null, 'replyby'=>2500]]]],
+	[101=>' north ', 102=>'South'],
+	[7=>true]
+);
+$adates = ['startdate'=>1000, 'enddate'=>2000, 'LPcutoff'=>3000];
+$sectests2 = [
+	['section name matching is trimmed and case-insensitive', $csd->assessDates(5, ' NORTH ', $adates)['enddate'] == 2600],
+	['per-user lookup uses the student\'s section', $csd->assessDatesForUser(5, 101, $adates)['enddate'] == 2600],
+	['student in another section gets defaults', $csd->assessDatesForUser(5, 102, $adates)['enddate'] == 2000],
+	['unknown student gets defaults', $csd->assessDatesForUser(5, 999, $adates)['enddate'] == 2000],
+	['LTI-dated assessment ignores section dates', $csd->assessDates(7, 'North', $adates)['enddate'] == 2000],
+	['LPcutoff before section end is dropped', $csd->assessDates(5, 'North', ['startdate'=>1000, 'enddate'=>2000, 'LPcutoff'=>2300])['LPcutoff'] == 0],
+	['forum dates by section', $csd->forumDates(9, 'north', $forumrow)['replyby'] == 2500],
+	['rowsFor matches case-insensitively', count($csd->rowsFor('NORTH', 'A')) == 2 && count($csd->rowsFor('South', 'A')) == 0],
+	['empty helper', CourseSectionDates::fromData([])->isEmpty() && !$csd->isEmpty()],
+];
+foreach ($sectests2 as $test) {
+	echo "Testing ".Sanitize::encodeStringForDisplay($test[0]).": ";
+	echo $test[1] ? '<span style="color:green">Pass</span>' : '<span style="color:red">Fail</span>';
+	echo '<br/>';
+}

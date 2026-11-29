@@ -52,7 +52,7 @@
 				$stm = $DBH->prepare("SELECT enddate FROM imas_assessments WHERE id=:id");
 				$stm->execute(array(':id'=>$aid));
 				$enddate = $stm->fetchColumn(0);
-				$enddate = applyStudentSectionAssessDates($cid, $aid, array('enddate'=>$enddate))['enddate'];
+				$enddate = applySectionAssessDates($cid, $aid, currentDateSection(), array('enddate'=>$enddate))['enddate'];
 				//if it's past original due date and latepass is for less than latepasshrs past now, too late
 				if ($now > $enddate && $row['enddate'] < strtotime("+".$latepasshrs." hours", $now)) {
 					echo '<p>Too late to un-use this LatePass</p>';
@@ -101,7 +101,7 @@
 		$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 		list($allowlate,$enddate,$startdate,$LPcutoff,$exceptionpenalty,$exceptionpenaltyinterval) =$stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null,null,null];
 		if ($enddate !== null) {
-			$secv = applyStudentSectionAssessDates($cid, $aid, array('startdate'=>$startdate, 'enddate'=>$enddate, 'LPcutoff'=>$LPcutoff));
+			$secv = applySectionAssessDates($cid, $aid, currentDateSection(), array('startdate'=>$startdate, 'enddate'=>$enddate, 'LPcutoff'=>$LPcutoff));
 			$startdate = $secv['startdate']; $enddate = $secv['enddate']; $LPcutoff = $secv['LPcutoff'];
 		}
 		if ($enddate === null || $enddate === false) {
@@ -204,7 +204,7 @@
 		$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 		list($allowlate,$enddate,$startdate,$timelimit,$LPcutoff,$aVer,$exceptionpenalty,$exceptionpenaltyinterval) =$stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null,null,null,null,null];
 		if ($enddate !== null) {
-			$secv = applyStudentSectionAssessDates($cid, $aid, array('startdate'=>$startdate, 'enddate'=>$enddate, 'LPcutoff'=>$LPcutoff));
+			$secv = applySectionAssessDates($cid, $aid, currentDateSection(), array('startdate'=>$startdate, 'enddate'=>$enddate, 'LPcutoff'=>$LPcutoff));
 			$startdate = $secv['startdate']; $enddate = $secv['enddate']; $LPcutoff = $secv['LPcutoff'];
 		}
 		if ($enddate === null || $enddate === false) {

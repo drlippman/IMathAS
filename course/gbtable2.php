@@ -522,7 +522,7 @@ function gbtable() {
 			$line['startdate'] = 0;
 			$line['enddate'] = 2000000000;
 		}
-		$fdef[$kcnt] = array('startdate'=>$line['startdate'], 'enddate'=>$line['enddate'], 'postby'=>$line['postby'], 'replyby'=>$line['replyby']);
+		$fdef[$kcnt] = array('startdate'=>$line['startdate'], 'enddate'=>$line['enddate'], 'postby'=>$line['postby'], 'replyby'=>$line['replyby'], 'avail'=>$line['avail']);
 		$enddate[$kcnt] = $line['enddate'];
 		$startdate[$kcnt] = $line['startdate'];
 		if ($now < $line['startdate']) {
@@ -1037,32 +1037,18 @@ function gbtable() {
 
 	$assessidx = array_flip($assessments);
 
-	// section dates: per-student effective assessment dates
+	// section dates: per-student effective assessment and forum dates
 	require_once "../includes/sectiondates.php";
-	$allSecDates = loadAllSectionDates($cid);
-	$secOfUser = array();
-	$ltiDated = array();
-	if (count($allSecDates) > 0) {
-		$stmsec = $DBH->prepare("SELECT userid,section FROM imas_students WHERE courseid=?");
-		$stmsec->execute(array($cid));
-		while ($rsec = $stmsec->fetch(PDO::FETCH_NUM)) { $secOfUser[$rsec[0]] = sectionKey($rsec[1]); }
-		$stmsec = $DBH->prepare("SELECT id FROM imas_assessments WHERE courseid=? AND date_by_lti>0");
-		$stmsec->execute(array($cid));
-		while ($rsec = $stmsec->fetch(PDO::FETCH_NUM)) { $ltiDated[$rsec[0]] = true; }
-	}
-	// returns array(startdate, enddate, LPcutoff) for assessment index $i and user $uid
-	$effAssessDates = function ($i, $uid) use (&$startdate, &$enddate, &$LPcutoff, &$assessments, &$allSecDates, &$secOfUser, &$ltiDated) {
-		$d = array($startdate[$i], $enddate[$i], $LPcutoff[$i]);
-		$k = $secOfUser[$uid] ?? '';
-		$aid = $assessments[$i] ?? null;
-		if ($k !== '' && $aid !== null && isset($allSecDates[$k]['A'][$aid]) && empty($ltiDated[$aid])) {
-			$o = $allSecDates[$k]['A'][$aid];
-			if ($o['startdate'] !== null) { $d[0] = (int) $o['startdate']; }
-			if ($o['enddate'] !== null) { $d[1] = (int) $o['enddate']; }
-			if ($o['LPcutoff'] !== null) { $d[2] = (int) $o['LPcutoff']; }
-			if ($d[2] > 0 && $d[2] < $d[1]) { $d[2] = 0; }
+	$secDates = new CourseSectionDates($cid);
+	// array(startdate, enddate, LPcutoff) for assessment index $i, for user $uid
+	// (or for $section, if given)
+	$effAssessDates = function ($i, $uid, $section = null) use (&$startdate, &$enddate, &$LPcutoff, &$assessments, $secDates) {
+		$vals = array('startdate'=>$startdate[$i], 'enddate'=>$enddate[$i], 'LPcutoff'=>$LPcutoff[$i]);
+		if (!$secDates->isEmpty() && isset($assessments[$i])) {
+			$sec = ($section !== null) ? $section : $secDates->sectionOf($uid);
+			$vals = $secDates->assessDates($assessments[$i], $sec, $vals);
 		}
-		return $d;
+		return array($vals['startdate'], $vals['enddate'], $vals['LPcutoff']);
 	};
 	// forum status (0 past, 1 current, 2 future) and effective due date for a set of forum dates
 	$forumStatus = function ($d) use ($now) {
@@ -1083,19 +1069,16 @@ function gbtable() {
 		}
 		return array($status, $ed);
 	};
-	// by-student forum availability from section dates
-	if (count($allSecDates) > 0 && count($fdef) > 0) {
-		$fidx = array_flip($discuss);
-		foreach ($secOfUser as $suid => $skey) {
-			if ($skey === '' || !isset($sturow[$suid]) || !isset($allSecDates[$skey]['F'])) { continue; }
-			foreach ($allSecDates[$skey]['F'] as $sfid => $o) {
+	$fidx = array_flip($discuss);
+	// by-student availability from section dates (individual exceptions below override)
+	if (!$secDates->isEmpty()) {
+		foreach ($secDates->studentSections() as $suid => $skey) {
+			if ($skey === '' || !isset($sturow[$suid])) { continue; }
+			// forums
+			foreach ($secDates->rowsFor($skey, 'F') as $sfid => $unused) {
 				if (!isset($fidx[$sfid]) || !isset($discusscol[$sfid])) { continue; }
 				$fi = $fidx[$sfid];
-				$d = $fdef[$fi];
-				foreach (array('startdate','enddate','postby','replyby') as $ff) {
-					if ($o[$ff] !== null) { $d[$ff] = (int) $o[$ff]; }
-				}
-				list($fst, $fed) = $forumStatus($d);
+				list($fst, $fed) = $forumStatus($secDates->forumDates($sfid, $skey, $fdef[$fi]));
 				$availstuF[$sturow[$suid]][$sfid] = $fst;
 				if ($limuser <= 0 && $secfilter == -1 && $fst < ($gb[0][1][$discusscol[$sfid]][18] ?? $gb[0][1][$discusscol[$sfid]][3])) {
 					$gb[0][1][$discusscol[$sfid]][18] = $fst; // lowest status in any section
@@ -1106,14 +1089,9 @@ function gbtable() {
 					$gb[0][1][$discusscol[$sfid]][11] = $fed;
 				}
 			}
-		}
-	}
-	// by-student availability from section dates (individual exceptions below override)
-	if (count($allSecDates) > 0) {
-		foreach ($secOfUser as $suid => $skey) {
-			if ($skey === '' || !isset($sturow[$suid]) || !isset($allSecDates[$skey]['A'])) { continue; }
-			foreach ($allSecDates[$skey]['A'] as $said => $unused) {
-				if (!isset($assessidx[$said]) || !isset($assesscol[$said]) || !empty($ltiDated[$said])) { continue; }
+			// assessments
+			foreach ($secDates->rowsFor($skey, 'A') as $said => $unused) {
+				if (!isset($assessidx[$said]) || !isset($assesscol[$said]) || $secDates->isLtiDated($said)) { continue; }
 				$si = $assessidx[$said];
 				list($es, $ee, $elp) = $effAssessDates($si, $suid);
 				$sst = ($now < $es) ? 2 : (($now < $ee) ? 1 : 0);
@@ -1130,35 +1108,27 @@ function gbtable() {
 		}
 	}
 
-	// section filter set: show that section's dates in the column headers
-	if ($secfilter != -1 && $limuser <= 0 && count($allSecDates) > 0) {
-		$fkey = sectionKey($secfilter);
-		if ($fkey !== '' && isset($allSecDates[$fkey])) {
-			foreach (($allSecDates[$fkey]['A'] ?? array()) as $said => $unused) {
-				if (!isset($assessidx[$said]) || !isset($assesscol[$said]) || !empty($ltiDated[$said])) { continue; }
-				$si = $assessidx[$said];
-				$hc = $assesscol[$said];
-				$secOfUser[-1] = $fkey; // sentinel pseudo-user in the filtered section
-				list($es, $ee, $elp) = $effAssessDates($si, -1);
-				unset($secOfUser[-1]);
-				$gb[0][1][$hc][3] = ($now < $es) ? 2 : (($now < $ee) ? 1 : 0);
-				if (isset($gb[0][1][$hc][11])) { $gb[0][1][$hc][11] = $ee; }
-				$gb[0][1][$hc][14] = $elp;
-			}
-			if (count($fdef) > 0) {
-				$fidx = array_flip($discuss);
-				foreach (($allSecDates[$fkey]['F'] ?? array()) as $sfid => $o) {
-					if (!isset($fidx[$sfid]) || !isset($discusscol[$sfid])) { continue; }
-					$d = $fdef[$fidx[$sfid]];
-					foreach (array('startdate','enddate','postby','replyby') as $ff) {
-						if ($o[$ff] !== null) { $d[$ff] = (int) $o[$ff]; }
-					}
-					list($fst, $fed) = $forumStatus($d);
-					$hc = $discusscol[$sfid];
-					$gb[0][1][$hc][3] = $fst;
-					if (isset($gb[0][1][$hc][11])) { $gb[0][1][$hc][11] = $fed; }
-				}
-			}
+	// section filter set: show that section's dates in the column headers.
+	// $avail is set too: category possibles are built from it, and must match
+	// the header status for the per-student adjustments to work.
+	if ($secfilter != -1 && $limuser <= 0 && !$secDates->isEmpty()) {
+		foreach ($secDates->rowsFor($secfilter, 'A') as $said => $unused) {
+			if (!isset($assessidx[$said]) || !isset($assesscol[$said]) || $secDates->isLtiDated($said)) { continue; }
+			$si = $assessidx[$said];
+			$hc = $assesscol[$said];
+			list($es, $ee, $elp) = $effAssessDates($si, null, $secfilter);
+			$avail[$si] = ($now < $es) ? 2 : (($now < $ee) ? 1 : 0);
+			$gb[0][1][$hc][3] = $avail[$si];
+			if (isset($gb[0][1][$hc][11])) { $gb[0][1][$hc][11] = $ee; }
+			$gb[0][1][$hc][14] = $elp;
+		}
+		foreach ($secDates->rowsFor($secfilter, 'F') as $sfid => $unused) {
+			if (!isset($fidx[$sfid]) || !isset($discusscol[$sfid])) { continue; }
+			list($fst, $fed) = $forumStatus($secDates->forumDates($sfid, $secfilter, $fdef[$fidx[$sfid]]));
+			$hc = $discusscol[$sfid];
+			$avail[$fidx[$sfid]] = $fst;
+			$gb[0][1][$hc][3] = $fst;
+			if (isset($gb[0][1][$hc][11])) { $gb[0][1][$hc][11] = $fed; }
 		}
 	}
 
@@ -1178,7 +1148,7 @@ function gbtable() {
 			if (!isset($assesscol[$r['typeid']])) {
 				continue; //assessment is hidden
 			}
-			if (isset($assessidx[$r['typeid']]) && empty($ltiDated[$r['typeid']])) { // section dates are the base for exceptions
+			if (isset($assessidx[$r['typeid']])) { // section dates are the base for exceptions
 				list($r['startdate'], $r['enddate'], $r['LPcutoff']) = $effAssessDates($assessidx[$r['typeid']], $r['userid']);
 			}
 			if ($r['exceptionenddate'] > $courseenddate && ($now > $courseenddate || $r['islatepass'] > 0)) { //for grading purposes, cutoff exceptions at courseenddate

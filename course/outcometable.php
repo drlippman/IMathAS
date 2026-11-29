@@ -667,30 +667,14 @@ function outcometable() {
 
 	// section dates: per-student effective assessment dates
 	require_once "../includes/sectiondates.php";
-	$allSecDates = loadAllSectionDates($cid);
-	$secOfUser = array();
-	$ltiDated = array();
-	if (count($allSecDates) > 0) {
-		$stmsec = $DBH->prepare("SELECT userid,section FROM imas_students WHERE courseid=?");
-		$stmsec->execute(array($cid));
-		while ($rsec = $stmsec->fetch(PDO::FETCH_NUM)) { $secOfUser[$rsec[0]] = sectionKey($rsec[1]); }
-		$stmsec = $DBH->prepare("SELECT id FROM imas_assessments WHERE courseid=? AND date_by_lti>0");
-		$stmsec->execute(array($cid));
-		while ($rsec = $stmsec->fetch(PDO::FETCH_NUM)) { $ltiDated[$rsec[0]] = true; }
-	}
+	$secDates = new CourseSectionDates($cid);
 	// returns array(startdate, enddate, LPcutoff) for assessment index $i and user $uid
-	$effAssessDates = function ($i, $uid) use (&$startdate, &$enddate, &$LPcutoff, &$assessments, &$allSecDates, &$secOfUser, &$ltiDated) {
-		$d = array($startdate[$i], $enddate[$i], $LPcutoff[$i]);
-		$k = $secOfUser[$uid] ?? '';
-		$aid = $assessments[$i] ?? null;
-		if ($k !== '' && $aid !== null && isset($allSecDates[$k]['A'][$aid]) && empty($ltiDated[$aid])) {
-			$o = $allSecDates[$k]['A'][$aid];
-			if ($o['startdate'] !== null) { $d[0] = (int) $o['startdate']; }
-			if ($o['enddate'] !== null) { $d[1] = (int) $o['enddate']; }
-			if ($o['LPcutoff'] !== null) { $d[2] = (int) $o['LPcutoff']; }
-			if ($d[2] > 0 && $d[2] < $d[1]) { $d[2] = 0; }
+	$effAssessDates = function ($i, $uid) use (&$startdate, &$enddate, &$LPcutoff, &$assessments, $secDates) {
+		$vals = array('startdate'=>$startdate[$i], 'enddate'=>$enddate[$i], 'LPcutoff'=>$LPcutoff[$i]);
+		if (!$secDates->isEmpty() && isset($assessments[$i])) {
+			$vals = $secDates->assessDatesForUser($assessments[$i], $uid, $vals);
 		}
-		return $d;
+		return array($vals['startdate'], $vals['enddate'], $vals['LPcutoff']);
 	};
 	$query = "SELECT ias.id,ias.assessmentid,ias.questions,ias.bestscores,ias.starttime,ias.endtime,ias.timeontask,ias.feedback,ias.userid FROM imas_assessment_sessions AS ias,imas_assessments AS ia ";
 	$query .= "WHERE ia.id=ias.assessmentid AND ia.courseid=:courseid ";

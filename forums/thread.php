@@ -59,7 +59,7 @@ if ($forumcourseid != $cid) {
 
 // apply section dates for students
 require_once "../includes/sectiondates.php";
-$secrow = applyStudentSectionForum($cid, ['startdate'=>$startdate, 'enddate'=>$enddate, 'postby'=>$postby, 'replyby'=>$replyby], $forumid);
+$secrow = applySectionForumDates($cid, $forumid, currentDateSection(), ['startdate'=>$startdate, 'enddate'=>$enddate, 'postby'=>$postby, 'replyby'=>$replyby, 'avail'=>$avail]);
 list($startdate, $enddate, $postby, $replyby) = [$secrow['startdate'], $secrow['enddate'], $secrow['postby'], $secrow['replyby']];
 
 if (($isteacher || isset($tutorid)) && isset($_POST['score'])) {

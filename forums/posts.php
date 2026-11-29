@@ -157,7 +157,7 @@ if ($forumcourseid != $cid) {
 
 // apply section dates for students
 require_once "../includes/sectiondates.php";
-$secrow = applyStudentSectionForum($cid, ['enddate'=>$enddate, 'postby'=>$postby, 'replyby'=>$replyby], $forumid);
+$secrow = applySectionForumDates($cid, $forumid, currentDateSection(), ['enddate'=>$enddate, 'postby'=>$postby, 'replyby'=>$replyby, 'avail'=>$avail]);
 list($enddate, $postby, $replyby) = [$secrow['enddate'], $secrow['postby'], $secrow['replyby']];
 
 if (isset($_GET['markunread'])) {

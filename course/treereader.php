@@ -302,8 +302,8 @@ if (!$viewall) {
 	}
 	//update block start/end dates to show blocks containing items with exceptions
 	$sectionExceptions = array();
-	if (!$viewall && !empty($studentinfo['section'])) {
-		$sectionExceptions = loadSectionItemDates($cid, $studentinfo['section']);
+	if (!$viewall) {
+		$sectionExceptions = loadSectionItemDates($cid, currentDateSection());
 	}
 	if (count($exceptions)>0 || !empty($sectionExceptions)) {
 		upsendexceptions($items);
@@ -354,13 +354,7 @@ function printlist($items) {
 				 $stm = $DBH->prepare("SELECT name,summary,startdate,enddate,reviewdate,LPcutoff,deffeedback,reqscore,reqscorejson,reqscoretype,avail,allowlate,timelimit,displaymethod,ver,id,date_by_lti FROM imas_assessments WHERE id=:id AND courseid=:cid");
 				 $stm->execute(array(':id'=>$typeid, ':cid'=>$cid));
 				 $line = $stm->fetch(PDO::FETCH_ASSOC);
-				 global $tutorid, $tutorsection;
-				 $datesec = '';
-				 if (!$viewall && !empty($studentinfo['section'])) {
-					 $datesec = $studentinfo['section'];
-				 } else if ($viewall && isset($tutorid) && !empty($tutorsection)) {
-					 $datesec = $tutorsection;
-				 }
+				 $datesec = currentDateSection();
 				 if ($datesec !== '') {
 					 $line = applySectionAssess($line, loadSectionDates($cid, $datesec));
 				 }

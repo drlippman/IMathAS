@@ -247,7 +247,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	$sectionExceptions = array(); // section dates, widen block windows like exceptions do
 	if (!isset($teacherid) && !isset($tutorid)) {
 		$exceptions = loadExceptions($cid, $userid);
-		$sectionExceptions = loadSectionItemDates($cid, $studentinfo['section'] ?? '');
+		$sectionExceptions = loadSectionItemDates($cid, currentDateSection());
         $excused = loadExcusals($cid, $userid);
 	}
 	//update block start/end dates to show blocks containing items with exceptions

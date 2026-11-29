@@ -74,15 +74,10 @@ function getitemstolookup($items,$inpublic,$viewall,&$tolookup,$onlyopen,$ispubl
 *	$limited:	True to only return ids and names/summaries
 ***/
 function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=false,$limittype=false,$limited=false) {
-	global $DBH,$userid,$reqScoreData,$cid,$studentinfo,$tutorid,$tutorsection;
+	global $DBH,$userid,$reqScoreData,$cid;
 	// section dates overlay for students, and for section-limited tutors
 	$sectionMap = array('A'=>array(),'F'=>array());
-	$dateSection = '';
-	if (!$viewall && !empty($studentinfo['section'])) {
-		$dateSection = $studentinfo['section'];
-	} else if ($viewall && isset($tutorid) && !empty($tutorsection)) {
-		$dateSection = $tutorsection;
-	}
+	$dateSection = currentDateSection();
 	if ($dateSection !== '' && !$ispublic && !$limited && !empty($cid)) {
 		$sectionMap = loadSectionDates($cid, $dateSection);
 	}

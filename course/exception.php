@@ -237,7 +237,7 @@ if (!(isset($teacherid) || (isset($tutorid) && $tutoredit == 3))) { // loaded by
 		$row = $stm->fetch(PDO::FETCH_NUM);
 		// prefill with this student's section dates, if any
 		require_once "../includes/sectiondates.php";
-		$secv = applySectionAssessDatesBySection($cid, $aid, getStudentSection($cid, $uid), array('startdate'=>$row[0], 'enddate'=>$row[1]));
+		$secv = applySectionAssessDates($cid, $aid, getStudentSection($cid, $uid), array('startdate'=>$row[0], 'enddate'=>$row[1]));
 		$row[0] = $secv['startdate']; $row[1] = $secv['enddate'];
 		$sdate = tzdate("m/d/Y",$row[0]);
 		$edate = tzdate("m/d/Y",$row[1]);

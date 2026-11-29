@@ -24,18 +24,12 @@ function showcalendar($refpage, $toprightheader = '') {
 global $DBH;
 global $imasroot,$cid,$userid,$teacherid,$latepasses,$urlmode, $latepasshrs, $myrights;
 global $tzoffset, $tzname, $editingon, $exceptionfuncs, $courseUIver, $excused, $courseenddate;
-global $calsection, $calsectionedit, $studentinfo, $studentid, $tutorid, $tutorsection;
+global $calsection, $calsectionedit;
 
 // section whose dates are shown: set by showcalendar.php for instructor section view
 // and view-as-student; otherwise the current student's (or section-limited tutor's) own section
 if (!isset($calsection)) {
-	if (!isset($teacherid) && isset($studentid) && !isset($_SESSION['stuview'])) {
-		$calsection = trim((string) ($studentinfo['section'] ?? ''));
-	} else if (!isset($teacherid) && isset($tutorid) && !empty($tutorsection)) {
-		$calsection = $tutorsection;
-	} else {
-		$calsection = '';
-	}
+	$calsection = currentDateSection();
 }
 if (!isset($calsectionedit)) {
 	$calsectionedit = false;
@@ -574,9 +568,9 @@ while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 }
 
 if ($editingon) {
-    $query = "SELECT id,name,postby,replyby,startdate,enddate,caltag,allowlate FROM imas_forums WHERE (enddate>$exlowertime OR avail=2$secFor) AND avail>0 AND courseid=:courseid ORDER BY name";
+    $query = "SELECT id,name,postby,replyby,startdate,enddate,caltag,allowlate,avail FROM imas_forums WHERE (enddate>$exlowertime OR avail=2$secFor) AND avail>0 AND courseid=:courseid ORDER BY name";
 } else {
-    $query = "SELECT id,name,postby,replyby,startdate,enddate,caltag,allowlate FROM imas_forums WHERE avail>0 AND courseid=:courseid ORDER BY name";
+    $query = "SELECT id,name,postby,replyby,startdate,enddate,caltag,allowlate,avail FROM imas_forums WHERE avail>0 AND courseid=:courseid ORDER BY name";
 	// removed to allow for exceptions:
 	// (enddate>$exlowertime OR avail=2) AND ((postby>$exlowertime AND postby<$uppertime) OR (replyby>$exlowertime AND replyby<$uppertime)) AND 
 }

@@ -25,11 +25,12 @@ $isActualTeacher = $isteacher && !isset($instrPreviewId);
 $isRealStudent = (isset($studentid) && !isset($_SESSION['stuview']));
 
 if (!$isRealStudent) {
-  // keep section (loaded by validate.php; tutor's section for tutors) if there is one, so loadException can skip a lookup
+  // section whose dates apply (a section-limited tutor's, else none), so loadException can skip a lookup
+  require_once __DIR__ . '/../includes/sectiondates.php';
   $studentinfo = array(
     'latepasses' => 0,
     'timelimitmult' => 1,
-    'section' => $studentinfo['section'] ?? ($tutorsection ?? '')
+    'section' => currentDateSection()
   );
 }
 

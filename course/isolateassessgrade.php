@@ -291,10 +291,10 @@
 	$lines = array();
 	$hasUA = 0;
 	require_once "../includes/sectiondates.php";
-	$secrows = loadAssessSectionRows($cid, $aid);
+	$secDates = new CourseSectionDates($cid);
 	while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
 		// section dates are the base dates for this student
-		$sd = applySectionRowToDates($secrows, $line['section'] ?? '', array('startdate'=>$startdate, 'enddate'=>$enddate, 'LPcutoff'=>$LPcutoff));
+		$sd = $secDates->assessDates($aid, $line['section'] ?? '', array('startdate'=>$startdate, 'enddate'=>$enddate, 'LPcutoff'=>$LPcutoff));
 		$line['useexception'] = false;
 		if (isset($exceptions[$line['userid']])) {
 			$line['useexception'] = $exceptionfuncs->getCanUseAssessException($exceptions[$line['userid']], array('startdate'=>$sd['startdate'], 'enddate'=>$sd['enddate'], 'allowlate'=>$allowlate, 'LPcutoff'=>$sd['LPcutoff']), true);

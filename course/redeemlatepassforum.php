@@ -16,7 +16,7 @@
 		exit;
 	}
 
-	$stm = $DBH->prepare("SELECT id,allowlate,postby,replyby,enddate,startdate FROM imas_forums WHERE id=:id AND courseid=:cid");
+	$stm = $DBH->prepare("SELECT id,allowlate,postby,replyby,enddate,startdate,avail FROM imas_forums WHERE id=:id AND courseid=:cid");
 	$stm->execute(array(':id'=>$fid, ':cid'=>$cid));
 	$fdata = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($fdata === false) { 
@@ -24,7 +24,7 @@
 		exit;
 	}
 	require_once "../includes/sectiondates.php";
-	$fdata = applyStudentSectionForum($cid, $fdata);
+	$fdata = applySectionForumDates($cid, $fid, currentDateSection(), $fdata);
 	$allowlate = $fdata['allowlate'];
 	$postby = $fdata['postby'];
 	$replyby = $fdata['replyby'];

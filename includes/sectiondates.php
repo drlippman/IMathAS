@@ -182,10 +182,21 @@ function applySectionAssess($row, $map, $id = null) {
 	return $row;
 }
 
+// For a forum shown always (avail=2), only postby/replyby apply; pass avail in
+// $row when known so section start/end dates are ignored for such forums.
 function applySectionForum($row, $map, $id = null) {
 	if ($id === null) { $id = $row['id']; }
 	if (!isset($map['F'][$id])) { return $row; }
-	return sectionOverlay($row, $map['F'][$id], sectionDateFields('F'));
+	$fields = sectionForumFields($row['avail'] ?? null);
+	return sectionOverlay($row, $map['F'][$id], $fields);
+}
+
+// section-overridable forum fields given the forum's avail setting (null if unknown)
+function sectionForumFields($avail) {
+	if ($avail !== null && $avail == 2) {
+		return array('postby', 'replyby');
+	}
+	return sectionDateFields('F');
 }
 
 /**
@@ -246,10 +257,12 @@ function deleteSectionDates($itemtype, $itemid, $section = null) {
  * Form keys per field: startdate: smode/sdate/stime, enddate: emode/edate/etime,
  * LPcutoff: lpmode/lpdate/lptime, postby: pmode/pdate/ptime, replyby: rmode/rdate/rtime.
  * $defaults: the item's (new) default values for startdate and enddate, used for validation.
+ * $allowed: optional list of fields that may be set; others are saved as NULL (inherit).
+ *   Used for forums shown always (avail=2), where only postby/replyby apply.
  * Returns null if the JSON was absent/invalid (nothing changed), otherwise an array
  * of changes (section => ['old'=>vals|null, 'new'=>vals|null]) suitable for audit logging.
  */
-function saveSectionDatesFromForm($cid, $itemtype, $itemid, $json, $defaults) {
+function saveSectionDatesFromForm($cid, $itemtype, $itemid, $json, $defaults, $allowed = null) {
 	global $DBH;
 	if ($json === null || $json === '') { return null; }
 	$rows = json_decode($json, true);
@@ -291,6 +304,9 @@ function saveSectionDatesFromForm($cid, $itemtype, $itemid, $json, $defaults) {
 		foreach ($fields as $f) {
 			list($modeKey, $dateKey, $timeKey) = $keymap[$f];
 			$mode = (string) ($r[$modeKey] ?? 'inherit');
+			if ($allowed !== null && !in_array($f, $allowed, true)) {
+				$mode = 'inherit';
+			}
 			$v = null;
 			if ($mode === 'date') {
 				$d = trim((string) ($r[$dateKey] ?? '')); $t = trim((string) ($r[$timeKey] ?? ''));
@@ -329,38 +345,41 @@ function saveSectionDatesFromForm($cid, $itemtype, $itemid, $json, $defaults) {
 	return $changes;
 }
 
-/**
- * For the current student (not instructor view-as-student), overlay their
- * section's dates on a forum row. $row needs id (or pass $fid) plus any of
- * startdate, enddate, postby, replyby. Uses the section loaded by validate.php.
+/*
+ * Which section's dates apply. There are three ways to use section dates:
+ *  - For the current request's user: currentDateSection() picks the section, then
+ *    applySectionAssessDates()/applySectionForumDates() (one item) or
+ *    loadSectionDates() + applySectionAssess()/applySectionForum() (many items).
+ *  - For another known student: getStudentSection() + the same functions.
+ *  - Course-wide (gradebook, reports): the CourseSectionDates class.
+ * All of them end in applySectionAssess()/applySectionForum(), which hold the
+ * override rules (NULL inherits, date_by_lti, LPcutoff sanity, forum avail=2).
  */
-function applyStudentSectionForum($cid, $row, $fid = null) {
-	global $studentinfo, $studentid;
-	if (empty($studentid) || isset($_SESSION['stuview']) || empty($studentinfo['section'])) {
-		return $row;
+
+/**
+ * The section whose dates apply to the current request's user:
+ * a real student's own section, or a section-limited tutor's section.
+ * Teachers, and instructors in student view, get '' (default dates).
+ * Pages that let an instructor pick a section or student (calendar section view,
+ * view-as-student) choose the section themselves.
+ */
+function currentDateSection() {
+	global $studentid, $studentinfo, $teacherid, $tutorid, $tutorsection;
+	if (isset($studentid) && !isset($_SESSION['stuview'])) {
+		return trim((string) ($studentinfo['section'] ?? ''));
 	}
-	if ($fid === null) { $fid = $row['id']; }
-	return applySectionForum($row, loadSectionDates($cid, $studentinfo['section']), $fid);
+	if (isset($tutorid) && !isset($teacherid)) {
+		return trim((string) ($tutorsection ?? ''));
+	}
+	return '';
 }
 
 /**
- * For the current student, overlay their section's dates on an assessment's
- * startdate/enddate/LPcutoff values. $vals is an array with any of those keys.
- * Respects date_by_lti (looked up only when a section row exists).
+ * Overlay a section's dates on one assessment's startdate/enddate/LPcutoff
+ * values ($vals may have any of those keys). Respects date_by_lti (looked up
+ * only when the section has a row for this assessment).
  */
-function applyStudentSectionAssessDates($cid, $aid, $vals) {
-	global $studentinfo, $studentid;
-	if (empty($studentid) || isset($_SESSION['stuview']) || empty($studentinfo['section'])) {
-		return $vals;
-	}
-	return applySectionAssessDatesBySection($cid, $aid, $studentinfo['section'], $vals);
-}
-
-/**
- * Overlay a given section's dates on an assessment's startdate/enddate/LPcutoff
- * values ($vals may have any of those keys). Respects date_by_lti.
- */
-function applySectionAssessDatesBySection($cid, $aid, $section, $vals) {
+function applySectionAssessDates($cid, $aid, $section, $vals) {
 	global $DBH;
 	if (trim((string) $section) === '') { return $vals; }
 	$map = loadSectionDates($cid, $section);
@@ -375,30 +394,84 @@ function applySectionAssessDatesBySection($cid, $aid, $section, $vals) {
 }
 
 /**
- * For reports covering a whole assessment: section rows for one assessment,
- * keyed by sectionKey(). Empty if the assessment's dates are set by LTI.
+ * Overlay a section's dates on one forum's values. $row has any of startdate,
+ * enddate, postby, replyby, and should have avail; pass $fid if $row has no id.
  */
-function loadAssessSectionRows($cid, $aid) {
-	global $DBH;
-	$stm = $DBH->prepare("SELECT se.section,se.startdate,se.enddate,se.LPcutoff FROM imas_section_exceptions AS se
-		JOIN imas_assessments AS ia ON ia.id=se.itemid WHERE se.itemtype='A' AND se.itemid=? AND se.courseid=? AND ia.date_by_lti=0");
-	$stm->execute(array($aid, $cid));
-	$out = array();
-	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-		$out[sectionKey($row['section'])] = $row;
-	}
-	return $out;
+function applySectionForumDates($cid, $fid, $section, $row) {
+	if (trim((string) $section) === '') { return $row; }
+	return applySectionForum($row, loadSectionDates($cid, $section), $fid);
 }
 
-// overlay one section's row (from loadAssessSectionRows) on startdate/enddate/LPcutoff values
-function applySectionRowToDates($rows, $section, $vals) {
-	$k = sectionKey($section);
-	if ($k === '' || !isset($rows[$k])) { return $vals; }
-	$vals = sectionOverlay($vals, $rows[$k], array('startdate', 'enddate', 'LPcutoff'));
-	if (!empty($vals['LPcutoff']) && isset($vals['enddate']) && $vals['LPcutoff'] < $vals['enddate']) {
-		$vals['LPcutoff'] = 0;
+/**
+ * Section dates for a whole course, with each student's section, for pages that
+ * compute dates for many students at once (gradebook, outcomes, grading lists).
+ * One query for the section rows; students and LTI-dated assessments are only
+ * loaded when the course has section dates.
+ */
+class CourseSectionDates {
+	private $rows = array();     // sectionkey => ['A'=>[id=>row], 'F'=>[id=>row]]
+	private $stusec = array();   // userid => sectionkey
+	private $ltiDated = array(); // assessment id => true
+
+	public function __construct($cid = null) {
+		global $DBH;
+		if ($cid === null) { return; }
+		$this->rows = loadAllSectionDates($cid);
+		if (count($this->rows) == 0) { return; }
+		$stm = $DBH->prepare("SELECT userid,section FROM imas_students WHERE courseid=?");
+		$stm->execute(array($cid));
+		while ($r = $stm->fetch(PDO::FETCH_NUM)) { $this->stusec[$r[0]] = sectionKey($r[1]); }
+		$stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE courseid=? AND date_by_lti>0");
+		$stm->execute(array($cid));
+		while ($r = $stm->fetch(PDO::FETCH_NUM)) { $this->ltiDated[$r[0]] = true; }
 	}
-	return $vals;
+
+	// build from data instead of the database (for tests)
+	public static function fromData($rows, $stusec = array(), $ltiDated = array()) {
+		$o = new CourseSectionDates();
+		foreach ($rows as $k => $m) {
+			$o->rows[sectionKey($k)] = $m + array('A' => array(), 'F' => array());
+		}
+		foreach ($stusec as $uid => $s) { $o->stusec[$uid] = sectionKey($s); }
+		$o->ltiDated = $ltiDated;
+		return $o;
+	}
+
+	public function isEmpty() { return count($this->rows) == 0; }
+
+	// [userid => sectionkey] for all students in the course
+	public function studentSections() { return $this->stusec; }
+
+	public function sectionOf($uid) { return $this->stusec[$uid] ?? ''; }
+
+	public function isLtiDated($aid) { return !empty($this->ltiDated[$aid]); }
+
+	// a section's raw rows of one type ('A' or 'F'): [itemid => row]
+	public function rowsFor($section, $itemtype) {
+		return $this->rows[sectionKey($section)][$itemtype] ?? array();
+	}
+
+	// assessment dates for a section; $vals has startdate/enddate/LPcutoff
+	public function assessDates($aid, $section, $vals) {
+		$map = $this->rows[sectionKey($section)] ?? null;
+		if ($map === null || !isset($map['A'][$aid])) { return $vals; }
+		$vals['id'] = $aid;
+		$vals['date_by_lti'] = $this->isLtiDated($aid) ? 1 : 0;
+		$out = applySectionAssess($vals, $map);
+		unset($out['id'], $out['date_by_lti']);
+		return $out;
+	}
+
+	public function assessDatesForUser($aid, $uid, $vals) {
+		return $this->assessDates($aid, $this->sectionOf($uid), $vals);
+	}
+
+	// forum dates for a section; $row has startdate/enddate/postby/replyby (+ avail)
+	public function forumDates($fid, $section, $row) {
+		$map = $this->rows[sectionKey($section)] ?? null;
+		if ($map === null) { return $row; }
+		return applySectionForum($row, $map, $fid);
+	}
 }
 
 /**

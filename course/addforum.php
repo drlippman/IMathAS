@@ -250,10 +250,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 		}
 		$secchanges = array();
-		if ($_POST['avail']==1) {
+		if ($_POST['avail']==1 || $_POST['avail']==2) {
+			// shown always: only the post-by/reply-by dates can differ by section
 			require_once "../includes/sectiondates.php";
 			$secchanges = saveSectionDatesFromForm($cid, 'F', $newforumid, $_POST['sectiondates_json'] ?? null,
-				array('startdate'=>$startdate, 'enddate'=>$enddate));
+				array('startdate'=>$startdate, 'enddate'=>$enddate),
+				($_POST['avail']==2) ? array('postby', 'replyby') : null);
 		}
 		if (!empty($_GET['id']) && !empty($oldforum)) {
 			// log only the settings that changed
@@ -591,9 +593,9 @@ if ($overwriteBody==1) {
 		<br class="form"/>
 		<span class=form id=showlbl><?php echo _('Show');?>:</span>
 		<span class=formright role=group aria-labelledby=showlbl>
-			<label><input type=radio name="avail" value="0" <?php writeHtmlChecked($line['avail'],0);?> onclick="$('#datediv').slideUp(100);"/>Hide</label><br/>
-			<label><input type=radio name="avail" value="1" <?php writeHtmlChecked($line['avail'],1);?> onclick="$('#datediv').slideDown(100);"/>Show by Dates</label><br/>
-			<label><input type=radio name="avail" value="2" <?php writeHtmlChecked($line['avail'],2);?> onclick="$('#datediv').slideUp(100);"/>Show Always</label><br/>
+			<label><input type=radio name="avail" value="0" <?php writeHtmlChecked($line['avail'],0);?> onclick="$('#datediv').slideUp(100);$('#secdatediv').slideUp(100);"/>Hide</label><br/>
+			<label><input type=radio name="avail" value="1" <?php writeHtmlChecked($line['avail'],1);?> onclick="$('#datediv').slideDown(100);$('#secdatediv').removeClass('availalways').slideDown(100);"/>Show by Dates</label><br/>
+			<label><input type=radio name="avail" value="2" <?php writeHtmlChecked($line['avail'],2);?> onclick="$('#datediv').slideUp(100);$('#secdatediv').addClass('availalways').slideDown(100);"/>Show Always</label><br/>
 		</span><br class="form"/>
 
 		<div id="datediv" style="display:<?php echo ($line['avail']==1)?"block":"none"; ?>">
@@ -618,7 +620,11 @@ if ($overwriteBody==1) {
 			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
 			at <input type=text size=10 name=etime value="<?php echo $etime;?>" aria-label="Available until time">
 		</span><BR class=form>
+		</div>
 
+		<!-- section dates: shown for "Show by Dates" and "Show Always"; for Show Always only post-by/reply-by apply -->
+		<style>#secdatediv.availalways .secdate-se { display:none; }</style>
+		<div id="secdatediv" class="<?php echo ($line['avail']==2) ? 'availalways' : ''; ?>" style="display:<?php echo ($line['avail']==1 || $line['avail']==2)?"block":"none"; ?>">
 		<span class=form><?php echo _('Section dates');?>:</span>
 		<span class=formright>
 			<div id="sectiondatelist"></div>
@@ -687,7 +693,8 @@ if ($overwriteBody==1) {
 		box.appendChild(newname); box.appendChild(document.createTextNode(' '));
 		box.appendChild(rm);
 		fields.forEach(function(f) {
-			var line = el('div');
+			// start/end lines are hidden (via #secdatediv.availalways) when the forum is shown always
+			var line = el('div', (f.m === 'smode' || f.m === 'emode') ? {'class':'secdate-se'} : {});
 			line.appendChild(el('label', {'for':'sf_' + n + '_' + f.m}, f.label + ': '));
 			var m = el('select', {id:'sf_' + n + '_' + f.m, 'data-k':f.m, style:'field-sizing:content'});
 			m.appendChild(el('option', {value:'inherit'}, L.same));
