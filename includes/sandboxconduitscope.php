@@ -203,13 +203,21 @@ function sandboxScopeDescription(string $purpose, array $scope): string {
     return $desc;
 }
 
-function sandboxRenderGatePage(string $title, string $bodyHtml): void {
-    global $staticroot;
+// $headScript is emitted before the stylesheets, so it runs without waiting
+// for them to load.
+function sandboxRenderGatePage(string $title, string $bodyHtml, string $headScript = ''): void {
+    global $staticroot, $coursetheme;
     sandboxSendGateHeaders();
     echo '<!DOCTYPE html><html><head><meta charset="utf-8">';
+    echo $headScript;
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . Sanitize::encodeStringForDisplay($title) . '</title>';
-    echo '<link rel="stylesheet" href="' . $staticroot . '/imascore.css" type="text/css">';
+    echo '<link rel="stylesheet" href="' . $staticroot . '/imascore.css?ver=102426" type="text/css">';
+    if (!empty($coursetheme)) {
+        $theme = str_replace(['_fw1920', '_fw1000', '_fw'], '', $coursetheme);
+        echo '<link rel="stylesheet" href="' . $staticroot . '/themes/' .
+            Sanitize::encodeStringForDisplay($theme) . '?v=081225" type="text/css">';
+    }
     echo '</head><body><div class="mainbody" style="padding:1em;">' . $bodyHtml . '</div></body></html>';
     exit;
 }
@@ -266,8 +274,8 @@ function sandboxLaunchGate(string $purpose, array $scope): ?string {
         $url = sandboxLaunchUrl($purpose, $scope, $path, sandboxCurrentQuery($extra));
         sandboxRenderGatePage(_('Loading...'),
             '<p>' . _('Loading...') . '</p>' .
-            '<script>location.replace(' . json_encode($url) . ' + location.hash);</script>' .
-            '<noscript><a href="' . Sanitize::encodeStringForDisplay($url) . '">' . _('Continue') . '</a></noscript>'
+            '<noscript><a href="' . Sanitize::encodeStringForDisplay($url) . '">' . _('Continue') . '</a></noscript>',
+            '<script>location.replace(' . json_encode($url) . ' + location.hash);</script>'
         );
     }
 
