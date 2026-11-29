@@ -937,12 +937,14 @@ if ($overwriteBody==1) {
 			$icons = '';
 			$numstu++;
 			if ($line['locked']>0) {
-				$icons .= '<img src="'.$staticroot.'/img/lock.png" alt="'._('Locked').'" title="'._('Locked').'"/>';
+				$t = _('Locked');
+				$icons .= '<img src="'.$staticroot.'/img/lock.svg" width="12" height="12" alt="'.$t.'" title="'.$t.'" class="mida"/>';
 			} else {
 				$numunlocked++;
 			}
 			if ($line['timelimitmult']!=1 || $line['latepassmult']!=1) {
-				$icons .= '<img src="'.$staticroot.'/img/time.png" alt="'._('Has a time limit or latepass multiplier set').'" title="'._('Has a time limit or latepass multiplier set').'"/> ';
+				$t = _('Has a time limit or latepass multiplier set');
+				$icons .= '<img src="'.$staticroot.'/img/time.svg" width="12" height="12" alt="'.$t.'" title="'.$t.'" class="mida"/> ';
 			}
 			if ($icons != '') {
 				$icons = '<a href="listusers.php?cid='.$cid.'&chgstuinfo=true&uid='.Sanitize::onlyInt($line['userid']).'">'.$icons.'</a>';

@@ -649,6 +649,13 @@ if (!(isset($teacherid))) {
 		$agbcats = array();
 		$itemshowdata = loadItemShowData($items,false,true,false,false,'Assessment',true);
 
+		$assessflags = array();
+		$stm = $DBH->prepare("SELECT id,isgroup,timelimit,password FROM imas_assessments WHERE courseid=:courseid");
+		$stm->execute(array(':courseid'=>$cid));
+		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+			$assessflags[$row['id']] = $row;
+		}
+
 		$stm = $DBH->prepare("SELECT id,name,gbcategory FROM imas_assessments WHERE courseid=:courseid ORDER BY name");
 		$stm->execute(array(':courseid'=>$cid));
         $page_assessSelect = array();
@@ -728,7 +735,7 @@ if (!(isset($teacherid))) {
 		}
 
 		function getNestedList($items, $parent) {
-			global $itemshowdata, $agbcats, $staticroot;
+			global $itemshowdata, $agbcats, $staticroot, $assessflags;
 			$out = '';
 			foreach($items as $k=>$item) {
 				if (is_array($item)) {
@@ -751,7 +758,23 @@ if (!(isset($teacherid))) {
 					$out .= '<input type=checkbox name="checked[]" value="'.$aid.'" onclick="updgrp(\''.$parent.'\')" ';
 					$out .= 'id="' . $parent . "." . $item . ":" . $agbcats[$aid] . '" checked=checked /> ';
 
-					$out .= $itemshowdata[$item]['name'].'</label></li>';
+					$out .= $itemshowdata[$item]['name'];
+					if (isset($assessflags[$aid])) {
+						$fl = $assessflags[$aid];
+						if ($fl['isgroup'] > 0) {
+							$t = _('Group assessment');
+							$out .= ' <img src="'.$staticroot.'/img/group.svg" width="14" height="14" alt="'.$t.'" title="'.$t.'" style="vertical-align:-2px"/>';
+						}
+						if ($fl['timelimit'] != 0) {
+							$t = _('Timed assessment');
+							$out .= ' <img src="'.$staticroot.'/img/time.svg" width="14" height="14" alt="'.$t.'" title="'.$t.'" style="vertical-align:-2px"/>';
+						}
+						if ($fl['password'] !== '' && $fl['password'] !== null) {
+							$t = _('Requires password');
+							$out .= ' <img src="'.$staticroot.'/img/lock.svg" width="14" height="14" alt="'.$t.'" title="'.$t.'" style="vertical-align:-2px"/>';
+						}
+					}
+					$out .= '</label></li>';
 				}
 			}
 			return $out;
