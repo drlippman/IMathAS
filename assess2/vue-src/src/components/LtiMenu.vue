@@ -18,6 +18,7 @@
 import Icons from '@/components/widgets/Icons.vue';
 import MenuButton from '@/components/widgets/MenuButton.vue';
 import { store } from '@/basicstore';
+import { assess2PageUrl } from '@/sandboxRpc';
 
 /*
  Dropdown menu for LTI users
@@ -69,7 +70,7 @@ export default {
       ) {
         out.push({
           label: this.$t('closed-view_scored'),
-          link: store.APIbase + 'gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid,
+          link: assess2PageUrl('gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid, store.APIbase),
           target: '_self'
         });
       }

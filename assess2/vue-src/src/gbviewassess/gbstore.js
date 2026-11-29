@@ -1,6 +1,6 @@
 import { reactive, nextTick } from 'vue';
 import { mapInterquestionTexts } from '@/mixins/maptexts';
-import { sandboxAjax } from '../sandboxRpc';
+import { sandboxAjax, assess2PageUrl } from '../sandboxRpc';
 
 export const store = reactive({
   assessInfo: null,
@@ -224,6 +224,7 @@ export const actions = {
         const nextstuFrom = window.location.search.replace(/^.*from=(\w+).*$/, '$1');
         nextstuurl += '&from=' + nextstuFrom;
       }
+      nextstuurl = assess2PageUrl(nextstuurl);
     }
     if (Object.keys(store.scoreOverrides).length === 0 &&
       Object.keys(store.feedbacks).length === 0 &&

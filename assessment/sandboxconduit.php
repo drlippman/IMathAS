@@ -37,7 +37,7 @@ if (!empty($CFG['use_csrfp']) && class_exists('csrfProtector')) {
 <script>
 var sandboxDomainOrigin = <?php echo json_encode($sandboxDomain); ?>;
 </script>
-<script src="<?php echo $staticroot;?>/javascript/sandboxapiconduit.js?v=1"></script>
+<script src="<?php echo $staticroot;?>/javascript/sandboxapiconduit.js?v=2"></script>
 <script>
 (function() {
   var endpointMap = {

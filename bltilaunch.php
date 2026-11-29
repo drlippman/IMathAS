@@ -210,7 +210,8 @@ if (isset($_GET['launch'])) {
 			$stm->execute(array(':userid'=>$userid,':courseid'=>$cid,':typeid'=>$aid,':viewtime'=>$now));
 		}
 		if ($aver > 1) {
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid");
+			require_once __DIR__ . '/includes/sandboxconduitscope.php';
+			header('Location: ' . assess2LaunchUrl($cid, $aid));
 		} else {
 			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id=$aid");
 		}
@@ -725,6 +726,9 @@ if (isset($_GET['launch'])) {
 	}
 
 	$_SESSION['ltirole'] = $ltirole;
+	// remember the LMS origin, for the frame-ancestors policy on sandbox launch pages
+	require_once __DIR__ . '/includes/sandboxconduitscope.php';
+	sandboxRecordFrameOrigins([$_REQUEST['launch_presentation_return_url'] ?? '']);
 	$_SESSION['lti_context_id'] = $_REQUEST['context_id'];
     if (!empty($_REQUEST['context_label'])) {
         $_SESSION['lti_context_label'] = $_REQUEST['context_label'];
@@ -1870,7 +1874,8 @@ if (!$promptforsettings && !$createnewsession && !($linkparts[0]=='aid' && $tlwr
 			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'assesslti', ':typeid'=>$aid, ':viewtime'=>$now, ':info'=>''));
 		}
 		if ($aver > 1) {
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid");
+			require_once __DIR__ . '/includes/sandboxconduitscope.php';
+			header('Location: ' . assess2LaunchUrl($cid, $aid));
 		} else {
 			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id=$aid&ltilaunch=true");
 		}
@@ -1949,7 +1954,8 @@ if (isset($_GET['launch'])) {
 			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'assesslti', ':typeid'=>$aid, ':viewtime'=>$now, ':info'=>''));
 		}
 		if ($aver > 1) {
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid");
+			require_once __DIR__ . '/includes/sandboxconduitscope.php';
+			header('Location: ' . assess2LaunchUrl($cid, $aid));
 		} else {
 			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id=$aid");
 		}
@@ -2483,6 +2489,9 @@ if (isset($_GET['launch'])) {
 	}
 
 	$_SESSION['ltirole'] = $ltirole;
+	// remember the LMS origin, for the frame-ancestors policy on sandbox launch pages
+	require_once __DIR__ . '/includes/sandboxconduitscope.php';
+	sandboxRecordFrameOrigins([$_REQUEST['launch_presentation_return_url'] ?? '']);
     $_SESSION['lti_context_id'] = $_REQUEST['context_id'];
     if (!empty($_REQUEST['context_label'])) {
         $_SESSION['lti_context_label'] = $_REQUEST['context_label'];
@@ -3215,7 +3224,8 @@ if ($_SESSION['lti_keytype']=='cc-vf' || (!$promptforsettings && !$createnewsess
 			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'assesslti', ':typeid'=>$aid, ':viewtime'=>$now, ':info'=>''));
 		}
 		if ($aver > 1) {
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid");
+			require_once __DIR__ . '/includes/sandboxconduitscope.php';
+			header('Location: ' . assess2LaunchUrl($cid, $aid));
 		} else {
 			header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id=$aid&ltilaunch=true");
 		}

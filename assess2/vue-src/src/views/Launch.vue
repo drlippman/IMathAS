@@ -155,6 +155,7 @@ import SummaryGbScore from '@/components/summary/SummaryGbScore.vue';
 import Icons from '@/components/widgets/Icons.vue';
 
 import { store, actions } from '@/basicstore';
+import { assess2PageUrl } from '@/sandboxRpc';
 
 export default {
   name: 'Launch',
@@ -273,7 +274,7 @@ export default {
       url += 'cid=' + store.cid;
       url += '&aid=' + store.aid;
       url += '&uid=' + store.uid;
-      return url;
+      return assess2PageUrl(url);
     }
   },
   methods: {

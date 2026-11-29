@@ -27,9 +27,6 @@
 		$init_csrfp_scope = 'question';
 	}
 	require_once "../init.php";
-	if ($gradeallq2Sandboxed) {
-		require_once "../includes/sandboxdomainredirect.php";
-	}
 	require_once "../assess2/AssessInfo.php";
 	require_once "../assess2/AssessRecord.php";
 
@@ -49,6 +46,12 @@
 	$hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
 	$aid = Sanitize::onlyInt($_GET['aid']);
 	$qid = Sanitize::onlyInt($_GET['qid']);
+	if ($gradeallq2Sandboxed) {
+		// Served on the sandbox domain only with a scope signature minted by
+		// the main-domain launch - see includes/sandboxconduitscope.php
+		require_once "../includes/sandboxconduitscope.php";
+		$sandboxSig = sandboxLaunchGate('gradeallq', ['cid'=>$cid, 'aid'=>$aid, 'qid'=>$qid]);
+	}
 	if (isset($_GET['ver'])) {
 		$ver = $_GET['ver'];
 	} else {
@@ -226,8 +229,14 @@
 	}
 	$placeinhead .= 'function jumptostu() { ';
 	$placeinhead .= '       var stun = document.getElementById("stusel").value; ';
-	$address = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?";
-	$address .= Sanitize::generateQueryStringFromMap(array('stu'=>$stu, 'cid'=>$cid, 'gbmode'=>$gbmode, 'aid'=>$aid, 'qid'=>$qid, 'ver'=>$ver));
+	// When sandboxed, links back to this page stay on the sandbox domain and
+	// carry the scope signature (same cid/aid/qid, so no new launch needed)
+	$address = $gradeallq2Sandboxed ? "gradeallq2.php?" : ($GLOBALS['basesiteurl'] . "/course/gradeallq2.php?");
+	$selfmap = array('stu'=>$stu, 'cid'=>$cid, 'gbmode'=>$gbmode, 'aid'=>$aid, 'qid'=>$qid, 'ver'=>$ver);
+	if ($gradeallq2Sandboxed) {
+		$selfmap['sbsig'] = $sandboxSig;
+	}
+	$address .= Sanitize::generateQueryStringFromMap($selfmap);
 	$placeinhead .= "       var toopen = '$address&page=' + stun;\n";
 	$placeinhead .= "  	window.location = toopen; \n";
 	$placeinhead .= "}\n";
@@ -289,6 +298,9 @@
 
 	echo '<div class="cpmid">';
     $qsmap = ['stu'=>$stu, 'gbmode'=>$gbmode, 'cid'=>$cid, 'aid'=>$aid, 'qid'=>$qid, 'page'=>$page, 'ver'=>$ver];
+	if ($gradeallq2Sandboxed) {
+		$qsmap['sbsig'] = $sandboxSig;
+	}
 	if ($page==-1) {
         $qsmap['page'] = 0;
 		echo "<a href=\"gradeallq2.php?" . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($qsmap)) . "\">Grade one student at a time</a> (Do not use for group assignments)";
@@ -386,8 +398,7 @@
 
 	require_once "gradeallq2_qlist.php";
 	if ($gradeallq2Sandboxed) {
-		require_once "../includes/sandboxconduitscope.php";
-		$conduitParams = issueSandboxConduitScope(['cid'=>$cid, 'aid'=>$aid, 'qid'=>$qid]);
+		$conduitParams = issueSandboxConduitScope('gradeallq', ['cid'=>$cid, 'aid'=>$aid, 'qid'=>$qid], $sandboxSig);
 		$conduitSrc = $mainBaseUrl . '/course/gradeallq2_conduit.php?' . http_build_query($conduitParams);
 		echo '<iframe id="apiconduit" title="" src="' . Sanitize::encodeStringForDisplay($conduitSrc) . '" style="display:none;" aria-hidden="true"></iframe>';
 	}

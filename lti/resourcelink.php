@@ -9,6 +9,13 @@ if (isset($GLOBALS['CFG']['hooks']['lti'])) {
 
 
 function link_to_resource($launch, $localuserid, $localcourse, $db) {
+  // remember the LMS origin, for the frame-ancestors policy on sandbox
+  // launch pages (see includes/sandboxconduitscope.php)
+  require_once __DIR__ . '/../includes/sandboxconduitscope.php';
+  $launchdata = $launch->get_launch_data();
+  sandboxRecordFrameOrigins([
+    $launchdata['https://purl.imsglobal.org/spec/lti/claim/launch_presentation']['return_url'] ?? ''
+  ]);
   $role = standardize_role($launch->get_roles());
   $contextid = $launch->get_platform_context_id();
   $platform_id = $launch->get_platform_id();
@@ -133,11 +140,8 @@ function link_to_resource($launch, $localuserid, $localcourse, $db) {
         $link->get_typeid()
       ));
     } else {
-      header(sprintf('Location: %s/assess2/?cid=%d&aid=%d',
-        $GLOBALS['basesiteurl'],
-        $localcourse->get_courseid(),
-        $link->get_typeid()
-      ));
+      require_once __DIR__ . '/../includes/sandboxconduitscope.php';
+      header('Location: ' . assess2LaunchUrl($localcourse->get_courseid(), $link->get_typeid()));
     }
   } else if ($link->get_placementtype() == 'course') {
     $_SESSION['ltiitemtype'] = $link->get_typenum();

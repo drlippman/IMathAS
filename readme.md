@@ -82,7 +82,8 @@ the same as the 5.x default after upgrade.  If on a new install, it's better to 
 - `$CFG['GEN']['ratelimit']`: Set to a number of seconds (like 0.2) to limit the rate at
  which pages can be accessed/refreshed.
 - `$CFG['use_csrfp']`: Set this to true to enable cross-site request forgery protection.
-- `$CFG['sandbox-domain']` and `$CFG['base-domain']`: Set these to sandbox questions. 
+- `$CFG['sandbox-domain']` and `$CFG['base-domain']`: Set these to sandbox questions.
+- `$CFG['frame-ancestors']`: With a sandbox domain, an array of LMS origins (CSP `frame-ancestors` sources) allowed to frame the sandbox launch pages. See security.md. 
  See security.md for details.
 - `$CFG['reqadminmfa']`: Require admins to enable two-factor authentication.
 - `$CFG['allow_passkeys']`: Set to true to enable passkey registration. You'll also need to modify your login page to include a passkey option.

@@ -105,7 +105,7 @@
 		if (!empty($CFG['assess2-use-vue-dev'])) {
 			$assessGbUrl = sprintf("%s/gbviewassess.html?", $CFG['assess2-use-vue-dev-address']);
 		} else {
-			$assessGbUrl = $GLOBALS['sandboxbaseurl'] . "/assess2/gbviewassess.php?";
+			$assessGbUrl = $GLOBALS['basesiteurl'] . "/assess2/gbviewassess.php?";
 		}
 	}
 

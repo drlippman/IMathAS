@@ -17,7 +17,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
   exit;
 }
 require_once '../includes/sandboxconduitscope.php';
-$conduitScope = verifySandboxConduitScope();
+$conduitScope = verifySandboxConduitScope('assess2');
 if (!$conduitScope) {
   echo 'Invalid or tampered request - please reload the assessment page';
   exit;
@@ -36,7 +36,7 @@ if (!empty($CFG['use_csrfp']) && class_exists('csrfProtector')) {
 <script>
 var sandboxDomainOrigin = <?php echo json_encode($sandboxDomain); ?>;
 </script>
-<script src="<?php echo $staticroot;?>/javascript/sandboxapiconduit.js?v=1"></script>
+<script src="<?php echo $staticroot;?>/javascript/sandboxapiconduit.js?v=2"></script>
 <script>
 (function() {
   var apibase = <?php echo json_encode($GLOBALS['basesiteurl'].'/assess2/'); ?>;
@@ -59,7 +59,7 @@ var sandboxDomainOrigin = <?php echo json_encode($sandboxDomain); ?>;
   // The only cid/aid this conduit will ever forward a call against - read
   // from this page's own URL, but only after verifySandboxConduitScope()
   // above confirmed its signature (see includes/sandboxconduitscope.php),
-  // so it's still exactly what index.php's own render actually signed.
+  // so it's exactly what the main-domain launch signed.
   var conduitScope = <?php echo json_encode(['cid' => (string)$conduitScope['cid'], 'aid' => (string)$conduitScope['aid']]); ?>;
   initSandboxApiConduit(endpointMap, conduitScope);
 })();

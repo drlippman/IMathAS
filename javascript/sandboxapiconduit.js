@@ -18,17 +18,14 @@
 // this check, any page could embed it and ride the current user's session
 // through the hidden iframe to make real requests.
 //
-// conduitScope (2nd arg) is the {cid, aid, uid, qid} (uid,qid only where applicable)
-// this conduit was actually authorized for - minted server-side by the
-// trusted top-level page's own render, into includes/sandboxconduitscope.php,
-// and passed down as plain values already resolved by that PHP page (never
-// read from this page's own URL, which the question - sharing the same JS
-// realm as the top-level page's chrome - could otherwise repoint by simply
-// rewriting the iframe's src). Every call's qs is checked against it below:
-// any cid/aid/uid it names must match, or the call is refused, so a
-// malicious question can't ride this conduit's real CSRF token into another
-// course/assessment/user the current teacher happens to have access to -
-// only the one already on screen.
+// conduitScope (2nd arg) is the {cid, aid} (plus qid for gradeallq2) this
+// conduit was authorized for: the conduit page verified the signature in
+// its own URL (see includes/sandboxconduitscope.php, which also explains
+// where signatures are minted) and passes the verified values down. Every
+// call's qs is checked against it below: any key it pins must match, or the
+// call is refused, so a malicious question can't ride this conduit's real
+// CSRF token into another course/assessment the current user happens to
+// have access to.
 //
 // endpointMap entries may be a bare URL string (dataType defaults to
 // 'json') or { url, dataType, navigateOnSuccess } (e.g. dataType: 'text', or
@@ -57,17 +54,75 @@ function initSandboxApiConduit(endpointMap, conduitScope) {
 			errorThrown: errorThrown
 		}, sandboxDomainOrigin);
 	}
-	// parses a leading-'?' query string into a plain {key: value} map, same
-	// as the qs this conduit is handed on each call
+	// Parses a leading-'?' query string into an ordered list of [key, value]
+	// pairs. Returns null if qs isn't a plain query string: the caller is
+	// untrusted, and qs is never concatenated onto the endpoint URL as-is
+	// (see buildQs), so anything that isn't a query string is refused
+	// outright rather than "cleaned up".
 	function parseQs(qs) {
-		var params = {};
-		(qs || '').replace(/^\?/, '').split('&').forEach(function(pair) {
-			if (!pair) { return; }
-			var eq = pair.indexOf('=');
-			var key = decodeURIComponent(eq === -1 ? pair : pair.slice(0, eq));
-			params[key] = decodeURIComponent((eq === -1 ? '' : pair.slice(eq + 1)).replace(/\+/g, ' '));
-		});
-		return params;
+		if (qs === undefined || qs === null || qs === '') {
+			return [];
+		}
+		if (typeof qs !== 'string' || qs.charAt(0) !== '?' || qs.indexOf('#') !== -1) {
+			return null;
+		}
+		var pairs = [];
+		try {
+			qs.slice(1).split('&').forEach(function(pair) {
+				if (!pair) { return; }
+				var eq = pair.indexOf('=');
+				var key = decodeURIComponent((eq === -1 ? pair : pair.slice(0, eq)).replace(/\+/g, ' '));
+				var val = decodeURIComponent((eq === -1 ? '' : pair.slice(eq + 1)).replace(/\+/g, ' '));
+				pairs.push([key, val]);
+			});
+		} catch (e) {
+			return null; // malformed percent-encoding
+		}
+		return pairs;
+	}
+	// Rebuilds a query string from parsed pairs with every key and value
+	// re-encoded, so nothing in it can change the URL's path (no raw '/',
+	// '..', '?', '#' survive) - the request always goes to exactly the
+	// allowlisted endpoint URL.
+	function buildQs(pairs) {
+		if (!pairs.length) { return ''; }
+		return '?' + pairs.map(function(p) {
+			return encodeURIComponent(p[0]) + '=' + encodeURIComponent(p[1]);
+		}).join('&');
+	}
+	// The name PHP will register a param under: PHP drops leading spaces and
+	// treats 'aid[]' / 'aid[x]' as the 'aid' param, so compare scope keys by
+	// this base name (and refuse any scope key not given in plain form).
+	function baseParamName(key) {
+		key = key.replace(/^ +/, '');
+		var br = key.indexOf('[');
+		return br === -1 ? key : key.slice(0, br);
+	}
+	// csrfProtector reads the token from the POST body before the header,
+	// so a caller-supplied token field would override this conduit's own
+	// token - letting a token stolen elsewhere be replayed through here.
+	var CSRFP_FIELD = 'csrfp-token';
+	function dataHasCsrfpField(data, isFormData) {
+		if (data === undefined || data === null) {
+			return false;
+		}
+		if (isFormData) {
+			return !Array.isArray(data) || data.some(function(pair) {
+				return !Array.isArray(pair) || baseParamName(String(pair[0])) === CSRFP_FIELD;
+			});
+		}
+		if (typeof data === 'string') {
+			var pairs = parseQs('?' + data);
+			return pairs === null || pairs.some(function(p) {
+				return baseParamName(p[0]) === CSRFP_FIELD;
+			});
+		}
+		if (typeof data === 'object') {
+			return Object.keys(data).some(function(k) {
+				return baseParamName(k) === CSRFP_FIELD;
+			});
+		}
+		return false;
 	}
 	window.addEventListener('message', function(event) {
 		if (event.source !== window.parent || typeof sandboxDomainOrigin === 'undefined' ||
@@ -84,16 +139,38 @@ function initSandboxApiConduit(endpointMap, conduitScope) {
 		// directly) with any cid/aid/uid it likes. Refuse anything that names
 		// one outside what this conduit was actually authorized for, rather
 		// than trusting the caller's qs.
-		var qsParams = parseQs(msg.qs);
-		var scopeKeys = ['cid', 'aid', 'uid', 'qid'];
-		for (var i = 0; i < scopeKeys.length; i++) {
-			var key = scopeKeys[i];
-			if (key in qsParams && qsParams[key] !== conduitScope[key]) {
+		var qsPairs = parseQs(msg.qs);
+		if (qsPairs === null) {
+			refuse(msg.id, 'invalid query string');
+			return;
+		}
+		// Every key conduitScope pins (cid, aid, and qid for gradeallq2) must
+		// match exactly; keys it doesn't pin (e.g. uid for assess2) pass
+		// through to the endpoint's own server-side checks.
+		for (var i = 0; i < qsPairs.length; i++) {
+			var key = baseParamName(qsPairs[i][0]);
+			if (key === CSRFP_FIELD) {
+				refuse(msg.id, 'invalid query string');
+				return;
+			}
+			if (Object.prototype.hasOwnProperty.call(conduitScope, key) &&
+				(qsPairs[i][0] !== key || qsPairs[i][1] !== conduitScope[key])
+			) {
 				refuse(msg.id, 'scope mismatch');
 				return;
 			}
 		}
-		var endpointCfg = endpointMap[msg.endpoint];
+		var method = String(msg.method || 'GET').toUpperCase();
+		if (method !== 'GET' && method !== 'POST') {
+			refuse(msg.id, 'invalid method');
+			return;
+		}
+		if (dataHasCsrfpField(msg.data, msg.isFormData)) {
+			refuse(msg.id, 'invalid data');
+			return;
+		}
+		var endpointCfg = (typeof msg.endpoint === 'string' &&
+			Object.prototype.hasOwnProperty.call(endpointMap, msg.endpoint)) ? endpointMap[msg.endpoint] : null;
 		if (!endpointCfg) {
 			// unknown/unlisted endpoint - refuse rather than guess a URL
 			refuse(msg.id, 'unknown endpoint');
@@ -109,8 +186,8 @@ function initSandboxApiConduit(endpointMap, conduitScope) {
 		}
 		var navigateOnSuccess = (typeof endpointCfg === 'object') && endpointCfg.navigateOnSuccess;
 		jQuery.ajax({
-			url: baseUrl + (msg.qs || ''),
-			type: msg.method || 'GET',
+			url: baseUrl + buildQs(qsPairs),
+			type: method,
 			dataType: dataType,
 			data: data,
 			processData: !msg.isFormData,

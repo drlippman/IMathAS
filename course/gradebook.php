@@ -145,8 +145,9 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
 	$assessGbUrl = sprintf("%s/gbviewassess.html", $CFG['assess2-use-vue-dev-address']);
 	$assessUrl = $CFG['assess2-use-vue-dev-address'] . '/index.html';
 } else {
-	$assessGbUrl = $GLOBALS['sandboxbaseurl'] . "/assess2/gbviewassess.php";
-	$assessUrl = $GLOBALS['sandboxbaseurl'] . "/assess2/";
+	// main-domain URLs: these launch onto the sandbox domain themselves
+	$assessGbUrl = $GLOBALS['basesiteurl'] . "/assess2/gbviewassess.php";
+	$assessUrl = $GLOBALS['basesiteurl'] . "/assess2/";
 }
 
 $curBreadcrumb = $breadcrumbbase ?? '';

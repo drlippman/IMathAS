@@ -131,3 +131,16 @@ export function sandboxAjax (endpoint, options) {
   });
   return deferred.promise();
 }
+
+// Link to another assess2 page (index.php / gbviewassess.php) for this same
+// assessment. When sandboxed, it stays on the sandbox domain and carries the
+// scope signature the page was launched with (window.sandboxSelfQs, set by
+// the PHP page - see includes/sandboxconduitscope.php), since a link through
+// the main domain would need a fresh launch. Otherwise relUrl is resolved
+// against APIbase if given, else left relative, as before.
+export function assess2PageUrl (relUrl, APIbase) {
+  if (window.sandboxSelfQs) {
+    return relUrl + window.sandboxSelfQs;
+  }
+  return (APIbase || '') + relUrl;
+}

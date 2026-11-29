@@ -68,7 +68,7 @@ if (isset($CFG['GEN']['allowedImgDomains'])) {
 }
 if (isset($CFG['locale'])) {
 	$lang = substr($CFG['locale'],0,2);
-	if (file_exists(rtrim(dirname(__FILE__), '/\\').'/../i18n/locale/'.$lang.'/messages.js')) {
+	if (file_exists(rtrim(dirname(__FILE__), '/\\').'/i18n/locale/'.$lang.'/messages.js')) {
 		echo '<script src="'.$staticroot.'/i18n/locale/'.$lang.'/messages.js"></script>';
 	}
 }

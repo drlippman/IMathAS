@@ -615,6 +615,7 @@
 
 <script>
 import { store, actions } from './gbstore';
+import { assess2PageUrl } from '../sandboxRpc';
 import GbQuestion from '@/gbviewassess/GbQuestion.vue';
 import GbShowwork from '@/gbviewassess/GbShowwork.vue';
 import GbAssessSelect from '@/gbviewassess/GbAssessSelect.vue';
@@ -798,7 +799,7 @@ export default {
       );
     },
     viewAsStuUrl () {
-      return 'index.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid;
+      return assess2PageUrl('index.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid);
     },
     activityLogUrl () {
       return store.APIbase + '../course/viewactionlog.php?cid=' + store.cid + '&uid=' + store.uid;

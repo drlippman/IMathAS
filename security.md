@@ -40,13 +40,58 @@ There are a few levels/options here, depending on your need.
   `$CFG['base-domain']` to `https://www.site.com` and 
   `$CFG['sandbox-domain']` to `https://sb.site.com`.  Do not
   include any path in these, only protocol and domain; imasroot
-  will be appended for path when needed. 
+  will be appended for path when needed. Set both, and keep
+  `$CFG['use_csrfp']` enabled: the sandbox relies on CSRF tokens.
+
+  If the site is embedded in an LMS via LTI, also set
+  `$CFG['frame-ancestors']` to the LMS origins that frame it, e.g.
+  `['https://*.instructure.com', 'https://moodle.myschool.edu']`
+  (CSP `frame-ancestors` sources; never include the sandbox domain).
+  See "Sandbox launch scope" below.
 
 Note that even with the Advanced setup, a malicious question 
 can make some post requests to question displaying pages, or 
 postMessage requests through the sandboxing conduit. As much 
 as possible, the scope of what it can touch is limited to 
 minimize the potential impact.  
+
+### Sandbox launch scope
+
+The assess2 player and gradebook view (`assess2/index.php`,
+`assess2/gbviewassess.php`) and `course/gradeallq2.php` only act
+through a conduit on the main domain, limited to one assessment
+(and, for gradeallq2, one question). That scope is signed, and
+signatures are only issued on the main domain, never by a sandbox
+page, since a malicious question can fetch or open any sandbox
+page. Links to these pages go to the main domain, which issues the
+signature and moves on to the sandbox domain, but only for
+navigations started by a main-domain page or typed by the user
+(`Sec-Fetch-Site`). Anything else, such as a link from a sandbox
+page or another site, gets a "Continue" confirmation page instead.
+LTI launches issue the signature directly.
+
+The launch and confirmation pages send `frame-ancestors` (this site,
+`$CFG['frame-ancestors']`, and LMS origins recorded from LTI
+launches) and `Cross-Origin-Opener-Policy`, so a sandbox page can't
+frame them to trick a click, or keep a window handle to read the
+signed URL. If an LTI session's LMS origin can't be determined and
+`$CFG['frame-ancestors']` isn't set, no `frame-ancestors` is sent,
+so the LMS iframe keeps working, but without that protection.
+
+Known limits:
+- Within one assessment, a malicious question can act on any
+  student's record that the viewer can (gradeallq2: within one
+  question).
+- Browsers that don't send `Sec-Fetch-Site` (e.g. Safari before
+  16.4) are always given the signature without confirmation.
+- Inside an LMS iframe a question can still navigate its own frame
+  to a confirmation page for another assessment; it only gets that
+  scope if the user clicks Continue, so the page names the
+  assessment and course.
+- The legacy pages (showtest, gb-viewasid, gradeallq, testquestion,
+  etc.) share one session-wide `questionview` token that page
+  script can read, so a question on one of them can act on any of
+  those pages for anything the viewer can access.
 
 Note that if using the Advanced approach, uploads through the 
 editor will stop working on legacy assessment pages (showtest, 

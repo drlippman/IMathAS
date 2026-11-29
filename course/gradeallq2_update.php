@@ -231,17 +231,28 @@ $DBH->commit();
 // top-level) page there itself - see navigateOnSuccess in
 // javascript/sandboxapiconduit.js.
 $isAjaxCall = (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest');
+// When sandboxed, gradeallq2.php only renders on the sandbox domain with a
+// cid/aid/qid scope signature (see includes/sandboxconduitscope.php):
+//  - next student keeps the same scope, so this mints one and sends the
+//    page straight there (the conduit pinned this request's cid/aid/qid,
+//    so it can't be steered into minting a different scope).
+//  - prev/next question is a different scope, and the target qid comes
+//    from POST data the sandboxed page controls, so that goes to the main-
+//    domain gradeallq2.php with saved=1: a "changes saved" confirmation
+//    whose Continue button does a fresh, trusted launch.
+$gradeallq2Sandboxed = !empty($CFG['sandbox-domain']);
 if (isset($_GET['quick'])) {
 	echo "saved";
 } else if ($page == -1 || isset($_POST['islaststu'])) {
+	$savedFlag = $gradeallq2Sandboxed ? array('saved' => 1) : array();
 	if ($page == -1 && !empty($_POST['prevqid'])) {
 		$redirectUrl = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
 			. Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
-			'qid' => intval($_POST['prevqid']), 'r' => Sanitize::randomQueryStringParam(),));
+			'qid' => intval($_POST['prevqid']), 'r' => Sanitize::randomQueryStringParam(),) + $savedFlag);
 	} else if ($page == -1 && !empty($_POST['nextqid'])) {
 		$redirectUrl = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
 			. Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
-			'qid' => intval($_POST['nextqid']), 'r' => Sanitize::randomQueryStringParam(),));
+			'qid' => intval($_POST['nextqid']), 'r' => Sanitize::randomQueryStringParam(),) + $savedFlag);
 	} else {
 		$redirectUrl = $GLOBALS['basesiteurl'] . "/course/gb-itemanalysis2.php?"
 			. Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
@@ -250,8 +261,15 @@ if (isset($_GET['quick'])) {
 	if ($isAjaxCall) { echo $redirectUrl; } else { header('Location: ' . $redirectUrl); }
 } else {
 	$page++;
-	$redirectUrl = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
-		. Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
-			'qid' => $qid, 'page' => $page, 'r' => Sanitize::randomQueryStringParam(),));
+	$nextstuquery = array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
+		'qid' => $qid, 'page' => $page, 'r' => Sanitize::randomQueryStringParam(),);
+	if ($gradeallq2Sandboxed) {
+		require_once __DIR__ . "/../includes/sandboxconduitscope.php";
+		$redirectUrl = sandboxLaunchUrl('gradeallq', array('cid'=>$cid, 'aid'=>$aid, 'qid'=>$qid),
+			'/course/gradeallq2.php', $nextstuquery);
+	} else {
+		$redirectUrl = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
+			. Sanitize::generateQueryStringFromMap($nextstuquery);
+	}
 	if ($isAjaxCall) { echo $redirectUrl; } else { header('Location: ' . $redirectUrl); }
 }

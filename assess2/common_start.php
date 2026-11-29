@@ -86,6 +86,8 @@ if (!empty($_POST['practice']) && $_POST['practice'] === 'false') {
   $_POST['practice'] = false;
 }
 
+// index.php includes this file but renders HTML, so it skips the JSON headers
+if (empty($common_start_skip_headers)) {
   if (empty($_POST['redirect'])) {
     header('Content-Type: application/json; charset=utf-8');
     // server already likely delivers this, but no harm in being explicit

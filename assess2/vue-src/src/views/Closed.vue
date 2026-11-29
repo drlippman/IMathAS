@@ -137,6 +137,7 @@ import Icons from '@/components/widgets/Icons.vue';
 import PreviousAttempts from '@/components/PreviousAttempts.vue';
 import SummaryGbScore from '@/components/summary/SummaryGbScore.vue';
 import { store, actions } from '@/basicstore';
+import { assess2PageUrl } from '@/sandboxRpc';
 
 export default {
   name: 'Closed',
@@ -280,14 +281,14 @@ export default {
   methods: {
     handleViewScored () {
       // view scored assess
-      const viewScoredUrl = store.APIbase + 'gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid;
+      const viewScoredUrl = assess2PageUrl('gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid, store.APIbase);
       if (this.settings.can_use_latepass === 0) {
-        window.location = store.APIbase + 'gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid;
+        window.location = viewScoredUrl;
       } else {
         store.confirmObj = {
           body: 'closed-confirm',
           action: () => {
-            window.location = store.APIbase + 'gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid;
+            window.location = viewScoredUrl;
           }
         };
       }

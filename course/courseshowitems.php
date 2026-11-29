@@ -820,7 +820,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     $assessUrl = sprintf("%s/index.html?cid=%s&aid=%s",
                         $CFG['assess2-use-vue-dev-address'], $cid, $typeid);
                 } else {
-                    $assessUrl = $GLOBALS['sandboxbaseurl'] . "/assess2/?cid=$cid&aid=$typeid";
+                    $assessUrl = $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$typeid";
                 }
             } else {
                 $thisaddassess = "addassessment.php";

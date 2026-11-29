@@ -22,10 +22,6 @@ if ($assess2Sandboxed) {
   $init_csrfp_scope = 'question';
 }
 require_once '../init.php';
-if ($assess2Sandboxed) {
-  // ensure its served on the sandbox domain
-  require_once '../includes/sandboxdomainredirect.php';
-}
 
 if (empty($_GET['cid']) || empty($_GET['aid'])) {
   echo 'Error - need to specify course ID and assessment ID in URL';
@@ -40,10 +36,17 @@ $aid = Sanitize::onlyInt($_GET['aid']);
 $uid = Sanitize::onlyInt($_GET['uid'] ?? 0);
 $stu = Sanitize::onlyInt($_GET['stu'] ?? 0);
 
+if ($assess2Sandboxed) {
+  // Served on the sandbox domain only with a scope signature minted by
+  // the main-domain launch - see includes/sandboxconduitscope.php
+  require_once '../includes/sandboxconduitscope.php';
+  $sandboxSig = sandboxLaunchGate('assess2', ['cid'=>$cid, 'aid'=>$aid]);
+}
+
 $from = $_GET['from'] ?? '';
 
 $isltilimited = (isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype']==0);
-$inTreeReader = (strpos($_SERVER['HTTP_REFERER'] ?? '','treereader') !== false);
+$inTreeReader = (strpos($_SERVER['HTTP_REFERER'] ?? '','treereader') !== false) || !empty($_GET['treereader']);
 $isdiag = isset($_SESSION['isdiag']);
 if ($isdiag) {
   $diagid = Sanitize::onlyInt($_SESSION['isdiag']);
@@ -74,7 +77,9 @@ if ($from=='isolate') {
 
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$linkBaseUrl.'/assess2/";</script>';
 if ($assess2Sandboxed) {
-  $placeinhead .= '<script>var imathasSandboxed = true;</script>';
+  // sandboxSelfQs: appended to links to the other sandboxed assess2 pages
+  // for this assessment, so they carry the scope signature along
+  $placeinhead .= '<script>var imathasSandboxed = true; var sandboxSelfQs = ' . json_encode('&sbsig=' . $sandboxSig) . ';</script>';
 }
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=DeWoS0st" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
@@ -137,17 +142,16 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=TLDo4Y_H"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=Bb184_nZ"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=X5RxxKSw"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=TLDo4Y_H"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=CulROw9R"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=Bb184_nZ"></script>
 <?php
 }
 
 if ($assess2Sandboxed) {
-  require_once '../includes/sandboxconduitscope.php';
-  $conduitParams = issueSandboxConduitScope(['cid'=>$cid, 'aid'=>$aid, 'uid'=>$uid]);
+  $conduitParams = issueSandboxConduitScope('assess2', ['cid'=>$cid, 'aid'=>$aid], $sandboxSig);
   $conduitSrc = $GLOBALS['basesiteurl'] . '/assess2/gbviewassess_conduit.php?' . http_build_query($conduitParams);
   // general.js's image_upload_handler (used by tinymce's inline image insert)
   // uses its own independent bridge to #apiconduit, separate from the Vue

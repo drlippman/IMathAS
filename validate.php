@@ -769,7 +769,8 @@ if ($hasusername) {
                 $stm->execute(array(':id' => $_SESSION['ltiitemid']));
                 $cid = Sanitize::courseId($stm->fetchColumn(0));
                 if (isset($_SESSION['ltiitemver']) && $_SESSION['ltiitemver'] > 1) {
-                    header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid={$_SESSION['ltiitemid']}&r=" . Sanitize::randomQueryStringParam());
+                    require_once __DIR__ . '/includes/sandboxconduitscope.php';
+                    header('Location: ' . assess2LaunchUrl($cid, $_SESSION['ltiitemid'], ['r' => Sanitize::randomQueryStringParam()]));
                 } else {
                     header('Location: ' . $GLOBALS['sandboxbaseurl'] . "/assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}&r=" . Sanitize::randomQueryStringParam());
                 }

@@ -1,28 +1,28 @@
 {
-  "_i18n-legacy.js?v=D0oWT22R": {
-    "file": "js/i18n-legacy.js?v=D0oWT22R",
+  "_i18n-legacy.js?v=4xYBUmq-": {
+    "file": "js/i18n-legacy.js?v=4xYBUmq-",
     "name": "i18n",
     "dynamicImports": [
       "src/locales/de-legacy.ftl?raw",
-      "_i18n-legacy.js?v=D0oWT22R"
+      "_i18n-legacy.js?v=4xYBUmq-"
     ]
   },
   "gbviewassess-legacy.html": {
-    "file": "js/gbviewassess-legacy.js?v=TLDo4Y_H",
+    "file": "js/gbviewassess-legacy.js?v=Bb184_nZ",
     "name": "gbviewassess",
     "src": "gbviewassess-legacy.html",
     "isEntry": true,
     "imports": [
-      "_i18n-legacy.js?v=D0oWT22R"
+      "_i18n-legacy.js?v=4xYBUmq-"
     ]
   },
   "index-legacy.html": {
-    "file": "js/index-legacy.js?v=DFZ-kjdy",
+    "file": "js/index-legacy.js?v=8WT9wEvC",
     "name": "index",
     "src": "index-legacy.html",
     "isEntry": true,
     "imports": [
-      "_i18n-legacy.js?v=D0oWT22R"
+      "_i18n-legacy.js?v=4xYBUmq-"
     ],
     "dynamicImports": [
       "src/views/Videocued-legacy.vue",
@@ -37,33 +37,33 @@
     "isDynamicEntry": true
   },
   "src/views/Drill-legacy.vue": {
-    "file": "js/Drill-legacy.js?v=CkkTUeq_",
+    "file": "js/Drill-legacy.js?v=flljDtvW",
     "name": "Drill",
     "src": "src/views/Drill-legacy.vue",
     "isDynamicEntry": true,
     "imports": [
       "index-legacy.html",
-      "_i18n-legacy.js?v=D0oWT22R"
+      "_i18n-legacy.js?v=4xYBUmq-"
     ]
   },
   "src/views/Livepoll-legacy.vue": {
-    "file": "js/Livepoll-legacy.js?v=CuyVHe9w",
+    "file": "js/Livepoll-legacy.js?v=mwGP6zUo",
     "name": "Livepoll",
     "src": "src/views/Livepoll-legacy.vue",
     "isDynamicEntry": true,
     "imports": [
       "index-legacy.html",
-      "_i18n-legacy.js?v=D0oWT22R"
+      "_i18n-legacy.js?v=4xYBUmq-"
     ]
   },
   "src/views/Videocued-legacy.vue": {
-    "file": "js/Videocued-legacy.js?v=CFJi7NsW",
+    "file": "js/Videocued-legacy.js?v=BJsKtIWC",
     "name": "Videocued",
     "src": "src/views/Videocued-legacy.vue",
     "isDynamicEntry": true,
     "imports": [
       "index-legacy.html",
-      "_i18n-legacy.js?v=D0oWT22R"
+      "_i18n-legacy.js?v=4xYBUmq-"
     ]
   },
   "vite/legacy-polyfills-legacy": {
@@ -72,30 +72,30 @@
     "src": "vite/legacy-polyfills-legacy",
     "isEntry": true
   },
-  "_i18n.js?v=DAJZV0ka": {
-    "file": "js/i18n.js?v=DAJZV0ka",
+  "_i18n.js?v=4PjlbEtu": {
+    "file": "js/i18n.js?v=4PjlbEtu",
     "name": "i18n",
     "dynamicImports": [
       "src/locales/de.ftl?raw",
-      "_i18n.js?v=DAJZV0ka"
+      "_i18n.js?v=4PjlbEtu"
     ]
   },
   "gbviewassess.html": {
-    "file": "js/gbviewassess.js?v=X5RxxKSw",
+    "file": "js/gbviewassess.js?v=CulROw9R",
     "name": "gbviewassess",
     "src": "gbviewassess.html",
     "isEntry": true,
     "imports": [
-      "_i18n.js?v=DAJZV0ka"
+      "_i18n.js?v=4PjlbEtu"
     ]
   },
   "index.html": {
-    "file": "js/index.js?v=CHpfXL8K",
+    "file": "js/index.js?v=CWKuTuFD",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_i18n.js?v=DAJZV0ka"
+      "_i18n.js?v=4PjlbEtu"
     ],
     "dynamicImports": [
       "src/views/Videocued.vue",
@@ -110,33 +110,33 @@
     "isDynamicEntry": true
   },
   "src/views/Drill.vue": {
-    "file": "js/Drill.js?v=MR6wVVZK",
+    "file": "js/Drill.js?v=Cw9TbR-B",
     "name": "Drill",
     "src": "src/views/Drill.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_i18n.js?v=DAJZV0ka"
+      "_i18n.js?v=4PjlbEtu"
     ]
   },
   "src/views/Livepoll.vue": {
-    "file": "js/Livepoll.js?v=Cz1vA6n2",
+    "file": "js/Livepoll.js?v=Bj-2hnO9",
     "name": "Livepoll",
     "src": "src/views/Livepoll.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_i18n.js?v=DAJZV0ka"
+      "_i18n.js?v=4PjlbEtu"
     ]
   },
   "src/views/Videocued.vue": {
-    "file": "js/Videocued.js?v=D-wpnIg-",
+    "file": "js/Videocued.js?v=DD10C1Ys",
     "name": "Videocued",
     "src": "src/views/Videocued.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_i18n.js?v=DAJZV0ka"
+      "_i18n.js?v=4PjlbEtu"
     ]
   },
   "style.css": {
