@@ -1666,8 +1666,8 @@ a.dropdown-toggle.arrow-down:hover {
     border: none;
     width: 100%;
 }
-img[src*="cal.svg"] {
-	vertical-align: text-top;
+input.dateinput + button.linkbutton {
+  vertical-align: middle;
 }
 :not([class="mjx-var"][size="s"]) > [class="mjx-c2032"] {
     vertical-align: 0.513em;
