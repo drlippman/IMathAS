@@ -615,9 +615,8 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				if ($replyby!==null && $replyby<2000000000 && $replyby>0) { echo "checked=1 ";}
 				echo "/> <label for=replyby3>Before:</label> ";
 				echo "<input type=text class=dateinput name=replybydate value=\"".Sanitize::encodeStringForDisplay($replybydate)."\" aria-label=\"reply by date\"/>";
-				echo '<a href="#" onClick="displayDatePicker(\'replybydate\', this); return false">';
-				//echo "<A HREF=\"#\" onClick=\"cal1.select(document.forms[0].replybydate,'anchor3','MM/dd/yyyy',(document.forms[0].replybydate.value==$replybydate')?(document.forms[0].replyby.value):(document.forms[0].replyby.value)); return false;\" NAME=\"anchor3\" ID=\"anchor3\">
-				echo "<img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button>";
+				echo '<button type="button" class="linkbutton" onClick="displayDatePicker(\'replybydate\', this);">';
+				echo "<img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button> ";
 				echo "at <input type=text class=timeinput name=replybytime value=\"".Sanitize::encodeStringForDisplay($replybytime)."\" aria-label=\"reply by time\"></span><br class=\"form\" />";
 
 				$thread_lastposttime = 0;
@@ -648,8 +647,8 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				if ($thread_lastposttime>$now) { echo "checked=1 ";}
 				echo "/> <label for=releaseon3>Later:</label> ";
 				echo "<input type=text class=dateinput name=releasedate value=\"$releasebydate\" aria-label=\"post release date\"/>";
-				echo '<a href="#" onClick="displayDatePicker(\'releasedate\', this); return false">';
-				echo "<img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button>";
+				echo '<button type="button" class="linkbutton" onClick="displayDatePicker(\'releasedate\', this);">';
+				echo "<img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button> ";
 				echo "at <input type=text class=timeinput name=releasetime value=\"$releasebytime\" aria-label=\"post release time\"></span><br class=\"form\" />";
 			}
 			if (!empty($groupsetid) && $isteacher && ($_GET['modify']=='new' || ($_GET['modify']!='reply' && $line['parent']==0))) {
