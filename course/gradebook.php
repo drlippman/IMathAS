@@ -1271,7 +1271,7 @@ function gbstudisp($stu) {
 		$stm->execute(array(':courseid'=>Sanitize::courseId($cid)));
 		$show = $stm->fetchColumn(0);
 		//echo '</tbody></table><br/>';
-
+		if (($show&15)>0 || $canviewall) { // at least one
 		echo '<table class="gb"><thead>';
 		echo '<tr>';
 		echo '<th >', _('Totals'), '</th>';
@@ -1306,6 +1306,7 @@ function gbstudisp($stu) {
 		}
 		echo '</tr>';
 		echo '</thead><tbody>';
+		
         
 		if (count($gbt[0][2])>1 || $catfilter!=-1) { //want to show cat headers?
 			//$donedbltop = false;
@@ -1468,10 +1469,11 @@ function gbstudisp($stu) {
 			echo _('<dt>All:</dt> <dd> total includes all items: past, current, and future to-be-done items.'), '<br/></dd>';
 		}
 		echo '</dl>';
+		}
 		if ($hasoutcomes) {
 			echo '<p>';
 			echo '<a href="outcomereport.php?' . Sanitize::generateQueryStringFromMap(array('stu' => $stu,
-					'report' => 'outstu', 'cid' => $cid, 'type' => $outcometype)) . '">';
+					'report' => 'outstu', 'cid' => $cid, 'type' => $outcometype ?? 0)) . '">';
 			echo _('View Outcome Report');
 			echo '</a>';
 			echo '</p>';
