@@ -2069,7 +2069,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
         while ($row = $stm->fetch(PDO::FETCH_NUM)) {
             $itemtypes[$row[0]] = array($row[1], $row[2]);
         }
-        $stm = $DBH->prepare("SELECT id,name,startdate,enddate,reviewdate,avail,ver FROM imas_assessments WHERE courseid=:courseid");
+        $stm = $DBH->prepare("SELECT id,name,startdate,enddate,reviewdate,avail,ver,isgroup FROM imas_assessments WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
         while ($row = $stm->fetch(PDO::FETCH_NUM)) {
             $id = array_shift($row);
@@ -2194,7 +2194,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
 
         } else if ($itemtypes[$items[$i]][0] == 'Assessment') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['startdate'], $line['enddate'], $line['reviewdate'], $line['avail'], $line['ver']) = $iteminfo['Assessment'][$typeid];
+            list($line['name'], $line['startdate'], $line['enddate'], $line['reviewdate'], $line['avail'], $line['ver'], $line['isgroup']) = $iteminfo['Assessment'][$typeid];
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
             } else {
@@ -2247,6 +2247,9 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
                 }
                 //echo '<i><b>'.$line['name'].'</b></i> ';
                 echo '<i><b><span id="A' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['name']) . "</span></b></i>";
+            }
+            if ($line['isgroup'] > 0) {
+                echo ' <img class="mida" width="14" alt="'._('Group assessment').'" title="'._('Group assessment').'" src="' . $staticroot . '/img/group.svg"/>';
             }
             if ($showlinks) {
                 echo ' <span class=links>';
