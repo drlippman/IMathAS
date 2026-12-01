@@ -921,9 +921,9 @@
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=112226\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
-		#ccbox .cm-editor, #qtbox .cm-editor, #solutionwrapper .cm-editor {max-height:600px;}
-		#ccbox .cm-scroller, #qtbox .cm-scroller, #solutionwrapper .cm-scroller {min-height:220px;}
-			.boxexpanded .cm-editor {max-height:none !important;}
+		#ccbox .cm-editor, #qtbox .cm-editor, #solutionwrapper .cm-editor {max-height:70vh;}
+		#ccbox .cm-scroller, #qtbox .cm-scroller, #solutionwrapper .cm-scroller {min-height:150px;}
+			.boxexpanded .cm-editor {max-height:none !important; min-height: 90vh;}
 			.sizetoggle svg {width:1em; height:1em; vertical-align:-0.125em; fill:none; stroke:currentColor; stroke-width:1.5;}
 			.sizetoggle .icon-collapse, .sizetoggle[aria-pressed=true] .icon-expand {display:none;}
 			.sizetoggle[aria-pressed=true] .icon-collapse {display:inline;}
