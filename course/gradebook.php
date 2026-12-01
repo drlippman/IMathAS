@@ -1412,7 +1412,7 @@ function gbstudisp($stu) {
 			}
 		}
 		//Totals
-		if ($catfilter<0 && isset($gbt[1][3])) {
+		if ($catfilter<0 && isset($gbt[1][3]) && (($show&16)==0 || $canviewall)) {
 			echo '<tr class="grid">';
 			if ($gbt[0][4][0]==0) { //using points based
 				echo '<td>', _('Total'), '</td>';

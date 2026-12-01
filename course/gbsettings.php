@@ -157,7 +157,7 @@
 			'hidecode' => isset($_POST['gbm_showcode']) ? 0 : 1,
 			'shortenheaders' => isset($_POST['gbm_shortenheaders']) ? 1 : 0,
 		]);
-		$stugbmode = ($_POST['stugbmode1'] ?? 0) + ($_POST['stugbmode2'] ?? 0) + ($_POST['stugbmode4'] ?? 0) + ($_POST['stugbmode8'] ?? 0);
+		$stugbmode = ($_POST['stugbmode1'] ?? 0) + ($_POST['stugbmode2'] ?? 0) + ($_POST['stugbmode4'] ?? 0) + ($_POST['stugbmode8'] ?? 0) + ($_POST['stugbmode16'] ?? 0);
 		$stm = $DBH->prepare("UPDATE imas_gbscheme SET useweights=:useweights,orderby=:orderby,usersort=:usersort,defaultcat=:defaultcat,defgbmode=:defgbmode,stugbmode=:stugbmode,colorize=:colorize WHERE courseid=:courseid");
 		$stm->execute(array(':useweights'=>$useweights, ':orderby'=>$orderby, ':usersort'=>$usersort, ':defaultcat'=>$defaultcat, ':defgbmode'=>$defgbmode, ':stugbmode'=>$stugbmode, ':colorize'=>$_POST['colorize'], ':courseid'=>$cid));
 
@@ -464,10 +464,11 @@
 
 	<span class="form" id="totlbl"><?php echo _('Totals to show students:'); ?></span>
 	<span class=formright role=group aria-labelledby=totlbl>
-		<input type="checkbox" name="stugbm_availshow" value="1" id="totshow1" <?php writeHtmlChecked(($stugbmode)&1,1);?>/><label for="totshow1"><?php echo _('Past Due'); ?></label><br/>
+		<input type="checkbox" name="stugbmode1" value="1" id="totshow1" <?php writeHtmlChecked(($stugbmode)&1,1);?>/><label for="totshow1"><?php echo _('Past Due'); ?></label><br/>
 		<input type="checkbox" name="stugbmode2" value="2" id="totshow2" <?php writeHtmlChecked(($stugbmode)&2,2);?>/><label for="totshow2"><?php echo _('Past Due and Attempted'); ?></label><br/>
 		<input type="checkbox" name="stugbmode4" value="4" id="totshow4" <?php writeHtmlChecked(($stugbmode)&4,4);?>/><label for="totshow4"><?php echo _('Past Due and Available'); ?></label><br/>
 		<input type="checkbox" name="stugbmode8" value="8" id="totshow8" <?php writeHtmlChecked(($stugbmode)&8,8);?>/><label for="totshow8"><?php echo _('All (including future)'); ?></label><br/>
+		<input type="checkbox" name="stugbmode16" value="16" id="totshow16" <?php writeHtmlChecked(($stugbmode)&16,16);?>/><label for="totshow16"><?php echo _('Hide overall total'); ?></label><br/>
 	</span><br class="form" />
 	</fieldset>
 	<fieldset><legend><?php echo _('Gradebook Categories'); ?></legend>
