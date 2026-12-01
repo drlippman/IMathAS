@@ -87,6 +87,9 @@
     f.setAttribute('referrerpolicy', 'no-referrer');
     f.setAttribute('title', opts.title || _('Question content'));
     f.setAttribute('scrolling', 'no');
+    // general.js's generic iframe auto-resize must not size this frame (the
+    // host owns its height); general.js also ignores this frame's messages
+    f.setAttribute('data-noresize', '1');
     f.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:0;border:0;z-index:0;display:block;';
     this.frame = f;
 
@@ -429,9 +432,13 @@
         }
         break;
       case 'open':
-        // One prompt at a time, and not in rapid succession, so a hostile
-        // frame can't spam dialogs.
+        // Only right after the user interacted (a click in the frame counts
+        // for this page too - navigator.userActivation), so question script
+        // can't raise the prompt on its own, e.g. on page load. Browsers
+        // without the API fall back to always prompting. And one prompt at a
+        // time, not in rapid succession, so a frame can't spam dialogs.
         if (typeof msg.url !== 'string' || Date.now() - this.lastOpen < 1000) { return; }
+        if (navigator.userActivation && !navigator.userActivation.isActive) { return; }
         this.lastOpen = Date.now();
         this.onOpenLink(msg.url);
         this.lastOpen = Date.now();

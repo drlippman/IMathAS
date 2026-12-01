@@ -34,7 +34,7 @@
 
 <script>
 import { store } from '@/basicstore';
-import { assess2PageUrl } from '@/sandboxRpc';
+import { gbviewassessUrl } from '@/sandboxRpc';
 
 export default {
   name: 'PreviousAttempts',
@@ -61,7 +61,7 @@ export default {
       url += 'cid=' + store.cid;
       url += '&aid=' + store.aid;
       url += '&uid=' + store.uid;
-      return assess2PageUrl(url);
+      return gbviewassessUrl(url);
     }
   }
 };

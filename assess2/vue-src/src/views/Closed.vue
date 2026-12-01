@@ -137,7 +137,7 @@ import Icons from '@/components/widgets/Icons.vue';
 import PreviousAttempts from '@/components/PreviousAttempts.vue';
 import SummaryGbScore from '@/components/summary/SummaryGbScore.vue';
 import { store, actions } from '@/basicstore';
-import { assess2PageUrl } from '@/sandboxRpc';
+import { gbviewassessUrl } from '@/sandboxRpc';
 
 export default {
   name: 'Closed',
@@ -281,7 +281,7 @@ export default {
   methods: {
     handleViewScored () {
       // view scored assess
-      const viewScoredUrl = assess2PageUrl('gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid, store.APIbase);
+      const viewScoredUrl = gbviewassessUrl('gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid);
       if (this.settings.can_use_latepass === 0) {
         window.location = viewScoredUrl;
       } else {

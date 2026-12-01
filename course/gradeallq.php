@@ -4,6 +4,7 @@
 	$init_csrfp_scope = 'questionview';
 	require_once "../init.php";
 	require_once "../includes/sandboxdomainredirect.php";
+	require_once "../includes/sandboxnavigationonly.php";
 	require_once "../includes/TeacherAuditLog.php";
 
 	$isteacher = isset($teacherid);

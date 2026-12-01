@@ -3,18 +3,14 @@ import { createApp } from 'vue';
 import DummyRouter from '../components/DummyRouter.vue';
 import GBViewAssess from './GBViewAssess.vue';
 import { fluent } from '../i18n';
-import { initSandboxRpc } from '../sandboxRpc';
 
 // Vue.config.productionTip = false;
 
 // Vue.use(VueResource)
 
-// window.imathasSandboxed is set by an inline script in gbviewassess.php
-// only when actually running sandboxed (self-redirected to
-// $CFG['sandbox-domain']) - unset (and this a no-op) when running unsandboxed
-if (window.imathasSandboxed) {
-  initSandboxRpc();
-}
+// gbviewassess.php always runs on the main domain (questions render in a
+// sandboxed frame), so unlike the player it never uses the sandbox RPC
+// conduit: sandboxAjax() takes its direct path here.
 
 const app = createApp(GBViewAssess)
   .use(fluent);

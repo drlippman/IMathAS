@@ -89,7 +89,17 @@ Known limits:
 - The legacy pages (showtest, gb-viewasid, gradeallq, testquestion,
   etc.) share one session-wide `questionview` token that page
   script can read, so a question on one of them can act on any of
-  those pages for anything the viewer can access.
+  those pages for anything the viewer can access. The legacy
+  gradebook pages (gb-viewasid, gradeallq, gb-rescoreq) are limited
+  further: on the sandbox domain they only answer page loads
+  (`Sec-Fetch-Dest` document or iframe), so script can't `fetch()`
+  them. They can still be read through a hidden same-origin iframe,
+  since that can't be told apart from an LMS embedding them. That
+  only exposes legacy (v1) assessment data, which newer courses
+  don't have. A teacher acting as a student in a legacy assessment
+  (`showtest.php?actas=`) has to start it from a top-level page,
+  so question script can't start it to change a student's scores.
+  Browsers without `Sec-Fetch-Dest` aren't checked.
 
 ### Gradebook question frame
 
@@ -106,6 +116,33 @@ The frame page sends a `connect-src` CSP that excludes the main
 domain. If questions need to `fetch()` from another host, add it
 to `$CFG['qrender-connect-src']` (array of CSP host sources).
 Image, script and embed loads are not restricted.
+
+To check this after changes, use the hostile question in
+`tests/hostile-question.html` (instructions at its top). Its
+script tries each of the following and reports PASS/FAIL. Expected
+results, in the frame (gradeallq2, gbviewassess):
+
+| Attempt | Expected |
+|---|---|
+| Read the parent page, or the top page's URL | Blocked (cross-origin) |
+| `window.open`, form submit | Blocked (frame sandbox: no popups, no forms) |
+| Navigate the top page | Blocked (no `allow-top-navigation`) |
+| Navigate the frame itself to another site | Blocked (page's `frame-src`) |
+| Click a link in the question | Page asks first, showing the URL |
+| `fetch()` main-domain endpoints | Blocked (frame's `connect-src`) |
+| `fetch()` question-scope endpoints or default pages on the sandbox domain | 403 |
+| `fetch()` CSRF-skipping pages (e.g. `ltihome.php`) on the sandbox domain | 403 unless the page sets `$init_sandbox_ok` |
+| `fetch()` legacy gradebook pages | 403 (navigation only) |
+| Hidden iframe: gb-viewasid `asid=new` on a new-format assessment | "Invalid assessment ID" |
+| Hidden iframe: showtest `actas=` | "Please open this page in its own tab." |
+| Forged messages to the page (huge height, fake save, bad ids, link spam, popup overlay) | Ignored or clamped; no link prompt unless the user just clicked (browsers without `navigator.userActivation`: at most one) |
+| general.js's generic iframe messages (`lti.frameResize`, `imathas.update`) | Ignored from the question frame |
+| Read the session cookie | Not visible (httponly) |
+
+Known gaps, by design: the frame can read legacy (v1) gradebook
+pages through a same-origin iframe; it can make blind `<img>`/iframe
+requests like any website (GET-triggered writes need separate CSRF
+hardening); and WebRTC/DNS-prefetch channels aren't restricted.
 
 Note that if using the Advanced approach, uploads through the 
 editor will stop working on legacy assessment pages (showtest, 

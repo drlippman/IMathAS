@@ -92,7 +92,7 @@ if ($gbviewFramed) {
     'sandboxOrigin' => $gbvSandboxOrigin,
     'mqEnabled' => true,
   ]) . ';</script>';
-  $placeinhead .= '<script src="'.$staticroot.'/javascript/qrenderhost.js?v=120126g" type="text/javascript"></script>';
+  $placeinhead .= '<script src="'.$staticroot.'/javascript/qrenderhost.js?v=120126i" type="text/javascript"></script>';
 }
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=Bs4NPgP0" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
@@ -155,11 +155,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=DfEoT2Um"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=Vp1SvFrb"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=De6PNC3X"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=DfEoT2Um"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=D_zzWD1y"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=Vp1SvFrb"></script>
 <?php
 }
 

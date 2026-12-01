@@ -110,12 +110,11 @@ var staticroot = <?php echo json_encode($staticroot); ?>;
 var sandboxDomainOrigin = <?php echo json_encode($sandboxDomain); ?>;
 var uselocaljs = <?php echo !empty($CFG['GEN']['uselocaljs']) ? 'true' : 'false'; ?>;
 var usertype = 0;
-var imathasSandboxed = true;
 var qrenderMainOrigin = <?php echo json_encode($mainOrigin); ?>;
 <?php if (!empty($CFG['nocommathousandsseparator'])) { echo 'var commasep = false;'; } ?>
 <?php if (isset($CFG['S3']['altendpoint'])) { echo 'var altfilesendpoint = ' . json_encode($CFG['S3']['altendpoint']) . ';'; } ?>
 </script>
-<script src="<?php echo $staticroot; ?>/javascript/general.js?v=102726"></script>
+<script src="<?php echo $staticroot; ?>/javascript/general.js?v=120126"></script>
 <?php
 if (isset($CFG['GEN']['allowedImgDomains'])) {
     echo '<script>allowedImgDomains = ' . $CFG['GEN']['allowedImgDomains'] . ';</script>';

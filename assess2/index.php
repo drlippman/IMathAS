@@ -18,6 +18,7 @@ if ($assess2Sandboxed) {
   // (index_conduit.php, served from the main domain) that
   // holds the real token. See assess2/vue-src/src/sandboxRpc.js.
   $init_skip_csrfp = true;
+  $init_sandbox_ok = true; // served on the sandbox domain (validate.php)
 } else {
   $init_csrfp_scope = 'question';
 }
@@ -136,11 +137,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=8WT9wEvC"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=Cei9_BdJ"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=CWKuTuFD"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=8WT9wEvC"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=HG_XVzOq"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=Cei9_BdJ"></script>
 <?php
 }
 

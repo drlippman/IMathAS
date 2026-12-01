@@ -8,6 +8,7 @@
 // does NOT work for randomized questions or matching.
 
 $init_skip_csrfp = true;
+$init_sandbox_ok = true; // served on the sandbox domain (validate.php)
 require_once "../init.php";
 require_once "../includes/sandboxdomainredirect.php";
 

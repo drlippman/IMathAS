@@ -208,7 +208,7 @@
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=102226"></script>';
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=120126"></script>';
 	if ($gradeallq2Framed) {
-		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/qrenderhost.js?v=120126g"></script>';
+		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/qrenderhost.js?v=120126i"></script>';
 		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradeallq2frame.js?v=120126c"></script>';
 		// each row's chrome (name above, scores below the frame's slot) as a box
 		$placeinhead .= '<style type="text/css">

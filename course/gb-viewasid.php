@@ -4,6 +4,7 @@
 	$init_csrfp_scope = 'questionview';
 	require_once "../init.php";
 	require_once "../includes/sandboxdomainredirect.php";
+	require_once "../includes/sandboxnavigationonly.php";
 	require_once "../includes/filehandler.php";
   require_once "../includes/TeacherAuditLog.php";
 
@@ -83,6 +84,18 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 
 	if ($asid=="new" && $isteacher) {
 		$aid = Sanitize::onlyInt($_GET['aid']);
+		// Legacy (v1) assessments only - newer ones don't use
+		// imas_assessment_sessions (they're viewed in assess2/gbviewassess.php).
+		// Without this, a GET here could create a legacy session for any
+		// assessment and show that student's name - reachable by question
+		// script on the sandbox domain (see includes/sandboxnavigationonly.php).
+		$stm = $DBH->prepare("SELECT ver FROM imas_assessments WHERE id=:id AND courseid=:courseid");
+		$stm->execute(array(':id'=>$aid, ':courseid'=>$cid));
+		$newasidver = $stm->fetchColumn(0);
+		if ($newasidver === false || $newasidver > 1) {
+			echo "Invalid assessment ID";
+			exit;
+		}
 		//student could have started, so better check to make sure it still doesn't exist
 		$stm = $DBH->prepare("SELECT ias.id FROM imas_assessment_sessions AS ias JOIN imas_assessments AS ia ON ia.id=ias.assessmentid WHERE ias.userid=:userid AND ias.assessmentid=:assessmentid AND ia.courseid=:courseid ORDER BY ias.id");
 		$stm->execute(array(':userid'=>$get_uid, ':assessmentid'=>$aid, ':courseid'=>$cid));
@@ -830,7 +843,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			echo "<a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid={$asid}&from=$from&uid=$get_uid&clearscores=true\" data-tip=\"Clear scores and attempts, but keep same versions of questions\">Clear Scores</a> | ";
 			echo "<a href=\"#\" onclick=\"markallfullscore();$('#uppersubmit').show();return false;\" data-tip=\"Change all scores to full credit\">All Full Credit</a> ";
 			echo '<input style="display:none;" id="uppersubmit" type="submit" value="Record Changed Grades"> | ';
-			echo "<a href=\"$imasroot/assessment/showtest.php?cid=$cid&id={$line['assessmentid']}&actas=$get_uid\" data-tip=\"Take on role of this student, bypassing date restrictions, to submit answers\">View as student</a> | ";
+			echo "<a href=\"$imasroot/assessment/showtest.php?cid=$cid&id={$line['assessmentid']}&actas=$get_uid\" target=\"_blank\" data-tip=\"Take on role of this student, bypassing date restrictions, to submit answers\">View as student</a> | ";
 			echo "<a href=\"$imasroot/assessment/printtest.php?cid=$cid&asid={$asid}\" target=\"_blank\" data-tip=\"Pull up a print version of this student's assessment\">Print Version</a> ";
 
 			echo "</div>\n";

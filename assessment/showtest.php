@@ -35,6 +35,20 @@
 	$actas = false;
 	$isreview = false;
 	if (isset($teacherid) && isset($_GET['actas'])) {
+		// Acting as a student (submitting answers as them) may only start from
+		// a top-level page load on the sandbox domain. Question script there -
+		// e.g. in the gradebook question frame, assess2/qrender.php - shares
+		// this origin and the questionview token, and could otherwise start it
+		// through a fetch() or hidden iframe and change the student's scores.
+		// That script can't navigate the top page or open popups. The
+		// gradebook's "View as student" link opens in a new tab, so this holds
+		// inside an LMS iframe too. See gradebook-isolation-plan.md, Phase 5.
+		if (!empty($CFG['sandbox-domain']) && isset($_SERVER['HTTP_SEC_FETCH_DEST']) &&
+			strtolower($_SERVER['HTTP_SEC_FETCH_DEST']) !== 'document'
+		) {
+			echoSimplePage(_('Please open this page in its own tab.'), _('Error'));
+			exit;
+		}
 		$userid = Sanitize::onlyInt($_GET['actas']);
 		// make sure the user being acted as is a student in this course
 		$stm = $DBH->prepare("SELECT 1 FROM imas_students WHERE userid=:userid AND courseid=:courseid");

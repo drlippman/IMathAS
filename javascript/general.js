@@ -1557,8 +1557,25 @@ function sendLTIresizemsg() {
 	}
 }
 
+// True if a message came from a gradebook question frame
+// (javascript/qrenderhost.js). That frame runs untrusted question script and
+// talks to the page only through its own protocol, so the generic handlers
+// below - which resize elements by id, size the sending iframe, or set input
+// values - must not act on its messages.
+function isQrenderFrameSource(src) {
+	if (!src) { return false; }
+	var frames = document.querySelectorAll('iframe.qrender-frame');
+	for (var i = 0; i < frames.length; i++) {
+		if (frames[i].contentWindow === src) { return true; }
+	}
+	return false;
+}
+
 jQuery(document).ready(function($) {
 	$(window).on("message", function(e) {
+		if (isQrenderFrameSource(e.originalEvent.source)) {
+			return;
+		}
 		if (typeof e.originalEvent.data=='string' && e.originalEvent.data.match(/lti\.frameResize/)) {
 			var edata = JSON.parse(e.originalEvent.data);
 			if ("frame_id" in edata) {
@@ -2220,15 +2237,6 @@ function initSandboxBridge() {
 				sandboxConduitEl.contentWindow.postMessage(queuedMsg, sandboxConduitOrigin);
 			});
 			sandboxConduitOutbox.length = 0;
-			return;
-		}
-		if (msg.type === 'imathas-sandbox-navigate-to' && msg.url) {
-			// the conduit made a request whose real handler always responds
-			// with a redirect on success (gradeallq2_update.php's full-form
-			// submit, as opposed to its quicksave variant) - navigate this
-			// (real, visible) page there ourselves, since the conduit's own
-			// hidden iframe navigating would do nothing visible
-			window.location = msg.url;
 			return;
 		}
 		if (msg.type === 'imathas-sandbox-api-response' && msg.id && sandboxBridgePending[msg.id]) {

@@ -528,9 +528,12 @@ if ($hasusername) {
     //$username = $_COOKIE['username'];
 
     // Block this page from being served on $CFG['sandbox-domain'] unless it
-    // opted into questionview-scoped CSRF or explicitly skips CSRF
-    // ($init_skip_csrfp - e.g. assess2's conduit-proxied render, which never
-    // gets a token at all). Without this, any page is
+    // opted into questionview-scoped CSRF, or skips CSRF *and* opts into the
+    // sandbox domain ($init_skip_csrfp + $init_sandbox_ok - e.g. assess2's
+    // conduit-proxied render, which never gets a token at all). Skipping CSRF
+    // alone isn't enough: pages like ltihome.php skip it for their own
+    // reasons and accept tokenless writes, which script on any sandbox page
+    // could then make as the logged-in user. Without this, any page is
     // reachable under that hostname (same docroot as the main site - see
     // config.php's sandbox-domain comment), including 'default'-scope pages
     // sharing the same session-wide token as the rest of the app - letting a
@@ -558,7 +561,8 @@ if ($hasusername) {
     if (!empty($CFG['sandbox-domain'])) {
         $sandboxHostPort = preg_replace('#^https?://#i', '', rtrim($CFG['sandbox-domain'], '/'));
         if (isset($_SERVER['HTTP_HOST']) && strcasecmp($_SERVER['HTTP_HOST'], $sandboxHostPort) === 0 &&
-            empty($init_skip_csrfp) && ($init_csrfp_scope ?? null) !== 'questionview'
+            !(!empty($init_skip_csrfp) && !empty($init_sandbox_ok)) &&
+            ($init_csrfp_scope ?? null) !== 'questionview'
         ) {
             http_response_code(403);
             exit;
