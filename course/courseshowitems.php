@@ -2071,37 +2071,37 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
         }
         $stm = $DBH->prepare("SELECT id,name,startdate,enddate,reviewdate,avail,ver,isgroup FROM imas_assessments WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             $id = array_shift($row);
             $iteminfo['Assessment'][$id] = $row;
         }
         $stm = $DBH->prepare("SELECT id,title,text,startdate,enddate,avail FROM imas_inlinetext WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             $id = array_shift($row);
             $iteminfo['InlineText'][$id] = $row;
         }
         $stm = $DBH->prepare("SELECT id,title,startdate,enddate,avail FROM imas_linkedtext WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             $id = array_shift($row);
             $iteminfo['LinkedText'][$id] = $row;
         }
         $stm = $DBH->prepare("SELECT id,name,startdate,enddate,avail FROM imas_forums WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             $id = array_shift($row);
             $iteminfo['Forum'][$id] = $row;
         }
         $stm = $DBH->prepare("SELECT id,name,startdate,enddate,avail FROM imas_wikis WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             $id = array_shift($row);
             $iteminfo['Wiki'][$id] = $row;
         }
         $stm = $DBH->prepare("SELECT id,name,startdate,enddate,avail FROM imas_drillassess WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             $id = array_shift($row);
             $iteminfo['Drill'][$id] = $row;
         }
@@ -2194,7 +2194,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
 
         } else if ($itemtypes[$items[$i]][0] == 'Assessment') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['startdate'], $line['enddate'], $line['reviewdate'], $line['avail'], $line['ver'], $line['isgroup']) = $iteminfo['Assessment'][$typeid];
+            $line = $iteminfo['Assessment'][$typeid];
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
             } else {
@@ -2279,9 +2279,9 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
 
         } else if ($itemtypes[$items[$i]][0] == 'InlineText') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['text'], $line['startdate'], $line['enddate'], $line['avail']) = $iteminfo['InlineText'][$typeid];
-            if ($line['name'] == '##hidden##') {
-                $line['name'] = strip_tags($line['text']);
+            $line = $iteminfo['InlineText'][$typeid];
+            if ($line['title'] == '##hidden##') {
+                $line['title'] = strip_tags($line['text']);
             }
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
@@ -2309,14 +2309,14 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
 
             $datedisp = '';
             if ($line['avail'] == 2 || ($line['avail'] == 1 && $line['startdate'] < $now && $line['enddate'] > $now)) {
-                echo '<b><span id="I' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['name']) . "</span></b>";
+                echo '<b><span id="I' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['title']) . "</span></b>";
                 // echo '<b>'.$line['name']. "</b>";
                 if ($showdates) {
                     $datedisp = sprintf(_(' showing until %s'), Sanitize::encodeStringForDisplay($enddate));
                 }
             } else {
                 //echo '<i><b>'.$line['name']. "</b></i>";
-                echo '<i><b><span id="I' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['name']) . "</span></b></i>";
+                echo '<i><b><span id="I' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['title']) . "</span></b></i>";
                 if ($showdates) {
                     $datedisp = sprintf(_(' showing %1$s until %2$s'), Sanitize::encodeStringForDisplay($startdate), Sanitize::encodeStringForDisplay($enddate));
                 }
@@ -2332,7 +2332,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             echo '</li>';
         } else if ($itemtypes[$items[$i]][0] == 'LinkedText') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['startdate'], $line['enddate'], $line['avail']) = $iteminfo['LinkedText'][$typeid];
+            $line = $iteminfo['LinkedText'][$typeid];
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
             } else {
@@ -2360,13 +2360,13 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             $datedisp = '';
             if ($line['avail'] == 2 || ($line['avail'] == 1 && $line['startdate'] < $now && $line['enddate'] > $now)) {
                 //echo '<b>'.$line['name']. "</b>";
-                echo '<b><span id="L' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['name']) . "</span></b>";
+                echo '<b><span id="L' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['title']) . "</span></b>";
                 if ($showdates) {
                     $datedisp = sprintf(_(' showing until %s'), Sanitize::encodeStringForDisplay($enddate));
                 }
             } else {
                 //echo '<i><b>'.$line['name']. "</b></i>";
-                echo '<i><b><span id="L' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['name']) . "</span></b></i>";
+                echo '<i><b><span id="L' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['title']) . "</span></b></i>";
                 if ($showdates) {
                     $datedisp = sprintf(_(' showing %1$s until %2$s'), Sanitize::encodeStringForDisplay($startdate), Sanitize::encodeStringForDisplay($enddate));
                 }
@@ -2383,7 +2383,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             echo '</li>';
         } else if ($itemtypes[$items[$i]][0] == 'Forum') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['startdate'], $line['enddate'], $line['avail']) = $iteminfo['Forum'][$typeid];
+            $line = $iteminfo['Forum'][$typeid];
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
             } else {
@@ -2434,7 +2434,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             echo '</li>';
         } else if ($itemtypes[$items[$i]][0] == 'Wiki') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['startdate'], $line['enddate'], $line['avail']) = $iteminfo['Wiki'][$typeid];
+            $line = $iteminfo['Wiki'][$typeid];
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
             } else {
@@ -2485,7 +2485,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             echo '</li>';
         } else if ($itemtypes[$items[$i]][0] == 'Drill') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['startdate'], $line['enddate'], $line['avail']) = $iteminfo['Drill'][$typeid];
+            $line = $iteminfo['Drill'][$typeid];
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
             } else {
