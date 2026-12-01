@@ -223,7 +223,7 @@ if (!(isset($teacherid) || (isset($tutorid) && $tutoredit == 3))) { // loaded by
 
 		header('Location: ' . $backurl);
         exit;
-	} else if (isset($_GET['clear'])) {
+	} else if (isset($_POST['clear'])) {
 		$stm = $DBH->prepare("DELETE FROM imas_exceptions WHERE userid=:uid AND assessmentid=:aid");
 		$stm->execute(array(':uid'=>$uid, ':aid'=>$aid));
 		header('Location: ' . $backurl);
@@ -250,7 +250,12 @@ if (!(isset($teacherid) || (isset($tutorid) && $tutoredit == 3))) { // loaded by
 		$savetitle = _('Create Exception');
 		if ($erow != null) {
 			$savetitle = _('Save Changes');
-			$page_isExceptionMsg = "<p>" . _('An exception already exists.') . "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid=" . Sanitize::onlyInt($aid) . "&uid=" . Sanitize::onlyInt($uid) . "&clear=" . Sanitize::encodeUrlParam($erow['id']) . "&asid=" . Sanitize::onlyInt($asid) . "&stu=" . Sanitize::encodeUrlParam($stu) . "&from=" . Sanitize::encodeUrlParam($from) . "'\">"._("Clear Exception").'</button> '. _('or modify below.') . '</p>';
+			$clearUrl = "exception.php?" . Sanitize::generateQueryStringFromMap(array('cid' => $cid,
+				'aid' => $aid, 'uid' => $uid, 'stu' => $stu, 'asid' => $asid, 'from' => $from,
+			));
+			$page_isExceptionMsg = "<form method=\"post\" style=\"display:block\" action=\"" . Sanitize::encodeStringForDisplay($clearUrl) . "\" onsubmit=\"return confirm('" . Sanitize::encodeStringForJavascript(_('Are you sure you want to clear this exception?')) . "');\">";
+			$page_isExceptionMsg .= "<p>" . _('An exception already exists.') . ' <input type="hidden" name="clear" value="' . Sanitize::onlyInt($erow['id']) . '"/>';
+			$page_isExceptionMsg .= '<button type="submit">' . _("Clear Exception") . '</button> ' . _('or modify below.') . '</p></form>';
 			$sdate = tzdate("m/d/Y",$erow['startdate']);
 			$edate = tzdate("m/d/Y",$erow['enddate']);
 			$stime = tzdate("g:i a",$erow['startdate']);
