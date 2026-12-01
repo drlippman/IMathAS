@@ -7,25 +7,25 @@
 
 // TODO: rework one-stu-at-a-time to use userid as selector
 
-	// Peek at $CFG before deciding the CSRF scope below - config.php is
-	// idempotently required again by init.php right after (same resolved
-	// path, so require_once dedupes it).
+	// Always served from the main domain. When $CFG['sandbox-domain'] is set,
+	// question content renders in a sandboxed frame there instead of on this
+	// page ("framed" mode - see gradeallq2_qlist.php and
+	// gradebook-isolation-plan.md); names, scores and saves stay here.
 	require_once '../includes/sanitize.php';
 	require_once "../config.php";
 	$sandboxDomain = rtrim($CFG['sandbox-domain'] ?? '', '/');
-	// enable sandboxing by defining the sandbox-domain
-	$gradeallq2Sandboxed = $sandboxDomain !== '';
-	if ($gradeallq2Sandboxed) {
-		// This file is now display-only - it renders untrusted,
-		// instructor-authored question content, so it never gets a real
-		// token. All saves go through gradeallq2_update.php instead (via
-		// gradeallq2_conduit.php's hidden iframe on the *main* site, which
-		// holds that endpoint's real token). See javascript/general.js's
-		// sandboxAjax.
-		$init_skip_csrfp = true;
-	} else {
-		$init_csrfp_scope = 'question';
+	$gradeallq2Framed = $sandboxDomain !== '';
+	if ($gradeallq2Framed && !empty($CFG['base-domain'])) {
+		// old links/bookmarks to the sandbox-domain version of this page
+		$sandboxHostPort = preg_replace('#^https?://#i', '', $sandboxDomain);
+		if (isset($_SERVER['HTTP_HOST']) && strcasecmp($_SERVER['HTTP_HOST'], $sandboxHostPort) === 0) {
+			$query = $_GET;
+			unset($query['sbsig'], $query['saved']);
+			header('Location: ' . rtrim($CFG['base-domain'], '/') . $imasroot . '/course/gradeallq2.php?' . http_build_query($query));
+			exit;
+		}
 	}
+	$init_csrfp_scope = 'question';
 	require_once "../init.php";
 	require_once "../assess2/AssessInfo.php";
 	require_once "../assess2/AssessRecord.php";
@@ -46,11 +46,11 @@
 	$hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
 	$aid = Sanitize::onlyInt($_GET['aid']);
 	$qid = Sanitize::onlyInt($_GET['qid']);
-	if ($gradeallq2Sandboxed) {
-		// Served on the sandbox domain only with a scope signature minted by
-		// the main-domain launch - see includes/sandboxconduitscope.php
-		require_once "../includes/sandboxconduitscope.php";
-		$sandboxSig = sandboxLaunchGate('gradeallq', ['cid'=>$cid, 'aid'=>$aid, 'qid'=>$qid]);
+	if ($gradeallq2Framed && empty($CFG['base-domain'])) {
+		require_once "../header.php";
+		echo "Configuration error: \$CFG['sandbox-domain'] requires \$CFG['base-domain'] to also be set.";
+		require_once "../footer.php";
+		exit;
 	}
 	if (isset($_GET['ver'])) {
 		$ver = $_GET['ver'];
@@ -163,18 +163,20 @@
 	$stm->execute(array(':courseid'=>$cid));
     $sections = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
 
-	// $GLOBALS['basesiteurl'] reflects *this* request's own host - correct
-	// when unsandboxed, but once self-redirected to the sandbox domain it
-	// would point there instead, which is wrong for links this page still
-	// needs to build back to the main site (the breadcrumb, the
-	// quote-into-message link in gradeallq2_qlist.php, the conduit iframe's
-	// src). $mainBaseUrl is the main-site equivalent, used only when
-	// sandboxed.
-	if ($gradeallq2Sandboxed) {
-		$mainBaseUrl = isset($CFG['base-domain']) ? (rtrim($CFG['base-domain'], '/') . $imasroot) : $GLOBALS['basesiteurl'];
-		$linkBaseUrl = $mainBaseUrl;
-	} else {
-		$linkBaseUrl = $GLOBALS['basesiteurl'];
+	$linkBaseUrl = $GLOBALS['basesiteurl'];
+	if ($gradeallq2Framed) {
+		$sbParts = parse_url($sandboxDomain);
+		$gaqSandboxOrigin = $sbParts['scheme'] . '://' . $sbParts['host'] .
+			(isset($sbParts['port']) ? ':' . $sbParts['port'] : '');
+		$gaqRendererUrl = $GLOBALS['sandboxbaseurl'] . '/assess2/qrender.php?' . http_build_query([
+			'mathdisp' => $_SESSION['mathdisp'] ?? 1,
+			'graphdisp' => $_SESSION['graphdisp'] ?? 1,
+			'theme' => $coursetheme ?? '',
+			'ctx' => 'gaq',
+		]);
+		// The renderer may only navigate within the sandbox origin (frame-src
+		// is checked on child-frame navigations too).
+		header("Content-Security-Policy: frame-src $gaqSandboxOrigin");
 	}
 
     $points = $assess_info->getQuestionSetting($qid, 'points_possible');
@@ -204,7 +206,16 @@
 
 	$useeditor='review';
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=102226"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=120126"></script>';
+	if ($gradeallq2Framed) {
+		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/qrenderhost.js?v=120126g"></script>';
+		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradeallq2frame.js?v=120126c"></script>';
+		// each row's chrome (name above, scores below the frame's slot) as a box
+		$placeinhead .= '<style type="text/css">
+			.gaq-head .headerpane { background-color: #eee; padding: 8px; border: 1px solid #ccc; border-radius: 4px 4px 0 0; }
+			.gaq-det .scoredetails { border: 1px solid #ccc; border-radius: 0 0 4px 4px; margin-bottom: 16px; background-color: #fff; }
+			</style>';
+	}
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
     if (!empty($CFG['assess2-use-vue-dev'])) {
@@ -224,18 +235,10 @@
 	  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 
 	$placeinhead .= "<script type=\"text/javascript\">";
-	if ($gradeallq2Sandboxed) {
-		$placeinhead .= 'var imathasSandboxed = true;';
-	}
 	$placeinhead .= 'function jumptostu() { ';
 	$placeinhead .= '       var stun = document.getElementById("stusel").value; ';
-	// When sandboxed, links back to this page stay on the sandbox domain and
-	// carry the scope signature (same cid/aid/qid, so no new launch needed)
-	$address = $gradeallq2Sandboxed ? "gradeallq2.php?" : ($GLOBALS['basesiteurl'] . "/course/gradeallq2.php?");
+	$address = $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?";
 	$selfmap = array('stu'=>$stu, 'cid'=>$cid, 'gbmode'=>$gbmode, 'aid'=>$aid, 'qid'=>$qid, 'ver'=>$ver);
-	if ($gradeallq2Sandboxed) {
-		$selfmap['sbsig'] = $sandboxSig;
-	}
 	$address .= Sanitize::generateQueryStringFromMap($selfmap);
 	$placeinhead .= "       var toopen = '$address&page=' + stun;\n";
 	$placeinhead .= "  	window.location = toopen; \n";
@@ -246,17 +249,8 @@
 		var toopen = "'.Sanitize::encodeStringForJavascript($address).'&secfilter=" + encodeURIComponent(sec);
 		window.location = toopen;
 		}';
-	$placeinhead .= 'function toggletryblock(type,n) {
-		$("#"+type+n).toggle();
-		if (!$("#"+type+n).hasClass("rendered")) {
-			$("#"+type+n).find("canvas[id^=canvasGBR]").each(function(i,el) {
-				window.imathasDraw.initCanvases(el.id.substr(6));
-			});
-			$("#"+type+n).addClass("rendered");
-			window.drawPics(document.getElementById(type+n));
-		}
-	}
-	$(function() {
+	// toggletryblock() is in gb-scoretools.js
+	$placeinhead .= '$(function() {
 		$(".viewworkwrap img").on("click", rotateimg);
 	})
     var scoretool_page = "aq";
@@ -284,10 +278,6 @@
 	$_SESSION['coursetheme'] = $coursetheme;
 	require_once "../header.php";
 	echo "<style type=\"text/css\">p.tips {	display: none;} .hideongradeall { display: none;} .pseudohidden {visibility:hidden;position:absolute;}</style>\n";
-	// Absolute (via $linkBaseUrl), not the bare-relative hrefs this used
-	// before sandboxing existed - relative would stay on sandbox-domain when
-	// this page is running there, but these other pages are only ever
-	// served from the main site.
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"$linkBaseUrl/course/course.php?cid=".Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 	echo "&gt; <a href=\"$linkBaseUrl/course/gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
 	echo "&gt; <a href=\"$linkBaseUrl/course/gb-itemanalysis2.php?stu=" . Sanitize::encodeUrlParam($stu) . "&cid=$cid&aid=" . Sanitize::onlyInt($aid) . "\">Item Analysis</a> ";
@@ -298,9 +288,6 @@
 
 	echo '<div class="cpmid">';
     $qsmap = ['stu'=>$stu, 'gbmode'=>$gbmode, 'cid'=>$cid, 'aid'=>$aid, 'qid'=>$qid, 'page'=>$page, 'ver'=>$ver];
-	if ($gradeallq2Sandboxed) {
-		$qsmap['sbsig'] = $sandboxSig;
-	}
 	if ($page==-1) {
         $qsmap['page'] = 0;
 		echo "<a href=\"gradeallq2.php?" . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($qsmap)) . "\">Grade one student at a time</a> (Do not use for group assignments)";
@@ -397,11 +384,6 @@
 	}
 
 	require_once "gradeallq2_qlist.php";
-	if ($gradeallq2Sandboxed) {
-		$conduitParams = issueSandboxConduitScope('gradeallq', ['cid'=>$cid, 'aid'=>$aid, 'qid'=>$qid], $sandboxSig);
-		$conduitSrc = $mainBaseUrl . '/course/gradeallq2_conduit.php?' . http_build_query($conduitParams);
-		echo '<iframe id="apiconduit" title="" src="' . Sanitize::encodeStringForDisplay($conduitSrc) . '" style="display:none;" aria-hidden="true"></iframe>';
-	}
 	$placeinfooter = '<div id="ehdd" class="ehdd">
     <span id="ehddtext"></span>
     <span onclick="showeh(curehdd);" style="cursor:pointer;">[more..]</span>
@@ -410,8 +392,6 @@
 	$useeqnhelper = 0;
     echo '<script type="text/javascript">
     $(function() {
-        initSandboxBridge();
-        initGradeallqFormBridge();
         let filtercookie = readCookie("gaqf'.$aid.'");
         if (filtercookie !== null && filtercookie.length > 0) {
             $("#filtersdiv").show();

@@ -2183,17 +2183,14 @@ function setCookie(name, value, expires) {
 }
 
 // ===========================================================================
-// Vanilla-JS counterpart to assess2/vue-src/src/sandboxRpc.js, used by
-// course/gradeallq2.php (no build step there). That page is now served
-// directly from $CFG['sandbox-domain'] as a normal, real-origin top-level
-// page (see includes/sandboxdomainredirect.php). The page is never issued a
-// real CSRF token ($init_skip_csrfp in gradeallq2.php's sandboxed instance,
-// since it renders untrusted, instructor-authored question content), so it
-// can't make a real request itself. A hidden iframe (#apiconduit) pointing
-// at a small conduit page on the *main* site
-// (course/gradeallq2_conduit.php) holds the real token and is the only
-// thing that makes real network calls - sandboxAjax() proxies to it over
-// postMessage.
+// Vanilla-JS counterpart to assess2/vue-src/src/sandboxRpc.js, for non-Vue
+// pages served from $CFG['sandbox-domain'] that need a main-domain request
+// made for them (the legacy pages' editor uploads via
+// assessment/sandboxconduit.php, and tinymce uploads on the sandboxed assess2
+// pages). A hidden iframe (#apiconduit) pointing at a small conduit page on
+// the *main* site holds the real token and makes the call - sandboxAjax()
+// proxies to it over postMessage. On pages without a conduit
+// (window.imathasSandboxed unset) sandboxAjax() is a plain jQuery.ajax.
 var sandboxBridgePending = {};
 var sandboxBridgeCallCounter = 0;
 var sandboxConduitEl = null;

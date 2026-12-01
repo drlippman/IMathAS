@@ -11,9 +11,9 @@
 // with the 'question' scope token upload_handler.php does accept, and relays
 // ONLY editor uploads (sandboxAjax('uploadfile')) to it over postMessage -
 // everything else those pages do continues to work natively with their own
-// token. See course/gradeallq2_conduit.php, which this mirrors. No signed
-// cid/aid scope is needed here (unlike that conduit, which guards against
-// edits to other assessments): uploads are always scoped to the logged-in
+// token. Mirrors assess2/index_conduit.php. No signed cid/aid scope is
+// needed here (unlike that conduit, which guards against edits to other
+// assessments): uploads are always scoped to the logged-in
 // user. Only a page on the sandbox domain can drive this (origin check in
 // sandboxapiconduit.js).
 

@@ -102,7 +102,7 @@
         {{ $t('gradebook-workon') }}.
       </span>
       <button
-        v-if="maxTry > 1"
+        v-if="maxTry > 1 && !framed"
         type="button"
         class="slim"
         @click="showAllTries = !showAllTries"
@@ -118,7 +118,7 @@
         {{ $t('gradebook-show_penalties') }}
       </button>
       <button
-        v-if="hasAutoSaves"
+        v-if="hasAutoSaves && !framed"
         type="button"
         class="slim"
         @click="showAutosaves = !showAutosaves"
@@ -183,7 +183,10 @@ import GbFeedback from '@/gbviewassess/GbFeedback.vue';
 
 export default {
   name: 'GbScoreDetails',
-  props: ['qdata', 'qn', 'canedit', 'showfull'],
+  // framed: the question renders in the sandboxed frame (GbFramedQuestions),
+  // which also shows the all-tries / autosaves blocks, since they can
+  // contain question-author HTML
+  props: ['qdata', 'qn', 'canedit', 'showfull', 'framed'],
   components: {
     GbAllTries,
     GbPenalties,

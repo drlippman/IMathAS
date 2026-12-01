@@ -111,6 +111,18 @@ function updatefilters() {
     }
     $(".bigquestionwrap .headerpane,.scoredetails .person").toggle(!document.getElementById('filter-names').checked);
 }
+// show/hide a gradeallq2 "all tries" / "autosaves" block, drawing any
+// graph tries the first time it's shown
+function toggletryblock(type,n) {
+	$("#"+type+n).toggle();
+	if (!$("#"+type+n).hasClass("rendered")) {
+		$("#"+type+n).find("canvas[id^=canvasGBR]").each(function(i,el) {
+			window.imathasDraw.initCanvases(el.id.substr(6));
+		});
+		$("#"+type+n).addClass("rendered");
+		window.drawPics(document.getElementById(type+n));
+	}
+}
 function toggleWork(el, state) {
 	var next = $(el).next();
 	if (next.is(':hidden') && state !== false) {
@@ -133,10 +145,7 @@ function quicksave() {
 	$("#quicksavenotice").html(_("Saving...") + ' <img src="'+staticroot+'/img/updating.gif"/>');
 	tinymce.triggerSave();
 	sandboxAjax('update', {
-		// The unsandboxed fallback needs the update handler's own path -
-		// it's a sibling file of this page (gradeallq2_update.php next to
-		// gradeallq2.php), not this page's own path, so it comes from the
-		// form's action rather than window.location.
+		// the update handler (gradeallq2_update.php), from the form's action
 		url: action.split('?')[0] + qs,
 		qs: qs,
 		type: 'POST',
@@ -153,43 +162,6 @@ function quicksave() {
 		}
 	}).fail(function(jqXHR, textStatus) {
 		$("#quicksavenotice").text(textStatus);
-	});
-}
-// Intercepts #mainform's native submit (Save Changes / Save and Next
-// Student / Save and Prev/Next Question buttons) - only when actually
-// sandboxed; unsandboxed pages keep using plain native form submission
-// (this function is a no-op there, so the native POST+redirect+reload just
-// happens normally, same as before this existed). The sandboxed frame can't
-// submit this natively with a real CSRF token, so this serializes it (same
-// as quicksave, but also capturing which submit button was clicked - jQuery's
-// serialize() excludes buttons by default, unlike a native form submission)
-// and routes it through the same bridge. The server always responds to this
-// endpoint with a redirect on success, so this page just navigates itself
-// there once the request completes - see navigateOnSuccess in
-// javascript/sandboxapiconduit.js.
-function initGradeallqFormBridge() {
-	if (!window.imathasSandboxed) { return; }
-	var form = document.getElementById('mainform');
-	if (!form) { return; }
-	form.addEventListener('submit', function(event) {
-		event.preventDefault();
-		if (typeof tinymce !== 'undefined') { tinymce.triggerSave(); }
-		var action = $(form).attr("action");
-		var qs = '?' + action.split('?')[1];
-		var data = $(form).serialize();
-		var submitter = event.submitter;
-		if (submitter && submitter.name) {
-			data += '&' + encodeURIComponent(submitter.name) + '=' + encodeURIComponent(submitter.value);
-		}
-		sandboxAjax('formsubmit', {
-			url: action.split('?')[0] + qs,
-			qs: qs,
-			type: 'POST',
-			dataType: 'text',
-			data: data
-		}).fail(function(jqXHR, textStatus) {
-			alert(_('Error saving') + ': ' + textStatus);
-		});
 	});
 }
 function hidegroupdup(el) {  //el.checked = one per group

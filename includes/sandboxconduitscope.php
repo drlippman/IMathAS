@@ -1,11 +1,13 @@
 <?php
-// IMathAS: signed launch scope for the sandboxed assess2 / gradeallq2 pages.
+// IMathAS: signed launch scope for the sandboxed assess2 player.
 //
-// The sandboxed pages (assess2/index.php, assess2/gbviewassess.php,
-// course/gradeallq2.php) run on $CFG['sandbox-domain'] and render untrusted,
-// instructor-authored question content. They can only act through a hidden
-// conduit iframe on the main domain, and that conduit only acts within the
-// cid/aid(/qid) scope signed here.
+// The sandboxed player (assess2/index.php) runs on $CFG['sandbox-domain']
+// and renders untrusted, instructor-authored question content. It can only
+// act through a hidden conduit iframe on the main domain, and that conduit
+// only acts within the cid/aid scope signed here. (The gradebook pages,
+// course/gradeallq2.php and assess2/gbviewassess.php, no longer use this:
+// they run on the main domain and render questions in a sandboxed frame -
+// see gradebook-isolation-plan.md.)
 //
 // Every page on the sandbox domain is same-origin with every other, so a
 // malicious question can fetch() any sandbox page, or open one in a window
@@ -36,16 +38,12 @@ function sandboxScopeKey(): string {
     return $_SESSION['sandboxscopekey'];
 }
 
-// The scope keys each purpose is signed over. 'assess2' covers both the
-// player (index.php) and gradebook view (gbviewassess.php) of one
-// assessment, for any student, so moving between students or between
-// those two pages needs no new launch.
+// The scope keys each purpose is signed over. 'assess2' covers the player
+// (index.php) for one assessment, for any student.
 function sandboxScopeKeys(string $purpose): array {
     switch ($purpose) {
         case 'assess2':
             return ['cid', 'aid'];
-        case 'gradeallq':
-            return ['cid', 'aid', 'qid'];
     }
     throw new InvalidArgumentException('Unknown sandbox scope purpose');
 }
@@ -196,11 +194,7 @@ function sandboxScopeDescription(string $purpose, array $scope): string {
     if ($row === false) {
         return '';
     }
-    $desc = sprintf(_('%s in %s'), $row[0], $row[1]);
-    if ($purpose === 'gradeallq') {
-        $desc = sprintf(_('Grading a question in %s'), $desc);
-    }
-    return $desc;
+    return sprintf(_('%s in %s'), $row[0], $row[1]);
 }
 
 // $headScript is emitted before the stylesheets, so it runs without waiting
@@ -222,7 +216,7 @@ function sandboxRenderGatePage(string $title, string $bodyHtml, string $headScri
     exit;
 }
 
-// Gate for the sandboxed assess2/gradeallq2 pages. Call after the page's
+// Gate for the sandboxed assess2 pages. Call after the page's
 // own access checks and before any output.
 //
 // - No sandbox domain configured: returns null; render as normal.

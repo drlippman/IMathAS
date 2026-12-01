@@ -1,7 +1,7 @@
 // IMathAS: dispatcher for the hidden RPC conduit iframe used by
-// assess2/index.php and assess2/gbviewassess.php when running sandboxed
-// (assess2/index_conduit.php and assess2/gbviewassess_conduit.php load this
-// script). This page is the *only* thing on either side of the bridge that
+// assess2/index.php when running sandboxed, and by the legacy pages' editor
+// uploads (assess2/index_conduit.php and assessment/sandboxconduit.php load
+// this script). This page is the *only* thing on either side of the bridge that
 // holds a real CSRF token ($init_csrfp_scope set in the conduit files, vs
 // $init_skip_csrfp in the Vue-app pages) - it never renders any
 // question-derived content, so it's safe for it to be the one making real

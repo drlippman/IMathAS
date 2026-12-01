@@ -1,16 +1,14 @@
-// RPC shim used by assess2/index.php and assess2/gbviewassess.php when
-// running sandboxed. These pages are served directly from $CFG['sandbox-domain'] 
-// as normal, real-origin top-level pages (see includes/sandboxdomainredirect.php).
-// The page is never issued a real CSRF token
-// ($init_skip_csrfp in index.php/gbviewassess.php, since it renders
-// untrusted, instructor-authored question content), so it can't make a real
-// request itself. A hidden iframe (#apiconduit) pointing at a small conduit
-// page on the *main* site (assess2/index_conduit.php /
-// assess2/gbviewassess_conduit.php) holds the real token and is the only
-// thing that makes real network calls - sandboxAjax() proxies to it over
-// postMessage, the same way javascript/sandboxapiconduit.js's dispatcher
-// (also used by course/gradeallq2.php, a non-Vue page) proxies on the other
-// end of the bridge.
+// RPC shim used by assess2/index.php when running sandboxed. That page is
+// served directly from $CFG['sandbox-domain'] as a normal, real-origin
+// top-level page. It is never issued a real CSRF token ($init_skip_csrfp in
+// index.php, since it renders untrusted, instructor-authored question
+// content), so it can't make a real request itself. A hidden iframe
+// (#apiconduit) pointing at a small conduit page on the *main* site
+// (assess2/index_conduit.php) holds the real token and is the only thing
+// that makes real network calls - sandboxAjax() proxies to it over
+// postMessage (javascript/sandboxapiconduit.js is the other end).
+// assess2/gbviewassess.php runs on the main domain (questions render in a
+// sandboxed frame instead), so it always takes the direct path below.
 //
 // The same compiled bundle also still runs unsandboxed (no sandbox domain 
 // configured), signaled by window.imathasSandboxed

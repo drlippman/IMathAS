@@ -342,7 +342,7 @@
         </div>
 
         <div v-if="viewFull">
-          <div v-if="hasSingleShowwork" class="bigquestionwrap">
+          <div v-if="hasSingleShowwork && !framed" class="bigquestionwrap">
             <div class="headerpane">
               <strong>{{ $t('work-gbtitle') }}</strong>
             </div>
@@ -377,6 +377,31 @@
           <div v-if="isDrill" class="questionpane introtext">
             {{ drillGoalLabel(aData.drillsettings) }}
           </div>
+          <gb-framed-questions
+            v-if = "framed"
+            ref = "framed"
+            :questions = "curQuestions"
+            :qver = "curQver"
+            :showquestion = "showQuestion"
+            :oneatatime = "op_oneatatime"
+            :curqn = "curqn"
+            :canedit = "canEdit"
+            :isdrill = "isDrill"
+            :drilldata = "curDrillData"
+            :textlist = "textList"
+            :lastq = "lastQ"
+            :hidetexts = "hidetexts"
+            :submitby = "aData.submitby"
+            :swgen = "hasSingleShowwork ? {work: aData.assess_versions[curAver].swgen, time: aData.assess_versions[curAver].swgentime} : null"
+            :showallwork = "showAllWork"
+            :previewfiles = "op_previewFiles"
+            :showans = "op_showans"
+            :sidebyside = "sidebysideon"
+            :floating = "op_floatingSB"
+            @setversion = "changeQuestionVersion"
+            @submitform = "submitForm"
+          />
+          <template v-else>
           <div
             v-for = "(qdata,qn) in curQuestions"
             :key = "qn"
@@ -392,41 +417,14 @@
               :textlist = "textList"
             />
             <div class = "bigquestionwrap" v-show="showQuestion[qn] && (!op_oneatatime || curqn === qn)">
-              <div class="headerpane">
-                <strong>
-                  {{ $t('question_n', {n: qn+1}) }}.
-                </strong>
-                <em v-if="qdata[curQver[qn]].extracredit" class="small subdued">
-                  {{ $t('extracredit') }}
-                </em>
-
-                <gb-question-select
-                  v-if = "aData.submitby === 'by_question'"
-                  :versions="qdata"
-                  :selected="curQver[qn]"
-                  :qn="qn"
-                  @setversion = "changeQuestionVersion"
-                  class = "med-left"
-                />
-                <span v-else-if = "qdata[curQver[qn]].hasOwnProperty('gbscore') && qdata[curQver[qn]].gbscore !== 'N/A'">
-                  {{ $t('gradebook-score') }}:
-                  <strong>
-                    {{ qdata[curQver[qn]].gbscore }}/{{ qdata[curQver[qn]].points_possible }}
-                  </strong>
-                </span>
-                <span v-if="qdata[curQver[qn]].useda11yalt"> ({{ $t('gradebook-a11yalt') }})</span>
-              </div>
-              <div
-                v-if="isDrill && curDrillData[qn] && curDrillData[qn].drillresults.length > 0"
-                class="drill-history headerpane"
-              >
-                <strong>{{ $t('drill-history_title') }}</strong>
-                <ul>
-                  <li v-for="(r, idx) in curDrillData[qn].drillresults" :key="idx">
-                    {{ r.completed_disp }}: {{ drillResultLabel(r) }}
-                  </li>
-                </ul>
-              </div>
+              <gb-question-header
+                :qn = "qn"
+                :versions = "qdata"
+                :selected = "curQver[qn]"
+                :submitby = "aData.submitby"
+                :drilldata = "isDrill ? curDrillData[qn] : null"
+                @setversion = "changeQuestionVersion"
+              />
               <div class="sidebyside" :class="{sidebysideon:sidebysideon}">
                 <div class="scrollpane">
                   <gb-question
@@ -467,6 +465,7 @@
               />
             </div>
           </div>
+          </template>
           <inter-question-text-list
             pos="after"
             :qn="lastQ"
@@ -619,7 +618,8 @@ import { assess2PageUrl } from '../sandboxRpc';
 import GbQuestion from '@/gbviewassess/GbQuestion.vue';
 import GbShowwork from '@/gbviewassess/GbShowwork.vue';
 import GbAssessSelect from '@/gbviewassess/GbAssessSelect.vue';
-import GbQuestionSelect from '@/gbviewassess/GbQuestionSelect.vue';
+import GbQuestionHeader from '@/gbviewassess/GbQuestionHeader.vue';
+import GbFramedQuestions from '@/gbviewassess/GbFramedQuestions.vue';
 import GbScoreDetails from '@/gbviewassess/GbScoreDetails.vue';
 import GbClearAttempts from '@/gbviewassess/GbClearAttempts.vue';
 import SummaryCategories from '@/components/summary/SummaryCategories.vue';
@@ -637,7 +637,8 @@ export default {
     GbQuestion,
     GbShowwork,
     GbAssessSelect,
-    GbQuestionSelect,
+    GbQuestionHeader,
+    GbFramedQuestions,
     GbScoreDetails,
     GbClearAttempts,
     SummaryCategories,
@@ -670,7 +671,10 @@ export default {
       sidebysideon: false,
       op_oneatatime: false,
       releaseOnSave: false,
-      curqn: 0
+      curqn: 0,
+      // questions render in a sandboxed frame (gbviewassess.php sets
+      // window.qrenderConfig when $CFG['sandbox-domain'] is set)
+      framed: !!window.qrenderConfig
     };
   },
   computed: {
@@ -1051,16 +1055,22 @@ export default {
     closeConfirm () {
       store.confirmObj = null;
     },
+    // when framed, these toggles reach the frame through
+    // GbFramedQuestions' props instead
     showAllAns () {
+      if (this.framed) { return; }
       window.toggleshowallans(this.op_showans);
     },
     previewFiles () {
+      if (this.framed) { return; }
       window.togglepreviewallfiles(this.op_previewFiles);
     },
     toggleFloatingScoreboxes () {
+      if (this.framed) { return; }
       window.toggleScrollingScoreboxState(this.op_floatingSB);
     },
     sidebysideAction () {
+      if (this.framed) { return; }
       window.sidebysidemoveels(this.sidebysideon);
     },
     loadTexts () {
@@ -1094,6 +1104,10 @@ export default {
     },
     setCurqn (val) {
       this.curqn = val;
+      if (this.framed) {
+        this.$refs.framed.scrollToQuestion(val);
+        return;
+      }
       this.$nextTick(() => window.document.getElementById('qwrap' + (val + 1)).scrollIntoView());
     },
     msgStu () {
@@ -1148,7 +1162,7 @@ export default {
     const filtercookie = window.readCookie('gvaf' + store.aid);
     if (filtercookie !== null && filtercookie.length > 0) {
       const cookieparts = filtercookie.split(',');
-      if (cookieparts.indexOf('op_floatingSB') !== -1) {
+      if (cookieparts.indexOf('op_floatingSB') !== -1 && !this.framed) {
         window.toggleScrollingScoreboxState(true);
       }
       this.$nextTick(window.sendLTIresizemsg);

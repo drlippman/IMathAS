@@ -57,10 +57,9 @@ minimize the potential impact.
 
 ### Sandbox launch scope
 
-The assess2 player and gradebook view (`assess2/index.php`,
-`assess2/gbviewassess.php`) and `course/gradeallq2.php` only act
-through a conduit on the main domain, limited to one assessment
-(and, for gradeallq2, one question). That scope is signed, and
+The assess2 player (`assess2/index.php`) only acts through a
+conduit on the main domain, limited to one assessment. That scope
+is signed, and
 signatures are only issued on the main domain, never by a sandbox
 page, since a malicious question can fetch or open any sandbox
 page. Links to these pages go to the main domain, which issues the
@@ -80,8 +79,7 @@ so the LMS iframe keeps working, but without that protection.
 
 Known limits:
 - Within one assessment, a malicious question can act on any
-  student's record that the viewer can (gradeallq2: within one
-  question).
+  student's record that the viewer can.
 - Browsers that don't send `Sec-Fetch-Site` (e.g. Safari before
   16.4) are always given the signature without confirmation.
 - Inside an LMS iframe a question can still navigate its own frame
@@ -92,6 +90,22 @@ Known limits:
   etc.) share one session-wide `questionview` token that page
   script can read, so a question on one of them can act on any of
   those pages for anything the viewer can access.
+
+### Gradebook question frame
+
+The gradebook pages `course/gradeallq2.php` and
+`assess2/gbviewassess.php` run on the main domain and keep student
+names, scores, feedback and saving there. The question content
+(student answers, shown work, other tries) renders in a single
+sandboxed iframe on the sandbox domain (`assess2/qrender.php`),
+which gets only anonymous render data by `postMessage`: no names,
+no token, and no way to save. Question script can see the answers
+in that frame, but not whose they are, and can't change scores.
+
+The frame page sends a `connect-src` CSP that excludes the main
+domain. If questions need to `fetch()` from another host, add it
+to `$CFG['qrender-connect-src']` (array of CSP host sources).
+Image, script and embed loads are not restricted.
 
 Note that if using the Advanced approach, uploads through the 
 editor will stop working on legacy assessment pages (showtest, 

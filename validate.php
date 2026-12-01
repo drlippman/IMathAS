@@ -529,8 +529,8 @@ if ($hasusername) {
 
     // Block this page from being served on $CFG['sandbox-domain'] unless it
     // opted into questionview-scoped CSRF or explicitly skips CSRF
-    // ($init_skip_csrfp - e.g. gradeallq2.php/assess2's conduit-proxied
-    // render, which never gets a token at all). Without this, any page is
+    // ($init_skip_csrfp - e.g. assess2's conduit-proxied render, which never
+    // gets a token at all). Without this, any page is
     // reachable under that hostname (same docroot as the main site - see
     // config.php's sandbox-domain comment), including 'default'-scope pages
     // sharing the same session-wide token as the rest of the app - letting a
@@ -543,10 +543,11 @@ if ($hasusername) {
     // that file.
     //
     // Deliberately 'questionview', not 'question': 'question' is reserved for
-    // assess2/index.php, assess2/gbviewassess.php, course/gradeallq2.php,
-    // their three main-domain conduits, and the API endpoints those conduits
-    // proxy to - none of which are ever served as a page on the sandbox
-    // domain in normal operation. Question-displaying pages that legitimately
+    // assess2/index.php, assess2/gbviewassess.php, their main-domain
+    // conduits and the API endpoints those proxy to, and course/gradeallq2.php
+    // (main domain only; questions render in a sandboxed frame) - none of
+    // which are ever served as a page on the sandbox domain in normal
+    // operation. Question-displaying pages that legitimately
     // render on the sandbox domain (drillassess.php, testquestion.php,
     // gb-itemresults.php, etc.) use the separate 'questionview' scope. This
     // keeps a token stolen off one of those pages from being replayed as a

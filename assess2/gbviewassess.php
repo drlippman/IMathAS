@@ -2,25 +2,25 @@
 // IMathAS: Assess2 gradebook details page
 // (c) 2019 David Lippman
 
-// Peek at $CFG before deciding the CSRF scope below - config.php is
-// idempotently required again by init.php right after (same resolved path,
-// so require_once dedupes it).
+// Always served from the main domain. When $CFG['sandbox-domain'] is set,
+// question content renders in a sandboxed frame there instead of on this
+// page ("framed" mode - see vue-src/src/gbviewassess/GbFramedQuestions.vue
+// and gradebook-isolation-plan.md); names, scores and saves stay here.
 require_once '../includes/sanitize.php';
 require_once '../config.php';
 $sandboxDomain = rtrim($CFG['sandbox-domain'] ?? '', '/');
-// enable sandboxing by defining the sandbox-domain
-$assess2Sandboxed = $sandboxDomain !== '';
-if ($assess2Sandboxed) {
-  // This page renders the Vue app directly on the sandbox domain, 
-  // but - unlike the unsandboxed path below - never makes a real 
-  // network request itself: every
-  // save/load call instead goes through a hidden iframe
-  // (gbviewassess_conduit.php, served from the main domain) that 
-  // holds the real token. See assess2/vue-src/src/sandboxRpc.js.
-  $init_skip_csrfp = true;
-} else {
-  $init_csrfp_scope = 'question';
+$gbviewFramed = $sandboxDomain !== '';
+if ($gbviewFramed && !empty($CFG['base-domain'])) {
+  // old links/bookmarks to the sandbox-domain version of this page
+  $sandboxHostPort = preg_replace('#^https?://#i', '', $sandboxDomain);
+  if (isset($_SERVER['HTTP_HOST']) && strcasecmp($_SERVER['HTTP_HOST'], $sandboxHostPort) === 0) {
+    $query = $_GET;
+    unset($query['sbsig'], $query['saved']);
+    header('Location: ' . rtrim($CFG['base-domain'], '/') . $imasroot . '/assess2/gbviewassess.php?' . http_build_query($query));
+    exit;
+  }
 }
+$init_csrfp_scope = 'question';
 require_once '../init.php';
 
 if (empty($_GET['cid']) || empty($_GET['aid'])) {
@@ -36,11 +36,9 @@ $aid = Sanitize::onlyInt($_GET['aid']);
 $uid = Sanitize::onlyInt($_GET['uid'] ?? 0);
 $stu = Sanitize::onlyInt($_GET['stu'] ?? 0);
 
-if ($assess2Sandboxed) {
-  // Served on the sandbox domain only with a scope signature minted by
-  // the main-domain launch - see includes/sandboxconduitscope.php
-  require_once '../includes/sandboxconduitscope.php';
-  $sandboxSig = sandboxLaunchGate('assess2', ['cid'=>$cid, 'aid'=>$aid]);
+if ($gbviewFramed && empty($CFG['base-domain'])) {
+  echo "Configuration error: \$CFG['sandbox-domain'] requires \$CFG['base-domain'] to also be set.";
+  exit;
 }
 
 $from = $_GET['from'] ?? '';
@@ -76,17 +74,32 @@ if ($from=='isolate') {
 }
 
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$linkBaseUrl.'/assess2/";</script>';
-if ($assess2Sandboxed) {
-  // sandboxSelfQs: appended to links to the other sandboxed assess2 pages
-  // for this assessment, so they carry the scope signature along
-  $placeinhead .= '<script>var imathasSandboxed = true; var sandboxSelfQs = ' . json_encode('&sbsig=' . $sandboxSig) . ';</script>';
+if ($gbviewFramed) {
+  $sbParts = parse_url($sandboxDomain);
+  $gbvSandboxOrigin = $sbParts['scheme'] . '://' . $sbParts['host'] .
+    (isset($sbParts['port']) ? ':' . $sbParts['port'] : '');
+  $gbvRendererUrl = $GLOBALS['sandboxbaseurl'] . '/assess2/qrender.php?' . http_build_query([
+    'mathdisp' => $_SESSION['mathdisp'] ?? 1,
+    'graphdisp' => $_SESSION['graphdisp'] ?? 1,
+    'theme' => $coursetheme ?? '',
+    'ctx' => 'gbv',
+  ]);
+  // The renderer may only navigate within the sandbox origin (frame-src is
+  // checked on child-frame navigations too).
+  header("Content-Security-Policy: frame-src $gbvSandboxOrigin");
+  $placeinhead .= '<script>var qrenderConfig = ' . json_encode([
+    'rendererUrl' => $gbvRendererUrl,
+    'sandboxOrigin' => $gbvSandboxOrigin,
+    'mqEnabled' => true,
+  ]) . ';</script>';
+  $placeinhead .= '<script src="'.$staticroot.'/javascript/qrenderhost.js?v=120126g" type="text/javascript"></script>';
 }
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=DeWoS0st" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=Bs4NPgP0" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/rubric_min.js?v=102226" type="text/javascript"></script>';
-$placeinhead .= '<script src="'.$staticroot.'/javascript/gb-scoretools.js?v=092626" type="text/javascript"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/gb-scoretools.js?v=120126" type="text/javascript"></script>';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=112226">
   <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 if ($isltilimited || $inTreeReader) {
@@ -142,30 +155,14 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=Bb184_nZ"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=DfEoT2Um"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=CulROw9R"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=Bb184_nZ"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=De6PNC3X"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=DfEoT2Um"></script>
 <?php
 }
 
-if ($assess2Sandboxed) {
-  $conduitParams = issueSandboxConduitScope('assess2', ['cid'=>$cid, 'aid'=>$aid], $sandboxSig);
-  $conduitSrc = $GLOBALS['basesiteurl'] . '/assess2/gbviewassess_conduit.php?' . http_build_query($conduitParams);
-  // general.js's image_upload_handler (used by tinymce's inline image insert)
-  // uses its own independent bridge to #apiconduit, separate from the Vue
-  // app's sandboxRpc.js - both listen on the same iframe without conflict, but
-  // this one still needs to be wired up explicitly, hence the initSandboxBridge call below.
-  // See course/gradeallq2.php's identical call.
-?>
-<iframe id="apiconduit" title="" src="<?php echo Sanitize::encodeStringForDisplay($conduitSrc); ?>" style="display:none;" aria-hidden="true"></iframe>
-<script type="text/javascript">
-initSandboxBridge();
-</script>
-<?php } ?>
-
-<?php
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">
   <span id="ehddtext"></span>
   <span onclick="showeh(curehdd);" style="cursor:pointer;">'._('[more..]').'</span>

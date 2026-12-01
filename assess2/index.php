@@ -15,7 +15,7 @@ if ($assess2Sandboxed) {
   // but - unlike the unsandboxed path below - never makes a real 
   // network request itself: every
   // save/load call instead goes through a hidden iframe
-  // (gbviewassess_conduit.php, served from the main domain) that 
+  // (index_conduit.php, served from the main domain) that
   // holds the real token. See assess2/vue-src/src/sandboxRpc.js.
   $init_skip_csrfp = true;
 } else {
@@ -69,7 +69,7 @@ if ($assess2Sandboxed) {
   $placeinhead .= 'var imathasSandboxed = true; var sandboxSelfQs = ' . json_encode('&sbsig=' . $sandboxSig) . ';';
 }
 $placeinhead .= '</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=BviaTTXk" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=Bs4NPgP0" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
