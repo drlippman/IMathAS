@@ -270,11 +270,11 @@
 		if (isset($_GET['quick'])) {
 			echo "saved";
 		} else if ($page == -1 || isset($_POST['islaststu'])) {
-            if ($page == -1 && !empty($_POST['prevqid'])) {
+            if (!empty($_POST['prevqid'])) {
                 header('Location: ' . $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
                     . Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
                     'qid' => intval($_POST['prevqid']), 'r' => Sanitize::randomQueryStringParam(),)));
-            } else if ($page == -1 && !empty($_POST['nextqid'])) {
+            } else if (!empty($_POST['nextqid'])) {
                 header('Location: ' . $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
                     . Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
                     'qid' => intval($_POST['nextqid']), 'r' => Sanitize::randomQueryStringParam(),)));
