@@ -82,9 +82,11 @@ the same as the 5.x default after upgrade.  If on a new install, it's better to 
 - `$CFG['GEN']['ratelimit']`: Set to a number of seconds (like 0.2) to limit the rate at
  which pages can be accessed/refreshed.
 - `$CFG['use_csrfp']`: Set this to true to enable cross-site request forgery protection.
+- `$CFG['allow-question-script']`: Set this to true to allow scripting in user-created questions. 
+  This is necessary for some question capability, but comes with risks; use the sandbox-domain to 
+  mitigate those. See security.md for details.
 - `$CFG['sandbox-domain']` and `$CFG['base-domain']`: Set these to sandbox questions.
-- `$CFG['frame-ancestors']`: With a sandbox domain, an array of LMS origins (CSP `frame-ancestors` sources) allowed to frame the sandbox launch pages. See security.md. 
- See security.md for details.
+- `$CFG['frame-ancestors']`: With a sandbox domain, an array of origins (CSP `frame-ancestors` sources) allowed to frame the sandbox launch pages. 
 - `$CFG['reqadminmfa']`: Require admins to enable two-factor authentication.
 - `$CFG['allow_passkeys']`: Set to true to enable passkey registration. You'll also need to modify your login page to include a passkey option.
 - `$CFG['allow_google_login']`: Set to true to enable "Sign in with Google". Also requires `$CFG['GOOGLE']['client_id']` and `$CFG['GOOGLE']['client_secret']`, an OAuth 2.0 Client ID/secret from the Google Cloud Console. You must register `<basesiteurl>/googlecallback.php` as an authorized redirect URI in the Google Cloud Console - one entry per hostname your site is reachable under (www vs bare domain, staging vs production, etc), since Google matches the redirect URI exactly.

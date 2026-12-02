@@ -816,6 +816,11 @@ class QuestionHtmlGenerator
               throw new \RuntimeException($evalerr);
           }
           eval($evalcode); // This creates $evaledqtext.
+          if (empty($GLOBALS['CFG']['allow-question-script'])) {
+            $evaledqtext = preg_replace('/<script.*?<\/script>/s','Scripts Disabled',$evaledqtext);
+            $evaledqtext = preg_replace('/<style.*?<\/style>/s','',$evaledqtext);
+            $evaledqtext = Sanitize::outgoingHtml($evaledqtext);
+          }
 
         /*
          * Eval the solution code.
@@ -829,6 +834,11 @@ class QuestionHtmlGenerator
              throw new \RuntimeException($evalerr);
          }
          eval($evalcode); // This creates $evaledsoln.
+         if (empty($GLOBALS['CFG']['allow-question-script'])) {
+            $evaledsoln = preg_replace('/<script.*?<\/script>/s','Scripts Disabled',$evaledsoln);
+            $evaledsoln = preg_replace('/<style.*?<\/style>/s','',$evaledsoln);
+            $evaledsoln = Sanitize::outgoingHtml($evaledsoln);
+         }
        } catch (\Throwable $t) {
           $this->addError(
               _('Caught error while evaluating the text in this question: ')

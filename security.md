@@ -163,9 +163,10 @@ your main and sandbox domains, with
 ## XSS
 
 User input is sanitized on input and output, including running
-HTML through htmlawed. The exception is question text authored
-by instructors, which can be raw html and allow scripting.  
-See above for how to mitigate the risk associated with this.
+HTML through htmlawed. Some question writing capabilities require
+question text authored by instructors to allow scripting. To enable
+this, set `$CFG['allow-question-script'] = true;`.
+See the sandbox approach above for how to mitigate the risk associated with this.
 
 ## Rate Limiting
 
