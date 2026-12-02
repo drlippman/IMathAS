@@ -791,8 +791,8 @@ if ($hasusername) {
                   aria-haspopup="true"
                   aria-expanded="false"
                   >' . _('LTI') . '</a>
-                  <div id="ltimenudiv" role="menu" class="dropdown-menu ltimenu">'
-                . _('Loading...') . '</div></div> ';
+                  <ul id="ltimenudiv" role="menu" class="dropdown-menu ltimenu">
+                  <li role="none"><span>' . _('Loading...') . '</span></li></ul></div> ';
                 //$breadcrumbbase = "<a id=ltihomelink href=\"$imasroot/lti/ltihome.php\">LTI Home</a> &gt; ";
             } else {
                 $breadcrumbbase = "<a href=\"{$GLOBALS['basesiteurl']}/ltihome.php?showhome=true\">LTI Home</a> &gt; ";

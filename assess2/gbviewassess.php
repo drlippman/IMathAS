@@ -85,8 +85,17 @@ if ($gbviewFramed) {
     'ctx' => 'gbv',
   ]);
   // The renderer may only navigate within the sandbox origin (frame-src is
-  // checked on child-frame navigations too).
-  header("Content-Security-Policy: frame-src $gbvSandboxOrigin");
+  // checked on child-frame navigations too). The one main-site page allowed
+  // is sendmsgmodal.php, which the GB_show modal frames (Message student,
+  // Use in message, Message owner). It's listed as an exact path, not the
+  // whole main origin, so question script can't navigate its frame to an
+  // arbitrary main-site page. That page doesn't run question script: a
+  // quoted question goes through printfilter() and into the editor
+  // textarea, and the renderer frame has no allow-forms, so it can't send.
+  // (CSP ignores paths after a redirect, so validate.php's fixed redirects,
+  // e.g. to forms.php for a forced password change, are allowed too.)
+  $gbvMsgModalUrl = $linkBaseUrl . '/course/sendmsgmodal.php';
+  header("Content-Security-Policy: frame-src $gbvSandboxOrigin $gbvMsgModalUrl");
   $placeinhead .= '<script>var qrenderConfig = ' . json_encode([
     'rendererUrl' => $gbvRendererUrl,
     'sandboxOrigin' => $gbvSandboxOrigin,

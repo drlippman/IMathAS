@@ -1722,10 +1722,51 @@ jQuery(document).ready(function($) {
     $(window).on('resize', function () {resizeResponsiveIframes('body');});
 });
 
+// On a $CFG['sandbox-domain'] page (e.g. assess2's instructor preview) the
+// LTI launch id isn't in this origin's sessionStorage, and a request to the
+// main site would be cross-origin. Load the menu through a hidden main-site
+// iframe instead (lti/ltimenu.php?bridge=1), which reads the launch id on its
+// own origin and posts back just the menu HTML - the launch id never reaches
+// this page, where question script runs.
+function loadLtiMenuViaBridge(btn) {
+	if (btn.attr("data-loading")) { return; }
+	var mainOrigin;
+	try {
+		mainOrigin = new URL(basesiteurl, window.location.href).origin;
+	} catch (e) {
+		return;
+	}
+	btn.attr("data-loading", 1);
+	var frame = document.createElement('iframe');
+	frame.style.display = 'none';
+	frame.setAttribute('aria-hidden', 'true');
+	frame.title = '';
+	function onMessage(e) {
+		if (e.source !== frame.contentWindow || e.origin !== mainOrigin) { return; }
+		var d = e.data;
+		if (!d || d.type !== 'imathas-ltimenu' || typeof d.html !== 'string') { return; }
+		window.removeEventListener('message', onMessage);
+		frame.parentNode.removeChild(frame);
+		btn.removeAttr("data-loading");
+		jQuery("#ltimenudiv").html(d.html);
+		btn.attr("data-loaded", 1);
+		sendLTIresizemsg();
+	}
+	window.addEventListener('message', onMessage);
+	frame.src = basesiteurl + '/lti/ltimenu.php?bridge=1';
+	document.body.appendChild(frame);
+}
+
 jQuery(function($) {
 	$("#ltimenubutton").on('click', function() {
 		var btn = $("#ltimenubutton");
 		if (!btn.attr("data-loaded")) {
+			if (typeof sandboxDomainOrigin !== 'undefined' && sandboxDomainOrigin &&
+				window.location.origin === sandboxDomainOrigin
+			) {
+				loadLtiMenuViaBridge(btn);
+				return;
+			}
 			$.ajax({
 					type: "GET",
 					url: mainSiteRoot()+'/lti/ltimenu.php?launchid=' +
@@ -2388,7 +2429,7 @@ window.addEventListener('message', function(event) {
   var toggle   = '[data-toggle="dropdown"]'
   var Dropdown = function (element) {
     //$(element).on('click.bs.dropdown', this.toggle);
-    $(element).next('.dropdown-menu').children("li").attr("role","menuitem");
+    $(element).next('.dropdown-menu').children("li:not([role])").attr("role","menuitem");
   }
 
     Dropdown.VERSION = '3.4.1'
@@ -2451,7 +2492,7 @@ window.addEventListener('message', function(event) {
 
       if (e.isDefaultPrevented()) return
 
-      $this.next('.dropdown-menu').children("li").attr("role","menuitem");
+      $this.next('.dropdown-menu').children("li:not([role])").attr("role","menuitem");
 
       $this
         .trigger('focus')
@@ -2495,7 +2536,12 @@ window.addEventListener('message', function(event) {
 
     var $items = $this.next('.dropdown-menu li:not(.disabled):visible a');
     if (!$items.length) {
-      $items = $parent.children('.dropdown-menu').children('li:not(.disabled):visible').children('a');
+      // items may be nested in wrappers, but not inside a submenu's own
+      // .dropdown-menu
+      var $menu = $parent.children('.dropdown-menu');
+      $items = $menu.find('li:not(.disabled):visible > a').filter(function () {
+        return $(this).parent().closest('.dropdown-menu')[0] === $menu[0];
+      });
     }
 
     if (!$items.length) return

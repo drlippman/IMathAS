@@ -99,7 +99,7 @@ if ((!function_exists('isDevEnvironment') || !isDevEnvironment())
 	} else {
 		$sess_cookie_domain = '.'.implode('.',array_slice($hostparts,isset($CFG['GEN']['domainlevel'])?$CFG['GEN']['domainlevel']:-2));
 	}
-	if (disallowsSameSiteNone() || $isLocalDevDomain) {
+	if (disallowsSameSiteNone()) {
 		session_set_cookie_params(0, $path, $sess_cookie_domain, false, true);
 	} else {
 		session_set_cookie_params(array(
@@ -115,7 +115,7 @@ if ((!function_exists('isDevEnvironment') || !isDevEnvironment())
 if (!function_exists('setsecurecookie')) {
 function setsecurecookie($name, $value, $expires=0, $httponly=true) {
 	global $imasroot, $isLocalDevDomain;
-	if ($_SERVER['HTTP_HOST'] == 'localhost' || $isLocalDevDomain || disallowsSameSiteNone()) {
+	if (disallowsSameSiteNone()) {
 		setcookie($name, $value, $expires, $imasroot == '' ? '/' : $imasroot, '', false, $httponly);
 	} else {
 		setcookie($name, $value, array(

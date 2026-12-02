@@ -11,8 +11,26 @@ if (!isset($_SESSION['ltirole']) || $_SESSION['ltirole']!='instructor') {
 }
 
 if (!isset($_GET['launchid'])) {
-    // this should have gotten inserted by general.js out of sessionstorage
-    echo _('Missing launch id');
+    // Linked without one from the LTI menu when that menu was shown on a
+    // sandbox-domain page (ltimenu.php's forsandbox mode), which must never
+    // see the launch id. Pick it up from this origin's sessionStorage, where
+    // show_postback_form.php put it at launch.
+    ?><!DOCTYPE html>
+<html><head><meta charset="utf-8"><title><?php echo _('LTI'); ?></title></head><body>
+<p id="nolaunchid" style="display:none"><?php echo _('Missing launch id'); ?></p>
+<script>
+(function() {
+    var launchid = null;
+    try { launchid = window.sessionStorage.getItem('LTI1p3_launchid'); } catch (e) {}
+    if (launchid) {
+        window.location.replace('ltiassessinfo.php?launchid=' + encodeURIComponent(launchid));
+    } else {
+        document.getElementById('nolaunchid').style.display = '';
+    }
+})();
+</script>
+</body></html>
+<?php
     exit;
 }
 

@@ -184,7 +184,7 @@ if ($coursetheme !== null) {
 <style>
 html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 /* the shell sizes this frame to the full content height; it never scrolls */
-#qrender-root { padding: 0 2px; }
+/*#qrender-root { padding: 0 2px; }*/
 .qrender-spacer { display: block; width: 100%; }
 .qrender-slot { display: flow-root; }
 .qrender-slot:focus { outline: 2px solid #1a73e8; outline-offset: 2px; }
