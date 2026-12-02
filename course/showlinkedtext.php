@@ -180,7 +180,7 @@
 			$text .= '<hr/>'.$navbuttons;
 		}
 	}
-	echo Sanitize::outgoingHtml(filter($text));
+	echo filter(Sanitize::outgoingHtml($text));
 	echo '</div>';
 	if ($shownav) {
 		echo "<div class=right><a href=\"course.php?cid=$cid\">Return to Course Page</a></div>\n";
