@@ -120,7 +120,8 @@ export default {
       sandboxOrigin: cfg.sandboxOrigin,
       mqEnabled: cfg.mqEnabled,
       reorder: false,
-      // first header before the frame in reading/tab order
+      // first header before the frame in reading order (Tab steps over the
+      // frame; "View Question N" enters it)
       insertAfter: this.$refs.swHead || this.heads[0]
     });
     this.host.onGeometry = () => {

@@ -101,7 +101,7 @@ if ($gbviewFramed) {
     'sandboxOrigin' => $gbvSandboxOrigin,
     'mqEnabled' => true,
   ]) . ';</script>';
-  $placeinhead .= '<script src="'.$staticroot.'/javascript/qrenderhost.js?v=120126i" type="text/javascript"></script>';
+  $placeinhead .= '<script src="'.$staticroot.'/javascript/qrenderhost.js?v=120226b" type="text/javascript"></script>';
 }
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=Bs4NPgP0" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';

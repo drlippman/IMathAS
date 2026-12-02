@@ -103,6 +103,60 @@
     document.addEventListener('focusin', this._onShellFocus);
     window.addEventListener('focus', this._onShellFocus);
 
+    // Tab/Shift+Tab steps over the frame rather than into it: the frame holds
+    // every slot's content, so tabbing in from the first header would run
+    // through all of them before the first grading block. The frame is entered
+    // only through the "View" buttons (focusSlot), or a click; screen readers'
+    // browse mode still reads it in place.
+    // The Tab keydown happens here, before focus moves. If the frame is the
+    // next stop, the Tab is cancelled and focus goes past it, so focus never
+    // enters the frame. The frame is cross-origin, so entering it is
+    // asynchronous (out-of-process in Chrome) and can't be undone in time.
+    // When the next stop can't be predicted (nothing focused, radio groups,
+    // positive tabindex), a frame focus that soon follows a Tab is moved
+    // out again instead.
+    this._tabNav = null;
+    this._onTabKey = function (e) {
+      if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) { return; }
+      var back = e.shiftKey;
+      var active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement &&
+        self.tabNeighbor(active, back) === self.frame
+      ) {
+        var beyond = self.tabNeighbor(self.frame, back);
+        if (beyond) {
+          e.preventDefault();
+          self._tabNav = null;
+          beyond.focus();
+        }
+        return;
+      }
+      var nav = { back: back, scrollY: window.scrollY };
+      self._tabNav = nav;
+      setTimeout(function () {
+        if (self._tabNav === nav) { self._tabNav = null; }
+      }, 500);
+    };
+    // Browsers differ on whether the iframe element gets a focus event when
+    // focus moves into its document, so the shell window's blur counts too;
+    // whichever comes first takes the pending Tab.
+    this._onFrameFocus = function () {
+      var nav = self._tabNav;
+      if (!nav) { return; }
+      self._tabNav = null;
+      var check = function () {
+        if (document.activeElement === self.frame) { self.skipFrame(nav); }
+      };
+      if (document.activeElement === self.frame) {
+        check();
+      } else {
+        setTimeout(check, 0);  // blur can come before activeElement updates
+      }
+    };
+    document.addEventListener('keydown', this._onTabKey, true);
+    f.addEventListener('focus', this._onFrameFocus);
+    window.addEventListener('blur', this._onFrameFocus);
+
     if (typeof window.ResizeObserver === 'function') {
       this.ro = new window.ResizeObserver(function () { self.queueGapPost(); });
     } else {
@@ -339,6 +393,53 @@
     target.focus();
   };
 
+  // The shell element Tab (or Shift+Tab: back) moves to from `from`, in DOM
+  // order (positive tabindex isn't used on these pages). The frame counts as
+  // one stop. Tabbing on from a radio button skips the rest of its group.
+  var TABBABLE = 'a[href],area[href],button,input,select,textarea,iframe,summary,' +
+    '[tabindex],[contenteditable=""],[contenteditable="true"],audio[controls],video[controls]';
+  QRenderHost.prototype.tabNeighbor = function (from, back) {
+    var els = document.querySelectorAll(TABBABLE);
+    var radio = (from.type === 'radio' && from.name) ? from : null;
+    var target = null, el, pos;
+    for (var i = 0; i < els.length; i++) {
+      el = els[i];
+      if (el === from || el.disabled || el.tabIndex < 0 ||
+        (radio && el.type === 'radio' && el.name === radio.name && el.form === radio.form) ||
+        el.getClientRects().length === 0 ||
+        window.getComputedStyle(el).visibility === 'hidden'
+      ) {
+        continue;
+      }
+      pos = from.compareDocumentPosition(el);
+      if (back && (pos & Node.DOCUMENT_POSITION_PRECEDING)) {
+        target = el;  // keep going: want the last one before `from`
+      } else if (!back && (pos & Node.DOCUMENT_POSITION_FOLLOWING)) {
+        target = el;
+        break;
+      }
+    }
+    return target;
+  };
+
+  // Fallback when focus already went into the frame on a Tab: move it to the
+  // shell element past the frame. The page is put back where it was first:
+  // tabbing in already scrolled to whatever got focus inside the frame (on
+  // Shift+Tab, the end of the last slot).
+  QRenderHost.prototype.skipFrame = function (nav) {
+    var target = this.tabNeighbor(this.frame, nav.back);
+    if (!target) { return; }  // nothing on that side: stay in the frame
+    window.scrollTo(window.scrollX, nav.scrollY);
+    try {
+      target.focus({ preventScroll: true });
+    } catch (e) {
+      target.focus();
+    }
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'nearest' });
+    }
+  };
+
   QRenderHost.prototype.slotTopOnPage = function (slotId) {
     var s = this.geom.slots[slotId];
     if (!s) { return null; }
@@ -450,6 +551,9 @@
     window.removeEventListener('message', this._onMessage);
     document.removeEventListener('focusin', this._onShellFocus);
     window.removeEventListener('focus', this._onShellFocus);
+    document.removeEventListener('keydown', this._onTabKey, true);
+    this.frame.removeEventListener('focus', this._onFrameFocus);
+    window.removeEventListener('blur', this._onFrameFocus);
     if (this._onScroll) { window.removeEventListener('scroll', this._onScroll); }
     if (this.ro) { this.ro.disconnect(); }
     if (this.frame.parentNode) { this.frame.parentNode.removeChild(this.frame); }
