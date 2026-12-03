@@ -58,7 +58,9 @@ minimize the potential impact.
 ### Sandbox launch scope
 
 The assess2 player (`assess2/index.php`) only acts through a
-conduit on the main domain, limited to one assessment. That scope
+conduit on the main domain, limited to one assessment and one
+student record (the viewer's own, or the student a teacher is
+viewing as). That scope
 is signed, and
 signatures are only issued on the main domain, never by a sandbox
 page, since a malicious question can fetch or open any sandbox
@@ -78,8 +80,6 @@ signed URL. If an LTI session's LMS origin can't be determined and
 so the LMS iframe keeps working, but without that protection.
 
 Known limits:
-- Within one assessment, a malicious question can act on any
-  student's record that the viewer can.
 - Browsers that don't send `Sec-Fetch-Site` (e.g. Safari before
   16.4) are always given the signature without confirmation.
 - Inside an LMS iframe a question can still navigate its own frame

@@ -38,10 +38,13 @@ $cid = Sanitize::onlyInt($_GET['cid']);
 $aid = Sanitize::onlyInt($_GET['aid']);
 
 if ($assess2Sandboxed) {
+  // uid: the student a teacher is viewing as (0 = own record), signed
+  // into the scope so the conduit only acts on that one record
+  $sandboxScope = ['cid'=>$cid, 'aid'=>$aid, 'uid'=>intval($_GET['uid'] ?? 0)];
   // Served on the sandbox domain only with a scope signature minted by
   // the main-domain launch - see includes/sandboxconduitscope.php
   require_once '../includes/sandboxconduitscope.php';
-  $sandboxSig = sandboxLaunchGate('assess2', ['cid'=>$cid, 'aid'=>$aid]);
+  $sandboxSig = sandboxLaunchGate('assess2', $sandboxScope);
 }
 
 $isltilimited = (isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype']==0);
@@ -146,7 +149,7 @@ if ($isOldChrome) {
 }
 
 if ($assess2Sandboxed) {
-  $conduitParams = issueSandboxConduitScope('assess2', ['cid'=>$cid, 'aid'=>$aid], $sandboxSig);
+  $conduitParams = issueSandboxConduitScope('assess2', $sandboxScope, $sandboxSig);
   $conduitSrc = $GLOBALS['basesiteurl'] . '/assess2/index_conduit.php?' . http_build_query($conduitParams);
   // general.js's image_upload_handler (used by tinymce's inline image insert)
   // uses its own independent bridge to #apiconduit, separate from the Vue

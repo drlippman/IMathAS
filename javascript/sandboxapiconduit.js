@@ -18,7 +18,7 @@
 // this check, any page could embed it and ride the current user's session
 // through the hidden iframe to make real requests.
 //
-// conduitScope (2nd arg) is the {cid, aid} (plus qid for gradeallq2) this
+// conduitScope (2nd arg) is the {cid, aid, uid} this
 // conduit was authorized for: the conduit page verified the signature in
 // its own URL (see includes/sandboxconduitscope.php, which also explains
 // where signatures are minted) and passes the verified values down. Every
@@ -131,9 +131,9 @@ function initSandboxApiConduit(endpointMap, conduitScope) {
 			refuse(msg.id, 'invalid query string');
 			return;
 		}
-		// Every key conduitScope pins (cid, aid, and qid for gradeallq2) must
-		// match exactly; keys it doesn't pin (e.g. uid for assess2) pass
-		// through to the endpoint's own server-side checks.
+		// Every key conduitScope pins (cid, aid, uid) must match exactly;
+		// keys it doesn't pin pass through to the endpoint's own
+		// server-side checks.
 		for (var i = 0; i < qsPairs.length; i++) {
 			var key = baseParamName(qsPairs[i][0]);
 			if (key === CSRFP_FIELD) {

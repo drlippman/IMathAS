@@ -13,7 +13,7 @@
 // malicious question can fetch() any sandbox page, or open one in a window
 // it controls. So a scope signature must never be *minted* on the sandbox
 // domain - a sandbox page only passes along a signature it was handed in
-// its URL, after checking it matches its own cid/aid(/qid). Signatures are
+// its URL, after checking it matches its own cid/aid/uid. Signatures are
 // minted only on the main domain, by:
 //
 //  - sandboxLaunchGate(): the main-domain hit of one of those pages. It
@@ -39,11 +39,14 @@ function sandboxScopeKey(): string {
 }
 
 // The scope keys each purpose is signed over. 'assess2' covers the player
-// (index.php) for one assessment, for any student.
+// (index.php) for one assessment and one student record: uid is the
+// student a teacher is viewing as, or 0 for the viewer's own record. It's
+// signed (not just pinned by the conduit) because a question can read the
+// page's signature and reuse it in a conduit or player URL of its own.
 function sandboxScopeKeys(string $purpose): array {
     switch ($purpose) {
         case 'assess2':
-            return ['cid', 'aid'];
+            return ['cid', 'aid', 'uid'];
     }
     throw new InvalidArgumentException('Unknown sandbox scope purpose');
 }
@@ -71,7 +74,7 @@ function issueSandboxConduitScope(string $purpose, array $scope, ?string $sig = 
     return $params;
 }
 
-// For a conduit page: verifies its own cid/aid(/qid)/sig query params,
+// For a conduit page: verifies its own scope (cid/aid/uid)/sig query params,
 // returning the verified scope (as strings, for the JS-side comparison) or
 // null if missing/tampered with.
 function verifySandboxConduitScope(string $purpose): ?array {
@@ -194,7 +197,21 @@ function sandboxScopeDescription(string $purpose, array $scope): string {
     if ($row === false) {
         return '';
     }
-    return sprintf(_('%s in %s'), $row[0], $row[1]);
+    $desc = sprintf(_('%s in %s'), $row[0], $row[1]);
+    // Name the student a teacher would be viewing as, so a question can't
+    // pass off a confirmation for another student's record as their own
+    // preview. Only for teachers, and only students in this course, so the
+    // page can't be used to look up names.
+    $uid = intval($scope['uid'] ?? 0);
+    if ($uid > 0 && isset($GLOBALS['teacherid'])) {
+        $stm = $DBH->prepare('SELECT iu.LastName,iu.FirstName FROM imas_users AS iu JOIN imas_students AS istu ON istu.userid=iu.id WHERE iu.id=? AND istu.courseid=?');
+        $stm->execute([$uid, intval($scope['cid'] ?? 0)]);
+        $stu = $stm->fetch(PDO::FETCH_NUM);
+        if ($stu !== false) {
+            $desc .= ' - ' . sprintf(_('viewing as %s'), $stu[0] . ', ' . $stu[1]);
+        }
+    }
+    return $desc;
 }
 
 // $headScript is emitted before the stylesheets, so it runs without waiting

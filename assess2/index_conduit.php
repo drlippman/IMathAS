@@ -56,11 +56,13 @@ var sandboxDomainOrigin = <?php echo json_encode($sandboxDomain); ?>;
     releaseclaim: apibase + 'releaseclaim.php',
     uploadfile: { url: apibase + '../tinymce8/upload_handler.php', dataType: 'json' }
   };
-  // The only cid/aid this conduit will ever forward a call against - read
-  // from this page's own URL, but only after verifySandboxConduitScope()
+  // The only cid/aid/uid this conduit will ever forward a call against -
+  // read from this page's own URL, but only after verifySandboxConduitScope()
   // above confirmed its signature (see includes/sandboxconduitscope.php),
-  // so it's exactly what the main-domain launch signed.
-  var conduitScope = <?php echo json_encode(['cid' => (string)$conduitScope['cid'], 'aid' => (string)$conduitScope['aid']]); ?>;
+  // so it's exactly what the main-domain launch signed. uid is '0' for the
+  // viewer's own record: the app then sends no uid at all, so any call
+  // naming another student is refused.
+  var conduitScope = <?php echo json_encode(['cid' => (string)$conduitScope['cid'], 'aid' => (string)$conduitScope['aid'], 'uid' => (string)$conduitScope['uid']]); ?>;
   initSandboxApiConduit(endpointMap, conduitScope);
 })();
 </script>
