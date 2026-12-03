@@ -124,15 +124,17 @@ export default {
       }
     },
     updateFilelist: function (value) {
-      const out = [];
-      const m = value.match(/<(a[^>]*href|img[^>]*src)="(.*?)"/g);
-
-      if (m !== null) {
-        for (let i = 0; i < m.length; i++) {
-          out.push(m[i].replace(/^.*?(href|src)="(.*?)"/, '$2'));
-        }
-      }
-      this.filelist = out;
+      // Parse (inert document) rather than regex-scrape, so attribute values
+      // come back entity-decoded: stored URLs are HTML-escaped (&amp;), and
+      // binding the raw text to :href would send a literal "&amp;" in the
+      // query string (getfile.php then sees no s/k params and 403s).
+      const doc = new DOMParser().parseFromString(value || '', 'text/html');
+      this.filelist = Array.from(doc.querySelectorAll('a[href], img[src]'),
+        el => el.getAttribute(el.tagName === 'IMG' ? 'src' : 'href'));
+    },
+    escapeHtml: function (str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     },
     updateValue: function (value) {
       if (value.length > 30000) {
@@ -215,7 +217,8 @@ export default {
       if (this.filelist.length > 0) {
         out += '<ul class="nomark">';
         for (let i = 0; i < this.filelist.length; i++) {
-          out += '<li><a href="' + this.filelist[i] + '" class="attach" target="_blank">' + (this.filelist[i].split('/').pop()) + '</a></li>';
+          out += '<li><a href="' + this.escapeHtml(this.filelist[i]) + '" class="attach" target="_blank">' +
+            this.escapeHtml(this.filelist[i].split('/').pop()) + '</a></li>';
         }
         out += '</ul>';
       }

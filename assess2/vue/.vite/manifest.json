@@ -17,7 +17,7 @@
     ]
   },
   "index-legacy.html": {
-    "file": "js/index-legacy.js?v=Cei9_BdJ",
+    "file": "js/index-legacy.js?v=rOpZOYtd",
     "name": "index",
     "src": "index-legacy.html",
     "isEntry": true,
@@ -37,7 +37,7 @@
     "isDynamicEntry": true
   },
   "src/views/Drill-legacy.vue": {
-    "file": "js/Drill-legacy.js?v=DaFWifp2",
+    "file": "js/Drill-legacy.js?v=jIU6Uurs",
     "name": "Drill",
     "src": "src/views/Drill-legacy.vue",
     "isDynamicEntry": true,
@@ -47,7 +47,7 @@
     ]
   },
   "src/views/Livepoll-legacy.vue": {
-    "file": "js/Livepoll-legacy.js?v=DRLVJSdQ",
+    "file": "js/Livepoll-legacy.js?v=Bl0Hh51g",
     "name": "Livepoll",
     "src": "src/views/Livepoll-legacy.vue",
     "isDynamicEntry": true,
@@ -57,7 +57,7 @@
     ]
   },
   "src/views/Videocued-legacy.vue": {
-    "file": "js/Videocued-legacy.js?v=t5eMCyPm",
+    "file": "js/Videocued-legacy.js?v=Bh6hcGO7",
     "name": "Videocued",
     "src": "src/views/Videocued-legacy.vue",
     "isDynamicEntry": true,
@@ -90,7 +90,7 @@
     ]
   },
   "index.html": {
-    "file": "js/index.js?v=HG_XVzOq",
+    "file": "js/index.js?v=Bpbgslfa",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
@@ -110,7 +110,7 @@
     "isDynamicEntry": true
   },
   "src/views/Drill.vue": {
-    "file": "js/Drill.js?v=DuAIv0L3",
+    "file": "js/Drill.js?v=BRdxMGXf",
     "name": "Drill",
     "src": "src/views/Drill.vue",
     "isDynamicEntry": true,
@@ -120,7 +120,7 @@
     ]
   },
   "src/views/Livepoll.vue": {
-    "file": "js/Livepoll.js?v=DdoYHg_8",
+    "file": "js/Livepoll.js?v=B6UbGKPo",
     "name": "Livepoll",
     "src": "src/views/Livepoll.vue",
     "isDynamicEntry": true,
@@ -130,7 +130,7 @@
     ]
   },
   "src/views/Videocued.vue": {
-    "file": "js/Videocued.js?v=e4GLvKVb",
+    "file": "js/Videocued.js?v=GhSnEKRA",
     "name": "Videocued",
     "src": "src/views/Videocued.vue",
     "isDynamicEntry": true,
