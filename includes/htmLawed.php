@@ -52,14 +52,87 @@ function stripdataimage($in) {
     return $in;
 }
 
+/**
+ * Filter a style attribute value (as htmLawed outputs it, entity-encoded) so
+ * user content can't escape its place on the page: no fixed/sticky
+ * positioning (overlaying the page, e.g. a fake login), no z-index above
+ * the site's own menus and dialogs, and no indirection that could smuggle
+ * those in (custom properties, var(), attr()).
+ *
+ * Declarations are split on every ";", even inside strings or parentheses.
+ * The browser only starts a declaration at the start or after a ";", so
+ * every declaration it sees starts one of these pieces, and none can be
+ * hidden inside another. Returns the original value if nothing is dropped.
+ */
+function imas_filter_style_attr($style) {
+	// numeric character references without ";" are still decoded by browsers
+	$css = preg_replace(['/&#(\d+)(?![\d;])/', '/&#(x[0-9a-f]+)(?![0-9a-f;])/i'], '&#$1;', $style);
+	$css = html_entity_decode($css, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	// CSS escapes and comments can disguise names; htmLawed blanks these,
+	// but decoding entities above could have revealed new ones
+	$css = preg_replace('~\\\\.?|/\*|\*/~s', ' ', $css);
+
+	$pieces = explode(';', $css);
+	$kept = [];
+	$changed = false;
+	foreach ($pieces as $piece) {
+		if (preg_match('/^\s*([a-z0-9_-]+)\s*:(.*)$/is', $piece, $m)) {
+			$prop = strtolower($m[1]);
+			$val = strtolower(trim(preg_replace('/!\s*important\s*$/i', '', $m[2])));
+			if (substr($prop, 0, 2) == '--' ||
+				preg_match('/\b(var|attr)\(/', $val) ||
+				($prop == 'position' && !in_array($val, ['static','relative','absolute'])) ||
+				preg_match('/^(position-|anchor-|offset)/', $prop) ||
+				($prop == 'z-index' && $val != 'auto' &&
+					(!preg_match('/^[+-]?\d+$/', $val) || intval($val) > 10))
+			) {
+				$changed = true;
+				continue;
+			}
+		}
+		$kept[] = $piece;
+	}
+	if (!$changed) {
+		return $style;
+	}
+	return htmlspecialchars(trim(implode(';', $kept), " ;"), ENT_COMPAT, 'UTF-8');
+}
+
+/**
+ * htmLawed hook_tag callback: builds tags as htmLawed does by default,
+ * after filtering any style attribute through imas_filter_style_attr.
+ */
+function imas_htmlawed_tag_hook($ele, $attrs = 0) {
+	static $emptyEleAr = array('area'=>1, 'br'=>1, 'col'=>1, 'command'=>1, 'embed'=>1, 'hr'=>1, 'img'=>1, 'input'=>1, 'isindex'=>1, 'keygen'=>1, 'link'=>1, 'meta'=>1, 'param'=>1, 'source'=>1, 'track'=>1, 'wbr'=>1);
+	if (!is_array($attrs)) { // closing tag
+		return "</$ele>";
+	}
+	if (isset($attrs['style'])) {
+		$attrs['style'] = imas_filter_style_attr($attrs['style']);
+		if ($attrs['style'] === '') {
+			unset($attrs['style']);
+		}
+	}
+	$attrStr = '';
+	foreach ($attrs as $k=>$v) {
+		$attrStr .= " {$k}=\"{$v}\"";
+	}
+	return "<{$ele}{$attrStr}". (isset($emptyEleAr[$ele]) ? ' /' : ''). '>';
+}
+
 function myhtmLawed($t, $NC=1, $NS='') {
 	$t = convertdatauris($t);
+	// Remove style blocks entirely: they apply page-wide (htmLawed's "scoped"
+	// isn't supported by browsers), and htmLawed would leave the CSS as text
+	$t = preg_replace('~<style\b[^>]*>.*?(</style\s*>|$)~is', '', $t);
 	$C = array(
-		'elements'=>'*-script-form',
+		// style/link: page-wide or remote CSS; meta: refresh redirects
+		'elements'=>'*-script-form-style-link-meta',
 		'direct_list_nest'=>1,
 		'deny_attribute'=>'id,on*',
 		'cdata'=>0,
-		'comment'=>1
+		'comment'=>1,
+		'hook_tag'=>'imas_htmlawed_tag_hook'
 		);
 	$S = "embed=sscr,alt";
 	if (is_array($NC)) { //overwrite or append new config
@@ -68,7 +141,7 @@ function myhtmLawed($t, $NC=1, $NS='') {
 		}
 	}
 	if ($NS!='') {
-		$S .= ';'.$S;
+		$S .= ';'.$NS;
 	}
 	
 	// store private file URLs in pre-signed form, not as expiring viewer-signed URLs

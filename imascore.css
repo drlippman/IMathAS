@@ -77,6 +77,11 @@ div.itemsum {
 	/*margin-top: -.5em;
 	margin-bottom: -.5em;*/
 }
+/* prevent overlays */
+div.itemsum, .usercontent, .questionpane>.question {
+	contain: paint;
+	overflow: auto;
+}
 
 span.iteminfo {
 	margin-left: 30px;

@@ -275,7 +275,7 @@
 			echo "</div>\n";
 			echo "<div class=\"blockitems\" id=\"item$icnt\">";
 			$icnt++;
-			echo filter($message[$child]);
+			echo '<div class="usercontent">'.filter($message[$child]).'</div>';
 			echo "</div>\n";
 			if (isset($children[$child])) { //if has children
 				echo "<div class=";

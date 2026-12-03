@@ -355,7 +355,7 @@
 		$content .= '</span>';
 
 		$content .= '</div>';
-		$content .= "<div id=\"m$cnt\" class=\"hidden\">".Sanitize::outgoingHtml(filter($line['message']));
+		$content .= "<div id=\"m$cnt\" class=\"hidden\"><div class=\"usercontent\">".Sanitize::outgoingHtml(filter($line['message'])).'</div>';
 		if ($haspoints) {
 			if ($caneditscore && $line['stuid']!==null) {
 				$content .= '<hr/>';

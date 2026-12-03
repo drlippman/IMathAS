@@ -763,7 +763,7 @@ function printchildren($base,$restricttoowner=false) {
 			//if (count($fl)>2) {echo '</ul>';}
 			echo '</p>';
 		}
-		echo filter($message[$child]);
+		echo '<div class="usercontent">'.filter($message[$child]).'</div>';
 		if ($haspoints) {
 			if ($caneditscore && $isstu[$child]) {
 				echo '<hr/>';
