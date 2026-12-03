@@ -652,19 +652,22 @@ class Sanitize
 	 * Note: This method currently uses htmLawed.
 	 *
 	 * @param $unsafeContent string The content to sanitize.
-	 * @param $stricter boolean Strip some attributes from the HTML that might interfere with things
+	 * @param $stricter boolean Strip some attributes from the HTML that might interfere with things,
+	 *   remove object/applet and embed src, and remove iframes unless their src is on an allowed host
+	 *   ($CFG['GEN']['stricterIframeHosts'])
 	 * @param $trim int Trim if over this many characters (0 for no trim)
 	 * @return string The sanitized content.
 	 */
 	public static function incomingHtml($unsafeContent, $stricter = false, $trim = 0) {
+		$NC = 1;
 		if ($stricter) {
 			$NC = [
-				'deny_attribute' => 'on*,data*,aria*,tabindex,id'
+				'deny_attribute' => 'on*,data*,aria*,tabindex,id',
+				'elements' => '*-script-form-style-link-meta-object-applet',
+				'hook_tag' => 'imas_htmlawed_tag_hook_strict'
 			];
-			$str = myhtmLawed($unsafeContent, $NC);
-		} else {
-			$str = myhtmLawed($unsafeContent);
 		}
+		$str = myhtmLawed($unsafeContent, $NC);
 		if ($trim > 0 && strlen($str) > $trim) {
 			$str = substr($str,0,$trim) . ' (remainder truncated due to length)';
             $str = myhtmLawed($str, $NC); // do again to close any truncated tags

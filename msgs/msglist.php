@@ -231,7 +231,9 @@ if (isset($_GET['add'])) {
 
 		// remove the "write your reply above this line" helper text
 		$messagePost = preg_replace('/<p\b[^>]*class="[^"]*\bmsgmarker\b[^"]*"[^>]*>.*?<\/p>\s*/s', '', $_POST['message']);
-		$messagePost = Sanitize::incomingHtml($messagePost);
+		// stricter sanitizing unless the sender is a teacher or tutor in the course
+		$messagePost = Sanitize::incomingHtml($messagePost,
+			!in_array($userid, $teacherList) && !in_array($userid, $tutorList));
 		$subjectPost = Sanitize::stripHtmlTags($_POST['subject']);
 		if (trim($subjectPost) == '') {
 			$subjectPost = '(' . _('none') . ')';

@@ -120,6 +120,63 @@ function imas_htmlawed_tag_hook($ele, $attrs = 0) {
 	return "<{$ele}{$attrStr}". (isset($emptyEleAr[$ele]) ? ' /' : ''). '>';
 }
 
+/**
+ * Whether an iframe src (as htmLawed outputs it, entity-encoded) points to
+ * one of the allowed hosts: an https (or protocol-relative) URL whose host
+ * is a listed domain or a subdomain of one.
+ */
+function imas_iframe_src_allowed($src) {
+	global $CFG;
+	$hosts = $CFG['GEN']['stricterIframeHosts'] ?? [
+		'youtu.be', 'youtube.com', 'youtube-nocookie.com', 'vimeo.com',
+		'desmos.com', 'geogebra.org'
+	];
+	$src = trim(html_entity_decode($src, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+	if (!preg_match('~^(https:)?//~i', $src)) {
+		return false;
+	}
+	$host = parse_url((substr($src, 0, 2) == '//' ? 'https:' : '') . $src, PHP_URL_HOST);
+	if (!is_string($host) || $host === '') {
+		return false;
+	}
+	$host = strtolower(rtrim($host, '.'));
+	foreach ($hosts as $allowed) {
+		$allowed = strtolower($allowed);
+		if ($host === $allowed || substr($host, -strlen($allowed) - 1) === '.' . $allowed) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * htmLawed hook_tag callback for stricter mode: as imas_htmlawed_tag_hook,
+ * but drops iframes (keeping their fallback content) unless their src is on
+ * an allowed host (see imas_iframe_src_allowed), and drops the src of embeds
+ * (asciisvg embeds use sscr, and load nothing external).
+ */
+function imas_htmlawed_tag_hook_strict($ele, $attrs = 0) {
+	if ($ele == 'embed' && is_array($attrs)) {
+		unset($attrs['src']);
+	}
+	// one entry per open iframe: whether its tag was kept. htmLawed balances
+	// tags, so every opening tag passed here gets a matching closing one.
+	static $iframeStack = [];
+	if ($ele == 'iframe') {
+		if (!is_array($attrs)) {
+			return array_pop($iframeStack) ? '</iframe>' : '';
+		}
+		// srcdoc would be shown instead of the allowed src
+		unset($attrs['srcdoc']);
+		$keep = isset($attrs['src']) && imas_iframe_src_allowed($attrs['src']);
+		$iframeStack[] = $keep;
+		if (!$keep) {
+			return '';
+		}
+	}
+	return imas_htmlawed_tag_hook($ele, $attrs);
+}
+
 function myhtmLawed($t, $NC=1, $NS='') {
 	$t = convertdatauris($t);
 	// Remove style blocks entirely: they apply page-wide (htmLawed's "scoped"
@@ -132,6 +189,9 @@ function myhtmLawed($t, $NC=1, $NS='') {
 		'deny_attribute'=>'id,on*',
 		'cdata'=>0,
 		'comment'=>1,
+		// htmLawed's defaults, less javascript, data and app, which it only
+		// blocks in safe mode (not used, since it would remove iframes and embeds)
+		'schemes'=>'href: aim, feed, file, ftp, gopher, http, https, irc, mailto, news, nntp, sftp, ssh, tel, telnet, ws, wss; *: file, http, https, ws, wss',
 		'hook_tag'=>'imas_htmlawed_tag_hook'
 		);
 	$S = "embed=sscr,alt";

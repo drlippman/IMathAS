@@ -111,6 +111,7 @@ Many system defaults can be adjusted using config changes.
     - Set `$CFG['S3']['endpoint']` and `$CFG['S3']['region']`, and optionally `$CFG['S3']['useSSL']`
     - `$CFG['GEN']['AWSforcoursefiles']`:   If the variables above are set, by default S3 will be used only for user uploads through the text editor, and local storage will still be used for course files and question images.  Set this option to true to also use S3 for these types of files.
 - `$CFG['GEN']['noFileBrowser']`: Set this to true to prevent the use of the file and image uploads through the text editor.  Do not define this to allow use of the file browser.
+- `$CFG['GEN']['stricterIframeHosts']`: An array of domains, like `['youtube.com', 'desmos.com']`, from which iframes are allowed in student-submitted work.  Subdomains of a listed domain are also allowed, and only https URLs are.  Iframes from other hosts are removed. 
 - `$CFG['GEN']['filewhitelist']`: An array of extensions, like `['.png', '.pdf', ...]` to allow within file uploads.
   This will override the default blacklist.
 - `$CFG['GEN']['sendquestionproblemsthroughcourse']`:  By default, clicking the "Report problem with question" will open email.  To send using an IMathAS message instead, set this option to a course ID, ideally one that all instructors are participants in.

@@ -18,7 +18,8 @@ $nologo = true;
 if (isset($_POST['message'])) {
 	require_once "../includes/email.php";
 
-	$origmessage = Sanitize::incomingHtml($_POST['message']);
+	// stricter sanitizing for students
+	$origmessage = Sanitize::incomingHtml($_POST['message'], !isset($teacherid) && !isset($tutorid));
 	$subject = Sanitize::stripHtmlTags($_POST['subject']);
 	if (trim($subject)=='') {
 		$subject = '('._('none').')';

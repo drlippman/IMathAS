@@ -5,6 +5,7 @@ namespace IMathAS\assess2\questions\scorepart;
 require_once __DIR__ . '/ScorePart.php';
 require_once __DIR__ . '/../models/ScorePartResult.php';
 
+use Sanitize;
 use IMathAS\assess2\questions\models\ScorePartResult;
 use IMathAS\assess2\questions\models\ScoreQuestionParams;
 
@@ -34,14 +35,8 @@ class EssayScorePart implements ScorePart
 
         require_once dirname(__FILE__)."/../../../includes/htmLawed.php";
 
-        $NC = [
-            'deny_attribute' => 'on*,data*,aria*,tabindex,id'
-        ]; // extended config to remove stuff that might interfere
-        $givenans = myhtmLawed($givenans, $NC);
-        if (strlen($givenans)>30000) {
-            $givenans = substr($givenans,0,30000) . ' (remainder truncated due to length)';
-            $givenans = myhtmLawed($givenans, $NC); // do again to close any truncated tags
-        }
+        // stricter mode removes stuff that might interfere
+        $givenans = Sanitize::incomingHtml($givenans, true, 30000);
         $scorePartResult->setLastAnswerAsGiven($givenans);
 
         $scoremethod = getOptionVal($options, 'scoremethod', $multi, $partnum);

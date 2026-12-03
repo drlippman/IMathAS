@@ -66,7 +66,9 @@ if (isset($_GET['modify'])) { //adding or modifying post
 		}
 		$_POST['subject'] = htmlentities($_POST['subject']);
 
-        $_POST['message'] = Sanitize::trimEmptyPara(Sanitize::incomingHtml($_POST['message']));
+        // stricter sanitizing for student posts
+        $_POST['message'] = Sanitize::trimEmptyPara(Sanitize::incomingHtml($_POST['message'],
+            !isset($teacherid) && !isset($tutorid)));
 		$_POST['subject'] = trim(strip_tags($_POST['subject']));
 		if (trim($_POST['subject'])=='') {
 			$_POST['subject']= '(none)';
