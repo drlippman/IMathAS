@@ -1468,6 +1468,30 @@ class AssessRecord
   }
 
   /**
+   * Get the 1-based number of the attempt a student opening the assessment
+   * now is working on: the last attempt if it's unsubmitted, or the
+   * one about to be created otherwise.
+   * @return int
+   */
+  public function getCurrentAttemptNum() {
+    if (empty($this->assessRecord)) {
+      return 1;
+    }
+    $this->parseData();
+    $cnt = count($this->data['assess_versions'] ?? []);
+    if ($cnt == 0) {
+      return 1;
+    }
+    $status = $this->data['assess_versions'][$cnt - 1]['status'];
+    if ($status === 0 || $status === -1 ||
+      $this->assess_info->getSetting('submitby') == 'by_question'
+    ) {
+      return $cnt;
+    }
+    return $cnt + 1;
+  }
+
+  /**
    * Determine if there is an unstarted assessment attempt
    * Typically only happens if first opened in review mode then later
    * in scored mode

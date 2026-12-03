@@ -128,11 +128,11 @@ $use_claim = (!$in_practice && $isRealStudent && AssessClaim::applies($assess_in
 if ($use_claim) {
   $claimResult = AssessClaim::claim($uid, $aid, true);
   if ($claimResult === 'in_use') {
-    AssessClaim::log($uid, $cid, $aid, 'assessblocked');
+    AssessClaim::log($uid, $cid, $aid, 'assessblocked', $assess_record->getCurrentAttemptNum());
     echo '{"error": "attempt_in_use"}';
     exit;
   } else if ($claimResult === 'takeover') {
-    AssessClaim::log($uid, $cid, $aid, 'assesstakeover');
+    AssessClaim::log($uid, $cid, $aid, 'assesstakeover', $assess_record->getCurrentAttemptNum());
   }
 }
 
@@ -279,20 +279,15 @@ if (!$assess_record->hasUnsubmittedAttempt()) {
   }
 }
 
-// log access
+// log access, with the attempt number so multiple IPs can be checked per attempt
 if ($isRealStudent) {
-  $userIP = $_SERVER['HTTP_CF_CONNECTING_IP']
-        ?? $_SERVER['HTTP_X_FORWARDED_FOR']
-        ?? $_SERVER['REMOTE_ADDR']
-        ?? $_SERVER['HTTP_CLIENT_IP']
-        ?? '';
   $query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES ";
   $query .= "(:userid, :courseid, :type, :typeid, :viewtime, :info)";
   $stm = $DBH->prepare($query);
   $stm->execute(array(':userid'=>$uid, ':courseid'=>$cid,
     ':type'=>$in_practice?'assessreview':'assess',
-    ':typeid'=>$aid, ':viewtime'=>time(), 
-    ':info'=>substr(base64_encode(hex2bin(md5($userIP))),-8,6)
+    ':typeid'=>$aid, ':viewtime'=>time(),
+    ':info'=>AssessClaim::trackInfo($in_practice ? 0 : $assess_record->getCurrentAttemptNum())
   ));
 }
 

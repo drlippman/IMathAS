@@ -213,7 +213,13 @@ foreach ($actions as $r) {
 	case 'assess':
 		$actionmsg =  'Started/resumed assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
 		if ($r[3] !== '') {
-			$actionmsg .= ' <span class=small>(from ' . Sanitize::encodeStringForDisplay($r[3]) .')</span>';
+			// info is IP identifier, optionally followed by :attempt number
+			$infoparts = explode(':', $r[3]);
+			$actionmsg .= ' <span class=small>(from ' . Sanitize::encodeStringForDisplay($infoparts[0]);
+			if (isset($infoparts[1])) {
+				$actionmsg .= ', ' . sprintf(_('attempt %d'), $infoparts[1]);
+			}
+			$actionmsg .= ')</span>';
 		}
 		break;
     case 'assessreview':
