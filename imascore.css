@@ -312,7 +312,7 @@ table.gb {
 	position:relative;
 }
 
-table.gb thead th {
+table.gb thead th, table.gb thead td {
 	position: relative;
 	text-align: center;
 	z-index: 20;
@@ -394,8 +394,18 @@ td.r {
 	top: 0;
 	z-index: 23;
 }
-.sticky-table thead tr:first-child th {
-	border-bottom: 1px solid black;
+.sticky-table thead tr th,.sticky-table thead tr td {
+	border-bottom: 1px solid black !important;
+}
+/* gradebook second header row (points, dates, links) scrolls away normally,
+   but sticks under the first row while the header is hovered or has focus.
+   Sticky keeps its layout slot, so toggling it causes no reflow.
+   Offset is set by JS (--hdr1h) in gbSetHdrOffset */
+.sticky-table thead:hover tr.hdr2,
+.sticky-table thead:focus-within tr.hdr2 {
+	position: sticky;
+	top: var(--hdr1h, 0px);
+	z-index: 23;
 }
 
 span.form, label.form {

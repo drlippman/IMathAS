@@ -260,14 +260,16 @@ Alf Magne Kalleland
 
 		activeColumn[widgetIndex] = el;
 
+		// number of header rows (thead may have more than one)
+		var hdrRows = tableObj.tHead ? tableObj.tHead.rows.length : 1;
 		var cellArray = new Array();
 		var cellObjArray = new Array();
 		var cellStartObjArray = new Array();
 		var cellEndObjArray = new Array();
-		for (var no=1; no<1+tableSkipFirst; no++) {
+		for (var no=hdrRows; no<hdrRows+tableSkipFirst; no++) {
 			cellStartObjArray.push(tableObj.rows[no].cells[indexThis]);
 		}
-		for(var no=1+tableSkipFirst;no<tableObj.rows.length-tableSkipLast;no++){
+		for(var no=hdrRows+tableSkipFirst;no<tableObj.rows.length-tableSkipLast;no++){
 			if (indexThis>=tableObj.rows[no].cells.length) {continue;}
 			var content= tableObj.rows[no].cells[indexThis].innerHTML+'';
 			cellArray.push(content);
@@ -322,8 +324,8 @@ Alf Magne Kalleland
 
 
 		if (tableEvenOdd) {
-			for(var no=1;no<tableObj.rows.length;no++){
-				if (no%2==0) {
+			for(var no=hdrRows;no<tableObj.rows.length;no++){
+				if ((no-hdrRows)%2==1) {
 					tableObj.rows[no].className = 'odd';
 				} else {
 					tableObj.rows[no].className = 'even';
@@ -353,7 +355,7 @@ Alf Magne Kalleland
 		obj.tableIndex = widgetIndex;
 		tableWidget_arraySort[widgetIndex] = sortArray;
 		var tHead = obj.getElementsByTagName('THEAD')[0];
-		var cells = tHead.getElementsByTagName('TH');
+		var cells = tHead.rows[0].getElementsByTagName('TH'); // only the first header row is sortable
 		for(var no=0;no<cells.length;no++){
 			if(sortArray[no]){
 				cells[no].classList.add('tsortable');
