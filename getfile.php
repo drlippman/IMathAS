@@ -83,9 +83,26 @@ if ($mode === 'user') {
 	if (empty($sessuserid) || intval($sessuserid) !== intval($_GET['u'])) {
 		getfile_fail(403);
 	}
+	if (isset($_GET['preview'])) {
+		// External viewers (Office Online, Google gview) fetch the file from their own
+		// servers without our session, so hand back a short-lived session-less URL.
+		header('Content-Type: application/json');
+		header('Cache-Control: private, no-store');
+		$exp = time() + 900;
+		if (getfilehandlertype('filehandlertype') == 's3') {
+			// go straight to S3 rather than relying on the viewer following a redirect
+			$s3 = new S3($GLOBALS['AWSkey'], $GLOBALS['AWSsecret']);
+			$url = $s3->queryStringGet($GLOBALS['AWSbucket'], $key, 900);
+		} else {
+			$url = $GLOBALS['basesiteurl'] . '/getfile.php?m=pub&e=' . $exp . '&s=' .
+				filesig_publicsign($key, $exp) . '&k=' . Sanitize::rawurlencodePath($key);
+		}
+		echo json_encode(['url' => $url]);
+		exit;
+	}
 }
 
-$ext = strtolower(pathinfo($key, PATHINFO_EXTENSION));
+$ext =strtolower(pathinfo($key, PATHINFO_EXTENSION));
 $filename = basename($key);
 $isattach = in_array($ext, $getfile_attachment, true);
 

@@ -1209,6 +1209,20 @@ function supportsPdf() {
 	return false;
 }
 
+// External viewers fetch files from their own servers, without our session, so
+// user-signed getfile.php URLs need swapping for a short-lived session-less one.
+function getexternalviewurl(href, callback) {
+	var u = new URL(href);
+	if (!u.pathname.match(/\/getfile\.php$/) || !u.searchParams.has('u')) {
+		callback(href);
+		return;
+	}
+	u.searchParams.set('preview', 1);
+	jQuery.getJSON(u.href)
+		.done(function (data) { callback(data && data.url ? data.url : href); })
+		.fail(function () { callback(href); });
+}
+
 function togglefileembed(id, newstate) {
 	var els = jQuery('#fileiframe'+id);
     var toggleel = jQuery('#'+id);
@@ -1233,22 +1247,26 @@ function togglefileembed(id, newstate) {
 		// make abs
 		href = new URL(href, document.baseURI).href;
 		if (href.match(/\.(doc|docx|pdf|xls|xlsx|ppt|pptx)($|\?)/i)) {
-			var src;
-			if (href.match(/\.pdf/) && supportsPdf()) {
-				src = href;
-			} else if (href.match(/\.(doc|docx|xls|xlsx|ppt|pptx)($|\?)/i)) {
-				src = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(href);
-			} else {
-				src = 'https://docs.google.com/gview?embedded=true&url=' + encodeURIComponent(href);
-			}
-			jQuery('<iframe/>', {
+			var iframe = jQuery('<iframe/>', {
 				id: 'fileiframe'+id,
 				width: "90%",
 				height: 600,
-				src: src,
 				frameborder: 0,
 				allowfullscreen: 1
 			}).insertAfter(toggleel);
+			if (href.match(/\.pdf/) && supportsPdf()) {
+				iframe.attr('src', href);
+			} else {
+				var viewer;
+				if (href.match(/\.(doc|docx|xls|xlsx|ppt|pptx)($|\?)/i)) {
+					viewer = 'https://view.officeapps.live.com/op/embed.aspx?src=';
+				} else {
+					viewer = 'https://docs.google.com/gview?embedded=true&url=';
+				}
+				getexternalviewurl(href, function (url) {
+					iframe.attr('src', viewer + encodeURIComponent(url));
+				});
+			}
 		} else if (href.match(/\.(heic)($|\?)/i)) {
 			jQuery('<div>', {
 				id: 'fileiframe' + id,
