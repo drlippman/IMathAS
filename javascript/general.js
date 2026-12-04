@@ -154,24 +154,133 @@ function popupwindow(id,content,width,height,scroll) {
 	if (scroll!=null && scroll==true) {
 		attr += ",scrollbars=1";
 	}
-
-	if (typeof(popupwins[id])!="undefined" && !popupwins[id].closed) {
-		popupwins[id].focus();
-        if (popupwins[id].location.href == content) {
-            return;
-        }
-	}
-	if (content.match(/^http/)) {
-		popupwins[id] = window.open(content,id,attr);
+	if (/^https?:\/\//i.test(content)) {
+		openPopupUrl(id, content, attr);
 	} else {
-		var win1 = window.open('',id,attr);
-		win1.document.write('<html lang=en><head><title>Popup</title></head><body>');
-		win1.document.write(content);
-		win1.document.write('</body></html>');
-		win1.document.close();
-		popupwins[id] = win1;
+		openPopupHtml(id, content, attr);
 	}
 }
+function openPopupUrl(id, url, attr) {
+	var existing = popupwins[id];
+	if (typeof existing != "undefined" && existing && !existing.closed) {
+		existing.focus();
+		try {
+			if (existing.location.href == url) {
+				return;
+			}
+		} catch (e) { } // cross-origin; just navigate it
+	}
+	popupwins[id] = window.open(url, id, attr);
+}
+/*
+ * Shows an HTML string in a popup window.  The HTML is placed in a sandboxed
+ * iframe (no allow-scripts, no allow-same-origin), so any script, event
+ * handler, or javascript: URL in it will not run, and it gets an opaque
+ * origin with no access to this page, cookies, or storage.
+ */
+function openPopupHtml(id, html, attr) {
+	var win = window.open('', id, attr);
+	if (!win) { return; } // popup blocked
+	try {
+		win.document.body;
+	} catch (e) {
+		// existing window with this name is showing a cross-origin page
+		win.close();
+		win = window.open('', id, attr);
+		if (!win) { return; }
+	}
+	var doc = win.document;
+	doc.open();
+	doc.write('<!DOCTYPE html><html lang="en"><head><title>Popup</title></head><body></body></html>');
+	doc.close();
+	doc.documentElement.style.height = '100%';
+	doc.body.style.cssText = 'margin:0;height:100%;';
+	var frame = doc.createElement('iframe');
+	frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+	frame.setAttribute('title', 'Popup');
+	frame.style.cssText = 'border:0;width:100%;height:100%;display:block;';
+	frame.srcdoc = html;
+	doc.body.appendChild(frame);
+	win.focus();
+	popupwins[id] = win;
+}
+function popupFeatures(spec) {
+	var allowedprops = ['popup','width','innerWidth','height','innerHeight','left','screenX','top','screenY','scrollbars'];
+	var parts = (spec || '').split(/,/);
+	var out = [];
+	for (var i=0; i<parts.length; i++) {
+		var pts = parts[i].split(/=/);
+		if (pts.length != 2) { continue; }
+		var key = pts[0].trim();
+		if (allowedprops.indexOf(key) === -1) { continue; }
+		var val = ((key == 'height' || key == 'innerHeight') && pts[1].trim() == 'fit') ?
+			window.innerHeight - 80 : parseInt(pts[1]);
+		if (!isNaN(val)) {
+			out.push(key + '=' + val);
+		}
+	}
+	return out.join(',');
+}
+function safePopupUrl(url) {
+	if (!url) { return null; }
+	try {
+		var u = new URL(url, document.baseURI);
+	} catch (e) {
+		return null;
+	}
+	return (u.protocol == 'http:' || u.protocol == 'https:') ? u.href : null;
+}
+/*
+ * Delegated handler for popups.  Any element with data-popup="width=..,height=.."
+ * opens a popup when clicked:
+ *   - <a href>: opens the href
+ *   - other elements: opens data-href
+ *   - data-popuphtml: HTML string to show instead, sandboxed (see openPopupHtml)
+ *   - data-popupname: optional window name, so the same popup can be reused
+ *   - data-popuprec="type-typeid", data-popuprecinfo: optional click tracking
+ * These attributes may come from user content, so URLs are limited to
+ * http(s) and window names are prefixed so they can't target _self/_top.
+ */
+jQuery(document).on('click.popup', '[data-popup]', function(e) {
+	var el = this;
+	if (jQuery(el).closest('.mce-content-body').length > 0) {
+		return; // in an inline editor
+	}
+	e.preventDefault();
+	var name = el.getAttribute('data-popupname');
+	if (name) {
+		name = name.replace(/[^\w\-]/g, '');
+	}
+	if (!name) {
+		if (!el.id) { el.id = 'link' + Math.random().toString(16).slice(2); }
+		name = el.id;
+	}
+	name = 'popup_' + name;
+	var features = popupFeatures(el.getAttribute('data-popup'));
+	var html = el.getAttribute('data-popuphtml');
+	var url = null;
+	if (html === null) {
+		url = safePopupUrl(el.tagName == 'A' ? el.getAttribute('href') : el.getAttribute('data-href'));
+		if (url === null) {
+			return false;
+		}
+	}
+	var rec = el.getAttribute('data-popuprec');
+	if (rec && typeof recclick == 'function') {
+		var dash = rec.indexOf('-');
+		if (dash > 0) {
+			recclick(rec.substring(0, dash), rec.substring(dash + 1),
+				el.getAttribute('data-popuprecinfo') || url || '',
+				jQuery(el).clone().find(".sr-only").remove().end().text());
+		}
+	}
+	if (html !== null) {
+		openPopupHtml(name, html, features);
+	} else {
+		openPopupUrl(name, url, features);
+	}
+	return false;
+});
 
 var inIframe = function() {
 	try {
@@ -1576,7 +1685,6 @@ function initlinkmarkup(base) {
     setupToggler(base);
 	setupToggler2(base);
 	setupCopyTableButtons(base);
-    setupPopuplinks(base);
 	setupTooltips(base);
     //setupToggleResize(base);
 	$(base).fitVids();
@@ -1797,26 +1905,6 @@ function setupToggler2(base) {
 			}
 		});
 	});
-}
-function setupPopuplinks(base) {
-    var allowedprops = ['popup','width','innerWidth','height','innerHeight','left','screenX','top','screenY'];
-	$(base).find("a[data-popup]").each(function(i,el) {
-		if (!el.id) { el.id = 'link' + Math.random().toString(16).slice(2); }
-        $(el).off("click.popup").on("click.popup", function(e) {
-            e.preventDefault();
-            var attr = el.getAttribute('data-popup').split(/,/);
-            var attrout = [];
-            for (let i=0;i < attr.length; i++) {
-                let pts = attr[i].split(/=/);
-                if (pts.length == 2 && allowedprops.includes(pts[0])) {
-                    attrout.push(pts[0] + '=' + parseInt(pts[1]));
-                }
-            }
-            console.log(attrout.join(','));
-            window.open(el.href, 'popup_'+el.id, attrout.join(','));
-            return false;
-        });
-    });
 }
 
 //generic grouping block toggle
