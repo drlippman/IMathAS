@@ -63,14 +63,26 @@ function tipshow(el,tip, e) {
 	}
 	curtipel = el;
 	// data-tip is plain text (it may come from user-authored content); newlines are kept.
-	// HTML is only allowed via the tip argument, which must come from trusted code.
+	// data-tiptemplate shows a copy of the element's child <template>.  That
+	// content is already in the page (and went through whatever sanitizing the
+	// page did), so copying it can't add anything new; scripts are dropped to
+	// match innerHTML behavior.
+	// HTML is otherwise only allowed via the tip argument, which must come from trusted code.
 	tipobj.style.whiteSpace = "pre-line";
+	var tiptpl = el.hasAttribute("data-tiptemplate") ? el.querySelector(":scope > template") : null;
 	if (el.hasAttribute("data-tip")) {
 		tipobj.textContent = el.getAttribute("data-tip");
+	} else if (tiptpl) {
+		var tipfrag = document.importNode(tiptpl.content, true);
+		var tipscripts = tipfrag.querySelectorAll("script");
+		for (var i = 0; i < tipscripts.length; i++) {
+			tipscripts[i].parentNode.removeChild(tipscripts[i]);
+		}
+		tipobj.textContent = '';
+		tipobj.appendChild(tipfrag);
 	} else {
 		tipobj.innerHTML = tip;
 	}
-	tipobj.style.left = "5px";
 	//tipobj.style.display = "block";
 	$(tipobj).stop(true,true).fadeIn(100);
 	tipobj.setAttribute("aria-hidden","false");
@@ -78,10 +90,22 @@ function tipshow(el,tip, e) {
 
 	if (typeof usingASCIIMath!='undefined' && typeof noMathRender != 'undefined') {
 		if (usingASCIIMath && !noMathRender && tipobj.innerHTML.indexOf('`')!=-1) {
-			rendermathnode(tipobj);
+			// rendered math changes the tip's size, so position again once it's done
+			rendermathnode(tipobj, function() {
+				if (curtipel === el) {
+					positiontip(el);
+				}
+			});
 		}
 	}
+	positiontip(el);
+}
+
+function positiontip(el) {
+	// reset first so the width is measured with the full available space
+	tipobj.style.left = "5px";
 	var p = findPos(el);
+	var x;
 
 	if (self.innerHeight) {
 		x = self.innerWidth;
@@ -128,10 +152,10 @@ function tipout(e) {
 	}
 	curtipel = null;
 }
-// set up tip show/hide listeners on elements with data-tip within base.
+// set up tip show/hide listeners on elements with data-tip or data-tiptemplate within base.
 // Skips form fields (data-tip there is used by the question entry tips)
 function setupTooltips(base) {
-	jQuery(base || 'body').find('[data-tip]')
+	jQuery(base || 'body').find('[data-tip], [data-tiptemplate]')
 		.not('input, textarea, select, .tipready')
 		.addClass('tipready')
 		.on('mouseenter focus', function() { tipshow(this); })
@@ -1887,25 +1911,45 @@ function setupToggler(base) {
 	});
 }
 
+// .togglecontrol: clicking shows/hides the element named in aria-controls.
+// Behavior is a delegated handler (below), so it works on content added later;
+// this just fills in aria-expanded where the markup didn't set it.
 function setupToggler2(base) {
-	$(base).find(".togglecontrol:not(.togglerinit)").each(function() {
-		$(this).addClass("togglerinit").attr("aria-expanded", false)
-		.on("click keydown", function(e) {
-			if (e.type=="click" || e.which==13) {
-				var targ = $("#"+$(this).attr("aria-controls"));
-				if ($(this).attr("aria-expanded") == "true") {
-					$(this).attr("aria-expanded", false);
-					targ.hide();
-				} else {
-					$(this).attr("aria-expanded", true);
-					targ.show();
-				}
-                sendLTIresizemsg();
-				return false;
-			}
-		});
-	});
+	$(base).find(".togglecontrol:not([aria-expanded])").attr("aria-expanded", false);
 }
+// swap a [+] / [-] marker in the control's text, if it has one
+function toggleControlMarker(el, expanded) {
+	var from = expanded ? '[+]' : '[-]';
+	var to = expanded ? '[-]' : '[+]';
+	var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+	var node;
+	while ((node = walker.nextNode())) {
+		if (node.nodeValue.indexOf(from) !== -1) {
+			node.nodeValue = node.nodeValue.replace(from, to);
+			return;
+		}
+	}
+}
+jQuery(document).on('click.togglecontrol keydown.togglecontrol', '.togglecontrol', function(e) {
+	if (e.type == 'keydown') {
+		// buttons and links already turn Enter/Space into a click
+		if (this.tagName == 'BUTTON' || this.tagName == 'A' || (e.which != 13 && e.which != 32)) {
+			return;
+		}
+	}
+	e.preventDefault();
+	var expand = (this.getAttribute('aria-expanded') != 'true');
+	this.setAttribute('aria-expanded', expand ? 'true' : 'false');
+	var targ = document.getElementById(this.getAttribute('aria-controls'));
+	if (targ) {
+		jQuery(targ).toggle(expand);
+	}
+	toggleControlMarker(this, expand);
+	if (typeof sendLTIresizemsg == 'function') {
+		sendLTIresizemsg();
+	}
+	return false;
+});
 
 //generic grouping block toggle
 function groupToggleAll(dir) {

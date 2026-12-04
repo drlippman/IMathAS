@@ -13,11 +13,14 @@ function formhoverover($label, $tip) {
     if (function_exists('filter')) {
         $tip = filter($tip);
     }
-    // tip may contain HTML (instructor-authored), so pass it directly to tipshow
-    // via inline handlers rather than data-tip, which is shown as plain text
-    $tip = Sanitize::encodeStringForJavascript($tip);
-    $tip = str_replace('`', '&#96;', $tip);
-    return '<span role="button" tabindex="0" class="link" onmouseover="tipshow(this,\'' . $tip . '\')" onfocus="tipshow(this,\'' . $tip . '\')" onmouseout="tipout()" onblur="tipout()">' . $label . '</span>';
+    // tip may contain HTML (instructor-authored), which data-tip would show as
+    // plain text, so it goes in a <template> that tipshow copies into the tip.
+    // Template content isn't displayed or math-rendered until the tip is shown.
+    // &#96; keeps a later filter() pass on the whole question from treating
+    // backticks here as math delimiters; the browser decodes it back to `
+    $tip = str_replace('`', '&#96;', (string) $tip);
+    $tip = str_ireplace('</template', '&lt;/template', $tip);
+    return '<span role="button" tabindex="0" class="link" data-tiptemplate>' . $label . '<template>' . $tip . '</template></span>';
 }
 
 function formpopup($label, $content, $width = 600, $height = 400, $type = 'link', $scroll = 'null', $id = 'popup', $ref = '', $presanitized = false) {
@@ -109,16 +112,17 @@ function forminlinebutton($label, $content, $style = 'button', $outstyle = 'bloc
 
     $r = uniqid();
     $label = str_replace('"', '', $label);
-    $common = 'id="inlinebtn' . $r . '" aria-controls="inlinebtnc' . $r . '" aria-expanded="false" onClick="toggleinlinebtn(\'inlinebtnc' . $r . '\', \'inlinebtn' . $r . '\');return false;"';
+    // toggling (and [+]/[-] swapping) is handled by the .togglecontrol handler in general.js
+    $common = 'id="inlinebtn' . $r . '" class="togglecontrol" aria-controls="inlinebtnc' . $r . '" aria-expanded="false"';
     if ($style == 'link') {
         $out = '<a href="#" ' . $common . '>' . $label . '</a>';
     } else {
         $out = '<button type="button" ' . $common . '>' . $label . '</button>';
     }
     if ($outstyle == 'inline') {
-        $out .= ' <span id="inlinebtnc' . $r . '" style="display:none;" aria-hidden="true">' . $content . '</span>';
+        $out .= ' <span id="inlinebtnc' . $r . '" style="display:none;">' . $content . '</span>';
     } else {
-        $out .= '<div id="inlinebtnc' . $r . '" style="display:none;" aria-hidden="true">' . $content . '</div>';
+        $out .= '<div id="inlinebtnc' . $r . '" style="display:none;">' . $content . '</div>';
     }
     return $out;
 }
