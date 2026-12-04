@@ -1665,16 +1665,24 @@ for more details.*/
       if (e.t !== 'call') { k--; fail('Expected a function call'); }
       return { t: 'call', e: e };
     }
-    var start, st;
+    var start, st, depth;
     while (k < toks.length) {
-      if (isOp(';')) { k++; continue; }
+      // statements are separated by ; or, as JS eval allowed, by a comma
+      if (isOp(';') || isOp(',')) { k++; continue; }
       start = k;
       try {
         st = statement();
       } catch (err) {
         // keep the error to report when run, and resume after the next ;
+        // or the next comma not inside brackets
         st = { t: 'error', err: err };
-        while (k < toks.length && !isOp(';')) { k++; }
+        k = start;
+        depth = 0;
+        while (k < toks.length && !isOp(';') && !(depth <= 0 && isOp(','))) {
+          if (isOp('(') || isOp('[')) { depth++; }
+          else if (isOp(')') || isOp(']')) { depth--; }
+          k++;
+        }
       }
       st.src = src.slice(toks[start].pos, toks[k - 1].end);
       prog.push(st);
