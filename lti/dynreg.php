@@ -23,7 +23,11 @@ if (substr($configurl,0,4) !== 'http') {
     echo "Invalid openid_configuration URL";
     exit;
 }
-$token = $_GET['registration_token'];
+$token = $_GET['registration_token'] ?? '';
+// token goes into an HTTP header; restrict to printable ASCII (no spaces/CRLF)
+if (!is_string($token) || ($token !== '' && !preg_match('/^[\x21-\x7E]+$/', $token))) {
+    regerror(_("Invalid registration token"));
+}
 
 // Call config endpoint to get config data
 $configdata = json_decode(file_get_contents($configurl), true);;
@@ -54,8 +58,17 @@ $regurl = $configdata['registration_endpoint'];
 $auth_server = $configdata['authorization_server'] ?? '';
 
 // check valid configurl; must start with issuer
-if (strpos($configurl, $iss) !== 0) {
+if (!is_string($iss) || strpos($configurl, $iss) !== 0) {
     regerror(_("Invalid openid_configuration/issuer"));
+    exit;
+}
+
+// check registration endpoint is https and on the issuer's host
+$isshost = parse_url($iss, PHP_URL_HOST);
+if (!is_string($regurl) || stripos($regurl, 'https://') !== 0 ||
+    empty($isshost) || strcasecmp(parse_url($regurl, PHP_URL_HOST) ?? '', $isshost) !== 0
+) {
+    regerror(_("Invalid registration endpoint"));
     exit;
 }
 
@@ -107,8 +120,12 @@ if (strpos($iss, '.instructure.com')!==false) {
 }
 
 $ch = curl_init($regurl);
-$authorization = "Authorization: Bearer ".$token; // Prepare the authorisation token
-curl_setopt($ch, CURLOPT_HTTPHEADER, array($authorization, 'Content-Type: application/json')); // Inject the token into the header
+$httpheaders = [];
+if (!empty($token)) {
+    $httpheaders[] = "Authorization: Bearer ".$token; // Prepare the authorisation token
+} 
+$httpheaders[] = 'Content-Type: application/json';
+curl_setopt($ch, CURLOPT_HTTPHEADER, $httpheaders); // Inject the token into the header
 curl_setopt($ch, CURLOPT_USERAGENT, Sanitize::simpleASCII($GLOBALS['installname'] ?? 'IMathAS'));
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_POST, 1); // Specify the request method as POST
