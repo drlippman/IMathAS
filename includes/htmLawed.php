@@ -151,9 +151,11 @@ function imas_iframe_src_allowed($src) {
 
 /**
  * htmLawed hook_tag callback for stricter mode: as imas_htmlawed_tag_hook,
- * but drops iframes (keeping their fallback content) unless their src is on
- * an allowed host (see imas_iframe_src_allowed), and drops the src of embeds
- * (asciisvg embeds use sscr, and load nothing external).
+ * but replaces iframes with a link to their src (keeping their fallback
+ * content) unless their src is on an allowed host (see
+ * imas_iframe_src_allowed), and drops the src of embeds (asciisvg embeds use
+ * sscr, and load nothing external). An iframe whose src isn't an absolute
+ * http(s) URL is dropped with no link.
  */
 function imas_htmlawed_tag_hook_strict($ele, $attrs = 0) {
 	if ($ele == 'embed' && is_array($attrs)) {
@@ -171,6 +173,13 @@ function imas_htmlawed_tag_hook_strict($ele, $attrs = 0) {
 		$keep = isset($attrs['src']) && imas_iframe_src_allowed($attrs['src']);
 		$iframeStack[] = $keep;
 		if (!$keep) {
+			// src is entity-encoded by htmLawed, so it can be output as is
+			if (isset($attrs['src']) && preg_match('~^(https?:)?//[^/\s]~i',
+				trim(html_entity_decode($attrs['src'], ENT_QUOTES | ENT_HTML5, 'UTF-8')))
+			) {
+				return '<a href="' . $attrs['src'] . '" target="_blank" rel="noopener noreferrer">'
+					. $attrs['src'] . '</a>';
+			}
 			return '';
 		}
 	}

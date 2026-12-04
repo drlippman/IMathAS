@@ -653,8 +653,8 @@ class Sanitize
 	 *
 	 * @param $unsafeContent string The content to sanitize.
 	 * @param $stricter boolean Strip some attributes from the HTML that might interfere with things,
-	 *   remove object/applet and embed src, and remove iframes unless their src is on an allowed host
-	 *   ($CFG['GEN']['stricterIframeHosts'])
+	 *   remove object/applet and embed src, and replace iframes with a link to their src unless
+	 *   their src is on an allowed host ($CFG['GEN']['stricterIframeHosts'])
 	 * @param $trim int Trim if over this many characters (0 for no trim)
 	 * @return string The sanitized content.
 	 */
