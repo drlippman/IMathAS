@@ -1230,6 +1230,8 @@ function togglefileembed(id, newstate) {
       return; // want closed; already is  
     } else {
 		var href = toggleel.prev().attr('href');
+		// make abs
+		href = new URL(href, document.baseURI).href;
 		if (href.match(/\.(doc|docx|pdf|xls|xlsx|ppt|pptx)($|\?)/i)) {
 			var src;
 			if (href.match(/\.pdf/) && supportsPdf()) {

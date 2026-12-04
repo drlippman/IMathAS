@@ -26,70 +26,33 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 General Public License (at http://www.gnu.org/copyleft/gpl.html)
 for more details.*/
 
-//reserved:
-//minify using something that will preserve these variables:
-//like uglify on http://refresh-sf.com/
-//origin,border,strokewidth,strokedasharray,stroke,fill,fontstyle,fontfamily,fontsize,fontweight,fontstroke,fontfill,fontbackground,fillopacity,markerstrokewidth,markerstroke,markerfill,marker,arrowfill,dotradius,ticklength,axesstroke,gridstroke,xmin,xmax,ymin,ymax,xscl,yscl,xgrid,ygrid,xtick,ytick,width,height
-
 (function() {
-var ASnoSVG = false;
-var checkIfSVGavailable = true;
-var notifyIfNoSVG = false;
-var alertIfNoSVG = false;
 var xunitlength = 20;  // pixels
 var yunitlength = 20;  // pixels
 var origin = [0,0];   // in pixels (default is bottom left corner)
-var defaultwidth = 300; defaultheight = 200; defaultborder = [0,0,0,0];
+var defaultwidth = 300, defaultheight = 200, defaultborder = [0,0,0,0];
 var border = defaultborder;
 var strokewidth, strokedasharray, stroke, fill;
-var fontstyle, fontfamily, fontsize, fontweight, fontstroke, fontfill, fontbackground;
+var fontstyle, fontfamily, fontsize, fontweight, fontfill, fontbackground;
 var fillopacity = .5;
 var markerstrokewidth = 1;
 var markerstroke = "black";
 var markerfill = "yellow";
 var marker = "none";
-var arrowfill = stroke;
 var arrowrelsize = 1;
 var arrowoffset = 0;
 var dotradius = 4;
 var ticklength = 4;
 var axesstroke = "black";
 var gridstroke = "#757575";
-var pointerpos = null;
-var coordinates = null;
-var above = "above";
-var below = "below";
-var left = "left";
-var right = "right";
-var aboveleft = "aboveleft";
-var aboveright = "aboveright";
-var belowleft = "belowleft";
-var belowright = "belowright";
-var xmin, xmax, ymin, ymax, xscl, yscl,
-    xgrid, ygrid, xtick, ytick, initialized;
-var isOldIE = document.createElementNS==null;
-var picture, svgpicture, doc, width, height, a, b, c, d, i, n, p, t, x, y;
+var xmin, xmax, ymin, ymax, initialized;
+var winxmin, winxmax, winymin, winymax;
+var picture, svgpicture, width, height;
 var ASgraphidcnt = 0;
 
 function chop(x,n) {
   if (n==null) n=0;
   return Math.floor(x*Math.pow(10,n))/Math.pow(10,n);
-}
-
-function prepWithMath(str) {
-  // avoid double-prep cased by script wrap of prepWithMath followed by
-  // secondary after prepWithMath
-  // String literals are left untouched (so text([2,3],"`sqrt(5)`") is safe);
-  // plot() function strings have any Math. stripped later by makeMathFunction.
-  return str.replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|[^"']+|["']/g, function(m, strlit) {
-    if (strlit) { return m; }
-    m = m.replace(/Ma(t|\(t\)\*)h\./g,'');
-    m = m.replace(/\b(abs|acos|asin|atan|ceil|floor|sign|cos|sin|tan|sqrt|exp|max|min|pow)\(/g, 'Math.$1(');
-    m = m.replace(/\bPI\b/g,'Math.PI'); // bare PI, including what was Math.PI before the strip above
-    m = m.replace(/\(E\)/g,'(Math.E)');
-    m = m.replace(/\((PI|pi)\)/g,'(Math.PI)');
-    return m;
-  });
 }
 
 function ran(a,b,n) {
@@ -98,95 +61,10 @@ function ran(a,b,n) {
 }
 
 
-function myCreateElementXHTML(t) {
-  if (isOldIE) return document.createElement(t);
-  else return document.createElementNS("http://www.w3.org/1999/xhtml",t);
-}
-
-
-function isSVGavailable() {
-  //WebKit got good at SVG after 531.22.7
-  if ((ver = navigator.userAgent.toLowerCase().match(/webkit\/(\d+)/))!=null) {
-		if (ver[1]>531) {
-			return null;
-		}
-  }
-  if (navigator.product && navigator.product=='Gecko') {
-	   var rv = navigator.userAgent.toLowerCase().match(/rv:\s*([\d\.]+)/);
-	   if (rv!=null) {
-		rv = rv[1].split('.');
-		if (rv.length<3) { rv[2] = 0;}
-		if (rv.length<2) { rv[1] = 0;}
-	   }
-	   if (rv!=null && 10000*rv[0]+100*rv[1]+1*rv[2]>=10800) return null;
-	   else return 1;
-  }
-  else if (navigator.appName.slice(0,9)=="Microsoft") {
-    version = parseFloat(navigator.appVersion.split("MSIE")[1]);
-    if (version >= 9) {
-    	    //IE9+ can do SVG
-	    return null;
-    } else {
-		  return 1;
-    }
-  } else return 1;
-}
-
-
-
-
-function less(x,y) { return x < y }  // used for scripts in XML files
-                                     // since IE does not handle CDATA well
-function setText(st,id) {
-  var node = document.getElementById(id);
-  if (node!=null)
-    if (node.childNodes.length!=0) node.childNodes[0].nodeValue = st;
-    else node.appendChild(document.createTextNode(st));
-}
-
-
 function myCreateElementSVG(t) {
-  if (isOldIE) return doc.createElement(t);
-  else return doc.createElementNS("http://www.w3.org/2000/svg",t);
+  return document.createElementNS("http://www.w3.org/2000/svg",t);
 }
 
-
-function getX() {
-  return (doc.getElementById("pointerpos").getAttribute("cx")-origin[0])/xunitlength;
-}
-
-
-function getY() {
-  return (height-origin[1]-doc.getElementById("pointerpos").getAttribute("cy"))/yunitlength;
-}
-
-
-function mousemove_listener(evt) {
-  if (svgpicture.getAttribute("xbase")!=null)
-    pointerpos.cx.baseVal.value = evt.clientX-svgpicture.getAttribute("xbase");
-  if (svgpicture.getAttribute("ybase")!=null)
-    pointerpos.cy.baseVal.value = evt.clientY-svgpicture.getAttribute("ybase");
-}
-
-
-function top_listener(evt) {
-  svgpicture.setAttribute("ybase",evt.clientY);
-}
-
-
-function bottom_listener(evt) {
-  svgpicture.setAttribute("ybase",evt.clientY-height+1);
-}
-
-
-function left_listener(evt) {
-  svgpicture.setAttribute("xbase",evt.clientX);
-}
-
-
-function right_listener(evt) {
-  svgpicture.setAttribute("xbase",evt.clientX-width+1);
-}
 
 function asciisvgexpand(evt) {
 	var el = evt.currentTarget.parentNode;
@@ -224,13 +102,7 @@ function switchTo(id) {
   stroke = "black"; // default line color
   fill = "none";    // default fill color
   marker = "none";
-  if ((picture.nodeName == "EMBED" || picture.nodeName == "embed") && isOldIE) {
-    svgpicture = picture.getSVGDocument().getElementById("root");
-    doc = picture.getSVGDocument();
-  } else {
-    svgpicture = picture;
-    doc = document;
-  }
+  svgpicture = picture;
   xunitlength = svgpicture.getAttribute("xunitlength")-0;
   yunitlength = svgpicture.getAttribute("yunitlength")-0;
   xmin = svgpicture.getAttribute("xmin")-0;
@@ -238,52 +110,6 @@ function switchTo(id) {
   ymin = svgpicture.getAttribute("ymin")-0;
   ymax = svgpicture.getAttribute("ymax")-0;
   origin = [svgpicture.getAttribute("ox")-0,svgpicture.getAttribute("oy")-0];
-}
-
-
-function updatePicture(obj) {
-//alert(typeof obj)
-  var src = document.getElementById((typeof obj=="string"?
-              obj:"picture"+(obj+1)+"input")).value;
-  xmin = null; xmax = null; ymin = null; ymax = null;
-  xscl = null; xgrid = null; yscl = null; ygrid = null;
-  initialized = false;
-  switchTo((typeof obj=="string"?obj.slice(0,8):"picture"+(obj+1)));
-  src = src.replace(/plot\(\x20*([^\"f\[][^\n\r]+?)\,/g,"plot\(\"$1\",");
-  src = src.replace(/plot\(\x20*([^\"f\[][^\n\r]+)\)/g,"plot(\"$1\")");
-  src = src.replace(/([0-9])([a-zA-Z])/g,"$1*$2");
-  src = src.replace(/\)([\(0-9a-zA-Z])/g,"\)*$1");
-//alert(src);
-  try {
-    eval(prepWithMath(src));
-  } catch(err) {console.log(err+"\n"+src)}
-}
-
-
-function showHideCode(obj) {
-  var node = obj.nextSibling;
-  while (node != null && node.nodeName != "BUTTON" &&
-
-    node.nodeName != "button") node = node.nextSibling;
-  if (node.style.display == "none") node.style.display = "";
-  else node.style.display = "none";
-  while (node != null && node.nodeName != "TEXTAREA" &&
-    node.nodeName != "textarea") node = node.previousSibling;
-  if (node.style.display == "none") node.style.display = "";
-  else node.style.display = "none";
-//  updatePicture(node.getAttribute("id"));
-}
-
-
-function hideCode() { //do nothing
-}
-
-
-function showcode() { //do nothing
-}
-
-
-function nobutton() { //do nothing
 }
 
 
@@ -342,131 +168,68 @@ function initPicture(x_min,x_max,y_min,y_max) {
   fontfamily = "times"; // default font
   fontsize = "16";      // default size
   fontweight = "normal";
-  fontstroke = "black";  // default font outline color
   fontfill = "black";    // default font color
   fontbackground = "none";
   marker = "none";
   initialized = true;
-//  if (true ||picture.nodeName == "EMBED" || picture.nodeName == "embed") {
-    if (isOldIE) {
-      svgpicture = picture.getSVGDocument().getElementById("root");
-      while (svgpicture.childNodes.length()>5)
-        svgpicture.removeChild(svgpicture.lastChild);
-      svgpicture.setAttribute("width",width);
-      svgpicture.setAttribute("height",height);
-      doc = picture.getSVGDocument();
-    } else {
-      var qnode = document.createElementNS("http://www.w3.org/2000/svg","svg");
-	var picid = picture.getAttribute("id");
-	picture.setAttribute("id",picid+'-embed');
-      qnode.setAttribute("id", picid);
+  var qnode = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  var picid = picture.getAttribute("id");
+  picture.setAttribute("id",picid+'-embed');
+  qnode.setAttribute("id", picid);
 
-      if (picture.hasAttribute("data-enlarged")) {
-      	      qnode.setAttribute("viewBox","0 0 "+picture.getAttribute("width")+" "+picture.getAttribute("height"));
-      } else {
-      	      qnode.setAttribute("style","display:inline; "+picture.getAttribute("style"));
-      	      qnode.setAttribute("width",picture.getAttribute("width"));
-      	      qnode.setAttribute("height",picture.getAttribute("height"));
-      }
-      if (picture.hasAttribute("data-nomag")) {
-        qnode.setAttribute("data-nomag",1);
-      }
-      if (picture.hasAttribute("data-noexplore")) {
-        // text alternative is provided separately; hide graph from AT and don't make explorable
-        qnode.setAttribute("data-noexplore", 1);
-        qnode.setAttribute("aria-hidden", true);
-      }
-      if (picture.getAttribute('align') === 'middle') {
-        qnode.style.verticalAlign = 'middle';
-      }
-
-      qnode.setAttribute("alt", picture.getAttribute("alt") || '');
-      qnode.setAttribute("role", "img");
-
-      if (picture.parentNode!=null) {
-        //picture.parentNode.replaceChild(qnode,picture);
-				picture.parentNode.insertBefore(qnode,picture);
-				picture.style.display="none";
-				if (picture.hasAttribute("sscr")) {
-					qnode.setAttribute("data-sscr", picture.getAttribute("sscr"));
-					picture.removeAttribute("sscr");
-				}
-				if (picture.hasAttribute("script")) {
-          var scr = picture.getAttribute("script");
-          scr = scr.replace(/<img[^>]*?alt="(.*?)".*?>/g,'`$1`');
-					qnode.setAttribute("data-script", scr);
-					picture.removeAttribute("script");
-				}
-      } else {
-        svgpicture.parentNode.replaceChild(qnode,svgpicture);
-      }
-
-      svgpicture = qnode;
-
-      if (picture.getAttribute("alt") != '' && picture.getAttribute("alt") != null) {
-        var srdiv = document.getElementById(picid+"-srlabel");
-        if (!srdiv) {
-          srdiv = document.createElement("div");
-          srdiv.id = picid+"-srlabel";
-          srdiv.classList = "sr-only";
-          svgpicture.after(srdiv);
-        }
-        srdiv.innerText = picture.getAttribute("alt");
-        svgpicture.setAttribute("aria-hidden", true);
-        /*
-        var title = document.createElement("title");
-        svgpicture.appendChild(title);
-        title.innerText = picture.getAttribute("alt");
-        title.id = picid+"-label";
-        svgpicture.setAttribute("aria-labelledby", picid+"-label");
-        */
-      }
-
-      doc = document;
-      pointerpos = doc.getElementById("pointerpos");
-      if (pointerpos==null) {
-        pointerpos = myCreateElementSVG("circle");
-        pointerpos.setAttribute("id","pointerpos");
-        pointerpos.setAttribute("cx",0);
-        pointerpos.setAttribute("cy",0);
-        pointerpos.setAttribute("r",0.5);
-        pointerpos.setAttribute("fill","red");
-        svgpicture.appendChild(pointerpos);
-      }
-      if (!picture.hasAttribute("data-enlarged")) {
-      	  //svgpicture.addEventListener("click", asciisvgexpand);
-      }
-    }
-//  } else {
-//    svgpicture = picture;
-//    doc = document;
-//  }
-
-  if (!isOldIE && picture.getAttribute("onmousemove")!=null) {
-    svgpicture.addEventListener("mousemove", mousemove_listener, true);
-    var st = picture.getAttribute("onmousemove");
-    svgpicture.addEventListener("mousemove", eval(st.slice(0,st.indexOf("("))), true);
-    node = myCreateElementSVG("polyline");
-    node.setAttribute("points","0,0 "+width+",0");
-    node.setAttribute("style","stroke:white; stroke-width:3");
-    node.addEventListener("mousemove", top_listener, true);
-    svgpicture.appendChild(node);
-    node = myCreateElementSVG("polyline");
-    node.setAttribute("points","0,"+height+" "+width+","+height);
-    node.setAttribute("style","stroke:white; stroke-width:3");
-    node.addEventListener("mousemove", bottom_listener, true);
-    svgpicture.appendChild(node);
-    node = myCreateElementSVG("polyline");
-    node.setAttribute("points","0,0 0,"+height);
-    node.setAttribute("style","stroke:white; stroke-width:3");
-    node.addEventListener("mousemove", left_listener, true);
-    svgpicture.appendChild(node);
-    node = myCreateElementSVG("polyline");
-    node.setAttribute("points",(width-1)+",0 "+(width-1)+","+height);
-    node.setAttribute("style","stroke:white; stroke-width:3");
-    node.addEventListener("mousemove", right_listener, true);
-    svgpicture.appendChild(node);
+  if (picture.hasAttribute("data-enlarged")) {
+    qnode.setAttribute("viewBox","0 0 "+picture.getAttribute("width")+" "+picture.getAttribute("height"));
+  } else {
+    qnode.setAttribute("style","display:inline; "+picture.getAttribute("style"));
+    qnode.setAttribute("width",picture.getAttribute("width"));
+    qnode.setAttribute("height",picture.getAttribute("height"));
   }
+  if (picture.hasAttribute("data-nomag")) {
+    qnode.setAttribute("data-nomag",1);
+  }
+  if (picture.hasAttribute("data-noexplore")) {
+    // text alternative is provided separately; hide graph from AT and don't make explorable
+    qnode.setAttribute("data-noexplore", 1);
+    qnode.setAttribute("aria-hidden", true);
+  }
+  if (picture.getAttribute('align') === 'middle') {
+    qnode.style.verticalAlign = 'middle';
+  }
+
+  qnode.setAttribute("alt", picture.getAttribute("alt") || '');
+  qnode.setAttribute("role", "img");
+
+  if (picture.parentNode!=null) {
+    picture.parentNode.insertBefore(qnode,picture);
+    picture.style.display="none";
+    if (picture.hasAttribute("sscr")) {
+      qnode.setAttribute("data-sscr", picture.getAttribute("sscr"));
+      picture.removeAttribute("sscr");
+    }
+    if (picture.hasAttribute("script")) {
+      var scr = picture.getAttribute("script");
+      scr = scr.replace(/<img[^>]*?alt="(.*?)".*?>/g,'`$1`');
+      qnode.setAttribute("data-script", scr);
+      picture.removeAttribute("script");
+    }
+  } else {
+    svgpicture.parentNode.replaceChild(qnode,svgpicture);
+  }
+
+  svgpicture = qnode;
+
+  if (picture.getAttribute("alt") != '' && picture.getAttribute("alt") != null) {
+    var srdiv = document.getElementById(picid+"-srlabel");
+    if (!srdiv) {
+      srdiv = document.createElement("div");
+      srdiv.id = picid+"-srlabel";
+      srdiv.classList = "sr-only";
+      svgpicture.after(srdiv);
+    }
+    srdiv.innerText = picture.getAttribute("alt");
+    svgpicture.setAttribute("aria-hidden", true);
+  }
+
   border = defaultborder;
  } else {
  	 //clear out svg
@@ -522,7 +285,7 @@ function setStrokeFill(node) {
 
 function line(p,q,id) { // segment connecting points p,q (coordinates in units)
   var node;
-  if (id!=null) node = doc.getElementById(id);
+  if (id!=null) node = document.getElementById(id);
   if (node==null) {
     node = myCreateElementSVG("path");
     if (id!=null) node.setAttribute("id", id);
@@ -547,7 +310,7 @@ function line(p,q,id) { // segment connecting points p,q (coordinates in units)
 function path(plist,id,c,startmk,endmk) {
   if (c==null) c="";
   var node, st, i;
-  if (id!=null) node = doc.getElementById(id);
+  if (id!=null) node = document.getElementById(id);
   if (node==null) {
     node = myCreateElementSVG("path");
     if (id!=null) node.setAttribute("id", id);
@@ -603,7 +366,7 @@ function curve(plist,id) {
 
 function circle(center,radius,id) { // coordinates in units
   var node;
-  if (id!=null) node = doc.getElementById(id);
+  if (id!=null) node = document.getElementById(id);
   if (node==null) {
     // an ellipse, so the circle is correct in graph units when the axes are unequal
     node = myCreateElementSVG("ellipse");
@@ -631,7 +394,7 @@ function loop(p,d,id) {
 
 function sector(center,radius,startang,endang,id) {
 	var node, v;
-	if (id!=null) node = doc.getElementById(id);
+	if (id!=null) node = document.getElementById(id);
 	if (node==null) {
 		node = myCreateElementSVG("path");
 		if (id!=null) node.setAttribute("id", id);
@@ -669,9 +432,9 @@ function sector(center,radius,startang,endang,id) {
 
 
 function arc(start,end,radius,id) { // coordinates in units
-  var node, v;
+  var node, u, v;
 //alert([fill, stroke, origin, xunitlength, yunitlength, height])
-  if (id!=null) node = doc.getElementById(id);
+  if (id!=null) node = document.getElementById(id);
   if (radius==null) {
     v=[end[0]-start[0],end[1]-start[1]];
     radius = Math.sqrt(v[0]*v[0]+v[1]*v[1]);
@@ -705,7 +468,7 @@ function arc(start,end,radius,id) { // coordinates in units
 function ellipse(center,rx,ry,id) { // coordinates in units
 
   var node;
-  if (id!=null) node = doc.getElementById(id);
+  if (id!=null) node = document.getElementById(id);
   if (node==null) {
     node = myCreateElementSVG("ellipse");
     if (id!=null) node.setAttribute("id", id);
@@ -722,7 +485,7 @@ function ellipse(center,rx,ry,id) { // coordinates in units
 
 function rect(p,q,id,rx,ry) { // opposite corners in units, rounded by radii
   var node;
-  if (id!=null) node = doc.getElementById(id);
+  if (id!=null) node = document.getElementById(id);
   if (node==null) {
     node = myCreateElementSVG("rect");
     if (id!=null) node.setAttribute("id", id);
@@ -803,7 +566,7 @@ function textabs(p,st,pos,angle,id,fontsty) {
   }
 
   var node;
-  if (id!=null) node = doc.getElementById(id);
+  if (id!=null) node = document.getElementById(id);
   if (node==null) {
     node = myCreateElementSVG("text");
     if (id!=null) node.setAttribute("id", id);
@@ -822,10 +585,10 @@ function textabs(p,st,pos,angle,id,fontsty) {
           var tspan = myCreateElementSVG("tspan");
           tspan.setAttribute("baseline-shift", "sub");
           tspan.setAttribute("font-size", "0.7em");
-          tspan.appendChild(doc.createTextNode(subMatch[1]));
+          tspan.appendChild(document.createTextNode(subMatch[1]));
           node.appendChild(tspan);
       } else if (part !== "") {
-          node.appendChild(doc.createTextNode(part));
+          node.appendChild(document.createTextNode(part));
       }
   }
   
@@ -839,7 +602,6 @@ function textabs(p,st,pos,angle,id,fontsty) {
   node.setAttribute("font-size",fontsize);
   node.setAttribute("font-weight",fontweight);
   node.setAttribute("text-anchor",textanchor);
-  //if (fontstroke!="none") node.setAttribute("stroke",fontstroke);
   if (fontfill!="none") node.setAttribute("fill",fontfill);
   node.setAttribute("stroke-width","0px");
   if (fontbackground!="none") {
@@ -973,7 +735,7 @@ function textfrac_(p,n,d,pos) {
   let fleft = Math.min(nnodebox.x,dnodebox.x) + hshift;
   let fright = Math.max(nnodebox.x+nnodebox.width, dnodebox.x+dnodebox.width) + hshift;
   
-  node = myCreateElementSVG("path");
+  var node = myCreateElementSVG("path");
   node.setAttribute("d","M"+(fleft)+","+(height-p[1]+dy)+" "+(fright)+","+(height-p[1]+dy));
   node.setAttribute("stroke-width", 1);
   node.setAttribute("stroke", fontfill);
@@ -998,7 +760,7 @@ function dot(center, typ, label, pos, id) {
   var node;
   var cx = center[0]*xunitlength+origin[0];
   var cy = height-center[1]*yunitlength-origin[1];
-  if (id!=null) node = doc.getElementById(id);
+  if (id!=null) node = document.getElementById(id);
   if (typ=="+" || typ=="-" || typ=="|") {
     if (node==null) {
       node = myCreateElementSVG("path");
@@ -1065,7 +827,7 @@ function arrowhead(p,q) { // draw arrowhead at q (in units)
 }
 
 function addMagGlass() {
-  node = myCreateElementSVG("circle");
+  var node = myCreateElementSVG("circle");
   node.setAttribute("id", "magglass1");
   node.setAttribute("cx",width-10);
   node.setAttribute("cy",height-10);
@@ -1132,13 +894,6 @@ function addMagGlass() {
   });
 }
 
-function chopZ(st) {
-  var k = st.indexOf(".");
-  if (k==-1) return st;
-  for (var i=st.length-1; i>k && st.charAt(i)=="0"; i--);
-  if (i==k) i--;
-  return st.slice(0,i+1);
-}
 function rounddec(v,dec) {
   dec = 2 + Math.max(0,dec-2);
   var m = Math.pow(10,dec);
@@ -1299,7 +1054,6 @@ function ASfractionSteps(f, W) { // keyboard steps when an axis is labeled in fr
 }
 
 function axes_(dx,dy,labels,gdx,gdy,dox,doy,smallticks) {
-//xscl=x is equivalent to xtick=x; xgrid=x; labels=true;
 // dx and dy may be strings giving fractions or multiples of pi, like "1/4" or "pi/2";
 // the axis is then labeled with fractions
   var x, y, ldx, ldy, lx, ly, lxp, lyp, pnode, st, xf = null, yf = null, k, pd;
@@ -1312,14 +1066,10 @@ function axes_(dx,dy,labels,gdx,gdy,dox,doy,smallticks) {
     pd = ASparseStepSize(dy);
     if (pd) { dy = pd.val; yf = pd.frac; if (labels==null) { labels = 1; } } else { dy = null; }
   }
-  if (xscl!=null) {dx = xscl; gdx = xscl; labels = dx; xf = null;}
-  if (yscl!=null) {dy = yscl; gdy = yscl; yf = null;}
   if (svgpicture && svgpicture._as) {
     svgpicture._as.view.xfrac = xf;
     svgpicture._as.view.yfrac = yf;
   }
-  if (xtick!=null) {dx = xtick}
-  if (ytick!=null) {dy = ytick}
   if (dox==null) {dox = true;}
   if (doy==null) {doy = true;}
   var fqonlyx = false; var fqonlyy = false;
@@ -1356,9 +1106,7 @@ function axes_(dx,dy,labels,gdx,gdy,dox,doy,smallticks) {
     fontsize = Math.floor(Math.min(Math.abs(dx)/1.5, Math.abs(dy)/1.5,16));//alert(fontsize)
   }
   ticklength = fontsize/4;
-  if (xgrid!=null) gdx = xgrid;
-  if (ygrid!=null) gdy = ygrid;
-  
+
   if (smallticks!=null && smallticks==1) {
     var gridymin = height - origin[1] + .7*ticklength;
     var gridymax = height - origin[1] - .7*ticklength;
@@ -1543,7 +1291,7 @@ function drawPictures() {
 }
 
 function prepmath(str) {
-    if (str === 'null') { return 'null';}
+    if (str === 'null') { return null;}
     return evalMathParser(str);
 }
 
@@ -1574,23 +1322,15 @@ function parseShortScript(sscript,gw,gh) {
 	}
 
 	if (sa.length > 10) {
-		commands = 'setBorder(5);';
-		commands += 'width=' +sa[9] + '; height=' +sa[10] + ';';
-		commands += 'initPicture(' + prepmath(sa[0]) +','+ prepmath(sa[1]) +','+ prepmath(sa[2]) +','+ prepmath(sa[3]) + ');';
-		commands += 'axes(' + prepmath(sa[4]) +','+ prepmath(sa[5]) +','+ prepmath(sa[6]) +','+ prepmath(sa[7]) +','+ prepmath(sa[8]) + ');';
-
-		var inx = 11;
+		var inx;
 		var varlet = '';
 		var eqnlist = 'Graphs on the window x='+sa[0]+' to '+sa[1]+' and y='+sa[2]+' to '+sa[3]+': ';
-    var origfontfill = fontfill;
+		var graphs = [];
 
-		while (sa.length > inx+9) {
-		   commands += 'stroke="' + sa[inx+7] + '";';
+		for (inx = 11; sa.length > inx+9; inx += 10) {
+		   graphs.push(sa.slice(inx, inx+10));
 		   eqnlist += sa[inx+7] + " ";
-		   commands += 'strokewidth="' + sa[inx+8] + '";'
-		   //commands += 'strokedasharray="' + sa[inx+9] + '";'
 		   if (sa[inx+9] != "") {
-			   commands += 'strokedasharray="' + sa[inx+9].replace(/\s+/g,',') + '";';
 			   if (sa[inx+9]=='2') {
 			   	   eqnlist += "dotted ";
 			   } else if (sa[inx+9]=='5') {
@@ -1603,31 +1343,21 @@ function parseShortScript(sscript,gw,gh) {
 		   }
 		   if (sa[inx]=="slope") {
 			   eqnlist += "slopefield where dy/dx="+sa[inx+1] + ". ";
-			   commands += 'slopefield("' + sa[inx+1] + '",' + sa[inx+2] + ',' + sa[inx+2] + ');';
 		   } else if (sa[inx]=="label") {
 			   eqnlist += "label with text "+sa[inx+1] + ' at the point ('+sa[inx+5]+','+sa[inx+6]+'). ';
-         sa[inx+1] = sa[inx+1].replace(/&(amp;)?x44;/g,',').replace(/&(amp;)?quot;/g,'\\"').replace(/\\"|"/g,'\\"');
-			   commands += 'fontfill="'+sa[inx+7]+'";text(['+sa[inx+5]+','+sa[inx+6]+'],"'+sa[inx+1]+'");fontfill="'+origfontfill+'";';
 		   } else {
 			if (sa[inx]=="func") {
 				eqnlist += "graph of y="+sa[inx+1];
-				eqn = '"' + sa[inx+1] + '"';
 				varlet = 'x';
 			} else if (sa[inx] == "polar") {
 				eqnlist += "polar graph of r="+sa[inx+1];
-				eqn = '["cos(t)*(' + sa[inx+1] + ')","sin(t)*(' + sa[inx+1] + ')"]';
 				varlet = 'r';
 			} else if (sa[inx] == "param") {
 				eqnlist += "parametric graph of x(t)="+sa[inx+1] + ", y(t)=" + sa[inx+2];
-				eqn = '["' + sa[inx+1] + '","'+ sa[inx+2] + '"]';
 				varlet = 't';
 			}
 
-
-			if (typeof eval(sa[inx+5]) == "number") {
-		//	if ((sa[inx+5]!='null')&&(sa[inx+5].length>0)) {
-				//commands += 'myplot(' + eqn +',"' + sa[inx+3] +  '","' + sa[inx+4]+'",' + sa[inx+5] + ',' + sa[inx+6]  +');';
-				commands += 'plot(' + eqn +',' + prepmath(sa[inx+5]) + ',' + prepmath(sa[inx+6]) +',null,null,' + prepmath(sa[inx+3]) +  ',' + prepmath(sa[inx+4]) +');';
+			if (ASisNumber(prepmath(sa[inx+5]))) {
 				eqnlist += " from " + varlet + '='+sa[inx+5]+ ' ';
 				if (sa[inx+3]==1) {
 					eqnlist += 'with an arrow ';
@@ -1644,19 +1374,23 @@ function parseShortScript(sscript,gw,gh) {
 				} else if (sa[inx+4]==3) {
 					eqnlist += 'with a closed dot ';
 				}
-			} else {
-				commands += 'plot(' + eqn +',null,null,null,null,' + prepmath(sa[inx+3]) +  ',' + prepmath(sa[inx+4])+');';
 			}
 			eqnlist += '. ';
 		   }
-		   inx += 10;
 		}
     if (!picture.getAttribute("alt")) {
 		  picture.setAttribute("alt",eqnlist);
     }
 
 		try {
-			eval(commands);
+			setBorder(5);
+			width = sa[9];
+			height = sa[10];
+			initPicture(prepmath(sa[0]), prepmath(sa[1]), prepmath(sa[2]), prepmath(sa[3]));
+			axes(prepmath(sa[4]), prepmath(sa[5]), prepmath(sa[6]), prepmath(sa[7]), prepmath(sa[8]));
+			for (inx = 0; inx < graphs.length; inx++) {
+				ASdrawShortScriptGraph(graphs[inx]);
+			}
 			if (!svgpicture.hasAttribute("viewBox") && !svgpicture.hasAttribute("data-nomag") && !svgpicture.hasAttribute("data-noexplore")) {
 				addMagGlass();
 			}
@@ -1665,7 +1399,7 @@ function parseShortScript(sscript,gw,gh) {
 			if (picture.hasAttribute("data-failedrenders")) {
 				var fails = 1*picture.getAttribute("data-failedrenders");
 				if (fails>3) {
-					return commands;
+					return;
 				} else {
 					picture.setAttribute("data-failedrenders",fails + 1);
 				}
@@ -1675,44 +1409,298 @@ function parseShortScript(sscript,gw,gh) {
 			var tofixid = svgpicture.getAttribute("id");
 			setTimeout(function() {switchTo(tofixid);parseShortScript(sscript,gw,gh)},100);
 		}
-
-
-		//picture.setAttribute("width", sa[9]);
-		//picture.setAttribute("height", sa[9]);
-
-		return commands;
 	}
 }
 
+// Draws one graph from a ShortScript:
+// g = [type,eq1,eq2,startmarker,endmarker,xmin,xmax,color,strokewidth,strokedash]
+function ASdrawShortScriptGraph(g) {
+	stroke = g[7];
+	strokewidth = g[8];
+	if (g[9] != "") {
+		strokedasharray = g[9].replace(/\s+/g,',');
+	}
+	if (g[0]=="slope") {
+		slopefield(g[1], prepmath(g[2]), prepmath(g[2]));
+	} else if (g[0]=="label") {
+		var label = ASunescapeString(g[1].replace(/&(amp;)?x44;/g,',').replace(/&(amp;)?quot;/g,'"'));
+		var origfontfill = fontfill;
+		fontfill = g[7];
+		text([prepmath(g[5]), prepmath(g[6])], label);
+		fontfill = origfontfill;
+	} else {
+		var eqn;
+		if (g[0]=="func") {
+			eqn = g[1];
+		} else if (g[0] == "polar") {
+			eqn = ["cos(t)*(" + g[1] + ")", "sin(t)*(" + g[1] + ")"];
+		} else if (g[0] == "param") {
+			eqn = [g[1], g[2]];
+		} else {
+			return;
+		}
+		var tmin = prepmath(g[5]);
+		if (ASisNumber(tmin)) {
+			plot(eqn, tmin, prepmath(g[6]), null, null, prepmath(g[3]), prepmath(g[4]));
+		} else {
+			plot(eqn, null, null, null, null, prepmath(g[3]), prepmath(g[4]));
+		}
+	}
+}
 
+function ASisNumber(v) {
+	return typeof v == "number" && !isNaN(v);
+}
+
+/*
+ * Script interpreter: runs the drawing commands in an embed's script attribute,
+ * like  setBorder(5); initPicture(-5,5,-5,5); axes(1,1,1); stroke="red"; plot("x^2",-2,2);
+ *
+ * A script is a list of statements, separated by semicolons or newlines:
+ *   name(arg, ...)         call a drawing function (ASscriptFuncs)
+ *   name = expr            change a drawing setting (ASscriptSetters)
+ *   ASnoreg++, ASnoreg--
+ * Expressions can use numbers, "strings" or 'strings', [arrays], + - * / and ^ (power),
+ * parentheses, the math functions in ASscriptFuncs (optionally prefixed by Math.),
+ * and the constants in ASscriptConsts.
+ * The whole script is parsed before anything is drawn, so a syntax error draws nothing.
+ */
+
+// Functions a script can call, as statements or in expressions
+var ASscriptFuncs = {
+  initPicture:initPicture, setBorder:setBorder, axes:axes, grid:grid, noaxes:noaxes,
+  axislabels:axislabels, setBackgroundColor:setBackgroundColor,
+  line:line, path:path, curve:curve, circle:circle, loop:loop, sector:sector, arc:arc,
+  ellipse:ellipse, rect:rect, text:text, textabs:textabs, textfrac:textfrac, dot:dot,
+  arrowhead:arrowhead, plot:plot, slopefield:slopefield, fielddata:fielddata, fieldend:fieldend,
+  ASmarkShadeStart:ASmarkShadeStart, ASshaded:ASshaded,
+  abs:Math.abs, acos:Math.acos, asin:Math.asin, atan:Math.atan, atan2:Math.atan2,
+  ceil:Math.ceil, floor:Math.floor, round:Math.round, sign:Math.sign,
+  cos:Math.cos, sin:Math.sin, tan:Math.tan, sqrt:Math.sqrt, exp:Math.exp, log:Math.log,
+  max:Math.max, min:Math.min, pow:Math.pow, chop:chop, ran:ran
+};
+
+// Names a script can use in expressions
+var ASscriptConsts = {
+  pi:Math.PI, PI:Math.PI, e:Math.E, E:Math.E, null:null, true:true, false:false, undefined:undefined,
+  above:"above", below:"below", left:"left", right:"right",
+  aboveleft:"aboveleft", aboveright:"aboveright", belowleft:"belowleft", belowright:"belowright"
+};
+
+// Drawing settings a script can set
+var ASscriptSetters = {
+  border: function(v) { border = v; },
+  origin: function(v) { origin = v; },
+  xmin: function(v) { xmin = v; },
+  xmax: function(v) { xmax = v; },
+  ymin: function(v) { ymin = v; },
+  ymax: function(v) { ymax = v; },
+  width: function(v) { width = v; },
+  height: function(v) { height = v; },
+  stroke: function(v) { stroke = v; },
+  strokewidth: function(v) { strokewidth = v; },
+  strokedasharray: function(v) { strokedasharray = v; },
+  fill: function(v) { fill = v; },
+  fillopacity: function(v) { fillopacity = v; },
+  fontstyle: function(v) { fontstyle = v; },
+  fontfamily: function(v) { fontfamily = v; },
+  fontsize: function(v) { fontsize = v; },
+  fontweight: function(v) { fontweight = v; },
+  fontfill: function(v) { fontfill = v; },
+  fontbackground: function(v) { fontbackground = v; },
+  marker: function(v) { marker = v; },
+  markerstrokewidth: function(v) { markerstrokewidth = v; },
+  markerstroke: function(v) { markerstroke = v; },
+  markerfill: function(v) { markerfill = v; },
+  arrowrelsize: function(v) { arrowrelsize = v; },
+  arrowoffset: function(v) { arrowoffset = v; },
+  dotradius: function(v) { dotradius = v; },
+  ticklength: function(v) { ticklength = v; },
+  axesstroke: function(v) { axesstroke = v; },
+  gridstroke: function(v) { gridstroke = v; }
+};
+
+function ASown(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+// Replaces the backslash escapes of a JavaScript string literal
+function ASunescapeString(s) {
+  var esc = {n:'\n', t:'\t', r:'\r', b:'\b', f:'\f', v:'\v', '0':'\0'};
+  return s.replace(/\\(u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|\r\n|[\s\S])/g, function(m, c) {
+    if (c.length > 1) {
+      if (c.charAt(0) == 'u' || c.charAt(0) == 'x') {
+        return String.fromCodePoint(parseInt(c.replace(/[ux{}]/g, ''), 16));
+      }
+      return ''; // line continuation
+    }
+    if (ASown(esc, c)) { return esc[c]; }
+    if (c == '\n' || c == '\r' || c == '\u2028' || c == '\u2029') { return ''; }
+    return c;
+  });
+}
+
+function AStokenizeScript(src) {
+  var toks = [], pos = 0, m, tok;
+  var re = /(\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)|((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|([A-Za-z_$][\w$]*)|("(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*')|(\+\+|--|[-+*\/^()[\],;=.])/y;
+  while (pos < src.length) {
+    re.lastIndex = pos;
+    m = re.exec(src);
+    if (m === null) {
+      throw new Error('Unexpected character ' + JSON.stringify(src.charAt(pos)) + ' at "' + src.substr(pos, 20) + '"');
+    }
+    pos = re.lastIndex;
+    if (m[1] !== undefined) { continue; }
+    if (m[2] !== undefined) { tok = {t:'num', v:parseFloat(m[2])}; }
+    else if (m[3] !== undefined) { tok = {t:'id', v:m[3]}; }
+    else if (m[4] !== undefined) { tok = {t:'str', v:ASunescapeString(m[4].slice(1, -1))}; }
+    else { tok = {t:'op', v:m[5]}; }
+    tok.pos = m.index;
+    toks.push(tok);
+  }
+  return toks;
+}
+
+// Parses a script into a list of statements:
+//   {t:'call', e:node}, {t:'set', name, e:node}, {t:'noreg', d:1 or -1}
+// with expression nodes
+//   {t:'lit', v}, {t:'arr', items}, {t:'const', name}, {t:'call', name, args},
+//   {t:'neg', a}, {t:'bin', op, a, b}
+function ASparseScript(src) {
+  var toks = AStokenizeScript(src), k = 0, prog = [];
+  function fail(msg) {
+    var tk = toks[k];
+    throw new Error(msg + (tk ? ' at "' + src.substr(tk.pos, 20) + '"' : ' at end of script'));
+  }
+  function isOp(v) {
+    return toks[k] !== undefined && toks[k].t === 'op' && toks[k].v === v;
+  }
+  function expect(v) {
+    if (!isOp(v)) { fail('Expected "' + v + '"'); }
+    k++;
+  }
+  function name() {
+    var tk = toks[k];
+    if (tk === undefined || tk.t !== 'id') { fail('Expected a name'); }
+    k++;
+    return tk.v;
+  }
+  function list(close) {
+    var items = [];
+    while (!isOp(close)) {
+      items.push(expr());
+      if (!isOp(close)) { expect(','); }
+    }
+    k++;
+    return items;
+  }
+  function primary() {
+    var tk = toks[k], id, e;
+    if (tk === undefined) { fail('Unexpected end of script'); }
+    if (tk.t === 'num' || tk.t === 'str') { k++; return {t:'lit', v:tk.v}; }
+    if (isOp('(')) { k++; e = expr(); expect(')'); return e; }
+    if (isOp('[')) { k++; return {t:'arr', items:list(']')}; }
+    id = name();
+    if (id === 'Math' && isOp('.')) { k++; id = name(); }
+    if (isOp('(')) {
+      if (!ASown(ASscriptFuncs, id)) { k--; fail('Unknown function ' + id); }
+      k++;
+      return {t:'call', name:id, args:list(')')};
+    }
+    if (!ASown(ASscriptConsts, id)) { k--; fail('Unknown name ' + id); }
+    return {t:'const', name:id};
+  }
+  function power() { // right associative, and binds tighter than a leading minus: -2^2 = -4
+    var e = primary();
+    if (isOp('^')) { k++; return {t:'bin', op:'^', a:e, b:unary()}; }
+    return e;
+  }
+  function unary() {
+    if (isOp('-')) { k++; return {t:'neg', a:unary()}; }
+    return power();
+  }
+  function term() {
+    var e = unary(), op;
+    while (isOp('*') || isOp('/')) {
+      op = toks[k++].v;
+      e = {t:'bin', op:op, a:e, b:unary()};
+    }
+    return e;
+  }
+  function expr() {
+    var e = term(), op;
+    while (isOp('+') || isOp('-')) {
+      op = toks[k++].v;
+      e = {t:'bin', op:op, a:e, b:term()};
+    }
+    return e;
+  }
+  function statement() {
+    var tk = toks[k], nt = toks[k+1], e;
+    if (tk.t === 'id' && nt !== undefined && nt.t === 'op') {
+      if (nt.v === '=') {
+        if (!ASown(ASscriptSetters, tk.v)) { fail('Cannot set ' + tk.v); }
+        k += 2;
+        return {t:'set', name:tk.v, e:expr()};
+      }
+      if (tk.v === 'ASnoreg' && (nt.v === '++' || nt.v === '--')) {
+        k += 2;
+        return {t:'noreg', d:(nt.v === '++' ? 1 : -1)};
+      }
+    }
+    e = expr();
+    if (e.t !== 'call') { k--; fail('Expected a function call'); }
+    return {t:'call', e:e};
+  }
+  while (k < toks.length) {
+    if (isOp(';')) { k++; continue; }
+    prog.push(statement());
+  }
+  return prog;
+}
+
+function ASscriptEval(nd) {
+  var a, b;
+  switch (nd.t) {
+    case 'lit': return nd.v;
+    case 'const': return ASscriptConsts[nd.name];
+    case 'neg': return -ASscriptEval(nd.a);
+    case 'arr': return nd.items.map(ASscriptEval);
+    case 'call': return ASscriptFuncs[nd.name].apply(null, nd.args.map(ASscriptEval));
+    case 'bin':
+      a = ASscriptEval(nd.a);
+      b = ASscriptEval(nd.b);
+      switch (nd.op) {
+        case '+': return a + b;
+        case '-': return a - b;
+        case '*': return a * b;
+        case '/': return a / b;
+        case '^': return Math.pow(a, b);
+      }
+  }
+}
+
+function ASrunScript(src) {
+  var prog = ASparseScript(src), st, i;
+  for (i = 0; i < prog.length; i++) {
+    st = prog[i];
+    if (st.t === 'set') {
+      ASscriptSetters[st.name](ASscriptEval(st.e));
+    } else if (st.t === 'noreg') {
+      ASnoreg += st.d;
+    } else {
+      ASscriptEval(st.e);
+    }
+  }
+}
 
 
 function drawPics(base) {
-  var index, nd;
+  var index, pictures;
   base = base || document;
   pictures = base.getElementsByTagName("embed");
- // might be needed if setTimeout on parseShortScript isn't working
-
- 	if (!ASnoSVG && isOldIE) {
-	   try {
-		  for (var i = 0; i < pictures.length; i++) {
-		  	  if (pictures[i].getAttribute("sscr")!='' || pictures[i].getAttribute("script")!='') {
-				  if (pictures[i].getSVGDocument().getElementById("root") == null) {
-					setTimeout(drawPics,100);
-					return;
-				  }
-			  }
-		  }
-	  } catch (e) {
-		  setTimeout(drawPics,100);
-		  return;
-	  }
- 	}
 	var len = pictures.length;
 
-
-  //for (index = 0; index < len; index++) {
-	  //picture = ((!ASnoSVG && isOldIE) ? pictures[index] : pictures[0]);
 	var sscr, src;
   for (index = len-1; index >=0; index--) {
 	  picture = pictures[index];
@@ -1720,35 +1708,24 @@ function drawPics(base) {
 	  	  picture.setAttribute("id", "ASnewid"+ASgraphidcnt);
 	  	  ASgraphidcnt++;
 	  }
-	  if (!ASnoSVG) {
-		  initialized = false;
-		  sscr = picture.hasAttribute("data-sscr")?picture.getAttribute("data-sscr"):picture.getAttribute("sscr");
-		  if ((sscr != null) && (sscr != "")) { //sscr from editor
-			  try {
-				  parseShortScript(sscr);
-			  } catch (e) {}
-		  } else {
-			  src = picture.hasAttribute("data-script")?picture.getAttribute("data-script"):picture.getAttribute("script"); //script from showplot
-			  if ((src!=null) && (src != "")) {
-          src = src.replace(/<img[^>]*?alt="(.*?)".*?>/g,'`$1`');
-				  try {
-					  eval(prepWithMath(src));
-					  if (!picture.hasAttribute("data-enlarged") && !picture.hasAttribute("data-nomag") && !svgpicture.hasAttribute("data-noexplore")) {
-					  	  addMagGlass();
-					  }
-					  ASmakeAccessible();
-				  } catch(err) {console.log(err+"\n"+src)}
-			  }
-		  }
+	  initialized = false;
+	  sscr = picture.hasAttribute("data-sscr")?picture.getAttribute("data-sscr"):picture.getAttribute("sscr");
+	  if ((sscr != null) && (sscr != "")) { //sscr from editor
+		  try {
+			  parseShortScript(sscr);
+		  } catch (e) {}
 	  } else {
-		sscr = picture.hasAttribute("data-sscr")?picture.getAttribute("data-sscr"):picture.getAttribute("sscr");
-		if ((sscr != null) && (sscr != "")) {
-			  n = document.createElement('img');
-			  n.setAttribute("style",picture.getAttribute("style"));
-			  n.setAttribute("src",AScgiloc+'?sscr='+encodeURIComponent(sscr));
-			  pn = picture.parentNode;
-			  pn.replaceChild(n,picture);
-		}
+		  src = picture.hasAttribute("data-script")?picture.getAttribute("data-script"):picture.getAttribute("script"); //script from showplot
+		  if ((src!=null) && (src != "")) {
+			  src = src.replace(/<img[^>]*?alt="(.*?)".*?>/g,'`$1`');
+			  try {
+				  ASrunScript(src);
+				  if (!picture.hasAttribute("data-enlarged") && !picture.hasAttribute("data-nomag") && !svgpicture.hasAttribute("data-noexplore")) {
+					  addMagGlass();
+				  }
+				  ASmakeAccessible();
+			  } catch(err) {console.log(err+"\n"+src)}
+		  }
 	  }
 	}
 }
@@ -1891,9 +1868,6 @@ function plot_(fun,x_min,x_max,points,id,min_type,max_type) {
     ASregisterElement({kind:(isParam?'param':'plot'), f:f, g:g, src:(typeof fun=="function"?null:fun),
       min:min, max:max, t0:vt0, t1:vt1, startMark:markName(min_type), endMark:markName(max_type)}, true);
   }
-
-  return p;
-  //}
 }
 
 //end ASCIIsvgAddon.js dump
@@ -2871,14 +2845,8 @@ $(function() {
 });
 
 
-if (checkIfSVGavailable) {
-  checkifSVGavailable = false;
-  nd = isSVGavailable();
-  ASnoSVG = nd!=null;
-}
-
 window.drawPictures = drawPictures;
 window.drawPics = drawPics;
-window.ASnoSVG = ASnoSVG;
+window.ASnoSVG = false; // the tinymce asciisvg dialog previews with svgimg.php when true
 window.parseShortScript = parseShortScript;
 })();
