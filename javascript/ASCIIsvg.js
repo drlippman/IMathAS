@@ -1553,7 +1553,10 @@ for more details.*/
       re.lastIndex = pos;
       m = re.exec(src);
       if (m === null) {
-        throw new Error('Unexpected character ' + JSON.stringify(src.charAt(pos)) + ' at "' + src.substr(pos, 20) + '"');
+        // leave a bad-character token for the parser to report, so only its statement is lost
+        toks.push({ t: 'err', v: src.charAt(pos), pos: pos, end: pos + 1 });
+        pos++;
+        continue;
       }
       pos = re.lastIndex;
       if (m[1] !== undefined) { continue; }
@@ -1562,13 +1565,16 @@ for more details.*/
       else if (m[4] !== undefined) { tok = { t: 'str', v: ASunescapeString(m[4].slice(1, -1)) }; }
       else { tok = { t: 'op', v: m[5] }; }
       tok.pos = m.index;
+      tok.end = pos;
       toks.push(tok);
     }
     return toks;
   }
 
   // Parses a script into a list of statements:
-  //   {t:'call', e:node}, {t:'set', name, e:node}, {t:'noreg', d:1 or -1}
+  //   {t:'call', e:node}, {t:'set', name, e:node}, {t:'noreg', d:1 or -1},
+  //   {t:'error', err} for a statement that failed to parse
+  // each with src, the statement's source text
   // with expression nodes
   //   {t:'lit', v}, {t:'arr', items}, {t:'const', name}, {t:'call', name, args},
   //   {t:'neg', a}, {t:'bin', op, a, b}
@@ -1603,6 +1609,7 @@ for more details.*/
     function primary() {
       var tk = toks[k], id, e;
       if (tk === undefined) { fail('Unexpected end of script'); }
+      if (tk.t === 'err') { fail('Unexpected character ' + JSON.stringify(tk.v)); }
       if (tk.t === 'num' || tk.t === 'str') { k++; return { t: 'lit', v: tk.v }; }
       if (isOp('(')) { k++; e = expr(); expect(')'); return e; }
       if (isOp('[')) { k++; return { t: 'arr', items: list(']') }; }
@@ -1658,9 +1665,19 @@ for more details.*/
       if (e.t !== 'call') { k--; fail('Expected a function call'); }
       return { t: 'call', e: e };
     }
+    var start, st;
     while (k < toks.length) {
       if (isOp(';')) { k++; continue; }
-      prog.push(statement());
+      start = k;
+      try {
+        st = statement();
+      } catch (err) {
+        // keep the error to report when run, and resume after the next ;
+        st = { t: 'error', err: err };
+        while (k < toks.length && !isOp(';')) { k++; }
+      }
+      st.src = src.slice(toks[start].pos, toks[k - 1].end);
+      prog.push(st);
     }
     return prog;
   }
@@ -1686,16 +1703,23 @@ for more details.*/
     }
   }
 
+  // Runs each statement in turn; one that fails to parse or run is logged and skipped
   function ASrunScript(src) {
     var prog = ASparseScript(src), st, i;
     for (i = 0; i < prog.length; i++) {
       st = prog[i];
-      if (st.t === 'set') {
-        ASscriptSetters[st.name](ASscriptEval(st.e));
-      } else if (st.t === 'noreg') {
-        ASnoreg += st.d;
-      } else {
-        ASscriptEval(st.e);
+      try {
+        if (st.t === 'error') {
+          throw st.err;
+        } else if (st.t === 'set') {
+          ASscriptSetters[st.name](ASscriptEval(st.e));
+        } else if (st.t === 'noreg') {
+          ASnoreg += st.d;
+        } else {
+          ASscriptEval(st.e);
+        }
+      } catch (err) {
+        console.log('ASCIIsvg: ' + (err && err.message ? err.message : err) + '\n  in: ' + st.src);
       }
     }
   }
