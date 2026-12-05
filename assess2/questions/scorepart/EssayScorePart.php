@@ -33,6 +33,10 @@ class EssayScorePart implements ScorePart
 
         $defaultreltol = .0015;
 
+		$displayformat = getOptionVal($options, 'displayformat', $multi, $partnum);
+        if (substr($displayformat,0,6) !== 'editor') {
+            $givenans = str_replace('&','&amp;',$givenans);
+        }
         require_once dirname(__FILE__)."/../../../includes/htmLawed.php";
 
         // stricter mode removes stuff that might interfere

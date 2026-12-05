@@ -36,6 +36,7 @@ class ScoreEngine
         'answers',
         'answersize',
         'answerformat',
+        'displayformat',
         'domain',
         'grid',
         'matchlist',

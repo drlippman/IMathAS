@@ -89,14 +89,14 @@ class FileUploadAnswerBox implements AnswerBox
                 require_once dirname(__FILE__) . "/../../../includes/filehandler.php";
 
                 if (substr($la, 0, 5) == "Error") {
-                    $out .= "<br/>$la";
+                    $out .= "<br/>" . Sanitize::encodeStringForDisplay($la);
                 } else {
                     $file = preg_replace('/@FILE:(.+?)@/', "$1", $la);
                     $url = getasidfileurl($file);
                     $extension = substr($url, strrpos($url, '.') + 1, 3);
                     $filename = basename($file);
-                    $out .= "<br/><span class=\"lastfilesub\">" . _('Last file submitted:') . " <a href=\"$url\" target=\"_blank\" class=\"attach\">$filename</a></span>";
-                    $out .= "<input type=\"hidden\" name=\"lf$qn\" value=\"$file\" />";
+                    $out .= "<br/><span class=\"lastfilesub\">" . _('Last file submitted:') . " <a href=\"" . Sanitize::encodeStringForDisplay($url) . "\" target=\"_blank\" class=\"attach\">" . Sanitize::encodeStringForDisplay($filename) . "</a></span>";
+                    $out .= "<input type=\"hidden\" name=\"lf$qn\" value=\"" . Sanitize::encodeStringForDisplay($file) . "\" />";
                     /*if (in_array(strtolower($extension),array('jpg','gif','png','bmp','jpe'))) {
                     $out .= " <span aria-expanded=\"false\" aria-controls=\"img$qn\" class=\"pointer clickable togglecontrol\" role=\"button\" tabindex=\"0\" id=\"filetog$qn\">[+]</span>";
                     $out .= " <br/><div><img id=\"img$qn\" style=\"display:none;max-width:80%;\" onclick=\"rotateimg(this)\" src=\"$url\" alt=\"Student uploaded image\"/></div>";
@@ -104,7 +104,7 @@ class FileUploadAnswerBox implements AnswerBox
                     $hasPrevSubmittedFile = true;
                 }
             } else {
-                $out .= "<br/>$la";
+                $out .= "<br/>" . Sanitize::encodeStringForDisplay($la);
             }
         } else if (isset($GLOBALS['useeditor']) && $GLOBALS['useeditor'] === 'review') {
             $out .= _('No file submitted');

@@ -71,9 +71,6 @@ class AnswerBoxFactory
         $answerType = Sanitize::simpleString($answerBoxParams->getAnswerType());
         $answerBoxParams->setAnswerType($answerType);
 
-        $studentLastAnswers = str_replace('"', '&quot;', $answerBoxParams->getStudentLastAnswers());
-        $answerBoxParams->setStudentLastAnswers($studentLastAnswers);
-
         switch ($answerType) {
             case 'calculated':
                 return new CalculatedAnswerBox($answerBoxParams);

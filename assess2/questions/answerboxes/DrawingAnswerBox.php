@@ -68,6 +68,17 @@ class DrawingAnswerBox implements AnswerBox
         } else if (!is_array($answerformat)) {
             $answerformat = array_map('trim', explode(',', $answerformat));
         }
+        // piecewise: adds endpoint tools to restrict the domain of twopoint curves
+        $piecewise = false;
+        if ($answerformat[0] == 'twopoint' && ($pwloc = array_search('piecewise', $answerformat)) !== false) {
+            $piecewise = true;
+            array_splice($answerformat, $pwloc, 1);
+            if (!empty($GLOBALS['inQuestionTesting']) &&
+                (in_array('lineseg', $answerformat) || in_array('ray', $answerformat))
+            ) {
+                echo _('Warning: lineseg and ray should not be used with piecewise; in piecewise mode, restricted-domain lines in $answers are scored as full lines with the endpoints scored as dots, so lineseg or ray drawings will not match them.');
+            }
+        }
 
         if ($answerformat[0] == 'numberline') {
             $settings = array(-5, 5, 0, 0, 1, 0, 300, 50, "", "");
@@ -264,6 +275,9 @@ class DrawingAnswerBox implements AnswerBox
             if ($_SESSION['userprefs']['drawentry'] == 0) { //accessible entry
                 $def = 0;
                 $a11yinfo = implode(',', $answerformat);
+                if ($piecewise) {
+                    $a11yinfo .= ',piecewise';
+                }
                 if ($_SESSION['graphdisp'] == 0) {
                     $a11yinfo .= ',noprev';
                 }
@@ -525,6 +539,12 @@ class DrawingAnswerBox implements AnswerBox
                             $def = 4.2;}
                         $out .= ' alt="Square marker"/>';
                     }
+                    if ($piecewise) {
+                        $out .= "<img src=\"$staticroot/img/tpsvg/tpendclosed.svg\" data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"11.1\" ";
+                        $out .= 'alt="' . _('Closed endpoint') . '" title="' . _('Closed endpoint: click a graph to end it there. Drag the arrow to choose which part to keep') . '"/>';
+                        $out .= "<img src=\"$staticroot/img/tpsvg/tpendopen.svg\" data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"11.2\" ";
+                        $out .= 'alt="' . _('Open endpoint') . '" title="' . _('Open endpoint: click a graph to end it there. Drag the arrow to choose which part to keep') . '"/>';
+                    }
                 } else if ($answerformat[0] == 'numberline') {
                     $def = 0.5;
                     if (in_array('lineseg', $answerformat)) {
@@ -636,8 +656,12 @@ class DrawingAnswerBox implements AnswerBox
             $recttext = array();
             $ineqcolors = array("blue", "red", "green");
             $k = 0;
-            $nlmarkers = [];
+            $nlmarkers = []; // curve end markers: [ansidx][0 start/1 end] = 'open' or 'closed'
             $nlskip = [];
+            if ($answerformat[0] == 'twopoint' || $answerformat[0] == 'numberline') {
+                // "x+1,[3,5)" -> "x+1,3,5", with the endpoints drawn as markers on the curve
+                $answers = expanddrawintervalanswers($answers, $answerformat[0], floatval($settings[0]), floatval($settings[1]), floatval($settings[2]), floatval($settings[3]), $nlmarkers);
+            }
             if ($answerformat[0] == 'numberline') {
                 // associate dots/opendots with line segment endpoints, so they display as
                 // segment end markers rather than separate points
@@ -784,7 +808,8 @@ class DrawingAnswerBox implements AnswerBox
                         if (count($function) == 3) {
                             if ($function[1] == '-oo') {$function[1] = $settings[2] - .1 * ($settings[3] - $settings[2]);}
                             if ($function[2] == 'oo') {$function[2] = $settings[3] + .1 * ($settings[3] - $settings[2]);}
-                            $saarr[$k] = '[' . substr(str_replace('y', 't', $function[0]), 2) . ',t],' . $defcolor . ',' . $function[1] . ',' . $function[2] . ',,,2';
+                            $saarr[$k] = '[' . substr(str_replace('y', 't', $function[0]), 2) . ',t],' . $defcolor . ',' . $function[1] . ',' . $function[2] . ',' .
+                                ($nlmarkers[$ansidx][0] ?? '') . ',' . ($nlmarkers[$ansidx][1] ?? '') . ',2';
                         } else {
                             $saarr[$k] = '[' . substr(str_replace('y', 't', $function[0]), 2) . ',t],' . $defcolor . ',' . ($settings[2] - 1) . ',' . ($settings[3] + 1). ',,,2';
                             if ($dashedline) {
