@@ -175,8 +175,8 @@ if ($overwriteBody==1) {
   //sub nav links
   echo '<div class="cpmid"><a href="forms.php?from=ud'.$uid.'&action=chgrights&id='.$uid.'">'._('Edit User').'</a>';
   echo ' | <a href="addcourse.php?for='.$uid.'">'. _('Add Course').'</a>';
-  if ($userinfo['rights'] <= $myrights) {
-    echo ' | <a href="../util/utils.php?emulateuser='.$uid.'">'. _('Emulate User').'</a>';
+  if ($myrights == 100) {
+    echo ' | <a href="../util/utils.php?form=emu&uid='.$uid.'">'. _('Emulate User').'</a>';
   }
   if (!empty($CFG['GEN']['sendquestionproblemsthroughcourse'])) {
     echo " | <a href=\"#\" onclick=\"GB_show('Send Message','$imasroot/course/sendmsgmodal.php?to=$uid&sendtype=msg&cid=";

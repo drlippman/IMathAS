@@ -532,6 +532,11 @@ if ($hasusername) {
         require_once __DIR__ . "/csrfp/simplecsrfp.php";
         csrfProtector::init(null, null, $init_csrfp_scope ?? 'default');
     }
+    // headers that keep question-page script from getting a stronger token
+    if (isset($init_csrfp_scope)) {
+        require_once __DIR__ . '/includes/scopeheaders.php';
+        sendScopeSecurityHeaders($init_csrfp_scope);
+    }
 
     $query = "SELECT SID,rights,groupid,LastName,FirstName,deflib";
     if (strpos(basename($_SERVER['PHP_SELF']), 'upgrade.php') === false) {

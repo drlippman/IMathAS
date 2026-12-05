@@ -1,6 +1,11 @@
 <?php
 //IMathAS:  Admin forms
 //(c) 2006 David Lippman
+require_once "../includes/scopeheaders.php";
+// forms for admin actions get an admin-scope token; see includes/scopeheaders.php
+if (in_array($_GET['action'] ?? '', adminScopeActions(), true)) {
+	$init_csrfp_scope = 'admin';
+}
 require_once "../init.php";
 
 //Look to see if a hook file is defined, and include if it is

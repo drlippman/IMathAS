@@ -404,7 +404,8 @@ if (isset($CFG['GEN']['hometitle'])) {
 echo '</h1>';
 echo '</div>';
 if (isset($_SESSION['emulateuseroriginaluser'])) {
-	echo '<p>Currenting emulating this user.  <a href="util/utils.php?unemulateuser=true">Stop emulating user</a></p>';
+	echo '<form method="post" action="util/utils.php"><p>Currenting emulating this user. ';
+	echo '<button type="submit" class="linkbutton" name="unemulateuser" value="1">Stop emulating user</button></p></form>';
 }
 
 if ($myrights==100 && count($brokencnt)>0) {

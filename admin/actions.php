@@ -1,6 +1,11 @@
 <?php
 //IMathAS:  Admin actions
 //(c) 2006 David Lippman
+require_once "../includes/scopeheaders.php";
+// admin actions only accept an admin-scope token; see includes/scopeheaders.php
+if (in_array($_POST['action'] ?? '', adminScopeActions(), true)) {
+	$init_csrfp_scope = 'admin';
+}
 require_once "../init.php";
 require_once "../includes/password.php";
 require_once "../includes/TeacherAuditLog.php";
@@ -46,15 +51,6 @@ if ($from=='admin') {
 	$breadcrumbbase .= '<a href="admin2.php">'._('Admin').'</a> &gt; <a href="'.$backloc.'">'._('Group Details').'</a> &gt; ';
 } else if ($from == 'unhide') {
     $breadcrumbbase .= '<a href="'.$backloc.'">'._('Unhide Courses').'</a> &gt; ';
-}
-
-// extra safety check
-$referer = $_SERVER['HTTP_REFERER'] ?? '';
-if (strpos($referer, $GLOBALS['basesiteurl'].'/admin/forms.php') !== 0 &&
-	strpos($referer, $GLOBALS['basesiteurl'].'/admin/actions.php') !== 0 &&
-	strpos($referer, $GLOBALS['basesiteurl'].'/index.php') !== 0) {
-	echo _('Invalid request');
-	exit;
 }
 
 switch($_POST['action']) {
