@@ -1153,7 +1153,7 @@ function addfractionaxislabels($plot, $step, $axis = "x") {
         echo "error: bad step size on pilabels";
         return;
     }
-    if (($_SESSION['graphdisp'] ?? 0) == 1) {
+    if (in_array($_SESSION['graphdisp'] ?? 0, [1, 3])) {
         // SVG: asciisvg's axes() accepts a fraction string for the step, and draws the
         // ticks and fraction labels itself (not explorable, and used for keyboard steps)
         $jsstep = (($ispi && $num == 1) ? '' : $num) . ($ispi ? 'pi' : '') . ($den == 1 ? '' : '/' . $den);

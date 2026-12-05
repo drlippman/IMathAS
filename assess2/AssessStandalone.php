@@ -148,7 +148,7 @@ class AssessStandalone {
 
     if ($attemptn == 0 || !empty($this->state['useda11yalt'][$qn])) {
       if (!empty($this->state['useda11yalt'][$qn]) ||
-          (($this->qdata[$qsid]['a11yalttype']&1)==1 && ($_SESSION['userprefs']['graphdisp'] ?? 1)==0) ||
+          (($this->qdata[$qsid]['a11yalttype']&1)==1 && in_array($_SESSION['userprefs']['graphdisp'] ?? 1, [0, 3])) ||
           (($this->qdata[$qsid]['a11yalttype']&2)==2 && ($_SESSION['userprefs']['drawentry'] ?? 1)==0)
       ) {
         $qsid = $this->qdata[$qsid]['a11yalt'];

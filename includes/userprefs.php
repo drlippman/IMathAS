@@ -17,6 +17,7 @@ function showUserPrefsForm($limited = false) {
 		'0'=>_('Calculator-style linear display, like x^2/3'));
 	$prefs['graphdisp'] = array(
 		'1'=>_('SVG in browser - highest quality'),
+		'3'=>_('Text-explorable SVG, text alternatives otherwise'),
 		'2'=>_('Imaged-based - visual alternative'),
 		'0'=>_('Text alternatives - tables or charts in place of graphs'));
 	$prefs['drawentry'] = array(

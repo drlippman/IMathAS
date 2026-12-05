@@ -1287,7 +1287,7 @@ $GLOBALS['chem_compounds'] = array(
 
 function chem_showmolecule($data, $width=300, $height=225, $alt='', $format='') {
     $data = explode('~~~', $data);
-    if ($_SESSION['graphdisp']==0) {
+    if ($_SESSION['graphdisp']==0 || $_SESSION['graphdisp']==3) {
         if ($alt != '') { 
             return $alt; 
         }

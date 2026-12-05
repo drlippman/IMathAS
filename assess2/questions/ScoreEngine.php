@@ -141,6 +141,9 @@ class ScoreEngine
         $thisq = $scoreQuestionParams->getQuestionNumber() + 1;
         $currentseed = $scoreQuestionParams->getQuestionSeed();
         $graphdispmode = $_SESSION['userprefs']['graphdisp'];
+        if ($graphdispmode == 3) {
+            $graphdispmode = 0; // use accessible alt
+        }
         $drawentrymode = $_SESSION['userprefs']['drawentry'];
         try {
           $db_qsetid = $scoreQuestionParams->getDbQuestionSetId();

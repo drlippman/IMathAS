@@ -166,7 +166,11 @@ function displayq($qnidx,$qidx,$seed,$doshowans,$showhints,$attemptn,$returnqtxt
 	if (isset($GLOBALS['rawscores'])) {
 		$scoreiscorrect = getiscorrect();
 	}
-	$a11yqs = 'a11y_graph='.Sanitize::onlyInt($_SESSION['userprefs']['graphdisp']);
+	$a11ygraph = Sanitize::onlyInt($_SESSION['userprefs']['graphdisp']);
+	if ($a11ygraph == 3) {
+		$a11ygraph = 0; // legacy display doesn't support mode 3; use text alternatives
+	}
+	$a11yqs = 'a11y_graph='.$a11ygraph;
 	$a11yqs .= '&amp;a11y_mouse='.Sanitize::onlyInt($_SESSION['userprefs']['drawentry']);
 	$a11yqs .= '&amp;a11y_math='.Sanitize::onlyInt($_SESSION['userprefs']['mathdisp']);
 
@@ -1112,6 +1116,8 @@ function makeanswerbox($anstype, $qn, $la, $options,$multi,$colorbox='') {
 	global $RND,$myrights, $useeqnhelper, $showtips, $imasroot, $staticroot;
 
 	$anstype = Sanitize::simpleString($anstype);
+	// legacy display doesn't support graphdisp mode 3; treat it as text alternatives (0)
+	$graphdisp = ($_SESSION['graphdisp'] ?? 1) == 3 ? 0 : ($_SESSION['graphdisp'] ?? 1);
 
 	$out = '';
 	$tip = '';
@@ -2685,7 +2691,7 @@ function makeanswerbox($anstype, $qn, $la, $options,$multi,$colorbox='') {
 
 		$ansformats = array_map('trim',explode(',',$answerformat));
 
-		if (in_array('normalcurve',$ansformats) && $_SESSION['graphdisp']!=0) {
+		if (in_array('normalcurve',$ansformats) && $graphdisp!=0) {
 			$top = _('Enter your answer by selecting the shade type, and by clicking and dragging the sliders on the normal curve');
 			$shorttip = _('Adjust the sliders');
 		} else {
@@ -2702,7 +2708,7 @@ function makeanswerbox($anstype, $qn, $la, $options,$multi,$colorbox='') {
 			}
 			$shorttip = _('Enter an interval using interval notation');
 		}
-		if (in_array('normalcurve',$ansformats) && $_SESSION['graphdisp']!=0) {
+		if (in_array('normalcurve',$ansformats) && $graphdisp!=0) {
 			$out .=  '<div style="background:#fff;padding:10px;">';
 			$out .=  '<p style="margin:0px";>Shade: <select id="shaderegions'.$qn.'" onchange="imathasDraw.chgnormtype(this.id.substring(12));"><option value="1L">' . _('Left of a value') . '</option><option value="1R">' . _('Right of a value') . '</option>';
 			$out .=  '<option value="2B">' . _('Between two values') . '</option><option value="2O">' . _('2 regions') . '</option></select>. ' . _('Click and drag the arrows to adjust the values.');
@@ -2725,7 +2731,7 @@ function makeanswerbox($anstype, $qn, $la, $options,$multi,$colorbox='') {
 			$out .= _('Enter an interval corresponding to the region to be shaded');
 		}
 		$out .= "<input class=\"text $colorbox\" type=\"text\"  size=\"$sz\" name=qn$qn id=qn$qn value=\"".Sanitize::encodeStringForDisplay($la)."\" autocomplete=\"off\"  ";
-		if (in_array('normalcurve',$ansformats) && $_SESSION['graphdisp']!=0) {
+		if (in_array('normalcurve',$ansformats) && $graphdisp!=0) {
 			$out .= 'style="position:absolute;visibility:hidden;" ';
 		}
 		/*if ($showtips==2) { //eqntips: work in progress
@@ -2759,7 +2765,7 @@ function makeanswerbox($anstype, $qn, $la, $options,$multi,$colorbox='') {
 			$answer = str_replace('"','',$answer);
 		}
 		if (isset($answer)) {
-			if (in_array('normalcurve',$ansformats) && $_SESSION['graphdisp']!=0) {
+			if (in_array('normalcurve',$ansformats) && $graphdisp!=0) {
 				$sa .=  '<div style="position: relative; width: 500px; height:200px;padding:0px;background:#fff;">';
 				$answer = preg_replace('/\s/','',$answer);
 				if (preg_match('/\(-oo,([\-\d\.]+)\)U\(([\-\d\.]+),oo\)/',$answer,$matches)) {

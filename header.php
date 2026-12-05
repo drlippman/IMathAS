@@ -139,7 +139,7 @@ if (!isset($_SESSION['mathdisp'])) {
 	echo "<script>var usingASCIIMath = false; var AMnoMathML=true; var MathJaxCompatible = false; var mathRenderer=\"none\";function rendermathnode(el,callback) {if(typeof callback=='function'){callback();}}</script>";
 }
 echo "<script src=\"$staticroot/javascript/mathparser_min.js?v=031126\"></script>\n";
-if (isset($_SESSION['graphdisp']) && $_SESSION['graphdisp']==1) {
+if (isset($_SESSION['graphdisp']) && ($_SESSION['graphdisp']==1 || $_SESSION['graphdisp']==3)) {
 	echo "<script src=\"$staticroot/javascript/ASCIIsvg_min.js?v=120426\"></script>\n";
 	echo "<script>var usingASCIISvg = true;</script>";
 	//echo "<script src=\"$imasroot/course/editor/plugins/AsciiSvg/ASCIIsvgAddon.js\"></script>\n";

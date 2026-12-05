@@ -2613,7 +2613,7 @@ class AssessRecord
     if (($numParts == 0 || !empty($qver['useda11yalt'])) && $this->assess_info->getSetting('displaymethod') !== 'livepoll') {
       $qsdata = $this->assess_info->getQuestionSetData($qsettings['questionsetid']);
       if (!empty($qver['useda11yalt']) ||
-        (($qsdata['a11yalttype']&1)==1 && ($_SESSION['userprefs']['graphdisp'] ?? 1)==0) ||
+        (($qsdata['a11yalttype']&1)==1 && in_array($_SESSION['userprefs']['graphdisp'] ?? 1, [0, 3])) ||
         (($qsdata['a11yalttype']&2)==2 && ($_SESSION['userprefs']['drawentry'] ?? 1)==0)
       ) {
         // sub out for accessible alt

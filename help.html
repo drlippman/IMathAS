@@ -3915,7 +3915,9 @@ if the entry is numeric, so is highly recommended.
 <li><strong>$requestclearla</strong>:  If you set $requestclearla=true in your code, it will request the display to clear out the student's last answer.
   This might be useful if your question branches based on attempt count.  Example: <code>$requestclearla = true if ($attemptn==2 &amp;&amp; !$scoreiscorrect[$thisq])</code></li>
 <li><strong>$graphdispmode</strong>: This will be 0 if the student has text-based alternatives 
-  for graph display enabled, and 1 or 2 if an image-based mode is enabled.</li>
+  for graph display enabled, and 1 or 2 if an image-based mode is enabled. It will also be 0
+  if the student has the "Text-explorable SVG, text alternatives otherwise" option enabled; in
+  that mode, graphs from showplot and similar functions will still display as explorable SVG.</li>
 <li><strong>$drawentrymode</strong>: This will be 0 if the student has keyboard-based 
   alternatives for drawing entry enabled, or 1 for mouse-based entry.</li>
 </ul>
@@ -6311,6 +6313,11 @@ how you interact with the system, and allow you to work around technical issues.
  	<ul>
 	<li>SVG: The recommended default, this is the highest quality display,
 	which will look clear and sharp even when zoomed in.</li>
+	<li>Text-explorable SVG, text alternatives otherwise: graphs that can be
+	explored with the keyboard, or that already include a text description,
+	are shown as SVG. Graphs and interactive elements without one are replaced
+	with a text alternative, and questions with an accessible alternative
+	version for graphs will use that version.</li>
 	<li>Image-based: this option uses images to display graphs. The quality
 	is not as high and will look fuzzy if zoomed in.</li>
 	<li>Text alternatives: this option will replace auto-generated graphs
