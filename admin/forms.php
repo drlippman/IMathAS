@@ -703,6 +703,9 @@ switch($_GET['action']) {
 					$forname = $forinfo['LastName'].', '.$forinfo['FirstName'];
 				}
 			}
+			if (isset($_GET['ctc'])) { // allow initiating copy from get; no action so safe
+				$_POST['ctc'] = $_GET['ctc'];
+			}
 			if (isset($_POST['ctc']) || isset($_POST['coursebrowserctc'])) {
 				if (!empty($_POST['coursebrowserctc'])) {
 					$ctc = Sanitize::onlyInt($_POST['coursebrowserctc']);
@@ -736,7 +739,7 @@ switch($_GET['action']) {
 							exit;
 						}
 					}
-					$ctcekey = $_POST['ekey'];
+					$ctcekey = $_POST['ekey'] ?? '';
 					$name = $ctcinfo['name'];
 					$latepasshrs = $ctcinfo['latepasshrs'];
 					$deflatepass = $ctcinfo['deflatepass'];
