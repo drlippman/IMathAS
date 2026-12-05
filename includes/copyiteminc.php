@@ -751,8 +751,10 @@ function removeGrouplimits(&$items)
 {
     foreach ($items as $k => $item) {
         if (is_array($item)) {
-            $item['grouplimit'] = array();
-            removeGrouplimits($items[$k]['items']);
+            $items[$k]['grouplimit'] = array();
+            if (!empty($item['items']) && is_array($item['items'])) {
+                removeGrouplimits($items[$k]['items']);
+            }
         }
     }
 }
@@ -782,6 +784,7 @@ function copyallsub($items, $parent, &$addtoarr, $gbcats = false, $sethidden = f
             $newblock['public'] = $item['public'] ?? 0;
             $newblock['fixedheight'] = $item['fixedheight'] ?? 0;
             $newblock['grouplimit'] = $item['grouplimit'] ?? [];
+            $newblock['innav'] = $item['innav'] ?? 0;
             $newblock['items'] = array();
             if (!empty($item['items']) && is_array($item['items'])) {
                 copyallsub($item['items'], $parent . '-' . ($k + 1), $newblock['items'], $gbcats, $sethidden);

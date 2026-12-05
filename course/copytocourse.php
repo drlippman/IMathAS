@@ -13,16 +13,49 @@ if (!isset($teacherid)) {
     exit;
 }
 
-$itemid = intval($_GET['item'] ?? 0);
 $srccid = $cid;
 
-// verify the item is a copyable item in this course
-$stm = $DBH->prepare("SELECT itemtype FROM imas_items WHERE id=? AND courseid=?");
-$stm->execute([$itemid, $srccid]);
-$itemtype = $stm->fetchColumn(0);
-if ($itemtype === false || $itemtype == 'Calendar') {
-    echo "Invalid item";
-    exit;
+// find the block with the given id in an itemorder array
+function findBlockById($items, $blockid) {
+    foreach ($items as $item) {
+        if (is_array($item)) {
+            if (isset($item['id']) && $item['id'] == $blockid) {
+                return $item;
+            }
+            if (!empty($item['items']) && is_array($item['items'])) {
+                $found = findBlockById($item['items'], $blockid);
+                if ($found !== null) {
+                    return $found;
+                }
+            }
+        }
+    }
+    return null;
+}
+
+$srcblock = null;
+if (preg_match('/^B(\d+)$/', $_GET['item'] ?? '', $matches)) {
+    // copying a block: verify it exists in this course
+    $stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=?");
+    $stm->execute([$srccid]);
+    $srcitems = unserialize($stm->fetchColumn(0));
+    $srcblock = is_array($srcitems) ? findBlockById($srcitems, intval($matches[1])) : null;
+    if ($srcblock === null) {
+        echo "Invalid item";
+        exit;
+    }
+    $itemref = 'B' . intval($matches[1]);
+} else {
+    $itemid = intval($_GET['item'] ?? 0);
+    // verify the item is a copyable item in this course
+    $stm = $DBH->prepare("SELECT itemtype FROM imas_items WHERE id=? AND courseid=?");
+    $stm->execute([$itemid, $srccid]);
+    $itemtype = $stm->fetchColumn(0);
+    if ($itemtype === false || $itemtype == 'Calendar') {
+        echo "Invalid item";
+        exit;
+    }
+    $itemref = $itemid;
 }
 
 // verify the user teaches the given destination course; returns itemorder, etc. or false
@@ -172,13 +205,22 @@ if (isset($_POST['destcid'])) {
         prepopulate_forumtrack($srccid, $destcid);
     }
 
-    $newitem = copyitem($itemid, $gbcats);
-    if ($newitem === false) {
-        $DBH->rollBack();
-        echo json_encode(['error' => _('Unable to copy item')]);
-        exit;
+    if ($srcblock !== null) {
+        // copy the block and all its contents; copyallsub assigns new block ids from $blockcnt
+        $stm = $DBH->prepare("SELECT blockcnt FROM imas_courses WHERE id=:id");
+        $stm->execute([':id' => $destcid]);
+        $blockcnt = $stm->fetchColumn(0);
+        $newitems = [];
+        copyallsub([$srcblock], '0', $newitems, $gbcats);
+    } else {
+        $newitem = copyitem($itemid, $gbcats);
+        if ($newitem === false) {
+            $DBH->rollBack();
+            echo json_encode(['error' => _('Unable to copy item')]);
+            exit;
+        }
+        $newitems = [$newitem];
     }
-    $newitems = [$newitem];
     doaftercopy($srccid, $newitems);
 
     // reload itemorder, since the copy may have modified it
@@ -214,8 +256,13 @@ if (isset($_POST['destcid'])) {
     array_splice($sub, $pos, 0, $newitems);
     unset($sub);
 
-    $stm = $DBH->prepare("UPDATE imas_courses SET itemorder=:itemorder WHERE id=:id");
-    $stm->execute([':itemorder' => serialize($items), ':id' => $destcid]);
+    if ($srcblock !== null) {
+        $stm = $DBH->prepare("UPDATE imas_courses SET itemorder=:itemorder,blockcnt=:blockcnt WHERE id=:id");
+        $stm->execute([':itemorder' => serialize($items), ':blockcnt' => $blockcnt, ':id' => $destcid]);
+    } else {
+        $stm = $DBH->prepare("UPDATE imas_courses SET itemorder=:itemorder WHERE id=:id");
+        $stm->execute([':itemorder' => serialize($items), ':id' => $destcid]);
+    }
     copyrubrics();
     $DBH->commit();
 
@@ -308,7 +355,7 @@ foreach ($myCourses as $id => $course) {
 <p id="status" role="status"></p>
 <script type="text/javascript">
 $(function() {
-  var base = imasroot + "/course/copytocourse.php?cid=" + cid + "&item=<?php echo $itemid; ?>";
+  var base = imasroot + "/course/copytocourse.php?cid=" + cid + "&item=<?php echo $itemref; ?>";
   var $dest = $("#destcourse"), $into = $("#copyinto"), $place = $("#placeat"),
       $btn = $("#copybtn"), $status = $("#status");
   function resetBlocks() {

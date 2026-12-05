@@ -125,6 +125,7 @@ function getBlockDD($blocktype, $i, $parent, $bnum, $blockid, $name)
     $out .= " <li><a href=\"#\" onclick=\"return moveDialog('$parent','B{$blockid}');\">" . _('Move') . '</a></li>';
     $out .= " <li><a href=\"deleteblock.php?cid=$cid&id=$parent-$bnum&bid=$blockid&remove=ask\">" . _('Delete') . "</a></li>";
     $out .= " <li><a href=\"copyoneitem.php?cid=$cid&copyid=$parent-$bnum&backref=blockhead{$blockid}\">" . _('Copy') . "</a></li>";
+    $out .= " <li><a href=\"#\" onclick=\"return copyToDialog('B{$blockid}');\">" . _('Copy to...') . "</a></li>";
     $out .= " <li><a href=\"course.php?cid=$cid&togglenewflag=$parent-$bnum\">" . _('Toggle NewFlag') . "</a></li>";
     $out .= '</ul>';
     $out .= '</div>';
