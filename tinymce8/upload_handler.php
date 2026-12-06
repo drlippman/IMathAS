@@ -4,6 +4,7 @@
   $init_csrfp_scope = 'default,question';
   require_once "../init.php";
   require_once "../includes/filehandler.php";
+  require_once "../includes/questionsandbox.php";
 
   if ($_SERVER['HTTP_HOST'] == 'localhost') {
     //to help with development, while vue runs on 8080
@@ -143,7 +144,7 @@ if (isset($_POST['remove'])) {
       // frame can load without a session; saving converts it to pre-signed form too.
       if ($ispublicupload) {
         $location = getuserfileurl($storekey);
-      } else if (!empty($_POST['sbx']) && !empty($CFG['use-question-sandbox'])) {
+      } else if (!empty($_POST['sbx']) && qsandbox_enabled()) {
         $location = getprivfileurl($storekey, 'sandbox');
       } else {
         $location = geteditorfileurl($storekey);

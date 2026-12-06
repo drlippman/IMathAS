@@ -16,7 +16,8 @@ $isQuestionFrame = true; // allowed on the sandbox domain; see init.php
 $init_skip_csrfp = true;
 require_once '../init_without_validate.php';
 
-if (empty($CFG['use-question-sandbox'])) {
+require_once __DIR__ . '/../includes/questionsandbox.php';
+if (!qsandbox_enabled()) {
     echo 'Question sandbox is not enabled';
     exit;
 }
@@ -28,7 +29,6 @@ if (empty($CFG['use-question-sandbox'])) {
 // the sandbox domain does it keep its (real) origin, and with a sandbox
 // domain set it isn't served from this site at all, where that origin
 // would be the main site's.
-require_once __DIR__ . '/../includes/questionsandbox.php';
 $onSandboxHost = qsandbox_is_sandbox_host();
 if (!$onSandboxHost && qsandbox_origin() !== '') {
     http_response_code(403);

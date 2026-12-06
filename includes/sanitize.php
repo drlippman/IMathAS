@@ -459,6 +459,23 @@ class Sanitize
 	}
 
 	/**
+	 * Sanitize a width or height, like for an iframe's attributes: a whole
+	 * number, with % if it has one. A px unit is dropped, as are spaces
+	 * (including &nbsp;) around it.
+	 *
+	 * @param $data mixed A variable containing a size, like 600, 100% or 300px.
+	 * @return string|false The sanitized size, or false if it isn't one.
+	 */
+	public static function sizeStyle($data)
+	{
+		$data = trim(str_replace(array('&nbsp;', "\xC2\xA0"), '', (string) $data));
+		if (preg_match('/^(\d{1,5})(%|px)?$/i', $data, $m)) {
+			return $m[1] . ((isset($m[2]) && $m[2] === '%') ? '%' : '');
+		}
+		return false;
+	}
+
+	/**
 	 * Sanitize data so it only contains simple characters: a-zA-Z0-9_-
 	 *
 	 * @param $data mixed A variable containing a string.

@@ -19,8 +19,9 @@ if((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']=='on') || (isset($_SERVER['HTT
 }
 $url = $_GET['url'];
 $type = $_GET['type'];
-$w = $_GET['w'];
-$h = $_GET['h'];
+// written into script as numbers, not strings, so they have to be numbers
+$w = intval($_GET['w'] ?? 0);
+$h = intval($_GET['h'] ?? 0);
 if ($type=='tegrity' && substr($url,0,18)=='https://tegr.it/y/') {
 	echo '<script type="text/javascript" src="' . Sanitize::encodeStringForDisplay($url) . '"></script>';
 } else if ($type=='cdf') {

@@ -77,9 +77,9 @@ var usertype = <?php if (isset($teacherid)) { echo 2; } else if (isset($tutorid)
 </script>
 <script src="<?php echo $staticroot;?>/javascript/general.js?v=120626b"></script>
 <?php
-if (!empty($CFG['use-question-sandbox']) && empty($isQuestionFrame)) {
+if (empty($isQuestionFrame)) {
 	require_once __DIR__ . '/includes/questionsandbox.php';
-	echo qsandbox_head_config($coursetheme ?? null);
+	echo qsandbox_head_config($coursetheme ?? null); // empty if the sandbox is off
 }
 // override allowedImgDomains if set in config
 if (isset($CFG['GEN']['allowedImgDomains'])) {

@@ -19,6 +19,7 @@ if (!file_exists(__DIR__ . "/config.php")) {
 }
 require_once __DIR__ . "/config.php";
 require_once __DIR__ . "/includes/filehandler.php";
+require_once __DIR__ . "/includes/questionsandbox.php";
 
 function getfile_fail($code = 404) {
 	http_response_code($code);
@@ -62,7 +63,7 @@ try {
 		$params['uid'] = $_GET['u'] ?? '';
 		$params['exp'] = $_GET['e'] ?? '';
 		$ok = filesig_verify('user', $params);
-	} else if ($mode === 'sbx' && !empty($GLOBALS['CFG']['use-question-sandbox'])) {
+	} else if ($mode === 'sbx' && qsandbox_enabled()) {
 		$params['uid'] = $_GET['u'] ?? '';
 		$params['exp'] = $_GET['e'] ?? '';
 		$ok = filesig_verify('sandbox', $params);

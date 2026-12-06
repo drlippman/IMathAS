@@ -150,7 +150,12 @@
 
 			if (preg_match_all($search, $str, $res, PREG_SET_ORDER)){
 				foreach ($res as $resval) {
-					$tag = '<script type="text/javascript" id="WolframAlphaScript'.$resval[1].'" src="'.$urlmode.'//www.wolframalpha.com/widget/widget.jsp?id='.$resval[1].'"></script>';
+					// the widget id goes into the tag's attributes: letters and digits only
+					$waid = preg_replace('/[^A-Za-z0-9_\-]/', '', $resval[1]);
+					if ($waid === '') {
+						continue;
+					}
+					$tag = '<script type="text/javascript" id="WolframAlphaScript'.$waid.'" src="'.$urlmode.'www.wolframalpha.com/widget/widget.jsp?id='.$waid.'"></script>';
 					$str = str_replace($resval[0], $tag, $str);
 				}
 			}
@@ -197,13 +202,22 @@
 						}
 					}
                     $url = trim(str_replace(array('"','&nbsp;'),'',$url));
+					// these go into the iframe's attributes: only sizes, and a web
+					// address (not javascript: or the like). Otherwise the tag is left as text.
+					$w = Sanitize::sizeStyle($w);
+					$h = Sanitize::sizeStyle($h);
+					if ($w === false || $h === false || !preg_match('~^(https?:)?//~i', $url)) {
+						continue;
+					}
                     if (substr($url,0,18)=='https://tegr.it/y/') {
 						$url = preg_replace('/[^\w:\/\.]/','',$url);
 						//$tag = '<script type="text/javascript" src="'.$url.'"></script>';
-						$url = "$imasroot/course/embedhelper.php?w=$w&amp;h=$h&amp;type=tegrity&amp;url=".Sanitize::encodeUrlParam($url);
+						$url = "$imasroot/course/embedhelper.php?w=".Sanitize::encodeUrlParam($w)."&amp;h=".Sanitize::encodeUrlParam($h)."&amp;type=tegrity&amp;url=".Sanitize::encodeUrlParam($url);
 						$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" frameborder=\"0\"></iframe>";
 
 					} else {
+						// the address is from HTML, so its entities (&amp;) are kept as they are
+						$url = htmlspecialchars($url, ENT_QUOTES, 'UTF-8', false);
 						$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" ";
 						if ($nobord) {
 							$tag .= 'frameborder="0" ';
@@ -240,7 +254,13 @@
 					} else {
 						list ($junk,$url,$w,$h) = $resval;
 					}
-					$url = "$imasroot/course/embedhelper.php?w=$w&amp;h=$h&amp;type=cdf&amp;url=".Sanitize::encodeUrlParam($url);
+					// these go into the iframe's attributes: only sizes
+					$w = Sanitize::sizeStyle($w);
+					$h = Sanitize::sizeStyle($h);
+					if ($w === false || $h === false) {
+						continue;
+					}
+					$url = "$imasroot/course/embedhelper.php?w=".Sanitize::encodeUrlParam($w)."&amp;h=".Sanitize::encodeUrlParam($h)."&amp;type=cdf&amp;url=".Sanitize::encodeUrlParam(trim($url));
 					$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" frameborder=\"0\"></iframe>";
 					$str = str_replace($resval[0], $tag, $str);
 				}

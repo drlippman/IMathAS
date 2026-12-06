@@ -5,6 +5,8 @@ namespace IMathAS\assess2\questions;
 require_once __DIR__ . '/answerboxes/AnswerBoxParams.php';
 require_once __DIR__ . '/answerboxes/AnswerBoxFactory.php';
 require_once __DIR__ . '/models/Question.php';
+require_once __DIR__ . '/CssScoper.php';
+require_once __DIR__ . '/../../includes/questionsandbox.php';
 
 use PDO;
 
@@ -438,28 +440,34 @@ class QuestionHtmlGenerator
         }
 
         /*
-         * Unless this question's owner may use scripts, question writer HTML
-         * is sanitized. These variables are output as raw HTML by answer boxes,
-         * show answer, and help text, outside the sanitized question text.
-         * The answer box markup itself is system generated, and needs its ids
-         * and handlers, so its question writer inputs are sanitized instead.
+         * What this question's owner may do; see includes/questionsandbox.php.
+         * Unless the owner's scripts may run on the page itself, question
+         * writer HTML is sanitized. These variables are output as raw HTML by
+         * answer boxes, show answer, and help text, outside the sanitized
+         * question text. The answer box markup itself is system generated, and
+         * needs its ids and handlers, so its question writer inputs are
+         * sanitized instead.
          */
-        $stripScripts = empty($GLOBALS['CFG']['allow-question-script']) ||
-            (is_array($GLOBALS['CFG']['allow-question-script']) && !in_array($quesData['ownerid'], $GLOBALS['CFG']['allow-question-script']));
+        $_ownerid = $quesData['ownerid'] ?? 0;
+        $allowStyles = \qsandbox_owner_allowed('allow-question-style', true, $_ownerid);
+        // an owner whose scripts may run on the page may use scripts,
+        // whatever allow-question-script says
+        $stripScripts = !\qsandbox_owner_allowed('allow-question-script-unsandboxed', false, $_ownerid);
+        $allowScripts = !$stripScripts ||
+            \qsandbox_owner_allowed('allow-question-script', true, $_ownerid);
         /*
-         * With the question sandbox on, a question that uses scripts is not
-         * sanitized: it's shown in a sandboxed iframe instead (see
-         * sandboxPlaceholder). The rest are still sanitized and shown on the
-         * page. Detection only has to find scripts the writer meant to run:
-         * anything it misses is removed by the sanitizer, not run on the page.
-         * The question text isn't evaluated yet, so its source is checked,
-         * along with the values the question code computed (which hold the
-         * output of macros, like geogebra's). Print views can't use the frame.
+         * If the owner may use scripts, but not on the page, a question that
+         * uses scripts is not sanitized: it's shown in a sandboxed iframe
+         * instead (see sandboxPlaceholder). The rest are still sanitized and
+         * shown on the page. Detection only has to find scripts the writer
+         * meant to run: anything it misses is removed by the sanitizer, not
+         * run on the page. The question text isn't evaluated yet, so its
+         * source is checked, along with the values the question code computed
+         * (which hold the output of macros, like geogebra's). Print views
+         * can't use the frame.
          */
         $useSandbox = false;
-        if ($stripScripts && !empty($GLOBALS['CFG']['use-question-sandbox']) &&
-            !$printFormat && !$isbareprint
-        ) {
+        if ($stripScripts && $allowScripts && !$printFormat && !$isbareprint) {
             $useSandbox = $this->usesScripts([$quesData['qtext'], $quesData['solution']]) ||
                 $this->usesScripts(array_diff_key(get_defined_vars(), self::SANDBOX_SCAN_SKIP));
             $stripScripts = !$useSandbox;
@@ -939,9 +947,9 @@ class QuestionHtmlGenerator
 
         // sanitize if not allowed
         if ($stripScripts) {
-            // jsxgraph boards run in a sandboxed iframe instead
-            $evaledqtext = $this->sanitizeWriterHtml($this->sandboxJsxBoards($evaledqtext));
-            $evaledsoln = $this->sanitizeWriterHtml($this->sandboxJsxBoards($evaledsoln));
+            // style blocks, if allowed, are kept, scoped to the question
+            $evaledqtext = $this->sanitizeWriterText($evaledqtext, $thisq, $allowStyles);
+            $evaledsoln = $this->sanitizeWriterText($evaledsoln, $thisq, $allowStyles);
 
             // restore the system markup; [AB#] is filled in below
             if (isset($_sysAnswerbox)) {
@@ -953,16 +961,11 @@ class QuestionHtmlGenerator
             if (isset($previewloc) && strpos($evaledqtext, '[PREVIEWLOC') !== false) {
                 $evaledqtext = $this->fillPlaceholders($evaledqtext, $previewloc, 'PREVIEWLOC');
             }
+        } else {
+            // scope CSS, or remove it if not allowed
+            $evaledqtext = $this->scopeStyleBlocks($evaledqtext, $thisq, $allowStyles, !$useSandbox);
+            $evaledsoln = $this->scopeStyleBlocks($evaledsoln, $thisq, $allowStyles, !$useSandbox);
         }
-
-        // scope CSS
-        $evaledqtext = preg_replace_callback('/(<style[^>]*?>)(.*?)(<\/style>|$)/s', function($m) use ($thisq) {
-            return $m[1] . $this->scopeCssToParent($m[2], ".qscope$thisq") . '</style>';
-        }, $evaledqtext);
-        // scope CSS
-        $evaledsoln = preg_replace_callback('/(<style[^>]*?>)(.*?)(<\/style>|$)/s', function($m) use ($thisq) {
-            return $m[1] . $this->scopeCssToParent($m[2], ".qscope$thisq") . '</style>';
-        }, $evaledsoln);
 
         /*
          * Handle [SAB#-#] notation
@@ -1257,7 +1260,7 @@ class QuestionHtmlGenerator
             }
             // these are also shown outside the question, on the page
             // (gradebook, showsoln), so they're sanitized
-            $evaledsoln = $this->sanitizeWriterHtml($this->sandboxJsxBoards($evaledsoln));
+            $evaledsoln = $this->sanitizeWriterText($evaledsoln, $thisq, $allowStyles);
             $detailedSolutionContent = $this->getDetailedSolutionContent($evaledsoln);
             if (isset($displayedAnswersForParts)) {
                 $displayedAnswersForParts = $this->sanitizeWriterHtml($displayedAnswersForParts);
@@ -2026,6 +2029,83 @@ class QuestionHtmlGenerator
         return Sanitize::outgoingHtml($stripped ?? $html);
     }
 
+    // a <style> block: 1 is its attributes, 2 its CSS
+    const STYLE_BLOCK_REGEX = '~<style\b([^>]*)>(.*?)(?:</style\b[^>]*>|$)~is';
+
+    /**
+     * Sanitize the question text or solution, like sanitizeWriterHtml, with
+     * jsxgraph boards moved to their sandboxed iframes. The sanitizer removes
+     * <style> blocks, so if the owner may use styles they're taken out first,
+     * and put back at the start afterwards, scoped to the question.
+     *
+     * @param int|string $thisq
+     */
+    private function sanitizeWriterText(string $html, $thisq, bool $allowStyles): string
+    {
+        $styles = '';
+        if ($allowStyles && stripos($html, '<style') !== false) {
+            $nostyles = preg_replace_callback(self::STYLE_BLOCK_REGEX, function ($m) use (&$styles, $thisq) {
+                $styles .= $this->safeStyleBlock($m[1], $m[2], $thisq);
+                return '';
+            }, $html);
+            if ($nostyles === null) {
+                // on a regex failure, the sanitizer removes the style blocks
+                $styles = '';
+            } else {
+                $html = $nostyles;
+            }
+        }
+        return $styles . $this->sanitizeWriterHtml($this->sandboxJsxBoards($html));
+    }
+
+    /**
+     * A <style> block that's safe to show on the page in a sanitized
+     * question: its rules only apply inside the question (see CssScoper),
+     * nothing in it can end the block, and the writer's attributes are
+     * dropped (media is rebuilt).
+     *
+     * @param int|string $thisq
+     */
+    private function safeStyleBlock(string $attrs, string $css, $thisq): string
+    {
+        $css = CssScoper::scope($css, ".qscope$thisq");
+        if ($css === '') {
+            return '';
+        }
+        // CssScoper doesn't write "</", which could end the block; make sure
+        $css = str_replace('</', '<\\/', $css);
+
+        $media = '';
+        if (preg_match('/\bmedia\s*=\s*(["\'])(.*?)\1/is', $attrs, $m)) {
+            $media = ' media="' . htmlspecialchars($m[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+        }
+        return '<style' . $media . '>' . $css . '</style>';
+    }
+
+    /**
+     * For a question that isn't sanitized: scope its <style> blocks to the
+     * question (see CssScoper), in place, or remove them if the owner can't
+     * use styles.
+     *
+     * @param int|string $thisq
+     * @param bool $renameKeyframes  False in the question sandbox, where the
+     *   question has the page to itself, so its scripts can use its
+     *   keyframes by the names it gave them.
+     */
+    private function scopeStyleBlocks(string $html, $thisq, bool $allowStyles, bool $renameKeyframes): string
+    {
+        if (stripos($html, '<style') === false) {
+            return $html;
+        }
+        $out = preg_replace_callback(self::STYLE_BLOCK_REGEX, function ($m) use ($thisq, $allowStyles, $renameKeyframes) {
+            if (!$allowStyles) {
+                return '';
+            }
+            return '<style' . $m[1] . '>' . CssScoper::scope($m[2], ".qscope$thisq", $renameKeyframes) . '</style>';
+        }, $html);
+        return $out ?? ($allowStyles ? $html : '');
+    }
+
     /**
      * Sanitize the entry tips in an answer box's JS params, which can include
      * question writer values (like $variables) and are shown as HTML.
@@ -2074,80 +2154,5 @@ class QuestionHtmlGenerator
         }
         return $html;
     }
-
-    /*
-     *  Scopes css styles to a parent selector
-     */
-    private function scopeCssToParent(string $css, string $prefix): string {
-        // Handle @rules with blocks (e.g. @media, @supports, @layer)
-        $css = preg_replace_callback(
-            '/(@(?:media|supports|layer|container)[^{]+)\{(.*)\}/s',
-            function (array $matches) use ($prefix): string {
-                $atRule     = trim($matches[1]);
-                $innerCss   = $matches[2];
-                // Recursively scope the contents
-                $innerScoped = $this->scopeCssToParent($innerCss, $prefix);
-                return "$atRule {\n$innerScoped}";
-            },
-            $css
-        );
-
-        // Match CSS rule blocks: selectors { declarations }
-        return preg_replace_callback(
-            '/([^{}]+)\{([^{}]*)\}/s',
-            function (array $matches) use ($prefix): string {
-                $selectors    = $matches[1];
-                $declarations = $matches[2];
-
-                // Split on commas, but only top-level ones (not inside parens)
-                $selectorList = $this->splitCSSSelectors($selectors);
-
-                $scoped = array_map(function (string $sel) use ($prefix): string {
-                    $sel = preg_replace('/^\s*(body|html|#questionwrap\d+)/', '', $sel);
-                    $sel = trim($sel);
-                    // If the selector already starts with the prefix, leave it alone
-                    if (str_starts_with($sel, $prefix)) {
-                        return $sel;
-                    }
-                    return "$prefix $sel";
-                }, $selectorList);
-
-                return implode(",\n  ", $scoped) . " {" . $declarations . "}\n";
-            },
-            $css
-        );
-    }
-
-    /**
-     * Split a CSS selector string on commas, respecting parentheses
-     * (e.g. :is(), :not(), calc()) so we don't split inside them.
-     */
-    function splitCSSSelectors(string $selectors): array {
-        $list  = [];
-        $depth = 0;
-        $current = '';
-
-        for ($i = 0, $len = strlen($selectors); $i < $len; $i++) {
-            $char = $selectors[$i];
-            if ($char === '(') {
-                $depth++;
-                $current .= $char;
-            } elseif ($char === ')') {
-                $depth--;
-                $current .= $char;
-            } elseif ($char === ',' && $depth === 0) {
-                $list[] = $current;
-                $current = '';
-            } else {
-                $current .= $char;
-            }
-        }
-
-        if (trim($current) !== '') {
-            $list[] = $current;
-        }
-
-        return $list;
-}
 
 }

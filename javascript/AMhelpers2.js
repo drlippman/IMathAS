@@ -2854,7 +2854,8 @@ function initJsxSandboxes(paramarr, baseel) {
   });
 }
 
-// Question sandbox, page side. With $CFG['use-question-sandbox'], a question
+// Question sandbox, page side. Unless its owner's scripts are stripped or may
+// run on the page (see includes/questionsandbox.php), a question
 // that uses scripts comes from QuestionHtmlGenerator::sandboxPlaceholder as a
 // div.qsandboxsrc: its HTML and params (base64 JSON in data-qsb), and hidden
 // inputs mirroring its answer inputs. Here that becomes a sandboxed iframe
