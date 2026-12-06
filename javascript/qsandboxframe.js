@@ -39,6 +39,10 @@
 //                                  valued v, for radios/checkboxes)
 //     {type: 'mqcmd', t, v, k}     palette command (MQeditor.remoteCmd); k:
 //                                  from the keyboard, so don't take focus
+//     {type: 'mqlayout', s}        answers mqshow: the palette's layout, 'OSK'
+//                                  (on-screen keyboard) or 'under'. The OSK
+//                                  palette doesn't hold the entry tip, so
+//                                  it's shown here, under the field
 //     {type: 'mqfocus'}            focus the equation editor field
 //     {type: 'mqclose'}            blur it (palette closed)
 //     {type: 'view', t, h}         part of the frame showing on the page, for
@@ -70,6 +74,7 @@
   var uploads = {};
   var uploadCounter = 0;
   var mqEl = null;      // equation editor field the page's palette is for
+  var mqTipEl = null;   // the field its entry tip is showing under, if any
   var view = null;      // {t, h}: part of the frame showing on the page
   var baseUrl = '';     // the page's URL, for links and the editor's URLs
 
@@ -456,6 +461,9 @@
     var key = r.t + ',' + r.l + ',' + r.w + ',' + r.h;
     if (key !== lastMqPos) {
       lastMqPos = key;
+      if (mqTipEl === mqEl && typeof window.updateehpos === 'function') {
+        window.updateehpos(); // keep the entry tip under the field
+      }
       post({ type: 'mqpos', r: r });
     }
   }
@@ -488,6 +496,7 @@
           }
         },
         blur: function () {
+          mqTipEl = null;
           post({ type: 'mqblur' });
         },
         focusPalette: function () {
@@ -499,6 +508,30 @@
     });
     // sideways scrolling moves the field
     window.addEventListener('scroll', function () { postMqPos(); });
+  }
+
+  // The page's palette is the on-screen keyboard, which has no room for the
+  // entry tip: show it under the field, as MQeditor does on the page (and as
+  // for a plain answer box). It's hidden on blur, by the editor's onBlur.
+  function showMqTip() {
+    if (!mqEl || !mqEl.isConnected || !mqEl.contains(document.activeElement) ||
+      !window.myMQeditor || typeof window.myMQeditor.onShow !== 'function'
+    ) {
+      return;
+    }
+    // the field may have lost focus for a moment (a press on the tip, or in
+    // the page's palette), leaving the tip about to be hidden
+    if (window.ehddclosetimer) {
+      clearTimeout(window.ehddclosetimer);
+      window.ehddclosetimer = null;
+    }
+    if (typeof window.unhideeh === 'function') { window.unhideeh(0); }
+    // focus returning to the same field leaves the tip as it is (it may
+    // have been expanded)
+    if (mqTipEl === mqEl) { return; }
+    mqTipEl = mqEl;
+    window.myMQeditor.onShow(mqEl, 'OSK', true);
+    scheduleResize();
   }
 
   // ---- editor dialogs ----
@@ -629,6 +662,8 @@
       uploadDone(d);
     } else if (d.type === 'mqcmd') {
       window.MQeditor.remoteCmd(d.t, d.v, !!d.k);
+    } else if (d.type === 'mqlayout') {
+      if (d.s === 'OSK') { showMqTip(); }
     } else if (d.type === 'mqfocus') {
       window.MQeditor.focusField();
     } else if (d.type === 'mqclose') {

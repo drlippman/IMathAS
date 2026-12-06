@@ -3289,7 +3289,10 @@ function qsbMqShow(entry, d) {
   $(field.el()).toggleClass('mq-chem', !!d.chem);
   qsbMqRect(field.el(), d.r);
   field.shownAt = Date.now();
-  MQeditor.showRemote(field.el(), field);
+  var layoutstyle = MQeditor.showRemote(field.el(), field);
+  // the on-screen-keyboard palette doesn't hold the entry tip, as the one
+  // under the field does: the frame shows it under the field instead
+  qsbPost(entry, { type: 'mqlayout', s: (layoutstyle === 'OSK') ? 'OSK' : 'under' });
 }
 
 function qsbMqField(entry, id) {

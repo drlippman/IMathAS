@@ -837,8 +837,12 @@ var MQeditor = (function($) {
     // return focus to editor (the command needs it), except when switching
     // tabs by keyboard. Keyboard users get focus put back on the button below.
     // A field in a frame isn't focused from the keyboard: focus stays here.
+    // Nor is it focused to close the palette: focusing the frame can make
+    // its field report focus again, which would reopen the palette.
     var isRemote = (typeof curMQfield.remote === 'function');
-    if (!(fromKey && (cmdtype == 'showtabpanel' || isRemote))) {
+    if (!(fromKey && (cmdtype == 'showtabpanel' || isRemote)) &&
+      !(isRemote && cmdtype == 'close')
+    ) {
       curMQfield.focus();
     }
 
@@ -982,9 +986,11 @@ var MQeditor = (function($) {
       over it, with id "mqinput-" + the id of an input on this page that
       holds the field's settings (data-mq, data-mq-vars, data-entrytip)
     field: {el(), focus(), blur(), remote(cmdtype, cmdval, fromKey)}
+    Returns the layoutstyle the palette is shown in.
   */
   function showRemote(mqel, field) {
     showEditorFor($(mqel), field);
+    return config.curlayoutstyle;
   }
   function positionRemote(field) {
     if (curMQfield !== null && curMQfield === field) {
