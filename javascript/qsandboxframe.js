@@ -512,6 +512,9 @@
       var body = dlg.querySelector('.tox-dialog__body-content');
       var h = dlg.offsetHeight + (body ? body.scrollHeight - body.clientHeight : 0);
       need = Math.max(need, h + 40);
+      if (parseFloat(dlg.style.top)<0) {
+        dlg.style.top = '0px';
+      }
     });
     return Math.min(Math.ceil(need), 5000);
   }
