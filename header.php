@@ -75,8 +75,12 @@ var usertype = <?php if (isset($teacherid)) { echo 2; } else if (isset($tutorid)
 <?php if (!empty($CFG['nocommathousandsseparator'])) { echo 'var commasep = false;'; } ?>
 <?php if (isset($CFG['S3']['altendpoint'])) { echo 'var altfilesendpoint = "'.Sanitize::encodeStringForDisplay($CFG['S3']['altendpoint']).'";';} ?>
 </script>
-<script src="<?php echo $staticroot;?>/javascript/general.js?v=120426b"></script>
+<script src="<?php echo $staticroot;?>/javascript/general.js?v=120626b"></script>
 <?php
+if (!empty($CFG['use-question-sandbox']) && empty($isQuestionFrame)) {
+	require_once __DIR__ . '/includes/questionsandbox.php';
+	echo qsandbox_head_config($coursetheme ?? null);
+}
 // override allowedImgDomains if set in config
 if (isset($CFG['GEN']['allowedImgDomains'])) {
 	echo '<script>allowedImgDomains = ' . $CFG['GEN']['allowedImgDomains'] . ';</script>';

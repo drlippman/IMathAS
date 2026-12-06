@@ -458,16 +458,28 @@ export const actions = {
         store.inTransit = false;
       });
   },
-  submitQuestion (qns, endattempt, force) {
+  submitQuestion (qns, endattempt, force, sandboxFlushed) {
     store.somethingDirty = false;
     this.clearAutosaveTimer();
     if (store.inTransit) {
-      window.setTimeout(() => this.submitQuestion(qns, endattempt, force), 20);
+      window.setTimeout(() => this.submitQuestion(qns, endattempt, force, sandboxFlushed), 20);
       return;
     }
     store.inTransit = true;
     if (typeof qns !== 'object') {
       qns = [qns];
+    }
+
+    // questions in the question sandbox (iframes) send their final values first
+    if (!sandboxFlushed && window.imathasAssess.flushSandboxes) {
+      const flush = window.imathasAssess.flushSandboxes(qns);
+      if (flush) {
+        flush.then(() => {
+          store.inTransit = false;
+          this.submitQuestion(qns, endattempt, force, true);
+        });
+        return;
+      }
     }
 
     this.prepForSave(qns);

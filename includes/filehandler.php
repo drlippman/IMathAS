@@ -1164,7 +1164,26 @@ function getuserfileurl($key) {
 function getprivfileurl($key, $mode = 'user', $abs = false) {
 	global $imasroot, $userid;
 	$base = $abs ? $GLOBALS['basesiteurl'] : $imasroot;
-	return filesig_signedurl($key, $mode, $base, $mode === 'user' ? intval($userid ?? 0) : 0);
+	return filesig_signedurl($key, $mode, $base, ($mode === 'user' || $mode === 'sandbox') ? intval($userid ?? 0) : 0);
+}
+/**
+ * For HTML going into a question sandbox frame, which has no session:
+ * re-sign the viewer's getfile.php URLs (pre-signed or user-signed) with
+ * short-lived sandbox signatures, which getfile.php accepts without one.
+ * Public pages' URLs are already session-less, and are left alone.
+ */
+function sandboxfileurls($html) {
+	global $imasroot, $userid, $ispublic;
+	if (strpos($html, 'getfile.php?') === false || !empty($ispublic) || empty($userid)) {
+		return $html;
+	}
+	try {
+		$html = filesig_presignhtml($html, $imasroot, intval($userid));
+		return filesig_rewritehtml($html, 'sandbox', $imasroot, intval($userid));
+	} catch (RuntimeException $e) {
+		error_log($e->getMessage());
+	}
+	return $html;
 }
 /**
  * Reverse of signfileurls(): convert validly signed getfile.php URLs back to the

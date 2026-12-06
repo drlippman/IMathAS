@@ -48,6 +48,7 @@ $allowedmacros[] = "jsxSuspendUpdate";
 $allowedmacros[] = "jsxUnsuspendUpdate";
 $allowedmacros[] = "jsxSetChild";
 
+// keep the version in step with jsxLibVer in javascript/AMhelpers2.js
 function jsx_getlibrarylink() {
 	return $GLOBALS['staticroot'] . '/assessment/libs/jsxgraphcore.js?v=100626';
 	//return "https://cdn.jsdelivr.net/npm/jsxgraph@1.12.2/distrib/jsxgraphcore.js";
@@ -1848,15 +1849,15 @@ function jsxBoard($type, $ops=array()) {
 function jsx_getscript () {
 	
 	if (isset($GLOBALS['assessUIver']) && $GLOBALS['assessUIver'] > 1) {
-		return '<script type="text/javascript" src="'.jsx_getlibrarylink().'"></script>' .
-            '<script type="text/javascript">
+		return '<script type="text/javascript" data-jsxlib="1" src="'.jsx_getlibrarylink().'"></script>' .
+            '<script type="text/javascript" data-jsxlib="1">
             if ($("head").find("link[href*=jsxgraph]").length == 0) {
                 $("<link/>", {rel: "stylesheet", href: "'.jsx_getcsslink().'"}).appendTo("head");
             }
             </script>';	
 	} else {
 		return 
-			'<script type="text/javascript">if (typeof JXG === "undefined" && typeof JXGscriptloaded === "undefined") {
+			'<script type="text/javascript" data-jsxlib="1">if (typeof JXG === "undefined" && typeof JXGscriptloaded === "undefined") {
 			var jsxgloadscript = document.createElement("script");
 			jsxgloadscript.src = "'.jsx_getlibrarylink().'";
 			document.getElementsByTagName("head")[0].appendChild(jsxgloadscript);
@@ -1919,8 +1920,9 @@ function jsx_setupboard ($label, $width, $height, $centered, $description = '') 
 	$out .= "<div id='jxgboard_{$label}' style='background-color:#FFF; width:100%; height:0px; padding-bottom:{$ratio}%;'></div>";
 	$out .= "</div>";
   
-	// Start script
-	$out .= "<script type='text/javascript'>";
+	// Start script. data-jsxboard marks it for QuestionHtmlGenerator, which runs
+	// it in a sandboxed iframe when question scripts are disabled
+	$out .= "<script type='text/javascript' data-jsxboard='{$label}'>";
   
 	// We build construction function inline, push function to initstack to load async
 	$out .= "function makeBoard{$label}() {";

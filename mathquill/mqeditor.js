@@ -38,6 +38,12 @@ var MQeditor = (function($) {
     onShow: a callback for when editor is shown. Gets passed the MQ element.
     toMQ:  function to convert text to MQ latex
     fromMQ: function to convert MQ latex to input
+    remote: for a page in an iframe whose palette is shown by the parent page
+      (the question sandbox; see javascript/qsandboxframe.js). Instead of
+      building a palette, the editor calls remote.show(mqel) on focus,
+      remote.position(mqel) when the field moves or changes, remote.blur()
+      when it loses focus, and remote.focusPalette() for Alt+Down. The parent
+      sends palette actions back with remoteCmd, focusField and blurField.
    */
   function setConfig(newconfig) {
     for (var i in newconfig) {
@@ -308,8 +314,38 @@ var MQeditor = (function($) {
     Display the editor, rebuilding the panel if needed
    */
   function showEditor(event) {
-    clearTimeout(blurTimer);
     var mqel = $(event.target).closest(".mq-editable-field");
+    if (config.remote) {
+      showForRemote(mqel);
+    } else {
+      showEditorFor(mqel, null);
+    }
+  }
+
+  /*
+    In a frame with a remote palette: the parent page shows the palette
+   */
+  function showForRemote(mqel) {
+    clearTimeout(blurTimer);
+    if (mqel.length == 0) {
+      return;
+    }
+    if (curMQfield !== null && curMQfield.el() != mqel[0]) {
+      $("#"+curMQfield.el().id.substring(8)).trigger('change', true).triggerHandler('blur');
+    }
+    curMQfield = MQ.MathField(mqel[0]);
+    $("#"+mqel[0].id.substring(8)).triggerHandler('focus');
+    config.remote.show(mqel[0]);
+    $(document).trigger('mqeditor:show');
+  }
+
+  /*
+    Display the editor for mqel. field is the MathField to act on, or null
+    for mqel's own; it can also be a stand-in for a field in a frame (see
+    showRemote).
+   */
+  function showEditorFor(mqel, field) {
+    clearTimeout(blurTimer);
     if (initialized === false) {
       // first time through: inject the mqeditor div
       $("body").append($("<div/>", {
@@ -394,7 +430,7 @@ var MQeditor = (function($) {
       $("#mqeditor").show();
     }
     positionEditor(mqel);
-    curMQfield = MQ.MathField(mqel[0]);
+    curMQfield = field || MQ.MathField(mqel[0]);
     $("#"+mqel[0].id.substring(8)).triggerHandler('focus');
     if (config.hasOwnProperty('onShow')) {
       config.onShow(mqel[0], config.curlayoutstyle, rebuild);
@@ -406,6 +442,16 @@ var MQeditor = (function($) {
     Hide the editor
    */
   function hideEditor(event) {
+    if (config.remote) {
+      // the parent page decides whether to hide its palette (focus may have
+      // gone into it). Keep curMQfield, for commands sent from the palette.
+      if (curMQfield) {
+        $(document).trigger('mqeditor:hide');
+        $("#"+curMQfield.el().id.substring(8)).trigger('change', true).triggerHandler('blur');
+        config.remote.blur();
+      }
+      return;
+    }
     if (curMQfield) {
         $(document).trigger('mqeditor:hide');
         
@@ -433,8 +479,18 @@ var MQeditor = (function($) {
     Positions the editor below the MQ field, if layoutstyle dictates
    */
   function positionEditor(ref) {
+    if (config.remote) {
+      var remoteel = $(ref).closest(".mq-editable-field");
+      if (remoteel.length > 0) {
+        config.remote.position(remoteel[0]);
+      }
+      return;
+    }
     if (config.curlayoutstyle == 'under' || inIframe()) {
     	var mqfield = $(ref).closest(".mq-editable-field");
+      if (mqfield.length == 0) {
+        mqfield = $(ref); // stand-in for a field in a frame
+      }
     	var offset = mqfield.offset();
     	var height = mqfield.outerHeight();
       var editorLeft = offset.left;
@@ -780,84 +836,29 @@ var MQeditor = (function($) {
     //clearTimeout(blurTimer);
     // return focus to editor (the command needs it), except when switching
     // tabs by keyboard. Keyboard users get focus put back on the button below.
-    if (!(fromKey && cmdtype == 'showtabpanel')) {
+    // A field in a frame isn't focused from the keyboard: focus stays here.
+    var isRemote = (typeof curMQfield.remote === 'function');
+    if (!(fromKey && (cmdtype == 'showtabpanel' || isRemote))) {
       curMQfield.focus();
     }
 
-    if (cmdtype == 't') {
-      // do typedText
-      if (cmdval.match(/^[a-zA-Z]$/)) {
-        // check for shift key being active
-        if ($(event.target).closest('.mqed-tabpanel').find(".mqed-shift").hasClass("active")) {
-          cmdval = cmdval.toUpperCase();
-        }
+    if (cmdtype == 't' && cmdval.match(/^[a-zA-Z]$/)) {
+      // check for shift key being active
+      if ($(event.target).closest('.mqed-tabpanel').find(".mqed-shift").hasClass("active")) {
+        cmdval = cmdval.toUpperCase();
       }
-      curMQfield.typedText(cmdval);
-    } else if (cmdtype == 'c') {
-      // do MQ cmd
-      curMQfield.cmd(cmdval);
-    } else if (cmdtype == 'l') {
-      curMQfield.latex(cmdval);
-    } else if (cmdtype=='w') {
-      // do MQ write
-      curMQfield.write(cmdval);
-      // if matrix, move cursor to first entry
-      if (m = cmdval.match(/bmatrix}(.*?)(\\\\|\\end{bm)/)) {
-        var len = m[1].split(/&/).length;
-        for (var i=0;i<len;i++) {
-          curMQfield.keystroke('Left');
-        }
+    }
+    if (fieldCmds.indexOf(cmdtype) !== -1) {
+      if (isRemote) {
+        curMQfield.remote(cmdtype, cmdval, fromKey);
+      } else {
+        applyMQcmd(curMQfield, cmdtype, cmdval);
       }
-    } else if (cmdtype=='k') {
-      // do MQ keystroke
-      curMQfield.keystroke(cmdval);
-      if (cmdval === 'Backspace' && !fromKey) {
+      if (cmdtype == 'k' && cmdval === 'Backspace' && !fromKey) {
         // set up for repeats - wait 600ms then repeat every 70ms
         keyRepeatInterval = setTimeout(function () {
           handleMQbtn(event, cmdtype, cmdval);
         }, keyRepeatInterval===null ? 600 : 70);
-      }
-    } else if (cmdtype=='m') {
-      // do MQ matrixCmd
-      curMQfield.matrixCmd(cmdval);
-    } else if (cmdtype=='f') {
-      // function; if there's a selection, wrap it in parens and apply function
-  		var sel = curMQfield.selection();
-  		if (sel && sel.startIndex != sel.endIndex) {
-        let latex = sel.latex.substring(sel.startIndex, sel.endIndex);
-  			curMQfield.write(cmdval+'\\left('+latex+'\\right)');
-        curMQfield.keystroke('Left');
-  		} else if (cmdval.match(/{}$/)) {
-        curMQfield.typedText(cmdval.replace(/{}$/,''));
-      } else {
-  		  curMQfield.write(cmdval);
-  		}
-    } else if (cmdtype=='sf') {
-      // simple function, that doesn't need parens.
-  		var sel = curMQfield.selection();
-  		if (sel && sel.startIndex != sel.endIndex) {
-        let latex = sel.latex.substring(sel.startIndex, sel.endIndex);
-  			curMQfield.write(cmdval+'{'+latex+'}');
-  		} else {
-  		  curMQfield.cmd(cmdval);
-  		}
-  		curMQfield.keystroke('Left');
-    } else if (cmdtype=='i') {
-      // interval: if there's a selection, wrap it
-  		var sel = curMQfield.selection();
-      var latex = '';
-      if (sel && sel.startIndex != sel.endIndex) {
-        latex = sel.latex.substring(sel.startIndex, sel.endIndex);
-      }
-      if (typeof cmdval === 'string') {
-        var leftsym = cmdval.charAt(0);
-        var rightsym = cmdval.charAt(1);
-    		curMQfield.write('\\left'+leftsym+latex+'\\right'+rightsym);
-      } else {
-        curMQfield.write(cmdval[0]+latex+cmdval[1]);
-      }
-      if (latex=='') {
-        curMQfield.keystroke('Left');
       }
     } else if (cmdtype=='showtabpanel') {
       var target = $(event.target).closest('.mqed-btn');
@@ -901,11 +902,137 @@ var MQeditor = (function($) {
     }
   }
 
+  // palette commands that act on the field (others act on the palette)
+  var fieldCmds = ['t', 'c', 'l', 'w', 'k', 'm', 'f', 'sf', 'i'];
+
+  /*
+    Apply a palette command to MathField mf
+  */
+  function applyMQcmd(mf, cmdtype, cmdval) {
+    var sel, latex, m;
+    if (cmdtype == 't') {
+      // do typedText
+      mf.typedText(cmdval);
+    } else if (cmdtype == 'c') {
+      // do MQ cmd
+      mf.cmd(cmdval);
+    } else if (cmdtype == 'l') {
+      mf.latex(cmdval);
+    } else if (cmdtype=='w') {
+      // do MQ write
+      mf.write(cmdval);
+      // if matrix, move cursor to first entry
+      if (m = cmdval.match(/bmatrix}(.*?)(\\\\|\\end{bm)/)) {
+        var len = m[1].split(/&/).length;
+        for (var i=0;i<len;i++) {
+          mf.keystroke('Left');
+        }
+      }
+    } else if (cmdtype=='k') {
+      // do MQ keystroke
+      mf.keystroke(cmdval);
+    } else if (cmdtype=='m') {
+      // do MQ matrixCmd
+      mf.matrixCmd(cmdval);
+    } else if (cmdtype=='f') {
+      // function; if there's a selection, wrap it in parens and apply function
+      sel = mf.selection();
+      if (sel && sel.startIndex != sel.endIndex) {
+        latex = sel.latex.substring(sel.startIndex, sel.endIndex);
+        mf.write(cmdval+'\\left('+latex+'\\right)');
+        mf.keystroke('Left');
+      } else if (cmdval.match(/{}$/)) {
+        mf.typedText(cmdval.replace(/{}$/,''));
+      } else {
+        mf.write(cmdval);
+      }
+    } else if (cmdtype=='sf') {
+      // simple function, that doesn't need parens.
+      sel = mf.selection();
+      if (sel && sel.startIndex != sel.endIndex) {
+        latex = sel.latex.substring(sel.startIndex, sel.endIndex);
+        mf.write(cmdval+'{'+latex+'}');
+      } else {
+        mf.cmd(cmdval);
+      }
+      mf.keystroke('Left');
+    } else if (cmdtype=='i') {
+      // interval: if there's a selection, wrap it
+      sel = mf.selection();
+      latex = '';
+      if (sel && sel.startIndex != sel.endIndex) {
+        latex = sel.latex.substring(sel.startIndex, sel.endIndex);
+      }
+      if (typeof cmdval === 'string') {
+        var leftsym = cmdval.charAt(0);
+        var rightsym = cmdval.charAt(1);
+        mf.write('\\left'+leftsym+latex+'\\right'+rightsym);
+      } else {
+        mf.write(cmdval[0]+latex+cmdval[1]);
+      }
+      if (latex=='') {
+        mf.keystroke('Left');
+      }
+    }
+  }
+
+  /*
+    Remote palette, page side: show the palette for a field in a frame.
+    mqel: an element on this page standing in for the field, positioned
+      over it, with id "mqinput-" + the id of an input on this page that
+      holds the field's settings (data-mq, data-mq-vars, data-entrytip)
+    field: {el(), focus(), blur(), remote(cmdtype, cmdval, fromKey)}
+  */
+  function showRemote(mqel, field) {
+    showEditorFor($(mqel), field);
+  }
+  function positionRemote(field) {
+    if (curMQfield !== null && curMQfield === field) {
+      positionEditor(field.el());
+    }
+  }
+  function hideRemote(field) {
+    if (curMQfield !== null && curMQfield === field) {
+      hideEditor();
+    }
+  }
+  function isCurrent(field) {
+    return (curMQfield !== null && curMQfield === field && $("#mqeditor").is(":visible"));
+  }
+
+  /*
+    Remote palette, frame side: actions from the parent page's palette
+  */
+  function remoteCmd(cmdtype, cmdval, fromKey) {
+    if (!curMQfield || fieldCmds.indexOf(cmdtype) === -1 ||
+      !(typeof cmdval === 'string' || (Array.isArray(cmdval) && cmdval.length == 2))
+    ) {
+      return;
+    }
+    if (!fromKey) {
+      focusField();
+    }
+    applyMQcmd(curMQfield, cmdtype, cmdval);
+  }
+  function focusField() {
+    if (curMQfield && !$.contains(curMQfield.el(), document.activeElement)) {
+      curMQfield.focus();
+    }
+  }
+  function blurField() {
+    if (curMQfield) {
+      curMQfield.blur();
+    }
+  }
+
   /*
     Move focus from the entry box into the palette: to the selected tab if
     there are tabs, otherwise the first button. Returns true on success.
   */
   function focusPalette() {
+    if (config.remote) {
+      return config.remote.focusPalette();
+    }
     var ed = $("#mqeditor");
     if (!curMQfield || ed.length == 0 || !ed.is(":visible")) {
       return false;
@@ -1057,7 +1184,15 @@ var MQeditor = (function($) {
     attachEditor: attachEditor,
     getLayoutstyle: getLayoutstyle,
     resetEditor: resetEditor,
-    makeMQconfig: makeMQconfig
+    makeMQconfig: makeMQconfig,
+    focusPalette: focusPalette,
+    showRemote: showRemote,
+    positionRemote: positionRemote,
+    hideRemote: hideRemote,
+    isCurrent: isCurrent,
+    remoteCmd: remoteCmd,
+    focusField: focusField,
+    blurField: blurField
   }
 })(jQuery);
 

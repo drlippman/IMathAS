@@ -65,6 +65,18 @@ if (isset($CFG['MySQL_ver']) && $CFG['MySQL_ver'] >= 8) {
     define('MYSQL_RIGHT_WRDBND', '[[:>:]]');
 }
 
+// The question sandbox domain only serves the question frame. Question
+// script there can make same-origin requests, so no other page may answer
+// on it, even if the session cookie is shared with it.
+if (!empty($CFG['sandbox-domain'])) {
+	require_once __DIR__ . '/includes/questionsandbox.php';
+	if (qsandbox_is_sandbox_host() && empty($isQuestionFrame)) {
+		http_response_code(403);
+		echo 'Not available on this domain';
+		exit;
+	}
+}
+
 $hostdomain = explode(':', Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']));
 $hostparts = explode('.', $hostdomain[0]);
 if ((!function_exists('isDevEnvironment') || !isDevEnvironment())

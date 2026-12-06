@@ -107,6 +107,11 @@ function imas_htmlawed_tag_hook($ele, $attrs = 0) {
 	if (!is_array($attrs)) { // closing tag
 		return "</$ele>";
 	}
+	if ($ele == 'iframe') {
+		// srcdoc content runs same-origin with the page (unless sandboxed
+		// without allow-same-origin), bypassing script stripping
+		unset($attrs['srcdoc']);
+	}
 	if (isset($attrs['style'])) {
 		$attrs['style'] = imas_filter_style_attr($attrs['style']);
 		if ($attrs['style'] === '') {
@@ -203,7 +208,9 @@ function myhtmLawed($t, $NC=1, $NS='') {
 		'schemes'=>'href: aim, feed, file, ftp, gopher, http, https, irc, mailto, news, nntp, sftp, ssh, tel, telnet, ws, wss; *: file, http, https, ws, wss',
 		'hook_tag'=>'imas_htmlawed_tag_hook'
 		);
-	$S = "embed=sscr,alt";
+	// embed sscr/script: ASCIIsvg drawing commands (from the editor/showplot),
+	// run by ASCIIsvg's own interpreter, never as javascript
+	$S = "embed=sscr,script,alt";
 	if (is_array($NC)) { //overwrite or append new config
 		foreach ($NC as $k=>$v) {
 			$C[$k] = $v;

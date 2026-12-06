@@ -783,7 +783,8 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		file_picker_callback: filePickerCallBackFunc,
 		file_picker_types: 'file image',
 		a11y_advanced_options: true,
-		images_upload_handler: image_upload_handler,
+		// a question sandbox frame has no session, and proxies uploads through the page
+		images_upload_handler: (typeof window.editorUploadHandler === 'function') ? window.editorUploadHandler : image_upload_handler,
 		paste_data_images: true,
 		paste_postprocess: function (editor, args) {
 			const images = args.node.querySelectorAll('img');
@@ -998,7 +999,10 @@ function getEditorUploadCtx() {
 	} catch (e) {}
 	return '';
 }
-const image_upload_handler = (blobInfo, progress, isattach) => new Promise((resolve, reject) => {
+// opts (for uploads proxied from a question sandbox frame, see AMhelpers2.js):
+//   ctx: upload context to use, in place of the active editor's
+//   sbx: ask for a URL the frame can load without a session
+const image_upload_handler = (blobInfo, progress, isattach, opts) => new Promise((resolve, reject) => {
   // Inline SVGs (e.g. asciimath plugin's rendered equations) must stay as data: URIs.
   // Resolving with the same data URI leaves the img src unchanged.
   if (!isattach && blobInfo.blob().type === 'image/svg+xml') {
@@ -1059,9 +1063,12 @@ const image_upload_handler = (blobInfo, progress, isattach) => new Promise((reso
 	if (isattach === true) {
 		formData.append('type', 'attach');
 	}
-	var uploadctx = getEditorUploadCtx();
+	var uploadctx = (opts && typeof opts.ctx === 'string') ? opts.ctx : getEditorUploadCtx();
 	if (uploadctx) {
 		formData.append('ctx', uploadctx);
+	}
+	if (opts && opts.sbx) {
+		formData.append('sbx', '1');
 	}
   	xhr.send(formData);
   });
@@ -1610,8 +1617,35 @@ function sendLTIresizemsg() {
 	}
 }
 
+// True if a message came from a question sandbox frame (see the question
+// sandbox in AMhelpers2.js), or a frame inside one. Those run untrusted
+// question script, and talk to the page only through their own protocol, so
+// the generic handlers - which resize elements by id, or set answer box
+// values - must ignore them.
+function isQuestionSandboxSource(src) {
+	if (!src) { return false; }
+	var frames = document.querySelectorAll('iframe.qsandbox-frame');
+	if (frames.length === 0) { return false; }
+	// walk up from the sender: parent is readable across origins
+	for (var depth = 0; depth < 20 && src && src !== window; depth++) {
+		for (var i = 0; i < frames.length; i++) {
+			if (frames[i].contentWindow === src) { return true; }
+		}
+		try {
+			if (src.parent === src) { break; }
+			src = src.parent;
+		} catch (e) {
+			return true; // can't tell; treat as untrusted
+		}
+	}
+	return false;
+}
+
 jQuery(document).ready(function($) {
 	$(window).on("message", function(e) {
+		if (isQuestionSandboxSource(e.originalEvent.source)) {
+			return;
+		}
 		if (typeof e.originalEvent.data=='string' && e.originalEvent.data.match(/lti\.frameResize/)) {
 			var edata = JSON.parse(e.originalEvent.data);
 			if ("frame_id" in edata) {

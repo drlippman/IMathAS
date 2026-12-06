@@ -116,9 +116,12 @@ function init(paramarr, enableMQ, baseel) {
     }));
   }
 
+  // questions in the question sandbox are set up in their frames
+  var sandboxed = initQuestionSandboxes(enableMQ, baseel);
+
   var qn, params, i, el, str;
   for (qn in paramarr) {
-    if (isNaN(parseInt(qn))) { continue; }
+    if (isNaN(parseInt(qn)) || sandboxed.hasOwnProperty(qn)) { continue; }
     //save the params to the master record
     allParams[qn] = paramarr[qn];
     params = paramarr[qn];
@@ -270,7 +273,8 @@ function init(paramarr, enableMQ, baseel) {
   }
   initqsclickchange();
   initClearScoreMarkers();
-  
+  initJsxSandboxes(paramarr, baseel);
+
   if (paramarr.scripts) {
     for (var i in paramarr.scripts) {
         if (paramarr.scripts[i][0] == 'code') {
@@ -1253,6 +1257,10 @@ function preSubmitForm(form) {
  * qn$qn-val
  */
 function preSubmit(qn) {
+  var sb = qsbForQref(qn);
+  if (sb) {
+    return sb.presub[String(qn)] || false;
+  }
   var res = processByType(qn);
   if (res.submitstr) {
     return res.submitstr;
@@ -1262,6 +1270,11 @@ function preSubmit(qn) {
 }
 
 function preSubmitString(name, str) {
+  var sb = qsbForName(name);
+  if (sb) {
+    // the frame's value for it, if this is still the value it sent
+    return (sb.vals[name] === str && sb.subvals.hasOwnProperty(name)) ? sb.subvals[name] : str;
+  }
   var qn = parseInt(name.substr(2));
   if (!allParams.hasOwnProperty(qn)) {
     return str;
@@ -2658,8 +2671,856 @@ function escapeRegExp(string) {
   return string.replace(/[.*+\-?^${}()|[\]\\]/g, '\\$&'); // $& means the whole matched string
 }
 
+// Sandboxed jsxgraph boards, for questions whose scripts are disabled.
+// QuestionHtmlGenerator turns each board's script into a hidden
+// div.jxgsandboxsrc (data-board, data-code = base64 script) right after the
+// board's div.jxgboardwrapper. Here each one becomes an
+// <iframe sandbox="allow-scripts"> (opaque origin: no access to this page,
+// its cookies or storage), and javascript/jsxframe.js inside it stands in
+// for the jQuery calls the board code makes on answer boxes.
+//
+// The board code is author-written JS, so nothing from the frame is trusted:
+// a message is only accepted from a known frame, may only touch the answer
+// boxes of the question that frame was built for (the numeric keys of that
+// init call's paramarr), and may only trigger allowlisted events.
+var jsxFrames = [];  // {iframe, boardEl, boxIds: {id: true}}
+var jsxListening = false;
+// keep in step with assessment/libs/jsxgraph.php jsx_getlibrarylink/getcsslink
+var jsxLibVer = '100626';
+
+function jsxB64ToUtf8(s) {
+  var bin = atob(s);
+  var bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new TextDecoder('utf-8').decode(bytes);
+}
+// JSON safe to put inside an inline <script>
+function jsxJsonForScript(v) {
+  return JSON.stringify(v).replace(/</g, '\\u003c');
+}
+function jsxAttr(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+// MathJax for the frame, set up as header.php does for MathJax 4 (with the
+// MathJax 3 fallback for browsers without modules). Its startup typesets the
+// document after the board is built, catching labels JSXGraph made before
+// MathJax was there; later label changes JSXGraph typesets itself.
+// header.php loads MathJax 4 with <script type="module" src> only to skip it
+// in old browsers. Here that would fail: module scripts are fetched with
+// CORS, and this frame's origin is opaque, so the local copy (no CORS
+// headers) is refused. So an inline module script (no fetch) adds it as a
+// classic script instead; it isn't an ES module.
+function jsxUseLocalJs() {
+  return (typeof uselocaljs !== 'undefined' && !!uselocaljs);
+}
+// absolute URL of the MathJax 4 directory, as header.php picks it
+function jsxMathJaxBase(root) {
+  return jsxUseLocalJs() ? new URL(root + '/javascript/mathjax4/', window.location.href).href :
+    'https://cdn.jsdelivr.net/npm/mathjax@4/';
+}
+// The speech worker (a blob: worker, so it inherits the frame's CSP) fetches
+// its rule files from sre/mathmaps/ under the MathJax directory: the only
+// place the frame may connect to, and only when MathJax is loaded. Those
+// fetches are cross-origin (the frame's origin is opaque), so the server must
+// send Access-Control-Allow-Origin for them; jsdelivr does.
+function jsxConnectSrc(mjBase) {
+  if (!mjBase) { return "'none'"; }
+  var src = mjBase + 'sre/mathmaps/';
+  return /^https?:\/\/[^\s;,'"]+$/.test(src) ? src : "'none'";
+}
+function jsxMathJaxHead(root, mjBase) {
+  var local = jsxUseLocalJs();
+  var mj4 = mjBase + 'startup.js' + (local ? '?ver=020426' : '');
+  return '<script>var mathjaxdisp = 9; var uselocaljs = ' + (local ? 'true' : 'false') +
+      '; var staticroot = ' + jsxJsonForScript(root) + '; function sendLTIresizemsg() {}<\/script>' +
+    '<script nomodule>mathjaxdisp = 8;<\/script>' +
+    '<script src="' + jsxAttr(root + '/javascript/mathjaxconfig.js?ver=061426') + '"><\/script>' +
+    '<script type="module">var s = document.createElement("script"); s.id = "MathJax-script"; ' +
+      's.src = ' + jsxJsonForScript(mj4) + '; document.head.appendChild(s);<\/script>' +
+    '<script nomodule id="MathJax-script-fb" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/startup.js"><\/script>';
+}
+
+function jsxFrameDoc(label, code, boxes) {
+  var root = (typeof staticroot !== 'undefined') ? staticroot : imasroot;
+  var lib = root + '/assessment/libs/';
+  // ASCIIMath labels are in backticks
+  var mjBase = (code.indexOf('`') !== -1) ? jsxMathJaxBase(root) : null;
+  // the CSP comes first, so nothing after it in the document can loosen it
+  return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+    '<meta http-equiv="Content-Security-Policy" content="connect-src ' +
+      jsxAttr(jsxConnectSrc(mjBase)) + '; ' +
+      'form-action \'none\'; base-uri \'none\'; object-src \'none\'">' +
+    (mjBase ? jsxMathJaxHead(root, mjBase) : '') +
+    '<link rel="stylesheet" href="' + jsxAttr(lib + 'jsxgraph.min.css') + '">' +
+    '<style>html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#fff}' +
+      '#jxgboard_' + label + '{width:100%;height:100%}</style>' +
+    '<script>window.imasJsxBoxes=' + jsxJsonForScript(boxes) +
+      ';window.imasJsxHostOrigin=' + jsxJsonForScript(window.location.origin) + ';<\/script>' +
+    '<script src="' + jsxAttr(root + '/javascript/jsxframe.js?v=120526') + '"><\/script>' +
+    '<script src="' + jsxAttr(lib + 'jsxgraphcore.js?v=' + jsxLibVer) + '"><\/script>' +
+    '<script src="' + jsxAttr(root + '/javascript/mathparser_min.js?v=120526') + '"><\/script>' +
+    '</head><body><div id="jxgboard_' + label + '"></div>' +
+    '<script>' + code.replace(/<\/script/gi, '<\\/script') + '\n<\/script>' +
+    '<script>imasJsxRun();<\/script></body></html>';
+}
+
+function jsxOnMessage(e) {
+  var d = e.data;
+  if (!d || typeof d !== 'object' || d.imasjsx !== 1) { return; }
+  var entry = null;
+  for (var i = 0; i < jsxFrames.length; i++) {
+    if (jsxFrames[i].iframe.contentWindow === e.source) {
+      entry = jsxFrames[i];
+      break;
+    }
+  }
+  if (!entry) { return; }
+  if (d.type === 'boardclass') {
+    var want = String(d.classes || '').split(/\s+/);
+    ['ansgrn', 'ansred', 'ansyel', 'ansorg', 'ansnoans'].forEach(function (c) {
+      entry.boardEl.classList.toggle(c, want.indexOf(c) !== -1);
+    });
+    return;
+  }
+  if (typeof d.id !== 'string' || !entry.boxIds.hasOwnProperty(d.id)) { return; }
+  var el = document.getElementById(d.id);
+  if (!el) { return; }
+  if (d.type === 'val') {
+    if (typeof d.value !== 'string' || d.value.length > 8000) { return; }
+    $(el).val(d.value);
+  } else if (d.type === 'trigger') {
+    if (d.event === 'change' || d.event === 'input') {
+      $(el).trigger(d.event);
+    }
+  }
+}
+
+function initJsxSandboxes(paramarr, baseel) {
+  if (!baseel) { return; }
+  var srcs = $(baseel).find('div.jxgsandboxsrc:not([data-jsxbuilt])');
+  if (srcs.length === 0) { return; }
+  if (!jsxListening) {
+    window.addEventListener('message', jsxOnMessage);
+    jsxListening = true;
+  }
+  // forget frames that were removed from the page
+  jsxFrames = jsxFrames.filter(function (f) { return f.iframe.isConnected; });
+
+  // this question's answer boxes, and their state now
+  var boxIds = {}, boxes = {};
+  Object.keys(paramarr || {}).forEach(function (k) {
+    if (!/^\d+$/.test(k)) { return; }
+    ['qn', 'tc'].forEach(function (pre) {
+      boxIds[pre + k] = true;
+      var el = document.getElementById(pre + k);
+      if (el) {
+        boxes[pre + k] = {
+          value: (el.value == null) ? '' : String(el.value),
+          classes: (el.className.match(/\bans(grn|red|yel|org|noans)\b/g) || []).join(' ')
+        };
+      }
+    });
+  });
+
+  srcs.each(function (i, src) {
+    src.setAttribute('data-jsxbuilt', '1');
+    var label = src.getAttribute('data-board') || '';
+    var wrap = src.previousElementSibling;
+    if (!/^\w+$/.test(label) || !wrap || !wrap.classList.contains('jxgboardwrapper') ||
+      !wrap.lastElementChild
+    ) {
+      return;
+    }
+    var code;
+    try {
+      code = jsxB64ToUtf8(src.getAttribute('data-code') || '');
+    } catch (e) {
+      return;
+    }
+    // the board div keeps its aspect-ratio sizing; the frame fills it
+    var boardEl = wrap.lastElementChild;
+    boardEl.style.position = 'relative';
+    boardEl.innerHTML = '';
+    var iframe = document.createElement('iframe');
+    iframe.setAttribute('sandbox', 'allow-scripts');
+    iframe.setAttribute('title', _('Interactive graph'));
+    iframe.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;border:0;';
+    iframe.srcdoc = jsxFrameDoc(label, code, boxes);
+    boardEl.appendChild(iframe);
+    jsxFrames.push({ iframe: iframe, boardEl: boardEl, boxIds: boxIds });
+  });
+}
+
+// Question sandbox, page side. With $CFG['use-question-sandbox'], a question
+// that uses scripts comes from QuestionHtmlGenerator::sandboxPlaceholder as a
+// div.qsandboxsrc: its HTML and params (base64 JSON in data-qsb), and hidden
+// inputs mirroring its answer inputs. Here that becomes a sandboxed iframe
+// (assess2/qframe.php, javascript/qsandboxframe.js, which has the protocol)
+// that runs the question. The frame keeps the mirrors' values up to date and
+// replays its input events on them, so the page's change tracking, autosave
+// and submit code work on the mirrors as they would on the real inputs.
+// preSubmit and preSubmitString answer for the question with the values the
+// frame computed. flushSandboxes asks frames for final values before submit.
+//
+// The frame's URL and origin come from qsandboxcfg (header.php), never from
+// the placeholder, which a question writer could forge. Nothing from the
+// frame is trusted: messages must come from a known frame and origin, may
+// only touch that question's inputs (by name), and are size limited.
+var qsbEntries = [];
+var qsbListening = false;
+var qsbFlushCounter = 0;
+var qsbLastEnter = 0;
+var qsbMaxInputs = 1000;
+var qsbMaxValue = 200000;
+var qsbMaxUpload = 50 * 1024 * 1024;
+var qsbPaletteDown = 0;
+var qsbViewQueued = false;
+var qsbIdRe = /^(qn|tc|qs)[\w\-]*$/;
+
+function qsbConfig() {
+  if (typeof qsandboxcfg !== 'object' || !qsandboxcfg || typeof qsandboxcfg.url !== 'string') {
+    return null;
+  }
+  return qsandboxcfg;
+}
+
+// drop frames that are no longer on the page, releasing their flush waiters
+function qsbCleanup() {
+  qsbEntries = qsbEntries.filter(function (entry) {
+    if (entry.iframe.isConnected) { return true; }
+    if (entry.mqfield && typeof MQeditor !== 'undefined') { MQeditor.hideRemote(entry.mqfield); }
+    for (var id in entry.waiters) { entry.waiters[id](); }
+    entry.waiters = {};
+    if (entry.observer) { entry.observer.disconnect(); }
+    return false;
+  });
+}
+
+function qsbForName(name) {
+  qsbCleanup();
+  for (var i = 0; i < qsbEntries.length; i++) {
+    if (qsbEntries[i].nameRe.test(name)) { return qsbEntries[i]; }
+  }
+  return null;
+}
+
+function qsbForQref(qref) {
+  qsbCleanup();
+  qref = String(qref);
+  for (var i = 0; i < qsbEntries.length; i++) {
+    if (qsbEntries[i].qrefs.hasOwnProperty(qref)) { return qsbEntries[i]; }
+  }
+  return null;
+}
+
+function qsbPost(entry, msg) {
+  msg.qsb = 1;
+  entry.iframe.contentWindow.postMessage(msg, entry.sameOrigin ? entry.origin : '*');
+}
+
+function qsbBuild(src, cfg) {
+  src.setAttribute('data-qsbbuilt', '1');
+  var data;
+  try {
+    data = JSON.parse(jsxB64ToUtf8(src.getAttribute('data-qsb') || ''));
+  } catch (e) {
+    return null;
+  }
+  var qn = parseInt(data && data.qn, 10);
+  if (isNaN(qn) || qn < 0 || typeof data.html !== 'string') { return null; }
+  var nameRe = new RegExp('^(qn|tc|qs)(' + qn + '\\b|' + (qn + 1) + '\\d{3})');
+  var params = {}, qrefs = {};
+  if (data.params && typeof data.params === 'object') {
+    Object.keys(data.params).forEach(function (k) {
+      var kn = parseInt(k, 10);
+      if (/^\d+$/.test(k) && (kn === qn || Math.floor(kn / 1000) - 1 === qn)) {
+        params[k] = data.params[k];
+        qrefs[k] = true;
+      }
+    });
+  }
+
+  var mirrors = $(src).children('.qsb-mirrors')[0];
+  if (!mirrors) {
+    mirrors = document.createElement('div');
+    mirrors.className = 'qsb-mirrors';
+    mirrors.hidden = true;
+    src.appendChild(mirrors);
+  }
+  // keep only this question's inputs, and only answer box ids
+  $(mirrors).find('input,select,textarea').each(function (i, el) {
+    if (!nameRe.test(el.name)) {
+      el.parentNode.removeChild(el);
+    } else if (el.id && !qsbIdRe.test(el.id)) {
+      el.removeAttribute('id');
+    }
+  });
+
+  if (!cfg) {
+    $(src).children('.qsb-loading').text(_('This question can not be displayed here.'));
+    return null;
+  }
+  var sameOrigin = (typeof cfg.origin === 'string' && /^https?:\/\/[^\/]+$/.test(cfg.origin) &&
+    cfg.origin !== window.location.origin);
+
+  var wrap = document.createElement('div');
+  wrap.className = 'qsb-wrap';
+  wrap.style.cssText = 'position:relative;overflow:visible;height:3em;';
+  var iframe = document.createElement('iframe');
+  iframe.className = 'qsandbox-frame';
+  // without allow-same-origin the frame's origin is opaque
+  iframe.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals' +
+    (sameOrigin ? ' allow-same-origin' : ''));
+  iframe.setAttribute('allow', 'fullscreen');
+  iframe.setAttribute('title', _('Question') + ' ' + (qn + 1));
+  iframe.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:3em;border:0;' +
+    'z-index:5;background:transparent;';
+  wrap.appendChild(iframe);
+  src.insertBefore(wrap, src.firstChild);
+
+  var entry = {
+    src: src, wrap: wrap, iframe: iframe, mirrors: mirrors,
+    qn: qn, nameRe: nameRe, qrefs: qrefs, params: params, html: data.html,
+    sameOrigin: sameOrigin, origin: sameOrigin ? cfg.origin : 'null',
+    ready: false, inited: false, started: false, enableMQ: true,
+    presub: {}, subvals: {}, vals: {}, waiters: {}, observer: null,
+    // essay editors upload through the page (qsbUpload)
+    canUpload: Object.keys(params).some(function (k) {
+      return params[k] && typeof params[k] === 'object' && !!params[k].usetinymce;
+    }),
+    uploading: 0, uploads: 0
+  };
+  qsbEntries.push(entry);
+  iframe.src = cfg.url;
+  return entry;
+}
+
+function qsbMaybeStart(entry) {
+  if (!entry.ready || !entry.inited || entry.started) { return; }
+  entry.started = true;
+  var disabled = [];
+  $(entry.mirrors).find('input,textarea').each(function (i, el) {
+    if (el.disabled) {
+      disabled.push({ n: el.name, v: (el.type === 'radio' || el.type === 'checkbox') ? el.value : null });
+    }
+  });
+  qsbPost(entry, {
+    type: 'init',
+    qn: entry.qn,
+    html: entry.html,
+    params: entry.params,
+    enableMQ: !!entry.enableMQ,
+    disabled: disabled,
+    baseurl: window.location.href,
+    // the equation editor palette is shown here (qsbMqShow)
+    remotemq: (typeof MQeditor === 'object' && typeof MQeditor.showRemote === 'function')
+  });
+  $(entry.src).children('.qsb-loading').remove();
+  // the page disables inputs (out of tries, gradebook views) on the mirrors
+  entry.observer = new MutationObserver(function (records) {
+    records.forEach(function (r) {
+      var el = r.target;
+      if (el.name) {
+        qsbPost(entry, { type: 'disable', n: el.name, d: el.disabled,
+          v: (el.type === 'radio' || el.type === 'checkbox') ? el.value : null });
+      }
+    });
+  });
+  entry.observer.observe(entry.mirrors, { attributes: true, subtree: true, attributeFilter: ['disabled'] });
+}
+
+function qsbFindMirror(entry, els, name, kind, value) {
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    if (el.name !== name) { continue; }
+    if (kind === 'radio' || kind === 'checkbox') {
+      if (el.type === kind && el.value === value) { return el; }
+    } else if (el.type !== 'radio' && el.type !== 'checkbox') {
+      return el;
+    }
+  }
+  return null;
+}
+
+function qsbMakeMirror(kind, item, value) {
+  var el;
+  if (kind === 'textarea') {
+    el = document.createElement('textarea');
+  } else {
+    el = document.createElement('input');
+    el.type = (kind === 'text') ? 'hidden' : kind;
+  }
+  el.name = item.n;
+  if (typeof item.id === 'string' && qsbIdRe.test(item.id)) {
+    el.id = item.id;
+  }
+  if (kind === 'radio' || kind === 'checkbox') {
+    el.value = value;
+  }
+  return el;
+}
+
+function qsbReplay(els, ev) {
+  var target = null;
+  for (var i = 0; i < els.length; i++) {
+    if (els[i].name !== ev.n) { continue; }
+    if (!target || ((els[i].type === 'radio' || els[i].type === 'checkbox') && els[i].checked)) {
+      target = els[i];
+    }
+  }
+  if (!target) { return; }
+  if (ev.t === 'focus') {
+    $(target).triggerHandler('focus');
+  } else {
+    $(target).trigger(ev.t);
+  }
+}
+
+function qsbApplySync(entry, d) {
+  if (!Array.isArray(d.inputs) || d.inputs.length > qsbMaxInputs) { return; }
+  var els = $(entry.mirrors).find('input,textarea').toArray();
+  var evs = Array.isArray(d.evs) ? d.evs.slice(0, 50).filter(function (ev) {
+    return ev && typeof ev.n === 'string' && entry.nameRe.test(ev.n) &&
+      ['focus', 'input', 'change'].indexOf(ev.t) !== -1;
+  }) : [];
+  // focus first, so change tracking sees the value from before the edit
+  evs.forEach(function (ev) { if (ev.t === 'focus') { qsbReplay(els, ev); } });
+
+  var vals = {};
+  d.inputs.forEach(function (item) {
+    if (!item || typeof item.n !== 'string' || item.n.length > 100 || !entry.nameRe.test(item.n)) {
+      return;
+    }
+    var kind = ['radio', 'checkbox', 'file', 'textarea', 'text'].indexOf(item.k) !== -1 ? item.k : 'text';
+    var value = (typeof item.v === 'string') ? item.v.substring(0, qsbMaxValue) : '';
+    var el = qsbFindMirror(entry, els, item.n, kind, value);
+    if (!el) {
+      if (els.length >= qsbMaxInputs) { return; }
+      el = qsbMakeMirror(kind, item, value);
+      entry.mirrors.appendChild(el);
+      els.push(el);
+    }
+    if (kind === 'radio' || kind === 'checkbox') {
+      el.checked = !!item.c;
+    } else if (kind === 'file') {
+      if (item.p) {
+        // the frame is still copying the file; keep what's there
+      } else if (typeof File !== 'undefined' && item.f instanceof File && item.f.size <= qsbMaxUpload) {
+        try {
+          var dt = new DataTransfer();
+          dt.items.add(item.f);
+          el.files = dt.files;
+        } catch (e) {}
+      } else if (el.files && el.files.length > 0) {
+        el.value = '';
+      }
+    } else {
+      vals[item.n] = value;
+      if (el.value !== value) {
+        if (!el.hasAttribute('data-lastval')) {
+          el.setAttribute('data-lastval', el.value);
+        }
+        el.value = value;
+      }
+    }
+  });
+  entry.vals = vals;
+
+  var presub = {};
+  if (d.presub && typeof d.presub === 'object') {
+    Object.keys(d.presub).forEach(function (k) {
+      var v = d.presub[k];
+      if (entry.qrefs.hasOwnProperty(k) && typeof v === 'string') {
+        presub[k] = v.substring(0, qsbMaxValue);
+      }
+    });
+  }
+  entry.presub = presub;
+  var subvals = {};
+  if (d.subvals && typeof d.subvals === 'object') {
+    Object.keys(d.subvals).forEach(function (k) {
+      if (entry.nameRe.test(k) && typeof d.subvals[k] === 'string') {
+        subvals[k] = d.subvals[k].substring(0, qsbMaxValue);
+      }
+    });
+  }
+  entry.subvals = subvals;
+
+  evs.forEach(function (ev) { if (ev.t !== 'focus') { qsbReplay(els, ev); } });
+
+  if (d.id != null && entry.waiters.hasOwnProperty(d.id)) {
+    var done = entry.waiters[d.id];
+    delete entry.waiters[d.id];
+    done();
+  }
+}
+
+// Do containers around the frame clip what reaches past their edges? If so,
+// the page makes room for the frame's popups, instead of letting the frame
+// overlap what follows.
+function qsbClips(entry) {
+  var now = Date.now();
+  if (entry.clipsAt && now - entry.clipsAt < 5000) { return entry.clips; }
+  var clips = false;
+  for (var el = entry.wrap.parentElement; el && el !== document.body &&
+    el !== document.documentElement; el = el.parentElement
+  ) {
+    var cs = window.getComputedStyle(el);
+    if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+      clips = true;
+      break;
+    }
+  }
+  entry.clips = clips;
+  entry.clipsAt = now;
+  return clips;
+}
+
+function qsbResize(entry, d) {
+  var h = Math.min(Math.max(parseInt(d.h, 10) || 0, 0), 50000);
+  var wh = Math.min(Math.max(parseInt(d.wh, 10) || 0, 0), h);
+  var dlg = Math.min(Math.max(parseInt(d.dlg, 10) || 0, 0), 5000);
+  var wasDlg = entry.dlg > 0;
+  entry.dlg = dlg;
+  h = Math.max(h, dlg);
+  // The page lays out the question (wh); the frame reaches past it for
+  // popups, like entry tips, overlapping what follows. While an editor
+  // dialog is open, or if containers would clip the popups, the page makes
+  // room for all of it instead.
+  var lh = (dlg > 0 || (h > wh + 2 && qsbClips(entry))) ? h : wh;
+  entry.iframe.style.height = h + 'px';
+  entry.iframe.style.zIndex = (h > lh + 2) ? 6 : 5;
+  clearTimeout(entry.shrinkTimer);
+  var cur = parseFloat(entry.wrap.style.height) || 0;
+  if (lh < cur - 2 && !wasDlg) {
+    // shrink a moment later: a click that closed a popup should land on
+    // what was under the pointer, not what moves up into its place
+    entry.shrinkTimer = setTimeout(function () {
+      entry.wrap.style.height = lh + 'px';
+      qsbLayoutChanged(entry);
+    }, 400);
+  } else {
+    entry.wrap.style.height = lh + 'px';
+  }
+  qsbLayoutChanged(entry);
+}
+
+function qsbLayoutChanged(entry) {
+  if (entry.mqfield) {
+    MQeditor.positionRemote(entry.mqfield);
+  }
+  if (entry.dlg > 0) {
+    qsbSendView(entry);
+  }
+  if (typeof window.sendLTIresizemsg === 'function') {
+    clearTimeout(entry.resizeTimer);
+    entry.resizeTimer = setTimeout(window.sendLTIresizemsg, 50);
+  }
+}
+
+// tell a frame showing a dialog which part of it is on screen
+function qsbSendView(entry) {
+  var r = entry.iframe.getBoundingClientRect();
+  var vh = window.innerHeight || document.documentElement.clientHeight;
+  var t = Math.max(0, -r.top);
+  var b = Math.min(r.height, vh - r.top);
+  qsbPost(entry, { type: 'view', t: Math.round(t), h: Math.round(Math.max(0, b - t)) });
+}
+
+function qsbOnScroll() {
+  if (qsbViewQueued) { return; }
+  qsbViewQueued = true;
+  window.requestAnimationFrame(function () {
+    qsbViewQueued = false;
+    qsbEntries.forEach(function (entry) {
+      if (entry.dlg > 0 && entry.iframe.isConnected) { qsbSendView(entry); }
+    });
+  });
+}
+
+// The equation editor palette for a field in a frame is shown here, by
+// MQeditor, as for a field on the page, so nothing on the page clips it.
+// It's placed under an invisible stand-in positioned over the field, and
+// acts on the field by sending commands to the frame. The palette layout
+// comes from the field's settings, set on its mirror input; they come from
+// the frame, so they're checked: variable names end up in button labels.
+var qsbMqFormatRe = /^[\w ,.\-]*$/;
+var qsbMqVarsRe = /^[^<>&"]*$/;
+
+function qsbMqRect(ghost, r) {
+  r = (r && typeof r === 'object') ? r : {};
+  var n = function (v) { return Math.min(Math.max(parseInt(v, 10) || 0, -50000), 50000); };
+  ghost.style.top = n(r.t) + 'px';
+  ghost.style.left = n(r.l) + 'px';
+  ghost.style.width = Math.max(0, n(r.w)) + 'px';
+  ghost.style.height = Math.max(0, n(r.h)) + 'px';
+}
+
+function qsbMqShow(entry, d) {
+  if (typeof MQeditor !== 'object' || typeof MQeditor.showRemote !== 'function' ||
+    typeof d.n !== 'string' || !qsbIdRe.test(d.n) || !entry.nameRe.test(d.n)
+  ) {
+    return;
+  }
+  var input = document.getElementById(d.n);
+  if (!input || !$.contains(entry.mirrors, input)) { return; }
+  var mq = (typeof d.mq === 'string' && qsbMqFormatRe.test(d.mq)) ? d.mq.substring(0, 500) : '';
+  var vars = (typeof d.vars === 'string' && qsbMqVarsRe.test(d.vars)) ? d.vars.substring(0, 2000) : '';
+  var tip = (typeof d.tip === 'string') ? d.tip.substring(0, 1000) : '';
+  input.setAttribute('data-mq', mq);
+  input.setAttribute('data-mq-vars', vars);
+  if (tip !== '') {
+    input.setAttribute('data-entrytip', tip);
+  } else {
+    input.removeAttribute('data-entrytip');
+  }
+  // a new stand-in for a new field, so the palette is rebuilt for it
+  var field = entry.mqfield;
+  if (!field || field.id !== d.n) {
+    if (field) {
+      $(field.el()).remove();
+    }
+    field = qsbMqField(entry, d.n);
+    entry.mqfield = field;
+  }
+  $(field.el()).toggleClass('mq-chem', !!d.chem);
+  qsbMqRect(field.el(), d.r);
+  field.shownAt = Date.now();
+  MQeditor.showRemote(field.el(), field);
+}
+
+function qsbMqField(entry, id) {
+  var ghost = document.createElement('span');
+  ghost.id = 'mqinput-' + id;
+  ghost.className = 'qsb-mqfield';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;';
+  entry.wrap.appendChild(ghost);
+  var field = {
+    id: id,
+    shownAt: 0,
+    el: function () { return ghost; },
+    focus: function () {
+      try { entry.iframe.focus(); } catch (e) {}
+      qsbPost(entry, { type: 'mqfocus' });
+    },
+    blur: function () {
+      var inPalette = $(document.activeElement).closest('#mqeditor').length > 0;
+      qsbPost(entry, { type: 'mqclose' });
+      MQeditor.hideRemote(field);
+      if (inPalette) {
+        try { entry.iframe.focus(); } catch (e) {}
+      }
+    },
+    remote: function (cmdtype, cmdval, fromKey) {
+      qsbPost(entry, { type: 'mqcmd', t: cmdtype, v: cmdval, k: !!fromKey });
+    }
+  };
+  return field;
+}
+
+// the field lost focus: hide the palette, unless focus went into it, or the
+// field got it back
+function qsbMqBlur(entry) {
+  var field = entry.mqfield;
+  if (!field) { return; }
+  var blurAt = Date.now();
+  setTimeout(function () {
+    if (entry.mqfield !== field || field.shownAt > blurAt || !MQeditor.isCurrent(field) ||
+      $(document.activeElement).closest('#mqeditor').length > 0 ||
+      Date.now() - qsbPaletteDown < 500
+    ) {
+      return;
+    }
+    MQeditor.hideRemote(field);
+  }, 150);
+}
+
+// An upload from the frame's essay editor (images, or attachments), which
+// can't upload itself as it has no session. Done here as the page's own
+// editor would, with the assessment's upload context, asking for a URL the
+// frame can load without a session. The frame only gets back the URL of the
+// file it sent.
+function qsbUpload(entry, d) {
+  var id = parseInt(d.id, 10);
+  if (isNaN(id)) { return; }
+  function reply(msg) {
+    msg.type = 'uploaded';
+    msg.id = id;
+    qsbPost(entry, msg);
+  }
+  if (!entry.canUpload || typeof image_upload_handler !== 'function') {
+    reply({ error: _('Upload failed') });
+    return;
+  }
+  if (typeof File === 'undefined' || !(d.f instanceof File) || d.f.size > qsbMaxUpload ||
+    (d.attach !== true && d.f.type === 'image/svg+xml')
+  ) {
+    reply({ error: _('Invalid file') });
+    return;
+  }
+  if (entry.uploading >= 3 || entry.uploads >= 200) {
+    reply({ error: _('Too many uploads; try again later') });
+    return;
+  }
+  entry.uploading++;
+  entry.uploads++;
+  var file = d.f;
+  var name = String(file.name || 'file').substring(0, 200);
+  var blobInfo = {
+    blob: function () { return file; },
+    filename: function () { return name; },
+    base64: function () { return ''; }
+  };
+  var ctx = (window.editorUploadCtx && typeof window.editorUploadCtx['*'] === 'string') ?
+    window.editorUploadCtx['*'] : '';
+  var lastProgress = 0;
+  image_upload_handler(blobInfo, function (p) {
+    var now = Date.now();
+    if (now - lastProgress > 200) {
+      lastProgress = now;
+      qsbPost(entry, { type: 'progress', id: id, p: Number(p) || 0 });
+    }
+  }, d.attach === true, { ctx: ctx, sbx: true }).then(function (location) {
+    reply({ location: String(location) });
+  }, function (err) {
+    reply({ error: (err && typeof err.message === 'string') ? err.message : _('Upload failed') });
+  }).then(function () {
+    entry.uploading--;
+  });
+}
+
+// Enter in an answer box: submit, as initEnterHandler would
+function qsbEnter(entry, d) {
+  var now = Date.now();
+  if (typeof d.n !== 'string' || !entry.nameRe.test(d.n) || now - qsbLastEnter < 1000) { return; }
+  qsbLastEnter = now;
+  var btn = $(entry.src).closest('.questionwrap').find('.submitbtnwrap .primary');
+  if (btn.length > 0 && !btn.is(':disabled')) {
+    btn.trigger('click');
+  }
+}
+
+function qsbOnMessage(e) {
+  var d = e.data;
+  if (!d || typeof d !== 'object' || d.qsb !== 1) { return; }
+  var entry = null;
+  for (var i = 0; i < qsbEntries.length; i++) {
+    if (qsbEntries[i].iframe.contentWindow === e.source) {
+      entry = qsbEntries[i];
+      break;
+    }
+  }
+  if (!entry || e.origin !== entry.origin) { return; }
+  if (d.type === 'ready') {
+    entry.ready = true;
+    qsbMaybeStart(entry);
+  } else if (!entry.started) {
+    return;
+  } else if (d.type === 'sync') {
+    qsbApplySync(entry, d);
+  } else if (d.type === 'resize') {
+    qsbResize(entry, d);
+  } else if (d.type === 'enter') {
+    qsbEnter(entry, d);
+  } else if (d.type === 'upload') {
+    qsbUpload(entry, d);
+  } else if (d.type === 'mqshow') {
+    qsbMqShow(entry, d);
+  } else if (d.type === 'mqpos') {
+    if (entry.mqfield) {
+      qsbMqRect(entry.mqfield.el(), d.r);
+      MQeditor.positionRemote(entry.mqfield);
+    }
+  } else if (d.type === 'mqblur') {
+    qsbMqBlur(entry);
+  } else if (d.type === 'mqpalette') {
+    if (entry.mqfield && MQeditor.isCurrent(entry.mqfield)) {
+      MQeditor.focusPalette();
+    }
+  }
+}
+
+// Builds the frames for the placeholders in baseel (called from init).
+// Returns the param keys (qrefs) of the sandboxed questions, which the page
+// doesn't set up itself.
+function initQuestionSandboxes(enableMQ, baseel) {
+  var handled = {};
+  var srcs = $(baseel || document).find('div.qsandboxsrc');
+  if (srcs.length === 0) { return handled; }
+  if (!qsbListening) {
+    window.addEventListener('message', qsbOnMessage);
+    // scrolling moves the part of a frame that's showing (for dialogs)
+    window.addEventListener('scroll', qsbOnScroll, true);
+    window.addEventListener('resize', qsbOnScroll);
+    // a press in the palette may take focus from a frame's field for a moment
+    $(document).on('mousedown touchstart', '#mqeditor', function () {
+      qsbPaletteDown = Date.now();
+    });
+    qsbListening = true;
+  }
+  qsbCleanup();
+  var cfg = qsbConfig();
+  srcs.each(function (i, src) {
+    var entry = null;
+    for (var j = 0; j < qsbEntries.length; j++) {
+      if (qsbEntries[j].src === src) { entry = qsbEntries[j]; }
+    }
+    if (!entry && !src.hasAttribute('data-qsbbuilt')) {
+      entry = qsbBuild(src, cfg);
+    }
+    if (!entry) { return; }
+    Object.keys(entry.qrefs).forEach(function (k) { handled[k] = true; });
+    if (!entry.inited) {
+      entry.inited = true;
+      entry.enableMQ = enableMQ;
+      qsbMaybeStart(entry);
+    }
+  });
+  return handled;
+}
+
+// Asks the frames for the given questions (array of question numbers, or
+// 'all') to send their final values, running their pre-submit callbacks.
+// Returns a Promise resolved once they have (or after a timeout), or null if
+// there are no frames to wait for, so callers can go on right away.
+function flushSandboxes(qns) {
+  qsbCleanup();
+  if (qns !== 'all' && !Array.isArray(qns)) {
+    qns = [qns];
+  }
+  var list = qsbEntries.filter(function (entry) {
+    return entry.started && (qns === 'all' || qns.map(Number).indexOf(entry.qn) !== -1);
+  });
+  if (list.length === 0) { return null; }
+  return new Promise(function (resolve) {
+    var remaining = list.length;
+    var finished = false;
+    function finish() {
+      if (!finished) {
+        finished = true;
+        resolve();
+      }
+    }
+    setTimeout(finish, 2000);
+    list.forEach(function (entry) {
+      var id = ++qsbFlushCounter;
+      entry.waiters[id] = function () {
+        remaining--;
+        if (remaining <= 0) { finish(); }
+      };
+      qsbPost(entry, { type: 'flush', id: id });
+    });
+  });
+}
+
 return {
   init: init,
+  initJsxSandboxes: initJsxSandboxes,
+  flushSandboxes: flushSandboxes,
   clearparams: clearparams,
   preSubmitForm: preSubmitForm,
   preSubmit: preSubmit,

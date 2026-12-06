@@ -139,7 +139,16 @@ if (isset($_POST['remove'])) {
       // Use a location key to specify the path to the saved image resource.
       // { location : '/your/uploaded/image/file'}
       // Private uploads return a pre-signed URL that filter() converts at display time.
-      echo json_encode(array('location' => $ispublicupload ? getuserfileurl($storekey) : geteditorfileurl($storekey)));
+      // An upload from a question sandbox frame (proxied by the page) gets a URL the
+      // frame can load without a session; saving converts it to pre-signed form too.
+      if ($ispublicupload) {
+        $location = getuserfileurl($storekey);
+      } else if (!empty($_POST['sbx']) && !empty($CFG['use-question-sandbox'])) {
+        $location = getprivfileurl($storekey, 'sandbox');
+      } else {
+        $location = geteditorfileurl($storekey);
+      }
+      echo json_encode(array('location' => $location));
     } else {
       error_log('upload_handler failed to save: ' . print_r($temp, true));
       header("HTTP/1.0 500 " . _("Unable to Save"));

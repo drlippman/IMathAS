@@ -6,7 +6,9 @@
 //   k  file key (e.g. ufiles/12/pic.png)
 //   s  signature
 //   u  userid (user-signed; must match the logged-in user)   e  expiry timestamp
-//   m  mode: pub or perm; omitted = user-signed
+//   m  mode: pub, perm or sbx; omitted = user-signed
+//      sbx: short-lived, for question sandbox frames, which have no session;
+//      u is part of the signature but isn't checked against a session
 //
 // A pre-signature (key only) is never accepted here; filter() converts those
 // into user/public signatures at render time.
@@ -60,6 +62,10 @@ try {
 		$params['uid'] = $_GET['u'] ?? '';
 		$params['exp'] = $_GET['e'] ?? '';
 		$ok = filesig_verify('user', $params);
+	} else if ($mode === 'sbx' && !empty($GLOBALS['CFG']['use-question-sandbox'])) {
+		$params['uid'] = $_GET['u'] ?? '';
+		$params['exp'] = $_GET['e'] ?? '';
+		$ok = filesig_verify('sandbox', $params);
 	} else {
 		$ok = false;
 	}

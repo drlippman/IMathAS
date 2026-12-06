@@ -81,7 +81,15 @@ the same as the 5.x default after upgrade.  If on a new install, it's better to 
 ### Security Config
 - `$CFG['GEN']['ratelimit']`: Set to a number of seconds (like 0.2) to limit the rate at
  which pages can be accessed/refreshed.
--  `$CFG['use_csrfp']`: Set this to true to enable cross-site request forgery protection.
+- `$CFG['use_csrfp']`: Set this to true to enable cross-site request forgery protection.
+- `$CFG['use-question-sandbox']`: Set this to true to let questions use scripts, by showing questions
+  that use scripts in a sandboxed iframe. Without it, question output is sanitized and scripts are removed.
+  See security.md for details.
+- `$CFG['sandbox-domain']`: Optional, with the question sandbox: a separate domain (like `https://sb.site.com`,
+  protocol and domain only) to serve the sandbox frame from, so questions can use localStorage. Point it at this
+  install, on a different host than the site's; that host will only serve the frame page.
+- `$CFG['allow-question-script']`: Set this to an array of trusted owner userids whose questions may run scripts
+  directly on the page, without sanitizing or the sandbox, or to true to allow it for everyone (not recommended).
 - `$CFG['reqadminmfa']`: Require admins to enable two-factor authentication.
 - `$CFG['allow_passkeys']`: Set to true to enable passkey registration. You'll also need to modify your login page to include a passkey option.
 - `$CFG['allow_google_login']`: Set to true to enable "Sign in with Google". Also requires `$CFG['GOOGLE']['client_id']` and `$CFG['GOOGLE']['client_secret']`, an OAuth 2.0 Client ID/secret from the Google Cloud Console. You must register `<basesiteurl>/googlecallback.php` as an authorized redirect URI in the Google Cloud Console - one entry per hostname your site is reachable under (www vs bare domain, staging vs production, etc), since Google matches the redirect URI exactly.
