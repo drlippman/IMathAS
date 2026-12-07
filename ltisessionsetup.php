@@ -1,14 +1,7 @@
 <?php
 require_once __DIR__ . "/init_without_validate.php";
 header('P3P: CP="ALL CUR ADM OUR"');
-ini_set('session.gc_maxlifetime', $CFG['GEN']['sessionmaxlife'] ?? 432000);
-if ($_SERVER['HTTP_HOST'] != 'localhost') {
-	if (isset($CFG['GEN']['domainlevel']) && $CFG['GEN']['domainlevel'] == 0) {
-		session_set_cookie_params(0, '/', Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']));
-	} else {
-		session_set_cookie_params(0, '/', '.'.implode('.',array_slice(explode('.',Sanitize::domainNameWithPort($_SERVER['HTTP_HOST'])),isset($CFG['GEN']['domainlevel'])?$CFG['GEN']['domainlevel']:-2)));
-	}
-}
+// init.php has set up the session cookie params
 session_start();
 $redir = Sanitize::url($_GET['redirect_url'] ?? '#');
 ?>

@@ -138,11 +138,21 @@ The frame's origin:
   `localStorage` (shared by all questions on that domain). Point the
   domain at this same install. `init.php` refuses every page on that
   domain except the frame page, since question script there can make
-  same-origin requests to it, with any cookies the browser sends. For
-  the best isolation, use a domain that doesn't share the session
-  cookie (outside `$CFG['GEN']['domainlevel']`), ideally a different
-  registrable domain. It must be a different host than the one users
-  reach the site on: that host would only serve the frame page.
+  same-origin requests to it, with any cookies the browser sends. It
+  must be a different host than the one users reach the site on: that
+  host would only serve the frame page.
+
+  For the best isolation, use a different registrable domain than the
+  site's (`site-sandbox.com` for `www.site.com`). If the sandbox domain
+  is instead another subdomain of the site's domain (`sb.site.com`), set
+  `$CFG['GEN']['domainlevel'] = 'host'`. That makes the session cookie a
+  `__Host-` cookie, which does two things. The cookie is only sent to
+  the site's exact host, so not to the sandbox domain. And question
+  script on the sandbox domain can't replace it: script on `sb.site.com`
+  can set cookies for all of `site.com`, which the site would otherwise
+  accept as its own session cookie, letting a question put the viewer in
+  a session the question's writer controls. A numeric `domainlevel` that
+  leaves the sandbox domain out only does the first of these.
 
 Files: the frame has no session, so it can't load private files
 (`getfile.php`) with the viewer's usual signed URLs. In HTML sent to the

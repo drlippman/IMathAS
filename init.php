@@ -84,13 +84,26 @@ if ((!function_exists('isDevEnvironment') || !isDevEnvironment())
     && !is_numeric($hostparts[count($hostparts)-1])
 ) {
 	$path = $imasroot == '' ? '/' : $imasroot;
-	if (isset($CFG['GEN']['domainlevel']) && $CFG['GEN']['domainlevel'] == 0) {
+	$domainlevel = $CFG['GEN']['domainlevel'] ?? -2;
+	$sess_cookie_hostonly = ($domainlevel === 'host');
+	if ($sess_cookie_hostonly) {
+		// A __Host- cookie: the browser only accepts it with Secure, Path=/
+		// and no Domain, so it's only sent to this exact host, and no other
+		// subdomain (like a question sandbox domain) can set one that this
+		// host would get. Path has to be /, so the name includes $imasroot
+		// to keep installs on the same host apart.
+		$sess_cookie_domain = '';
+		$path = '/';
+		if (strncmp(session_name(), '__Host-', 7) !== 0) {
+			session_name('__Host-' . session_name() . preg_replace('/\W+/', '_', rtrim($imasroot, '/')));
+		}
+	} else if ($domainlevel == 0) {
 		$sess_cookie_domain = implode('.', $hostparts);
 	} else {
-		$sess_cookie_domain = '.'.implode('.',array_slice($hostparts,isset($CFG['GEN']['domainlevel'])?$CFG['GEN']['domainlevel']:-2));
+		$sess_cookie_domain = '.'.implode('.',array_slice($hostparts,$domainlevel));
 	}
 	if (disallowsSameSiteNone()) {
-		session_set_cookie_params(0, $path, $sess_cookie_domain, false, true);
+		session_set_cookie_params(0, $path, $sess_cookie_domain, $sess_cookie_hostonly, true);
 	} else {
 		session_set_cookie_params(array(
 			'lifetime' => 0,
@@ -105,15 +118,19 @@ if ((!function_exists('isDevEnvironment') || !isDevEnvironment())
 if (!function_exists('setsecurecookie')) {
 function setsecurecookie($name, $value, $expires=0, $httponly=true) {
 	global $imasroot;
+	// a __Host- cookie (the session cookie, when domainlevel is 'host') is
+	// only accepted, even to clear it, with Secure and Path=/
+	$ishostcookie = (strncmp($name, '__Host-', 7) === 0);
+	$path = ($imasroot == '' || $ishostcookie) ? '/' : $imasroot;
 	if ($_SERVER['HTTP_HOST'] == 'localhost' || disallowsSameSiteNone()) {
-		setcookie($name, $value, $expires, $imasroot == '' ? '/' : $imasroot, '', false, $httponly);
+		setcookie($name, $value, $expires, $path, '', $ishostcookie, $httponly);
 	} else {
 		setcookie($name, $value, array(
 			'expires' => $expires,
 			'secure' => true,
 			'samesite'=>'None',
 			'httponly'=>$httponly,
-			'path' => ($imasroot == '' ? '/' : $imasroot)
+			'path' => $path
 		));
 	}
 	$_COOKIE[$name] = $value;
