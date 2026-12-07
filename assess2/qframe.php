@@ -90,7 +90,6 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
 } else {
     $placeinhead .= '<script src="' . $staticroot . '/javascript/assess2_min.js?v=' . $lastvueupdate . '" type="text/javascript"></script>';
 }
-$placeinhead .= '<script src="' . $staticroot . '/javascript/qsandboxframe.js?v=120626k" type="text/javascript"></script>';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=112226">
   <link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mqeditor.css?v=' . $lastvueupdate . '">';
 $placeinhead .= '<style>
@@ -104,6 +103,12 @@ $placeinhead .= '<style>
   #qsbroot > .questionpane { margin: 0 !important; padding: 0 !important; }
   #qsbroot .question { margin-top: 0 !important; background-image: none !important; }
   #qsbroot .question > p:first-child { padding-top: 0 !important; }
+  /* the essay editor when it is inline (see qsandboxframe.js): toolbar and
+     content in one box */
+  .qsbed { border: 1px solid #ccc; background-color: #fff; margin: 5px; }
+  .qsbed .tox.tox-tinymce-inline .tox-editor-header { border: 0;
+    border-bottom: 1px solid #ccc; border-radius: 0; }
+  .qsbed-body { padding: 0 5px; outline: 0; }
   .tox .tox-dialog [role="tabpanel"] {
     height: auto !important;
     flex-basis: auto !important;
@@ -128,4 +133,9 @@ echo '<div id="ehdd" class="ehdd" style="display:none;">
 <div id="eh" class="eh"></div>';
 echo '</div>'; // .mainbody, from header.php
 echo '<span class="sr-only" id="statusmsg" aria-live="polite" aria-atomic="true"></span>';
+// Loaded here, not in the head: the parser waits for the stylesheets above a
+// script to load before running it, and the last of them (the theme) come
+// after every script in the head. Without a script after them, the frame
+// could say it's ready, and lay out and measure the question, unstyled.
+echo '<script src="' . $staticroot . '/javascript/qsandboxframe.js?v=120726b" type="text/javascript"></script>';
 echo '</body></html>';

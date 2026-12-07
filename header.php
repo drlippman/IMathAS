@@ -75,7 +75,7 @@ var usertype = <?php if (isset($teacherid)) { echo 2; } else if (isset($tutorid)
 <?php if (!empty($CFG['nocommathousandsseparator'])) { echo 'var commasep = false;'; } ?>
 <?php if (isset($CFG['S3']['altendpoint'])) { echo 'var altfilesendpoint = "'.Sanitize::encodeStringForDisplay($CFG['S3']['altendpoint']).'";';} ?>
 </script>
-<script src="<?php echo $staticroot;?>/javascript/general.js?v=120626b"></script>
+<script src="<?php echo $staticroot;?>/javascript/general.js?v=120726c"></script>
 <?php
 if (empty($isQuestionFrame)) {
 	require_once __DIR__ . '/includes/questionsandbox.php';
@@ -148,7 +148,7 @@ if (!isset($_SESSION['mathdisp'])) {
 }
 echo "<script src=\"$staticroot/javascript/mathparser_min.js?v=031126\"></script>\n";
 if (isset($_SESSION['graphdisp']) && ($_SESSION['graphdisp']==1 || $_SESSION['graphdisp']==3)) {
-	echo "<script src=\"$staticroot/javascript/ASCIIsvg_min.js?v=120426\"></script>\n";
+	echo "<script src=\"$staticroot/javascript/ASCIIsvg_min.js?v=120726\"></script>\n";
 	echo "<script>var usingASCIISvg = true;</script>";
 	//echo "<script src=\"$imasroot/course/editor/plugins/AsciiSvg/ASCIIsvgAddon.js\"></script>\n";
 } else if (isset($_SESSION['graphdisp'])) {

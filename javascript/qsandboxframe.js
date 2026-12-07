@@ -165,6 +165,65 @@
   // the page lays out the frame; LTI resize requests go through it
   window.sendLTIresizemsg = function () { scheduleResize(); };
 
+  // TinyMCE normally edits in an iframe of its own, and reaches into that
+  // frame's document. Without a sandbox domain it can't: this frame's origin
+  // is opaque, and a frame inside it gets an opaque origin of its own. The
+  // editor is inline then, as for feedback boxes. TinyMCE won't go inline on
+  // a textarea, so a div stands in for it; the textarea stays, hidden, as the
+  // answer input, and gets the content whenever the editor saves. The toolbar
+  // is always showing, in a box with the div, like the usual editor, not
+  // floating over the question when the div has focus.
+  function makeInline(settings) {
+    var ta = null;
+    try { ta = document.querySelector(settings.selector); } catch (e) {}
+    if (!ta || ta.tagName !== 'TEXTAREA') { return; }
+    var wrap = document.createElement('div');
+    wrap.className = 'qsbed';
+    var bar = document.createElement('div');
+    var div = document.createElement('div');
+    div.id = ta.id + '-ed';
+    // skipmathrender: math in it is the editor's to render, not the frame's
+    div.className = 'qsbed-body skipmathrender';
+    div.setAttribute('role', 'textbox');
+    div.setAttribute('aria-label', ta.getAttribute('aria-label') || '');
+    div.style.minHeight = (ta.rows * 1.2) + 'em';
+    wrap.appendChild(bar);
+    wrap.appendChild(div);
+    ta.parentNode.insertBefore(wrap, ta);
+    ta.style.display = 'none';
+    delete settings.selector;
+    settings.target = div;
+    settings.inline = true;
+    settings.fixed_toolbar_container_target = bar;
+    settings.toolbar_persist = true;
+    settings.content_css = ''; // the frame has the stylesheets already
+    var setup = settings.setup;
+    var loaded = false;
+    settings.setup = function (editor) {
+      // The editor is given the content once it's ready. Left in the div
+      // for it to pick up, the frame would get to it first: drawPics, a
+      // moment after the question is shown, would draw its graphs, and the
+      // editor would load the drawings in place of them.
+      editor.on('init', function () {
+        editor.setContent(ta.value);
+        loaded = true;
+      });
+      editor.on('SaveContent', function (e) {
+        if (loaded) { ta.value = e.content; }
+      });
+      if (typeof setup === 'function') { setup.call(this, editor); }
+    };
+    var onInit = settings.init_instance_callback;
+    settings.init_instance_callback = function (editor) {
+      // TinyMCE puts its layer for menus and dialogs in the toolbar's
+      // container too, where the question box would clip them (contain:
+      // paint); it goes at the end of the body, as it would without one
+      var aux = bar.querySelector('.tox-tinymce-aux');
+      if (aux) { document.body.appendChild(aux); }
+      if (typeof onInit === 'function') { onInit.call(this, editor); }
+    };
+  }
+
   // ---- rendering ----
 
   // Pull the script tags out of the question HTML, the way
@@ -256,6 +315,9 @@
                 try { settings[k] = new URL(settings[k], baseUrl).href; } catch (e) {}
               }
             });
+          }
+          if (window.origin === 'null' && !settings.inline) {
+            makeInline(settings);
           }
         }
         return tinyInit.apply(this, arguments);

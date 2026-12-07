@@ -338,11 +338,32 @@
             if (typeof AMTcgiloc === 'undefined') {
                 AMTcgiloc = "";
             }
+            // The dialog talks to this plugin by postMessage directly, checked
+            // by the window a message came from. TinyMCE's own dialog
+            // messaging goes by origin, which doesn't work in a sandboxed
+            // question frame, where the dialog's origin is opaque.
+            function onDialogMessage(e) {
+                var frame = document.querySelector('.tox-dialog__body-iframe iframe');
+                var d = e.data;
+                if (!d || !frame || e.source !== frame.contentWindow) {
+                    return;
+                }
+                if (d.asciimath === 'insert') {
+                    editor.execCommand('mceAsciimath', false, String(d.value || ''));
+                    editor.windowManager.close();
+                } else if (d.asciimath === 'close') {
+                    editor.windowManager.close();
+                }
+            }
+            window.addEventListener('message', onDialogMessage);
             editor.windowManager.openUrl({
                 title: "Math Symbols",
-                url: url + '/amcharmap.htm',
+                url: url + '/amcharmap.htm?v=120726',
                 width: 720,
-                height: 420
+                height: 420,
+                onClose: function() {
+                    window.removeEventListener('message', onDialogMessage);
+                }
             });
         });
 

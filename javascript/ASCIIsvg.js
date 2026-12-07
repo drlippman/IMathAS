@@ -1742,6 +1742,10 @@ for more details.*/
     var sscr, src;
     for (index = len - 1; index >= 0; index--) {
       picture = pictures[index];
+      // Leave content that's for an inline editor
+      if (picture.closest('.skipmathrender.ffbox,.skipmathrender.qsbed-body')) {
+        continue;
+      }
       if (!picture.hasAttribute("id") || picture.getAttribute("id") == "") {
         picture.setAttribute("id", "ASnewid" + ASgraphidcnt);
         ASgraphidcnt++;

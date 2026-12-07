@@ -62,7 +62,7 @@
                 alt = "";
             }
 			// put parameters to pass up in query string
-            var dialogUrl = url + '/asciisvgdlg.htm?v=3' + 
+            var dialogUrl = url + '/asciisvgdlg.htm?v=5' +
                 '&plugin_url=' + encodeURIComponent(url) +
                 '&isnew=' + encodeURIComponent(isnew) +
                 '&sscr=' + encodeURIComponent(sscr) +
@@ -71,6 +71,40 @@
                 '&alignm=' + encodeURIComponent(alignm) +
                 '&alt=' + encodeURIComponent(alt) +
                 '&AScgiloc=' + encodeURIComponent(editor.getParam('AScgiloc') || '');
+
+            // The dialog and this plugin talk by postMessage directly, checked
+            // by the window a message came from. TinyMCE's own dialog
+            // messaging goes by origin, and the dialog can't always reach the
+            // editor itself: in a sandboxed question frame its origin is opaque.
+            function dialogWindow() {
+                var frame = document.querySelector('.tox-dialog__body-iframe iframe');
+                return frame ? frame.contentWindow : null;
+            }
+            function escAttr(str) {
+                return str.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+            function onDialogMessage(e) {
+                var d = e.data;
+                if (!d || d.asciisvg !== 'insert' || e.source !== dialogWindow()) {
+                    return;
+                }
+                var align = String(d.alignm);
+                var newsscr = String(d.sscr);
+                var style = 'width:' + (parseInt(d.width) || 300) + 'px; height:' +
+                    (parseInt(d.height) || 200) + 'px; ';
+                if (align === 'left' || align === 'right') {
+                    style += 'vertical-align: middle; float: ' + align + ';';
+                } else {
+                    style += 'vertical-align: ' + (/^[\w-]+$/.test(align) ? align : 'middle') + '; float: none;';
+                }
+                editor.insertContent('<img style="' + style + '" src="' +
+                    (editor.getParam('AScgiloc') || '') + '?sscr=' + encodeURIComponent(newsscr) +
+                    '" data-sscr="' + escAttr(newsscr) +
+                    '" data-asciisvg="1" data-mce-placeholder="1" alt="' +
+                    escAttr(String(d.alt || '').replace(/&/g, '&amp;')) + '" />');
+                editor.windowManager.close();
+            }
+            window.addEventListener('message', onDialogMessage);
 
             editor.windowManager.openUrl({
                 title: "Graph Editor",
@@ -88,15 +122,15 @@
 						buttonType: 'primary'
 					}
 				],
-                onMessage: function(api, data) {
-                    // Handle messages from the dialog if needed
-                },
                 onClose: function() {
-                    // Handle dialog close if needed
+                    window.removeEventListener('message', onDialogMessage);
                 },
-                onAction: function(api, data) {
-                    // Handle dialog actions if needed
-					api.sendMessage({'action':'insert'});
+                onAction: function() {
+                    // the dialog answers with the graph to insert
+                    var win = dialogWindow();
+                    if (win) {
+                        win.postMessage({'action':'insert'}, '*');
+                    }
                 }
             });
         });

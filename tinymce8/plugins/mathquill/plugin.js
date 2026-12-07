@@ -43,7 +43,7 @@
     var endpoint   = editor.getParam('mathquill_latex_endpoint', '/render-latex');
     var paletteUrl = editor.getParam(
       'mathquill_palette_url',
-      tinymce.baseURL + '/plugins/mathquill/palette/index.html?v=070326c'
+      tinymce.baseURL + '/plugins/mathquill/palette/index.html?v=120726'
     );
 
     // track the window reference so we can focus it if already open
@@ -93,6 +93,21 @@
         return;
       }
 
+      // The palette and this plugin talk by postMessage directly, checked by
+      // the window a message came from. TinyMCE's own dialog messaging goes
+      // by origin, which doesn't work in a sandboxed question frame, where
+      // the palette's origin is opaque.
+      function paletteFrameWindow() {
+        var frame = document.querySelector('.tox-dialog__body-iframe iframe');
+        return frame ? frame.contentWindow : null;
+      }
+      function onPaletteMessage(e) {
+        if (e.source === paletteFrameWindow()) {
+          handlePaletteMessage(paletteWin, e.data);
+        }
+      }
+      window.addEventListener('message', onPaletteMessage);
+
       paletteWin = editor.windowManager.openUrl({
         title: 'Equation Editor',
         url: fullUrl,
@@ -113,13 +128,14 @@
         onAction: function (dialogApi, details) {
           if (details.name === 'insert-equation') {
             // Ask the palette iframe for its current latex, then handle it
-            dialogApi.sendMessage({ type: 'mq:requestAsciimath' });
+            var win = paletteFrameWindow();
+            if (win) {
+              win.postMessage({ type: 'mq:requestAsciimath' }, '*');
+            }
           }
         },
-        onMessage: function (dialogApi, details) {
-          handlePaletteMessage(dialogApi, details.data);
-        },
         onClose: function () {
+          window.removeEventListener('message', onPaletteMessage);
           paletteWin = null;
         }
       });

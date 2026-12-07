@@ -415,15 +415,18 @@ body {
       .replace(/\\varnothing/g, '\\emptyset');
     if (window.parent && window.parent !== window) {
       window.parent.postMessage(
-        { mceAction: 'customAction', data: { type: 'mq:insert', latex: tidylatex, asciimath: MQtoAM(latex,true) } },
-        window.location.origin
+        { type: 'mq:insert', latex: tidylatex, asciimath: MQtoAM(latex,true) },
+        '*'
       );
     }
   }
 
+  // With the plugin, in the window that opened this palette. Checked by
+  // window, not origin: in a sandboxed question frame the two origins are
+  // opaque, and never match.
   window.addEventListener('message', function (e) {
-    if (e.origin !== window.location.origin) {
-      return; // reject anything not from the expected origin
+    if (e.source !== window.parent) {
+      return; // reject anything not from the plugin's window
     }
     if (!e.data) return;
     if (e.data.type === 'mq:setAsciimath') {

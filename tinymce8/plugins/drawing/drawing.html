@@ -970,7 +970,7 @@
                                           0, 0, bounds.w, bounds.h);
     } else {
       // Blank canvas - close without export
-      window.parent.postMessage({ type: 'tdp-cancel' }, window.location.origin);
+      window.parent.postMessage({ type: 'tdp-cancel' }, '*');
       return;
     }
 
@@ -978,16 +978,19 @@
       if (!blob) { setStatus('⚠ Export failed'); return; }
       const reader = new FileReader();
       reader.onload = () => {
-        window.parent.postMessage({ type: 'tdp-done', src: reader.result }, window.location.origin);
+        window.parent.postMessage({ type: 'tdp-done', src: reader.result }, '*');
       };
       reader.readAsDataURL(blob);
     }, 'image/png');
   }
 
   // ── postMessage bridge ───────────────────────────────────────────────
+  // With the plugin, in the window that opened this dialog. Checked by
+  // window, not origin: in a sandboxed question frame the two origins are
+  // opaque, and never match.
   window.addEventListener('message', evt => {
-    if (evt.origin !== window.location.origin) {
-      return; // reject anything not from the expected origin
+    if (evt.source !== window.parent) {
+      return; // reject anything not from the plugin's window
     }
     const data = evt.data;
     if (!data) return;
@@ -1016,7 +1019,7 @@
   });
 
   // Tell the plugin we're ready
-  window.parent.postMessage({ type: 'tdp-ready' }, window.location.origin);
+  window.parent.postMessage({ type: 'tdp-ready' }, '*');
 
 })();
 </script>
