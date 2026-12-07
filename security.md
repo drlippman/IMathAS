@@ -127,6 +127,10 @@ The frame's origin:
   Browsers may log a warning that a frame with both `allow-scripts` and
   `allow-same-origin` can escape its sandbox. That's when the frame is
   same-origin with the page that frames it, which this setup never allows.
+  
+  Some features may work differently or not at all in an opaque origin 
+  frame. Geogebra will not load. The text editor will be put in inline 
+  mode.
 
 - If `$CFG['sandbox-domain']` is set (like `https://sb.site.com`;
   protocol and domain only, `$imasroot` is added), the frame is served
