@@ -156,8 +156,8 @@ function imas_iframe_src_allowed($src) {
 
 /**
  * htmLawed hook_tag callback for stricter mode: as imas_htmlawed_tag_hook,
- * but replaces iframes with a link to their src (keeping their fallback
- * content) unless their src is on an allowed host (see
+ * but replaces iframes with a link to their src, labeled with its host
+ * (keeping their fallback content), unless their src is on an allowed host (see
  * imas_iframe_src_allowed), and drops the src of embeds (asciisvg embeds use
  * sscr, and load nothing external). An iframe whose src isn't an absolute
  * http(s) URL is dropped with no link.
@@ -178,14 +178,27 @@ function imas_htmlawed_tag_hook_strict($ele, $attrs = 0) {
 		$keep = isset($attrs['src']) && imas_iframe_src_allowed($attrs['src']);
 		$iframeStack[] = $keep;
 		if (!$keep) {
-			// src is entity-encoded by htmLawed, so it can be output as is
-			if (isset($attrs['src']) && preg_match('~^(https?:)?//[^/\s]~i',
-				trim(html_entity_decode($attrs['src'], ENT_QUOTES | ENT_HTML5, 'UTF-8')))
-			) {
-				return '<a href="' . $attrs['src'] . '" target="_blank" rel="noopener noreferrer">'
-					. $attrs['src'] . '</a>';
+			$src = isset($attrs['src'])
+				? trim(html_entity_decode($attrs['src'], ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+				: '';
+			if (!preg_match('~^(https?:)?//[^/\s]~i', $src)) {
+				return '';
 			}
-			return '';
+			// label the link with the host, and the iframe's title if it has a
+			// descriptive one (not a generic one like "iframe" or "Embedded iframe")
+			$host = preg_replace('/^www\./i', '', (string) parse_url($src, PHP_URL_HOST));
+			$host = htmlspecialchars($host, ENT_QUOTES, 'UTF-8');
+			$title = isset($attrs['title'])
+				? trim(html_entity_decode($attrs['title'], ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+				: '';
+			if ($title !== '' && stripos($title, 'iframe') === false) {
+				$label = htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . ' (' . $host . ')';
+			} else {
+				$label = sprintf(_('Embedded content from %s'), $host);
+			}
+			// src is entity-encoded by htmLawed, so it can be output as is
+			return '<a href="' . $attrs['src'] . '" target="_blank" rel="noopener noreferrer">'
+				. $label . '</a>';
 		}
 	}
 	return imas_htmlawed_tag_hook($ele, $attrs);
