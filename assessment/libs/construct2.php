@@ -44,7 +44,8 @@ function addConstruct2($url,$width=400,$height=200,$params=array(),$qn=null,$par
 	
 	if ($qn !== null) {
 		$out .= '<script type="text/javascript">';
-		$out .= '$(function() { $(window).on("message", function(e) { 
+		$out .= '$(function() { $(window).on("message", function(e) {
+			if (typeof e.originalEvent.data != "string") { return; }
 			var data = e.originalEvent.data.split("::");
 			if (data[0] == '.$qn.') {
 				$("#qn'.$qn.'").val(data[1]);

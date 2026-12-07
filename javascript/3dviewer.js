@@ -28,7 +28,8 @@ function Viewer3D(paramObj, targetel) {
 	t.showedges = true;
 	t._mouseisdown = false;
 	t._inrender = false;
-	t._paper = document.getElementById(targetel);
+	// targetel: the canvas, or its id
+	t._paper = (typeof targetel === 'string') ? document.getElementById(targetel) : targetel;
 	t._context = t._paper.getContext("2d");
 
 	t.dpr = window.devicePixelRatio || 1;
@@ -231,6 +232,23 @@ function Viewer3D(paramObj, targetel) {
 	  t.rotate();
 	  t.paint();
 } //end init
+
+// Set up the plot3d and spacecurve canvases (assessment/libs/plot3d.php) in
+// root (default: the document) that aren't set up yet. Each has its Viewer3D
+// params as base64 JSON in data-plot3d. Anyone who can write question HTML can
+// write one of these, so the data isn't trusted: one that fails is skipped.
+Viewer3D.initAll = function(root) {
+	var els = (root || document).querySelectorAll('canvas[data-plot3d]');
+	for (var i=0; i<els.length; i++) {
+		if (els[i]._viewer3d) { continue; }
+		els[i]._viewer3d = true;
+		try {
+			els[i]._viewer3d = new Viewer3D(JSON.parse(atob(els[i].getAttribute('data-plot3d'))), els[i]);
+		} catch (e) {
+			console.log('Error setting up 3D plot: ' + e);
+		}
+	}
+};
 
 Viewer3D.prototype.splitfloat = function(s) {
 	var a = s.split(',');

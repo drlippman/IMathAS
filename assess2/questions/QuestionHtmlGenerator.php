@@ -1249,6 +1249,10 @@ class QuestionHtmlGenerator
           $this->addError($errors);
         }
 
+        // system scripts, added after any sanitizing; in the sandbox they go
+        // to the frame with the rest of the question
+        $evaledqtext = $this->addPlot3dScripts($evaledqtext);
+
         if ($useSandbox) {
             // the page gets a placeholder; the question itself runs in the frame
             $evaledqtext = $this->sandboxPlaceholder($evaledqtext, $jsParams);
@@ -1975,6 +1979,26 @@ class QuestionHtmlGenerator
             }
         }
         return $out;
+    }
+
+    /**
+     * plot3d and spacecurve (assessment/libs/plot3d.php) output a canvas with
+     * its data in data-plot3d, and no script, so they work in questions whose
+     * scripts are removed. If the question has one, this adds the scripts that
+     * draw them: the viewer, and a call that sets up every such canvas. The
+     * page runs them like any other script in the question content.
+     *
+     * Anyone can write such a canvas by hand; that's fine, as the viewer only
+     * reads numbers from its data (see Viewer3D.initAll).
+     */
+    private function addPlot3dScripts(string $html): string
+    {
+        if (strpos($html, 'data-plot3d=') === false) {
+            return $html;
+        }
+        return $html .
+            '<script src="' . $GLOBALS['staticroot'] . '/javascript/3dviewer.js?v=3"></script>' .
+            '<script>Viewer3D.initAll();</script>';
     }
 
     /*

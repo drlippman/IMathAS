@@ -64,6 +64,14 @@
   'use strict';
   if (window.parent === window) { return; }
 
+  // With an opaque origin every request is cross-origin, but jQuery decides
+  // by comparing URLs, and this frame's URL is the main site's. It would add
+  // X-Requested-With (so a preflight, which static files fail), and load
+  // scripts (getScript) by XHR instead of a script element.
+  if (window.origin === 'null' && window.jQuery) {
+    window.jQuery.ajaxSetup({ crossDomain: true });
+  }
+
   var hostOrigin = null;   // set from the init message
   var started = false;
   var qn = null;

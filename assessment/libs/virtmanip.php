@@ -69,6 +69,7 @@ function vmgetlistener($qn,$part=null) {
 	if ($part !== null) {$qn = 1000*($qn)+$part;} else {$qn--;}
 	$out = '<script type="text/javascript">';
 	$out .= '$(function() { $(window).on("message", function(e) {
+		if (typeof e.originalEvent.data != "string") { return; }
 		var data = e.originalEvent.data.split("::");
 		if (data[0] == '.$qn.') {
 			$("#qn'.$qn.'").val(data[1]).trigger("change");

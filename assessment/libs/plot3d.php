@@ -1,5 +1,6 @@
 <?php
 //Basic 3D display, using HTML5 Canvas fallback.
+// Version 2.2 Dec 7 2026 output has no script; init data is in data-plot3d
 // Version 2.1 Mar 7 2026 removed flash backup
 // Version 2.0 May 3 2018 adding CalcPlot3D functions
 
@@ -80,34 +81,48 @@ function plot3d($func,$umin=-2,$umax=2,$vmin=-2,$vmax=2,$disc=20,$width=300,$hei
 		}
 	}
 
-    $html = '';
-	$r = uniqid();
-	if (!isset($GLOBALS['3dplotcnt']) || (isset($GLOBALS['assessUIver']) && $GLOBALS['assessUIver'] > 1)) {
-		$html .= '<script type="text/javascript" src="'.$staticroot.'/javascript/3dviewer.js?v=2"></script>';
-	}
-	$GLOBALS['3dplotcnt'] = $r;
-	$html .= "<canvas id=\"plot3d$r\" width=\"$width\" height=\"$height\" ";
-	$html .= 'role="application" tabindex="0"';
-	if ($alt == '') {
-		$html .= ' aria-label="'._('3 D Plot').'"';
-	} else {
-		$html .= ' aria-label="'._('3 D Plot, described below').'"';
-	}
-	$html .= ">";
+	$params = array('verts' => $verts, 'faces' => $faces);
 	if (isset($bounds)) {
-		$bndtxt = 'bounds:"' . implode(',',$bounds) . '",';
-	} else {
-		$bndtxt='';
+		$params['bounds'] = implode(',', $bounds);
 	}
-	$html .= "</canvas>";
+	$params['showaxes'] = empty($axes) ? 0 : 1;
+	if ($alt == '') {
+		$label = _('3 D Plot');
+	} else {
+		$label = _('3 D Plot, described below');
+	}
+	return plot3d_canvas($params, $width, $height, $label, $alt);
+}
+
+// Internal: the canvas for a plot3d or spacecurve.
+// No script is output, so this works in questions whose scripts are removed
+// and doesn't send the question to the question sandbox. The Viewer3D params
+// are base64 JSON in data-plot3d; the question generator
+// (QuestionHtmlGenerator::addPlot3dScripts) sees that and has the page load
+// 3dviewer.js and run Viewer3D.initAll().
+function plot3d_canvas($params, $width, $height, $label, $alt) {
+	global $staticroot;
+	$width = Sanitize::onlyInt($width);
+	$height = Sanitize::onlyInt($height);
+	$params['width'] = $width;
+	$params['height'] = $height;
+
+	$html = '';
+	if (!isset($GLOBALS['assessUIver']) || $GLOBALS['assessUIver'] < 2) {
+		// the old assessment player doesn't add the scripts, so they're output here
+		if (!isset($GLOBALS['3dplotcnt'])) {
+			$html .= '<script type="text/javascript" src="'.$staticroot.'/javascript/3dviewer.js?v=3"></script>';
+		}
+		$GLOBALS['3dplotcnt'] = 1;
+		$html .= '<script type="text/javascript">$(window).on(\'load\',function() { Viewer3D.initAll(); });</script>';
+	}
+	$data = base64_encode(json_encode($params, JSON_INVALID_UTF8_IGNORE));
+	$html .= "<canvas class=\"plot3d\" width=\"$width\" height=\"$height\" ";
+	$html .= 'role="application" tabindex="0"';
+	$html .= ' aria-label="'.$label.'"';
+	$html .= ' data-plot3d="'.$data.'"';
+	$html .= "></canvas>";
 	$html .= '<div class="sr-only">' . $alt . '<wbr/></div>';
-	$init = "var plot3d$r = new Viewer3D({verts: '$verts', faces: '$faces', $bndtxt width: '$width', height:'$height', showaxes:$axes}, 'plot3d$r');";
-	if (isset($GLOBALS['assessUIver']) && $GLOBALS['assessUIver'] > 1) {
-		$html .= "<script type=\"text/javascript\"> $init </script>";
-	} else {
-		$html .= "<script type=\"text/javascript\">$(window).on('load',function() { $init });</script>";
-	}
-	  
 	return $html;
 }
 
@@ -171,36 +186,17 @@ function spacecurve($func,$tmin,$tmax) {
 		$count++;
 	}
 
-	$r = uniqid();
-	$html = '';
-	if (!isset($GLOBALS['3dplotcnt']) || (isset($GLOBALS['assessUIver']) && $GLOBALS['assessUIver'] > 1)) {
-		$html .= '<script type="text/javascript" src="'.$staticroot.'/javascript/3dviewer.js?v=2"></script>';
-	}
-	$GLOBALS['3dplotcnt'] = $r;
-	$html .= "<canvas id=\"plot3d$r\" width=\"$width\" height=\"$height\" ";
-	$html .= 'role="application" tabindex="0"';
-	if ($alt == '') {
-		$html .= ' aria-label="'._('3 D spacecurve').'"';
-	} else {
-		$html .= ' aria-label="'._('3 D spacecurve, described below').'"';
-	}
-	$html .= ">";
-	$html .= "</canvas>";
-	$html .= '<div class="sr-only">' . $alt . '<wbr/></div>';
-
+	$params = array('verts' => $verts, 'curves' => true);
 	if (isset($bounds)) {
-		$bndtxt = 'bounds:"' . implode(',',$bounds) . '",';
-	} else {
-			$bndtxt='';
+		$params['bounds'] = implode(',', $bounds);
 	}
-	$init = "var plot3d$r = new Viewer3D({verts: '$verts', curves: true, $bndtxt width: '$width', height:'$height', showaxes:$axes}, 'plot3d$r');";
-	if (isset($GLOBALS['assessUIver']) && $GLOBALS['assessUIver'] > 1) {
-		$html .= "<script type=\"text/javascript\"> $init </script>";
+	$params['showaxes'] = empty($axes) ? 0 : 1;
+	if ($alt == '') {
+		$label = _('3 D spacecurve');
 	} else {
-		$html .= "<script type=\"text/javascript\">$(window).on('load',function() { $init });</script>";
+		$label = _('3 D spacecurve, described below');
 	}
-
-	return $html;
+	return plot3d_canvas($params, $width, $height, $label, $alt);
 }
 
 function replace3dalttext($plot, $alttext) {
