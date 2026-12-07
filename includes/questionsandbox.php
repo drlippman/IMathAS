@@ -84,29 +84,48 @@ function qsandbox_is_sandbox_host(): bool {
 }
 
 /**
- * The JS config the page needs to build question frames (javascript/AMhelpers2.js),
- * as a <script> tag, or '' if the sandbox is off. The frame doesn't see the
- * session, so the display preferences it needs go in its URL.
+ * Whether, with these display preferences, a question frame may get its math
+ * rendered by the page that shows it (javascript/mathjaxshim.js) instead of
+ * loading MathJax itself. That leaves out MathJax's expression explorer, so
+ * it's not done for the graph display settings that imply a screenreader
+ * (0, text alternatives, and 3, text-explorable SVG). The page must also have
+ * MathJax with SVG output, which only it knows: see qsbMathHost in AMhelpers2.js.
+ */
+function qsandbox_math_shim_ok($mathdisp, $graphdisp): bool {
+	$mathdisp = intval($mathdisp);
+	$graphdisp = intval($graphdisp);
+	// mathdisp: 0 is no math rendering, 2 images, 6 Katex; the rest are MathJax
+	return $mathdisp > 0 && $mathdisp != 2 && $mathdisp != 6 &&
+		($graphdisp == 1 || $graphdisp == 2);
+}
+
+/**
+ * The JS config the page needs to build its frames (javascript/AMhelpers2.js),
+ * as a <script> tag. url and origin are for question frames, and are left
+ * out if the sandbox is off; the frame doesn't see the session, so the
+ * display preferences it needs go in its URL. mathshim is for those and for
+ * sandboxed jsxgraph boards, which are used when a question's scripts are
+ * stripped, sandbox or not.
  */
 function qsandbox_head_config(?string $coursetheme): string {
-	global $CFG, $imasroot, $lastvueupdate;
-	if (!qsandbox_enabled()) {
-		return '';
-	}
-	$origin = qsandbox_origin();
+	global $imasroot, $lastvueupdate;
 	$params = array(
 		'mathdisp' => intval($_SESSION['mathdisp'] ?? 1),
 		'graphdisp' => intval($_SESSION['graphdisp'] ?? 1),
 		'useed' => intval($_SESSION['useed'] ?? 1),
 	);
-	if (!empty($coursetheme) && preg_match('/^[\w\-]+\.css$/', $coursetheme)) {
-		$params['theme'] = $coursetheme;
-	}
-	$params['v'] = $lastvueupdate ?? '';
 	$cfg = array(
-		'url' => $origin . $imasroot . '/assess2/qframe.php?' . http_build_query($params),
-		'origin' => ($origin === '') ? null : $origin
+		'mathshim' => qsandbox_math_shim_ok($params['mathdisp'], $params['graphdisp'])
 	);
+	if (qsandbox_enabled()) {
+		$origin = qsandbox_origin();
+		if (!empty($coursetheme) && preg_match('/^[\w\-]+\.css$/', $coursetheme)) {
+			$params['theme'] = $coursetheme;
+		}
+		$params['v'] = $lastvueupdate ?? '';
+		$cfg['url'] = $origin . $imasroot . '/assess2/qframe.php?' . http_build_query($params);
+		$cfg['origin'] = ($origin === '') ? null : $origin;
+	}
 	return '<script>var qsandboxcfg = ' .
 		json_encode($cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) . ';</script>';
 }

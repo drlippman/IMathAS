@@ -79,7 +79,7 @@ var usertype = <?php if (isset($teacherid)) { echo 2; } else if (isset($tutorid)
 <?php
 if (empty($isQuestionFrame)) {
 	require_once __DIR__ . '/includes/questionsandbox.php';
-	echo qsandbox_head_config($coursetheme ?? null); // empty if the sandbox is off
+	echo qsandbox_head_config($coursetheme ?? null);
 }
 // override allowedImgDomains if set in config
 if (isset($CFG['GEN']['allowedImgDomains'])) {
@@ -123,6 +123,10 @@ if (!isset($_SESSION['mathdisp'])) {
 	//echo '<style>span.AM { font-size: 105%;}</style>';
 } else if ($_SESSION['mathdisp']==2) {
 	echo "<script>var usingASCIIMath = false; var AMnoMathML=true; var MathJaxCompatible = false; var mathRenderer=\"Image\";function rendermathnode(el,callback) {AMprocessNode(el);} if(typeof callback=='function'){callback();}</script>";
+} else if (!empty($mathjaxshim) && $_SESSION['mathdisp'] > 0) {
+	// question sandbox frame (assess2/qframe.php) whose page renders its math
+	echo "<script src=\"$staticroot/javascript/mathjaxshim.js?v=120626b\"></script>\n";
+	echo '<style>span.AM { font-size: 105%;} </style>';
 } else if ($_SESSION['mathdisp'] == 8) { // mathjax 3
 	echo '<script>var mathjaxdisp = 8;</script>'; 
     echo "<script src=\"$staticroot/javascript/mathjaxconfig.js?ver=111926\"></script>\n";

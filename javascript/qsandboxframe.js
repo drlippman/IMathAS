@@ -31,6 +31,9 @@
 //     {type: 'enter', n}        Enter pressed in an answer box
 //     {type: 'upload', id, f, attach}   upload File f for the essay editor
 //                                       (images, or attachments if attach)
+//     {type: 'math', id, eqs, css}   render the AsciiMath strings in eqs, for a
+//                               frame loaded without MathJax (mathjaxshim.js);
+//                               css: also send MathJax's stylesheet
 //   page -> frame
 //     {type: 'init', qn, html, params, enableMQ, disabled, baseurl, remotemq}
 //         remotemq: the page shows the equation editor palette
@@ -49,6 +52,8 @@
 //                                  placing dialogs
 //     {type: 'progress', id, p}    upload progress, percent
 //     {type: 'uploaded', id, location} or {type: 'uploaded', id, error}
+//     {type: 'mathdone', id, res, css}   answers math; res: for each of eqs,
+//                                  {svg, label} or null if it wasn't rendered
 //
 // Files go to the page as copies in memory, never as picked from disk: the
 // page's process isn't allowed to read the disk file, and Chrome kills it
@@ -223,6 +228,13 @@
     setTimeout(window.drawPics, 100);
     window.initSageCell(qwrap);
     window.initlinkmarkup(qwrap);
+    // loaded without MathJax: the page renders the math
+    if (window.imasMathShim) {
+      window.imasMathShim.connect(function (req) {
+        req.type = 'math';
+        post(req);
+      });
+    }
     window.rendermathnode(qwrap, scheduleResize);
     window.setupSeqPartToggles(qwrap);
     // Editors here upload through the page, and can't use the file manager,
@@ -660,6 +672,8 @@
       }
     } else if (d.type === 'uploaded') {
       uploadDone(d);
+    } else if (d.type === 'mathdone') {
+      if (window.imasMathShim) { window.imasMathShim.receive(d); }
     } else if (d.type === 'mqcmd') {
       window.MQeditor.remoteCmd(d.t, d.v, !!d.k);
     } else if (d.type === 'mqlayout') {

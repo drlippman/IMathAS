@@ -22,6 +22,12 @@
 //                                                 for the host to show on the frame
 // The frame is untrusted: the host must check event.source is this frame, that
 // each id is one of its own question's boxes, and allowlist the event names.
+//
+// Math in labels: if the host has MathJax with SVG output, it loads
+// mathjaxshim.js here (before this file) instead of MathJax, and renders the
+// labels' math itself:
+//   frame -> host   {imasjsx: 1, type: 'math', id, eqs, css}
+//   host -> frame   {imasjsx: 1, type: 'mathdone', id, res, css}
 (function () {
   'use strict';
   var hostOrigin = window.imasJsxHostOrigin || '*';
@@ -44,6 +50,36 @@
       if (e.isTrusted) { userActed = true; }
     }, true);
   });
+
+  // The host renders the math (see mathjaxshim.js). JSXGraph typesets a
+  // label and measures it right after, before the math is back: have it
+  // measure again once it is.
+  if (window.imasMathShim) {
+    window.imasMathShim.connect(function (req) {
+      req.type = 'math';
+      post(req);
+    });
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (e.source !== window.parent || (hostOrigin !== '*' && e.origin !== hostOrigin) ||
+        !d || typeof d !== 'object' || d.imasjsx !== 1
+      ) {
+        return;
+      }
+      if (d.type === 'mathdone') { window.imasMathShim.receive(d); }
+    });
+    window.imasMathShim.onrender = function (node) {
+      if (!window.JXG || !window.JXG.boards) { return; }
+      for (var id in window.JXG.boards) {
+        var objs = window.JXG.boards[id].objectsList || [];
+        for (var i = 0; i < objs.length; i++) {
+          if (objs[i].rendNode === node && typeof objs[i].updateSize === 'function') {
+            try { objs[i].updateSize(); } catch (err) {}
+          }
+        }
+      }
+    };
+  }
 
   // Stand-ins for the host's answer boxes. Kept for the frame's lifetime, so a
   // value written here reads back the same.

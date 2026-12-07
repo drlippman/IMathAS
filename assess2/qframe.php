@@ -71,6 +71,11 @@ if (isset($_GET['theme']) && preg_match('/^[\w\-]+\.css$/', $_GET['theme']) &&
 if ($_SESSION['useed'] == 1) {
     $useeditor = 'noinit'; // for essay answer boxes
 }
+// mjsvg: the page has MathJax with SVG output, and will render this frame's
+// math, so header.php loads a stand-in (javascript/mathjaxshim.js) in place
+// of MathJax
+$mathjaxshim = (($_GET['mjsvg'] ?? '') === '1' &&
+    qsandbox_math_shim_ok($_SESSION['mathdisp'], $_SESSION['graphdisp']));
 
 $placeinhead = '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/assess2/vue/css/style.css?v=' . $lastvueupdate . '" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/assess2/print.css?v=' . $lastvueupdate . '" media="print">';
@@ -85,7 +90,7 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
 } else {
     $placeinhead .= '<script src="' . $staticroot . '/javascript/assess2_min.js?v=' . $lastvueupdate . '" type="text/javascript"></script>';
 }
-$placeinhead .= '<script src="' . $staticroot . '/javascript/qsandboxframe.js?v=120626j" type="text/javascript"></script>';
+$placeinhead .= '<script src="' . $staticroot . '/javascript/qsandboxframe.js?v=120626k" type="text/javascript"></script>';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=112226">
   <link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mqeditor.css?v=' . $lastvueupdate . '">';
 $placeinhead .= '<style>

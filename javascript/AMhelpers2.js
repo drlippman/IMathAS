@@ -2704,6 +2704,10 @@ function jsxAttr(s) {
   return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
+// Math in labels: if this page has MathJax with SVG output it renders the
+// frame's math, as for question frames (see "math for frames" below), and the
+// frame loads javascript/mathjaxshim.js. Otherwise the frame loads MathJax:
+//
 // MathJax for the frame, set up as header.php does for MathJax 4 (with the
 // MathJax 3 fallback for browsers without modules). Its startup typesets the
 // document after the board is built, catching labels JSXGraph made before
@@ -2743,23 +2747,30 @@ function jsxMathJaxHead(root, mjBase) {
     '<script nomodule id="MathJax-script-fb" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/startup.js"><\/script>';
 }
 
-function jsxFrameDoc(label, code, boxes) {
+// ASCIIMath labels are in backticks
+function jsxHasMath(code) {
+  return code.indexOf('`') !== -1;
+}
+
+// mathhost: this page renders the frame's math (qsbMathHost)
+function jsxFrameDoc(label, code, boxes, mathhost) {
   var root = (typeof staticroot !== 'undefined') ? staticroot : imasroot;
   var lib = root + '/assessment/libs/';
-  // ASCIIMath labels are in backticks
-  var mjBase = (code.indexOf('`') !== -1) ? jsxMathJaxBase(root) : null;
+  var shim = jsxHasMath(code) && mathhost;
+  var mjBase = (jsxHasMath(code) && !mathhost) ? jsxMathJaxBase(root) : null;
   // the CSP comes first, so nothing after it in the document can loosen it
   return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="connect-src ' +
       jsxAttr(jsxConnectSrc(mjBase)) + '; ' +
       'form-action \'none\'; base-uri \'none\'; object-src \'none\'">' +
     (mjBase ? jsxMathJaxHead(root, mjBase) : '') +
+    (shim ? '<script src="' + jsxAttr(root + '/javascript/mathjaxshim.js?v=120626b') + '"><\/script>' : '') +
     '<link rel="stylesheet" href="' + jsxAttr(lib + 'jsxgraph.min.css') + '">' +
     '<style>html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#fff}' +
       '#jxgboard_' + label + '{width:100%;height:100%}</style>' +
     '<script>window.imasJsxBoxes=' + jsxJsonForScript(boxes) +
       ';window.imasJsxHostOrigin=' + jsxJsonForScript(window.location.origin) + ';<\/script>' +
-    '<script src="' + jsxAttr(root + '/javascript/jsxframe.js?v=120526') + '"><\/script>' +
+    '<script src="' + jsxAttr(root + '/javascript/jsxframe.js?v=120626') + '"><\/script>' +
     '<script src="' + jsxAttr(lib + 'jsxgraphcore.js?v=' + jsxLibVer) + '"><\/script>' +
     '<script src="' + jsxAttr(root + '/javascript/mathparser_min.js?v=120526') + '"><\/script>' +
     '</head><body><div id="jxgboard_' + label + '"></div>' +
@@ -2782,6 +2793,13 @@ function jsxOnMessage(e) {
     var want = String(d.classes || '').split(/\s+/);
     ['ansgrn', 'ansred', 'ansyel', 'ansorg', 'ansnoans'].forEach(function (c) {
       entry.boardEl.classList.toggle(c, want.indexOf(c) !== -1);
+    });
+    return;
+  }
+  if (d.type === 'math') {
+    qsbMath(entry, d, function (msg) {
+      msg.imasjsx = 1;
+      entry.iframe.contentWindow.postMessage(msg, '*'); // its origin is opaque
     });
     return;
   }
@@ -2848,9 +2866,19 @@ function initJsxSandboxes(paramarr, baseel) {
     iframe.setAttribute('sandbox', 'allow-scripts');
     iframe.setAttribute('title', _('Interactive graph'));
     iframe.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;border:0;';
-    iframe.srcdoc = jsxFrameDoc(label, code, boxes);
     boardEl.appendChild(iframe);
-    jsxFrames.push({ iframe: iframe, boardEl: boardEl, boxIds: boxIds });
+    var entry = { iframe: iframe, boardEl: boardEl, boxIds: boxIds, mathhost: false, mathPending: 0 };
+    jsxFrames.push(entry);
+    if (!jsxHasMath(code)) {
+      iframe.srcdoc = jsxFrameDoc(label, code, boxes, false);
+      return;
+    }
+    // a board with math is built once it's known whether this page can
+    // render it; if not, the frame loads MathJax
+    qsbMathHost().then(function (mathhost) {
+      entry.mathhost = mathhost;
+      iframe.srcdoc = jsxFrameDoc(label, code, boxes, mathhost);
+    });
   });
 }
 
@@ -2920,6 +2948,159 @@ function qsbForQref(qref) {
 function qsbPost(entry, msg) {
   msg.qsb = 1;
   entry.iframe.contentWindow.postMessage(msg, entry.sameOrigin ? entry.origin : '*');
+}
+
+// ---- math for frames ----
+// If this page has MathJax with SVG output, frames (question frames, and
+// sandboxed jsxgraph boards) don't load MathJax of their own:
+// javascript/mathjaxshim.js in the frame sends the AsciiMath it finds here,
+// and gets back SVG. Whether the page can do that is checked once, before the
+// first frame is loaded (and assumed not to change after), and decides what
+// the frame is loaded with: a question frame is told in its URL, so it knows
+// to load MathJax if not. The frame only gets back what its own strings
+// render as.
+var qsbMathHostPromise = null;
+var qsbMathQueue = Promise.resolve();
+var qsbMathCache = new Map();  // AsciiMath -> {svg, label}
+var qsbMathCacheMax = 300;
+var qsbMathMaxEqs = 200;       // per request
+var qsbMathMaxLen = 5000;
+var qsbMathMaxPending = 2000;  // per frame
+
+// Resolves true if frames should get their math from this page: the display
+// preferences allow it (qsandboxcfg.mathshim, from header.php), and MathJax is
+// here with SVG output, which the reader can change to CHTML in MathJax's
+// menu. That's known once MathJax has started; if it hasn't within a few
+// seconds, frames load their own.
+function qsbMathHost() {
+  if (qsbMathHostPromise) { return qsbMathHostPromise; }
+  qsbMathHostPromise = new Promise(function (resolve) {
+    if (typeof qsandboxcfg !== 'object' || !qsandboxcfg || !qsandboxcfg.mathshim ||
+      typeof mathRenderer === 'undefined' || mathRenderer !== 'MathJax'
+    ) {
+      resolve(false);
+      return;
+    }
+    var gaveup = false;
+    var giveup = setTimeout(function () {
+      gaveup = true;
+      resolve(false);
+    }, 4000);
+    (function wait() {
+      var mj = window.MathJax;
+      if (gaveup) { return; }
+      if (!mj || !mj.startup || !mj.startup.promise) {
+        setTimeout(wait, 50);
+        return;
+      }
+      mj.startup.promise.then(function () {
+        var oj = window.MathJax.startup.output;
+        clearTimeout(giveup);
+        resolve(!!oj && oj.name === 'SVG' &&
+          (typeof window.MathJax.asciimath2svgPromise === 'function' ||
+            typeof window.MathJax.asciimath2svg === 'function'));
+      }, function () {
+        clearTimeout(giveup);
+        resolve(false);
+      });
+    })();
+  });
+  return qsbMathHostPromise;
+}
+
+// MathJax's stylesheet for SVG output, for the frame
+function qsbMathCss() {
+  var el = document.getElementById('MJX-SVG-styles');
+  return el ? String(el.textContent || '').substring(0, 500000) : '';
+}
+
+function qsbMathLabel(container) {
+  var sp = container.querySelector('mjx-speech');
+  var label = (sp && sp.getAttribute('aria-label')) || container.getAttribute('aria-label');
+  if (!label) {
+    ['data-semantic-speech-none', 'data-semantic-speech'].forEach(function (attr) {
+      var el = container.hasAttribute(attr) ? container : container.querySelector('[' + attr + ']');
+      label = label || (el && el.getAttribute(attr));
+    });
+  }
+  return String(label || '').substring(0, 5000);
+}
+
+// Renders one AsciiMath string. Resolves to {svg, label}, or null if it
+// can't be rendered; never rejects.
+function qsbMathConvert(str) {
+  if (typeof str !== 'string' || str.length > qsbMathMaxLen) { return Promise.resolve(null); }
+  if (qsbMathCache.has(str)) { return Promise.resolve(qsbMathCache.get(str)); }
+  function conv(opts) {
+    return window.MathJax.asciimath2svgPromise ? window.MathJax.asciimath2svgPromise(str, opts) :
+      Promise.resolve(window.MathJax.asciimath2svg(str, opts));
+  }
+  return Promise.resolve().then(function () {
+    // all the way through, so the spoken label is added
+    return conv({ display: false });
+  }).catch(function () {
+    // if that fails on math that's not in the page, stop once it's typeset
+    var opts = { display: false };
+    try { opts.end = window.MathJax._.core.MathItem.STATE.TYPESET; } catch (e) {}
+    return conv(opts);
+  }).then(function (container) {
+    var svg = container.querySelector('svg');
+    if (!svg) { return null; }
+    var label = qsbMathLabel(container);
+    // attributes for the explorer mean nothing without it
+    var els = svg.querySelectorAll('*');
+    for (var i = 0; i < els.length; i++) {
+      var attrs = els[i].attributes;
+      for (var j = attrs.length - 1; j >= 0; j--) {
+        if (/^(data-semantic|data-speech|aria-|role$|tabindex$)/.test(attrs[j].name)) {
+          els[i].removeAttribute(attrs[j].name);
+        }
+      }
+    }
+    var res = { svg: svg.outerHTML, label: label };
+    if (qsbMathCache.size >= qsbMathCacheMax) {
+      qsbMathCache.delete(qsbMathCache.keys().next().value);
+    }
+    qsbMathCache.set(str, res);
+    return res;
+  }).catch(function () {
+    return null;
+  });
+}
+
+// A frame's request to render math. entry: the frame's (it has iframe,
+// mathhost and mathPending); post sends it a message. Requests are done one
+// equation at a time, in turn, letting the page run in between: a frame
+// asking for a lot slows the others' math, not the page.
+function qsbMath(entry, d, post) {
+  var id = parseInt(d.id, 10);
+  if (isNaN(id) || !Array.isArray(d.eqs)) { return; }
+  var eqs = d.eqs.slice(0, qsbMathMaxEqs);
+  var res = eqs.map(function () { return null; });
+  function reply() {
+    if (!entry.iframe.isConnected) { return; }
+    var msg = { type: 'mathdone', id: id, res: res };
+    if (d.css) { msg.css = qsbMathCss(); }
+    post(msg);
+  }
+  if (!entry.mathhost || entry.mathPending + eqs.length > qsbMathMaxPending) {
+    reply();
+    return;
+  }
+  entry.mathPending += eqs.length;
+  qsbMathQueue = qsbMathQueue.then(function () {
+    return eqs.reduce(function (prev, str, i) {
+      return prev.then(function () {
+        return entry.iframe.isConnected ? qsbMathConvert(str) : null;
+      }).then(function (r) {
+        res[i] = r;
+        entry.mathPending--;
+        if (i % 10 === 9) {
+          return new Promise(function (resolve) { setTimeout(resolve, 0); });
+        }
+      });
+    }, Promise.resolve());
+  }).then(reply);
 }
 
 function qsbBuild(src, cfg) {
@@ -2992,10 +3173,17 @@ function qsbBuild(src, cfg) {
     canUpload: Object.keys(params).some(function (k) {
       return params[k] && typeof params[k] === 'object' && !!params[k].usetinymce;
     }),
-    uploading: 0, uploads: 0
+    uploading: 0, uploads: 0,
+    // this page renders the frame's math (qsbMath)
+    mathhost: false, mathPending: 0
   };
   qsbEntries.push(entry);
-  iframe.src = cfg.url;
+  // the frame is loaded once it's known whether this page can render its
+  // math, which its URL tells it: if not, it loads MathJax itself
+  qsbMathHost().then(function (mathhost) {
+    entry.mathhost = mathhost;
+    iframe.src = cfg.url + (mathhost ? '&mjsvg=1' : '');
+  });
   return entry;
 }
 
@@ -3432,6 +3620,8 @@ function qsbOnMessage(e) {
     qsbEnter(entry, d);
   } else if (d.type === 'upload') {
     qsbUpload(entry, d);
+  } else if (d.type === 'math') {
+    qsbMath(entry, d, function (msg) { qsbPost(entry, msg); });
   } else if (d.type === 'mqshow') {
     qsbMqShow(entry, d);
   } else if (d.type === 'mqpos') {
