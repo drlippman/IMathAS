@@ -28,9 +28,16 @@
 
 header('P3P: CP="ALL CUR ADM OUR"');
 $init_skip_csrfp = true;
-$init_session_start = true;
 require_once "init_without_validate.php";
 unset($init_skip_csrfp);
+
+// If the request came in on a hostname that won't share a session cookie with
+// basesiteurl's, re-send it there before starting a session on this one.
+$ltiorigurl = ltiCheckLaunchHost();
+session_start();
+if (isset($CFG['static_server']) && !empty($_SESSION['static_ok'])) {
+	$staticroot = $CFG['static_server'];
+}
 
 //Look to see if a hook file is defined, and include if it is
 if (isset($CFG['hooks']['bltilaunch'])) {
@@ -67,6 +74,86 @@ function reporterror($err) {
 	printf('<p>%s</p>', Sanitize::encodeStringForDisplay($err));
 	require_once "footer.php";
 	exit;
+}
+
+/*
+ * Everything after a launch redirects to basesiteurl, so the session cookie
+ * set during the launch has to be one the browser will send there. If the
+ * launch came in on a different hostname (e.g. site.com when basesiteurl uses
+ * www.site.com) and the cookie domain doesn't span both (domainlevel 0), the
+ * session is either not sent at all, or is sent alongside an older session
+ * cookie scoped to the basesiteurl host, which takes precedence over it.
+ *
+ * In that case, re-send the request to the basesiteurl host before a session
+ * is started here (a 307 keeps the method and POST body), passing along the
+ * host it was originally sent to, since that's what the LMS signed. This is
+ * only done, and only accepted, between hosts with the same root domain.
+ *
+ * Returns the URL the request was originally sent to if this request is one
+ * of those re-sends, or null if not.
+ */
+function ltiCheckLaunchHost() {
+	global $urlmode, $hostdomain, $sess_cookie_domain;
+
+	$base = parse_url($GLOBALS['basesiteurl'] ?? '');
+	$basehost = strtolower($base['host'] ?? '');
+
+	if (isset($_GET['ltiorighost'])) {
+		// already re-sent. Remove our addition so it's not seen as a launch param
+		$orighost = Sanitize::domainNameWithPort($_GET['ltiorighost']);
+		$_SERVER['REQUEST_URI'] = preg_replace('/[?&]ltiorighost=[^&]*$/', '', $_SERVER['REQUEST_URI']);
+		$_SERVER['QUERY_STRING'] = preg_replace('/(^|&)ltiorighost=[^&]*$/', '', $_SERVER['QUERY_STRING'] ?? '');
+		unset($_GET['ltiorighost'], $_REQUEST['ltiorighost']);
+		if (empty($orighost) || $basehost === '' ||
+			ltiRootDomain($orighost) !== ltiRootDomain($basehost)
+		) {
+			// not a host we'd have re-sent from; the signature check will
+			// be done against the current url, as normal
+			return null;
+		}
+		return $urlmode . $orighost . $_SERVER['REQUEST_URI'];
+	}
+
+	if (empty($base['scheme']) || $basehost === '') {
+		return null;
+	}
+	if ($basehost === strtolower($hostdomain[0])) {
+		return null;
+	}
+	if (ltiRootDomain($hostdomain[0]) !== ltiRootDomain($basehost)) {
+		return null;
+	}
+	// a leading dot means init.php scoped the cookie to a parent domain, which
+	// is fine if basesiteurl's host is under it too
+	if (!empty($sess_cookie_domain) && $sess_cookie_domain[0] === '.' &&
+		substr('.' . $basehost, -strlen($sess_cookie_domain)) === strtolower($sess_cookie_domain)
+	) {
+		return null;
+	}
+
+	header('Location: ' . $base['scheme'] . '://' . $base['host']
+		. (isset($base['port']) ? ':' . $base['port'] : '')
+		. $_SERVER['REQUEST_URI']
+		. (strpos($_SERVER['REQUEST_URI'], '?') === false ? '?' : '&')
+		. 'ltiorighost=' . rawurlencode(Sanitize::domainNameWithPort($_SERVER['HTTP_HOST'])),
+		true, 307);
+	exit;
+}
+
+/*
+ * The root domain of a hostname (port ignored): the last two labels, or as
+ * many as domainlevel says the site's cookie domain uses, if that's set to
+ * a number of labels (rather than 0 or 'host', for the full hostname).
+ */
+function ltiRootDomain($host) {
+	global $CFG;
+	$host = strtolower(explode(':', $host)[0]);
+	if (filter_var($host, FILTER_VALIDATE_IP)) {
+		return $host;
+	}
+	$level = $CFG['GEN']['domainlevel'] ?? -2;
+	$level = (is_numeric($level) && intval($level) != 0) ? abs(intval($level)) : 2;
+	return implode('.', array_slice(explode('.', $host), -$level));
 }
 
 function ltiUserCanTeach($userid) {
@@ -676,7 +763,8 @@ if (isset($_GET['launch'])) {
 	$server->add_signature_method($method);
 	$method2 = new OAuthSignatureMethod_HMAC_SHA256();
 	$server->add_signature_method($method2);
-	$request = OAuthRequest::from_request();
+	// if re-sent from another hostname, the signature is for the original url
+	$request = OAuthRequest::from_request(null, $ltiorigurl);
 	$base = $request->get_signature_base_string();
 	try {
 		$requestinfo = $server->verify_request($request);
@@ -2382,7 +2470,8 @@ if (isset($_GET['launch'])) {
 	$server = new OAuthServer($store);
 	$method = new OAuthSignatureMethod_HMAC_SHA1();
 	$server->add_signature_method($method);
-	$request = OAuthRequest::from_request();
+	// if re-sent from another hostname, the signature is for the original url
+	$request = OAuthRequest::from_request(null, $ltiorigurl);
 	$base = $request->get_signature_base_string();
 	try {
 		$requestinfo = $server->verify_request($request);
