@@ -12,6 +12,10 @@ namespace IMathAS\assess2\questions;
  *  - style rules, each selector under the question's wrapper (the prefix,
  *    like .qscope3). A leading html, body, :root or the prefix itself means
  *    the wrapper. Rules that hold other rules (CSS nesting) are dropped.
+ *    So are selectors that could match on what's outside the wrapper: ones
+ *    that reach its siblings, and ones with combinators inside :is(),
+ *    :where(), :not() and the like, which are matched against the whole
+ *    page (see bracketsOk).
  *  - @media, @supports, @container and @layer blocks, scoped the same way.
  *  - @keyframes, renamed to be the question's own, along with the animation
  *    and animation-name declarations that use them. (Not renamed if asked:
@@ -32,6 +36,10 @@ class CssScoper
     const NOT_IN_PRELUDE = array('{', '}', ';', 'bad', 'url', 'at');
     // token types that can't be in a block of declarations
     const NOT_IN_BLOCK = array('{', '}', 'bad', 'at');
+    // selector functions that take a position, like 2n+1
+    const NTH_FNS = array('nth-child', 'nth-last-child', 'nth-of-type', 'nth-last-of-type', 'nth-col', 'nth-last-col');
+    // the ones that can also take selectors: 2n+1 of .x
+    const NTH_OF_FNS = array('nth-child', 'nth-last-child');
     const WS = " \t\n\r\f";
     const NEWLINE = "\n\r\f";
 
@@ -382,6 +390,37 @@ class CssScoper
         return $i;
     }
 
+    private function trimWs(array $toks): array
+    {
+        $toks = array_slice($toks, $this->skipWs($toks, 0));
+        while ($toks && end($toks)[0] === 'ws') {
+            array_pop($toks);
+        }
+        return $toks;
+    }
+
+    /**
+     * The tokens (with matching brackets) that aren't inside brackets.
+     */
+    private function outer(array $toks): array
+    {
+        $out = [];
+        $depth = 0;
+        foreach ($toks as $tok) {
+            $type = $tok[0];
+            if ($type === ')' || $type === ']') {
+                $depth--;
+            }
+            if ($depth === 0) {
+                $out[] = $tok;
+            }
+            if ($type === '(' || $type === 'fn' || $type === '[') {
+                $depth++;
+            }
+        }
+        return $out;
+    }
+
     /**
      * Split tokens (with matching brackets, and no braces) on a token type,
      * where it's not inside brackets.
@@ -560,10 +599,7 @@ class CssScoper
      */
     private function selector(array $sel): string
     {
-        $sel = array_slice($sel, $this->skipWs($sel, 0));
-        while ($sel && end($sel)[0] === 'ws') {
-            array_pop($sel);
-        }
+        $sel = $this->trimWs($sel);
         if (!$sel) {
             return '';
         }
@@ -580,7 +616,7 @@ class CssScoper
         }
         if ($end === 0) {
             // .qscope3 ~ p would be outside the question
-            if ($this->isSiblingCombinator($sel[0])) {
+            if ($this->isSiblingCombinator($sel[0]) || !$this->bracketsOk($sel, false)) {
                 return '';
             }
             return $this->prefix . ' ' . $this->text($sel);
@@ -589,6 +625,7 @@ class CssScoper
         // the rest applies to the wrapper itself (body.x, :root:hover) until
         // its first combinator, which has to lead into the question
         $rest = array_slice($sel, $end);
+        $own = count($rest); // how many of its tokens are about the wrapper
         $depth = 0;
         foreach ($rest as $k => $tok) {
             $type = $tok[0];
@@ -598,6 +635,7 @@ class CssScoper
                     return '';
                 }
                 if ($type === 'ws' || ($type === 'd' && $tok[1] === '>')) {
+                    $own = $k;
                     break;
                 }
             }
@@ -607,7 +645,113 @@ class CssScoper
                 $depth--;
             }
         }
+        if (!$this->bracketsOk(array_slice($rest, 0, $own), true) ||
+            !$this->bracketsOk(array_slice($rest, $own), false)
+        ) {
+            return '';
+        }
         return $this->prefix . $this->text($rest);
+    }
+
+    /**
+     * Whether what's in a selector's brackets keeps it inside the question.
+     * The prefix only places the element a selector starts from. A selector
+     * inside :is(), :where(), :not() or :nth-child(.. of ..) is matched
+     * against the whole page: p:is(body.x *) is any p inside a body.x. So
+     * those may only say more about the element they're on, with no
+     * combinators. :has() looks from the element it's on, so it may have
+     * them, other than ones that lead from the wrapper to its siblings.
+     *
+     * @param bool $onWrapper  Whether the tokens are about the wrapper, not
+     *   something inside it
+     */
+    private function bracketsOk(array $toks, bool $onWrapper): bool
+    {
+        $n = count($toks);
+        for ($i = 0; $i < $n; $i++) {
+            $type = $toks[$i][0];
+            if ($type === 'fn') {
+                $name = $toks[$i][2];
+                $args = [];
+                $depth = 1;
+                while (++$i < $n) {
+                    $t = $toks[$i][0];
+                    if ($t === '(' || $t === 'fn' || $t === '[') {
+                        $depth++;
+                    } else if (($t === ')' || $t === ']') && --$depth === 0) {
+                        break;
+                    }
+                    $args[] = $toks[$i];
+                }
+                if (!$this->functionOk($name, $args, $onWrapper)) {
+                    return false;
+                }
+            } else if ($type === '[') {
+                // an attribute selector: names, operators and strings
+                while (++$i < $n && $toks[$i][0] !== ']') {
+                    if (!in_array($toks[$i][0], ['ws', 'id', 'd', 'str'], true)) {
+                        return false;
+                    }
+                }
+            } else if ($type === '(' || $type === ')' || $type === ']') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Whether a function in a selector, like :not(), keeps it inside the
+     * question, given the tokens between its brackets.
+     */
+    private function functionOk(string $name, array $args, bool $onWrapper): bool
+    {
+        if ($name === 'has') {
+            // html:has(~ p) would be the wrapper's siblings
+            foreach ($onWrapper ? $this->outer($args) : [] as $tok) {
+                if ($this->isSiblingCombinator($tok)) {
+                    return false;
+                }
+            }
+            return $this->bracketsOk($args, false);
+        }
+        if (in_array($name, self::NTH_FNS, true)) {
+            // a position, like 2n+1; then for some, "of" and selectors
+            foreach ($args as $k => $tok) {
+                if ($tok[0] === 'id' && strtolower($tok[2]) === 'of') {
+                    // which of its siblings match is counted, so on the
+                    // wrapper this would tell about its siblings
+                    return !$onWrapper && in_array($name, self::NTH_OF_FNS, true) &&
+                        $this->compoundsOk(array_slice($args, $k + 1), false);
+                }
+                $plain = ($tok[0] === 'ws' || $tok[0] === 'id' || ($tok[0] === 'd' &&
+                    ($tok[1] === '+' || $tok[1] === '-' || ctype_digit($tok[1][0]))));
+                if (!$plain) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        // :is(), :where(), :not(), and any other
+        return $this->compoundsOk($args, $onWrapper);
+    }
+
+    /**
+     * Whether a list of selectors is free of combinators, so each is only
+     * about one element, and what's in their brackets is ok too.
+     */
+    private function compoundsOk(array $toks, bool $onWrapper): bool
+    {
+        foreach ($this->split($toks, ',') as $sel) {
+            foreach ($this->outer($this->trimWs($sel)) as $tok) {
+                if ($tok[0] === 'ws' || $this->isSiblingCombinator($tok) ||
+                    ($tok[0] === 'd' && $tok[1] === '>')
+                ) {
+                    return false;
+                }
+            }
+        }
+        return $this->bracketsOk($toks, $onWrapper);
     }
 
     /**
