@@ -156,6 +156,8 @@ class DrawingAnswerBox implements AnswerBox
             $origxmin = $settings[0];
             $origymin = $settings[2];
         }
+        $settings[6] = intval($settings[6]);
+        $settings[7] = intval($settings[7]);
         if (empty($background)) {$background = '';}
 
         if ($answerformat[0] == 'numberline') {

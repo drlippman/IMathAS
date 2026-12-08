@@ -661,6 +661,26 @@ class Sanitize
 		return signfileurls(myhtmLawed($unsafeContent));
 	}
 
+	/**
+	 * Sanitize OUTGOING question writer HTML, for a question shown on the page
+	 * without its scripts. Like outgoingHtml, but keeps ids, so the question's
+	 * CSS can use them, unless they look like ids the system generates (see
+	 * imas_question_id_allowed).
+	 *
+	 * @param $unsafeContent string The content to sanitize.
+	 * @return string The sanitized content.
+	 */
+	public static function outgoingQuestionHtml($unsafeContent) {
+		return signfileurls(myhtmLawed($unsafeContent, [
+			'deny_attribute' => 'on*',
+			// htmLawed's default drops an id it has already seen in this
+			// request, in any call: the solution would lose the ids the
+			// question text uses, as would a question generated twice
+			'unique_ids' => 0,
+			'hook_tag' => 'imas_htmlawed_tag_hook_question'
+		]));
+	}
+
 
 	/**
 	 * Sanitize INCOMING content containing HTML. Use this when you want valid HTML to be passed

@@ -109,7 +109,7 @@ class MatchingAnswerBox implements AnswerBox
             $itemperanscol = ceil(count($randakeys) / $ncol);
         }
         if (substr($displayformat, 0, 8) == "limwidth") {
-            $divstyle = 'style="max-width:' . substr($displayformat, 8) . 'px;"';
+            $divstyle = 'style="max-width:' . floatval(substr($displayformat, 8)) . 'px;"';
         } else {
             $divstyle = '';
         }

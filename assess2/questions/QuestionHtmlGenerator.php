@@ -2031,7 +2031,8 @@ class QuestionHtmlGenerator
 
     /**
      * Sanitize question writer HTML, for questions whose owner can't use
-     * scripts: removes scripts, on* handlers, ids, and style/link tags.
+     * scripts: removes scripts, on* handlers, style/link tags, and ids that
+     * look like the system's own (see Sanitize::outgoingQuestionHtml).
      *
      * @param mixed $html A string, or an array of them (nested arrays are
      *                    handled). Values that aren't strings are left as is.
@@ -2050,7 +2051,7 @@ class QuestionHtmlGenerator
         }
         // on a regex failure (null), htmLawed still removes the script tags
         $stripped = preg_replace('/<script.*?<\/script>/is', 'Scripts Disabled', $html);
-        return Sanitize::outgoingHtml($stripped ?? $html);
+        return Sanitize::outgoingQuestionHtml($stripped ?? $html);
     }
 
     // a <style> block: 1 is its attributes, 2 its CSS

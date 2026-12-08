@@ -173,8 +173,8 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
     $yvar = 'y';
     $hasaxislabels = false;
     if (isset($lbl) && count($lbl) > 3) {
-        $xvar = $lbl[2];
-        $yvar = $lbl[3];
+        $xvar = Sanitize::encodeStringForJavascript($lbl[2]);
+        $yvar = Sanitize::encodeStringForJavascript($lbl[3]);
         if ($xvar != '' && $xvar != 'off') {
             // ASnoreg: keep axis labels out of the explorable elements; the window description covers them
             $commands .= "ASnoreg++;text([{$winxmax},0],\"{$xvar}\",\"aboveleft\");ASnoreg--;";
@@ -300,7 +300,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                 $function[6] = intval($function[6]);
             }
             $path = 'fontfill="' . $function[4] . '";';
-            $path .= 'text([' . evalbasic($function[1], true) . ',' . evalbasic($function[2], true) . '],"' . $function[3] . '","' . $function[5] . '",' . $function[6] . ');';
+            $path .= 'text([' . evalbasic($function[1], true) . ',' . evalbasic($function[2], true) . '],"' . Sanitize::encodeStringForJavascript($function[3]) . '","' . $function[5] . '",' . $function[6] . ');';
             $coord = '(' . $function[1] . ',' . $function[2] . ')';
             $alt .= sprintf(_('Text label, color %s, at %s reading: %s'), $function[4], $coord, $function[3]) . '. ';
             $allcolors[] = $function[4];
@@ -927,7 +927,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
         }
         return $out;
     } else {
-        $out = "<embed type='image/svg+xml' align='middle' width='$plotwidth' height='$plotheight' script='$commands' />\n";
+        $out = "<embed type='image/svg+xml' align='middle' width='$plotwidth' height='$plotheight' script='".Sanitize::encodeStringForDisplay($commands)."' />\n";
         if ($fracx !== null) {
             $out = addfractionaxislabels($out, $fracx);
         }
@@ -1040,8 +1040,12 @@ function addlabel($plot, $x, $y, $lbl, $color = "black", $loc = "", $angle = 0, 
             return $plot . $alt;
         }
     }
-    $lbl = str_replace("'", '&apos;', $lbl);
-    $lbl = str_replace('"', '\\"', $lbl);
+    //$lbl = str_replace("'", '&apos;', $lbl);
+    //$lbl = str_replace('"', '\\"', $lbl);
+    $lbl = Sanitize::encodeStringForDisplay($lbl);
+    $color = Sanitize::encodeStringForDisplay($color);
+    $loc = Sanitize::encodeStringForDisplay($loc);
+    $angle = Sanitize::encodeStringForDisplay($angle);
 
     $outstr = 'fontfill="' . $color . '";';
     if ($size > 0) {
@@ -1066,8 +1070,12 @@ function addlabelabs($plot, $x, $y, $lbl, $color='black', $loc='', $angle='', $a
             return $plot . $alt;
         }  
     }
-    $lbl = str_replace("'", '&apos;', $lbl);
-    $lbl = str_replace('"', '\\"', $lbl);
+    //$lbl = str_replace("'", '&apos;', $lbl);
+    //$lbl = str_replace('"', '\\"', $lbl);
+    $lbl = Sanitize::encodeStringForDisplay($lbl);
+    $color = Sanitize::encodeStringForDisplay($color);
+    $loc = Sanitize::encodeStringForDisplay($loc);
+    $angle = Sanitize::encodeStringForDisplay($angle);
     if ($angle !== '') {
         $plot = str_replace("' />", "fontfill=\"$color\";textabs([$x,$y],\"$lbl\",\"$loc\",\"$angle\");' />", $plot);
     } elseif ($loc !== '') {

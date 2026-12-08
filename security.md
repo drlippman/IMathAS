@@ -35,9 +35,12 @@ an array of the owner user ids it's true for.
   use scripts. When allowed and the question contains scripts, it will 
   be displayed in a sandboxed iframe unless the option below is used. 
   Where script is not allowed, the question's output is
-  sanitized and shown on the page: scripts, event handlers and ids are
-  removed. jsxgraph boards still work: each runs in its own sandboxed
-  iframe.
+  sanitized and shown on the page: scripts and event handlers are
+  removed, as are ids that look like ones the system generates (answer
+  inputs, question wrappers, page layout); other ids are kept, so the
+  question's CSS can use them. The reserved ids are listed in
+  `imas_question_id_allowed` in `includes/htmLawed.php`. jsxgraph boards
+  still work: each runs in its own sandboxed iframe.
 
 - `$CFG['allow-question-script-unsandboxed']` (default `false`): the
   question's scripts run directly on the page, unsanitized and not

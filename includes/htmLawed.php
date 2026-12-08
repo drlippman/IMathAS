@@ -99,13 +99,74 @@ function imas_filter_style_attr($style) {
 }
 
 /**
- * htmLawed hook_tag callback: builds tags as htmLawed does by default,
- * after filtering any style attribute through imas_filter_style_attr.
+ * Whether an id a question writer gave an element (as htmLawed outputs it)
+ * may be kept in a sanitized question, where ids are allowed so the
+ * question's CSS can use them. It must be a plain token, and not look like an
+ * id the system generates: an element with such an id could be found in place
+ * of the real one, by getElementById or a #id selector, like a fake
+ * questionwrap3 holding its own inputs.
+ *
+ * The reserved ids are matched from the start, without regard to case, so
+ * most entries reserve everything starting with them; those ending in $ are
+ * whole ids. They cover more than is in use now, on purpose: a writer who
+ * hits one can pick another id. When adding ids to the question display or
+ * the pages that show questions, check they're covered here.
  */
-function imas_htmlawed_tag_hook($ele, $attrs = 0) {
+function imas_question_id_allowed($id) {
+	if (!is_string($id) || strlen($id) > 64 || !preg_match('/^[A-Za-z][\w-]*$/D', $id)) {
+		return false;
+	}
+	return !preg_match('~^(?:
+		# question inputs and wrappers, like qn5, qn1002-3, qnwrap5, questionwrap5, tc5, qs5, sw5
+		qn | question | questionwrap | qwrap | qsb | qsandbox | qsep$ | qform$ | (?:tc|qs|sw|tr|trq)\d | swgen
+		# per-question UI: previews, tips, show answer, scores, feedback, help
+		| p\d | pbtn | preview | tip(?:s\d|id) | tooltip- | hovertips | ans\d | showans | score
+		| results\d | fb(?:\d|-|lbl) | q(?:help|htip|more|select|prev|next|nav|d[-_]) | dsbox
+		| seqgrp | writtenexample | (?:img|link|tab|lib|bi|cb)\d | liblist | togbtn | unhidelink
+		| numchked | (?:file|video)(?:embedbtn|iframe) | file(?:tog|del) | newfile
+		# equation editor, text editor and entry helpers
+		| mq | eh(?:dd(?:text)?)?$ | autosuggest$ | aria(?:live|status)$ | tiny | mce | editor
+		# drawing, graphs and applets
+		| canvas(?:\d|es$|gbr|lp) | drawtools | a(?:11|ll)ydraw | (?:cur|mousein|temp)target$
+		| shaderegions | slid\d | norm(?:left|right) | lpbuf | asfrac | asnewid | chem(?:draw|sa)
+		| jxg | jsx | ggb | geogebra | constructiframe | magglass | inplacecalc
+		# page layout, navigation and dialogs
+		| header | navlist | topnavmenu$ | centercontent$ | (?:page)?skipnav$ | skip-question
+		| ltimenu | app$ | gb_ | (?:claim|confirm|duedialog|error)_ | errorslist$ | assess | drill
+		| livepoll | resource- | timer | rub(?:ric|link|type) | breakdowninstr$ | embedspacer$
+		| fixedseed | use(?:check|infixed) | brokenmsg
+		| (?:state|seed|password|next|prev|remaining|warning|showopts|aftertext|excusedlist
+			|addtogroup|attach-upload|chkspan|toscoreqn|theform|points|pointsheader|statusmsg)$
+		# libraries, and names the page scripts test for as globals before using
+		# them: an element with an id is also a property of window by that name
+		| imas | imathas | mathjax | mjx | katex | goog | yt_ | player | init
+		| (?:jquery|zepto|yt|desmos|kekule|heicto|csrfp|io|mol|cid|callback|callbackstack
+			|drawla|drawpics|drawpictures|exiturl|staticroot|apibase|i18njs|usertype|uselocaljs
+			|mathrenderer|rendermathnode|nomathrender|usingasciimath|asnosvg|amnomathml
+			|gbassessdata|isimathasassessment|sendltiresizemsg|altfilesendpoint)$
+		)~xi', $id);
+}
+
+/**
+ * htmLawed hook_tag callback: builds tags as htmLawed does by default, after
+ * filtering any style attribute through imas_filter_style_attr, and removing
+ * ids (unless $keepIds) and the attributes that tie a control to a form.
+ */
+function imas_htmlawed_tag_hook($ele, $attrs = 0, $keepIds = false) {
 	static $emptyEleAr = array('area'=>1, 'br'=>1, 'col'=>1, 'command'=>1, 'embed'=>1, 'hr'=>1, 'img'=>1, 'input'=>1, 'isindex'=>1, 'keygen'=>1, 'link'=>1, 'meta'=>1, 'param'=>1, 'source'=>1, 'track'=>1, 'wbr'=>1);
 	if (!is_array($attrs)) { // closing tag
 		return "</$ele>";
+	}
+	// deny_attribute isn't enough for ids: htmLawed turns the deprecated name
+	// of an a, img, iframe or map into an id after applying it
+	if (!$keepIds) {
+		unset($attrs['id']);
+	}
+	// form elements aren't allowed, so form could only attach a control to one
+	// of the page's own forms, and formaction etc. change where and how that
+	// form submits
+	foreach (['form', 'formaction', 'formenctype', 'formmethod', 'formnovalidate', 'formtarget'] as $formattr) {
+		unset($attrs[$formattr]);
 	}
 	if ($ele == 'iframe') {
 		// srcdoc content runs same-origin with the page (unless sandboxed
@@ -123,6 +184,18 @@ function imas_htmlawed_tag_hook($ele, $attrs = 0) {
 		$attrStr .= " {$k}=\"{$v}\"";
 	}
 	return "<{$ele}{$attrStr}". (isset($emptyEleAr[$ele]) ? ' /' : ''). '>';
+}
+
+/**
+ * htmLawed hook_tag callback for sanitized question content: as
+ * imas_htmlawed_tag_hook, but keeps the ids imas_question_id_allowed allows.
+ * Use with a deny_attribute that doesn't list id.
+ */
+function imas_htmlawed_tag_hook_question($ele, $attrs = 0) {
+	if (is_array($attrs) && isset($attrs['id']) && !imas_question_id_allowed($attrs['id'])) {
+		unset($attrs['id']);
+	}
+	return imas_htmlawed_tag_hook($ele, $attrs, true);
 }
 
 /**
