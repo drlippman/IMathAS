@@ -92,19 +92,19 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
 }
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=112226">
   <link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mqeditor.css?v=' . $lastvueupdate . '">';
-$placeinhead .= '<style>
+/* the page sizes the frame to fit, so no vertical scrolling; wide content
+     can scroll sideways */
+/* the essay editor when it is inline (see qsandboxframe.js): toolbar and
+     content in one box */
+  $placeinhead .= '<style>
   html, body { margin: 0 !important; padding: 0 !important;
     background-color: transparent !important; min-width: 0 !important; }
-  /* the page sizes the frame to fit, so no vertical scrolling; wide content
-     can scroll sideways */
   html { overflow-x: auto; overflow-y: hidden; }
   .mainbody { margin: 0 !important; padding: 0 !important; }
   #qsbroot { position: relative; display: flow-root; }
   #qsbroot > .questionpane { margin: 0 !important; padding: 0 !important; }
-  #qsbroot .question { margin-top: 0 !important; background-image: none !important; }
+  #qsbroot .question { margin-top: 0 !important; }
   #qsbroot .question > p:first-child { padding-top: 0 !important; }
-  /* the essay editor when it is inline (see qsandboxframe.js): toolbar and
-     content in one box */
   .qsbed { border: 1px solid #ccc; background-color: #fff; margin: 5px; }
   .qsbed .tox.tox-tinymce-inline .tox-editor-header { border: 0;
     border-bottom: 1px solid #ccc; border-radius: 0; }
