@@ -63,9 +63,8 @@ $contents .= "';
 \$imasroot = \"{$_POST['imasroot']}\";
 
 //base site url - use when generating full URLs to site pages.
-//This was set from the address used during install.  Update it (and \$httpmode)
+//This was set from the address used during install.  Update it
 //if the site's domain, protocol, or path changes.
-\$httpmode = '{$httpmode}';
 \$GLOBALS['basesiteurl'] = \"{$basesiteurl}\";
 
 //mimetex path

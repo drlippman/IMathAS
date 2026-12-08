@@ -75,7 +75,8 @@ if (!is_string($regurl) || stripos($regurl, 'https://') !== 0 ||
 // Submit registration request
 
 $uniqid = uniqid();
-$domain = Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']);
+$baseurlparts = parse_url($GLOBALS['basesiteurl']);
+$domain = $baseurlparts['host'] . (isset($baseurlparts['port']) ? ':' . $baseurlparts['port'] : '');
 
 $post = [
     'application_type' => 'web',

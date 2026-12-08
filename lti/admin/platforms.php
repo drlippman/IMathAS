@@ -99,9 +99,10 @@ echo '<div class=breadcrumb>'.$breadcrumbbase;
 echo '<a href="../../admin/admin2.php">'._('Admin').'</a> ';
 echo '&gt; '._('LTI 1.3 Platforms').'</div>';
 
-$domain = Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']);
+$baseurlparts = parse_url($GLOBALS['basesiteurl']);
+$domain = $baseurlparts['host'] . (isset($baseurlparts['port']) ? ':' . $baseurlparts['port'] : '');
 
-$domainsite = $httpmode . Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']);
+$domainsite = $baseurlparts['scheme'] . '://' . $domain;
 
 echo '<h1>'._('LTI 1.3 Platforms').'</h1>';
 
