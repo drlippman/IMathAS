@@ -3231,7 +3231,9 @@ function qsbMaybeStart(entry) {
     params: entry.params,
     enableMQ: !!entry.enableMQ,
     disabled: disabled,
-    baseurl: window.location.href,
+    // for resolving relative URLs only: no query string or hash, which can
+    // carry ids (the student's uid on gradebook views)
+    baseurl: window.location.origin + window.location.pathname,
     // the equation editor palette is shown here (qsbMqShow)
     remotemq: (typeof MQeditor === 'object' && typeof MQeditor.showRemote === 'function')
   });

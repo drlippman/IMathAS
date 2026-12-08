@@ -89,7 +89,7 @@
   var mqEl = null;      // equation editor field the page's palette is for
   var mqTipEl = null;   // the field its entry tip is showing under, if any
   var view = null;      // {t, h}: part of the frame showing on the page
-  var baseUrl = '';     // the page's URL, for links and the editor's URLs
+  var baseUrl = '';     // the page's URL (no query), for links and the editor's URLs
 
   function post(msg) {
     msg.qsb = 1;
