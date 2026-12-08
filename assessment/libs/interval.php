@@ -85,7 +85,7 @@ function linegraph($intvs) {
 	if ($_SESSION['graphdisp']==0) {
 		return $alt;
 	} else {
-		return "<embed type='image/svg+xml' align='middle' width='$settings[3]' height='$settings[4]' src='{$GLOBALS['imasroot']}/javascript/d.svg' script='$commands' />\n";
+		return "<embed type='image/svg+xml' align='middle' width='" . (is_numeric($settings[3]) ? $settings[3] : 300) . "' height='" . (is_numeric($settings[4]) ? $settings[4] : 70) . "' src='{$GLOBALS['imasroot']}/javascript/d.svg' script='" . Sanitize::encodeStringForDisplay($commands) . "' />\n";
 	}
 
 }
@@ -161,7 +161,7 @@ function linegraphbrackets($intvs) {
 	if ($_SESSION['graphdisp']==0) {
 		return $alt;
 	} else {
-		return "<embed type='image/svg+xml' align='middle' width='$settings[3]' height='$settings[4]' src='{$GLOBALS['imasroot']}/javascript/d.svg' script='$commands' />\n";
+		return "<embed type='image/svg+xml' align='middle' width='" . (is_numeric($settings[3]) ? $settings[3] : 300) . "' height='" . (is_numeric($settings[4]) ? $settings[4] : 70) . "' src='{$GLOBALS['imasroot']}/javascript/d.svg' script='" . Sanitize::encodeStringForDisplay($commands) . "' />\n";
 	}
 
 }

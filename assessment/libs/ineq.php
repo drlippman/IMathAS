@@ -220,7 +220,7 @@ function ineqbetweenplot($funcs) {
 		}
 		$p = implode('<table', $parts);
 	} else {
-		$p = str_replace("' />","fill=\"trans$fillcolor\";strokewidth=0;ASnoreg++;$path;ASnoreg--;' />",$p);
+		$p = str_replace("' />","fill=\"trans" . asciisvgstr($fillcolor) . "\";strokewidth=0;ASnoreg++;$path;ASnoreg--;' />",$p);
 	}
 	return $p;
 }

@@ -663,7 +663,8 @@ for more details.*/
     div.style.fontSize = (fontsize * .9) + 'px';
     div.style.textAlign = 'left';
     if (fontfill != "none") { div.style.color = fontfill; }
-    div.innerHTML = st;
+    // set as text, so markup in a label is shown rather than parsed
+    div.textContent = st;
     p[1] = height - p[1];
     fo.setAttribute('x', p[0] - fontsize / 2);
     fo.setAttribute('y', p[1] - fontsize / 2);
