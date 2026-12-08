@@ -7,6 +7,17 @@ if (file_exists("config.php")) {
 if (isset($_POST['dbserver'])) {
 	$_POST['imasroot'] = rtrim(trim($_POST['imasroot']), ' /');
 
+	//form a static base site url from the address the installer is being run at
+	$httpmode = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] == 'on')
+		|| (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https')
+		? 'https://' : 'http://';
+	//same cleanup as Sanitize::domainNameWithPort, which isn't loaded here
+	$sitehost = preg_replace('/[^\da-z\.:-]/i', '', $_SERVER['HTTP_HOST'] ?? '');
+	if (!preg_match('/^[\da-z\.-]+(:\d+)?/i', $sitehost, $hostmatch)) {
+		$hostmatch = array('localhost');
+	}
+	$basesiteurl = $httpmode . $hostmatch[0] . $_POST['imasroot'];
+
 	$contents = "<?php
 //IMathAS Math Config File.  Adjust settings here!
 
@@ -52,10 +63,10 @@ $contents .= "';
 \$imasroot = \"{$_POST['imasroot']}\";
 
 //base site url - use when generating full URLs to site pages.
-\$httpmode = (isset(\$_SERVER['HTTPS']) && \$_SERVER['HTTPS'] == 'on')
-    || (isset(\$_SERVER['HTTP_X_FORWARDED_PROTO']) && \$_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https')
-	? 'https://' : 'http://';
-\$GLOBALS['basesiteurl'] = \$httpmode . Sanitize::domainNameWithPort(\$_SERVER['HTTP_HOST']) . \$imasroot;
+//This was set from the address used during install.  Update it (and \$httpmode)
+//if the site's domain, protocol, or path changes.
+\$httpmode = '{$httpmode}';
+\$GLOBALS['basesiteurl'] = \"{$basesiteurl}\";
 
 //mimetex path
 \$mathimgurl = \"{$_POST['mathimgurl']}\";
