@@ -75,7 +75,7 @@ var usertype = <?php if (isset($teacherid)) { echo 2; } else if (isset($tutorid)
 <?php if (!empty($CFG['nocommathousandsseparator'])) { echo 'var commasep = false;'; } ?>
 <?php if (isset($CFG['S3']['altendpoint'])) { echo 'var altfilesendpoint = "'.Sanitize::encodeStringForDisplay($CFG['S3']['altendpoint']).'";';} ?>
 </script>
-<script src="<?php echo $staticroot;?>/javascript/general.js?v=120726c"></script>
+<script src="<?php echo $staticroot;?>/javascript/general.js?v=120826"></script>
 <?php
 if (empty($isQuestionFrame)) {
 	require_once __DIR__ . '/includes/questionsandbox.php';

@@ -1617,14 +1617,14 @@ function sendLTIresizemsg() {
 	}
 }
 
-// True if a message came from a question sandbox frame (see the question
-// sandbox in AMhelpers2.js), or a frame inside one. Those run untrusted
-// question script, and talk to the page only through their own protocol, so
-// the generic handlers - which resize elements by id, or set answer box
-// values - must ignore them.
+// True if a message came from a question sandbox frame or a sandboxed
+// jsxgraph board's frame (see both in AMhelpers2.js), or a frame inside one.
+// Those run untrusted question script, and talk to the page only through
+// their own protocol, so the generic handlers - which resize elements by id,
+// or set answer box values - must ignore them.
 function isQuestionSandboxSource(src) {
 	if (!src) { return false; }
-	var frames = document.querySelectorAll('iframe.qsandbox-frame');
+	var frames = document.querySelectorAll('iframe.qsandbox-frame,iframe.jsxsandbox-frame');
 	if (frames.length === 0) { return false; }
 	// walk up from the sender: parent is readable across origins
 	for (var depth = 0; depth < 20 && src && src !== window; depth++) {
@@ -1639,6 +1639,30 @@ function isQuestionSandboxSource(src) {
 		}
 	}
 	return false;
+}
+
+// May a message from src set the value of el (imathas.update)? A frame that
+// is in a question may only set inputs of that same question: what it shows
+// is up to the question's writer, who has no say over other questions.
+// Messages that aren't from a frame in a question (this page, the page
+// embedding it, frames in other content) may set any.
+function messageMaySetInput(src, el) {
+	var frames = document.getElementsByTagName('iframe');
+	var frame = null;
+	try {
+		// the frame here the sender is in: its own, or one it's nested in
+		for (var depth = 0; depth < 20 && src && src !== window && !frame; depth++) {
+			for (var i = 0; i < frames.length; i++) {
+				if (frames[i].contentWindow === src) { frame = frames[i]; break; }
+			}
+			if (src.parent === src) { break; }
+			src = src.parent;
+		}
+	} catch (e) {
+		return false;
+	}
+	var qwrap = frame ? jQuery(frame).closest('[id^="questionwrap"]')[0] : null;
+	return !qwrap || jQuery.contains(qwrap, el);
 }
 
 jQuery(document).ready(function($) {
@@ -1671,16 +1695,21 @@ jQuery(document).ready(function($) {
 			$("#"+edata[0]).height(edata[1]);
 		} else if (typeof e.originalEvent.data=='string' && e.originalEvent.data.match(/imathas\.update/)) {
 			var edata = JSON.parse(e.originalEvent.data);
+			var target = null;
 			if ("qn" in edata) {
-				var qn = edata['qn'].replace(/[^\d]/, "");
+				var qn = String(edata['qn']).replace(/[^\d]/, "");
 				if (qn != "") {
-					$("#qn"+qn).val(edata['value']).trigger('change');
+					target = document.getElementById("qn"+qn);
 				}
 			} else {
-				var id = edata['id'].replace(/[^\w\-]/, "");
-				if ($("#"+id).hasClass("allowupdate")) {
-					$("#"+id).val(edata['value']).trigger('change');;
+				var id = String(edata['id']).replace(/[^\w\-]/, "");
+				target = document.getElementById(id);
+				if (target && !$(target).hasClass("allowupdate")) {
+					target = null;
 				}
+			}
+			if (target && messageMaySetInput(e.originalEvent.source, target)) {
+				$(target).val(edata['value']).trigger('change');
 			}
 		}
 	});

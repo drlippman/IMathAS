@@ -117,7 +117,7 @@ function init(paramarr, enableMQ, baseel) {
   }
 
   // questions in the question sandbox are set up in their frames
-  var sandboxed = initQuestionSandboxes(enableMQ, baseel);
+  var sandboxed = initQuestionSandboxes(paramarr, enableMQ, baseel);
 
   var qn, params, i, el, str;
   for (qn in paramarr) {
@@ -2863,6 +2863,8 @@ function initJsxSandboxes(paramarr, baseel) {
     boardEl.style.position = 'relative';
     boardEl.innerHTML = '';
     var iframe = document.createElement('iframe');
+    // the class has general.js's message handlers ignore the frame
+    iframe.className = 'jsxsandbox-frame';
     iframe.setAttribute('sandbox', 'allow-scripts');
     iframe.setAttribute('title', _('Interactive graph'));
     iframe.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;border:0;';
@@ -2895,7 +2897,9 @@ function initJsxSandboxes(paramarr, baseel) {
 // frame computed. flushSandboxes asks frames for final values before submit.
 //
 // The frame's URL and origin come from qsandboxcfg (header.php), never from
-// the placeholder, which a question writer could forge. Nothing from the
+// the placeholder, which a question writer could forge. For the same reason
+// a placeholder is only ever for the question it's in, as the init call that
+// finds it has it (qsbInitQn), not the number it declares. Nothing from the
 // frame is trusted: messages must come from a known frame and origin, may
 // only touch that question's inputs (by name), and are size limited.
 var qsbEntries = [];
@@ -3103,17 +3107,41 @@ function qsbMath(entry, d, post) {
   }).then(reply);
 }
 
-function qsbBuild(src, cfg) {
+// The question an init call is for, from what the page itself passed: the
+// wrapper's id (questionwrapN), or else the keys of its params (N, or
+// (N+1)*1000+part). null if that doesn't give one question.
+function qsbInitQn(paramarr, baseel) {
+  var m = /^questionwrap(\d+)$/.exec((baseel && baseel.id) || '');
+  if (m) { return parseInt(m[1], 10); }
+  var qn = null, mixed = false;
+  Object.keys(paramarr || {}).forEach(function (k) {
+    if (!/^\d+$/.test(k)) { return; }
+    var kn = parseInt(k, 10);
+    var kq = (kn < 1000) ? kn : Math.floor(kn / 1000) - 1;
+    if (qn !== null && kq !== qn) { mixed = true; }
+    qn = kq;
+  });
+  return mixed ? null : qn;
+}
+
+// qn: the question the placeholder is in (qsbInitQn)
+function qsbBuild(src, cfg, qn) {
   src.setAttribute('data-qsbbuilt', '1');
-  var data;
+  var data = null;
   try {
     data = JSON.parse(jsxB64ToUtf8(src.getAttribute('data-qsb') || ''));
-  } catch (e) {
+  } catch (e) {}
+  // One that declares another question's number was written by hand: it
+  // isn't built, and its inputs aren't this question's, so they go too
+  if (qn === null || !data || typeof data !== 'object' || typeof data.html !== 'string' ||
+    parseInt(data.qn, 10) !== qn
+  ) {
+    $(src).children('.qsb-mirrors').remove();
+    $(src).children('.qsb-loading').text(_('This question can not be displayed here.'));
     return null;
   }
-  var qn = parseInt(data && data.qn, 10);
-  if (isNaN(qn) || qn < 0 || typeof data.html !== 'string') { return null; }
-  var nameRe = new RegExp('^(qn|tc|qs)(' + qn + '\\b|' + (qn + 1) + '\\d{3})');
+  // qnN, or qn(N+1)PPP for a part: not another question's longer number
+  var nameRe = new RegExp('^(qn|tc|qs)(' + qn + '\\b|' + (qn + 1) + '\\d{3}(?!\\d))');
   var params = {}, qrefs = {};
   if (data.params && typeof data.params === 'object') {
     Object.keys(data.params).forEach(function (k) {
@@ -3638,10 +3666,10 @@ function qsbOnMessage(e) {
   }
 }
 
-// Builds the frames for the placeholders in baseel (called from init).
-// Returns the param keys (qrefs) of the sandboxed questions, which the page
-// doesn't set up itself.
-function initQuestionSandboxes(enableMQ, baseel) {
+// Builds the frames for the placeholders in baseel (called from init, with
+// its paramarr). Returns the param keys (qrefs) of the sandboxed questions,
+// which the page doesn't set up itself.
+function initQuestionSandboxes(paramarr, enableMQ, baseel) {
   var handled = {};
   var srcs = $(baseel || document).find('div.qsandboxsrc');
   if (srcs.length === 0) { return handled; }
@@ -3658,13 +3686,14 @@ function initQuestionSandboxes(enableMQ, baseel) {
   }
   qsbCleanup();
   var cfg = qsbConfig();
+  var qn = qsbInitQn(paramarr, baseel);
   srcs.each(function (i, src) {
     var entry = null;
     for (var j = 0; j < qsbEntries.length; j++) {
       if (qsbEntries[j].src === src) { entry = qsbEntries[j]; }
     }
     if (!entry && !src.hasAttribute('data-qsbbuilt')) {
-      entry = qsbBuild(src, cfg);
+      entry = qsbBuild(src, cfg, qn);
     }
     if (!entry) { return; }
     Object.keys(entry.qrefs).forEach(function (k) { handled[k] = true; });

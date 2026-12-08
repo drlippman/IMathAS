@@ -270,7 +270,7 @@
   function render(msg) {
     qn = parseInt(msg.qn, 10);
     if (isNaN(qn) || qn < 0) { return; }
-    nameRe = new RegExp('^(qn|tc|qs)(' + qn + '\\b|' + (qn + 1) + '\\d{3})');
+    nameRe = new RegExp('^(qn|tc|qs)(' + qn + '\\b|' + (qn + 1) + '\\d{3}(?!\\d))');
     var params = (msg.params && typeof msg.params === 'object') ? msg.params : {};
     Object.keys(params).forEach(function (k) {
       if (/^\d+$/.test(k)) { qrefs.push(k); }

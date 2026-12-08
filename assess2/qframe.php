@@ -137,5 +137,5 @@ echo '<span class="sr-only" id="statusmsg" aria-live="polite" aria-atomic="true"
 // script to load before running it, and the last of them (the theme) come
 // after every script in the head. Without a script after them, the frame
 // could say it's ready, and lay out and measure the question, unstyled.
-echo '<script src="' . $staticroot . '/javascript/qsandboxframe.js?v=120726c" type="text/javascript"></script>';
+echo '<script src="' . $staticroot . '/javascript/qsandboxframe.js?v=120826" type="text/javascript"></script>';
 echo '</body></html>';

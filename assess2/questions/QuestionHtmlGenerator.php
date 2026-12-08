@@ -1911,7 +1911,7 @@ class QuestionHtmlGenerator
         if (!preg_match('/<(input|select|textarea)\b/i', $html)) {
             return '';
         }
-        $nameRegex = '/^(qn|tc|qs)(' . $qn . '\b|' . ($qn + 1) . '\d{3})/';
+        $nameRegex = '/^(qn|tc|qs)(' . $qn . '\b|' . ($qn + 1) . '\d{3}(?!\d))/';
         $idRegex = '/^(qn|tc|qs)[\w\-]*$/';
         $prevErrors = libxml_use_internal_errors(true);
         if (class_exists('\Dom\HTMLDocument')) {
