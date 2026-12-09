@@ -635,6 +635,8 @@
   }
 
   function placeDialogs() {
+    // only need to run placeDialogs if they're inline
+    if (!window.tinymce?.activeEditor?.inline) { return; }
     var wraps = $('.tox-dialog-wrap');
     if (wraps.length === 0 || !view || view.h <= 0) { return; }
     var fh = document.documentElement.clientHeight;
