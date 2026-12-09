@@ -1467,6 +1467,7 @@ for more details.*/
    *   name = expr            change a drawing setting (ASscriptSetters)
    *   ASnoreg++, ASnoreg--
    * Expressions can use numbers, "strings" or 'strings', [arrays], + - * / and ^ (power),
+   * the comparisons < > <= >= == != (true counts as 1 and false as 0 in arithmetic),
    * parentheses, the math functions in ASscriptFuncs (optionally prefixed by Math.),
    * and the constants in ASscriptConsts.
    * The whole script is parsed before anything is drawn, so a syntax error draws nothing.
@@ -1548,7 +1549,7 @@ for more details.*/
 
   function AStokenizeScript(src) {
     var toks = [], pos = 0, m, tok;
-    var re = /(\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)|((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|([A-Za-z_$][\w$]*)|("(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*')|(\+\+|--|[-+*\/^()[\],;=.])/y;
+    var re = /(\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)|((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|([A-Za-z_$][\w$]*)|("(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*')|(\+\+|--|[=!]==?|[<>]=?|[-+*\/^()[\],;=.])/y;
     while (pos < src.length) {
       re.lastIndex = pos;
       m = re.exec(src);
@@ -1640,11 +1641,27 @@ for more details.*/
       }
       return e;
     }
-    function expr() {
+    function sum() {
       var e = term(), op;
       while (isOp('+') || isOp('-')) {
         op = toks[k++].v;
         e = { t: 'bin', op: op, a: e, b: term() };
+      }
+      return e;
+    }
+    function compare() {
+      var e = sum(), op;
+      while (isOp('<') || isOp('>') || isOp('<=') || isOp('>=')) {
+        op = toks[k++].v;
+        e = { t: 'bin', op: op, a: e, b: sum() };
+      }
+      return e;
+    }
+    function expr() {
+      var e = compare(), op;
+      while (isOp('==') || isOp('!=') || isOp('===') || isOp('!==')) {
+        op = toks[k++].v;
+        e = { t: 'bin', op: op, a: e, b: compare() };
       }
       return e;
     }
@@ -1707,6 +1724,15 @@ for more details.*/
           case '*': return a * b;
           case '/': return a / b;
           case '^': return Math.pow(a, b);
+          // comparisons give true/false, which count as 1/0 in arithmetic: 2*(x>3)
+          case '<': return a < b;
+          case '>': return a > b;
+          case '<=': return a <= b;
+          case '>=': return a >= b;
+          case '==': return a == b;
+          case '!=': return a != b;
+          case '===': return a === b;
+          case '!==': return a !== b;
         }
     }
   }
