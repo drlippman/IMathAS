@@ -346,6 +346,76 @@ if (isset($studentid) || $stu!=0) { //show student view
 			return false;
 		}
 	</script>';
+	// reflow the student detail table into one card per item on narrow screens
+	$placeinhead .= '<style>
+	@media screen and (max-width: 600px) {
+		table.gbstu, table.gbstu tbody, table.gbstu thead, table.gbstu thead tr {
+			display: block;
+		}
+		table.gbstu thead th {
+			display: none;
+		}
+		table.gbstu thead th.fbhdr {
+			display: block;
+			text-align: left;
+		}
+		table.gbstu thead th.fbhdr br {
+			display: none;
+		}
+		table.gbstu tbody tr {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: baseline;
+			column-gap: .75em;
+			margin-top: 4px;
+			padding-bottom: 2px;
+			border: 1px solid currentColor;
+		}
+		table.gbstu tbody tr > * {
+			border: 0;
+		}
+		table.gbstu tbody th[scope=row] {
+			flex: 1 1 calc(100% - 3em);
+			box-sizing: border-box;
+			font-weight: bold;
+		}
+		/* instructor view: checkbox cell sits on the same line as the item name */
+		table.gbstu:not(.gbtot) tbody td:first-child {
+			flex: 0 0 2em;
+			box-sizing: border-box;
+			padding: 0;
+			text-align: center;
+		}
+		table.gbstu tbody th[scope=row]:first-child, table.gbtot tbody tr > :first-child {
+			flex-basis: 100%;
+			font-weight: bold;
+		}
+		table.gbstu tbody td:empty {
+			display: none;
+		}
+		table.gbstu td[data-label]::before {
+			content: attr(data-label) ": ";
+			font-weight: bold;
+		}
+	}
+	</style>
+	<script>
+	// label each cell with its column header text (up to the first <br>), for the narrow-screen layout
+	document.addEventListener("DOMContentLoaded", function() {
+		document.querySelectorAll("table.gbstu").forEach(function(tbl) {
+			var labels = [], tmp = document.createElement("div");
+			tbl.querySelectorAll("thead tr:first-child > *").forEach(function(th) {
+				tmp.innerHTML = th.innerHTML.split(/<br\s*\/?>/i)[0];
+				labels.push(th.classList.contains("nolabel") ? "" : tmp.textContent.trim());
+			});
+			tbl.querySelectorAll("tbody td").forEach(function(td) {
+				if (labels[td.cellIndex]) {
+					td.setAttribute("data-label", labels[td.cellIndex]);
+				}
+			});
+		});
+	});
+	</script>';
 
 	require_once "../header.php";
 	if (isset($_GET['from']) && $_GET['from']=="listusers") {
@@ -879,11 +949,11 @@ function gbstudisp($stu) {
 		echo ' <button type="submit" value="Excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to excuse these grades?\')">',_('Excuse Grade'),'</button> ';
 		echo ' <button type="submit" value="Un-excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to un-excuse these grades?\')">',_('Un-excuse Grade'),'</button> '.Sanitize::encodeStringForDisplay($lpmsg).'';
 	}
-	echo '<table id="myTable" class="gb" style="position:relative;">';
+	echo '<table id="myTable" class="gb gbstu" style="position:relative;">';
 	echo '<thead><tr>';
 	$sarr = array();
 	if ($stu>0 && $isteacher) {
-		echo '<th><span class="sr-only">'._('Pictures'). '</span></th>';
+		echo '<th class="nolabel"><span class="sr-only">'._('Pictures'). '</span></th>';
 	}
 	echo '<th>', _('Item'), '</th><th>', _('Percent'), '</th><th>', _('Grade'), '</th><th>', _('Possible'), '</th>';
 	if ($stu>0 && $isteacher) {
@@ -904,7 +974,7 @@ function gbstudisp($stu) {
 			echo '<th>'._('Due Date').'</th>';
 			$sarr .= ",'D'";
 		}
-		echo '<th>', _('Feedback');
+		echo '<th class="fbhdr nolabel">', _('Feedback');
 		echo '<br/>';
 		echo '<a href="#" class="small feedbacksh pointer" onclick="return showfb('.Sanitize::onlyInt($stu).',\'all\')">', _('View All'), '</a>';
 		echo '</th>';
@@ -1272,9 +1342,9 @@ function gbstudisp($stu) {
 		$show = $stm->fetchColumn(0);
 		//echo '</tbody></table><br/>';
 		if (($show&15)>0 || $canviewall) { // at least one
-		echo '<table class="gb"><thead>';
+		echo '<table class="gb gbstu gbtot"><thead>';
 		echo '<tr>';
-		echo '<th >', _('Totals'), '</th>';
+		echo '<th class="nolabel">', _('Totals'), '</th>';
 		$instronlynote = '<br><span class=small><i>'._('Not shown to students').'</i></span>';
 		if (($show&1)==1 || ($canviewall && $availshow == 0)) {
 			echo '<th>', _('Past Due');
