@@ -774,7 +774,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		menubar: false,
 		toolbar1: "myEdit myInsert styles | bold italic underline subscript superscript | forecolor backcolor | snippet code",
 		toolbar2: " alignleft aligncenter alignright | bullist numlist outdent indent  | attach link unlink image | table | asciimath mathquill asciisvg | saveclose",
-		extended_valid_elements : 'iframe[src|width|height|name|align|allowfullscreen|frameborder|style|class],param[name|value],@[sscr],asvg[sscr|src|type|style|alt]',
+		extended_valid_elements : 'iframe[src|width|height|name|align|allowfullscreen|frameborder|style|clas|title|aria-label],param[name|value],@[sscr],asvg[sscr|src|type|style|alt]',
 		custom_elements: 'asvg',
         content_css : inline ? '' : (staticroot+(cssmode==1?'/assessment/mathtest.css,':'/imascore.css,')+staticroot+'/themes/'+coursetheme),
 		AScgiloc : imasroot+'/filter/graph/svgimg.php',
@@ -816,6 +816,10 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		snippet_list: (tinymceUseSnippets==1)?imasroot+'/tinymce8/getsnippets.php':false,
         autolink_pattern: /^(https?:\/\/|www\.)(.+)$/i,
 		text_patterns: false,
+		iframe_template_callback: function (data) {
+			const title = data.title || _('Embedded media'); // Fallback title for accessibility
+			return `<iframe title="${title}" width="${data.width}" height="${data.height}" src="${data.source}" allowfullscreen="allowfullscreen"></iframe>`;
+		},
 		mobile: {
 			toolbar_mode: 'wrap'
 		},
@@ -1206,13 +1210,15 @@ function togglevideoembed() {
 			jQuery(this).attr('aria-label',_("Embed video") + ' ' + jQuery(this).prev().text());
 		}
 	} else {
-		var href = jQuery(this).prev().attr('href');
+		var alink = jQuery(this).prev();
+		var href = alink.attr('href');
 		href = rewriteVideoUrl(href);
         var viframe = jQuery('<iframe/>', {
 			id: 'videoiframe'+id,
 			width: 640,
 			height: href.match(/ableplayer/)?530:400,
 			src: href,
+			title: _('Video') + ' ' + alink.text(),
 			frameborder: 0,
 			allowfullscreen: 1
         });
@@ -1738,6 +1744,9 @@ function setIframeSpinner(base) {
         $(el).on("load", function() {
             this.style.backgroundImage = 'none';
         });
+		if (!el.title) {
+			el.title = _('Embedded content');
+		}
     });
 }
 
