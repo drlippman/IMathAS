@@ -431,7 +431,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
                         );
                         $a2->setState($state);
                         $a2->loadQuestionData();
-                        $res = $a2->displayQuestion($parts[0], ['showhints'=>false,]);
+                        $res = $a2->displayQuestion($parts[0], ['showhints'=>false, 'nosandbox'=>true]);
                         $message = $res['html'];
                         $message = preg_replace('/<div class="question"[^>]*>/','<div>', $message);
                     } else {

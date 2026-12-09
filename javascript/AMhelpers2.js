@@ -3160,11 +3160,11 @@ function qsbBuild(src, cfg, qn) {
     mirrors.hidden = true;
     src.appendChild(mirrors);
   }
-  // keep only this question's inputs, and only answer box ids
+  // keep only this question's inputs, and only its answer box ids
   $(mirrors).find('input,select,textarea').each(function (i, el) {
     if (!nameRe.test(el.name)) {
       el.parentNode.removeChild(el);
-    } else if (el.id && !qsbIdRe.test(el.id)) {
+    } else if (el.id && !(qsbIdRe.test(el.id) && nameRe.test(el.id))) {
       el.removeAttribute('id');
     }
   });
@@ -3264,7 +3264,7 @@ function qsbFindMirror(entry, els, name, kind, value) {
   return null;
 }
 
-function qsbMakeMirror(kind, item, value) {
+function qsbMakeMirror(entry, kind, item, value) {
   var el;
   if (kind === 'textarea') {
     el = document.createElement('textarea');
@@ -3273,7 +3273,8 @@ function qsbMakeMirror(kind, item, value) {
     el.type = (kind === 'text') ? 'hidden' : kind;
   }
   el.name = item.n;
-  if (typeof item.id === 'string' && qsbIdRe.test(item.id)) {
+  // only the question's own ids: qn0 can't take qn1's
+  if (typeof item.id === 'string' && qsbIdRe.test(item.id) && entry.nameRe.test(item.id)) {
     el.id = item.id;
   }
   if (kind === 'radio' || kind === 'checkbox') {
@@ -3318,7 +3319,7 @@ function qsbApplySync(entry, d) {
     var el = qsbFindMirror(entry, els, item.n, kind, value);
     if (!el) {
       if (els.length >= qsbMaxInputs) { return; }
-      el = qsbMakeMirror(kind, item, value);
+      el = qsbMakeMirror(entry, kind, item, value);
       entry.mirrors.appendChild(el);
       els.push(el);
     }

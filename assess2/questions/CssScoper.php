@@ -22,6 +22,10 @@ namespace IMathAS\assess2\questions;
  *    a script that sets an animation needs the name the writer gave it.)
  * Everything else is dropped, including @import and @font-face.
  *
+ * For CSS that's on the page with the rest of it, the declarations that
+ * could take the question out of its place are dropped too, as
+ * imas_filter_style_attr does for style attributes (see declarationOk).
+ *
  * So nothing depends on finding the bad parts of the CSS: a rule is only
  * written with the prefix in front of it, and only from tokens that can't
  * end the rule early or start another. The text it's written with also can't
@@ -46,6 +50,7 @@ class CssScoper
     private $prefix;        // .qscope3
     private $cls;           // qscope3
     private $rename;        // whether keyframes are renamed
+    private $limit;         // whether to drop overlay declarations
     private $kfnames = [];  // keyframes name => the name it's written with
 
     /**
@@ -54,24 +59,30 @@ class CssScoper
      * @param bool $renameKeyframes  Whether to give keyframes names of the
      *   question's own. Without it, they can replace others on the page
      *   that have the same name.
+     * @param bool $limitPositioning  Whether to drop declarations that could
+     *   put the question over the rest of the page (see declarationOk).
+     *   Only safe to turn off where the question can't reach the page: in
+     *   the question sandbox, or for an owner trusted with scripts on it.
      * @return string The scoped CSS. May be empty.
      */
-    public static function scope(string $css, string $prefix, bool $renameKeyframes = true): string
+    public static function scope(string $css, string $prefix, bool $renameKeyframes = true,
+        bool $limitPositioning = true): string
     {
         if (!preg_match('/^\.[A-Za-z_][\w\-]*$/', $prefix)) {
             return '';
         }
-        $scoper = new self($prefix, $renameKeyframes);
+        $scoper = new self($prefix, $renameKeyframes, $limitPositioning);
         $toks = $scoper->tokenize($css);
         $scoper->findKeyframes($toks);
         return $scoper->rules($toks, 0);
     }
 
-    private function __construct(string $prefix, bool $renameKeyframes)
+    private function __construct(string $prefix, bool $renameKeyframes, bool $limitPositioning)
     {
         $this->prefix = $prefix;
         $this->cls = substr($prefix, 1);
         $this->rename = $renameKeyframes;
+        $this->limit = $limitPositioning;
     }
 
     /*
@@ -529,7 +540,8 @@ class CssScoper
             if ($ok && !$this->has($decls, self::NOT_IN_BLOCK) &&
                 preg_match('/^' . $step . '(?:\s*,\s*' . $step . ')*$/i', $sel)
             ) {
-                $out .= $sel . ' {' . $this->text($decls) . "}\n";
+                // z-index and custom properties can be animated
+                $out .= $sel . ' {' . $this->declarations($decls) . "}\n";
             }
         }
         return '@' . $atname . ' ' . $this->kfnames[$name] . " {\n" . $out . "}\n";
@@ -755,18 +767,29 @@ class CssScoper
     }
 
     /**
-     * A rule's declarations, with the names of this style sheet's keyframes
-     * changed to the question's own.
+     * A rule's declarations (with matching brackets, and no braces), with
+     * the names of this style sheet's keyframes changed to the question's
+     * own, and, if limiting, without the ones declarationOk doesn't allow.
+     *
+     * They're split on ";" outside brackets, as the browser does, so every
+     * declaration it sees is one of the pieces.
      */
     private function declarations(array $block): string
     {
-        if (!$this->rename || !$this->kfnames) {
+        $renaming = $this->rename && $this->kfnames;
+        if (!$renaming && !$this->limit) {
             return $this->text($block);
         }
         $out = [];
         foreach ($this->split($block, ';') as $decl) {
             $k = $this->skipWs($decl, 0);
-            if (isset($decl[$k]) && $decl[$k][0] === 'id' &&
+            if (!isset($decl[$k])) {
+                continue; // empty
+            }
+            if ($this->limit && !$this->declarationOk($decl, $k)) {
+                continue;
+            }
+            if ($renaming && $decl[$k][0] === 'id' &&
                 preg_match('/^(-[a-z]+-)?animation(-name)?$/i', $decl[$k][2])
             ) {
                 for ($m = $k + 1, $n = count($decl); $m < $n; $m++) {
@@ -778,5 +801,43 @@ class CssScoper
             $out[] = $this->text($decl);
         }
         return implode(';', $out);
+    }
+
+    /**
+     * Whether a declaration, starting at token $k, keeps the question in its
+     * place on the page. The same rules as imas_filter_style_attr: no
+     * fixed or sticky positioning (an overlay, like a fake login), no
+     * z-index above the site's own menus and dialogs, no anchor positioning,
+     * and no indirection that could bring those in (custom properties,
+     * var(), attr()). Names and values are compared with escapes decoded.
+     */
+    private function declarationOk(array $decl, int $k): bool
+    {
+        $colon = $this->skipWs($decl, $k + 1);
+        if ($decl[$k][0] !== 'id' || ($decl[$colon][0] ?? '') !== ':') {
+            return false; // not a declaration; the browser would ignore it too
+        }
+        $prop = strtolower($decl[$k][2]);
+        if (substr($prop, 0, 2) === '--') {
+            return false;
+        }
+        $prop = preg_replace('/^-[a-z]+-/', '', $prop);
+
+        $val = '';
+        foreach (array_slice($decl, $colon + 1) as $tok) {
+            if ($tok[0] === 'fn' && in_array($tok[2], ['var', 'attr'], true)) {
+                return false;
+            }
+            $val .= ($tok[0] === 'id') ? strtolower($tok[2]) : $tok[1];
+        }
+        $val = trim(preg_replace('/!\s*important\s*$/', '', $val));
+
+        if ($prop === 'position') {
+            return in_array($val, ['static', 'relative', 'absolute'], true);
+        }
+        if ($prop === 'z-index') {
+            return $val === 'auto' || (preg_match('/^[+-]?\d+$/', $val) && intval($val) <= 10);
+        }
+        return !preg_match('/^(position-|anchor-|offset)/', $prop);
     }
 }

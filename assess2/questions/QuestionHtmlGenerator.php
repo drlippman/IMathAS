@@ -465,10 +465,14 @@ class QuestionHtmlGenerator
          * interpreted source is checked (which has any included question text,
          * and only the teacher notes and [if] blocks that will be shown),
          * along with the values the question code computed (which hold the
-         * output of macros, like geogebra's). Print views can't use the frame.
+         * output of macros, like geogebra's). Print views can't use the frame,
+         * nor can HTML that won't be on a page that runs imathasAssess.init
+         * (noSandbox, like a question copied into a message).
          */
         $useSandbox = false;
-        if ($stripScripts && $allowScripts && !$printFormat && !$isbareprint) {
+        if ($stripScripts && $allowScripts && !$printFormat && !$isbareprint &&
+            !$this->questionParams->getNoSandbox()
+        ) {
             $useSandbox = $this->usesScripts([$toevalqtxt, $toevalsoln]) ||
                 $this->usesScripts(array_diff_key(get_defined_vars(), self::SANDBOX_SCAN_SKIP));
             $stripScripts = !$useSandbox;
@@ -1257,10 +1261,25 @@ class QuestionHtmlGenerator
         if ($useSandbox) {
             // the page gets a placeholder; the question itself runs in the frame
             $evaledqtext = $this->sandboxPlaceholder($evaledqtext, $jsParams);
-            // the page's copy of the params: only the frame shows the tips
+            // the page's copy of the params: only the frame shows the tips.
+            // The livepoll choices are shown on the page (livepoll results)
             foreach ($jsParams as $kidx => $iidx) {
                 if (is_array($iidx)) {
                     $jsParams[$kidx] = $this->sanitizeTips($iidx);
+                    if (isset($iidx['livepoll_choices'])) {
+                        $jsParams[$kidx]['livepoll_choices'] = $this->sanitizeWriterHtml($iidx['livepoll_choices']);
+                    }
+                }
+            }
+            // the choices captured for the gradebook's tries and autosaves
+            // (AssessRecord::getPreviousTries) are shown on the page. Go by
+            // the part refs, not $jsParams, which drops hidden sequential parts
+            if (!empty($GLOBALS['choicesdata'])) {
+                $qnBase = $this->questionParams->getDisplayQuestionNumber();
+                foreach ($GLOBALS['choicesdata'] as $ref => $choices) {
+                    if ($ref == $qnBase || intdiv((int) $ref, 1000) == $qnBase + 1) {
+                        $GLOBALS['choicesdata'][$ref] = $this->sanitizeWriterHtml($choices);
+                    }
                 }
             }
             // these are also shown outside the question, on the page
@@ -1940,7 +1959,8 @@ class QuestionHtmlGenerator
                 }
                 $id = $el->getAttribute('id') ?? '';
                 $attrs = ' name="' . $enc($name) . '"';
-                if ($id !== '' && preg_match($idRegex, $id)) {
+                // only this question's ids, like its names: qn0 can't take qn1's
+                if ($id !== '' && preg_match($idRegex, $id) && preg_match($nameRegex, $id)) {
                     $attrs .= ' id="' . $enc($id) . '"';
                 }
                 if ($el->hasAttribute('disabled')) {
@@ -2111,7 +2131,9 @@ class QuestionHtmlGenerator
     /**
      * For a question that isn't sanitized: scope its <style> blocks to the
      * question (see CssScoper), in place, or remove them if the owner can't
-     * use styles.
+     * use styles. Positioning isn't limited: the question is either in the
+     * sandbox, where it can't reach the page, or its owner is trusted with
+     * scripts on the page, which can do more than CSS.
      *
      * @param int|string $thisq
      * @param bool $renameKeyframes  False in the question sandbox, where the
@@ -2127,7 +2149,7 @@ class QuestionHtmlGenerator
             if (!$allowStyles) {
                 return '';
             }
-            return '<style' . $m[1] . '>' . CssScoper::scope($m[2], ".qscope$thisq", $renameKeyframes) . '</style>';
+            return '<style' . $m[1] . '>' . CssScoper::scope($m[2], ".qscope$thisq", $renameKeyframes, false) . '</style>';
         }, $html);
         return $out ?? ($allowStyles ? $html : '');
     }

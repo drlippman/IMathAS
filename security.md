@@ -64,6 +64,14 @@ an array of the owner user ids it's true for.
   wrapper's siblings. The rules can still load images by URL, and style
   anything inside the question, as inline `style` attributes can.
 
+  For a question on the page (not in the sandbox, and not an owner
+  allowed scripts on the page), declarations are filtered as inline
+  `style` attributes are: `position` other than `static`, `relative` or
+  `absolute`, `z-index` above 10, `position-*`, `anchor-*` and `offset*`
+  properties, custom properties (`--*`), and `var()` and `attr()` are
+  dropped, in rules and in `@keyframes`, so the question can't cover the
+  rest of the page.
+
   Keyframes are renamed to be the question's own, along with the
   `animation` declarations that use them, so they can't replace others
   on the page. They keep their names in the question sandbox, where the

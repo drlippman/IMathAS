@@ -190,10 +190,20 @@ function imas_htmlawed_tag_hook($ele, $attrs = 0, $keepIds = false) {
  * htmLawed hook_tag callback for sanitized question content: as
  * imas_htmlawed_tag_hook, but keeps the ids imas_question_id_allowed allows.
  * Use with a deny_attribute that doesn't list id.
+ *
+ * Also drops the qsandboxsrc class: the page (AMhelpers2.js) builds a
+ * question frame from any div.qsandboxsrc in the question, so one written by
+ * hand would run the scripts of an owner who may not use them.
  */
 function imas_htmlawed_tag_hook_question($ele, $attrs = 0) {
 	if (is_array($attrs) && isset($attrs['id']) && !imas_question_id_allowed($attrs['id'])) {
 		unset($attrs['id']);
+	}
+	if (is_array($attrs) && isset($attrs['class']) && stripos($attrs['class'], 'qsandboxsrc') !== false) {
+		$attrs['class'] = trim(preg_replace('/(^|\s)qsandboxsrc(?=\s|$)/i', ' ', $attrs['class']));
+		if ($attrs['class'] === '') {
+			unset($attrs['class']);
+		}
 	}
 	return imas_htmlawed_tag_hook($ele, $attrs, true);
 }

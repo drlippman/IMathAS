@@ -243,6 +243,10 @@ class AssessStandalone {
     if (!empty($options['printformat'])) {
         $questionParams->setPrintFormat(true);
     }
+    // for HTML that won't be on a page that runs imathasAssess.init
+    if (!empty($options['nosandbox'])) {
+        $questionParams->setNoSandbox(true);
+    }
     if (!empty($options['showteachernotes'])) {
         $questionParams->setTeacherInGb(true);
     }

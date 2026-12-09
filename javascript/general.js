@@ -1617,28 +1617,44 @@ function sendLTIresizemsg() {
 	}
 }
 
+// The element of this document whose frame holds the message sender src,
+// either as its own window or nested at any depth inside it. Returns null if
+// src is not inside this page (this window, an ancestor, an opener, a frame
+// of another page), and false if it is, or may be, but the holder can't be
+// found - callers must treat false as untrusted.
+// Walks up from the sender with no depth cap: parent is readable across
+// origins, and the chain always ends at top, whose parent is itself.
+function frameHoldingSource(src) {
+	try {
+		while (src && src !== window) {
+			var p = src.parent;
+			if (!p) { return false; } // discarded frame: can't tell where it was
+			if (p === window) {
+				// src is a child of this window; find the element holding it
+				var els = document.querySelectorAll('iframe,frame,object');
+				for (var i = 0; i < els.length; i++) {
+					if (els[i].contentWindow === src) { return els[i]; }
+				}
+				return false; // e.g. an <embed>, which has no contentWindow
+			}
+			if (p === src) { return null; } // reached top: not in this page
+			src = p;
+		}
+	} catch (e) {
+		return false;
+	}
+	return null;
+}
+
 // True if a message came from a question sandbox frame or a sandboxed
 // jsxgraph board's frame (see both in AMhelpers2.js), or a frame inside one.
 // Those run untrusted question script, and talk to the page only through
-// their own protocol, so the generic handlers - which resize elements by id,
+// their own protocol, so the generic handlers - which resize frames,
 // or set answer box values - must ignore them.
 function isQuestionSandboxSource(src) {
-	if (!src) { return false; }
-	var frames = document.querySelectorAll('iframe.qsandbox-frame,iframe.jsxsandbox-frame');
-	if (frames.length === 0) { return false; }
-	// walk up from the sender: parent is readable across origins
-	for (var depth = 0; depth < 20 && src && src !== window; depth++) {
-		for (var i = 0; i < frames.length; i++) {
-			if (frames[i].contentWindow === src) { return true; }
-		}
-		try {
-			if (src.parent === src) { break; }
-			src = src.parent;
-		} catch (e) {
-			return true; // can't tell; treat as untrusted
-		}
-	}
-	return false;
+	var holder = frameHoldingSource(src);
+	if (holder === false) { return true; } // can't tell; treat as untrusted
+	return !!holder && jQuery(holder).is('.qsandbox-frame,.jsxsandbox-frame');
 }
 
 // May a message from src set the value of el (imathas.update)? A frame that
@@ -1647,22 +1663,18 @@ function isQuestionSandboxSource(src) {
 // Messages that aren't from a frame in a question (this page, the page
 // embedding it, frames in other content) may set any.
 function messageMaySetInput(src, el) {
-	var frames = document.getElementsByTagName('iframe');
-	var frame = null;
-	try {
-		// the frame here the sender is in: its own, or one it's nested in
-		for (var depth = 0; depth < 20 && src && src !== window && !frame; depth++) {
-			for (var i = 0; i < frames.length; i++) {
-				if (frames[i].contentWindow === src) { frame = frames[i]; break; }
-			}
-			if (src.parent === src) { break; }
-			src = src.parent;
-		}
-	} catch (e) {
-		return false;
-	}
+	var frame = frameHoldingSource(src);
+	if (frame === false) { return false; }
 	var qwrap = frame ? jQuery(frame).closest('[id^="questionwrap"]')[0] : null;
 	return !qwrap || jQuery.contains(qwrap, el);
+}
+
+// The element with this id, if it is the frame src itself is the window of.
+// Resize messages name the frame to resize by id; a sender may only resize
+// its own frame, not any element it can name.
+function senderFrameById(id, src) {
+	var el = document.getElementById(String(id));
+	return (el && src && el.contentWindow === src) ? el : null;
 }
 
 jQuery(document).ready(function($) {
@@ -1673,12 +1685,22 @@ jQuery(document).ready(function($) {
 		if (typeof e.originalEvent.data=='string' && e.originalEvent.data.match(/lti\.frameResize/)) {
 			var edata = JSON.parse(e.originalEvent.data);
 			if ("frame_id" in edata) {
-                $("#"+edata["frame_id"]).height(edata.height);
-                if (edata.wrapheight) {
-                    $("#"+edata["frame_id"]+"wrap").height(edata.wrapheight);
-                }
+				var frame = senderFrameById(edata["frame_id"], e.originalEvent.source);
+				if (frame) {
+					$(frame).height(edata.height);
+					if (edata.wrapheight) {
+						// the wrapper div around an embedded question (see filter.php)
+						var wrap = frame.parentNode;
+						if (wrap && wrap.id === String(edata["frame_id"]) + "wrap") {
+							$(wrap).height(edata.wrapheight);
+						}
+					}
+				}
 			} else if ("iframe_resize_id" in edata) {
-				$("#"+edata["iframe_resize_id"]).height(edata.height);
+				var frame = senderFrameById(edata["iframe_resize_id"], e.originalEvent.source);
+				if (frame) {
+					$(frame).height(edata.height);
+				}
 			} else {
 				var frames = document.getElementsByTagName('iframe');
 				for (var i = 0; i < frames.length; i++) {
@@ -1692,7 +1714,10 @@ jQuery(document).ready(function($) {
 			}
 		} else if (typeof e.originalEvent.data=='string' && e.originalEvent.data.match(/\[iFrameSizer\]/)) {
 			var edata = e.originalEvent.data.substr("[iFrameSizer]".length).split(":");
-			$("#"+edata[0]).height(edata[1]);
+			var frame = senderFrameById(edata[0], e.originalEvent.source);
+			if (frame) {
+				$(frame).height(edata[1]);
+			}
 		} else if (typeof e.originalEvent.data=='string' && e.originalEvent.data.match(/imathas\.update/)) {
 			var edata = JSON.parse(e.originalEvent.data);
 			var target = null;
