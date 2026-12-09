@@ -2896,8 +2896,9 @@ for more details.*/
     var live = document.getElementById(picid + '-live');
     if (!live) {
       live = document.createElement('div');
+      live.style.display = 'inline-block';
       live.id = picid + '-live';
-      live.className = 'small'; // 'sr-only';
+      live.className = 'sr-only';
       //live.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;';
       live.setAttribute('aria-live', 'assertive');
       live.setAttribute('aria-atomic', 'true');
