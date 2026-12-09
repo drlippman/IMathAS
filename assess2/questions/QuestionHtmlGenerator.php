@@ -462,13 +462,14 @@ class QuestionHtmlGenerator
          * shown on the page. Detection only has to find scripts the writer
          * meant to run: anything it misses is removed by the sanitizer, not
          * run on the page. The question text isn't evaluated yet, so its
-         * source is checked, along with the values the question code computed
-         * (which hold the output of macros, like geogebra's). Print views
-         * can't use the frame.
+         * interpreted source is checked (which has any included question text,
+         * and only the teacher notes and [if] blocks that will be shown),
+         * along with the values the question code computed (which hold the
+         * output of macros, like geogebra's). Print views can't use the frame.
          */
         $useSandbox = false;
         if ($stripScripts && $allowScripts && !$printFormat && !$isbareprint) {
-            $useSandbox = $this->usesScripts([$quesData['qtext'], $quesData['solution']]) ||
+            $useSandbox = $this->usesScripts([$toevalqtxt, $toevalsoln]) ||
                 $this->usesScripts(array_diff_key(get_defined_vars(), self::SANDBOX_SCAN_SKIP));
             $stripScripts = !$useSandbox;
         }
