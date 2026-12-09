@@ -482,7 +482,7 @@ if (!$beentaken) {
 
 	outputSearchUI($searchtype, $searchterms, $search_results, 'addquestions');
 
-	echo '<div class=pdiv>Check: <a href="#" onclick="return chkAllNone(\'selform\',\'nchecked[]\',true)">All</a> <a href="#" onclick="return chkAllNone(\'selform\',\'nchecked[]\',false)">None</a> ';
+	echo '<div class=pdiv>Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'selform\',\'nchecked[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'selform\',\'nchecked[]\',false)">None</button> ';
 	echo '<button type=submit>'._('Add Selected').'</button>';
 	echo '<button type="button" onclick="window.location=\'moddataset.php?cid='.$cid.'&amp;daid='.$daid.'\'">'._('Add New Question').'</button>';
 	echo '</div>';

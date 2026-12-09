@@ -454,9 +454,9 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
 
                     echo "<div class=title>";
 
-                    echo "<b><a id=\"blockh{$items[$i]['id']}\" href=\"#\" onClick=\"toggleblock(event,'{$items[$i]['id']}','$parent-$bnum'); return false;\" ";
+                    echo "<b><button type=\"button\" class=\"linkbutton\" id=\"blockh{$items[$i]['id']}\" onClick=\"toggleblock(event,'{$items[$i]['id']}','$parent-$bnum'); return false;\" ";
                     echo 'aria-controls="block' . $items[$i]['id'] . '" aria-expanded="' . ($isopen ? "true" : "false") . '"';
-                    echo "$astyle>" . Sanitize::encodeStringForDisplay($items[$i]['name']) . "</a></b> ";
+                    echo "$astyle>" . Sanitize::encodeStringForDisplay($items[$i]['name']) . "</button></b> ";
                     if (isset($items[$i]['newflag']) && $items[$i]['newflag'] == 1) {
                         echo "<span class=noticetext>", _('New'), "</span>";
                     }
@@ -639,9 +639,9 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     $control = "onClick=\"toggleblock(event,'{$items[$i]['id']}','$parent-$bnum'); return false;\" ";
                     $control .= 'aria-controls="block' . $items[$i]['id'] . '" aria-expanded="' . ($isopen ? "true" : "false") . '"';
                     if ($items[$i]['SH'][0] == 'S') {
-                        echo "<a id=\"blockh{$items[$i]['id']}\" href=\"#\" $control $astyle>" . Sanitize::encodeStringForDisplay($items[$i]['name']) . "</a>";
+                        echo "<button type=\"button\" class=\"linkbutton\" id=\"blockh{$items[$i]['id']}\" $control $astyle>" . Sanitize::encodeStringForDisplay($items[$i]['name']) . "</button>";
                     } else {
-                        echo "<i><a id=\"blockh{$items[$i]['id']}\" href=\"#\" $control  $astyle>" . Sanitize::encodeStringForDisplay($items[$i]['name']) . "</a></i>";
+                        echo "<i><button type=\"button\" class=\"linkbutton\" id=\"blockh{$items[$i]['id']}\" $control  $astyle>" . Sanitize::encodeStringForDisplay($items[$i]['name']) . "</button></i>";
                     }
                     echo "</b> ";
                     if (isset($items[$i]['newflag']) && $items[$i]['newflag'] == 1) {
@@ -1151,14 +1151,14 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                         $end = 0;
                     }
                     $json[] = '{"name":"' . str_replace('"', '\\"', $m[3]) . '", "vidid":"' . str_replace('"', '\\"', $vidid) . '", "start":' . $start . ', "end":' . $end . '}';
-                    $line['text'] = str_replace($m[0], '<a href="#" onclick="playliststart(' . $typeid . ',' . $k . ');return false;">' . $m[3] . '</a>', $line['text']);
+                    $line['text'] = str_replace($m[0], '<button type="button" class="linkbutton" onclick="playliststart(' . $typeid . ',' . $k . ');return false;">' . $m[3] . '</button>', $line['text']);
                 }
                 preg_match_all('/<a[^>]*google\.com\/file\/d\/(.*?)\/view[^"]*?"[^>]*?>(.*?)<\/a>/', $line['text'], $matches, PREG_SET_ORDER);
                 foreach ($matches as $k => $m) {
                     $vidid = $m[1];
 
                     $json[] = '{"name":"' . str_replace('"', '\\"', $m[2]) . '", "vidid":"' . str_replace('"', '\\"', $vidid) . '", "start":0, "end":0, "isGdrive":true}';
-                    $line['text'] = str_replace($m[0], '<a href="#" onclick="playliststart(' . $typeid . ',' . $k . ');return false;">' . $m[2] . '</a>', $line['text']);
+                    $line['text'] = str_replace($m[0], '<button type="button" class="linkbutton" onclick="playliststart(' . $typeid . ',' . $k . ');return false;">' . $m[2] . '</button>', $line['text']);
                 }
 
                 $playlist = '<div class="playlistbar" id="playlistbar' . $typeid . '"><div class="vidtracksA"></div> <span> Playlist</span> ';

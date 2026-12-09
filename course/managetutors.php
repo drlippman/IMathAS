@@ -154,7 +154,7 @@
 	echo $err;
 ?>
 	<form id="curform" method=post action="managetutors.php?cid=<?php echo $cid ?>">
-	<p>Check: <a href="#" onclick="return chkAllNone('curform','remove[]',true)">All</a> <a href="#" onclick="return chkAllNone('curform','remove[]',false)">None</a></p>
+	<p>Check: <button type="button" class="linkbutton" onclick="return chkAllNone('curform','remove[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('curform','remove[]',false)">None</button></p>
 	<table class="gb">
     <caption class="sr-only">Tutors</caption>
 	<thead>

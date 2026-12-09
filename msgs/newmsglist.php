@@ -53,7 +53,7 @@
 
 	<form id="qform" method="post" action="newmsglist.php?cid=<?php echo $cid;?>">
 
-	Check: <a href="#" onclick="return chkAllNone('qform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)">None</a>
+	Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
 	With Selected: <input type=submit name="read" value="Mark as Read">
 	<input type=submit name="remove" value="Delete">
 

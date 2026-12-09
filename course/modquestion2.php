@@ -513,7 +513,7 @@ if (isset($_GET['qsetid'])) { //adding new question
         echo "<label for=copies class=form>" . _("Number, if any, of additional copies to add to assessment:") . "</label><span class=formright><input type=text size=4 name=copies id=copies value=\"0\"/></span><br class=form />";
     }
     if ($line['fixedseeds'] == '') {
-        echo '<span class="form"><a href="#" onclick="$(this).hide();$(\'.advanced\').show();return false">' . _('Advanced') . '</a></span><br class="form"/>';
+        echo '<span class="form"><button type="button" class="linkbutton" onclick="$(this).hide();$(\'.advanced\').show();return false">' . _('Advanced') . '</button></span><br class="form"/>';
     }
     echo '<div class="advanced" id="fixedseedwrap" ';
     if ($line['fixedseeds'] == '') {
@@ -524,7 +524,7 @@ if (isset($_GET['qsetid'])) { //adding new question
     echo '<span class="formright"><input size=30 name="fixedseeds" id="fixedseeds" value="' . $line['fixedseeds'] . '"/></span><br class="form"/>';
     echo '</div>';
     if ($line['fixedseeds'] != '' && isset($_GET['id'])) {
-        echo '<span class="form"><a href="#" onclick="$(this).hide();$(\'.advanced\').show();return false">' . _('Advanced') . '</a></span><br class="form"/>';
+        echo '<span class="form"><button type="button" class="linkbutton" onclick="$(this).hide();$(\'.advanced\').show();return false">' . _('Advanced') . '</button></span><br class="form"/>';
     }
     if (isset($_GET['id'])) {
         echo '<div class="advanced" style="display:none">';

@@ -555,7 +555,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				}
 				echo '<label for="newfiledesc-0">Description</label>: <input type="text" name="newfiledesc-0" id="newfiledesc-0" /><br/>';
 				echo '<label for=>File</label>: <input type="file" name="newfile-0" id="newfile-0" /><br/>';
-				echo '<a href="#" onclick="addnewfile(this);return false;">Add another file</a>';
+				echo '<button type="button" class="linkbutton" onclick="addnewfile(this);return false;">Add another file</button>';
 				echo "</span><br class=form>\n";
 			}
 			if ($taglist!='' && ($_GET['modify']=='new' || $_GET['modify']==$threadid)) {

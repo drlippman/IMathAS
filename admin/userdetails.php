@@ -179,8 +179,8 @@ if ($overwriteBody==1) {
     echo ' | <a href="../util/utils.php?form=emu&uid='.$uid.'">'. _('Emulate User').'</a>';
   }
   if (!empty($CFG['GEN']['sendquestionproblemsthroughcourse'])) {
-    echo " | <a href=\"#\" onclick=\"GB_show('Send Message','$imasroot/course/sendmsgmodal.php?to=$uid&sendtype=msg&cid=";
-    echo $CFG['GEN']['sendquestionproblemsthroughcourse'] . "',800,'auto')\" title=\"Send Message\">", _('Message'), "</a>";
+    echo " | <button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('Send Message','$imasroot/course/sendmsgmodal.php?to=$uid&sendtype=msg&cid=";
+    echo $CFG['GEN']['sendquestionproblemsthroughcourse'] . "',800,'auto')\" title=\"Send Message\">", _('Message'), "</button>";
   }
   if ($myrights==100) {
     echo ' | <a href="userlti.php?id='.$uid.'">'. _('LTI Connections').'</a>';

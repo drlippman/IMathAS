@@ -460,7 +460,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		var assessver = '$aver';
 		</script>";
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addquestions.js?v=042220\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort.js?v=021326\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort.js?v=120926\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
 	$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions.css?v=080925\" type=\"text/css\" />";
@@ -1242,8 +1242,8 @@ if ($overwriteBody==1) {
 	if ($itemorder == '') {
 		echo "<p>"._("No Questions currently in assessment")."</p>\n";
 
-		echo '<a href="#" onclick="this.style.display=\'none\';document.getElementById(\'helpwithadding\').style.display=\'block\';return false;">';
-		echo _('How do I find questions to add?'),'</a>';
+		echo '<button type="button" class="linkbutton" onclick="this.style.display=\'none\';document.getElementById(\'helpwithadding\').style.display=\'block\';return false;">';
+		echo _('How do I find questions to add?'),'</button>';
 		echo '<div id="helpwithadding" style="display:none">';
 		if ($_SESSION['selfrom'.$aid]=='lib') {
 			echo "<p>",_("You are currently set to select questions from the question libraries.  If you would like to select questions from assessments you've already created, click the <b>Select From Assessments</b> button below"),"</p>";
@@ -1282,7 +1282,7 @@ if ($overwriteBody==1) {
 		*/
 ?>
 
-		<?php echo _('Check:') ?> <a href="#" onclick="return chkAllNone('curqform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('curqform','checked[]',false)"><?php echo _('None') ?></a>
+		<?php echo _('Check:') ?> <button type="button" class="linkbutton" onclick="return chkAllNone('curqform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('curqform','checked[]',false)"><?php echo _('None') ?></button>
 
 		<?php echo _('With Selected:') ?> <button type="button" onclick="removeSelected()"><?php echo _('Remove'); ?></button>
 				<button type="button" onclick="groupSelected()" ><?php echo _('Group'); ?></button>
@@ -1366,7 +1366,7 @@ if ($overwriteBody==1) {
 ?>
 		<form id="selq" method=post action="addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&addset=true">
 
-		<?php echo _('Check:'); ?> <a href="#" onclick="return chkAllNone('selq','nchecked[]',true)"><?php echo _('All'); ?></a> <a href="#" onclick="return chkAllNone('selq','nchecked[]',false)"><?php echo _('None'); ?></a>
+		<?php echo _('Check:'); ?> <button type="button" class="linkbutton" onclick="return chkAllNone('selq','nchecked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('selq','nchecked[]',false)"><?php echo _('None'); ?></button>
 		<button name="add" type=submit ><?php echo _("Add") ?></button>
 		<button name="addquick" type=submit ><?php echo _("Add (using defaults)") ?></button>
 		<button type="button" onclick="previewsel('selq')" ><?php echo _("Preview Selected" ); ?></button>
@@ -1492,7 +1492,7 @@ if ($overwriteBody==1) {
 		<?php echo _("or") ?> <button type="button" onClick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&selfrom=lib'"><?php echo _("Select From Libraries"); ?></button>
 		<br/>
 
-		<?php echo _('Check'); ?>: <a href="#" onclick="return chkAllNone('selq','nchecked[]',true)"><?php echo _('All'); ?></a> <a href="#" onclick="return chkAllNone('selq','nchecked[]',false)"><?php echo _('None'); ?></a>
+		<?php echo _('Check'); ?>: <button type="button" class="linkbutton" onclick="return chkAllNone('selq','nchecked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('selq','nchecked[]',false)"><?php echo _('None'); ?></button>
 		<button name="add" type="submit" /><?php echo _("Add") ?></button>
 		<button name="addquick" type="submit" ><?php echo _("Add Selected (using defaults)"); ?></button>
 		<button type="button" onclick="previewsel('selq')" ><?php echo _("Preview Selected") ?></button>
@@ -1556,7 +1556,7 @@ if ($overwriteBody==1) {
 ?>
 		<h3><?php echo _('Choose assessments to take questions from'); ?></h3>
 		<form id="sela" method=post action="addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>">
-		<?php echo _('Check'); ?>: <a href="#" onclick="return chkAllNone('sela','achecked[]',true)"><?php echo _('All'); ?></a> <a href="#" onclick="return chkAllNone('sela','achecked[]',false)"><?php echo _('None'); ?></a>
+		<?php echo _('Check'); ?>: <button type="button" class="linkbutton" onclick="return chkAllNone('sela','achecked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('sela','achecked[]',false)"><?php echo _('None'); ?></button>
 		<input type=submit value="<?php echo _("Use these Assessments") ?>" /> <?php echo _('or'); ?>
 		<input type=button value="<?php echo _("Select From Libraries") ?>" onClick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&selfrom=lib'">
 

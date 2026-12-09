@@ -234,8 +234,8 @@ $vueData = array(
 		<div v-show="copyfrom == 0">
 			<hr v-if="reqscoreOptions.length > 0" />
 		<div>
-			<a href="#" onclick="groupToggleAll(1);return false;"><?php echo _('Expand All');?></a>&nbsp;
-	 		<a href="#" onclick="groupToggleAll(0);return false;"><?php echo _('Collapse All');?></a>
+			<button type="button" class="linkbutton" onclick="groupToggleAll(1);return false;"><?php echo _('Expand All');?></button>&nbsp;
+	 		<button type="button" class="linkbutton" onclick="groupToggleAll(0);return false;"><?php echo _('Collapse All');?></button>
 		</div>
 		<div class="block grouptoggle">
 			<img class="mida" src="<?php echo $staticroot;?>/img/collapse.svg" alt="Collapse" />

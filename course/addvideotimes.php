@@ -360,13 +360,13 @@ function addsegat(n) {
 	var newins = document.createElement("div");
 	newins.className = "insblock";
 	newins.id = "insat"+(curnumseg+1);
-	newins.innerHTML = '<a href="#" onclick="addsegat('+(curnumseg+1)+'); return false;"><?php echo _('Add video segment break'); ?></a>';
+	newins.innerHTML = '<button type="button" class="linkbutton" onclick="addsegat('+(curnumseg+1)+'); return false;"><?php echo _('Add video segment break'); ?></button>';
 	insat.parentNode.insertBefore(newins, insat);
 
 	var html = '<label><?php echo _('Segment title:'); ?> <input type="text" size="20" name="segtitle'+curnumseg+'" value=""/></label> ';
 	html += '<label><?php echo _('Ends at:'); ?> <input type="text" size="4" name="segend'+curnumseg+'" id="segend'+curnumseg+'"  value=""/></label> ';
 	html += '<input type="button" value="<?php echo _('grab'); ?>" onclick="grabcurvidtime('+curnumseg+',0);"/>';
-	html += ' <a href="#" onclick="return deleteseg(this);">[<?php echo _('Delete');?>]</a> ';
+	html += ' <button type="button" class="linkbutton" onclick="return deleteseg(this);">[<?php echo _('Delete');?>]</button> ';
 	html += ' <label><input type=checkbox value=1 name="skipsegment'+curnumseg+'">Skip segment</label>';
 	
 	var newseg = document.createElement("div");
@@ -435,7 +435,7 @@ echo '<script type="text/javascript">var curnumseg = '.$n.';</script>';
 
 for ($i=0;$i<$n;$i++) {
 	echo '<div class="insblock" id="insat'.$i.'">';
-	echo '<a href="#" onclick="addsegat('.$i.'); return false;">'._('Add video segment break').'</a></div>';
+	echo '<button type="button" class="linkbutton" onclick="addsegat('.$i.'); return false;">'._('Add video segment break').'</button></div>';
 
 	if (isset($qn[$i])) {
 		echo '<div class="vidsegblock">';
@@ -464,13 +464,13 @@ for ($i=0;$i<$n;$i++) {
 		echo '<div class="vidsegblock">';
 		echo '<label>'._('Segment title:').' <input type="text" size="20" name="segtitle'.$i.'" value="' . Sanitize::encodeStringForDisplay($title[$i]) . '"/></label> ';
 		echo '<label>'._('Ends at:').' <input type="text" size="4" name="segend'.$i.'" id="segend'.$i.'" value="' . Sanitize::encodeStringForDisplay($endtime[$i]) . '"/></label> ';
-		echo '<input type="button" value="'._('grab').'" onclick="grabcurvidtime('.$i.',0);"/> <a href="#" onclick="return deleteseg(this);">[Delete]</a> ';
+		echo '<input type="button" value="'._('grab').'" onclick="grabcurvidtime('.$i.',0);"/> <button type="button" class="linkbutton" onclick="return deleteseg(this);">[Delete]</button> ';
 		echo '<label><input type=checkbox value=1 name="skipsegment'.$i.'"'.($skipseg[$i]?' checked':'').'> '._('Skip segment').'</label>';
 		echo '</div>';
 	}
 }
 echo '<div class="insblock" id="insat' . $n . '">';
-echo '<a href="#" onclick="addsegat(' . $n . '); return false;">'._('Add video segment break').'</a></div>';
+echo '<button type="button" class="linkbutton" onclick="addsegat(' . $n . '); return false;">'._('Add video segment break').'</button></div>';
 
 echo '<div class="vidsegblock">';
 echo '<label>'._('Remainder of video segment title (if any):').' <input type="text" size="20" name="finalseg" value="' . Sanitize::encodeStringForDisplay($finalsegtitle) . '"/></label></div>';

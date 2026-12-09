@@ -325,8 +325,8 @@ if ($overwriteBody==1) {
       echo '<form method="post" id="uform">';
       if ($showgroup>-1) {
         echo '<p>'._('Check').': ';
-        echo '<a href="#" onclick="return chkAllNone(\'uform\',\'checked[]\',true)">'._('All').'</a> ';
-        echo '<a href="#" onclick="return chkAllNone(\'uform\',\'checked[]\',false)">'.('None').'</a> ';
+        echo '<button type="button" class="linkbutton" onclick="return chkAllNone(\'uform\',\'checked[]\',true)">'._('All').'</button> ';
+        echo '<button type="button" class="linkbutton" onclick="return chkAllNone(\'uform\',\'checked[]\',false)">'.('None').'</button> ';
         echo _('With Selected:');
         echo ' <button type=submit name=chgrights>'._('Change Rights').'</button>';
         echo '</p>';

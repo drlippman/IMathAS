@@ -37,8 +37,8 @@ function imasrubric_calcpts(pointsposs, weight, pttot) {
 function imasrubric_show(rubricid,pointsposs,scoreboxid,feedbackid,qn,width) {
 	var html = "<div style='margin: 10px;'><form id='imasrubricform'><table><thead>";
 	if (imasrubrics[rubricid].type<2) {
-		html += '<tr><th>'+_('Item')+'</th><th><a href="#" onclick="imasrubric_fullcredit();return false;">'+_('Full Credit')+'</a></th>';
-		html += '<th><a href="#" onclick="imasrubric_nocredit();return false;">'+_('No Credit')+'</a></th><th>'+_('Other')+'</th></tr>';
+		html += '<tr><th>'+_('Item')+'</th><th><button type="button" class="linkbutton" onclick="imasrubric_fullcredit();return false;">'+_('Full Credit')+'</button></th>';
+		html += '<th><button type="button" class="linkbutton" onclick="imasrubric_nocredit();return false;">'+_('No Credit')+'</button></th><th>'+_('Other')+'</th></tr>';
 	} else if (imasrubrics[rubricid].type<2) {
 		html += '<tr><th>'+_('Feedback')+'</th><th>'+_('Select')+'</th></tr>';
 	} else {
@@ -251,9 +251,9 @@ function quicksetscore(el,score,clickel) {
 	}
 	if (clickel != null) {
 		var html = " | "+_('Quick feedback: ');
-		html += '<a href="#" onclick="return quicksetfb(this)">'+_('Good!')+'</a> | ';
-		html += '<a href="#" onclick="return quicksetfb(this)">'+_('Great work.')+'</a> | ';
-		html += '<a href="#" onclick="return quicksetfb(this)">'+_('Excellent!')+'</a> ';
+		html += '<button type="button" class="linkbutton" onclick="return quicksetfb(this)">'+_('Good!')+'</button> | ';
+		html += '<button type="button" class="linkbutton" onclick="return quicksetfb(this)">'+_('Great work.')+'</button> | ';
+		html += '<button type="button" class="linkbutton" onclick="return quicksetfb(this)">'+_('Excellent!')+'</button> ';
 		$(clickel).siblings(".quickfb").html(html);
 	}
 }

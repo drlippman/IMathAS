@@ -182,7 +182,7 @@ $nologo = true;
 $pagetitle = _('Select Assessment');
 require_once "../header.php";
 
-echo '<p>'._('Check:') . ' <a href="#" onclick="checkall()">',_('All'),'</a> <a href="#" onclick="uncheckall(); return false">',_('None'),'</a> ';
+echo '<p>'._('Check:') . ' <button type="button" class="linkbutton" onclick="checkall()">',_('All'),'</button> <button type="button" class="linkbutton" onclick="uncheckall(); return false">',_('None'),'</button> ';
 echo '<button type="button" onclick="window.location.href=\'assessselect.php?' . $qs . '&pickcourse=1\'">',_('Select from another course'),'</button></p>';
 if ($srcname != '') {
     echo '<p><b>', sprintf(_('Assessments from course: %s'), Sanitize::encodeStringForDisplay($srcname)), '</b></p>';

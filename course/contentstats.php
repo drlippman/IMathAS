@@ -146,8 +146,8 @@ if ($overwritebody) {
 				$notviewIDs[] = $stu;
 			}
 		}
-		$viewedBtn = '<a class=small href="#" onclick="sendMsg(\''.implode('-', $didviewIDs).'\');return false;">'._('Send Message').'</a>';
-		$notviewedBtn = '<a class=small href="#" onclick="sendMsg(\''.implode('-', $notviewIDs).'\');return false;">'._('Send Message').'</a>';
+		$viewedBtn = '<button type="button" class="linkbutton small" onclick="sendMsg(\''.implode('-', $didviewIDs).'\');return false;">'._('Send Message').'</button>';
+		$notviewedBtn = '<button type="button" class="linkbutton small" onclick="sendMsg(\''.implode('-', $notviewIDs).'\');return false;">'._('Send Message').'</button>';
 
 		echo '<h3>'.$descrips[$ident].'</h3>';
 		echo '<table class="gb"><thead>';

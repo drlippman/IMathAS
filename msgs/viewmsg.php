@@ -200,7 +200,7 @@
 	echo "</tbody></table>";
 	echo "<div class=\"usercontent\" style=\"border: 1px solid #000; margin: 10px; padding: 10px;\">";
 	if (($p = strpos($line['message'],'<hr'))!==false) {
-		$line['message'] = substr($line['message'],0,$p).'<a href="#" class="small" onclick="showtrimmed(this);return false;">[Show trimmed content]</a><div id="trimmed" style="display:none;">'.substr($line['message'],$p).'</div>';
+		$line['message'] = substr($line['message'],0,$p).'<button type="button" class="linkbutton small" onclick="showtrimmed(this);return false;">[Show trimmed content]</button><div id="trimmed" style="display:none;">'.substr($line['message'],$p).'</div>';
 	}
 	echo filter($line['message']);
 	echo "</div>";

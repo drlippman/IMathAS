@@ -860,7 +860,7 @@ for ($i=0;$i<count($hdrs);$i++) {
 			echo '<td tabindex=0 id="'.$ids[$i][$j].'" class="today"><div class="td"><span class=day>'.$hdrs[$i][$j]."</span><div class=center>";
 		} else {
 			$daystart = $midtoday + $i*7*24*60*60 + ($j - $dayofweek)*24*60*60;
-			echo '<td tabindex=0 id="'.$ids[$i][$j].'"><div class="td"><span class=day><a href="#" onclick="updatecal(0,'.$daystart.',null);return false;" class="caldl">'.$hdrs[$i][$j]."</a></span><div class=center>";
+			echo '<td tabindex=0 id="'.$ids[$i][$j].'"><div class="td"><span class=day><button type="button" onclick="updatecal(0,'.$daystart.',null);return false;" class="linkbutton caldl">'.$hdrs[$i][$j]."</button></span><div class=center>";
 		}
 		if (isset($assess[$ids[$i][$j]])) {
 			foreach ($assess[$ids[$i][$j]] as $k=>$info) {

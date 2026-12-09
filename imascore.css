@@ -1021,6 +1021,9 @@ button.linkbutton, button.linkbutton:hover, button.linkbutton:focus, button.link
 button.linkbutton:focus-visible {
 	text-decoration: underline;
 }
+button.linkbutton.small {
+	font-size: 70%;
+}
 
 
 #GB_overlay {

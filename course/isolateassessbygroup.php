@@ -264,13 +264,13 @@
 			}
 			if ($hasfeedback) {
 				if ($aver > 1 ) {
-					echo '<td><a href="#" class="small feedbacksh pointer" ';
+					echo '<td><button type="button" class="linkbutton small feedbacksh pointer" ';
 					echo 'onclick="return showfb2('.$aid.','.Sanitize::onlyInt($line['userid']).',\'A2\')">';
-					echo _('[Show Feedback]'), '</a></td>';
+					echo _('[Show Feedback]'), '</button></td>';
 				} else {
-					echo '<td><a href="#" class="small feedbacksh pointer" ';
+					echo '<td><button type="button" class="linkbutton small feedbacksh pointer" ';
 					echo 'onclick="return showfb('.Sanitize::onlyInt($line['id']).',\'A\')">';
-					echo _('[Show Feedback]'), '</a></td>';
+					echo _('[Show Feedback]'), '</button></td>';
 				}
 			} else {
 				echo '<td></td>';

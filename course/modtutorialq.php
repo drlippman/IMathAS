@@ -1285,7 +1285,7 @@ My library assignments: <span id="libnames"><?php echo Sanitize::encodeStringFor
 
 <?php
 if (trim($randvars)=='') {
-	echo '<p><a href="#" onclick="$(this).parent().hide();$(\'#randvarswrapper\').show();setupRandvarEditor();return false;">Add random variables</a></p>';
+	echo '<p><button type="button" class="linkbutton" onclick="$(this).parent().hide();$(\'#randvarswrapper\').show();setupRandvarEditor();return false;">Add random variables</button></p>';
 	echo '<div id="randvarswrapper" style="display:none;">';
 } else {
 	echo '<div id="randvarswrapper">';
@@ -1293,7 +1293,7 @@ if (trim($randvars)=='') {
 }
 ?>
 <p>Define here any random variables you want to use in the answers, feedback, or question text below. This is also the place to do any
-calculations you'll need to display simplified values below. <a href="#" onclick="$('#randvarsexamples').show();return false;">Example</a></p>
+calculations you'll need to display simplified values below. <button type="button" class="linkbutton" onclick="$('#randvarsexamples').show();return false;">Example</button></p>
 <div id="randvarsexamples" style="display:none;">
 <p>Example: Suppose we wanted to ask a Numeric expression randomized question like: Add 2/3 + 3/5</p>
 <table role="presentation">
@@ -1306,8 +1306,8 @@ calculations you'll need to display simplified values below. <a href="#" onclick
 </table>
 
 </div>
-<p><a href="#" onclick="window.open('<?php echo $imasroot;?>/help.php?section=writingquestions','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',toolbar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6))">Function Reference</a> |
-<a href="#" onclick="window.open('<?php echo $imasroot;?>/assessment/libs/libhelp.php','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',toolbar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6))">Addon Macro Libraries Reference</a></p>
+<p><button type="button" class="linkbutton" onclick="window.open('<?php echo $imasroot;?>/help.php?section=writingquestions','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',toolbar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6))">Function Reference</button> |
+<button type="button" class="linkbutton" onclick="window.open('<?php echo $imasroot;?>/assessment/libs/libhelp.php','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',toolbar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6))">Addon Macro Libraries Reference</button></p>
 
 <textarea name="randvars" id="randvars" style="width: 100%"><?php echo Sanitize::encodeStringForDisplay($randvars);?></textarea>
 </div>
@@ -1445,7 +1445,7 @@ for ($n=0;$n<4;$n++) {
 }
 
 if (trim($keepcode)=='') {
-	echo '<p><a href="#" onclick="$(this).parent().hide();$(\'#keepcodewrapper\').show();setupKeepcodeEditor();return false;">Add additional code</a></p>';
+	echo '<p><button type="button" class="linkbutton" onclick="$(this).parent().hide();$(\'#keepcodewrapper\').show();setupKeepcodeEditor();return false;">Add additional code</button></p>';
 	echo '<div id="keepcodewrapper" style="display:none;">';
 } else {
 	echo '<div id="keepcodewrapper">';

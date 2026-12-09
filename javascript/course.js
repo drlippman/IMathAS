@@ -83,7 +83,7 @@ function toggleblock(event,bnum,folder) {
       setCookie('openblocks-' +cid, oblist);
       
       if (event.shiftKey && node.className == 'hidden') {
-          $("a[id^=blockh]").each(function(i,el) {
+          $("button[id^=blockh]").each(function(i,el) {
           	var id=$(el).attr("id").substr(6);
           	if ($("#block"+id).hasClass("blockitems")) { toggleblock({},id,null);}
           });

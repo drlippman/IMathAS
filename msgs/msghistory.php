@@ -121,7 +121,7 @@
 			$line['message'] = preg_replace('/<embed[^>]*alt="([^"]*)"[^>]*>/',"[$1]", $line['message']);
 		}
 		if (($p = strpos($line['message'],'<hr'))!==false) {
-			$line['message'] = substr($line['message'],0,$p).'<a href="#" class="small" onclick="showtrimmed(this,\''.$line['id'].'\');return false;">[Show trimmed content]</a><div id="trimmed'.$line['id'].'" style="display:none;">'.substr($line['message'],$p).'</div>';
+			$line['message'] = substr($line['message'],0,$p).'<button type="button" class="linkbutton small" onclick="showtrimmed(this,\''.$line['id'].'\');return false;">[Show trimmed content]</button><div id="trimmed'.$line['id'].'" style="display:none;">'.substr($line['message'],$p).'</div>';
 		}
 		$message[$line['id']] = $line['message'];
 		$ownerid[$line['id']] = $line['msgfrom'];

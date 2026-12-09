@@ -102,7 +102,7 @@ if ($type=='A') {
 			}
 		}
 		</script>';
-		echo '<p><a href="#" onclick="showwork()">'._('View feedback in context with your work').'</a></p>';
+		echo '<p><button type="button" class="linkbutton" onclick="showwork()">'._('View feedback in context with your work').'</button></p>';
 	}
 	$hasFb = false;
 	foreach ($scoreddata['assess_versions'] as $av => $aver) {

@@ -563,12 +563,12 @@ if ($postinstr != '' || $replyinstr != '') {
 	echo '</div>';
 }
 if ($description != '' && $description != '<p></p>') {
-	echo '<a href="#" onclick="$(\'#description\').show();$(this).remove();return false;">';
+	echo '<button type="button" class="linkbutton" onclick="$(\'#description\').show();$(this).remove();return false;">';
 	echo _('View Forum Description');
-	echo '</a> ';
+	echo '</button> ';
 }
 if ($postinstr != '' || $replyinstr != '') {
-	echo '<a href="#" onclick="$(\'#postreplyinstr\').show();$(this).remove();return false;">';
+	echo '<button type="button" class="linkbutton" onclick="$(\'#postreplyinstr\').show();$(this).remove();return false;">';
 	if ($postinstr != '' && $replyinstr != '') {
 		echo _('View Post and Reply Instructions');
 	} else if ($postinstr != '') {
@@ -576,7 +576,7 @@ if ($postinstr != '' || $replyinstr != '') {
 	} else if ($replyinstr != '') {
 		echo _('View Reply Instructions');
 	}
-	echo '</a>';
+	echo '</button>';
 }
 
 
@@ -662,7 +662,7 @@ if ($canviewall && $groupsetid>0) {
     }
     echo ': '.Sanitize::encodeStringForDisplay($groupname).'</b> ';
     if (!$isSectionGroups) {
-        echo '<a class="small" href="#" onclick="basicahah(\'../course/showstugroup.php?cid='.$cid.'&gid='.Sanitize::onlyInt($groupid).'\',\'grouplistout\');$(this).hide();return false;">['._('Show group members').']</a> <span id="grouplistout"></span>';
+        echo '<button type="button" class="linkbutton small" onclick="basicahah(\'../course/showstugroup.php?cid='.$cid.'&gid='.Sanitize::onlyInt($groupid).'\',\'grouplistout\');$(this).hide();return false;">['._('Show group members').']</button> <span id="grouplistout"></span>';
     }
 	echo '</p>';
 }
@@ -827,11 +827,11 @@ echo "</p>";
 
 				echo '<td class="c">';
 				if ($isteacher) {
-					echo '<a href="#" aria-haspopup="dialog" role="button" onclick="GB_show(\''._('Thread Views').'\',\'listviews.php?cid='.$cid.'&amp;thread='.Sanitize::onlyInt($line['id']).'\',500,500);return false;">';
+					echo '<button type="button" class="linkbutton" aria-haspopup="dialog" onclick="GB_show(\''._('Thread Views').'\',\'listviews.php?cid='.$cid.'&amp;thread='.Sanitize::onlyInt($line['id']).'\',500,500);return false;">';
 				} 
 				echo Sanitize::encodeStringForDisplay($line['tviews']) ." (".Sanitize::encodeStringForDisplay($uniqviews[$line['id']] ?? 0).")</td><td class=c>".Sanitize::encodeStringForDisplay($lastpost);
 				if ($isteacher) {
-					echo '</a>';
+					echo '</button>';
 				}
 				if ($lastpost=='' || !isset($lastview[$line['id']]) || !isset($maxdate[$line['id']]) || $maxdate[$line['id']]>$lastview[$line['id']]) {
 					echo " <span class=\"noticetext\">New</span>";

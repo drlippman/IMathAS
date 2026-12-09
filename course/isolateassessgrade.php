@@ -335,8 +335,8 @@
     
     
     if ($isteacher || ($istutor && ($tutoredit&1) == 1)) {
-        echo '<div>'._('Check').': <a href="#" onclick="return chkAllNone(\'sform\',\'stus[]\',true)">'._('All').'</a> ';
-        echo '<a href="#" onclick="return chkAllNone(\'sform\',\'stus[]\',false)">'.('None').'</a>. ';
+        echo '<div>'._('Check').': <button type="button" class="linkbutton" onclick="return chkAllNone(\'sform\',\'stus[]\',true)">'._('All').'</button> ';
+        echo '<button type="button" class="linkbutton" onclick="return chkAllNone(\'sform\',\'stus[]\',false)">'.('None').'</button>. ';
         echo '<span class="dropdown">';
 		echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
 		echo _('With Selected').'</a>';
@@ -603,13 +603,13 @@
 			//TODO: FINISH CHANGES
 			if ($hasfeedback) {
 				if ($aver > 1 ) {
-					echo '<td><a href="#" class="small feedbacksh pointer" ';
+					echo '<td><button type="button" class="linkbutton small feedbacksh pointer" ';
 					echo 'onclick="return showfb2('.$aid.','.Sanitize::onlyInt($line['userid']).',\'A2\')">';
-					echo _('[Show Feedback]'), '</a></td>';
+					echo _('[Show Feedback]'), '</button></td>';
 				} else {
-					echo '<td><a href="#" class="small feedbacksh pointer" ';
+					echo '<td><button type="button" class="linkbutton small feedbacksh pointer" ';
 					echo 'onclick="return showfb('.Sanitize::onlyInt($line['id']).',\'A\')">';
-					echo _('[Show Feedback]'), '</a></td>';
+					echo _('[Show Feedback]'), '</button></td>';
 				}
 			} else {
 				echo '<td></td>';

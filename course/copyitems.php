@@ -500,7 +500,7 @@ if ($overwriteBody==1) {
 	<input type=hidden name=ekey id=ekey value="<?php echo Sanitize::encodeStringForDisplay($_POST['ekey'] ?? ''); ?>">
 	<input type=hidden name=ctc id=ctc value="<?php echo Sanitize::encodeStringForDisplay($ctc); ?>">
 	<h2>Select Calendar Items to Copy</h2>
-	Check: <a href="#" onclick="return chkAllNone('qform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)">None</a>
+	Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
 
 	<table cellpadding=5 class=gb>
     <caption class="sr-only">Calendar Items</caption>
@@ -579,7 +579,7 @@ $excludeAssess = ($sourceUIver > $destUIver);
 	<div id="selectitemstocopy" <?php echo $excludeAssess?'':'style="display:none"';?>>
 	
 
-	<p><?php echo _('Check'); ?>: <a href="#" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All'); ?></a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None'); ?></a></p>
+	<p><?php echo _('Check'); ?>: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None'); ?></button></p>
 
 	<table cellpadding=5 class=gb>
     <caption class="sr-only">Course Items</caption>

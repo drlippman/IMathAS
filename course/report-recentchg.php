@@ -154,9 +154,9 @@ if ($stm->rowCount()==0) {
         echo '<td>'.tzdate('n/j/y g:ia', $row['lastchange']).'</td>';
         echo '<td>';
         if (($row['status']&8) == 8) {
-            echo '<a href="#" class="small feedbacksh pointer" ';
+            echo '<button type="button" class="linkbutton small feedbacksh pointer" ';
             echo 'onclick="return showfb2('.Sanitize::onlyInt($row['assessmentid']).','.Sanitize::onlyInt($row['userid']).',\'A2\')">';
-            echo _('[Show Feedback]'), '</a>';
+            echo _('[Show Feedback]'), '</button>';
         }
         echo '</td>';
         echo '</tr>';
