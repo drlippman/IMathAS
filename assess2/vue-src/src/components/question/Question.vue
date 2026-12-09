@@ -285,7 +285,7 @@ export default {
       }
     },
     addDirtyTrackers () {
-      window.$('#questionwrap' + this.qn).find('input[name],select[name],textarea[name]')
+      window.$(this.$refs.thisqwrap).find('input[name],select[name],textarea[name]')
         .off('focus.dirtytrack').off('change.dirtytrack').off('input.dirtytrack')
         .on('focus.dirtytrack', function () {
           if (this.type === 'radio' || this.type === 'checkbox') {
@@ -349,7 +349,7 @@ export default {
           } else {
             regex = new RegExp('^(qn|tc|qs)' + ((this.qn + 1) * 1000 + pn * 1) + '\\b');
           }
-          window.$('#questionwrap' + this.qn).find('input,select,textarea').each(function (i, el) {
+          window.$(this.$refs.thisqwrap).find('input,select,textarea').each(function (i, el) {
             if (el.name.match(regex)) {
               el.disabled = true;
             }
@@ -374,10 +374,10 @@ export default {
       this.addDirtyTrackers();
       // set work
       this.work = this.questionData.work;
-      window.$('#questionwrap' + this.qn).find('.seqsep')
+      window.$(this.$refs.thisqwrap).find('.seqsep')
         .attr('aria-level', store.assessInfo.displaymethod === 'full' ? 3 : 2);
       if (this.disabled) {
-        window.$('#questionwrap' + this.qn).find('input,select,textarea').each(function (i, el) {
+        window.$(this.$refs.thisqwrap).find('input,select,textarea').each(function (i, el) {
           if (el.name.match(/^(qn|tc|qs)\d/)) {
             el.disabled = true;
           }
@@ -421,10 +421,10 @@ export default {
         let hasincorrect = false;
         let hasok = false;
         let qData = this.questionData;
-        let seqStep = window.$('#questionwrap' + this.qn).find('.seqsep').length;
+        let seqStep = window.$(this.$refs.thisqwrap).find('.seqsep').length;
 
         // look in div following last seqsep for current question part
-        window.$('#questionwrap' + this.qn).find('.seqsep').last().next().find('input,select,textarea')
+        window.$(this.$refs.thisqwrap).find('.seqsep').last().next().find('input,select,textarea')
           .each(function (index, el) {
             let match;
             if ((match = el.name.match(regex))) {
@@ -452,7 +452,7 @@ export default {
           seqresult += this.$t('seqresult-next') + '. ';
         }
         if (seqresult !== '') {
-          const target = window.$('#questionwrap' + this.qn).find('.seqscoreresult').last();
+          const target = window.$(this.$refs.thisqwrap).find('.seqscoreresult').last();
           if (hasincorrect) {
             target.addClass('partial');
           }
@@ -463,7 +463,7 @@ export default {
     setInitValues () {
       var regex = /^(qn|tc|qs)\d/;
       var thisqn = this.qn;
-      window.$('#questionwrap' + this.qn).find('input,select,textarea')
+      window.$(this.$refs.thisqwrap).find('input,select,textarea')
         .each(function (index, el) {
           if (el.name.match(regex)) {
             if (el.type === 'radio' || el.type === 'checkbox') {
