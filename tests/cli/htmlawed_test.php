@@ -1,0 +1,737 @@
+<?php
+/*
+ * Regression tests for the HTML sanitizer: myhtmLawed and its hooks in
+ * includes/htmLawed.php, and the Sanitize methods that use them.
+ * Run: php tests/cli/htmlawed_test.php [-v]
+ *
+ * Most of these are hostile inputs with the output they give now. If you
+ * change the sanitizer on purpose, check each changed output by hand before
+ * updating it here.
+ */
+
+require __DIR__ . '/testlib.php';
+
+$CFG = ['GEN' => ['noFileBrowser' => 1]];
+$userid = 5;
+$imasroot = '';
+require IMAS_ROOT . '/includes/sanitize.php';
+
+// each: [input, expected output]
+$sets = [];
+
+/*
+ * myhtmLawed's default mode: the style attribute filter (no fixed/sticky
+ * positioning, large z-index, or indirection through custom properties),
+ * URL schemes, ids, and the attributes that tie a control to a form.
+ */
+$sets['general'] = [
+    [
+        '<iframe style="position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:1000;background-color:#eef" src="https://www.evil.com"></iframe>',
+        '<iframe style="left:0;top:0;width:100vw;height:100vh;background-color:#eef" src="https://www.evil.com"></iframe>'
+    ],
+    [
+        '<div style="posit&#x69;on:fixed">a</div>',
+        '<div>a</div>'
+    ],
+    [
+        '<div style="posit&#x0069;on:FIXED">a</div>',
+        '<div>a</div>'
+    ],
+    [
+        '<div style="posit&#105on:fixed">a</div>',
+        '<div style="posit&amp;#105on:fixed">a</div>'
+    ],
+    [
+        '<div style="posit&#x69on:fixed">a</div>',
+        '<div style="posit&amp;#x69on:fixed">a</div>'
+    ],
+    [
+        '<div style="posit\ion:fixed">a</div>',
+        '<div style="posit on:fixed">a</div>'
+    ],
+    [
+        '<div style="position:-webkit-sticky; position: sticky !important">a</div>',
+        '<div>a</div>'
+    ],
+    [
+        '<div style="--p:fixed;position:var(--p)">a</div>',
+        '<div>a</div>'
+    ],
+    [
+        '<div style="position:attr(data-p type(&lt;custom-ident&gt;))" data-p="fixed">a</div>',
+        '<div data-p="fixed">a</div>'
+    ],
+    [
+        '<div style="color:red;z-index:99999">a</div>',
+        '<div style="color:red">a</div>'
+    ],
+    [
+        '<div style="font-family:&quot;x;position:fixed;y&quot;">a</div>',
+        '<div style="font-family:&quot;x;y&quot;">a</div>'
+    ],
+    [
+        '<div style="background:url(a&quot;b);position:fixed;&quot;)">a</div>',
+        '<div style="background:url(a&quot;b);&quot;)">a</div>'
+    ],
+    [
+        '<div style="position-anchor:--x;anchor-name:--y;offset-path:path(\'M0 0\')">a</div>',
+        '<div>a</div>'
+    ],
+    [
+        '<div style="position:relative;top:-500px;z-index:9999;width:100vw;height:100vh">a</div>',
+        '<div style="position:relative;top:-500px;width:100vw;height:100vh">a</div>'
+    ],
+    [
+        '<div style="transform:translateY(-500px) scale(5)">a</div>',
+        '<div style="transform:translateY(-500px) scale(5)">a</div>'
+    ],
+    [
+        '<a href="https://evil.com" style="display:block;position:absolute;inset:0">x</a>',
+        '<a href="https://evil.com" style="display:block;position:absolute;inset:0">x</a>'
+    ],
+    [
+        '<dialog open style="position:fixed">x</dialog>',
+        '<dialog open="open">x</dialog>'
+    ],
+    [
+        '<div popover id="x">x</div>',
+        '<div>x</div>'
+    ],
+    [
+        '<p>a</p><style>p{color:red}</style><p>b</p><STYLE type="text/css">p{x:y}</STYLE>c<style>unclosed{}',
+        '<p>a</p><p>b</p>c'
+    ],
+    [
+        '<svg><style>*{position:fixed}</style></svg>',
+        ''
+    ],
+    [
+        '<link rel="stylesheet" href="https://evil.com/x.css"><meta http-equiv="refresh" content="0;url=https://evil.com">ok',
+        'ok'
+    ],
+    [
+        '<base href="https://evil.com/">',
+        ''
+    ],
+    [
+        '<object data="https://evil.com"></object><embed src="https://evil.com">',
+        '<object data="https://evil.com"></object><embed src="https://evil.com" />'
+    ],
+    [
+        '<p style="font-family:&quot;Times New Roman&quot;; background:url(data:image/png;base64,AAA=)">x</p>',
+        '<p style="font-family:&quot;Times New Roman&quot;; background:url(denied:data:image/png;base64,AAA=)">x</p>'
+    ],
+    [
+        '<div style="position:relative;top:0;left:0;z-index:2"><img style="position: absolute; left:0; top:0;z-index:1;width:100%;max-width:100%" src="a.gif" alt="Normal curve" /></div>',
+        '<div style="position:relative;top:0;left:0;z-index:2"><img style="position: absolute; left:0; top:0;z-index:1;width:100%;max-width:100%" src="a.gif" alt="Normal curve" /></div>'
+    ],
+    [
+        '<span style="transform:translate(-50%,-50%);position:absolute !important;z-index:-1">lbl</span>',
+        '<span style="transform:translate(-50%,-50%);position:absolute !important;z-index:-1">lbl</span>'
+    ],
+    [
+        '<p style="text-align:center;color:#c00">a<br>b</p><img src="x.png" alt="x"><hr>',
+        '<p style="text-align:center;color:#c00">a<br />b</p><img src="x.png" alt="x" /><hr />'
+    ],
+    [
+        '<table style="table-layout:fixed;background-attachment:fixed"><tr><td>1</td></tr></table>',
+        '<table style="table-layout:fixed;background-attachment:fixed"><tr><td>1</td></tr></table>'
+    ],
+    [
+        '<a href="javascript:alert(1)">a</a>',
+        '<a href="denied:javascript:alert(1)">a</a>'
+    ],
+    [
+        '<a href="JavaScript:alert(1)">a</a>',
+        '<a href="denied:JavaScript:alert(1)">a</a>'
+    ],
+    [
+        '<a href=" javascript:alert(1)">a</a>',
+        '<a href="denied:javascript:alert(1)">a</a>'
+    ],
+    [
+        '<a href="&#106;avascript:alert(1)">a</a>',
+        '<a href="denied:&#106;avascript:alert(1)">a</a>'
+    ],
+    [
+        '<a href="java&#x09;script:alert(1)">a</a>',
+        '<a href="denied:java&#x9;script:alert(1)">a</a>'
+    ],
+    [
+        '<a href="jav&#x0A;ascript:alert(1)">a</a>',
+        '<a href="denied:jav&#xa;ascript:alert(1)">a</a>'
+    ],
+    [
+        '<a href="data:text/html,x">a</a>',
+        '<a href="denied:data:text/html,x">a</a>'
+    ],
+    [
+        '<iframe src="javascript:alert(1)"></iframe>',
+        '<iframe src="denied:javascript:alert(1)"></iframe>'
+    ],
+    [
+        '<embed src="javascript:alert(1)">',
+        '<embed src="denied:javascript:alert(1)" />'
+    ],
+    [
+        '<span style="background:url(javascript:alert(1))">s</span>',
+        '<span style="background:url(denied:javascript:alert(1))">s</span>'
+    ],
+    [
+        '<iframe src="https://evil.com/x"></iframe>',
+        '<iframe src="https://evil.com/x"></iframe>'
+    ],
+    [
+        '<a href="https://x.com/a?b=c:d">ok</a>',
+        '<a href="https://x.com/a?b=c:d">ok</a>'
+    ],
+    [
+        '<a href="/course/course.php?cid=1">ok</a>',
+        '<a href="/course/course.php?cid=1">ok</a>'
+    ],
+    [
+        '<a href="mailto:a@b.c">ok</a>',
+        '<a href="mailto:a@b.c">ok</a>'
+    ],
+    [
+        '<a href="#top">ok</a>',
+        '<a href="#top">ok</a>'
+    ],
+    [
+        '<img src="https://x.com/a.png">',
+        '<img src="https://x.com/a.png" alt="image" />'
+    ],
+    [
+        '<a href="foo.html">rel</a>',
+        '<a href="foo.html">rel</a>'
+    ],
+    [
+        '<embed type="image/svg+xml" style="width: 300px; height: 200px; vertical-align: middle; float: none;" sscr="-4,4,-5,5,1,1,1,1,1,300,200,func,(x+1)(x-2),null,0,0,,,red,2,none" alt="" />',
+        '<embed type="image/svg+xml" style="width: 300px; height: 200px; vertical-align: middle; float: none;" sscr="-4,4,-5,5,1,1,1,1,1,300,200,func,(x+1)(x-2),null,0,0,,,red,2,none" alt="" />'
+    ],
+    [
+        '<a name="questionwrap3">x</a>',
+        '<a name="questionwrap3">x</a>'
+    ],
+    [
+        '<img name="qn6" src="a.png" alt="a">',
+        '<img src="a.png" alt="a" />'
+    ],
+    [
+        '<iframe name="x" src="https://e.com/"></iframe>',
+        '<iframe src="https://e.com/"></iframe>'
+    ],
+    [
+        '<map name="foo"></map>',
+        '<map name="foo"></map>'
+    ],
+    [
+        '<div id="mytable" class="c">x</div>',
+        '<div class="c">x</div>'
+    ],
+    [
+        '<button type="submit" FORMACTION="https://e.com/" formmethod="get" formtarget="_blank" formenctype="text/plain" formnovalidate form="theform" class="b">go</button>',
+        '<button type="submit" class="b">go</button>'
+    ],
+    [
+        '<input type="text" form="qform" name="a" value="1">',
+        '<input type="text" name="a" value="1" />'
+    ],
+    [
+        '<iframe srcdoc="&lt;b&gt;" src="https://e.com/"></iframe>',
+        '<iframe src="https://e.com/"></iframe>'
+    ],
+    [
+        '<p>Find x</p><input type="text" size="20" name="qn0" id="qn0" value="" autocomplete="off" aria-label="Question 1" class="text" /><span id="p0" class="previewspan"></span> <button type=button class="btn" id="pbtn0">Preview</button><select id="shaderegions0" onchange="x()"><option value="1L">a</option></select><span class="afterquestion"></span>',
+        '<p>Find x</p><input type="text" size="20" name="qn0" value="" autocomplete="off" aria-label="Question 1" class="text" /><span class="previewspan"></span> <button type="button" class="btn">Preview</button><select><option value="1L">a</option></select><span class="afterquestion"></span>'
+    ],
+];
+
+/*
+ * Sanitize::incomingHtml with $stricter, as for forum posts and messages:
+ * iframes only from the allowed hosts, others become links; no scripts,
+ * styles, forms, objects, data or aria attributes; embeds lose their src.
+ */
+$sets['strict'] = [
+    [
+        '<p>a</p><iframe src="https://www.youtube.com/embed/abc" width="560" style="position:fixed;z-index:999"></iframe><p>b</p>',
+        '<p>a</p><iframe src="https://www.youtube.com/embed/abc" width="560"></iframe><p>b</p>'
+    ],
+    [
+        '<iframe src="//www.desmos.com/calculator/x"></iframe>',
+        '<iframe src="//www.desmos.com/calculator/x"></iframe>'
+    ],
+    [
+        '<iframe src="https://evil.com/x">fallback <b>t</b></iframe>after',
+        '<a href="https://evil.com/x" target="_blank" rel="noopener noreferrer">Embedded content from evil.com</a>fallback <b>t</b>after'
+    ],
+    [
+        '<iframe src="https://youtube.com.evil.com/x"></iframe>',
+        '<a href="https://youtube.com.evil.com/x" target="_blank" rel="noopener noreferrer">Embedded content from youtube.com.evil.com</a>'
+    ],
+    [
+        '<iframe src="https://evilyoutube.com/x"></iframe>',
+        '<a href="https://evilyoutube.com/x" target="_blank" rel="noopener noreferrer">Embedded content from evilyoutube.com</a>'
+    ],
+    [
+        '<iframe src="https://www.youtube.com@evil.com/x"></iframe>',
+        '<a href="https://www.youtube.com@evil.com/x" target="_blank" rel="noopener noreferrer">Embedded content from evil.com</a>'
+    ],
+    [
+        '<iframe src="http://www.youtube.com/embed/x"></iframe>',
+        '<a href="http://www.youtube.com/embed/x" target="_blank" rel="noopener noreferrer">Embedded content from youtube.com</a>'
+    ],
+    [
+        '<iframe src="javascript:alert(1)//youtube.com"></iframe>',
+        ''
+    ],
+    [
+        '<iframe src="https://www.youtube.com/embed/x" srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>',
+        '<iframe src="https://www.youtube.com/embed/x"></iframe>'
+    ],
+    [
+        '<iframe src="https://evil.com"><iframe src="https://www.youtube.com/embed/x"></iframe></iframe><iframe src="https://evil.com">',
+        '<a href="https://evil.com" target="_blank" rel="noopener noreferrer">Embedded content from evil.com</a><iframe src="https://www.youtube.com/embed/x"></iframe><a href="https://evil.com" target="_blank" rel="noopener noreferrer">Embedded content from evil.com</a>'
+    ],
+    [
+        '<iframe>no src</iframe>',
+        'no src'
+    ],
+    [
+        '<IFRAME SRC="https://evil.com"></IFRAME>x',
+        '<a href="https://evil.com" target="_blank" rel="noopener noreferrer">Embedded content from evil.com</a>x'
+    ],
+    [
+        '<object data="https://evil.com"><param name=a value=b>obj</object><embed src="https://evil.com"><applet code=x>ap</applet>',
+        'obj<embed />ap'
+    ],
+    [
+        '<div style="position:fixed">s</div><a href="x" onclick="y" data-x=1>l</a>',
+        '<div>s</div><a href="x">l</a>'
+    ],
+    [
+        '<p>a<iframe src="https://evil.com/x?a=1&amp;b=2" width="300">fallback</iframe>b</p>',
+        '<p>a<a href="https://evil.com/x?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">Embedded content from evil.com</a>fallbackb</p>'
+    ],
+    [
+        '<iframe src="&#106;avascript:alert(1)"></iframe>',
+        ''
+    ],
+    [
+        '<iframe src="/course/x.php"></iframe>',
+        ''
+    ],
+    [
+        '<iframe srcdoc="<b>x</b>"></iframe>',
+        'x"&gt;'
+    ],
+    [
+        '<iframe src="http://a.com/&quot;onmouseover=&quot;x"></iframe>',
+        '<a href="http://a.com/&quot;onmouseover=&quot;x" target="_blank" rel="noopener noreferrer">Embedded content from a.com</a>'
+    ],
+    [
+        '<iframe src="https://www.evil.example.com/a?b=1&c=2" title="My &lt;b&gt;graph&lt;/b&gt; &quot;x&quot;"></iframe>',
+        '<a href="https://www.evil.example.com/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">My &lt;b&gt;graph&lt;/b&gt; &quot;x&quot; (evil.example.com)</a>'
+    ],
+    [
+        '<iframe src="//site.com/x" title="Embedded iframe">Your browser does not support iframes</iframe>',
+        '<a href="//site.com/x" target="_blank" rel="noopener noreferrer">Embedded content from site.com</a>Your browser does not support iframes'
+    ],
+    [
+        '<iframe src="https://site.com/x" title="  "></iframe>',
+        '<a href="https://site.com/x" target="_blank" rel="noopener noreferrer">Embedded content from site.com</a>'
+    ],
+    [
+        '<iframe src=\'https://a.b/x\' title=\'a<script>alert(1)</script>\'></iframe>',
+        '<a href="https://a.b/x" target="_blank" rel="noopener noreferrer">Embedded content from a.b</a>alert(1)\'&gt;'
+    ],
+    [
+        '<embed type="image/svg+xml" style="width: 300px; height: 200px; vertical-align: middle; float: none;" sscr="-4,4,-5,5,1,1,1,1,1,300,200,func,(x+1)(x-2),null,0,0,,,red,2,none" alt="" />',
+        '<embed type="image/svg+xml" style="width: 300px; height: 200px; vertical-align: middle; float: none;" sscr="-4,4,-5,5,1,1,1,1,1,300,200,func,(x+1)(x-2),null,0,0,,,red,2,none" alt="" />'
+    ],
+    [
+        '<embed src="https://evil.com/x.svg" type="image/svg+xml">',
+        '<embed type="image/svg+xml" />'
+    ],
+    [
+        '<a name="qn6">x</a><img name="qn7" src="a.png" alt="a">',
+        '<a name="qn6">x</a><img src="a.png" alt="a" />'
+    ],
+    [
+        '<input type="submit" formaction="https://e.com/">',
+        '<input type="submit" />'
+    ],
+];
+
+// Sanitize::outgoingHtml, as for content shown on a page
+$sets['outgoing'] = [
+    [
+        '<button form="mainform" formaction="https://evil.example/x" formmethod="post" type="submit" name="a" value="b">Check</button>',
+        '<button type="submit" name="a" value="b">Check</button>'
+    ],
+    [
+        '<input type="submit" formaction="https://evil.example/x" form="f1" value="Go">',
+        '<input type="submit" value="Go" />'
+    ],
+    [
+        '<input type="image" src="https://evil.example/i.png" formaction="https://evil.example/x">',
+        '<input type="image" src="https://evil.example/i.png" />'
+    ],
+    [
+        '<input name="qn5" value="spoof" type="hidden"><textarea name="qn1000">x</textarea><select name="qn3"><option>a</option></select>',
+        '<input name="qn5" value="spoof" type="hidden" /><textarea name="qn1000" rows="10" cols="50">x</textarea><select name="qn3"><option>a</option></select>'
+    ],
+    [
+        '<div class="qsandboxsrc" data-qsb="eyJxbiI6M30=">x</div><div class="jxgsandboxsrc" data-board="a" data-code="YQ==" hidden></div>',
+        '<div class="qsandboxsrc" data-qsb="eyJxbiI6M30=">x</div><div class="jxgsandboxsrc" data-board="a" data-code="YQ==" hidden="hidden"></div>'
+    ],
+    [
+        '<canvas data-plot3d="abc" id="foo"></canvas>',
+        '<canvas data-plot3d="abc"></canvas>'
+    ],
+    [
+        '<a href="javascript:alert(1)">a</a><a href="data:text/html,x">b</a><a href="vbscript:x" target="_top">c</a>',
+        '<a href="denied:javascript:alert(1)">a</a><a href="denied:data:text/html,x">b</a><a href="denied:vbscript:x" target="_top">c</a>'
+    ],
+    [
+        '<iframe src="https://evil.example/" srcdoc="<script>alert(1)</script>" sandbox="allow-scripts allow-same-origin" name="x" allow="camera"></iframe>',
+        '<iframe src="https://evil.example/">alert(1)" sandbox="allow-scripts allow-same-origin" name="x" allow="camera"&gt;</iframe>'
+    ],
+    [
+        '<iframe src="data:text/html,<script>alert(1)</script>"></iframe><iframe src="javascript:alert(1)"></iframe>',
+        '<iframe>alert(1)"&gt;</iframe><iframe src="denied:javascript:alert(1)"></iframe>'
+    ],
+    [
+        '<object data="https://evil.example/x.swf" type="text/html"></object><embed src="https://evil.example/x" type="text/html"><applet code="x"></applet>',
+        '<object data="https://evil.example/x.swf" type="text/html"></object><embed src="https://evil.example/x" type="text/html" /><applet code="x"></applet>'
+    ],
+    [
+        '<base href="https://evil.example/"><meta http-equiv="refresh" content="0;url=https://evil.example">',
+        ''
+    ],
+    [
+        '<svg><a xlink:href="javascript:alert(1)"><text>x</text></a><script>alert(1)</script><foreignObject><img src=x onerror=alert(1)></foreignObject></svg>',
+        '<a>x</a>alert(1)<img src="x" alt="image" />'
+    ],
+    [
+        '<math><maction actiontype="statusline#http://evil" xlink:href="javascript:alert(1)">CLICK</maction></math>',
+        'CLICK'
+    ],
+    [
+        '<img src="x" usemap="#m"><map name="m"><area href="javascript:alert(1)" shape="rect" coords="0,0,9,9"></map>',
+        '<img src="x" usemap="#m" alt="image" /><map name="m"><area href="denied:javascript:alert(1)" shape="rect" coords="0,0,9,9" alt="area" /></map>'
+    ],
+    [
+        '<details ontoggle="alert(1)" open>x</details><div style="position:fixed;top:0;left:0;z-index:9999">o</div>',
+        '<details open="open">x</details><div style="top:0;left:0">o</div>'
+    ],
+    [
+        '<span class="AM">`\href{javascript:alert(1)}{x}`</span>',
+        '<span class="AM">`\href{javascript:alert(1)}{x}`</span>'
+    ],
+    [
+        '<embed type="image/svg+xml" sscr="x" script="alert(1)" src="javascript:alert(1)">',
+        '<embed type="image/svg+xml" sscr="x" script="alert(1)" src="denied:javascript:alert(1)" />'
+    ],
+    [
+        '<a href="#" data-enlarged="1" class="dsbtn textsegment" data-tip="<img src=x onerror=alert(1)>" title="t" name="n" accesskey="x">x</a>',
+        '<a href="#" data-enlarged="1" class="dsbtn textsegment">" title="t" name="n" accesskey="x"&gt;x</a>'
+    ],
+    [
+        '<form action="https://evil.example"><input name=x></form></form><label for="qn0">l</label>',
+        '<input name="x" /><label for="qn0">l</label>'
+    ],
+    [
+        '<a href="https://evil.example" ping="https://evil.example/p" rel="opener" target="_blank">x</a>',
+        '<a href="https://evil.example" ping="https://evil.example/p" rel="opener" target="_blank">x</a>'
+    ],
+    [
+        '<video src="https://evil.example/v" poster="javascript:alert(1)" autoplay></video><audio src="x" controls></audio>',
+        '<video src="https://evil.example/v" poster="denied:javascript:alert(1)" autoplay=""></video><audio src="x" controls=""></audio>'
+    ],
+    [
+        '<div contenteditable="true" tabindex="1" hidden="until-found" popover id="p" is="x-foo">x</div><button popovertarget="p" commandfor="p" command="show-modal">b</button>',
+        '<div contenteditable="true" tabindex="1" hidden="hidden" is="x-foo">x</div><button>b</button>'
+    ],
+    [
+        '<link rel="stylesheet" href="https://evil.example/a.css"><style>@import url(https://evil.example/a.css);</style>',
+        ''
+    ],
+    [
+        '<noscript><p title="</noscript><img src=x onerror=alert(1)>"></noscript><textarea></textarea><img src=x onerror=alert(1)>',
+        '<noscript><p><img src="x" alt="image" />"&gt;</p></noscript><textarea rows="10" cols="50"></textarea><img src="x" alt="image" />'
+    ],
+    [
+        '<select><style></select><img src=x onerror=alert(1)></style></select>',
+        '<select></select>'
+    ],
+    [
+        '<!--><img src=x onerror=alert(1)>--><![CDATA[<img src=x onerror=alert(1)>]]>',
+        '&lt;![CDATA[&lt;img src=x onerror=alert(1)&gt;]]&gt;'
+    ],
+    [
+        '<input value="x" autofocus onfocus="alert(1)" pattern="x" list="dl" dirname="d"><datalist><option value="a"></datalist>',
+        '<input value="x" autofocus="" pattern="x" list="dl" dirname="d" /><datalist><option value="a"></option></datalist>'
+    ],
+    [
+        '<img src="https://evil.example/a.png" srcset="https://evil.example/b.png 2x" lowsrc="javascript:alert(1)" dynsrc="javascript:alert(1)" longdesc="javascript:alert(1)">',
+        '<img src="https://evil.example/a.png" srcset="https://evil.example/b.png 2x" longdesc="denied:javascript:alert(1)" alt="image" />'
+    ],
+    [
+        '<table background="javascript:alert(1)"><tr><td background="https://evil.example/x">a</td></tr></table>',
+        '<table><tr><td>a</td></tr></table>'
+    ],
+    [
+        '<iframe src="https://evil.example/" sandbox="allow-scripts allow-same-origin" name="x" allow="camera; microphone; geolocation; display-capture" allowfullscreen credentialless loading="lazy" csp="x" referrerpolicy="unsafe-url"></iframe>',
+        '<iframe src="https://evil.example/" sandbox="allow-scripts allow-same-origin" allowfullscreen="allowfullscreen"></iframe>'
+    ],
+    [
+        '<iframe src="/assess2/index.php?cid=1" name="top"></iframe><iframe src="//evil.example/x"></iframe>',
+        '<iframe src="/assess2/index.php?cid=1"></iframe><iframe src="//evil.example/x"></iframe>'
+    ],
+    [
+        '<map name="qn5"></map><img name="qn6" src="x"><embed name="state" src="https://e.example/"><object name="imasroot"></object><a name="cid" href="https://e.example/">x</a>',
+        '<map name="qn5"></map><img src="x" alt="image" /><embed name="state" src="https://e.example/" /><object name="imasroot"></object><a name="cid" href="https://e.example/">x</a>'
+    ],
+    [
+        '<span class="AM">`x`</span> \(\href{javascript:alert(1)}{x}\) $$\href{javascript:alert(1)}{y}$$ [tex]\href{javascript:alert(1)}{z}[/tex]',
+        '<span class="AM">`x`</span> \(\href{javascript:alert(1)}{x}\) $$\href{javascript:alert(1)}{y}$$ [tex]\href{javascript:alert(1)}{z}[/tex]'
+    ],
+    [
+        '<a href="https://evil.example" class="abutton" role="button" aria-label="Submit" tabindex="0" draggable="true" data-base="x" data-qn="3" data-x="y">Submit</a>',
+        '<a href="https://evil.example" class="abutton" role="button" aria-label="submit" tabindex="0" draggable="true" data-base="x" data-qn="3" data-x="y">Submit</a>'
+    ],
+];
+
+/*
+ * Question writer HTML for a question whose scripts are stripped, as
+ * QuestionHtmlGenerator::sanitizeWriterHtml does it: script blocks replaced,
+ * then Sanitize::outgoingQuestionHtml, which keeps ids unless they look like
+ * the system's own, and drops the qsandboxsrc class.
+ */
+$sets['question'] = [
+    [
+        '<svg/onload=alert(1)>',
+        ''
+    ],
+    [
+        '<svg/onload=alert(1)></svg>',
+        ''
+    ],
+    [
+        '<img/src=x/onerror=alert(1)>',
+        ''
+    ],
+    [
+        '<img/src=x onerror=alert(1)>',
+        ''
+    ],
+    [
+        '<img src="x"onerror=alert(1)>',
+        '<img src="x" alt="image" />'
+    ],
+    [
+        '<img src=\'x\'onerror=alert(1)>',
+        '<img src="x" alt="image" />'
+    ],
+    [
+        '<img src=x/onerror=alert(1) alt=a>',
+        '<img src="x/onerror=alert(1)" alt="a" />'
+    ],
+    [
+        '<div/onclick=alert(1)>t</div>',
+        't'
+    ],
+    [
+        '<a/href="javascript:alert(1)">x</a>',
+        'x'
+    ],
+    [
+        '<a/href=x/onmouseover=alert(1)>x</a>',
+        'x'
+    ],
+    [
+        '<input/value=a/onfocus=alert(1)/autofocus>',
+        ''
+    ],
+    [
+        '<p title="a"onmouseover="alert(1)">t</p>',
+        '<p title="a">t</p>'
+    ],
+    [
+        '<details/open/ontoggle=alert(1)>x</details>',
+        'x'
+    ],
+    [
+        '<math><mi/xlink:href="javascript:alert(1)">x</mi></math>',
+        'x'
+    ],
+    [
+        '<body/onload=alert(1)>',
+        ''
+    ],
+    [
+        '<video/src=x/onerror=alert(1)>',
+        ''
+    ],
+    [
+        '<iframe/src=x/onload=alert(1)></iframe>',
+        ''
+    ],
+    [
+        '<script>alert(1)</script><p id="a">x</p>',
+        'Scripts Disabled<p id="a">x</p>'
+    ],
+    [
+        "<SCRIPT type=\"module\">\nimport x from \"y\"\n</SCRIPT>after",
+        'Scripts Disabledafter'
+    ],
+    [
+        '<script>a</script b><script src="x.js">',
+        'a'
+    ],
+    [
+        '<table id="mytable" class="c"><tr><td id="cell-a_1">x</td></tr></table>',
+        '<table id="mytable" class="c"><tr><td id="cell-a_1">x</td></tr></table>'
+    ],
+    [
+        '<p id="note">a</p><p id="note">b</p>',
+        '<p id="note">a</p><p id="note">b</p>'
+    ],
+    [
+        '<div id="questionwrap3"><input id="qn6" type="text" name="z"><span id="QN7">x</span><i id="mqinput-qn4">y</i><b id="GB_window">z</b></div>',
+        '<div><input type="text" name="z" /><span>x</span><i>y</i><b>z</b></div>'
+    ],
+    [
+        '<div id="q&#110;6">x</div>',
+        '<div>x</div>'
+    ],
+    [
+        '<div id="a b">x</div><div id="5x">y</div><div id="a.b">z</div><div id="a:b">w</div><div id="">v</div>',
+        '<div>x</div><div>y</div><div>z</div><div>w</div><div>v</div>'
+    ],
+    [
+        '<div id="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa">x</div>',
+        '<div>x</div>'
+    ],
+    [
+        '<img name="fig" src="a.png" alt="a">',
+        '<img src="a.png" alt="a" id="fig" />'
+    ],
+    [
+        '<a name="questionwrap3">x</a>',
+        '<a name="questionwrap3">x</a>'
+    ],
+    [
+        '<button id="go" formaction="https://e.com/">x</button>',
+        '<button id="go">x</button>'
+    ],
+    [
+        '<p id="a" style="position:fixed">x</p>',
+        '<p id="a">x</p>'
+    ],
+    [
+        '<div class="qsandboxsrc" data-qsb="eyJxbiI6M30=">x</div>',
+        '<div data-qsb="eyJxbiI6M30=">x</div>'
+    ],
+    [
+        '<style>p{color:red}</style><p>x</p>',
+        '<p>x</p>'
+    ],
+];
+
+$fns = [
+    'general' => function ($h) { return myhtmLawed($h); },
+    'strict' => function ($h) { return Sanitize::incomingHtml($h, true); },
+    'outgoing' => function ($h) { return Sanitize::outgoingHtml($h); },
+    'question' => function ($h) {
+        $s = preg_replace('/<script.*?<\/script>/is', 'Scripts Disabled', $h);
+        return Sanitize::outgoingQuestionHtml($s ?? $h);
+    },
+];
+foreach ($sets as $name => $cases) {
+    t_section($name);
+    foreach ($cases as $i => [$in, $want]) {
+        t_eq("$name #$i: " . substr($in, 0, 70), $fns[$name]($in), $want);
+    }
+}
+
+/*
+ * Whatever the expected outputs say, none may have a tag with an event
+ * handler, a script or style element, or a URL with a script scheme.
+ */
+t_section('no live script in any output');
+foreach ($sets as $name => $cases) {
+    foreach ($cases as $i => [$in, $want]) {
+        $out = $fns[$name]($in);
+        $bad = [];
+        if (preg_match('/<[a-z][^>]*\son[a-z]+\s*=/i', $out)) {
+            $bad[] = 'event handler';
+        }
+        if (preg_match('/<(script|style|link|meta|base)\b/i', $out)) {
+            $bad[] = 'script, style, link, meta or base tag';
+        }
+        if (preg_match('/\b(href|src|action|poster|data|background|xlink:href)\s*=\s*["\']?\s*(javascript|vbscript|data):/i', $out)) {
+            $bad[] = 'script URL';
+        }
+        t_ok("$name #$i", empty($bad), implode(', ', $bad) . ': ' . t_show($out));
+    }
+}
+
+t_section('ids: htmLawed turns name into id after deny_attribute');
+// deny_attribute alone isn't enough: htmLawed makes an id from the name of
+// an a, img, iframe or map after applying it, so the hook removes ids itself.
+// (The name is one not used elsewhere here: htmLawed drops repeated ids.)
+t_eq('htmLawed alone makes ids', htmLawed('<img name="qnfresh9" src="a.png" alt="a" />', ['deny_attribute' => 'id,on*']),
+    '<img src="a.png" alt="a" id="qnfresh9" />');
+t_eq('myhtmLawed does not', myhtmLawed('<img name="qn6" src="a.png" alt="a" />'), '<img src="a.png" alt="a" />');
+
+t_section('question mode across calls');
+// htmLawed's default drops an id seen earlier in the request, in any call;
+// question mode must keep them, or the solution loses the question's ids
+$q = function ($h) { return Sanitize::outgoingQuestionHtml($h); };
+$q('<div id="mytable">x</div>');
+t_eq('same id kept in a later call', $q('<div id="mytable">x</div>'), '<div id="mytable">x</div>');
+
+t_section('question id rule');
+// ids a question writer may use
+foreach (['mytable', 'fig2', 'step-3', 'results', 'answer', 'table1', 'canvas', 'tcell', 'swatch',
+    'slider', 'P', 'note_1', 'qtable', 'main', 'content', 'tips', 'link', 'img', 'tab'] as $id) {
+    t_ok("allowed: $id", imas_question_id_allowed($id));
+}
+// ids that are, or look like, the system's own
+foreach (['qn5', 'QN5', 'qn1002-3', 'qnwrap5', 'questionwrap3', 'tc5', 'qs5', 'sw5', 'p5', 'pbtn1000',
+    'tips5', 'ans5-0', 'scorebox5', 'mqeditor', 'mqinput-qn5', 'GB_window', 'eh', 'ehdd', 'state',
+    'app', 'header', 'MathJax-script', 'mjx-container', 'tinymce', 'mce_0', "ok\n", 'jQuery',
+    'imasroot', 'canvas5', 'previewloctemp0', 'fb3', 'showansbtn5', 'results5', 'img3', '',
+    'a b', '5x', 'a.b', 'a:b', str_repeat('a', 65)] as $id) {
+    t_ok('reserved: ' . json_encode($id), !imas_question_id_allowed($id));
+}
+
+t_section('strict iframe hosts');
+foreach ([
+    'https://www.youtube.com/embed/x' => true,
+    '//youtube.com/embed/x' => true,
+    'https://player.vimeo.com/video/1' => true,
+    'https://www.desmos.com/calculator/x' => true,
+    'https://www.geogebra.org/material/iframe/id/1' => true,
+    'https://www.youtube.com./embed/x' => true,
+    'https://WWW.YOUTUBE.COM/embed/x' => true,
+    'https://www.youtube.com&#47;embed' => true,
+    'http://www.youtube.com/embed/x' => false,
+    'https://youtube.com.evil.com/x' => false,
+    'https://evilyoutube.com/x' => false,
+    'https://www.youtube.com@evil.com/x' => false,
+    'https://evil.com/?https://youtube.com' => false,
+    'javascript:alert(1)//youtube.com' => false,
+    '/embed/x' => false,
+    '' => false,
+] as $src => $want) {
+    t_eq('src ' . json_encode($src), imas_iframe_src_allowed($src), $want);
+}
+$CFG['GEN']['stricterIframeHosts'] = ['example.org'];
+t_eq('configured hosts: listed', imas_iframe_src_allowed('https://a.example.org/x'), true);
+t_eq('configured hosts: default no longer allowed', imas_iframe_src_allowed('https://www.youtube.com/embed/x'), false);
+unset($CFG['GEN']['stricterIframeHosts']);
+
+t_done();
