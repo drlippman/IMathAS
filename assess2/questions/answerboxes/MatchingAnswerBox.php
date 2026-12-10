@@ -119,6 +119,9 @@ class MatchingAnswerBox implements AnswerBox
         }
         $out .= 'aria-label="' . $this->answerBoxParams->getQuestionIdentifierString() .
             (!empty($readerlabel) ? ' ' . Sanitize::encodeStringForDisplay($readerlabel) : '') . '">';
+        if ($displayformat != "select") {
+            $out .= '<p class="sr-only">' . _('The lettered choices are listed after the pull-downs.') . '</p>';
+        }
         $out .= "<div class=\"match\" $divstyle>\n";
         if (!empty($questiontitle)) {
             $out .= "<p class=\"centered\">$questiontitle</p>\n";
@@ -195,14 +198,17 @@ class MatchingAnswerBox implements AnswerBox
                 $out .= "<p class=centered>$answertitle</p>\n";
             }
 
-            $out .= "<ol class=lalpha>\n";
+            // Letters are rendered as real text rather than CSS list markers,
+            // since screenreaders don't reliably announce lower-alpha markers
+            $out .= "<ul class=\"nomark matchans\">\n";
+            $srprefix = '<span class="sr-only">' . _('Choice') . '&nbsp;</span>';
             for ($i = 0; $i < count($randakeys); $i++) {
                 if ($ncol > 1 && $i > 0 && $i % $itemperanscol == 0) {
-                    $out .= '</ol></div><div class="match"><ol class=lalpha start=' . ($i + 1) . '>';
+                    $out .= '</ul></div><div class="match"><ul class="nomark matchans">';
                 }
-                $out .= "<li>{$answers[$randakeys[$i]]}</li>\n";
+                $out .= '<li><span class="matchletter">' . $srprefix . $letters[$i] . '.</span> ' . $answers[$randakeys[$i]] . "</li>\n";
             }
-            $out .= "</ol>";
+            $out .= "</ul>";
             $out .= "</div>";
         }
         $out .= "<div class=spacer>&nbsp;</div>";
@@ -211,7 +217,7 @@ class MatchingAnswerBox implements AnswerBox
         if ($displayformat == "select") {
             $tip = _('In each pull-down, select the item that matches with the displayed item');
         } else {
-            $tip = _('In each pull-down on the left, select the letter (a, b, c, etc.) of the matching answer in the right-hand column');
+            $tip = _('In each pull-down, select the letter (a, b, c, etc.) of the matching answer in the other list');
         }
         if (!$isConditional) {
             for ($i = 0; $i < count($randqkeys); $i++) {
@@ -223,7 +229,7 @@ class MatchingAnswerBox implements AnswerBox
                         if ($displayformat == "select") {
                             $ansopts[] = $answers[$randakeys[$akey]];
                         } else {
-                            $ansopts[] = chr($akey + 97);
+                            $ansopts[] = $letters[$akey];
                         }
                     }
                     if ($displayformat == "select") {
@@ -238,7 +244,7 @@ class MatchingAnswerBox implements AnswerBox
                     if ($displayformat == "select") {
                         $sa .= '<br/>' . $answers[$randakeys[$akey]];
                     } else {
-                        $sa .= chr($akey + 97) . " ";
+                        $sa .= $letters[$akey] . " ";
                     }
                 }
             }

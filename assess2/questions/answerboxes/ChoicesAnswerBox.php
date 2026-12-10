@@ -105,6 +105,11 @@ class ChoicesAnswerBox implements AnswerBox
         $arialabel = $this->answerBoxParams->getQuestionIdentifierString() .
             (!empty($readerlabel) ? ' ' . Sanitize::encodeStringForDisplay($readerlabel) : '');
 
+        if ($displayformat !== 'select') {
+            if (empty($readerlabel) && !empty($ansprompt)) {
+                $arialabel .= ' ' . Sanitize::encodeStringForDisplay($ansprompt);
+            }
+        }
         if ($displayformat == 'inline') {
             if ($colorbox != '') {$style .= ' class="' . $colorbox . '" ';} else { $style = '';}
             $out .= "<span $style id=\"qnwrap$qn\" role=radiogroup ";
