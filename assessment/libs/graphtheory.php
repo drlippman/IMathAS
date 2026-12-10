@@ -1462,6 +1462,11 @@ function graphrandomgridschedule($n,$m,$p,$op=array()) {
 		}
 
 	}
+	// the loop above can add edges from the last column to nonexistent
+	// vertex $tot; remove them (done after the loop to keep RNG sequence unchanged)
+	for ($i = 0; $i < $tot; $i++) {
+		unset($g[$i][$tot]);
+	}
 
 	if (isset($op['labels'])) {
 		if ($op['labels']=="letters") {
@@ -1626,6 +1631,9 @@ function graphlistprocessing($g,$t,$L,$p,$op=array()) {
 	$curtime = 0;
 	$proc = array_fill(0,$p,0); //holds time when each processor is done w current task
 	$prereqs = graphadjacencytoprereqs($g,$op);
+	if (count(array_unique($L)) < count($L)) {
+		echo "Warning in graphlistprocessing: the priority list contains duplicate tasks.";
+	}
 	$cnt = 0;
 	while (count($done)<$n-1) { //we don't worry about the last task.
 		//mark done tasks
@@ -1675,6 +1683,11 @@ function graphlistprocessing($g,$t,$L,$p,$op=array()) {
 				if ($j>$curtime && $j<$nexttime) {
 					$nexttime = $j;
 				}
+			}
+			if ($nexttime == 1000000000 && $curtime > 0 && count($done)<$n-1) {
+				// nothing running and nothing ready: remaining tasks can never start
+				echo "Error in graphlistprocessing: invalid input; the schedule cannot be completed. Check that the priority list includes every task.";
+				break;
 			}
 			$curtime = $nexttime;
 		}

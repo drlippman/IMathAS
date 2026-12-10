@@ -43,7 +43,8 @@ if (strlen($video)==11 || strpos($video, 'youtube.com')!==false || strpos($video
     }
     $vidload = '>'.'<source type="video/'.$format.'" src="'.$video.'" />';
 } else {
-    echo 'Invalid video';
+    echo 'Invalid video: Only YouTube, Vimeo, or https URL video files are supported.';
+    exit;
 }
 ?>
 <head>
