@@ -43,7 +43,7 @@ class MultipleAnswerAnswerBox implements AnswerBox
         $style = '';
         $params = [];
 
-        $optionkeys = ['answers', 'noshuffle', 'displayformat', 'readerlabel','answerformat'];
+        $optionkeys = ['answers', 'noshuffle', 'displayformat', 'readerlabel','answerformat','questionstem'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
         }
@@ -140,6 +140,12 @@ class MultipleAnswerAnswerBox implements AnswerBox
             $displayformat = 'list';
         }
 
+        $hasstem = false;
+        if (!empty($questionstem)) {
+            $out .= '<span id="qstem'.$qn.'">'.$questionstem.'</span> ';
+            $hasstem = true;
+        }
+
         if ($displayformat == 'column') {$displayformat = '2column';}
 
         if (substr($displayformat, 1) == 'column') {
@@ -153,10 +159,18 @@ class MultipleAnswerAnswerBox implements AnswerBox
 
         if ($displayformat == 'inline') {
             if ($colorbox != '') {$style .= ' class="' . $colorbox . '" ';} else { $style = '';}
-            $out .= "<span $style $hasNoneOfThese id=\"qnwrap$qn\" role=group aria-label=\"" . $arialabel . ' ' . _('Select one or more answers') . "\">";
+            $out .= "<span $style $hasNoneOfThese id=\"qnwrap$qn\" role=group ";
+            if ($hasstem) {
+                $out .= 'aria-describedby="qstem'.$qn.'" ';
+            }
+            $out .= "aria-label=\"" . $arialabel . ' ' . _('Select one or more answers') . "\">";
         } else {
             if ($colorbox != '') {$style .= ' class="' . $colorbox . ' clearfix" ';} else { $style = ' class="clearfix" ';}
-            $out .= "<div $style $hasNoneOfThese id=\"qnwrap$qn\" style=\"display:block\" role=group aria-label=\"" . $arialabel . ' ' . _('Select one or more answers') . "\">";
+            $out .= "<div $style $hasNoneOfThese id=\"qnwrap$qn\" style=\"display:block\" role=group ";
+            if ($hasstem) {
+                $out .= 'aria-describedby="qstem'.$qn.'" ';
+            }
+            $out .= "aria-label=\"" . $arialabel . ' ' . _('Select one or more answers') . "\">";
         }
         if ($displayformat == "horiz") {
 

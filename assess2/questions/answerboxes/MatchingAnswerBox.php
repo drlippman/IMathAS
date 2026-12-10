@@ -47,7 +47,7 @@ class MatchingAnswerBox implements AnswerBox
         $preview = '';
 
         $optionkeys = ['questiontitle', 'answertitle', 'matchlist', 'noshuffle',
-            'displayformat', 'readerlabel', 'ansprompt'];
+            'displayformat', 'readerlabel', 'ansprompt', 'questionstem'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
         }
@@ -97,6 +97,12 @@ class MatchingAnswerBox implements AnswerBox
          */
         }
 
+        $hasstem = false;
+        if (!empty($questionstem)) {
+            $out .= '<span id="qstem'.$qn.'">'.$questionstem.'</span> ';
+            $hasstem = true;
+        }
+
         $ncol = 1;
 
         if (substr($displayformat, 1) == 'columnselect') {
@@ -113,9 +119,12 @@ class MatchingAnswerBox implements AnswerBox
         } else {
             $divstyle = '';
         }
-        $out = '<div id="qnwrap' . $qn . '" role="group" ';
+        $out .= '<div id="qnwrap' . $qn . '" role="group" ';
         if ($colorbox != '') {
             $out .= 'class="' . $colorbox . '" ';
+        }
+        if ($hasstem) {
+            $out .= 'aria-describedby="qstem'.$qn.'" ';
         }
         $out .= 'aria-label="' . $this->answerBoxParams->getQuestionIdentifierString() .
             (!empty($readerlabel) ? ' ' . Sanitize::encodeStringForDisplay($readerlabel) : '') . '">';
