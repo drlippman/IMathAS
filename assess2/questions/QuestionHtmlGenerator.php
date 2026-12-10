@@ -479,7 +479,7 @@ class QuestionHtmlGenerator
             $stripScripts = !$useSandbox;
         }
         if ($stripScripts) {
-            foreach (['ansprompt', 'questions', 'questiontitle', 'answertitle', 'showanswer', 'helptext'] as $_htmlvar) {
+            foreach (['ansprompt', 'questionstem', 'questions','questiontitle', 'answertitle', 'showanswer', 'helptext'] as $_htmlvar) {
                 if (isset(${$_htmlvar})) {
                     ${$_htmlvar} = $this->sanitizeWriterHtml(${$_htmlvar});
                 }

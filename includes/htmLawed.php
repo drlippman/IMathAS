@@ -118,7 +118,7 @@ function imas_question_id_allowed($id) {
 	}
 	return !preg_match('~^(?:
 		# question inputs and wrappers, like qn5, qn1002-3, qnwrap5, questionwrap5, tc5, qs5, sw5
-		qn(?:\d|wrap\d|gbr|lp) | questionwrap\d | qwrap\d | qsb | qsandbox | qsep$ | qform$ | (?:tc|qs|sw|tr|trq)\d | swgen
+		qn(?:\d|wrap\d|gbr|lp) | questionwrap\d | qwrap\d | qstem\d | qsb| qsandbox | qsep$ | qform$ | (?:tc|qs|sw|tr|trq)\d | swgen
 		# per-question UI: previews, tips, show answer, scores, feedback, help
 		| p\d | pbtn | preview | tip(?:s\d|id) | tooltip- | hovertips | ans\d | showans | score
 		| results\d | fb(?:\d|-|lbl) | q(?:help|htip|more|select|prev|next|nav|d[-_]) | dsbox

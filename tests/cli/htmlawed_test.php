@@ -700,7 +700,7 @@ foreach (['mytable', 'fig2', 'step-3', 'results', 'answer', 'table1', 'canvas', 
     t_ok("allowed: $id", imas_question_id_allowed($id));
 }
 // ids that are, or look like, the system's own
-foreach (['qn5', 'QN5', 'qn1002-3', 'qnwrap5', 'questionwrap3', 'tc5', 'qs5', 'sw5', 'p5', 'pbtn1000',
+foreach (['qn5', 'QN5', 'qn1002-3', 'qnwrap5', 'qstem5', 'qstem1002', 'questionwrap3','tc5', 'qs5', 'sw5', 'p5', 'pbtn1000',
     'tips5', 'ans5-0', 'scorebox5', 'mqeditor', 'mqinput-qn5', 'GB_window', 'eh', 'ehdd', 'state',
     'app', 'header', 'MathJax-script', 'mjx-container', 'tinymce', 'mce_0', "ok\n", 'jQuery',
     'imasroot', 'canvas5', 'previewloctemp0', 'fb3', 'showansbtn5', 'results5', 'img3', '',

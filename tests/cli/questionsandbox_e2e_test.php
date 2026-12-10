@@ -145,6 +145,12 @@ t_page_inert('scripts not allowed', $html);
 [$html, $data] = gen(['qtype' => 'choices', 'control' => '$questions = array("<span onclick=\"x()\">a</span>","b")' . "\n" . '$answer=0', 'qtext' => 'Pick $answerbox']);
 t_ok('scripts not allowed: choices sanitized', strpos($html, '<label for="qn0-0"><span>a</span></label>') !== false, t_show($html));
 t_page_inert('scripts not allowed: choices', $html);
+foreach (['choices', 'multans', 'matching'] as $_qtype) {
+    [$html, $data] = gen(['qtype' => $_qtype, 'control' => '$questions = array("a","b")' . "\n" . '$answers = array("c","d")' . "\n" . '$answer=0' . "\n" .
+        '$questionstem = "<span onclick=\"x()\">stem</span><script>x()</script>"', 'qtext' => 'Pick $answerbox']);
+    t_ok("scripts not allowed: $_qtype questionstem sanitized", strpos($html, '<span id="qstem0"><span>stem</span>') !== false, t_show($html));
+    t_page_inert("scripts not allowed: $_qtype questionstem", $html);
+}
 unset($CFG['allow-question-script']);
 
 $CFG['allow-question-script'] = [6];

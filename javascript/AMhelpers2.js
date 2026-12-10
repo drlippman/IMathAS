@@ -306,11 +306,14 @@ function initStemDescriptions(paramarr, baseel) {
   var tocheck = $("[id^=qnwrap][role]:not([aria-describedby]").each(function(i,el) {
     var qn = parseInt(el.id.substring(6));
     var stem;
+    // in the question sandbox frame there's no .questionwrap, only the
+    // #questionwrapN that holds the question
+    var qwrap = $(el).closest(".questionwrap, [id^=questionwrap]");
     if (qn<1000) {
-      stem = $(el).closest(".questionwrap").find('[data-stem]');
+      stem = qwrap.find('[data-stem]');
     } else {
       var pn = qn % 1000;
-      stem = $(el).closest(".questionwrap").find('[data-stem='+pn+']');
+      stem = qwrap.find('[data-stem='+pn+']');
     }
     if (stem.length === 1) {
       stem[0].id = 'qstem' + qn;
