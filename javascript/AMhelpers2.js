@@ -294,19 +294,19 @@ function init(paramarr, enableMQ, baseel) {
 /*
  * Link question stems to choice-type answer groups via aria-describedby.
  * Authors mark the stem in the question text with a data-stem attribute:
- *   <p data-stem>Which of these...</p>        stem for part 0 / single part
+ *   <p data-stem>Which of these...</p>        stem for single part
  *   <p data-stem="2">Which of these...</p>    stem for part 2
  *   <p data-stem="0 1">...</p>                stem shared by parts 0 and 1
  */
 function initStemDescriptions(paramarr, baseel) {
-  var tocheck = $("[id^=qnwrap][role]:not([aria-describedby]").each(function(i,el) {
+  var tocheck = $('[id^="qnwrap"][role]:not([aria-describedby])').each(function(i,el) {
     var qn = parseInt(el.id.substring(6));
     var stem;
     if (qn<1000) {
       stem = $(el).closest(".questionwrap").find('[data-stem]');
     } else {
       var pn = qn % 1000;
-      stem = $(el).closest(".questionwrap").find('[data-stem='+pn+']');
+      stem = $(el).closest(".questionwrap").find('[data-stem~="'+pn+'"]');
     }
     if (stem.length === 1) {
       stem[0].id = 'qstem' + qn;
