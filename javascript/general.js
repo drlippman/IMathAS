@@ -774,7 +774,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		menubar: false,
 		toolbar1: "myEdit myInsert styles | bold italic underline subscript superscript | forecolor backcolor | snippet code",
 		toolbar2: " alignleft aligncenter alignright | bullist numlist outdent indent  | attach link unlink image | table | asciimath mathquill asciisvg | saveclose",
-		extended_valid_elements : 'iframe[src|width|height|name|align|allowfullscreen|frameborder|style|class],param[name|value],@[sscr],asvg[sscr|src|type|style|alt]',
+		extended_valid_elements : 'iframe[src|width|height|name|align|allowfullscreen|frameborder|style|clas|title|aria-label],param[name|value],@[sscr],asvg[sscr|src|type|style|alt]',
 		custom_elements: 'asvg',
         content_css : inline ? '' : (staticroot+(cssmode==1?'/assessment/mathtest.css,':'/imascore.css,')+staticroot+'/themes/'+coursetheme),
 		AScgiloc : imasroot+'/filter/graph/svgimg.php',
@@ -817,6 +817,10 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		snippet_list: (tinymceUseSnippets==1)?imasroot+'/tinymce8/getsnippets.php':false,
         autolink_pattern: /^(https?:\/\/|www\.)(.+)$/i,
 		text_patterns: false,
+		iframe_template_callback: function (data) {
+			const title = data.title || _('Embedded media'); // Fallback title for accessibility
+			return `<iframe title="${title}" width="${data.width}" height="${data.height}" src="${data.source}" allowfullscreen="allowfullscreen"></iframe>`;
+		},
 		mobile: {
 			toolbar_mode: 'wrap'
 		},
@@ -1213,13 +1217,15 @@ function togglevideoembed() {
 			jQuery(this).attr('aria-label',_("Embed video") + ' ' + jQuery(this).prev().text());
 		}
 	} else {
-		var href = jQuery(this).prev().attr('href');
+		var alink = jQuery(this).prev();
+		var href = alink.attr('href');
 		href = rewriteVideoUrl(href);
         var viframe = jQuery('<iframe/>', {
 			id: 'videoiframe'+id,
 			width: 640,
 			height: href.match(/ableplayer/)?530:400,
 			src: href,
+			title: _('Video') + ' ' + alink.text(),
 			frameborder: 0,
 			allowfullscreen: 1
         });
@@ -1527,7 +1533,7 @@ function addmultiselect(el,n) {
 	var val = jQuery('#'+n).val();
 	var txt = jQuery('#'+n+' option[value='+val+']').prop('disabled',true).html();
 	if (val != 'null') {
-		p.append('<div class="multiselitem"><span class="right"><a href="#" onclick="removemultiselect(this);return false;">Remove</a></span><input type="hidden" name="'+n+'[]" value="'+val+'"/>'+txt+'</div>');
+		p.append('<div class="multiselitem"><span class="right"><button type="button" class="linkbutton" onclick="removemultiselect(this);return false;">Remove</button></span><input type="hidden" name="'+n+'[]" value="'+val+'"/>'+txt+'</div>');
 	}
 	jQuery('#'+n).val('null');
 }
@@ -1744,19 +1750,28 @@ jQuery(document).ready(function($) {
 function setupCopyTableButtons(base) {
 	$(base).find('button.copytablebtn').not('.prepped').each(function(i,btn) {
 		$(btn).addClass('prepped').on('click', function() {
-			var tb = $(btn).closest('div.copytablewrap').find('table').get(0);
-			if (!tb) { return; }
+			var wrap = $(btn).closest('div.copytablewrap');
+			var tb = wrap.find('table').get(0);
 			var rows = [];
-			for (var i = 0; i < tb.rows.length; i++) {
-				var row = [];
-				for (var j = 0; j < tb.rows[i].cells.length; j++) {
-					var c = tb.rows[i].cells[j];
-					row.push(c.textContent.replace(/\s+/g, ' ').trim());
-					for (var k = 1; k < (parseInt(c.colSpan) || 1); k++) {
-						row.push('');
+			if (tb) {
+				for (var i = 0; i < tb.rows.length; i++) {
+					var row = [];
+					for (var j = 0; j < tb.rows[i].cells.length; j++) {
+						var c = tb.rows[i].cells[j];
+						row.push(c.textContent.replace(/\s+/g, ' ').trim());
+						for (var k = 1; k < (parseInt(c.colSpan) || 1); k++) {
+							row.push('');
+						}
 					}
+					rows.push(row.join('\t'));
 				}
-				rows.push(row.join('\t'));
+			} else {
+				// showdataarray list: one value per line, regardless of visual columns
+				var items = wrap.find('ul.dataarray > li');
+				if (items.length == 0) { return; }
+				items.each(function() {
+					rows.push(this.textContent.replace(/\s+/g, ' ').trim());
+				});
 			}
 			var t = rows.join('\n');
 			var orig = btn.textContent;
@@ -1826,6 +1841,9 @@ function setIframeSpinner(base) {
         $(el).on("load", function() {
             this.style.backgroundImage = 'none';
         });
+		if (!el.title) {
+			el.title = _('Embedded content');
+		}
     });
 }
 

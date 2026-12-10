@@ -176,6 +176,7 @@ for more details.*/
       var picid = picture.getAttribute("id");
       picture.setAttribute("id", picid + '-embed');
       qnode.setAttribute("id", picid);
+      qnode.setAttribute("aria-hidden", true); // removed later if explorable
 
       if (picture.hasAttribute("data-enlarged")) {
         qnode.setAttribute("viewBox", "0 0 " + picture.getAttribute("width") + " " + picture.getAttribute("height"));
@@ -190,7 +191,6 @@ for more details.*/
       if (picture.hasAttribute("data-noexplore")) {
         // text alternative is provided separately; hide graph from AT and don't make explorable
         qnode.setAttribute("data-noexplore", 1);
-        qnode.setAttribute("aria-hidden", true);
       }
       if (picture.getAttribute('align') === 'middle') {
         qnode.style.verticalAlign = 'middle';
@@ -2897,12 +2897,25 @@ for more details.*/
     svg.removeAttribute('aria-hidden');
     svg.setAttribute('role', 'application');
     svg.setAttribute('tabindex', '0');
-    svg.setAttribute('aria-label', (alt === '' ? 'Graph.' : alt) + ' Interactive graph. Press Enter to explore with the keyboard.');
+    svg.setAttribute('aria-label', (alt === '' ? '' : alt) + ' Interactive graph.');
+    // Instructions go in a description, not the label, so they aren't read when the graph is
+    // part of another control's label (like a radio button), where Enter won't explore it.
+    // hidden keeps the text out of an enclosing <label>'s name; aria-describedby still reads it.
+    var help = document.getElementById(picid + '-help');
+    if (!help) {
+      help = document.createElement('span');
+      help.id = picid + '-help';
+      help.hidden = true;
+      help.textContent = 'Press Enter to explore with the keyboard.';
+      svg.after(help);
+    }
+    svg.setAttribute('aria-describedby', help.id);
     var live = document.getElementById(picid + '-live');
     if (!live) {
       live = document.createElement('div');
+      live.style.display = 'inline-block';
       live.id = picid + '-live';
-      live.className = 'small'; // 'sr-only';
+      live.className = 'sr-only';
       //live.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;';
       live.setAttribute('aria-live', 'assertive');
       live.setAttribute('aria-atomic', 'true');

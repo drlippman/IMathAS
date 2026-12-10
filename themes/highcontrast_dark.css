@@ -252,6 +252,9 @@ a.newnote {
 table.stats {
 	background-color: #006;
 }
+ul.dataarray > li {
+	background-color: #006;
+}
 table.stats thead tr th {
 	background-color: #036;
 }

@@ -58,7 +58,7 @@ if (isset($_GET['create']) && isset($_POST['whichitems'])) {
         if ($hasGroupLTI) {
             $groupLTInote = '<p>It looks like your school may already have a school-wide LTI key and secret established - check with your LMS admin. ';
             $groupLTInote .= 'If so, you will not need to set up a course-level configuration.<br/> ';
-            $groupLTInote .= 'If you do need to set up a course-level configuration, <a href="#" onclick="$(\'ul.ltikeyinfo\').slideDown();return false;">show course level key/secret</a></p>';
+            $groupLTInote .= 'If you do need to set up a course-level configuration, <button type="button" class="linkbutton" onclick="$(\'ul.ltikeyinfo\').slideDown();return false;">show course level key/secret</button></p>';
             $groupLTInote .= '<ul class="ltikeyinfo" style="display:none;">';
         } else {
             $groupLTInote = '<p>Your school does not appear to have a school-wide LTI key and secret established. ';
@@ -136,7 +136,7 @@ if (isset($_GET['create']) && isset($_POST['whichitems'])) {
 	</p>
 	<div id="itemselectwrap" style="display:none;">
 
-	Check: <a href="#" onclick="return chkAllNone('qform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)">None</a>
+	Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
 
 	<table cellpadding=5 class=gb>
     <caption class="sr-only">Items</caption>

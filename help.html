@@ -2532,6 +2532,7 @@ $table = showarrays(array("x","y"), array($xs,$ys))</pre></details></li>
   <details class="example"><summary>Parameters</summary>
   <p>Data is presented in one column unless a column count is provided. Options can be a string "c", "l", or "r" to align data,
   or an array with <code>$opts["align"]</code>, <code>$opts["tablealign"]="center"</code>, and <code>$opts["caption"]</code>.</p>
+  <p>The data is output as a list, laid out visually in the requested number of columns.</p>
   </details>
   <details class="example"><summary>Example</summary><pre>$data = array(10,20,30,40,50,60)
 $table = showdataarray($data)         // single column
@@ -4297,6 +4298,15 @@ $displayformat = "select" // display as drop-down
 	index is the index in $questions, and score is a proportion between 0 and 1 to award as partial credit.  For example, if $answer = 0
 	and $partialcredit = array(2,.3), then the student would get full credit for selecting the item corresponding with $questions[0], and 30% credit
 	for selecting the item corresponding with $questions[2].  All other answers would receive 0 credit.</dd>
+<dt>$questionstem = string</dt>
+	<dd>A string that will be displayed before the choices and be associated as the question stem. This can contain 
+		math but should not contain fancier stuff like graphs, tables, lists, etc.
+	</dd>
+<dt>data-stem (In Question Text)</dt>
+	<dd>An alternative to $questionstem. To associate the question stem with the choice list for screenreader users, add a <code>data-stem</code>
+	attribute to the HTML element containing the stem, like <code>&lt;p data-stem&gt;Which of these is ...&lt;/p&gt;</code>.
+	In a multipart question, give the part index: <code>&lt;p data-stem="2"&gt;</code>, or a space-separated list
+	of indexes if the stem applies to several parts.  Do not put the $answerbox inside the stem element.</dd>
 <dt>$readerlabel = string</dt>
     <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
 <dt>$ansprompt = string</dt>
@@ -4356,6 +4366,15 @@ $answers = "0,1"  // indexes 0 and 1 are both correct
 	<dd>Adds "None of these" to the options. This is added automatically if <code>$answers=""</code>, and you can 
         add "None of these" yourself to <code>$questions</code>, but this provides another way to always include the 
         "None of these" option.</dd>
+<dt>$questionstem = string</dt>
+	<dd>A string that will be displayed before the choices and be associated as the question stem. This can contain 
+		math but should not contain fancier stuff like graphs, tables, lists, etc.
+	</dd>
+<dt>data-stem (In Question Text)</dt>
+	<dd>An alternative to $questionstem. To associate the question stem with the choice list for screenreader users, add a <code>data-stem</code>
+	attribute to the HTML element containing the stem, like <code>&lt;p data-stem&gt;Which of these is ...&lt;/p&gt;</code>.
+	In a multipart question, give the part index: <code>&lt;p data-stem="2"&gt;</code>, or a space-separated list
+	of indexes if the stem applies to several parts.  Do not put the $answerbox inside the stem element.</dd>
 <dt>$readerlabel = string</dt>
     <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
 <dt>$answerbox (In Question Text)</dt>
@@ -4415,6 +4434,15 @@ $displayformat = "select" // puts the $answers in dropdowns next to each $questi
 <dt>$scoremethod = "allornothing" </dt>
 	<dd>Setting "allornothing" will mean no partial credit is given, and the student must match all parts 
         correctly to get credit.</dd>
+<dt>$questionstem = string</dt>
+	<dd>A string that will be displayed before the choices and be associated as the question stem. This can contain 
+		math but should not contain fancier stuff like graphs, tables, lists, etc.
+	</dd>
+<dt>data-stem (In Question Text)</dt>
+	<dd>An alternative to $questionstem. To associate the question stem with the choice list for screenreader users, add a <code>data-stem</code>
+	attribute to the HTML element containing the stem, like <code>&lt;p data-stem&gt;Which of these is ...&lt;/p&gt;</code>.
+	In a multipart question, give the part index: <code>&lt;p data-stem="2"&gt;</code>, or a space-separated list
+	of indexes if the stem applies to several parts.  Do not put the $answerbox inside the stem element.</dd>
 <dt>$ansprompt = string</dt>
     <dd>This allows you to override the default "-" that displays in the dropdowns when no selection 
     has been made, for example to replace it with "?". 

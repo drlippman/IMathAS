@@ -517,7 +517,7 @@ if ($overwriteBody==1) {
 	echo "Note that Always/Never/Hidden values cannot be sent down the list, but you can use the checkboxes and the pulldowns to change those settings for many items at once.</p>";
 	echo "<form id=\"qform\">";
 
-	echo '<p>Check: <a href="#" onclick="return chkAllNone(\'qform\',\'all\',true)">All</a> <a href="#" onclick="return chkAllNone(\'qform\',\'all\',false)">None</a>. ';
+	echo '<p>Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'all\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'all\',false)">None</button>. ';
 
 	echo 'Change selected items <select id="swaptype" onchange="chgswaptype(this)" aria-label="attribute to change">
 		<option value="a" selected>Show</option>

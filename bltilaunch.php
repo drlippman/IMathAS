@@ -1108,7 +1108,7 @@ if ($placementrow === false) {
 					}
 					$advuseother = '';
 					if (count($othercourses)>0) {
-						$advuseother .= '<li><a class="small" style="margin-left:20px;" href="#" onclick="$(this).hide().next(\'span\').show();return false;">Show advanced options</a> ';
+						$advuseother .= '<li><button type="button" class="linkbutton small" style="margin-left:20px;" onclick="$(this).hide().next(\'span\').show();return false;">Show advanced options</button> ';
 						$advuseother .= '<span style="display:none;"><input name="docoursecopy" type="radio" value="useother" />';
 						$advuseother .= 'Associate this LMS course with an existing course: ';
 						$advuseother .= '<select name="useothercoursecid">';

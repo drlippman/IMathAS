@@ -257,7 +257,7 @@
 		tr.appendChild(td);
 
 		var td = document.createElement("td");
-		td.innerHTML = \'<a href="#" onclick="removecat(\'+addrowcnt+\'); return false;" id="rn\'+addrowcnt+\'" aria-labelledby="rn\'+addrowcnt+\' namenew\'+addrowcnt+\'">'.addslashes(_('Remove')).'</a>\';
+		td.innerHTML = \'<button type="button" class="linkbutton" onclick="removecat(\'+addrowcnt+\'); return false;" id="rn\'+addrowcnt+\'" aria-labelledby="rn\'+addrowcnt+\' namenew\'+addrowcnt+\'">'.addslashes(_('Remove')).'</button>\';
 		tr.appendChild(td);
 
 		document.getElementById("cattbody").appendChild(tr);
@@ -603,7 +603,7 @@
 		}
 		echo "\" aria-label=\"" . _('category weighted total') . "\"/></td>";
 		if ($id!=0) {
-			echo "<td><a href=\"#\" onclick=\"removeexistcat($id);return false;\" id=\"r$id\" aria-labelledby=\"r$id name$id\">" . _('Remove') . "</a></td></tr>";
+			echo "<td><button type=\"button\" class=\"linkbutton\" onclick=\"removeexistcat($id);return false;\" id=\"r$id\" aria-labelledby=\"r$id name$id\">" . _('Remove') . "</button></td></tr>";
 		} else {
 			echo "<td></td></tr>";
 		}

@@ -421,7 +421,7 @@ if ($overwriteBody==1) {
 		<textarea rows=5 cols=50 name=description>Course Item Export</textarea></p>
 		<p>Select items to export</p>
 
-		Check: <a href="#" onclick="return chkAllNone('qform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)">None</a>
+		Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
 
 		<table cellpadding=5 class=gb>
         <caption class="sr-only">Course Items</caption>

@@ -308,7 +308,7 @@ if ($overwriteBody==1) {
             echo '<td>' . Sanitize::onlyInt($action['itemid']) . '</td>';
             echo '<td>' . Sanitize::encodeStringForDisplay($action['itemname'] ?? '') . '</td>';
             echo '</td>';
-            echo '<td><a href="#" onclick="GB_show(\'Details\',\'<span>' . Sanitize::encodeStringForDisplay(str_replace(',',', ',$action['metadata'])) . '</span>\'); return false;">Details</a></td>';
+            echo '<td><button type="button" class="linkbutton" onclick="GB_show(\'Details\',\'<span>' . Sanitize::encodeStringForDisplay(str_replace(',',', ',$action['metadata'])) . '</span>\'); return false;">Details</button></td>';
             echo '</tr>'."\n";
         }
         echo '</tbody></table>';

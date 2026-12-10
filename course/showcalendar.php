@@ -75,7 +75,7 @@
 		showcalendar("showcalendar");
 		exit;
 	}
-	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=021326\"></script>";
+	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=120926\"></script>";
 	if ($editingon) {
 		$loadiconfont = true;
 	}

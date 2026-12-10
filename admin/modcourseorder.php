@@ -146,7 +146,7 @@ $placeinhead .= '<script type="text/javascript">
 	function addcoursegrp() {
 		var html = \'<li class="blockli" id="newgrp\'+ocnt+\'"><span class=icon style="background-color:#66f">G</span> \';
 		html += \'<span class=canedit id="newg\'+ocnt+\'"">Course Group</span> \';
-		html += \'<a href="#" onclick="removecoursegrp(this);return false\">'._("Delete").'</a><ul class=qview></ul></li>\';
+		html += \'<button type="button" class="linkbutton" onclick="removecoursegrp(this);return false\">'._("Delete").'</button><ul class=qview></ul></li>\';
 		$("#maingrp > ul").prepend(html);
 		addsortmarkup("qviewtree");
 		$("#qviewtree").find("li").attr("tabindex","-1");
@@ -235,7 +235,7 @@ function showCourseList($arr) {
 		if (is_array($item)) { //is course group
 			echo '<li class="blockli" id="grp'.$cnt.'"><span class=icon style="background-color:#66f">G</span> ';
 			echo '<span id="g'.$cnt.'" class="canedit">'.Sanitize::encodeStringForDisplay($item['name']).'</span> ';
-			echo '<a class="links" href="#" onclick="removecoursegrp(this);return false">'._("Delete").'</a>';
+			echo '<button type="button" class="linkbutton links" onclick="removecoursegrp(this);return false">'._("Delete").'</button>';
 
 			$cnt++;
 			echo '<ul class="qview">';

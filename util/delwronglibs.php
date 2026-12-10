@@ -79,8 +79,8 @@ if (isset($_POST['record'])) {
 		}
 		echo '<li>';
 		echo '<input class="LG'.Sanitize::onlyInt($lastlib).'" type="checkbox" name="todel[]" value="'.Sanitize::onlyInt($row['liid']).'" />';
-		echo '<a href="#" onclick="previewq('.$row['id'].');return false;">';
-		echo 'Question '.$row['id'].'</a>: '.Sanitize::encodeStringForDisplay($row['description']);
+		echo '<button type="button" class="linkbutton" onclick="previewq('.$row['id'].');return false;">';
+		echo 'Question '.$row['id'].'</button>: '.Sanitize::encodeStringForDisplay($row['description']);
 		echo '. <input type="checkbox" name="unwrong[]" value="'.Sanitize::onlyInt($row['liid']).'"/> Un-mark as wrong lib';
 		echo '</li>';
 	}

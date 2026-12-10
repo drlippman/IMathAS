@@ -236,7 +236,7 @@ if ($overwriteBody==1) {
 			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="show after time"></span><BR class=form>
 
-		<p>Check: <a href="#" onclick="return chkAllNone('qform','addcol[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','addcol[]',false)">None</a></p>
+		<p>Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','addcol[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','addcol[]',false)">None</button></p>
 
 		<table class="gb">
         <caption class="sr-only">Grades to import</caption>

@@ -584,7 +584,7 @@ switch($_GET['action']) {
                             echo '<p>'._('Your school may already have a school-wide LTI key and secret established. ');
                         }
 						echo _('If so, you will not need to set up a course-level configuration. ');
-						echo '<a href="#" onclick="$(\'#courselevelkey\').slideDown();$(this).hide();return false;">'._('Show course level key/secret').'</a></p>';
+						echo '<button type="button" class="linkbutton" onclick="$(\'#courselevelkey\').slideDown();$(this).hide();return false;">'._('Show course level key/secret').'</button></p>';
 						echo '<div id="courselevelkey" style="display:none">';
 					} else {
 						echo '<div>';
@@ -1084,7 +1084,7 @@ switch($_GET['action']) {
                             echo '<p>'._('Your school may already have a school-wide LTI key and secret established. ');
                         }
 						echo _('If so, you will not need to set up a course-level configuration. ');
-						echo '<a href="#" onclick="$(\'#courselevelkey\').slideDown();$(this).hide();return false;">'._('Show course level key/secret').'</a></p>';
+						echo '<button type="button" class="linkbutton" onclick="$(\'#courselevelkey\').slideDown();$(this).hide();return false;">'._('Show course level key/secret').'</button></p>';
 						echo '<div id="courselevelkey" style="display:none">';
 					} else {
 						echo '<div>';

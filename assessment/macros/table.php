@@ -258,9 +258,9 @@ function showdataarray($a, $n = 1, $opts = null) {
     if (!is_array($a)) {
         return '';
     }
-    $n = floor($n);
+    $n = max(1, floor($n));
     $a = array_values($a);
-    $format = 'table';
+    $format = 'list';
     $align = "default";
     $caption = "";
     $tablealign = '';
@@ -278,8 +278,8 @@ function showdataarray($a, $n = 1, $opts = null) {
             $tablealign = $opts['tablealign'];
         }
     } else if (is_string($opts)) {
-        if ($opts == 'pre') {
-            $format = 'pre';
+        if ($opts == 'pre' || $opts == 'table') {
+            $format = $opts;
         } else {
             $align = strtolower($opts);
         }
@@ -303,35 +303,29 @@ function showdataarray($a, $n = 1, $opts = null) {
         }
         $out .= '</pre>';
     } else {
+        // The data is a single list, only spread over columns visually,
+        // so use a list laid out with CSS grid rather than a layout table.
         $cellclass = '';
         if ($align == 'c' || $align == 'r' || $align == 'l') {
-            $cellclass = 'class=' . $align;
+            $cellclass = ' class=' . $align;
         }
-        $out = '<table class=stats';
-        if ($tablealign == 'center') {
-            $out .= ' style="margin:0 auto;"';
-        }
-        $out .= '>';
+        $centerstyle = ($tablealign == 'center') ? 'margin-left:auto;margin-right:auto;' : '';
+        $out = '';
         if ($caption != '') {
-            $out .= '<caption>' . Sanitize::encodeStringForDisplay($caption) . '</caption>';
+            $out .= '<figure class="dataarray" style="' . $centerstyle . '">';
+            $out .= '<figcaption>' . Sanitize::encodeStringForDisplay($caption) . '</figcaption>';
+            $out .= '<ul class="dataarray" style="grid-template-columns:repeat(' . intval($n) . ',auto);">';
         } else {
-            $out .= '<caption class="sr-only">'._('Data').'</caption>';
+            $out .= '<ul class="dataarray" aria-label="' . Sanitize::encodeStringForDisplay(_('Data')) . '"';
+            $out .= ' style="grid-template-columns:repeat(' . intval($n) . ',auto);' . $centerstyle . '">';
         }
-        $out .= '<tbody>';
-        $cnt = 0;
-        while ($cnt < count($a)) {
-            $out .= '<tr>';
-            for ($i = 0; $i < $n; $i++) {
-                if (isset($a[$cnt])) {
-                    $out .= '<td ' . $cellclass . '>' . $a[$cnt] . '</td>';
-                } else {
-                    $out .= '<td></td>';
-                }
-                $cnt++;
-            }
-            $out .= '</tr>';
+        foreach ($a as $v) {
+            $out .= '<li' . $cellclass . '>' . $v . '</li>';
         }
-        $out .= '</tbody></table>';
+        $out .= '</ul>';
+        if ($caption != '') {
+            $out .= '</figure>';
+        }
     }
     return $out;
 }

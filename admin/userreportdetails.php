@@ -283,8 +283,8 @@ if ($overwriteBody==1) {
   	  echo '<p class=noticetext>'.$errors.'</p>';
   }
   echo '<form method="post" id="pwform" class=limitaftervalidate>';
-  echo '<p><a href="#" onclick="$(\'#pwreset\').show();return false;">';
-  echo _('Reset Password').'</a>';
+  echo '<p><button type="button" class="linkbutton" onclick="$(\'#pwreset\').show();return false;">';
+  echo _('Reset Password').'</button>';
   echo ' <span style="display:none;" id="pwreset"><label>'._('Set temporary password to: ');
   echo '<input id="pw1" class="pii-security" name="pw1" type="text" /></label> ';
   echo '<input type=submit><span>';

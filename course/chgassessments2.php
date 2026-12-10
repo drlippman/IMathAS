@@ -936,7 +936,7 @@ $(function() {
 		>
 		<h2>Assessments to Change</h2>
 
-		Check: <a href="#" onclick="document.getElementById('selbygbcat').selectedIndex=0;return chkAllNone('qform','checked[]',true)">All</a> <a href="#" onclick="document.getElementById('selbygbcat').selectedIndex=0;return chkAllNone('qform','checked[]',false)">None</a>
+		Check: <button type="button" class="linkbutton" onclick="document.getElementById('selbygbcat').selectedIndex=0;return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="document.getElementById('selbygbcat').selectedIndex=0;return chkAllNone('qform','checked[]',false)">None</button>
 		<label for=selbygbcat>Check by gradebook category</label>:
 		<?php
 		writeHtmlSelect ("selbygbcat",array_keys($gbcats),array_values($gbcats),null,"Select...",-1,' onchange="chkgbcat(this.value);" id="selbygbcat" ');
@@ -947,7 +947,7 @@ $(function() {
 		</ul>
 
 		<p>
-			Continue to <a href="#" role="button" onclick="tabToSettings();return false;">Change Settings</a>.
+			Continue to <button type="button" class="linkbutton" onclick="tabToSettings();return false;">Change Settings</button>.
 		</p>
 	</div>
 	<div class="tabpanel" id="chgassess_chg" aria-labelledby="chgassesstab_chg"

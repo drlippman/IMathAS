@@ -935,7 +935,7 @@ if (isset($searchtype)) {
 		echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 		echo "<form id=\"selq\" method=post action=\"manageqset.php?cid=$cid\">\n";
 		//echo "Check/Uncheck All: <input type=\"checkbox\" name=\"ca2\" value=\"1\" onClick=\"chkAll(this.form, 'nchecked[]', this.checked)\">\n";
-		echo '<div class="stickyonscroll">Check: <a href="#" onclick="return chkAllNone(\'selq\',\'nchecked[]\',true)">All</a> <a href="#" onclick="return chkAllNone(\'selq\',\'nchecked[]\',false)">None</a> ';
+		echo '<div class="stickyonscroll">Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'selq\',\'nchecked[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'selq\',\'nchecked[]\',false)">None</button> ';
 
         echo '<span class="dropdown">';
 		echo ' <a role=button tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';

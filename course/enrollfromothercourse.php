@@ -191,7 +191,7 @@ if (!empty($overwriteBody)) {
 	} else {
 		echo '<input type="hidden" name="process" value="true" />';
 		echo '<p>' . _('Select students to enroll:') . '</p><p>';
-		echo _('Check:') . ' <a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">' . _('All') . '</a> <a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">' . _('None') . '</a>';
+		echo _('Check:') . ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">' . _('All') . '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">' . _('None') . '</button>';
 		echo '<p>';
 		while ($line=$resultStudentList->fetch(PDO::FETCH_ASSOC)) {
 			echo '<label><input type=checkbox name="checked[]" value="' . Sanitize::encodeStringForDisplay($line['id']) . '"/>';
@@ -203,7 +203,7 @@ if (!empty($overwriteBody)) {
 			$tutors = $resultTutorList->fetchAll(PDO::FETCH_ASSOC);
 			if (count($tutors)>0) {
 				echo '<p>' . _('Select tutors to add:') . '</p><p>';
-				echo _('Check:') . ' <a href="#" onclick="return chkAllNone(\'qform\',\'checkedtutors[]\',true)">' . _('All') . '</a> <a href="#" onclick="return chkAllNone(\'qform\',\'checkedtutors[]\',false)">' . _('None') . '</a>';
+				echo _('Check:') . ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checkedtutors[]\',true)">' . _('All') . '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checkedtutors[]\',false)">' . _('None') . '</button>';
 				echo '<p>';
 				foreach ($tutors as $line) {
 					echo '<label><input type=checkbox name="checkedtutors[]" value="' . Sanitize::encodeStringForDisplay($line['id']) . '"/>';

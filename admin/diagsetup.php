@@ -314,7 +314,7 @@ if (($myrights<100 && ($myspecialrights&4)!=4) ||
 
 }
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/diag.js\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/diag.js?v=120926\"></script>\n";
 
  /******* begin html output ********/
 require_once "../header.php";
@@ -384,9 +384,9 @@ if ($overwriteBody==1) { //NO AUTHORITY
 				<tr id="trout<?php echo $k . "-" . $i ?>">
 					<td><input type=hidden id="out<?php echo $k . "-" . $i ?>" name="out<?php echo $k . "-" . $i ?>" value="<?php echo Sanitize::encodeStringForDisplay(decodeSelector($sel2[$s1][$i])); ?>">
 					<?php echo Sanitize::encodeStringForDisplay(decodeSelector($sel2[$s1][$i])); ?></td>
-					<td><a href='#' onclick="removeitem('out<?php echo $k . "-" . $i ?>','out<?php echo $k ?>')">Remove</a>
-					<a href='#' onclick="moveitemup('out<?php echo $k . "-" . $i ?>','out<?php echo $k ?>')">Move up</a>
-					<a href='#' onclick="moveitemdown('out<?php echo $k . "-" . $i ?>','out<?php echo $k ?>')">Move down</a>
+					<td><button type='button' class='linkbutton' onclick="removeitem('out<?php echo $k . "-" . $i ?>','out<?php echo $k ?>')">Remove</button>
+					<button type='button' class='linkbutton' onclick="moveitemup('out<?php echo $k . "-" . $i ?>','out<?php echo $k ?>')">Move up</button>
+					<button type='button' class='linkbutton' onclick="moveitemdown('out<?php echo $k . "-" . $i ?>','out<?php echo $k ?>')">Move down</button>
 					</td>
 				</tr>
 
@@ -487,9 +487,9 @@ if ($overwriteBody==1) { //NO AUTHORITY
 			<td><input type=hidden id="ipout-<?php echo $i ?>" name="ipout-<?php echo $i ?>" value="<?php echo Sanitize::encodeStringForDisplay($ips[$i]); ?>">
 			<?php echo Sanitize::encodeStringForDisplay($ips[$i]); ?></td>
 			<td>
-				<a href='#' onclick="return removeitem('ipout-<?php echo $i ?>','ipout')">Remove</a>
-				<a href='#' onclick="return moveitemup('ipout-<?php echo $i ?>','ipout')">Move up</a>
-				<a href='#' onclick="return moveitemdown('ipout-<?php echo $i ?>','ipout')">Move down</a>
+				<button type='button' class='linkbutton' onclick="return removeitem('ipout-<?php echo $i ?>','ipout')">Remove</button>
+				<button type='button' class='linkbutton' onclick="return moveitemup('ipout-<?php echo $i ?>','ipout')">Move up</button>
+				<button type='button' class='linkbutton' onclick="return moveitemdown('ipout-<?php echo $i ?>','ipout')">Move down</button>
 			</td>
 		</tr>
 <?php
@@ -529,9 +529,9 @@ if ($overwriteBody==1) { //NO AUTHORITY
 				<?php echo Sanitize::encodeStringForDisplay($pwsb[$i]); ?>
 			</td>
 			<td>
-				<a href='#' onclick="return removeitem('pwout-<?php echo $i ?>','pwout')">Remove</a>
-				<a href='#' onclick="return moveitemup('pwout-<?php echo $i ?>','pwout')">Move up</a>
-				<a href='#' onclick="return moveitemdown('pwout-<?php echo $i ?>','pwout')">Move down</a>
+				<button type='button' class='linkbutton' onclick="return removeitem('pwout-<?php echo $i ?>','pwout')">Remove</button>
+				<button type='button' class='linkbutton' onclick="return moveitemup('pwout-<?php echo $i ?>','pwout')">Move up</button>
+				<button type='button' class='linkbutton' onclick="return moveitemdown('pwout-<?php echo $i ?>','pwout')">Move down</button>
 			</td>
 		</tr>
 <?php
@@ -568,9 +568,9 @@ if ($overwriteBody==1) { //NO AUTHORITY
 				<?php echo Sanitize::encodeStringForDisplay($pwss[$i]); ?>
 			</td>
 			<td>
-				<a href='#' onclick="return removeitem('pwsout-<?php echo $i ?>','pwsout')">Remove</a>
-				<a href='#' onclick="return moveitemup('pwsout-<?php echo $i ?>','pwsout')">Move up</a>
-				<a href='#' onclick="return moveitemdown('pwsout-<?php echo $i ?>','pwsout')">Move down</a>
+				<button type='button' class='linkbutton' onclick="return removeitem('pwsout-<?php echo $i ?>','pwsout')">Remove</button>
+				<button type='button' class='linkbutton' onclick="return moveitemup('pwsout-<?php echo $i ?>','pwsout')">Move up</button>
+				<button type='button' class='linkbutton' onclick="return moveitemdown('pwsout-<?php echo $i ?>','pwsout')">Move down</button>
 			</td>
 		</tr>
 <?php
@@ -610,9 +610,9 @@ if ($overwriteBody==1) { //NO AUTHORITY
 						<?php echo Sanitize::encodeStringForDisplay(decodeSelector($sl[$i])); ?>
 					</td>
 					<td>
-						<a href='#' onclick="return removeitem('selout-<?php echo $i ?>','selout')">Remove</a>
-						<a href='#' onclick="return moveitemup('selout-<?php echo $i ?>','selout')">Move up</a>
-						<a href='#' onclick="return moveitemdown('selout-<?php echo $i ?>','selout')">Move down</a>
+						<button type='button' class='linkbutton' onclick="return removeitem('selout-<?php echo $i ?>','selout')">Remove</button>
+						<button type='button' class='linkbutton' onclick="return moveitemup('selout-<?php echo $i ?>','selout')">Move up</button>
+						<button type='button' class='linkbutton' onclick="return moveitemdown('selout-<?php echo $i ?>','selout')">Move down</button>
 					</td>
 				</tr>
 <?php

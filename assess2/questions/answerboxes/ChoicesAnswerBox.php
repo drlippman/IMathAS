@@ -42,7 +42,7 @@ class ChoicesAnswerBox implements AnswerBox
         $style = '';
         $params = [];
 
-        $optionkeys = ['displayformat', 'answer', 'noshuffle', 'readerlabel', 'ansprompt'];
+        $optionkeys = ['displayformat', 'answer', 'noshuffle', 'readerlabel', 'ansprompt', 'questionstem'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
         }
@@ -105,9 +105,17 @@ class ChoicesAnswerBox implements AnswerBox
         $arialabel = $this->answerBoxParams->getQuestionIdentifierString() .
             (!empty($readerlabel) ? ' ' . Sanitize::encodeStringForDisplay($readerlabel) : '');
 
+        $hasstem = false;
+        if (!empty($questionstem)) {
+            $out .= '<span id="qstem'.$qn.'">'.$questionstem.'</span> ';
+            $hasstem = true;
+        }
         if ($displayformat == 'inline') {
             if ($colorbox != '') {$style .= ' class="' . $colorbox . '" ';} else { $style = '';}
             $out .= "<span $style id=\"qnwrap$qn\" role=radiogroup ";
+            if ($hasstem) {
+                $out .= 'aria-describedby="qstem'.$qn.'" ';
+            }
             $out .= 'aria-label="' . $arialabel . '">';
         } else if ($displayformat != 'select') {
             $classes = ['clearfix'];
@@ -120,6 +128,9 @@ class ChoicesAnswerBox implements AnswerBox
 
             $style = 'class="' . implode(' ', $classes) . '" ';
             $out .= "<div $style id=\"qnwrap$qn\" role=radiogroup ";
+            if ($hasstem) {
+                $out .= 'aria-describedby="qstem'.$qn.'" ';
+            }
             $out .= 'aria-label="' . $arialabel . '">';
         }
         if ($displayformat == "select") {

@@ -552,8 +552,8 @@ if ($overwriteBody==1) {
 		</span><BR class=form>
 		</div>
 
-		<div><a href="#" onclick="groupToggleAll(1);return false;">Expand All</a>
-		<a href="#" onclick="groupToggleAll(0);return false;">Collapse All</a></div>
+		<div><button type="button" class="linkbutton" onclick="groupToggleAll(1);return false;">Expand All</button>
+		<button type="button" class="linkbutton" onclick="groupToggleAll(0);return false;">Collapse All</button></div>
 		<div class="block grouptoggle"><img class=mida src="<?php echo $staticroot;?>/img/expand.svg" alt="expand-collapse">
 			Basic Options
 		</div>

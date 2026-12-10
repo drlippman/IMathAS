@@ -776,7 +776,7 @@ if ($overwriteBody==1) {
 
 	<form id="qform" method=post action="managelibs.php?cid=<?php echo $cid ?>">
 		<div style="margin: 10px 0">
-			Check: <a href="#" onclick="treeWidget.unselectAll();return false;">None</a>
+			Check: <button type="button" class="linkbutton" onclick="treeWidget.unselectAll();return false;">None</button>
 			<span class="dropdown">
 				<a role=button tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
 				<?php echo _('With Selected');?>

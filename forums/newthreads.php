@@ -114,7 +114,7 @@ if (count($lastpost)>0) {
     echo "<div>$pager</div>";
   }
   echo '<form id=qform method=post action="newthreads.php?from='.Sanitize::encodeUrlParam($from).'&cid='.$cid.'&markread=true'.($page>1?'&page='.$page:'').'">';
-  echo '<p>Check: <a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">'._('All').'</a> <a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">'._('None').'</a> ';
+  echo '<p>Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">'._('All').'</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">'._('None').'</button> ';
   echo '<button type=submit>'._('Mark Selected as Read').'</button></p>';
   echo '<table class="gb forum" id="newthreads"><thead><th></th><th>Topic</th><th>Started By</th><th>Forum</th><th>Last Post Date</th></thead><tbody>';
   $threadids = array_map('intval', array_keys($lastpost));

@@ -401,7 +401,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=101026\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=120926\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111026\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
@@ -556,8 +556,8 @@ if ($overwriteBody==1) {
     echo '<div id="noqs"'. (count($jsarr)==0?'':' style="display:none;"') . '>';
     echo "<p>"._("No Questions currently in assessment")."</p>\n";
 
-    echo '<a href="#" onclick="this.style.display=\'none\';document.getElementById(\'helpwithadding\').style.display=\'block\';return false;">';
-    echo _('How do I find questions to add?'),'</a>';
+    echo '<button type="button" class="linkbutton" onclick="this.style.display=\'none\';document.getElementById(\'helpwithadding\').style.display=\'block\';return false;">';
+    echo _('How do I find questions to add?'),'</button>';
     echo '<div id="helpwithadding" style="display:none">';
     echo '<p>',_('Under Potential Questions below, use the selector on the left to decide whether you want to select specific libraries, search all libraries, or select assessments to choose from.'),'</p>';
     
@@ -595,7 +595,7 @@ if ($overwriteBody==1) {
 		*/
 ?>
 
-		<?php echo _('Check:') ?> <a href="#" onclick="return chkAllNone('curqform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('curqform','checked[]',false)"><?php echo _('None') ?></a>
+		<?php echo _('Check:') ?> <button type="button" class="linkbutton" onclick="return chkAllNone('curqform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('curqform','checked[]',false)"><?php echo _('None') ?></button>
 		<?php
 			echo '<span class="dropdown">';
 			echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';

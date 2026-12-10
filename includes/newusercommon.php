@@ -164,7 +164,7 @@ function getStudentTOSAgreeRow($required=false) {
     $label = _('I have read and agree to the Terms of Use (below)');
   } else if (isset($CFG['GEN']['TOSpage'])) {
     $t1 = _('Terms of Use');
-    $ta = sprintf("<a href=\"#\" onclick=\"GB_show('%s','".$CFG['GEN']['TOSpage']."',700,500);return false;\">%s</a>", $t1, $t1);
+    $ta = sprintf("<button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('%s','".$CFG['GEN']['TOSpage']."',700,500);return false;\">%s</button>", $t1, $t1);
     $label = sprintf(_('I have read and agree to the %s'), $ta);
   } else {
     return '';

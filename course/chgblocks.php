@@ -244,8 +244,8 @@ if ($overwriteBody==1) {
 </div>
 <form id="qform" method="post" action="chgblocks.php?cid=<?php echo $cid;?>">
 <h2><?php echo _('Blocks to Change');?></h2>
-Check: <a href="#" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All');?></a>
-<a href="#" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None');?></a>
+Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All');?></button>
+<button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None');?></button>
 <ul class="nomark">
 <?php
 foreach ($existblocks as $pos=>$name) {

@@ -58,8 +58,8 @@ while ($row !== false) {
   echo '<li>'._('Key ID: ').Sanitize::encodeStringForDisplay($row['kid']).', '._('Created: ');
   echo date("M j Y ", strtotime($row['created_at']));
   $pubkey = Sanitize::encodeStringForJavascript('<pre>'.$row['publickey'].'</pre>');
-  echo ' '.'<a href="#" onclick="GB_show(\'Public Key\',\''.$pubkey.'\',600,500);return false;">';
-  echo _('View Public Key').'</a>';
+  echo ' '.'<button type="button" class="linkbutton" onclick="GB_show(\'Public Key\',\''.$pubkey.'\',600,500);return false;">';
+  echo _('View Public Key').'</button>';
   echo '<button type=submit name="delete'.Sanitize::encodeStringForDisplay($row['kid']).'" value=1 ';
   echo 'onclick="return confirm(\''._('Are you SURE you want to delete this key?').'\');">';
   echo _('Delete').'</button>';

@@ -35,6 +35,7 @@ class QuestionHtmlGenerator
      */
     const ALLOWED_QUESTION_WRITER_VARS = array(
         'ansprompt',
+        'questionstem',
         'anstypes',
         'answeights',
         'answer',

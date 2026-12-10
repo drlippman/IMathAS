@@ -137,7 +137,7 @@ function printoutcome($arr) {
 		if (is_array($item)) { //is outcome group
 			echo '<li class="blockli" id="grp'.$cnt.'"><span class=icon style="background-color:#66f">G</span> ';
 			echo '<span id="g'.$cnt.'">'.Sanitize::encodeStringForDisplay($item['name']).'</span> ';
-			echo '<a class="links" href="#" onclick="removeoutcomegrp(this);return false">'._("Delete").'</a>';
+			echo '<button type="button" class="linkbutton links" onclick="removeoutcomegrp(this);return false">'._("Delete").'</button>';
 			$cnt++;
 			echo '<ul class="qview">';
 			if (count($item['outcomes'])>0) {
@@ -148,7 +148,7 @@ function printoutcome($arr) {
 		} else if (isset($outcomeinfo[$item])) { //individual outcome
 			echo '<li id="' . Sanitize::encodeStringForDisplay($item) . '"><span class=icon style="background-color:#0f0">O</span> ';
 			echo '<span id="o' . Sanitize::encodeStringForDisplay($item) . '">' .Sanitize::encodeStringForDisplay($outcomeinfo[$item]) .'</span> ';
-			echo '<a class="links" href="#" onclick="removeoutcome(this);return false">'._("Delete").'</a></li>';
+			echo '<button type="button" class="linkbutton links" onclick="removeoutcome(this);return false">'._("Delete").'</button></li>';
 		}
 	}
 }
@@ -181,7 +181,7 @@ $placeinhead .= '<script type="text/javascript">
 	function addoutcome() {
 		var html = \'<li id="new\'+ocnt+\'"><span class=icon style="background-color:#0f0">O</span> \';
 		html += \'<span id="newo\'+ocnt+\'">Outcome</span> \';
-		html += \'<a class=links href="#" onclick="removeoutcome(this);return false\">'._("Delete").'</a></li>\';
+		html += \'<button type="button" class="linkbutton links" onclick="removeoutcome(this);return false\">'._("Delete").'</button></li>\';
 		$("#qviewtree").append(html);
 		addsortmarkup("qviewtree");
 		$("#qviewtree").find("li").attr("tabindex","-1");
@@ -196,7 +196,7 @@ $placeinhead .= '<script type="text/javascript">
 	function addoutcomegrp() {
 		var html = \'<li class="blockli" id="newgrp\'+ocnt+\'"><span class=icon style="background-color:#66f">G</span> \';
 		html += \'<span id="newg\'+ocnt+\'">Outcome Group</span> \';
-		html += \'<a class=links href="#" onclick="removeoutcomegrp(this);return false\">'._("Delete").'</a><ul class=qview></ul></li>\';
+		html += \'<button type="button" class="linkbutton links" onclick="removeoutcomegrp(this);return false\">'._("Delete").'</button><ul class=qview></ul></li>\';
 		$("#qviewtree").append(html);
 		addsortmarkup("qviewtree");
 		$("#qviewtree").find("li").attr("tabindex","-1");

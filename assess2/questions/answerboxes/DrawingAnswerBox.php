@@ -92,8 +92,6 @@ class DrawingAnswerBox implements AnswerBox
             $settings = array(-5, 5, -5, 5, 1, 1, 300, 300, "", "");
             $locky = 0;
         }
-        $xsclgridpts = array('');
-        $ysclgridpts = array('');
         if (!empty($grid)) {
             if (!is_array($grid)) {
                 $grid = array_map('trim', explode(',', $grid));
@@ -126,30 +124,22 @@ class DrawingAnswerBox implements AnswerBox
             if (strpos($settings[2], '0:') === 0) {
                 $settings[2] = substr($settings[2], 2);
             }
-            if (isset($grid[4])) {
-                $xsclgridpts = explode(':', $grid[4]);
-            }
-            if (isset($grid[5])) {
-                $ysclgridpts = explode(':', $grid[5]);
-            }
-            if (strpos($xsclgridpts[0], '/') !== false || strpos($xsclgridpts[0], 'pi') !== false) {
-                if (strpos($settings[4], ':') !== false) {
-                    $settings4pts = explode(':', $settings[4]);
-                    // rewrite xscl so no labels show
-                    $settings4pts[0] = 2 * ($settings[1] - $settings[0]); 
-                    $settings[4] = implode(':', $settings4pts);
-                } else {
-                    $settings[4] = 2 * ($settings[1] - $settings[0]) . ':' . $settings[4];
+            // a fraction or pi label step, like "pi/2" or "1/4": keep it as written so showplot
+            // draws fraction labels; the grid step stays the evaluated number
+            foreach ([4, 5] as $i) {
+                if (!isset($grid[$i])) {
+                    continue;
                 }
-            }
-            if (strpos($ysclgridpts[0], '/') !== false || strpos($ysclgridpts[0], 'pi') !== false) {
-                if (strpos($settings[5], ':') !== false) {
-                    $settings5pts = explode(':', $settings[5]);
-                    // rewrite xscl so no labels show
-                    $settings5pts[0] = 2 * ($settings[3] - $settings[2]); 
-                    $settings[5] = implode(':', $settings5pts);
-                } else {
-                    $settings[5] = 2 * ($settings[3] - $settings[2]) . ':' . $settings[5];
+                $rawlbl = trim(explode(':', $grid[$i])[0]);
+                if ($rawlbl !== '' && $rawlbl[0] !== 'h' &&
+                    (strpos($rawlbl, '/') !== false || strpos($rawlbl, 'pi') !== false)
+                ) {
+                    $pts = explode(':', $settings[$i]);
+                    if (count($pts) == 1) {
+                        $pts[1] = $pts[0];
+                    }
+                    $pts[0] = $rawlbl;
+                    $settings[$i] = implode(':', $pts);
                 }
             }
         } else {
@@ -254,12 +244,6 @@ class DrawingAnswerBox implements AnswerBox
         } else {
             $plot = showplot($background, $origxmin, $settings[1], $origymin, $settings[3], $sclinglbl, $sclinggrid, $settings[6], $settings[7]);
         }
-        if (!empty($xsclgridpts) && (strpos($xsclgridpts[0], '/') !== false || strpos($xsclgridpts[0], 'pi') !== false)) {
-            $plot = addfractionaxislabels($plot, $xsclgridpts[0]);
-        }
-        if (!empty($ysclgridpts) && (strpos($ysclgridpts[0], '/') !== false || strpos($ysclgridpts[0], 'pi') !== false)) {
-            $plot = addfractionaxislabels($plot, $ysclgridpts[0], 'y');
-        }
 
         if ($settings[8] != "") {
         }
@@ -289,6 +273,14 @@ class DrawingAnswerBox implements AnswerBox
                 if ($_SESSION['graphdisp'] > 0) {
                     $plot = str_replace('<embed', '<embed data-nomag=1', $plot); //hide mag
                     //overlay canvas over SVG.
+                    if (empty($background)) {
+                        // empty background isn't explorable, so need to force generation of text alternative to put in sr-only
+                        $tempgraphdisp = $_SESSION['graphdisp'];
+                        $_SESSION['graphdisp'] = 0;
+                        $graphwindow = showplot($background, $origxmin, $settings[1], $origymin, $settings[3], $sclinglbl, $sclinggrid, $settings[6], $settings[7]);
+                        $_SESSION['graphdisp'] = $tempgraphdisp;
+                        $out .= '<div class="sr-only">' . $graphwindow . '</div>';
+                    }
                     $out .= '<div class="drawcanvas" style="position:relative;width:' . $settings[6] . 'px;height:' . $settings[7] . 'px">';
                     $out .= '<div class="canvasbg" style="position:absolute;top:0px;left:0px;">' . $plot . '</div>';
                     $out .= '<div class="drawcanvasholder" style="position:relative;top:0;left:0;z-index:2">';
@@ -1027,12 +1019,6 @@ class DrawingAnswerBox implements AnswerBox
                         }
                         $saarr = array_merge($background, $saarr);
                         $sa = showplot($saarr, $origxmin, $settings[1], $origymin, $settings[3], $sclinglbl, $sclinggrid, $settings[6], $settings[7]);
-                        if (!empty($xsclgridpts) && (strpos($xsclgridpts[0], '/') !== false || strpos($xsclgridpts[0], 'pi') !== false)) {
-                            $sa = addfractionaxislabels($sa, $xsclgridpts[0]);
-                        }
-                        if (!empty($ysclgridpts) && (strpos($ysclgridpts[0], '/') !== false || strpos($ysclgridpts[0], 'pi') !== false)) {
-                            $sa = addfractionaxislabels($sa, $ysclgridpts[0], 'y');
-                        }
                     }
                 } else {
                     $sa = '';
@@ -1051,12 +1037,6 @@ class DrawingAnswerBox implements AnswerBox
                         }
                         $sa .= _('Background: ');
                         $sa .= showplot($background, $origxmin, $settings[1], $origymin, $settings[3], $sclinglbl, $sclinggrid, $settings[6], $settings[7]);
-                        if (!empty($xsclgridpts) && (strpos($xsclgridpts[0], '/') !== false || strpos($xsclgridpts[0], 'pi') !== false)) {
-                            $sa = addfractionaxislabels($sa, $xsclgridpts[0]);
-                        }
-                        if (!empty($ysclgridpts) && (strpos($ysclgridpts[0], '/') !== false || strpos($ysclgridpts[0], 'pi') !== false)) {
-                            $sa = addfractionaxislabels($sa, $ysclgridpts[0], 'y');
-                        }
                     }
                     $sa .= ' '._('Answer drawings: ');
                     $ansalt = showplot($saarr, $origxmin, $settings[1], $origymin, $settings[3], $sclinglbl, $sclinggrid, $settings[6], $settings[7]);
@@ -1069,12 +1049,6 @@ class DrawingAnswerBox implements AnswerBox
 
             } else {
                 $sa = showplot($saarr, $origxmin, $settings[1], $origymin, $settings[3], $sclinglbl, $sclinggrid, $settings[6], $settings[7]);
-                if (!empty($xsclgridpts) && (strpos($xsclgridpts[0], '/') !== false || strpos($xsclgridpts[0], 'pi') !== false)) {
-                    $sa = addfractionaxislabels($sa, $xsclgridpts[0]);
-                }
-                if (!empty($ysclgridpts) && (strpos($ysclgridpts[0], '/') !== false || strpos($ysclgridpts[0], 'pi') !== false)) {
-                    $sa = addfractionaxislabels($sa, $ysclgridpts[0], 'y');
-                }
             }
             if (!empty($rectcmds)) {
                 if ($_SESSION['graphdisp'] > 0) {

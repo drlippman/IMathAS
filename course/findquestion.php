@@ -151,15 +151,15 @@ if ($overwriteBody==1) {
             }
             echo '</ul>';
             echo '<p>' . _('Select:') . ' ';
-            echo '<a href="#" onclick="return toggleaids(true);">' . _('All') . '</a>';
-            echo ' <a href="#" onclick="return toggleaids(false);">' . _('None') . '</a></p>';
+            echo '<button type="button" class="linkbutton" onclick="return toggleaids(true);">' . _('All') . '</button>';
+            echo ' <button type="button" class="linkbutton" onclick="return toggleaids(false);">' . _('None') . '</button></p>';
             echo '<input type=hidden name=qsetid value="'.$qsetid.'" />';
             echo '<p><label>'. _('In selected assessments, replace with question ID');
             echo ': <input name=replaceid size=10 /></label></p>';
             echo '<p><button type="submit">'._('Replace').'</button>';
             echo '<p>'._('Note: assessments that students have already started are disabled, as replacing questions in those will cause problems if the questions have different types or number of parts. ');
             echo sprintf(_('If you are absolutely sure you know what you are doing, you can %s enable %s them.'),
-                '<a href="#" onclick="$(\'.q-taken\').prop(\'disabled\', false); return false;">', '</a>');
+                '<button type="button" class="linkbutton" onclick="$(\'.q-taken\').prop(\'disabled\', false); return false;">', '</button>');
             echo '</p>';
         }
     }

@@ -222,8 +222,8 @@ END;
 	}
 
 	echo "<form id=\"selform\" method=post action=\"categorize.php?aid=$aid&cid=$cid&from=$from&record=true\">";
-	echo _('Check').': <a href="#" onclick="$(\'input[type=checkbox]\').prop(\'checked\',true);return false;">'._('All').'</a> ';
-	echo '<a href="#" onclick="$(\'input[type=checkbox]\').prop(\'checked\',false);return false;">'._('None').'</a>';
+	echo _('Check').': <button type="button" class="linkbutton" onclick="$(\'input[type=checkbox]\').prop(\'checked\',true);return false;">'._('All').'</button> ';
+	echo '<button type="button" class="linkbutton" onclick="$(\'input[type=checkbox]\').prop(\'checked\',false);return false;">'._('None').'</button>';
 	echo '<table class="gb"><thead><tr><th></th><th>Q#</th><th>'._('Description').'</th><th class="sr-only">'._('Preview').'</th><th>'._('Category').'</th></tr></thead><tbody>';
 
 	foreach($itemarr as $qid) {

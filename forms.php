@@ -104,7 +104,7 @@ switch($_GET['action']) {
 			echo "<span class=form><label for=\"agree\">",_('I have read and agree to the Terms of Use (below)'),"</label></span><span class=formright><input type=checkbox name=agree id=agree></span><br class=form />\n";
 		} else if (isset($CFG['GEN']['TOSpage'])) {
 			$t1=_('Terms of Use');
-			$ta=sprintf("<a href=\"#\" onclick=\"GB_show('%s','".$CFG['GEN']['TOSpage']."',700,500);return false;\">%s</a>",$t1,$t1);
+			$ta=sprintf("<button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('%s','".$CFG['GEN']['TOSpage']."',700,500);return false;\">%s</button>",$t1,$t1);
 			$tf=_('I have read and agree to the %s');
 			$t2=sprintf($tf,$ta);
 			echo "<span class=form><label for=\"agree\">".$t2."</label></span><span class=formright><input type=checkbox name=agree id=agree></span><br class=form />\n";
@@ -430,7 +430,7 @@ switch($_GET['action']) {
         } else {
             if (!empty($mfadata['trusted']) || !empty($mfadata['logintrusted'])) {
                 echo '<span class=form>'._('2-factor authentication trusted devices').':</span><span class=formright>';
-                echo '<a href="#" onclick="cleartrustedmfa(this)">'._('Clear trusted devices').'</a></span><br class=form>';
+                echo '<button type="button" class="linkbutton" onclick="cleartrustedmfa(this)">'._('Clear trusted devices').'</button></span><br class=form>';
             }
         }
 
@@ -929,7 +929,7 @@ switch($_GET['action']) {
 		$stm->execute(array(':userid'=>$userid));
 		$row = $stm->fetch(PDO::FETCH_NUM);
 		if ($row !== false) {
-			echo '<p><b>',_('Courses you\'re teaching'),':</b> ',_('Check'),': <a href="#" onclick="$(\'.teaching\').prop(\'checked\',true);return false;">',_('All'),'</a> <a href="#" onclick="$(\'.teaching\').prop(\'checked\',false);return false;">',_('None'),'</a>';
+			echo '<p><b>',_('Courses you\'re teaching'),':</b> ',_('Check'),': <button type="button" class="linkbutton" onclick="$(\'.teaching\').prop(\'checked\',true);return false;">',_('All'),'</button> <button type="button" class="linkbutton" onclick="$(\'.teaching\').prop(\'checked\',false);return false;">',_('None'),'</button>';
 			do {
 				$allcourses[] = $row[0];
 				echo '<br/><input type="checkbox" name="checked[]" class="teaching" value="'.Sanitize::encodeStringForDisplay($row[0]).'" id="c'.Sanitize::encodeStringForDisplay($row[0]).'"';
@@ -942,7 +942,7 @@ switch($_GET['action']) {
 		$stm->execute(array(':userid'=>$userid));
 		$row = $stm->fetch(PDO::FETCH_NUM);
 		if ($row !== false) {
-			echo '<p><b>',_('Courses you\'re tutoring'),':</b> ',_('Check'),': <a href="#" onclick="$(\'.tutoring\').prop(\'checked\',true);return false;">',_('All'),'</a> <a href="#" onclick="$(\'.tutoring\').prop(\'checked\',false);return false;">',_('None'),'</a>';
+			echo '<p><b>',_('Courses you\'re tutoring'),':</b> ',_('Check'),': <button type="button" class="linkbutton" onclick="$(\'.tutoring\').prop(\'checked\',true);return false;">',_('All'),'</button> <button type="button" class="linkbutton" onclick="$(\'.tutoring\').prop(\'checked\',false);return false;">',_('None'),'</button>';
 			do {
 				$allcourses[] = Sanitize::encodeStringForDisplay($row[0]);
 				echo '<br/><input type="checkbox" name="checked[]" class="tutoring" value="'.Sanitize::encodeStringForDisplay($row[0]).'" id="c'.Sanitize::encodeStringForDisplay($row[0]).'"';
@@ -955,7 +955,7 @@ switch($_GET['action']) {
 		$stm->execute(array(':userid'=>$userid));
 		$row = $stm->fetch(PDO::FETCH_NUM);
 		if ($row !== false) {
-			echo '<p><b>',_('Courses you\'re taking'),':</b> ',_('Check'),': <a href="#" onclick="$(\'.taking\').prop(\'checked\',true);return false;">',_('All'),'</a> <a href="#" onclick="$(\'.taking\').prop(\'checked\',false);return false;">',_('None'),'</a>';
+			echo '<p><b>',_('Courses you\'re taking'),':</b> ',_('Check'),': <button type="button" class="linkbutton" onclick="$(\'.taking\').prop(\'checked\',true);return false;">',_('All'),'</button> <button type="button" class="linkbutton" onclick="$(\'.taking\').prop(\'checked\',false);return false;">',_('None'),'</button>';
 			do {
 				$allcourses[] = $row[0];
 				echo '<br/><input type="checkbox" name="checked[]" class="taking" value="'.Sanitize::encodeStringForDisplay($row[0]).'" id="c'.Sanitize::encodeStringForDisplay($row[0]).'"';

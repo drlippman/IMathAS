@@ -470,6 +470,7 @@ timer-min =
     }
 timer-overtime = Overtime
 timer-show = Show timelimit countdown
+timer-sr-remaining = { $time } remaining
 
 # Help
 helps-help = Question Help
