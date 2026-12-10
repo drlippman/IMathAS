@@ -31,12 +31,25 @@ export default {
       timeString: '',
       interval: null,
       open: true,
-      gaveWarning: false
+      gaveWarning: false,
+      lastAnnounceMark: null,
+      inOvertime: false,
+      initAnnounceTimeout: null
     };
   },
   created () {
     this.updateTimer();
     this.interval = setInterval(this.updateTimer, 1000);
+    // announce the starting time remaining. Delayed slightly so the live
+    // region update isn't lost while the screenreader processes page load.
+    this.initAnnounceTimeout = setTimeout(() => {
+      const remainingSec = 3600 * this.hours + 60 * this.minutes + this.seconds;
+      if (remainingSec > 0) {
+        // round down to the minute unless under a minute
+        this.announce(remainingSec < 60 ? remainingSec : remainingSec - this.seconds,
+          this.inOvertime);
+      }
+    }, 1000);
   },
   mounted () {
     var s = window.$('#timerbox');
@@ -52,6 +65,7 @@ export default {
   },
   beforeUnmount () {
     clearInterval(this.interval);
+    clearTimeout(this.initAnnounceTimeout);
   },
   computed: {
     warningTime () {
@@ -63,10 +77,13 @@ export default {
       const now = new Date().getTime();
       this.timeString = '';
       let remaining = Math.max(0, this.end - now);
+      this.inOvertime = false;
       if (remaining === 0 && this.grace > 0) {
         remaining = Math.max(0, this.grace - now);
         this.timeString += this.$t('timer-overtime') + ' ';
+        this.inOvertime = true;
       }
+      this.checkAnnounce(remaining, this.inOvertime);
       if (!this.gaveWarning && remaining < this.warningTime * 1000) {
         this.open = true;
         this.gaveWarning = true;
@@ -82,6 +99,50 @@ export default {
         this.timeString += this.hours > 0 ? this.hours + this.$t('timer-hrs', {n: this.hours}) : '';
         this.timeString += this.minutes > 0 ? this.minutes + this.$t('timer-min', {n: this.minutes}) : '';
       }
+    },
+    // Screenreader announcements every 30 minutes remaining, then at 5 and 1 min.
+    // The "mark" is the smallest announcement point at or above the remaining
+    // time; we announce when it drops to a lower mark.
+    checkAnnounce: function (remaining, inOvertime) {
+      const remainingSec = remaining / 1000;
+      let mark;
+      if (remainingSec <= 60) {
+        mark = 60;
+      } else if (remainingSec <= 300) {
+        mark = 300;
+      } else {
+        mark = Math.ceil(remainingSec / 1800) * 1800;
+      }
+      if (this.lastAnnounceMark !== null && mark < this.lastAnnounceMark &&
+        remaining > 0
+      ) {
+        this.announce(mark, inOvertime);
+      }
+      this.lastAnnounceMark = mark;
+    },
+    announce: function (secs, inOvertime) {
+      const el = document.getElementById('statusmsg');
+      if (!el) {
+        return;
+      }
+      const hrs = Math.floor(secs / 3600);
+      const mins = Math.floor((secs % 3600) / 60);
+      const s = Math.floor(secs % 60);
+      const parts = [];
+      if (hrs > 0) {
+        parts.push(this.$t('hours', { n: hrs }));
+      }
+      if (mins > 0) {
+        parts.push(this.$t('minutes', { n: mins }));
+      }
+      if (s > 0) {
+        parts.push(this.$t('seconds', { n: s }));
+      }
+      let msg = this.$t('timer-sr-remaining', { time: parts.join(' ') });
+      if (inOvertime) {
+        msg = this.$t('timer-overtime') + ': ' + msg;
+      }
+      el.textContent = msg;
     },
     toggleShow: function () {
       this.open = !this.open;

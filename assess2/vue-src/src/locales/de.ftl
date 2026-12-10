@@ -401,6 +401,7 @@ timer-min =
     }
 timer-overtime = Zeitüberschreitung
 timer-show = Verbleibende Zeit anzeigen
+timer-sr-remaining = Noch { $time }
 
 # Help
 helps-help = Fragenhilfe
