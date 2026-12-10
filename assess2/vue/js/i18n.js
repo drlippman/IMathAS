@@ -472,6 +472,7 @@ timer-min = \r
     }\r
 timer-overtime = Overtime\r
 timer-show = Show timelimit countdown\r
+timer-sr-remaining = { $time } remaining\r
 \r
 # Help\r
 helps-help = Question Help\r
@@ -757,4 +758,4 @@ latepass-reason6 = LatePasses cannot be used because you do not have enough Late
 latepass-reason7 = LatePasses cannot be used because you have opened this assessment in Practice Mode, and that blocks use of LatePasses.\r
 latepass-reason8 = LatePasses cannot be used because you have reviewed this assessment in the Gradebook, and that blocks use of LatePasses.\r
 latepass-reason9 = LatePasses cannot be used because you are out of attempts.\r
-latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`,ju=new jl(`en`);ju.addResource(new nu(Au));var Mu=Ou({bundles:[ju]});async function Nu(e){let t=await al(Object.assign({"./locales/de.ftl":()=>Ac(()=>import(`./de.js?v=muz4TvYJ`),[],import.meta.url),"./locales/en.ftl":()=>Ac(()=>Promise.resolve().then(()=>ku),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new jl(e);n.addResource(new nu(t.default)),Mu.bundles=[n,ju]}var Pu=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);Pu!==`en`&&Nu(Pu);export{me as $,ua as A,Bn as B,cs as C,W as D,ys as E,dr as F,Ln as G,Hr as H,Ja as I,$t as J,Rn as K,Vn as L,J as M,va as N,qa as O,X as P,k as Q,wn as R,fs as S,xs as T,Ir as U,Vr as V,Gn as W,en as X,Gt as Y,rn as Z,Os as _,Mc as a,ls as b,Cc as c,lc as d,A as et,ic as f,qs as g,Js as h,Ic as i,ba as j,Y as k,yc as l,Qs as m,il as n,jc as o,rc as p,Wt as q,Zc as r,Ac as s,Mu as t,hc as u,lo as v,Oo as w,ds as x,Ts as y,q as z};
+latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`,ju=new jl(`en`);ju.addResource(new nu(Au));var Mu=Ou({bundles:[ju]});async function Nu(e){let t=await al(Object.assign({"./locales/de.ftl":()=>Ac(()=>import(`./de.js?v=BHKKzaE4`),[],import.meta.url),"./locales/en.ftl":()=>Ac(()=>Promise.resolve().then(()=>ku),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new jl(e);n.addResource(new nu(t.default)),Mu.bundles=[n,ju]}var Pu=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);Pu!==`en`&&Nu(Pu);export{me as $,ua as A,Bn as B,cs as C,W as D,ys as E,dr as F,Ln as G,Hr as H,Ja as I,$t as J,Rn as K,Vn as L,J as M,va as N,qa as O,X as P,k as Q,wn as R,fs as S,xs as T,Ir as U,Vr as V,Gn as W,en as X,Gt as Y,rn as Z,Os as _,Mc as a,ls as b,Cc as c,lc as d,A as et,ic as f,qs as g,Js as h,Ic as i,ba as j,Y as k,yc as l,Qs as m,il as n,jc as o,rc as p,Wt as q,Zc as r,Ac as s,Mu as t,hc as u,lo as v,Oo as w,ds as x,Ts as y,q as z};
