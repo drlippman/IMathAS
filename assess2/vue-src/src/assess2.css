@@ -159,6 +159,41 @@ table.stats tbody tr:nth-child(even) {
 table.stats tbody tr td {
   text-align: right;
 }
+ul.dataarray {
+  display: grid;
+  width: max-content;
+  list-style: none;
+  margin: 0 0 0 20px;
+  padding: 0;
+  border-top: 1px solid #000;
+  border-left: 1px solid #000;
+}
+ul.dataarray > li {
+  margin: 0;
+  padding: 1px 10px;
+  text-align: right;
+  background: #eef;
+  border-right: 1px solid #000;
+  border-bottom: 1px solid #000;
+}
+ul.dataarray > li.c {
+  text-align: center;
+}
+ul.dataarray > li.l {
+  text-align: left;
+}
+figure.dataarray {
+  display: table;
+  margin: 0 0 0 20px;
+}
+figure.dataarray > figcaption {
+  display: table-caption;
+  caption-side: top;
+  text-align: center;
+}
+figure.dataarray > ul.dataarray {
+  margin: 0;
+}
 table td.left {
   text-align: left;
 }

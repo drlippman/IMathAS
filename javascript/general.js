@@ -1662,19 +1662,28 @@ jQuery(document).ready(function($) {
 function setupCopyTableButtons(base) {
 	$(base).find('button.copytablebtn').not('.prepped').each(function(i,btn) {
 		$(btn).addClass('prepped').on('click', function() {
-			var tb = $(btn).closest('div.copytablewrap').find('table').get(0);
-			if (!tb) { return; }
+			var wrap = $(btn).closest('div.copytablewrap');
+			var tb = wrap.find('table').get(0);
 			var rows = [];
-			for (var i = 0; i < tb.rows.length; i++) {
-				var row = [];
-				for (var j = 0; j < tb.rows[i].cells.length; j++) {
-					var c = tb.rows[i].cells[j];
-					row.push(c.textContent.replace(/\s+/g, ' ').trim());
-					for (var k = 1; k < (parseInt(c.colSpan) || 1); k++) {
-						row.push('');
+			if (tb) {
+				for (var i = 0; i < tb.rows.length; i++) {
+					var row = [];
+					for (var j = 0; j < tb.rows[i].cells.length; j++) {
+						var c = tb.rows[i].cells[j];
+						row.push(c.textContent.replace(/\s+/g, ' ').trim());
+						for (var k = 1; k < (parseInt(c.colSpan) || 1); k++) {
+							row.push('');
+						}
 					}
+					rows.push(row.join('\t'));
 				}
-				rows.push(row.join('\t'));
+			} else {
+				// showdataarray list: one value per line, regardless of visual columns
+				var items = wrap.find('ul.dataarray > li');
+				if (items.length == 0) { return; }
+				items.each(function() {
+					rows.push(this.textContent.replace(/\s+/g, ' ').trim());
+				});
 			}
 			var t = rows.join('\n');
 			var orig = btn.textContent;

@@ -228,6 +228,22 @@ ul.nomark li {
 	margin-left: 0px;
 	padding-left: 0px;
 }
+/* matching answer list: letter is real text, hung in the left gutter */
+ul.nomark.matchans {
+	margin-left: 0px;
+	padding-left: 10px;
+}
+ul.nomark.matchans li {
+	padding-left: 2em;
+}
+ul.nomark.matchans .matchletter {
+	display: inline-block;
+	box-sizing: border-box;
+	width: 2em;
+	margin-left: -2em;
+	padding-right: .35em;
+	text-align: right;
+}
 
 ul.qview {
 	list-style-type: none;
