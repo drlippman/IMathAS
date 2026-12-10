@@ -1,6 +1,6 @@
 <template>
   <div class="home">
-    <summary-header class="headerpane" />
+    <summary-header class="headerpane" ref="header" />
     <div class="flexpanes" v-show="ready">
       <div style="flex-grow: 1">
         <summary-diag-info />
@@ -84,8 +84,25 @@ export default {
   data: function () {
     return {
       activeTab: 0,
-      ready: false
+      ready: false,
+      focusPending: false
     };
+  },
+  beforeRouteEnter (to, from, next) {
+    // when arriving from another view (e.g. after submitting), the previously
+    // focused element has been unmounted, so move focus to the heading.
+    // On initial page load (no matched "from" route), leave focus alone.
+    next(vm => {
+      if (from.matched.length > 0) {
+        vm.focusPending = true;
+        vm.focusHeadingIfReady();
+      }
+    });
+  },
+  watch: {
+    ready () {
+      this.focusHeadingIfReady();
+    }
   },
   computed: {
     ainfo () {
@@ -135,6 +152,18 @@ export default {
       } else {
         this.ready = true;
       }
+    },
+    focusHeadingIfReady () {
+      if (!this.focusPending || !this.ready) {
+        return;
+      }
+      this.focusPending = false;
+      this.$nextTick(() => {
+        const heading = this.$refs.header && this.$refs.header.$refs.heading;
+        if (heading) {
+          heading.focus();
+        }
+      });
     }
   },
   created () {

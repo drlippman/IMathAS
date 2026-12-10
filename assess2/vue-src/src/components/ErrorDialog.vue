@@ -4,15 +4,15 @@
       <div
         class="dialog"
         ref="dialog"
-        role="alertdialog"
+        role="dialog"
         aria-modal="true"
         aria-labelledby="error_hdr"
         aria-describedby="error_body"
         tabindex="-1"
         @click.stop
       >
-        <div class="pane-header flexrow" id="error_hdr">
-          <div style="flex-grow: 1">
+        <div class="pane-header flexrow">
+          <div style="flex-grow: 1" id="error_hdr">
             <icons name="alert" />
             {{ errorTitle }}
           </div>

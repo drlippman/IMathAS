@@ -354,6 +354,7 @@ error-file_invalidtype = Error uploading file - invalid file type
 # Confirm
 confirm-ok = OK
 confirm-cancel = Cancel
+confirm-confirm = Confirm
 
 # Score result
 scoreresult-correct = Correct
