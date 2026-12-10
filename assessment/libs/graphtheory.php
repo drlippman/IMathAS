@@ -635,6 +635,10 @@ function graphshortestpath($g,$op,$start,$end,$type=0) {
 		return array("",1e16);
 	}
 	while ($cur != $end) {
+		if (!isset($next[$cur])) {
+			echo "Error in graphshortestpath: invalid start or end vertex. Use vertex indices, not labels.";
+			return array("",1e16);
+		}
 		$cur = $next[$cur];
 		$vertarr[] = $cur;
 	}
@@ -1494,7 +1498,7 @@ function graphrandomgridschedule($n,$m,$p,$op=array()) {
 //w is the array of task times
 function graphdecreasingtimelist($g,$w) {
 	$k = graphgetkeysweights($w); //$k = array_keys($w);  //array_reverse(array_keys($w));
-	while ($w[$k[count($k)-1]]==0) {
+	while (count($k)>0 && $w[$k[count($k)-1]]==0) {
 		array_pop($k);
 	}
 	return $k;
@@ -1637,12 +1641,10 @@ function graphlistprocessing($g,$t,$L,$p,$op=array()) {
 	$cnt = 0;
 	while (count($done)<$n-1) { //we don't worry about the last task.
 		//mark done tasks
-		if ($curtime > 0) {
-			for ($i=0;$i<$p;$i++) {
-				if ($proc[$i]<=$curtime && count($out[$i])>0) { //if processor is done
-					$done[$out[$i][count($out[$i])-1][0]] = 1; //mark this proc's last task as done
-					//echo "marking".$out[$i][count($out[$i])-1][0]." done<br/>";
-				}
+		for ($i=0;$i<$p;$i++) {
+			if ($proc[$i]<=$curtime && count($out[$i])>0) { //if processor is done
+				$done[$out[$i][count($out[$i])-1][0]] = 1; //mark this proc's last task as done
+				//echo "marking".$out[$i][count($out[$i])-1][0]." done<br/>";
 			}
 		}
 		//get ready tasks
@@ -1684,7 +1686,7 @@ function graphlistprocessing($g,$t,$L,$p,$op=array()) {
 					$nexttime = $j;
 				}
 			}
-			if ($nexttime == 1000000000 && $curtime > 0 && count($done)<$n-1) {
+			if ($nexttime == 1000000000 && count($done)<$n-1) {
 				// nothing running and nothing ready: remaining tasks can never start
 				echo "Error in graphlistprocessing: invalid input; the schedule cannot be completed. Check that the priority list includes every task.";
 				break;
@@ -1763,7 +1765,7 @@ function graphdrawschedule($sc,$w=600,$h=-1,$names=array()) {
 	//text label is around 40 px, so can do w/40 labels.  Divide ct / (w/40)
 	$colors = array('red','blue','green','orange','cyan','yellow','purple');
 	$ct = graphschedulecompletion($sc);
-	$sp = ceil($ct/($w/25));
+	$sp = max(1, ceil($ct/($w/25)));
 	//penacto - video thing
 	$com = "setBorder(12,8,12,20);initPicture(0,$ct,0,$p);stroke='gray';";
 	for ($i=0;$i<=$ct;$i++) {
