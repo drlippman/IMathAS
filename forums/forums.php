@@ -256,8 +256,8 @@ if ($searchtype == 'thread') {
 			$maxdate[$row[0]] = $row[2];
 		}
 		arsort($maxdate);
-		echo '<table class=forum><thead>';
-		echo '<tr><th>Topic</th><th>Started By</th><th>Forum</th><th>Replies</th><th>Views</th><th>Last Post Date</th></tr></thead><tbody>';
+		echo '<table class="forum narrowcards"><thead>';
+		echo '<tr><th class="cardtitle">Topic</th><th>Started By</th><th>Forum</th><th>Replies</th><th>Views</th><th>Last Post Date</th></tr></thead><tbody>';
 		foreach ($maxdate as $tid=>$date) {
 			$line = $threaddata[$tid];
 			if (isset($postcount[$line['id']])) {
@@ -431,9 +431,9 @@ if ($searchtype == 'thread') {
 	//default display
 
 ?>
-	<table class=forum>
+	<table class="forum narrowcards">
 	<thead>
-	<tr><th>Forum Name</th><th>Threads</th><th>Last Post Date</th></tr>
+	<tr><th class="cardtitle">Forum Name</th><th>Threads</th><th>Last Post Date</th></tr>
 	</thead>
 	<tbody>
 <?php

@@ -2544,3 +2544,50 @@ $(function() {
 		}
 	});
 });
+
+// Label each body cell of a table with its column header text, as data-label,
+// for layouts that reflow a table into cards on narrow screens (table.narrowcards
+// in imascore.css). The label is the header text up to the first <br>, ignoring
+// .sr-only text; th.nolabel gives no label. If a header has class cardtitle, that
+// column's cells get class cardtitle (and no label) and cells in earlier columns
+// get cardlead.
+function labelTableCells(tbl) {
+	var hdrrow = tbl.querySelector("thead tr");
+	if (!hdrrow) { return; }
+	var labels = [], titlecol = -1, col = 0, tmp = document.createElement("template");
+	Array.prototype.forEach.call(hdrrow.cells, function(th) {
+		var label = "";
+		if (!th.classList.contains("nolabel")) {
+			tmp.innerHTML = th.innerHTML.split(/<br\s*\/?>/i)[0];
+			tmp.content.querySelectorAll(".sr-only").forEach(function(el) { el.remove(); });
+			label = tmp.content.textContent.replace(/\s+/g, " ").trim();
+		}
+		if (titlecol < 0 && th.classList.contains("cardtitle")) {
+			titlecol = col;
+		}
+		for (var i = 0; i < th.colSpan; i++) {
+			labels[col++] = label;
+		}
+	});
+	tbl.querySelectorAll("tbody tr").forEach(function(tr) {
+		col = 0;
+		Array.prototype.forEach.call(tr.cells, function(cell) {
+			if (cell.tagName === "TD" && cell.colSpan === 1) {
+				if (col === titlecol) {
+					cell.classList.add("cardtitle");
+				} else {
+					if (labels[col]) {
+						cell.setAttribute("data-label", labels[col]);
+					}
+					if (col < titlecol) {
+						cell.classList.add("cardlead");
+					}
+				}
+			}
+			col += cell.colSpan;
+		});
+	});
+}
+document.addEventListener("DOMContentLoaded", function() {
+	document.querySelectorAll("table.narrowcards").forEach(labelTableCells);
+});

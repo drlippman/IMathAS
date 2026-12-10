@@ -638,7 +638,7 @@ function printMessagesGadget() {
 		echo '</div></div>';
 		return;
 	}
-	echo '<table class="gb" id="newmsglist"><thead><tr><th>', _('Message'), '</th><th>', _('From'), '</th><th>', _('Course'), '</th><th>' ,_('Sent'), '</th></tr></thead>';
+	echo '<table class="gb narrowcards" id="newmsglist"><thead><tr><th class="cardtitle">', _('Message'), '</th><th>', _('From'), '</th><th>', _('Course'), '</th><th>' ,_('Sent'), '</th></tr></thead>';
 	echo '<tbody>';
 	foreach ($page_newmessagelist as $line) {
 		echo '<tr>';
@@ -701,7 +701,7 @@ function printPostsGadget() {
 		$threaddata[$tline['id']] = $tline;
 	}
 
-	echo '<table class="gb" id="newpostlist"><thead><tr><th>', _('Thread'), '</th><th>', _('Started By'), '</th><th>', _('Course'), '</th><th>', _('Last Post'), '</th></tr></thead>';
+	echo '<table class="gb narrowcards" id="newpostlist"><thead><tr><th class="cardtitle">', _('Thread'), '</th><th>', _('Started By'), '</th><th>', _('Course'), '</th><th>', _('Last Post'), '</th></tr></thead>';
 	echo '<tbody>';
 	foreach ($page_newpostlist as $line) {
 		if (!isset($threaddata[$line['threadid']])) { 

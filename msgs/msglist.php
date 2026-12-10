@@ -716,12 +716,16 @@ if (isset($_GET['removeid'])) {
 }
 
 $pagetitle = "Messages";
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/msg.js?v=021326\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/msg.js?v=121026\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var AHAHsaveurl = '" . $GLOBALS['basesiteurl'] . "/msgs/savetagged.php?cid=$cid';</script>";
 $placeinhead .= '<style type="text/css"> tr.tagged {background-color: #dff;}
 		.pagelist { display: inline-block; margin:0; padding: 0}
-		.pagelist li { display: inline-block; padding: 0 .5ch;} 
-		.pagelist li:has(a[aria-current]) { background-color: #ddd;} </style>';
+		.pagelist li { display: inline-block; padding: 0 .5ch;}
+		.pagelist li:has(a[aria-current]) { background-color: #ddd;}
+		#myTable:not(.showpics) img.userpic { display: none; }
+		@media screen and (max-width: 600px) {
+			#myTable:not(.showpics) td.piccell { display: none; }
+		} </style>';
 if (isset($_SESSION['ltiitemtype'])) {
 	$nologo = true;
 }
@@ -929,11 +933,11 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 			<input type=submit name="remove" value="Delete" onclick="return confirm('<?php echo _('Are you SURE you want to delete these messages?'); ?>');">
 
 
-			<table class=gb id="myTable">
+			<table class="gb narrowcards" id="myTable">
 				<thead>
 					<tr>
 						<th><span class="sr-only"><?php echo _('Select'); ?></span></th>
-						<th><?php echo _('Message'); ?></th>
+						<th class="cardtitle"><?php echo _('Message'); ?></th>
 						<th><?php echo _('Replied'); ?></th>
 						<th><span class="sr-only"><?php echo _('Image'); ?></span></th>
 						<th><?php echo _('Flag'); ?></th>
@@ -1019,13 +1023,13 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 						} else {
 							$line['fullname'] = sprintf('%s, %s', $line['LastName'], $line['FirstName']);
 						}
-						echo '</td><td>';
+						echo '</td><td class="piccell">';
 
 						if ($line['hasuserimg'] == 1) {
 							if (isset($GLOBALS['CFG']['GEN']['AWSforcoursefiles']) && $GLOBALS['CFG']['GEN']['AWSforcoursefiles'] == true) {
-								echo " <img class=\"pii-image\" src=\"{$urlmode}{$GLOBALS['AWSbucket']}.s3.amazonaws.com/cfiles/userimg_sm{$line['msgfrom']}.jpg\" style=\"display:none;\"  class=\"userpic\"  alt=\"User picture\"/>";
+								echo "<img class=\"pii-image userpic\" src=\"{$urlmode}{$GLOBALS['AWSbucket']}.s3.amazonaws.com/cfiles/userimg_sm{$line['msgfrom']}.jpg\" alt=\"User picture\"/>";
 							} else {
-								echo " <img class=\"pii-image\" src=\"$imasroot/course/files/userimg_sm{$line['msgfrom']}.jpg\" style=\"display:none;\" class=\"userpic\"  alt=\"User picture\"/>";
+								echo "<img class=\"pii-image userpic\" src=\"$imasroot/course/files/userimg_sm{$line['msgfrom']}.jpg\" alt=\"User picture\"/>";
 							}
 						}
 

@@ -75,7 +75,7 @@
 					echo '</tbody></table>';
 				}
 				echo '<h3>Course: '.Sanitize::encodeStringForDisplay($line['name']).'</h3>';
-				echo '<table class="gb"><thead><tr><th></th><th>Message</th><th>Replied</th><th>From</th><th>Course</th><th>Sent</th></tr></thead><tbody>';
+				echo '<table class="gb narrowcards"><thead><tr><th></th><th class="cardtitle">Message</th><th>Replied</th><th>From</th><th>Course</th><th>Sent</th></tr></thead><tbody>';
 				$lastcourse = $line['name'];
 			}
 			if (trim($line['title'])=='') {

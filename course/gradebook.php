@@ -400,20 +400,9 @@ if (isset($studentid) || $stu!=0) { //show student view
 	}
 	</style>
 	<script>
-	// label each cell with its column header text (up to the first <br>), for the narrow-screen layout
+	// label each cell with its column header text, for the narrow-screen layout
 	document.addEventListener("DOMContentLoaded", function() {
-		document.querySelectorAll("table.gbstu").forEach(function(tbl) {
-			var labels = [], tmp = document.createElement("div");
-			tbl.querySelectorAll("thead tr:first-child > *").forEach(function(th) {
-				tmp.innerHTML = th.innerHTML.split(/<br\s*\/?>/i)[0];
-				labels.push(th.classList.contains("nolabel") ? "" : tmp.textContent.trim());
-			});
-			tbl.querySelectorAll("tbody td").forEach(function(td) {
-				if (labels[td.cellIndex]) {
-					td.setAttribute("data-label", labels[td.cellIndex]);
-				}
-			});
-		});
+		document.querySelectorAll("table.gbstu").forEach(labelTableCells);
 	});
 	</script>';
 

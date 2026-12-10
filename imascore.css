@@ -358,6 +358,60 @@ th[aria-sort="descending"]::after {
 	content: "\2193";
 	content: "\2193" / "";
 }
+/* table.narrowcards: on narrow screens, show one card per row instead of a table.
+   labelTableCells in general.js sets each cell's data-label from its column header,
+   and marks the column whose th has class cardtitle (plus any columns before it,
+   like a checkbox, as cardlead) to form the top line of the card. */
+@media screen and (max-width: 600px) {
+	table.narrowcards, table.narrowcards > tbody {
+		display: block;
+		width: 100%;
+	}
+	table.narrowcards > thead {
+		display: none;
+	}
+	table.narrowcards > tbody > tr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		column-gap: .75em;
+		margin-top: 4px;
+		padding-bottom: 2px;
+		border: 1px solid currentColor;
+	}
+	table.narrowcards > tbody > tr > * {
+		border: 0;
+		text-align: left;
+	}
+	table.narrowcards > tbody > tr > :empty {
+		display: none;
+	}
+	/* translucent tint on the title line, so row colors (tagged, sticky) still show through */
+	table.narrowcards > tbody > tr > .cardlead,
+	table.narrowcards > tbody > tr > .cardtitle {
+		background-color: rgba(0,0,0,.06);
+		align-self: stretch; /* same height across the title line */
+	}
+	table.narrowcards > tbody > tr > .cardlead {
+		flex: 0 0 2em;
+		margin-right: -.75em; /* close the column gap so the tint is continuous */
+		box-sizing: border-box;
+		padding: 2px 0; /* vertical padding matches td, keeping the checkbox on the text line */
+		text-align: center;
+	}
+	table.narrowcards > tbody > tr > .cardtitle {
+		flex: 1 1 calc(100% - 3em);
+		box-sizing: border-box;
+	}
+	table.narrowcards > tbody > tr > .cardtitle:first-child,
+	table.narrowcards > tbody > tr > [colspan] {
+		flex-basis: 100%;
+	}
+	table.narrowcards td[data-label]::before {
+		content: attr(data-label) ": ";
+		font-weight: bold;
+	}
+}
 th.tsortable {
 	cursor:pointer;
 }
