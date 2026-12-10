@@ -2892,7 +2892,19 @@ for more details.*/
     svg.removeAttribute('aria-hidden');
     svg.setAttribute('role', 'application');
     svg.setAttribute('tabindex', '0');
-    svg.setAttribute('aria-label', (alt === '' ? 'Graph.' : alt) + ' Interactive graph. Press Enter to explore with the keyboard.');
+    svg.setAttribute('aria-label', (alt === '' ? 'Graph.' : alt) + ' Interactive graph.');
+    // Instructions go in a description, not the label, so they aren't read when the graph is
+    // part of another control's label (like a radio button), where Enter won't explore it.
+    // hidden keeps the text out of an enclosing <label>'s name; aria-describedby still reads it.
+    var help = document.getElementById(picid + '-help');
+    if (!help) {
+      help = document.createElement('span');
+      help.id = picid + '-help';
+      help.hidden = true;
+      help.textContent = 'Press Enter to explore with the keyboard.';
+      svg.after(help);
+    }
+    svg.setAttribute('aria-describedby', help.id);
     var live = document.getElementById(picid + '-live');
     if (!live) {
       live = document.createElement('div');
