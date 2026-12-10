@@ -176,6 +176,7 @@ for more details.*/
       var picid = picture.getAttribute("id");
       picture.setAttribute("id", picid + '-embed');
       qnode.setAttribute("id", picid);
+      qnode.setAttribute("aria-hidden", true); // removed later if explorable
 
       if (picture.hasAttribute("data-enlarged")) {
         qnode.setAttribute("viewBox", "0 0 " + picture.getAttribute("width") + " " + picture.getAttribute("height"));
@@ -190,7 +191,6 @@ for more details.*/
       if (picture.hasAttribute("data-noexplore")) {
         // text alternative is provided separately; hide graph from AT and don't make explorable
         qnode.setAttribute("data-noexplore", 1);
-        qnode.setAttribute("aria-hidden", true);
       }
       if (picture.getAttribute('align') === 'middle') {
         qnode.style.verticalAlign = 'middle';
@@ -2892,7 +2892,7 @@ for more details.*/
     svg.removeAttribute('aria-hidden');
     svg.setAttribute('role', 'application');
     svg.setAttribute('tabindex', '0');
-    svg.setAttribute('aria-label', (alt === '' ? 'Graph.' : alt) + ' Interactive graph.');
+    svg.setAttribute('aria-label', (alt === '' ? '' : alt) + ' Interactive graph.');
     // Instructions go in a description, not the label, so they aren't read when the graph is
     // part of another control's label (like a radio button), where Enter won't explore it.
     // hidden keeps the text out of an enclosing <label>'s name; aria-describedby still reads it.
