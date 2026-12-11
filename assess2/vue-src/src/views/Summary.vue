@@ -23,7 +23,6 @@
             </li>
           </ul>
         </div>
-
         <div v-if = "showScores">
           <vue-tabs id="scoretabs">
             <vue-tab :name="$t('summary-scorelist')">
@@ -118,7 +117,17 @@ export default {
       return (this.ainfo.showscores === 'during' || this.ainfo.showscores === 'at_end');
     },
     showReviewQ () {
-      return (this.ainfo.questions && this.ainfo.questions[0].html !== null);
+      if (this.ainfo.questions) {
+        for (const i in this.ainfo.questions) {
+          if (this.ainfo.questions[i].html === null) {
+            return false;
+          }
+        }
+      } else {
+        return false;
+      }
+      return true;
+      //return (this.ainfo.questions && this.ainfo.questions[0].html !== null);
     },
     hasCategories () {
       let hascat = false;
