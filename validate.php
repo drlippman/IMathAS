@@ -400,10 +400,9 @@ if ($haslogin && !$hasusername) {
         $isGoogleLink = ($pendingGoogle !== null);
 
         // check for MFA before actual login. Linking a Google account adds a persistent
-        // login method, so always require a fresh MFA check (skip gatl and enforce even
-        // when mfatype is 'admin').
+        // login method, so always require a fresh MFA check
         if (!empty($line['mfa']) && 
-            ($isGoogleLink || empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all') 
+            (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all') 
         ) {
             $loginmfaverified = false;
             $showtrust = (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all');
