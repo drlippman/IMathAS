@@ -27,11 +27,18 @@ try {
     echoSimplePage(_('Error opening link. Go back and open from the LMS again.'), _('Error'));
     exit;
 }
+$role = standardize_role($launch->get_roles());
 $contextid = $launch->get_platform_context_id();
 $platform_id = $launch->get_platform_id();
 $resource_link = $launch->get_resource_link();
 $link = $db->get_link_assoc($resource_link['id'], $contextid, $platform_id);
 $localcourse = $db->get_local_course($contextid, $launch);
+if ($role !== 'Instructor' || $link === null || $localcourse === null ||
+    ($myrights < 100 && !$db->ok_to_associate($localcourse->get_courseid(), $userid))
+) {
+    echo _("Not authorized to view this page");
+    exit;
+}
 
 //Handle Postbacks
 if (!empty($_POST['makelineitem'])) {

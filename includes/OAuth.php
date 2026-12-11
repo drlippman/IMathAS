@@ -67,7 +67,7 @@ class OAuthToken {
 class OAuthSignatureMethod {
   public function check_signature(&$request, $consumer, $token, $signature) {
     $built = $this->build_signature($request, $consumer, $token);
-    return $built == $signature;
+    return is_string($signature) && hash_equals($built, $signature);
   }
 }
 
@@ -278,12 +278,20 @@ class OAuthRequest {
       //$parameters = array_merge($parameters, $ourpost);
 
       // It's a POST request of the proper content-type, so parse POST
-      // parameters and add those overriding any duplicates from GET
+      // parameters and combine with GET, preserving duplicates for signing
       if ($http_method == "POST"
               &&  isset($request_headers['Content-Type'])
               && strstr($request_headers['Content-Type'], 'application/x-www-form-urlencoded')) {
               $post_data = OAuthUtil::parse_parameters(file_get_contents(self::$POST_INPUT));
-              $parameters = array_merge($parameters, $post_data);
+              foreach ($post_data as $k => $v) {
+                if (isset($parameters[$k])) {
+                  $existing = is_array($parameters[$k]) ? $parameters[$k] : array($parameters[$k]);
+                  $incoming = is_array($v) ? $v : array($v);
+                  $parameters[$k] = array_merge($existing, $incoming);
+                } else {
+                  $parameters[$k] = $v;
+                }
+              }
       }
 
       if (isset($parameters['resource_link_description']) &&
@@ -292,12 +300,20 @@ class OAuthRequest {
       }
 
       // We have a Authorization-header with OAuth data. Parse the header
-      // and add those overriding any duplicates from GET or POST
+      // and combine with GET/POST, preserving duplicates for signing
       if (@substr($request_headers['Authorization'], 0, 6) == "OAuth ") {
         $header_parameters = OAuthUtil::split_header(
           $request_headers['Authorization']
         );
-        $parameters = array_merge($parameters, $header_parameters);
+        foreach ($header_parameters as $k => $v) {
+          if (isset($parameters[$k])) {
+            $existing = is_array($parameters[$k]) ? $parameters[$k] : array($parameters[$k]);
+            $incoming = is_array($v) ? $v : array($v);
+            $parameters[$k] = array_merge($existing, $incoming);
+          } else {
+            $parameters[$k] = $v;
+          }
+        }
       }
 
     }
@@ -659,12 +675,7 @@ class OAuthServer {
     );
 
     if (!$valid_sig) {
-      $ex_text = "Invalid signature: check your LTI secret. ";
-      if ( $OAuth_last_computed_signature ) {
-          $ex_text = $ex_text . " ours= $OAuth_last_computed_signature yours=$signature";
-          //print_r($request);
-      }
-      throw new OAuthException($ex_text);
+      throw new OAuthException("Invalid signature: check your LTI secret.");
     }
   }
 
@@ -672,9 +683,12 @@ class OAuthServer {
    * check that the timestamp is new enough
    */
   private function check_timestamp($timestamp) {
-    // verify that timestamp is recentish
+    if ($timestamp === null || $timestamp === '' || !is_scalar($timestamp) || !is_numeric($timestamp)) {
+      throw new OAuthException("Missing or invalid timestamp");
+    }
+    // verify that timestamp is recentish (and not far in the future)
     $now = time();
-    if ($now - $timestamp > $this->timestamp_threshold) {
+    if (abs($now - intval($timestamp)) > $this->timestamp_threshold) {
       throw new OAuthException(
         "Expired timestamp, yours $timestamp, ours $now"
       );
@@ -685,6 +699,9 @@ class OAuthServer {
    * check that the nonce is not repeated
    */
   private function check_nonce($consumer, $token, $nonce, $timestamp) {
+    if (empty($nonce) || !is_string($nonce)) {
+      throw new OAuthException("Missing or invalid nonce");
+    }
     // verify that the nonce is uniqueish
     $found = $this->data_store->lookup_nonce(
       $consumer,

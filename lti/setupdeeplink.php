@@ -28,11 +28,19 @@ try {
 }
 
 $role = standardize_role($launch->get_roles());
+if ($role !== 'Instructor' || !$launch->is_deep_link_launch()) {
+  echo 'Not authorized';
+  exit;
+}
 $contextid = $launch->get_platform_context_id();
 $ltiuserid = $launch->get_platform_user_id();
 $platform_id = $launch->get_platform_id();
 
 $localcourse = $db->get_local_course($contextid, $launch);
+if ($localcourse === null || ($myrights < 100 && !$db->ok_to_associate($localcourse->get_courseid(), $userid))) {
+  echo 'Not authorized for this course';
+  exit;
+}
 
 $deeplink = $launch->get_deep_link();
 

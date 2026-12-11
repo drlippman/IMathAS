@@ -102,7 +102,7 @@ if ($myrights < 20) {
       $sorg = $org;
   } else {
       $searchstr = 'ilp.org LIKE ? ';
-      $sorg = $org . ':%';
+      $sorg = addcslashes($org, "%_\\") . ':%';
   }
   if (!$isadmin) {
     $stm = $DBH->prepare("SELECT it.id FROM imas_lti_courses AS ilp

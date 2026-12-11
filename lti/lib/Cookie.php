@@ -35,5 +35,22 @@ class Cookie {
 
         return $this;
     }
+
+    public function clear_cookie($name, $options = []) {
+        $cookie_options = [
+            'expires' => time() - 3600,
+            'httponly' => false
+        ];
+        $same_site_options = [
+            'samesite' => 'None',
+            'secure' => true
+        ];
+        if (!function_exists('disallowsSameSiteNone') || !disallowsSameSiteNone()) {
+            setcookie($name, '', array_merge($cookie_options, $same_site_options, $options));
+        }
+        setcookie("LEGACY_" . $name, '', array_merge($cookie_options, $options));
+        unset($_COOKIE[$name], $_COOKIE["LEGACY_" . $name]);
+        return $this;
+    }
 }
 ?>
