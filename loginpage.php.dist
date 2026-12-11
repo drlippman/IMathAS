@@ -7,7 +7,7 @@ if (!isset($imasroot)) { //don't allow direct access to loginpage.php
 	$placeinhead = "<link rel=\"stylesheet\" href=\"$imasroot/infopages.css\" type=\"text/css\" />\n";
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$imasroot/javascript/jstz_min.js?v=102226\" ></script>";
 	if (!empty($CFG['allow_passkeys'])) {
-		$placeinhead .= "<script type=\"text/javascript\" src=\"$imasroot/javascript/passkey-login.js\" ></script>";
+		$placeinhead .= "<script type=\"text/javascript\" src=\"$imasroot/javascript/passkey-login.js?v=121126\" ></script>";
 	}
 	if (!empty($CFG['allow_google_login'])) {
 		require_once __DIR__ . '/includes/googleoauth.php';
@@ -15,11 +15,12 @@ if (!isset($imasroot)) { //don't allow direct access to loginpage.php
 	$nologo = true;
 	require("header.php");
 	if (!empty($_SERVER['QUERY_STRING'])) {
-		 $querys = '?'.$_SERVER['QUERY_STRING'];
+		 $querys = '?'.Sanitize::fullQueryString($_SERVER['QUERY_STRING']);
 	 } else {
 		 $querys = '';
 	 }
-	 $loginFormAction = $GLOBALS['basesiteurl'] . substr($_SERVER['SCRIPT_NAME'],strlen($imasroot)) . Sanitize::encodeStringForDisplay($querys);
+	 $loginReturnUrl = $GLOBALS['basesiteurl'] . substr($_SERVER['SCRIPT_NAME'],strlen($imasroot)) . $querys;
+	 $loginFormAction = Sanitize::encodeStringForDisplay($loginReturnUrl);
 	 if (!empty($_SESSION['challenge'])) {
 		 $challenge = $_SESSION['challenge'];
 	 } else {
@@ -77,7 +78,7 @@ if (!empty($CFG['allow_passkeys'])) {
 }
 if (!empty($CFG['allow_google_login'])) {
 	$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
-	$googleAuthUrl = $googleMgr->getAuthorizationUrl($loginFormAction);
+	$googleAuthUrl = $googleMgr->getAuthorizationUrl($loginReturnUrl);
 ?>
 <div class="separator"><span>or</span></div>
 <div class=textright><button type=button onclick="location.href='<?php echo Sanitize::encodeStringForDisplay($googleAuthUrl); ?>'"><?php echo _('Sign in with Google'); ?></button></div>

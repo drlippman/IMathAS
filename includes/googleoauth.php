@@ -12,6 +12,10 @@ class GoogleOAuthManager {
 
     // how long a Google identity waiting to be connected to an account stays in the session
     const PENDING_TTL = 1800;
+    // how long a verified login bridge token stays valid in the session
+    const LOGIN_PENDING_TTL = 600;
+    // maximum number of concurrent OAuth state tokens kept in session (per-tab logins)
+    const MAX_OAUTH_STATES = 10;
 
     public function __construct($clientId, $clientSecret, $redirectUri) {
         $this->clientId = $clientId;
@@ -27,8 +31,13 @@ class GoogleOAuthManager {
      */
     public function getAuthorizationUrl($returnTo) {
         $state = bin2hex(random_bytes(16));
-        $_SESSION['google_oauth_state'] = $state;
-        $_SESSION['google_oauth_returnto'] = $returnTo;
+        if (empty($_SESSION['google_oauth_states']) || !is_array($_SESSION['google_oauth_states'])) {
+            $_SESSION['google_oauth_states'] = array();
+        }
+        $_SESSION['google_oauth_states'][$state] = $returnTo;
+        if (count($_SESSION['google_oauth_states']) > self::MAX_OAUTH_STATES) {
+            $_SESSION['google_oauth_states'] = array_slice($_SESSION['google_oauth_states'], -self::MAX_OAUTH_STATES, self::MAX_OAUTH_STATES, true);
+        }
 
         $params = array(
             'client_id' => $this->clientId,
@@ -39,6 +48,23 @@ class GoogleOAuthManager {
             'prompt' => 'select_account',
         );
         return 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($params);
+    }
+
+    /**
+     * Verify and consume a Google OAuth state token from the session.
+     * Returns the associated returnTo URL on success, or null if invalid.
+     */
+    public static function consumeAuthorizationState($state) {
+        if (!is_string($state) || $state === '' || empty($_SESSION['google_oauth_states']) || !is_array($_SESSION['google_oauth_states'])) {
+            return null;
+        }
+        foreach ($_SESSION['google_oauth_states'] as $expectedState => $returnTo) {
+            if (is_string($expectedState) && hash_equals($expectedState, $state)) {
+                unset($_SESSION['google_oauth_states'][$expectedState]);
+                return is_string($returnTo) ? $returnTo : null;
+            }
+        }
+        return null;
     }
 
     public function exchangeCodeForToken($code) {
@@ -53,8 +79,9 @@ class GoogleOAuthManager {
             'grant_type' => 'authorization_code',
         )));
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
         $resp = curl_exec($ch);
-        //curl_close($ch);
         if ($resp === false) {
             throw new Exception('Unable to contact Google to exchange the authorization code');
         }
@@ -74,8 +101,14 @@ class GoogleOAuthManager {
      * @throws Exception on any verification failure
      */
     public function verifyIdToken($idToken) {
-        $certs = @file_get_contents('https://www.googleapis.com/oauth2/v3/certs');
-        if ($certs === false) {
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, 'https://www.googleapis.com/oauth2/v3/certs');
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+        $certs = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if ($certs === false || $httpCode !== 200) {
             throw new Exception('Unable to fetch Google signing keys');
         }
         $keySet = json_decode($certs, true);
@@ -108,6 +141,9 @@ class GoogleOAuthManager {
         if (empty($payload['email_verified'])) {
             throw new Exception('Google account email is not verified');
         }
+        if (empty($payload['sub']) || empty($payload['email'])) {
+            throw new Exception('Google ID token is missing required user claims');
+        }
 
         return array(
             'sub' => $payload['sub'],
@@ -115,6 +151,43 @@ class GoogleOAuthManager {
             'given_name' => $payload['given_name'] ?? '',
             'family_name' => $payload['family_name'] ?? '',
         );
+    }
+
+    /**
+     * Issue a short-lived, single-use bridge token for a verified Google login.
+     */
+    public static function createLoginPendingToken($userId) {
+        $token = bin2hex(random_bytes(16));
+        $now = time();
+        if (!empty($_SESSION['google_login_pending']) && is_array($_SESSION['google_login_pending'])) {
+            foreach ($_SESSION['google_login_pending'] as $k => $entry) {
+                if (!is_array($entry) || empty($entry['created']) || ($now - $entry['created']) > self::LOGIN_PENDING_TTL) {
+                    unset($_SESSION['google_login_pending'][$k]);
+                }
+            }
+        } else {
+            $_SESSION['google_login_pending'] = array();
+        }
+        $_SESSION['google_login_pending'][$token] = array(
+            'uid' => (int)$userId,
+            'created' => $now,
+        );
+        return $token;
+    }
+
+    /**
+     * Verify and consume a short-lived Google login bridge token.
+     */
+    public static function consumeLoginPendingToken($token) {
+        if (!is_string($token) || $token === '' || empty($_SESSION['google_login_pending'][$token])) {
+            return null;
+        }
+        $entry = $_SESSION['google_login_pending'][$token];
+        unset($_SESSION['google_login_pending'][$token]);
+        if (!is_array($entry) || empty($entry['uid']) || empty($entry['created']) || (time() - $entry['created']) > self::LOGIN_PENDING_TTL) {
+            return null;
+        }
+        return (int)$entry['uid'];
     }
 
     /**

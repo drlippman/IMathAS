@@ -1,6 +1,6 @@
 async function checkForPasskey() {
   // Bail out if WebAuthn isn't supported
-  if (!window.fetch || !navigator.credentials || !navigator.credentials.create) return;
+  if (!window.fetch || !window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.get) return;
 
   $("#passkeyentry").show();
 }
@@ -28,6 +28,10 @@ async function loginWithPasskey() {
         body: JSON.stringify({ username: 'silent' })
     });
     const options = await resp.json();
+    if (!resp.ok || options.success === false) {
+      showPasskeyError(options.error || 'Unable to start passkey login.');
+      return;
+    }
 
     // Convert base64 challenge to ArrayBuffer
     bta(options);
@@ -63,7 +67,7 @@ function bta (o) {
             for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
             o[k] = u.buffer;
             }
-        } else {
+        } else if (o[k] && typeof o[k] === "object") {
             bta(o[k]);
         }
     }

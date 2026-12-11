@@ -38,14 +38,15 @@ require_once "includes/sanitize.php";
 
 		if ($passkeyusername === 'register') {
 			// Handle registration challenge - user must be logged in
+			$no_session_handler = 'json_error';
 			require_once "init.php";
-			
-			if (empty($userid)) {
-				throw new Exception('Must be logged in to register a passkey');
-			}
 		} else {
 			$init_session_start = true;
 			require_once "init_without_validate.php";
+		}
+		if (empty($CFG['allow_passkeys'])) {
+			echo json_encode(['success' => false, 'error' => 'Passkeys are not enabled']);
+			exit;
 		}
 		require_once __DIR__ . '/includes/passkey.php';
 		
@@ -58,6 +59,9 @@ require_once "includes/sanitize.php";
 			$rpId = parse_url($GLOBALS['basesiteurl'], PHP_URL_HOST);
 			$passkeyMgr = new PasskeyManager($rpId, isset($installname) ? $installname : 'IMathAS');
 			if ($passkeyusername === 'register') {
+				if (empty($userid)) {
+					throw new Exception('Must be logged in to register a passkey');
+				}
 				// Require fresh re-authentication (password + MFA if enabled) before
 				// issuing a registration challenge, so a briefly-unattended logged-in
 				// session can't be used to silently add persistent passkey access.
@@ -104,9 +108,14 @@ require_once "includes/sanitize.php";
 	}
 	// Handle passkey registration
 	if (isset($_GET['action']) && $_GET['action'] == 'registerPasskey') {
+		$no_session_handler = 'json_error';
 		require_once "init.php";
-		require_once __DIR__ . '/includes/passkey.php';
 		header('Content-Type: application/json');
+		if (empty($CFG['allow_passkeys'])) {
+			echo json_encode(['success' => false, 'error' => 'Passkeys are not enabled']);
+			exit;
+		}
+		require_once __DIR__ . '/includes/passkey.php';
 		
 		if (empty($userid)) {
 			echo json_encode(['success' => false, 'error' => 'Not logged in']);
@@ -299,17 +308,19 @@ require_once "includes/sanitize.php";
         ));
 		$newuserid = $DBH->lastInsertId();
 
-		require_once __DIR__ . '/includes/googleoauth.php';
-		$pendingGoogle = !empty($_POST['fromGoogle']) ? GoogleOAuthManager::getPendingProfileForToken($_POST['fromGoogle']) : null;
-		if ($pendingGoogle !== null) {
-			$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
-			try {
-				$googleMgr->linkUser($newuserid, $pendingGoogle['sub'], $pendingGoogle['email']);
-			} catch (Exception $e) {
-				// account creation should still succeed even if the Google link fails
-				// (e.g. that Google identity got linked elsewhere in the meantime)
+		if (!empty($CFG['allow_google_login']) && !empty($_POST['fromGoogle'])) {
+			require_once __DIR__ . '/includes/googleoauth.php';
+			$pendingGoogle = GoogleOAuthManager::getPendingProfileForToken($_POST['fromGoogle']);
+			if ($pendingGoogle !== null) {
+				$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
+				try {
+					$googleMgr->linkUser($newuserid, $pendingGoogle['sub'], $pendingGoogle['email']);
+				} catch (Exception $e) {
+					// account creation should still succeed even if the Google link fails
+					// (e.g. that Google identity got linked elsewhere in the meantime)
+				}
+				unset($_SESSION['google_pending_profile']);
 			}
-			unset($_SESSION['google_pending_profile']);
 		}
 
 		if ($emailconfirmation) {
@@ -688,6 +699,9 @@ require_once "includes/sanitize.php";
         exit;
     }
 
+	if (isset($_POST['action']) && ($_POST['action'] === 'deletePasskey' || $_POST['action'] === 'disconnectGoogle')) {
+		$no_session_handler = 'json_error';
+	}
 	require_once "init.php";
 	if (isset($_GET['action']) && $_GET['action']=="logout") {
 		require_once "assess2/AssessClaim.php";
@@ -1287,8 +1301,12 @@ require_once "includes/sanitize.php";
         echo "FAIL";
         exit;
     } else if (isset($_POST['action']) && $_POST['action'] == 'deletePasskey') {
-        require_once __DIR__ . '/includes/passkey.php';
         header('Content-Type: application/json');
+        if (empty($CFG['allow_passkeys'])) {
+            echo json_encode(['success' => false, 'error' => 'Passkeys are not enabled']);
+            exit;
+        }
+        require_once __DIR__ . '/includes/passkey.php';
         
         $passkeyId = intval($_POST['passkeyId'] ?? 0);
         if ($passkeyId <= 0) {
@@ -1308,8 +1326,12 @@ require_once "includes/sanitize.php";
         }
         exit;
     } else if (isset($_POST['action']) && $_POST['action'] == 'disconnectGoogle') {
-        require_once __DIR__ . '/includes/googleoauth.php';
         header('Content-Type: application/json');
+        if (empty($CFG['allow_google_login'])) {
+            echo json_encode(['success' => false, 'error' => 'Google login is not enabled']);
+            exit;
+        }
+        require_once __DIR__ . '/includes/googleoauth.php';
 
         $googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
         $googleMgr->unlinkUser($userid);

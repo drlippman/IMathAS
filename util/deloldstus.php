@@ -69,6 +69,10 @@ if (count($stus) > 0) {
         $stm = $DBH->prepare("DELETE FROM imas_$table WHERE userid IN ($ph)");
         $stm->execute($stus);
     }
+    foreach (array('passkeys', 'google') as $table) {
+        $stm = $DBH->prepare("DELETE FROM imas_$table WHERE user_id IN ($ph)");
+        $stm->execute($stus);
+    }
     $stm = $DBH->prepare("DELETE FROM imas_msgs WHERE msgto IN ($ph)");
     $stm->execute($stus);
     $stm = $DBH->prepare("DELETE FROM imas_msgs WHERE msgfrom IN ($ph)");
