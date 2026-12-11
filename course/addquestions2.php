@@ -522,7 +522,7 @@ if ($overwriteBody==1) {
     echo '<a href="'.$addassess.'?id='.$aid.'&amp;cid='.$cid.'">'._('Assessment Settings').'</a>';
     echo '<br><a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Categorize Questions').'</a>';
     echo '<br><a href="';
-    if (isset($CFG['GEN']['pandocserver'])) {
+    if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {
         echo 'printlayoutword.php?cid='.$cid.'&aid='.$aid;
     } else {
         echo 'printlayoutbare.php?cid='.$cid.'&aid='.$aid;

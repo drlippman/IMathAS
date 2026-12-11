@@ -74,12 +74,13 @@ if ($overwriteBody==1) {
 	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">Add/Remove Questions</a> ";
 	echo "&gt; Print Test</div>\n";
 
-    if ($courseUIver == 1 || isset($CFG['GEN']['pandocserver'])) {
+    $canword = isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false;
+    if ($courseUIver == 1 || $canword) {
         echo '<div class="cpmid">';
         if ($courseUIver == 1) {
             echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for in-browser printing</a>';
         }
-	if (isset($CFG['GEN']['pandocserver'])) {
+	if ($canword) {
             if ($courseUIver == 1) {
                 echo ' | ';
 	}
