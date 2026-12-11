@@ -32,5 +32,5 @@ if (empty($_GET['aid'])) {
 }
 
 require_once __DIR__ . '/AssessClaim.php';
-AssessClaim::verify(intval($_SESSION['userid']), intval($_GET['aid']));
+AssessClaim::verify(intval($_SESSION['userid']), Sanitize::onlyInt($_GET['aid']));
 echo '{"ok": 1}';

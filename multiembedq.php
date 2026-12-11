@@ -46,18 +46,18 @@ $prefdefaults = array(
 	'useed'=>1,
 	'livepreview'=>1);
 
-$prefcookie = json_decode($_COOKIE["embedquserprefs"] ?? '', true);
+$prefcookie = (isset($_COOKIE["embedquserprefs"]) && is_string($_COOKIE["embedquserprefs"])) ? json_decode($_COOKIE["embedquserprefs"], true) : null;
 $_SESSION['userprefs'] = array();
 foreach($prefdefaults as $key=>$def) {
-	if ($prefcookie!==null && isset($prefcookie[$key])) {
-		$_SESSION['userprefs'][$key] = filter_var($prefcookie[$key], FILTER_SANITIZE_NUMBER_INT);
+	if (is_array($prefcookie) && isset($prefcookie[$key])) {
+		$_SESSION['userprefs'][$key] = Sanitize::onlyInt($prefcookie[$key]);
 	} else {
 		$_SESSION['userprefs'][$key] = $def;
 	}
 }
 if (isset($_GET['graphdisp'])) { //currently same is used for graphdisp and drawentry
-	$_SESSION['userprefs']['graphdisp'] = filter_var($_GET['graphdisp'], FILTER_SANITIZE_NUMBER_INT);
-	$_SESSION['userprefs']['drawentry'] = filter_var($_GET['graphdisp'], FILTER_SANITIZE_NUMBER_INT);
+	$_SESSION['userprefs']['graphdisp'] = Sanitize::onlyInt($_GET['graphdisp']);
+	$_SESSION['userprefs']['drawentry'] = Sanitize::onlyInt($_GET['graphdisp']);
 	setsecurecookie("embedquserprefs", json_encode(array(
 		'graphdisp'=>$_SESSION['userprefs']['graphdisp'],
 		'drawentry'=>$_SESSION['userprefs']['drawentry']
@@ -112,7 +112,7 @@ function saveAssessData() {
 }
 
 $JWTsess = array();
-if (isset($_REQUEST['asidverify'])) {
+if (isset($_REQUEST['asidverify']) && is_string($_REQUEST['asidverify'])) {
 	try {
 		$JWTsess = JWT::decode($_REQUEST['asidverify'], $JWTsecret);
 	} catch (Exception $e) {
@@ -131,7 +131,7 @@ if (isset($JWTsess->qids) && (!isset($_GET['id']) || $_GET['id']==implode('-',$J
 	$theme = $JWTsess->theme;
 	$targetid = $JWTsess->targetid;
 } else {
-    if (empty($_GET['id'])) {
+    if (empty($_GET['id']) || !is_string($_GET['id'])) {
         echo 'Need to supply an id';
         exit;
     }
@@ -151,12 +151,12 @@ if (isset($JWTsess->qids) && (!isset($_GET['id']) || $_GET['id']==implode('-',$J
 	$attempts = array_fill(0,count($qids), 0);
 	$lastanswers = array_fill(0,count($qids), '');
 	if (isset($_GET['theme'])) {
-		$theme = preg_replace('/\W/','',$_GET['theme']);
+		$theme = preg_replace('/\W/','',Sanitize::onlyString($_GET['theme']));
 	}
 	if (isset($_GET['iframe_resize_id'])) {
-		$targetid = preg_replace('/[^\w:.-]/','',$_GET['iframe_resize_id']);
+		$targetid = preg_replace('/[^\w:.-]/','',Sanitize::onlyString($_GET['iframe_resize_id']));
 	} else if (isset($_GET['frame_id'])) {
-		$targetid = preg_replace('/[^\w:.-]/','',$_GET['frame_id']);
+		$targetid = preg_replace('/[^\w:.-]/','',Sanitize::onlyString($_GET['frame_id']));
 	}
 	$jwtstring = saveAssessData();
 }
@@ -174,12 +174,16 @@ if (isset($_GET['action']) && $_GET['action']=='scoreembed') {
 	require_once "./filter/filter.php";
 
 	//need question ids, attempts, seeds.  Put in query string, or??
-	$qn = Sanitize::onlyInt($_POST['toscore']);
+	$qn = Sanitize::onlyInt($_POST['toscore'] ?? -1);
+	if (!isset($qids[$qn])) {
+		echo 'Invalid question';
+		exit;
+	}
 	$colors = array();
 	$GLOBALS['scoremessages'] = '';
 	$GLOBALS['questionmanualgrade'] = false;
 
-	list($unitrawscore,$rawscores[$qn]) = scoreq($qn,$qids[$qn],$seeds[$qn],$_POST["qn$qn"],$attempts[$qn],1);
+	list($unitrawscore,$rawscores[$qn]) = scoreq($qn,$qids[$qn],$seeds[$qn],$_POST["qn$qn"] ?? '',$attempts[$qn],1);
 	$attempts[$qn]++;
 	$jwtstring = saveAssessData();
 

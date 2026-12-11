@@ -22,7 +22,7 @@ $istutor = isset($tutorid);
 $threadsperpage = $listperpage;
 
 $cid = Sanitize::courseId($_GET['cid']);
-$forumid = Sanitize::onlyInt($_GET['forum']);
+$forumid = Sanitize::onlyInt($_GET['forum'] ?? 0);
 if (!isset($_GET['page']) || $_GET['page']=='') {
 	$page = 1;
 } else {
@@ -33,6 +33,9 @@ if ($page < 1) {
 	if ($page == -1) { $_GET['type'] = 'new';}
 	else if ($page == -2) { $_GET['type'] = 'flagged';}
 	$page = 1;
+} else if ($page > 100000) {
+	// prevent (page-1)*perpage overflowing to a float in LIMIT
+	$page = 100000;
 }
 $type = $_GET['type'] ?? 'default';
 if (!in_array($type, ['default','new','flagged'], true)) {
@@ -57,7 +60,7 @@ if ($forumcourseid != $cid) {
 	exit;
 }
 
-if (($isteacher || isset($tutorid)) && isset($_POST['score'])) {
+if (($isteacher || isset($tutorid)) && isset($_POST['score']) && is_array($_POST['score']) && count($_POST['score']) > 0) {
 	if (isset($tutorid)) {
 		$stm = $DBH->prepare("SELECT tutoredit FROM imas_forums WHERE id=:id");
 		$stm->execute(array(':id'=>$forumid));
@@ -721,9 +724,9 @@ echo implode(' | ',$toshow);
 echo "</p>";
 
 ?>
-<table class="forum gb">
+<table class="forum gb narrowcards">
 	<thead>
-		<tr><th>Topic</th><th>Started By</th>
+		<tr><th class="cardtitle">Topic</th><th>Started By</th>
 			<?php
 			if ($canviewall && $groupsetid>0 && !$dofilter) {
                 if ($isSectionGroups) {
@@ -829,10 +832,11 @@ echo "</p>";
 				if ($isteacher) {
 					echo '<button type="button" class="linkbutton" aria-haspopup="dialog" onclick="GB_show(\''._('Thread Views').'\',\'listviews.php?cid='.$cid.'&amp;thread='.Sanitize::onlyInt($line['id']).'\',500,500);return false;">';
 				} 
-				echo Sanitize::encodeStringForDisplay($line['tviews']) ." (".Sanitize::encodeStringForDisplay($uniqviews[$line['id']] ?? 0).")</td><td class=c>".Sanitize::encodeStringForDisplay($lastpost);
+				echo Sanitize::encodeStringForDisplay($line['tviews']) ." (".Sanitize::encodeStringForDisplay($uniqviews[$line['id']] ?? 0).")";
 				if ($isteacher) {
 					echo '</button>';
 				}
+				echo "</td><td class=c>".Sanitize::encodeStringForDisplay($lastpost);
 				if ($lastpost=='' || !isset($lastview[$line['id']]) || !isset($maxdate[$line['id']]) || $maxdate[$line['id']]>$lastview[$line['id']]) {
 					echo " <span class=\"noticetext\">New</span>";
 				}

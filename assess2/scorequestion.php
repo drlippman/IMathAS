@@ -45,15 +45,19 @@ $isTeacherPreview = ($canViewAll && $uid == $userid);
 // if toscoreqn is not an array, make it into one
 if (!isset($_POST['toscoreqn']) || $_POST['toscoreqn'] == -1 || $_POST['toscoreqn'] === '') {
   $qns = array();
-  $lastloaded = array(Sanitize::onlyInt($_POST['lastloaded']));
+  $lastloaded = array(Sanitize::onlyInt($_POST['lastloaded'] ?? 0));
   $timeactive = array();
   $verification = array();
 } else {
-  $qnstoscore = json_decode($_POST['toscoreqn'], true);
+  $qnstoscore = json_decode(Sanitize::onlyString($_POST['toscoreqn']), true);
+  if (!is_array($qnstoscore)) {
+    echo '{"error": "invalid_params"}';
+    exit;
+  }
   $qns = array_map('Sanitize::onlyInt',array_keys($qnstoscore));
-  $lastloaded = array_map('Sanitize::onlyInt', explode(',', $_POST['lastloaded']));
-  $timeactive = array_map('Sanitize::onlyInt', explode(',', $_POST['timeactive']));
-  $verification = json_decode($_POST['verification'], true);
+  $lastloaded = array_map('Sanitize::onlyInt', explode(',', Sanitize::onlyString($_POST['lastloaded'] ?? '')));
+  $timeactive = array_map('Sanitize::onlyInt', explode(',', Sanitize::onlyString($_POST['timeactive'] ?? '')));
+  $verification = json_decode(Sanitize::onlyString($_POST['verification'] ?? ''), true);
 }
 $end_attempt = !empty($_POST['endattempt']);
 

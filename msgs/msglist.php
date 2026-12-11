@@ -7,7 +7,7 @@ viewed: 0 unread, 1 read
 deleted: 0 not deleted, 1 deleted by sender, 2 deleted by reader
 tagged: 0 no, 1 yes
 
-If deleted on both ends, delete from DB
+If deleted on both ends, dein msglist, could $cidP end up being an invalid course? maybe need check after msgset query?lete from DB
 
 	*/
 require_once "../init.php";
@@ -33,7 +33,11 @@ $cid = Sanitize::courseId($_GET['cid'] ?? 0);
 if (!isset($_GET['page']) || $_GET['page'] == '') {
 	$page = 1;
 } else {
-	$page = Sanitize::onlyInt($_GET['page']);
+	// cap to prevent (page-1)*perpage overflowing to a float in LIMIT
+	$page = min(100000, Sanitize::onlyInt($_GET['page']));
+	if ($page < -2 || $page == 0) {
+		$page = 1;
+	}
 }
 if ($page == -1) {
 	$limittonew = 1;
@@ -46,7 +50,7 @@ if ($page == -2) {
 	$limittotagged = 0;
 }
 if (isset($_GET['filtercid'])) {
-	$filtercid = intval($_GET['filtercid']);
+	$filtercid = Sanitize::onlyInt($_GET['filtercid']);
 	if ($filtercid > 0 && !check_user_in_course($userid, $filtercid)) {
 		echo 'Invalid filter course';
 		exit;
@@ -57,14 +61,14 @@ if (isset($_GET['filtercid'])) {
 	$filtercid = 0;
 }
 if (isset($_GET['filteruid'])) {
-	$filteruid = intval($_GET['filteruid']);
+	$filteruid = Sanitize::onlyInt($_GET['filteruid']);
 } else {
 	$filteruid = 0;
 }
-$type = $_GET['type'] ?? '';
+$type = Sanitize::simpleString($_GET['type'] ?? '');
 
 if (isset($_GET['getstulist'])) {
-	$cid = intval($_GET['getstulist']);
+	$cid = Sanitize::onlyInt($_GET['getstulist']);
 	if ($cid == 0) {
 		echo '[]';
 		exit;
@@ -72,6 +76,10 @@ if (isset($_GET['getstulist'])) {
 	$stm = $DBH->prepare("SELECT msgset FROM imas_courses WHERE id=:id");
 	$stm->execute(array(':id' => $cid));
 	$msgset = $stm->fetchColumn(0);
+	if ($msgset === false) {
+		echo '[]';
+		exit;
+	}
 	$msgmonitor = (floor($msgset / 5) & 1);
 	$msgset = $msgset % 5;
 
@@ -149,7 +157,7 @@ if (isset($_GET['getstulist'])) {
 	echo json_encode($opts, JSON_INVALID_UTF8_IGNORE);
 	exit;
 }
-if (isset($_POST['searchstu'])) {
+if (isset($_POST['searchstu']) && is_string($_POST['searchstu'])) {
 	$words = preg_split('/\s+/', str_replace(',', ' ', trim($_POST['searchstu'])));
 	$query = "SELECT iu.id,iu.FirstName,iu.LastName FROM imas_users AS iu JOIN ";
 	$query .= "imas_students as istu on iu.id=istu.userid AND istu.courseid=? ";
@@ -177,16 +185,21 @@ if (isset($_POST['searchstu'])) {
 }
 if (isset($_GET['add'])) {
 	if (isset($_POST['to']) && $_POST['to'] == 'search') {
-		$_POST['to'] = $_POST['to2']; // use result from search selector
+		$_POST['to'] = $_POST['to2'] ?? 0; // use result from search selector
 	}
 	if (isset($_POST['subject']) && isset($_POST['to']) && $_POST['to'] != '0') {
 		$msgToPost = Sanitize::onlyInt($_POST['to']);
-		$cidP = Sanitize::courseId($_POST['courseid']);
+		$cidP = Sanitize::onlyInt($_POST['courseid'] ?? 0);
 
 		// validate message settings allow this
 		$stm = $DBH->prepare("SELECT msgset FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id' => $cidP));
-		$msgset = ($stm->fetchColumn(0)) % 5;
+		$msgset = $stm->fetchColumn(0);
+		if ($msgset === false) {
+			echoSimplePage(_('Invalid course'), _('Error'));
+			exit;
+		}
+		$msgset = $msgset % 5;
 		$stm = $DBH->prepare("SELECT userid FROM imas_teachers WHERE courseid=? AND userid IN (?,?)");
 		$stm->execute(array($cidP, $userid, $msgToPost));
 		$teacherList = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
@@ -230,7 +243,7 @@ if (isset($_GET['add'])) {
 		}
 
 		// remove the "write your reply above this line" helper text
-		$messagePost = preg_replace('/<p\b[^>]*class="[^"]*\bmsgmarker\b[^"]*"[^>]*>.*?<\/p>\s*/s', '', $_POST['message']);
+		$messagePost = preg_replace('/<p\b[^>]*class="[^"]*\bmsgmarker\b[^"]*"[^>]*>.*?<\/p>\s*/s', '', Sanitize::onlyString($_POST['message'] ?? ''));
 		// stricter sanitizing unless the sender is a teacher or tutor in the course
 		$messagePost = Sanitize::incomingHtml($messagePost,
 			!in_array($userid, $teacherList) && !in_array($userid, $tutorList));
@@ -253,23 +266,24 @@ if (isset($_GET['add'])) {
 		));
 		$msgid = $DBH->lastInsertId();
 
-		if ($_GET['replyto'] > 0) {
+		$replytoPost = Sanitize::onlyInt($_GET['replyto'] ?? 0);
+		if ($replytoPost > 0) {
 			$query = "UPDATE imas_msgs SET replied=1";
 			if (isset($_POST['sendunread'])) {
 				$query .= ',viewed=0';
 			}
 			$query .= " WHERE id=:id AND msgto=:msgto AND courseid=:cid";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':id' => $_GET['replyto'], ':msgto' => $userid, ':cid' => $cidP));
+			$stm->execute(array(':id' => $replytoPost, ':msgto' => $userid, ':cid' => $cidP));
 			$stm = $DBH->prepare("SELECT baseid FROM imas_msgs WHERE id=:id AND msgto=:msgto AND courseid=:cid");
-			$stm->execute(array(':id' => $_GET['replyto'], ':msgto' => $userid, ':cid' => $cidP));
+			$stm->execute(array(':id' => $replytoPost, ':msgto' => $userid, ':cid' => $cidP));
 			$baseid = $stm->fetchColumn(0);
 			if ($baseid !== false) {
 				if ($baseid == 0) {
-					$baseid = $_GET['replyto'];
+					$baseid = $replytoPost;
 				}
 				$stm = $DBH->prepare("UPDATE imas_msgs SET baseid=:baseid,parent=:parent WHERE id=:id");
-				$stm->execute(array(':baseid' => $baseid, ':parent' => $_GET['replyto'], ':id' => $msgid));
+				$stm->execute(array(':baseid' => $baseid, ':parent' => $replytoPost, ':id' => $msgid));
 			}
 		}
 		$stm = $DBH->prepare("SELECT name FROM imas_courses WHERE id=:id");
@@ -523,9 +537,9 @@ if (isset($_GET['add'])) {
 			$query .= "LEFT JOIN imas_students AS i_s ON iu.id=i_s.userid AND i_s.courseid=:courseid ";
 			$query .= "WHERE iu.id=:id";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':courseid' => $courseid, ':id' => $_GET['to']));
+			$stm->execute(array(':courseid' => $courseid, ':id' => $to));
 			$row = $stm->fetch(PDO::FETCH_NUM);
-			if ($row[3] === null && !check_user_in_course($_GET['to'], $courseid)) {
+			if ($row === false || ($row[3] === null && !check_user_in_course($to, $courseid))) {
 				echo 'Invalid recipient';
 				exit;
 			}
@@ -680,21 +694,21 @@ if (isset($_GET['add'])) {
 	}
 }
 if (isset($_POST['unread'])) {
-	if (!empty($_POST['checked'])) {
+	if (!empty($_POST['checked']) && is_array($_POST['checked'])) {
 		$checklist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("UPDATE imas_msgs SET viewed=0 WHERE id IN ($checklist) AND viewed=1 AND msgto=?");
 		$stm->execute(array($userid));
 	}
 }
 if (isset($_POST['markread'])) {
-	if (!empty($_POST['checked'])) {
+	if (!empty($_POST['checked']) && is_array($_POST['checked'])) {
 		$checklist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("UPDATE imas_msgs SET viewed=1 WHERE id IN ($checklist) AND viewed=0 AND msgto=?");
 		$stm->execute(array($userid));
 	}
 }
 if (isset($_POST['remove'])) {
-	if (!empty($_POST['checked'])) {
+	if (!empty($_POST['checked']) && is_array($_POST['checked'])) {
 		$checklist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("DELETE FROM imas_msgs WHERE id IN ($checklist) AND deleted=1 AND msgto=?"); // already deleted by sender
 		$stm->execute(array($userid));
@@ -709,19 +723,24 @@ if (isset($_POST['remove'])) {
 	}
 }
 if (isset($_GET['removeid'])) {
+	$removeid = Sanitize::onlyInt($_GET['removeid']);
 	$stm = $DBH->prepare("DELETE FROM imas_msgs WHERE id=:id AND deleted=1 AND msgto=:msgto");
-	$stm->execute(array(':id' => $_GET['removeid'], ':msgto' => $userid));
+	$stm->execute(array(':id' => $removeid, ':msgto' => $userid));
 	$stm = $DBH->prepare("UPDATE imas_msgs SET deleted=2 WHERE id=:id AND msgto=:msgto");
-	$stm->execute(array(':id' => $_GET['removeid'], ':msgto' => $userid));
+	$stm->execute(array(':id' => $removeid, ':msgto' => $userid));
 }
 
 $pagetitle = "Messages";
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/msg.js?v=021326\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/msg.js?v=121026\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var AHAHsaveurl = '" . $GLOBALS['basesiteurl'] . "/msgs/savetagged.php?cid=$cid';</script>";
 $placeinhead .= '<style type="text/css"> tr.tagged {background-color: #dff;}
 		.pagelist { display: inline-block; margin:0; padding: 0}
-		.pagelist li { display: inline-block; padding: 0 .5ch;} 
-		.pagelist li:has(a[aria-current]) { background-color: #ddd;} </style>';
+		.pagelist li { display: inline-block; padding: 0 .5ch;}
+		.pagelist li:has(a[aria-current]) { background-color: #ddd;}
+		#myTable:not(.showpics) img.userpic { display: none; }
+		@media screen and (max-width: 600px) {
+			#myTable:not(.showpics) td.piccell { display: none; }
+		} </style>';
 if (isset($_SESSION['ltiitemtype'])) {
 	$nologo = true;
 }
@@ -929,11 +948,11 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 			<input type=submit name="remove" value="Delete" onclick="return confirm('<?php echo _('Are you SURE you want to delete these messages?'); ?>');">
 
 
-			<table class=gb id="myTable">
+			<table class="gb narrowcards" id="myTable">
 				<thead>
 					<tr>
 						<th><span class="sr-only"><?php echo _('Select'); ?></span></th>
-						<th><?php echo _('Message'); ?></th>
+						<th class="cardtitle"><?php echo _('Message'); ?></th>
 						<th><?php echo _('Replied'); ?></th>
 						<th><span class="sr-only"><?php echo _('Image'); ?></span></th>
 						<th><?php echo _('Flag'); ?></th>
@@ -1019,13 +1038,13 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 						} else {
 							$line['fullname'] = sprintf('%s, %s', $line['LastName'], $line['FirstName']);
 						}
-						echo '</td><td>';
+						echo '</td><td class="piccell">';
 
 						if ($line['hasuserimg'] == 1) {
 							if (isset($GLOBALS['CFG']['GEN']['AWSforcoursefiles']) && $GLOBALS['CFG']['GEN']['AWSforcoursefiles'] == true) {
-								echo " <img class=\"pii-image\" src=\"{$urlmode}{$GLOBALS['AWSbucket']}.s3.amazonaws.com/cfiles/userimg_sm{$line['msgfrom']}.jpg\" style=\"display:none;\"  class=\"userpic\"  alt=\"User picture\"/>";
+								echo "<img class=\"pii-image userpic\" src=\"{$urlmode}{$GLOBALS['AWSbucket']}.s3.amazonaws.com/cfiles/userimg_sm{$line['msgfrom']}.jpg\" alt=\"User picture\"/>";
 							} else {
-								echo " <img class=\"pii-image\" src=\"$imasroot/course/files/userimg_sm{$line['msgfrom']}.jpg\" style=\"display:none;\" class=\"userpic\"  alt=\"User picture\"/>";
+								echo "<img class=\"pii-image userpic\" src=\"$imasroot/course/files/userimg_sm{$line['msgfrom']}.jpg\" alt=\"User picture\"/>";
 							}
 						}
 

@@ -12,8 +12,9 @@ if (isset($_GET['calstart']) && isset($_GET['cid'])) {
 }
 if (isset($_GET['callength']) && isset($_GET['cid'])) {
 	$cid = Sanitize::courseId($_GET['cid']);
-	setsecurecookie("callength".$cid, Sanitize::onlyInt($_GET['callength']), 0, false);
-	$_COOKIE["callength".$cid] = Sanitize::onlyInt($_GET['callength']);
+	$callength = max(2, min(25, intval(Sanitize::onlyInt($_GET['callength']))));
+	setsecurecookie("callength".$cid, $callength, 0, false);
+	$_COOKIE["callength".$cid] = $callength;
 }
 
 require_once "filehandler.php";
@@ -42,10 +43,11 @@ if (!isset($_COOKIE['callength'.$cid])) {
 } else {
 	$callength = Sanitize::onlyInt($_COOKIE['callength'.$cid]);
 }
+$callength = max(2, min(25, intval($callength)));
 if (isset($_COOKIE['calview-'.$cid])) {
 	$calview = Sanitize::onlyInt($_COOKIE['calview-'.$cid]);
 } else {
-	$calview = 0;
+	$calview = -1;
 }
 if (!isset($editingon)) {
 	$editingon = false;
@@ -68,6 +70,7 @@ $midtoday = mktime(12,0,0,$curmonum,$dayofmo,$curyr)+$serveroffset;
 
 $hdrs = array();
 $ids = array();
+$dates = array();
 
 $lastmo = '';
 for ($i=0;$i<7*$callength;$i++) {
@@ -907,10 +910,10 @@ echo "</tbody></table>";
 echo "<div style=\"margin-top: 10px; padding:10px; border:1px solid #000;\">";
 echo '<p id=agendaheader style="display:none" aria-live="polite"><b>' . _("Agenda for ") . $firstdate . ' - ' . $lastdate.'</b></p>';
 echo "<div id=\"caleventslist\"></div><div class=\"clear\"></div></div>";
-if ($calview == 1) {
-	echo "<script>setcalview(1, true);</script>";
-} else if ($pageshift==0) {
-	echo "<script>showcalcontents(document.getElementById('{$ids[0][$dayofweek]}'));</script>";
+if ($calview == -1) {
+	echo "<script>setcalview(document.documentElement.clientWidth < 760 ? 1 : 0, true, false);</script>";
+} else {
+	echo "<script>setcalview(".intval($calview).", true, false);</script>";
 }
 echo '</div>';
 

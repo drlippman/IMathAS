@@ -10,13 +10,15 @@ require_once "./AssessInfo.php";
 require_once "./AssessRecord.php";
 require_once './AssessUtils.php';
 
-if (empty($_GET['cid']) || empty($_GET['aid']) || empty($_GET['uid'])) {
-    echo 'Invalid link';
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+$uid = Sanitize::onlyInt($_GET['uid'] ?? 0);
+if (empty($cid) || $aid <= 0 || $uid <= 0) {
+    echoSimplePage(_('Invalid link'), _('Error'));
     exit;
 }
 
 if (!isset($studentid) && !isset($tutorid) && !isset($teacherid)) {
-    echo 'Invalid link';
+    echoSimplePage(_('Invalid link'), _('Error'));
     exit;
 }
 
@@ -27,12 +29,10 @@ if (!$isRealStudent) {
 }
 */
 
-$aid = intval($_GET['aid']);
-$uid = intval($_GET['uid']);
 $now = time();
 $link = $basesiteurl . '/assess2/gbviewassess.php?cid='.$cid.'&uid='.$uid.'&aid='.$aid;
 if (isset($studentid) && $uid !== $userid) {
-    echo 'Invalid link';
+    echoSimplePage(_('Invalid link'), _('Error'));
     exit;
 }
 if (isset($studentid)) {
@@ -47,7 +47,7 @@ if (isset($studentid)) {
     $stm->execute(array($uid, $cid));
     $studata = $stm->fetch(PDO::FETCH_ASSOC);
     if ($studata === false) {
-        echo 'Invalid user';
+        echoSimplePage(_('Invalid user'), _('Error'));
         exit;
     }
 

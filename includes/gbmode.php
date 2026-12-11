@@ -180,7 +180,7 @@ function loadGbMode($cid, $useGet = true, $store = false, $defgbmode = null) {
 	global $DBH;
 	$sesskey = $cid . 'gbmode2';
 	if ($useGet && isset($_GET['gbmode']) && $_GET['gbmode'] !== '') {
-		$gbmode = ((int) $_GET['gbmode']) & GBMODE_MASK;
+		$gbmode = Sanitize::onlyInt($_GET['gbmode']) & GBMODE_MASK;
 		if ($store) { $_SESSION[$sesskey] = $gbmode; }
 	} else if (isset($_SESSION[$sesskey]) && !isset($_GET['refreshdef'])) {
 		$gbmode = ((int) $_SESSION[$sesskey]) & GBMODE_MASK;

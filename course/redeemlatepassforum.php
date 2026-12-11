@@ -4,9 +4,9 @@
 
 	require_once "../init.php";
 
-	$cid = Sanitize::courseId($_GET['cid']);
-	$fid = Sanitize::onlyInt($_GET['fid']);
-	$from = $_GET['from'] ?? '';
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$fid = Sanitize::onlyInt($_GET['fid'] ?? 0);
+	$from = Sanitize::simpleString($_GET['from'] ?? '');
 
 	require_once "../includes/exceptionfuncs.php";
 	if (isset($studentid) && !isset($_SESSION['stuview'])) {
@@ -20,7 +20,7 @@
 	$stm->execute(array(':id'=>$fid, ':cid'=>$cid));
 	$fdata = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($fdata === false) { 
-		echo 'Invalid forum';
+		echoSimplePage(_('Invalid forum'), _('Error'));
 		exit;
 	}
 	$allowlate = $fdata['allowlate'];

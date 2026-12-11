@@ -4,16 +4,17 @@
 
 require_once "../init.php";
 
-if (!isset($_GET['qsetid']) || $myrights<20) {
+if (!isset($_GET['qsetid']) || !isset($_GET['flag']) || $myrights<20) {
 	exit;
 }
 $qsetid = Sanitize::onlyInt($_GET['qsetid']);
+$flag = Sanitize::onlyInt($_GET['flag']);
 $ischanged = false;
 $stm = $DBH->prepare("UPDATE imas_questionset SET broken=:broken WHERE id=:id");
-$stm->execute(array(':broken'=>Sanitize::onlyInt($_GET['flag']), ':id'=>$qsetid));
+$stm->execute(array(':broken'=>$flag, ':id'=>$qsetid));
 if ($stm->rowCount()>0) {
 	$ischanged = true;
-	if ($_GET['flag']==1) {
+	if ($flag == 1) {
 		$now = time();
 		$msg = 'Question '.$qsetid.' marked broken by '.$userfullname;
 		$stm = $DBH->prepare("INSERT INTO imas_log (time,log) VALUES(:time, :log)");

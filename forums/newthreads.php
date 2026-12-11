@@ -3,8 +3,8 @@
 //(c) 2006 David Lippman
 require_once "../init.php";
 require_once "threadlistfuncs.php";
-$cid = Sanitize::courseId($_GET['cid']);
-$from = $_GET['from'] ?? '';
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$from = Sanitize::simpleString($_GET['from'] ?? '');
 
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
 	exit;
@@ -14,6 +14,9 @@ $threadsperpage = $listperpage;
 $page = Sanitize::onlyInt($_GET['page'] ?? 1);
 if ($page < 1) {
 	$page = 1;
+} else if ($page > 100000) {
+	// prevent (page-1)*perpage overflowing to a float in LIMIT
+	$page = 100000;
 }
 
 /*
@@ -55,7 +58,7 @@ $stm = $DBH->prepare($countquery);
 $stm->execute($qarr);
 $numpages = max(1, ceil($stm->fetchColumn(0)/$threadsperpage));
 
-if (isset($_GET['markread']) && isset($_POST['checked']) && !empty($_POST['checked'])) {
+if (isset($_GET['markread']) && isset($_POST['checked']) && is_array($_POST['checked']) && !empty($_POST['checked'])) {
 	$checked = array_map('Sanitize::onlyInt', $_POST['checked']);
   // ensure checked are new threads
   $checked = array_intersect($checked, array_keys($lastpost));

@@ -12,8 +12,8 @@ if (!isset($studentid) && !isset($tutorid) && !isset($teacherid)) {
 	exit;
 }
 
-$id = Sanitize::onlyInt($_GET['id']);
-$type = Sanitize::simpleString($_GET['type']);
+$id = Sanitize::onlyInt($_GET['id'] ?? 0);
+$type = Sanitize::simpleString($_GET['type'] ?? '');
 $showlink = Sanitize::onlyInt($_GET['link'] ?? 0);
 
 $now = time();
@@ -64,7 +64,7 @@ if ($type=='A') {
 		echo '<div class="fbbox">'.filter(Sanitize::outgoingHtml($feedback[$key])).'</div>';
 	}
 } else if ($type=='A2') {
-	$uid = Sanitize::simpleString($_GET['uid']);
+	$uid = Sanitize::onlyInt($_GET['uid'] ?? 0);
 	if (isset($studentid)) {
 		$uid = $userid;
 	}

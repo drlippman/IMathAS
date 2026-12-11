@@ -2,8 +2,8 @@
 //IMathAS:  Displays a linked text item
 //(c) 2006 David Lippman
 	require_once "../init.php";
-	$linkedtextid = Sanitize::onlyInt($_GET['id']);
-	$cid = Sanitize::courseId($_GET['cid']);
+	$linkedtextid = Sanitize::onlyInt($_GET['id'] ?? 0);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($instrPreviewId)) {
 		require_once "../header.php";
 		echo "You are not enrolled in this course.  Please return to the <a href=\"../index.php\">Home Page</a> and enroll\n";
@@ -25,9 +25,9 @@
 	$istutor = isset($tutorid);
 	$stm = $DBH->prepare("SELECT text,title,target,avail,startdate,enddate,(SELECT ver FROM imas_linked_files WHERE imas_linked_files.id=imas_linkedtext.fileid) AS filever FROM imas_linkedtext WHERE id=:id AND courseid=:cid");
 	$stm->execute(array(':id'=>$linkedtextid, ':cid'=>$cid));
-	list($text,$title,$target,$avail,$startdate,$enddate,$filever) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null];
+	list($text,$title,$target,$avail,$startdate,$enddate,$filever) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null,null,null,null];
 	if ($text === null) {
-		echo "Invalid ID";
+		echoSimplePage(_('Invalid ID'), _('Error'));
 		exit;
 	}
 	$now = time();

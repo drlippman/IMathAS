@@ -2,7 +2,7 @@
   <div class="home">
     <div class="assess-header headerpane">
       <div style="flex-grow: 1">
-        <h1>{{ $t('work-add') }}: {{ ainfo.name }}</h1>
+        <h1 ref="heading" tabindex="-1">{{ $t('work-add') }}: {{ ainfo.name }}</h1>
       </div>
       <timer v-if="ainfo.showwork_cutoff > 0"
         :total="ainfo.showwork_cutoff * 60"
@@ -85,8 +85,25 @@ export default {
     return {
       loaded: false,
       duringAssess: false,
-      work: {}
+      work: {},
+      focusPending: false
     };
+  },
+  beforeRouteEnter (to, from, next) {
+    // when arriving from another view (e.g. after submitting), the previously
+    // focused element has been unmounted, so move focus to the heading.
+    // On initial page load (no matched "from" route), leave focus alone.
+    next(vm => {
+      if (from.matched.length > 0) {
+        vm.focusPending = true;
+        vm.focusHeadingIfReady();
+      }
+    });
+  },
+  watch: {
+    readyToShow () {
+      this.focusHeadingIfReady();
+    }
   },
   computed: {
     ainfo () {
@@ -137,6 +154,17 @@ export default {
     },
     save () {
       actions.submitWork();
+    },
+    focusHeadingIfReady () {
+      if (!this.focusPending || !this.readyToShow) {
+        return;
+      }
+      this.focusPending = false;
+      this.$nextTick(() => {
+        if (this.$refs.heading) {
+          this.$refs.heading.focus();
+        }
+      });
     }
   },
   created () {

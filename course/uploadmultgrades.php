@@ -27,9 +27,13 @@ if (!(isset($teacherid))) {
 } else {	//PERMISSIONS ARE OK, PERFORM DATA MANIPULATION
 	$cid = Sanitize::courseId($_GET['cid']);
 	if (isset($_POST['filekey'])) {
+		if (empty($_POST['addcol'])) {
+			echoSimplePage(_('No columns selected to add'), _('Error'));
+			exit;
+		}
 		//already uploaded file, ready for official upload
-    $filekey = Sanitize::simpleASCII($_POST['filekey']);
-    $uploadfile = getimportfilepath($filekey);
+		$filekey = Sanitize::simpleASCII($_POST['filekey']);
+		$uploadfile = getimportfilepath($filekey);
 
 		$stm = $DBH->prepare("SELECT imas_users.id,imas_users.SID FROM imas_users JOIN imas_students ON imas_students.userid=imas_users.id WHERE imas_students.courseid=:courseid");
 		$stm->execute(array(':courseid'=>$cid));

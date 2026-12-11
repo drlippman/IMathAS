@@ -4847,6 +4847,9 @@ class AssessRecord
         }
         continue;
       }
+      if (!isset($assessver['questions'][$qn])) {
+        continue;
+      }
       $question_versions = &$assessver['questions'][$qn]['question_versions'];
       $curq = &$question_versions[count($question_versions) - 1];
       if ($during || 

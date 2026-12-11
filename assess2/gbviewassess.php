@@ -4,16 +4,16 @@
 
 $init_csrfp_scope = 'question';
 require_once '../init.php';
-if (empty($_GET['cid']) || empty($_GET['aid'])) {
-  echo 'Error - need to specify course ID and assessment ID in URL';
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+if ($cid <= 0 || $aid <= 0) {
+  echoSimplePage(_('Error - need to specify course ID and assessment ID in URL'), _('Error'));
   exit;
 }
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
-  echo 'Error - you do not have access to this course';
+  echoSimplePage(_('Error - you do not have access to this course'), _('Error'));
   exit;
 }
-$cid = Sanitize::onlyInt($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
 $stu = Sanitize::onlyInt($_GET['stu'] ?? 0);
 
 $from = $_GET['from'] ?? '';
@@ -43,7 +43,7 @@ if ($isltilimited || $inTreeReader) {
 }
 
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=C6mogzN_" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=CiSlEfnm" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
@@ -103,11 +103,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=Bzj5-WfR"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=ZADPoUE0"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=k1W4jQyb"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=Bzj5-WfR"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=KSQ602bB"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=ZADPoUE0"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">

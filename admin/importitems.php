@@ -635,7 +635,7 @@ if (!(isset($teacherid))) {
 		deleteimport(Sanitize::simplestring($_POST['filekey']));
 
 		$userights = $_POST['userights'];
-		$newlibs = explode(",",array_map('intval',$_POST['libs']));
+		$newlibs = array_map('intval', explode(',', Sanitize::onlyString($_POST['libs'] ?? '')));
 
 		$checked = $_POST['checked'];
 		$stm = $DBH->prepare("SELECT blockcnt,itemorder FROM imas_courses WHERE id=:id");

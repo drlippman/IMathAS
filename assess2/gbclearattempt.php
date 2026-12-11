@@ -42,9 +42,11 @@ $uid = Sanitize::onlyInt($_GET['uid']);
 $type = Sanitize::simpleString($_POST['type']);
 $keepver = Sanitize::onlyInt($_POST['keepver']);
 if ($type == 'attempt' || $type == 'qver') {
+  check_for_required('POST', array('aver'));
   $aver = Sanitize::onlyInt($_POST['aver']);
 }
 if ($type == 'qver') {
+  check_for_required('POST', array('qn', 'qver'));
   $qn = Sanitize::onlyInt($_POST['qn']);
   $qver = Sanitize::onlyInt($_POST['qver']);
 }

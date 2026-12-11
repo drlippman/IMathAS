@@ -133,12 +133,12 @@ if (!empty($_GET['counts'])) {
 }
 
 // get checked/locked
-if (isset($_GET['libs']) && $_GET['libs']!='') {
+if (isset($_GET['libs']) && is_string($_GET['libs']) && $_GET['libs']!='') {
     $checked = explode(",",$_GET['libs']);
 } else if (!isset($checked)) {
     $checked = [];
 }
-if (isset($_GET['locklibs']) && $_GET['locklibs']!='') {
+if (isset($_GET['locklibs']) && is_string($_GET['locklibs']) && $_GET['locklibs']!='') {
     $locked = explode(",",$_GET['locklibs']);
 } else if (!isset($locked)) {
     $locked = [];

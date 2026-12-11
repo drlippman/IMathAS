@@ -12,11 +12,11 @@ require_once "../init.php";
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Delete Course Block";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=".$cid."\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Delete Block";
 
 
-if (!(isset($_GET['cid'])) || !isset($_REQUEST['bid'])) { //if the cid is missing go back to the index page
+if (!(isset($_GET['cid'])) || !isset($_REQUEST['bid']) || !isset($_GET['id']) || !is_string($_GET['id'])) { //if the cid is missing go back to the index page
 	$overwriteBody = 1;
 	$body = "You need to access this page from the link on the course page";
 } elseif (!(isset($teacherid))) {  //there is a cid but the user isn't a teacher
@@ -28,7 +28,7 @@ if (!(isset($_GET['cid'])) || !isset($_REQUEST['bid'])) { //if the cid is missin
 } else {// a valid delete request loaded the page
 	if (isset($_POST['remove']) && $_POST['remove']=="really") { // the request has been confirmed, delete the block
 		$blocktree = explode('-',$_GET['id']);
-		$blockid = array_pop($blocktree) - 1; //-1 adjust for 1-index
+		$blockid = Sanitize::onlyInt(array_pop($blocktree)) - 1; //-1 adjust for 1-index
 
 		//mysql_query("START TRANSACTION") or die("Query failed :$query " . mysql_error());
 		$DBH->beginTransaction();
@@ -38,14 +38,15 @@ if (!(isset($_GET['cid'])) || !isset($_REQUEST['bid'])) { //if the cid is missin
 		$sub =& $items;
 		if (count($blocktree)>1) {
 			for ($i=1;$i<count($blocktree);$i++) {
-				if (!isset($sub[$blocktree[$i]-1]['items'])) {
+				$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+				if (!isset($sub[$bidx]['items'])) {
 					echo _('Uh oh, something changed.  Please go back and try again');
                 	exit;
 				}
-				$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+				$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 			}
 		}
-		if (is_array($sub[$blockid])) { //make sure it's really a block
+		if (isset($sub[$blockid]) && is_array($sub[$blockid])) { //make sure it's really a block
 			$blockitems = $sub[$blockid]['items'];
             $obid = $sub[$blockid]['id'];
             if ($obid != $_POST['bid']) {
@@ -80,15 +81,16 @@ if (!(isset($_GET['cid'])) || !isset($_REQUEST['bid'])) { //if the cid is missin
         exit;
 	} else {
 		$blocktree = explode('-',$_GET['id']);
-		$blockid = array_pop($blocktree) - 1; //-1 adjust for 1-index
+		$blockid = Sanitize::onlyInt(array_pop($blocktree)) - 1; //-1 adjust for 1-index
 		$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id'=>$cid));
 		$items = unserialize($stm->fetchColumn(0));
 		$sub =& $items;
 		if (count($blocktree)>1) {
 			for ($i=1;$i<count($blocktree);$i++) {
-                if (!is_array($sub[$blocktree[$i]-1])) { echo 'Error'; exit; }
-				$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+				$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+                if (!isset($sub[$bidx]) || !is_array($sub[$bidx])) { echo 'Error'; exit; }
+				$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 			}
 		}
         if (!isset($sub[$blockid]) || !is_array($sub[$blockid])) { echo 'Error'; exit; }

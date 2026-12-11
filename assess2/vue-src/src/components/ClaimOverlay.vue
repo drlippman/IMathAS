@@ -20,7 +20,8 @@ export default {
 html.claim-blocked-scroll {
   overflow: hidden;
 }
-#app.claim-blocked > *:not(.claim-overlay) {
+/* the overlay itself is teleported to body, outside #app */
+#app.claim-blocked > * {
   visibility: hidden;
 }
 .claim-overlay {

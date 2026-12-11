@@ -11,7 +11,7 @@ if (!isset($_GET['cid']) || $_GET['cid']==="embedq") {
 	$_SESSION['mathdisp'] = 1;
     $_SESSION['useed'] = 0;
 	if (isset($_GET['theme'])) {
-		$coursetheme = 	$_GET['theme'];
+		$coursetheme = str_replace('..', '', preg_replace('/[^\w.-]/', '', Sanitize::onlyString($_GET['theme'])));
 	}
     $myrights = 5;
 } else {
@@ -23,7 +23,7 @@ if (!isset($_GET['id'])) {
 	exit;
 }
 $id = Sanitize::onlyInt($_GET['id']);
-$sig = $_GET['sig'] ?? '';
+$sig = Sanitize::onlyString($_GET['sig'] ?? '');
 //$t = Sanitize::onlyInt($_GET['t']);
 $_SESSION['coursetheme'] = $coursetheme;
 
@@ -90,6 +90,11 @@ $qn = 5; //question number to use
 $stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id=:id");
 $stm->execute(array(':id' => $id));
 $line = $stm->fetch(PDO::FETCH_ASSOC);
+if ($line === false) {
+	echo "Question not found";
+	require_once "../footer.php";
+	exit;
+}
 $showq = ($line['solutionopts']&1);
 
 $line['solutionopts'] = ($line['solutionopts']|1); // hide "this soln is for a similar problem"

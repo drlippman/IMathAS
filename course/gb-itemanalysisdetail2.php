@@ -11,18 +11,19 @@ require_once "../header.php";
 
 $isteacher = isset($teacherid);
 $istutor = isset($tutorid);
-$cid = Sanitize::courseId($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
-$qid = $_GET['qid'] ?? '';
-$type = $_GET['type'];
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+$qid = Sanitize::onlyInt($_GET['qid'] ?? 0);
+$type = Sanitize::simpleString($_GET['type'] ?? '');
 if (!$isteacher && !$istutor) {
 	echo "This page not available to students";
 	exit;
 }
 if ($istutor) {
-	$stm = $DBH->prepare("SELECT tutoredit FROM imas_assessments WHERE id=?");
-	$stm->execute(array($aid));
-	if ($stm->fetchColumn(0)==2) {
+	$stm = $DBH->prepare("SELECT tutoredit FROM imas_assessments WHERE id=? AND courseid=?");
+	$stm->execute(array($aid, $cid));
+	$tedit = $stm->fetchColumn(0);
+	if ($tedit === false || $tedit == 2) {
 		echo 'You do not have access to view this assessment';
 		exit;
 	}

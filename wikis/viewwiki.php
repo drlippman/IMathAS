@@ -16,9 +16,9 @@ require_once "../includes/diff.php";
 $overwriteBody = 0;
 $body = "";
 
-$cid = intval($_GET['cid']);
-$id = intval($_GET['id']);
-$groupid = intval($_GET['grp'] ?? 0);
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
+$id = Sanitize::onlyInt($_GET['id'] ?? 0);
+$groupid = Sanitize::onlyInt($_GET['grp'] ?? 0);
 $curBreadcrumb = "$breadcrumbbase <a href=\"$imasroot/course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a>";
 
 if (isset($_GET['framed'])) {
@@ -86,7 +86,7 @@ if ($cid==0) {
 
 	} else if (isset($_REQUEST['revert']) && isset($teacherid)) {
 		if (isset($_POST['revert']) && $_POST['revert']=='true') {
-			$revision = intval($_GET['torev']);
+			$revision = Sanitize::onlyInt($_GET['torev'] ?? 0);
 			$query = "SELECT revision FROM imas_wiki_revisions WHERE wikiid=:wikiid AND stugroupid=:stugroupid ";
 			$query .= "AND id>=:id ORDER BY id DESC";
 			$stm = $DBH->prepare($query);

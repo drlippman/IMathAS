@@ -9,16 +9,21 @@ if ($myrights<40) {
 	echo "Not authorized to view this page";
 	exit;
 }
-$cid = Sanitize::onlyInt($_GET['id']);
+$cid = Sanitize::onlyInt($_GET['id'] ?? 0);
 
 if ($cid==0) {
-	echo "Invalid course ID";
+	echoSimplePage(_('Invalid course ID'), _('Error'));
 	exit;
 }
 
 $stm = $DBH->prepare("SELECT ic.name,ic.ownerid,iu.groupid FROM imas_courses AS ic JOIN imas_users AS iu ON ic.ownerid=iu.id WHERE ic.id=?");
 $stm->execute(array($cid));
-list($coursename, $courseownerid, $coursegroupid) = $stm->fetch(PDO::FETCH_NUM);
+$crow = $stm->fetch(PDO::FETCH_NUM);
+if ($crow === false) {
+	echoSimplePage(_('Invalid course ID'), _('Error'));
+	exit;
+}
+list($coursename, $courseownerid, $coursegroupid) = $crow;
 
 if (!($myrights==100 || ($myrights>=75 && $coursegroupid==$groupid) || $courseownerid==$userid)) {
 	echo "Not authorized to to change teachers on this course.";
@@ -58,25 +63,27 @@ function getCurrentStudents($cid, $uids) {
 }
 
 //process AJAX post-backs
-if (isset($_POST['remove'])) {
-	$toremove = array_diff($_POST['remove'], array($courseownerid));
-	$ph = Sanitize::generateQueryPlaceholders($toremove);
-	$stm = $DBH->prepare("DELETE FROM imas_teachers WHERE userid IN ($ph) AND courseid=?");
-	$stm->execute(array_merge($toremove, [$cid]));
+if (isset($_POST['remove']) && is_array($_POST['remove'])) {
+	$toremove = array_values(array_diff(array_map('intval', $_POST['remove']), array($courseownerid)));
+	if (count($toremove) > 0) {
+		$ph = Sanitize::generateQueryPlaceholders($toremove);
+		$stm = $DBH->prepare("DELETE FROM imas_teachers WHERE userid IN ($ph) AND courseid=?");
+		$stm->execute(array_merge($toremove, [$cid]));
 
-	TeacherAuditLog::addTracking(
-		$cid,
-		"Course Settings Change",
-		null,
-		[
-			'action' => 'Remove Teachers',
-			'removed' => $toremove
-		]
-	);
+		TeacherAuditLog::addTracking(
+			$cid,
+			"Course Settings Change",
+			null,
+			[
+				'action' => 'Remove Teachers',
+				'removed' => $toremove
+			]
+		);
+	}
 	
 	echo json_encode(getTeachers($cid), JSON_HEX_TAG);
 	exit;
-} else if (isset($_POST['add'])) {
+} else if (isset($_POST['add']) && is_array($_POST['add'])) {
 	$stm = $DBH->prepare("SELECT userid FROM imas_teachers WHERE courseid=?");
 	$stm->execute(array($cid));
 	$existing = $stm->fetchAll(PDO::FETCH_COLUMN, 0);

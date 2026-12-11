@@ -2,7 +2,7 @@
 //IMathAS:  Basic forms
 //(c) 2006 David Lippman
 require_once "includes/newusercommon.php";
-if (!isset($_GET['action'])) { exit; }
+if (!isset($_GET['action']) || !is_string($_GET['action'])) { exit; }
 if ($_GET['action']!="newuser" && $_GET['action']!="resetpw" && $_GET['action']!="lookupusername" && $_GET['action']!="googlelink") {
 	require_once "init.php";
 } else {
@@ -846,7 +846,7 @@ switch($_GET['action']) {
 		}
 		echo '<div id="headerforms" class="pagetitle"><h1>',_('Reset Password'),'</h1></div>';
 		echo "<form id=\"pageform\" class=limitaftervalidate method=post action=\"actions.php?action=resetpw$gb\">\n";
-        if (isset($_GET['code'])) {
+        if (isset($_GET['code']) && is_string($_GET['code'])) {
             require_once './includes/passwordreset.php';
             // verify reset code
             $linkdata = verify_pwreset_link($_GET['code']);

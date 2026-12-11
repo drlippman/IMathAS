@@ -18,7 +18,7 @@
 	$cid = Sanitize::courseId($_GET['cid']);
 
 	if (isset($_POST['searchsubmit'])) {
-		if (trim($_POST['search'])=='' && empty($_POST['tagfiltersel'])) {
+		if (trim(Sanitize::onlyString($_POST['search'] ?? ''))=='' && empty($_POST['tagfiltersel'])) {
 			$_GET['clearsearch'] = true;
 		}
 	}
@@ -31,9 +31,9 @@
         $searchstr = '';
         $searchtag = '';
 	} else if(isset($_POST['searchsubmit'])) {
-		$searchstr = trim($_POST['search']);
-		$searchtype = $_POST['searchtype'];
-		$searchtag = $_POST['tagfiltersel'] ?? '';
+		$searchstr = trim(Sanitize::onlyString($_POST['search'] ?? ''));
+		$searchtype = Sanitize::simpleString($_POST['searchtype'] ?? 'posts');
+		$searchtag = Sanitize::onlyString($_POST['tagfiltersel'] ?? '');
 		$_SESSION['forumsearchstr'.$cid] = $searchstr;
 		$_SESSION['forumsearchtype'.$cid] = $searchtype;
 		$_SESSION['forumsearchtag'.$cid] = $searchtag;
@@ -256,8 +256,8 @@ if ($searchtype == 'thread') {
 			$maxdate[$row[0]] = $row[2];
 		}
 		arsort($maxdate);
-		echo '<table class=forum><thead>';
-		echo '<tr><th>Topic</th><th>Started By</th><th>Forum</th><th>Replies</th><th>Views</th><th>Last Post Date</th></tr></thead><tbody>';
+		echo '<table class="forum narrowcards"><thead>';
+		echo '<tr><th class="cardtitle">Topic</th><th>Started By</th><th>Forum</th><th>Replies</th><th>Views</th><th>Last Post Date</th></tr></thead><tbody>';
 		foreach ($maxdate as $tid=>$date) {
 			$line = $threaddata[$tid];
 			if (isset($postcount[$line['id']])) {
@@ -431,9 +431,9 @@ if ($searchtype == 'thread') {
 	//default display
 
 ?>
-	<table class=forum>
+	<table class="forum narrowcards">
 	<thead>
-	<tr><th>Forum Name</th><th>Threads</th><th>Last Post Date</th></tr>
+	<tr><th class="cardtitle">Forum Name</th><th>Threads</th><th>Last Post Date</th></tr>
 	</thead>
 	<tbody>
 <?php

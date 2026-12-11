@@ -13,17 +13,16 @@ if (!isset($teacherid)) {
 	exit;
 }
 
-if (empty($_GET['cid']) || empty($_GET['aid']) || empty($_GET['qid'])) {
-	echo "Missing required info";
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0); //imas_assessments id
+$qid = Sanitize::onlyInt($_GET['qid'] ?? 0);
+if ($cid <= 0 || $aid <= 0 || $qid <= 0) {
+	echoSimplePage(_('Missing required info'), _('Error'));
 	exit;
 }
 
-$cid = Sanitize::onlyInt($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']); //imas_assessments id
-$qid = Sanitize::onlyInt($_GET['qid']);
-
 if (isset($_POST['go'])) {
-	$trytouse = ($_POST['vertouse'] == 1) ? 'last' : 'first';
+	$trytouse = (($_POST['vertouse'] ?? 0) == 1) ? 'last' : 'first';
 	$assess_info = new AssessInfo($DBH, $aid, $cid, false);
 	$assess_info->loadQuestionSettings('all', true, false);
 	$DBH->beginTransaction();

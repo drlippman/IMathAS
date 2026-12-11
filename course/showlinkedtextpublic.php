@@ -2,17 +2,20 @@
 //IMathAS:  Displays a linked text item
 //(c) 2006 David Lippman
 
+	require_once __DIR__ . "/../includes/sanitize.php";
+
 	if (!isset($_GET['cid'])) {
 		echo "Need course id";
 		exit;
 	}
     if (!isset($_GET['id'])) { exit; }
-	$cid = intval($_GET['cid']);
+	$cid = Sanitize::onlyInt($_GET['cid']);
+	$id = Sanitize::onlyInt($_GET['id']);
 
 	if (isset($_GET['from'])) {
 		$pubcid = $cid;  //swap out cid's before calling validate
-		$cid = intval($_GET['from']);
-		$_GET['cid'] = intval($_GET['from']);
+		$cid = Sanitize::onlyInt($_GET['from']);
+		$_GET['cid'] = $cid;
 		require_once "../init.php";
 		$fcid = $cid;
 		$cid = $pubcid;
@@ -57,7 +60,7 @@
 		return false;
 	}
 	$stm = $DBH->prepare("SELECT id FROM imas_items WHERE itemtype='LinkedText' AND typeid=:typeid AND courseid=:cid");
-	$stm->execute(array(':typeid'=>intval($_GET['id']), ':cid'=>$cid));
+	$stm->execute(array(':typeid'=>$id, ':cid'=>$cid));
 	$itemid = $stm->fetchColumn(0);
 	if ($itemid === false) { exit; }
 	$stm = $DBH->prepare("SELECT itemorder,name,theme FROM imas_courses WHERE id=:id");
@@ -87,10 +90,10 @@
 		exit;
 	}
 	$stm = $DBH->prepare("SELECT text,title FROM imas_linkedtext WHERE id=:id AND courseid=:cid");
-	$stm->execute(array(':id'=>intval($_GET['id']), ':cid'=>$cid));
+	$stm->execute(array(':id'=>$id, ':cid'=>$cid));
 	$row = $stm->fetch(PDO::FETCH_NUM);
 	if ($row === false) {
-		echo "Invalid ID";
+		echoSimplePage(_('Invalid ID'), _('Error'));
 		exit;
 	}
 	list($text,$title) = $row;
@@ -104,10 +107,10 @@
 	echo '<div style="padding-left:10px; padding-right: 10px;">';
 	echo Sanitize::outgoingHtml(filter($text));
 	echo '</div>';
-	if (!($_GET['from'])) {
+	if (empty($_GET['from'])) {
 		echo "<div class=right><a href=\"course.php?cid=$cid\">Back</a></div>\n";
 	} else if ($fcid>0) {
-		echo "<div class=right><a href=\"" . Sanitize::url($_SERVER['HTTP_REFERER']) . "\">Back</a></div>\n";
+		echo "<div class=right><a href=\"" . Sanitize::url($_SERVER['HTTP_REFERER'] ?? '') . "\">Back</a></div>\n";
 	} else {
 		echo "<div class=right><a href=\"public.php?cid=$cid\">Return to the Public Course Page</a></div>\n";
 	}

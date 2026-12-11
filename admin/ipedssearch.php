@@ -48,7 +48,7 @@ if (isset($_POST['search'])) {
     $qarr[] = $state;
   }
   $query .= ')';
-  if (isset($_POST['state'])) {
+  if (isset($_POST['state']) && is_string($_POST['state'])) {
     $query .= " AND state=?";
     $qarr[] = $_POST['state'];
   }

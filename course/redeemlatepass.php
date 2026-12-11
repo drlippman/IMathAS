@@ -4,8 +4,8 @@
 
 	require_once "../init.php";
 
-	$cid = Sanitize::courseId($_GET['cid']);
-	$aid = Sanitize::onlyInt($_GET['aid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 
 	require_once "../includes/exceptionfuncs.php";
 	if (isset($studentid) && !isset($_SESSION['stuview'])) {
@@ -99,7 +99,7 @@
 		$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 		list($allowlate,$enddate,$startdate,$LPcutoff,$exceptionpenalty,$exceptionpenaltyinterval) =$stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null,null,null];
 		if ($enddate === null || $enddate === false) {
-			echo 'Invalid aid';
+			echoSimplePage(_('Invalid assessment ID'), _('Error'));
 			exit;
 		}
 		if ($LPcutoff<$enddate) {
@@ -198,7 +198,7 @@
 		$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 		list($allowlate,$enddate,$startdate,$timelimit,$LPcutoff,$aVer,$exceptionpenalty,$exceptionpenaltyinterval) =$stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null,null,null,null,null];
 		if ($enddate === null || $enddate === false) {
-			echo 'Invalid aid';
+			echoSimplePage(_('Invalid assessment ID'), _('Error'));
 			exit;
 		}
 		if ($LPcutoff<$enddate) {

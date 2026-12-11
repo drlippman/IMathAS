@@ -22,7 +22,7 @@ $isteacher = isset($teacherid);
 $istutor = isset($tutorid);
 
 if (!$isteacher && !$istutor && !isset($studentid)) {
-	echo _('Error - you are not a student, teacher, or tutor for this course');
+	echoSimplePage(_('Error - you are not a student, teacher, or tutor for this course'), _('Error'));
 	exit;
 }
 if ($isteacher || $istutor) {
@@ -74,8 +74,8 @@ if ($canviewall) {
 	} else {
 		$overridecollapse = array();
 	}
-	if (isset($_GET['catcollapse'])) {
-		$overridecollapse[$_GET['cat']] = $_GET['catcollapse'];
+	if (isset($_GET['catcollapse']) && isset($_GET['cat'])) {
+		$overridecollapse[Sanitize::onlyString($_GET['cat'])] = Sanitize::onlyInt($_GET['catcollapse']);
 		$_SESSION[$cid.'catcollapse'] = $overridecollapse;
 	}
 
@@ -400,20 +400,9 @@ if (isset($studentid) || $stu!=0) { //show student view
 	}
 	</style>
 	<script>
-	// label each cell with its column header text (up to the first <br>), for the narrow-screen layout
+	// label each cell with its column header text, for the narrow-screen layout
 	document.addEventListener("DOMContentLoaded", function() {
-		document.querySelectorAll("table.gbstu").forEach(function(tbl) {
-			var labels = [], tmp = document.createElement("div");
-			tbl.querySelectorAll("thead tr:first-child > *").forEach(function(th) {
-				tmp.innerHTML = th.innerHTML.split(/<br\s*\/?>/i)[0];
-				labels.push(th.classList.contains("nolabel") ? "" : tmp.textContent.trim());
-			});
-			tbl.querySelectorAll("tbody td").forEach(function(td) {
-				if (labels[td.cellIndex]) {
-					td.setAttribute("data-label", labels[td.cellIndex]);
-				}
-			});
-		});
+		document.querySelectorAll("table.gbstu").forEach(labelTableCells);
 	});
 	</script>';
 

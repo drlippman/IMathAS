@@ -766,7 +766,7 @@ if ($hasusername) {
         $breadcrumbbase = "<a href=\"$imasroot/index.php\">Home</a> &gt; ";
     }
 
-    if ((isset($_GET['cid']) && $_GET['cid'] != "admin" && $_GET['cid'] > 0) || (isset($_SESSION['courseid']) && strpos(basename($_SERVER['PHP_SELF']), 'showtest.php') !== false)) {
+    if ((isset($_GET['cid']) && $_GET['cid'] != "admin" && intval($_GET['cid']) > 0) || (isset($_SESSION['courseid']) && strpos(basename($_SERVER['PHP_SELF']), 'showtest.php') !== false)) {
         if (isset($_GET['cid'])) {
             $cid = Sanitize::courseId($_GET['cid']);
         } else {

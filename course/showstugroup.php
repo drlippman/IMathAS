@@ -7,8 +7,8 @@ require_once "../init.php";
 require_once '../includes/stugroups.php';
 
 /*** pre-html data manipulation, including function code *******/
-$cid = intval($_GET['cid']);
-$sgid = intval($_GET['gid']);
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
+$sgid = Sanitize::onlyInt($_GET['gid'] ?? 0);
 
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
 	exit;

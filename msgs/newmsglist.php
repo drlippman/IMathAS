@@ -24,14 +24,14 @@
 	$cansendmsgs = false;
 	$threadsperpage = $listperpage;
 
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
-	if (isset($_POST['read']) && !empty($_POST['checked'])) {
+	if (isset($_POST['read']) && !empty($_POST['checked']) && is_array($_POST['checked'])) {
 		$checklist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("UPDATE imas_msgs SET viewed=1 WHERE id IN ($checklist) AND viewed=0 AND msgto=?");
 		$stm->execute(array($userid));
 	}
-	if (isset($_POST['remove']) && !empty($_POST['checked'])) {
+	if (isset($_POST['remove']) && !empty($_POST['checked']) && is_array($_POST['checked'])) {
 		$checklist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("DELETE FROM imas_msgs WHERE id IN ($checklist) AND deleted=1 AND msgto=?");
 		$stm->execute(array($userid));
@@ -75,7 +75,7 @@
 					echo '</tbody></table>';
 				}
 				echo '<h3>Course: '.Sanitize::encodeStringForDisplay($line['name']).'</h3>';
-				echo '<table class="gb"><thead><tr><th></th><th>Message</th><th>Replied</th><th>From</th><th>Course</th><th>Sent</th></tr></thead><tbody>';
+				echo '<table class="gb narrowcards"><thead><tr><th></th><th class="cardtitle">Message</th><th>Replied</th><th>From</th><th>Course</th><th>Sent</th></tr></thead><tbody>';
 				$lastcourse = $line['name'];
 			}
 			if (trim($line['title'])=='') {

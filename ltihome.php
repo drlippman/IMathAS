@@ -105,6 +105,10 @@ if (!empty($createcourse)) {
 		$stm = $DBH->prepare("SELECT termsurl,istemplate FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id'=>$createcourse));
 		$row = $stm->fetch(PDO::FETCH_NUM);
+		if ($row === false) {
+			echo 'Invalid course';
+			exit;
+		}
 		if ($row[0]!='') { //has terms of use url
 			$now = time();
 			$userid = intval($userid);

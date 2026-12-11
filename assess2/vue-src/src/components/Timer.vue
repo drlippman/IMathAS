@@ -45,8 +45,10 @@ export default {
     this.initAnnounceTimeout = setTimeout(() => {
       const remainingSec = 3600 * this.hours + 60 * this.minutes + this.seconds;
       if (remainingSec > 0) {
-        // round down to the minute unless under a minute
-        this.announce(remainingSec < 60 ? remainingSec : remainingSec - this.seconds,
+        // round to the nearest minute unless under a minute. Nearest rather
+        // than down, since the page load and this delay will have already
+        // eaten a second or two (so a 6 min limit would otherwise say 5).
+        this.announce(remainingSec < 60 ? remainingSec : Math.round(remainingSec / 60) * 60,
           this.inOvertime);
       }
     }, 1000);
@@ -88,9 +90,12 @@ export default {
         this.open = true;
         this.gaveWarning = true;
       }
-      this.hours = Math.floor(remaining / (1000 * 60 * 60));
-      this.minutes = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
-      this.seconds = Math.floor((remaining % (1000 * 60)) / (1000));
+      // round up to the second, as is usual for a countdown: shows the full
+      // time at start, and only reaches 0:00 when time is actually up
+      const totalSec = Math.round(remaining / 1000);
+      this.hours = Math.floor(totalSec / 3600);
+      this.minutes = Math.floor((totalSec % 3600) / 60);
+      this.seconds = totalSec % 60;
       if (this.hours === 0 && this.minutes < 5) {
         this.timeString += this.hours > 0 ? this.hours + ':' : '';
         this.timeString += (this.minutes < 10 ? '0' : '') + this.minutes + ':';
