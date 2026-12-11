@@ -102,7 +102,7 @@
 		$curname = $coursename;
 	}
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=120926\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121026\"></script>";
 require_once "../header.php";
 ?>
 <script>

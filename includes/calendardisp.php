@@ -45,7 +45,7 @@ if (!isset($_COOKIE['callength'.$cid])) {
 if (isset($_COOKIE['calview-'.$cid])) {
 	$calview = Sanitize::onlyInt($_COOKIE['calview-'.$cid]);
 } else {
-	$calview = 0;
+	$calview = -1;
 }
 if (!isset($editingon)) {
 	$editingon = false;
@@ -907,10 +907,10 @@ echo "</tbody></table>";
 echo "<div style=\"margin-top: 10px; padding:10px; border:1px solid #000;\">";
 echo '<p id=agendaheader style="display:none" aria-live="polite"><b>' . _("Agenda for ") . $firstdate . ' - ' . $lastdate.'</b></p>';
 echo "<div id=\"caleventslist\"></div><div class=\"clear\"></div></div>";
-if ($calview == 1) {
-	echo "<script>setcalview(1, true);</script>";
-} else if ($pageshift==0) {
-	echo "<script>showcalcontents(document.getElementById('{$ids[0][$dayofweek]}'));</script>";
+if ($calview == -1) {
+	echo "<script>setcalview(document.documentElement.clientWidth < 760 ? 1 : 0, true, false);</script>";
+} else {
+	echo "<script>setcalview(".intval($calview).", true, false);</script>";
 }
 echo '</div>';
 
