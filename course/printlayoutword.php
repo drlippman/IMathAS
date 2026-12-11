@@ -504,8 +504,8 @@ if ($overwriteBody==1) {
 				// remove interactive/screen-reader extras
 				var junk = svg.querySelectorAll('#magglass1,#magglass2,#magglass3,#pointerpos');
 				for (var k = 0; k < junk.length; k++) { junk[k].remove(); }
-				var sr = wrap.querySelector('[id="' + id + '-srlabel"]');
-				if (sr) { sr.remove(); }
+				// remove -live, -help, -srlabel
+				$(wrap).find('[id="' + id + '-live"],[id="' + id + '-help"],[id="' + id + '-srlabel"]').remove();
 				var w = svg.getAttribute('width'), h = svg.getAttribute('height');
 				svg.removeAttribute('style');
 				svg.removeAttribute('aria-hidden');
