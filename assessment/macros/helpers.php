@@ -173,6 +173,11 @@ function gettwopointdata($str, $type, $xmin = null, $xmax = null, $ymin = null, 
         $code = -1;
     }
     $imgborder = 5;
+    if (!is_numeric($xmin) || !is_numeric($xmax) || $xmax == $xmin ||
+        !is_numeric($ymin) || !is_numeric($ymax) || $ymax == $ymin ||
+        !is_numeric($w) || !is_numeric($h) || ($w - 2 * $imgborder) == 0 || ($h - 2 * $imgborder) == 0) {
+        return [];
+    }
     $pixelsperx = ($w - 2 * $imgborder) / ($xmax - $xmin);
     $pixelspery = ($h - 2 * $imgborder) / ($ymax - $ymin);
     $outpts = array();
@@ -450,6 +455,11 @@ function getineqdata($str, $type = 'linear', $xmin = null, $xmax = null, $ymin =
         return [];
     } // invalid
     $imgborder = 5;
+    if (!is_numeric($xmin) || !is_numeric($xmax) || $xmax == $xmin ||
+        !is_numeric($ymin) || !is_numeric($ymax) || $ymax == $ymin ||
+        !is_numeric($w) || !is_numeric($h) || ($w - 2 * $imgborder) == 0 || ($h - 2 * $imgborder) == 0) {
+        return [];
+    }
     $pixelsperx = ($w - 2 * $imgborder) / ($xmax - $xmin);
     $pixelspery = ($h - 2 * $imgborder) / ($ymax - $ymin);
     $outpts = array();
@@ -508,6 +518,11 @@ function getdotsdata($str, $xmin = null, $xmax = null, $ymin = null, $ymax = nul
         return [];
     } // invalid
     $imgborder = 5;
+    if (!is_numeric($xmin) || !is_numeric($xmax) || $xmax == $xmin ||
+        !is_numeric($ymin) || !is_numeric($ymax) || $ymax == $ymin ||
+        !is_numeric($w) || !is_numeric($h) || ($w - 2 * $imgborder) == 0 || ($h - 2 * $imgborder) == 0) {
+        return [];
+    }
     $pixelsperx = ($w - 2 * $imgborder) / ($xmax - $xmin);
     $pixelspery = ($h - 2 * $imgborder) / ($ymax - $ymin);
     list($lines, $dots, $odots, $tplines, $ineqlines) = explode(';;', $str);
@@ -550,6 +565,11 @@ function getopendotsdata($str, $xmin = null, $xmax = null, $ymin = null, $ymax =
         return [];
     } // invalid
     $imgborder = 5;
+    if (!is_numeric($xmin) || !is_numeric($xmax) || $xmax == $xmin ||
+        !is_numeric($ymin) || !is_numeric($ymax) || $ymax == $ymin ||
+        !is_numeric($w) || !is_numeric($h) || ($w - 2 * $imgborder) == 0 || ($h - 2 * $imgborder) == 0) {
+        return [];
+    }
     $pixelsperx = ($w - 2 * $imgborder) / ($xmax - $xmin);
     $pixelspery = ($h - 2 * $imgborder) / ($ymax - $ymin);
     list($lines, $dots, $odots, $tplines, $ineqlines) = explode(';;', $str);
@@ -592,6 +612,11 @@ function getlinesdata($str, $xmin = null, $xmax = null, $ymin = null, $ymax = nu
         return [];
     } // invalid
     $imgborder = 5;
+    if (!is_numeric($xmin) || !is_numeric($xmax) || $xmax == $xmin ||
+        !is_numeric($ymin) || !is_numeric($ymax) || $ymax == $ymin ||
+        !is_numeric($w) || !is_numeric($h) || ($w - 2 * $imgborder) == 0 || ($h - 2 * $imgborder) == 0) {
+        return [];
+    }
     $pixelsperx = ($w - 2 * $imgborder) / ($xmax - $xmin);
     $pixelspery = ($h - 2 * $imgborder) / ($ymax - $ymin);
     list($lines, $dots, $odots, $tplines, $ineqlines) = explode(';;', $str);
@@ -1464,8 +1489,8 @@ function parsedrawgrid($str, $snaptogrid) {
         $ymin = $pts[count($pts) - 1];
     }
     $ymax = isset($p[3]) ? $p[3] : 5;
-    $w = isset($p[6]) ? $p[6] : 300;
-    $h = isset($p[7]) ? $p[7] : 300;
+    $w = (isset($p[6]) && is_numeric($p[6]) && $p[6] > 0) ? $p[6] : 300;
+    $h = (isset($p[7]) && is_numeric($p[7]) && $p[7] > 0) ? $p[7] : 300;
     if ($snaptogrid !== null) { // snaptogrid given
         list($neww, $newh) = getsnapwidthheight($xmin, $xmax, $ymin, $ymax, $w, $h, $snaptogrid);
         if (abs($neww - $w) / $w < .1) {

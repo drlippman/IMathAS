@@ -117,9 +117,13 @@ function veccompareset($a,$b) {
         return false;
     }
 	if ($b===null) { return 0;}
+	$maxcnt = max(count($a), count($b));
+	if ($maxcnt == 0) {
+		return 0;
+	}
 	foreach ($b as $k=>$bv) {
 		if (is_array($bv)) {continue;}
-		if ($bv[0] == '[') { //in matrix notation
+		if (strlen($bv) > 0 && $bv[0] == '[') { //in matrix notation
 			$b[$k] = explode(',',str_replace(array('[',']','(',')'),'',$bv));
 		} else { //in compressed notation
 			$b[$k] = explode('|',$bv);
@@ -131,7 +135,7 @@ function veccompareset($a,$b) {
 		foreach ($b as $k=>$bv) {
 			if (isset($usedb[$k])) {continue;}
 			foreach ($bv as $i=>$bvv) {
-				if (abs($bvv - $av[$i])>.001) {
+				if (!isset($av[$i]) || !is_numeric($bvv) || !is_numeric($av[$i]) || abs($bvv - $av[$i])>.001) {
 					continue 2;
 				}
 			}
@@ -140,7 +144,7 @@ function veccompareset($a,$b) {
 			continue 2;
 		}
 	}
-	return $matches/max(count($a),count($b));
+	return $matches/$maxcnt;
 }
 
 //veccomparesamespan(A,B)

@@ -377,6 +377,9 @@ function vmgetfractionmultvals($state) {
 }
 
 function vmdrawinchruler($max=4,$val=0,$width=500,$height=80) {
+	if (!is_numeric($max) || !is_finite($max) || $max <= 0 || $max > 500) {
+		$max = 4;
+	}
 	$maxx = ceil(16*$max+2);
 	$svg = "initPicture(0,$maxx,0,10);rect([0,0],[$maxx,7]);";
 	for ($i=1;$i<=$maxx;$i++) {
@@ -398,6 +401,9 @@ function vmdrawinchruler($max=4,$val=0,$width=500,$height=80) {
 	return showasciisvg($svg,$width,$height,$alt,false);
 }
 function vmdrawcmruler($max=4,$val=0,$width=500,$height=80) {
+	if (!is_numeric($max) || !is_finite($max) || $max <= 0 || $max > 500) {
+		$max = 4;
+	}
 	$maxx = ceil(10*$max+2);
 	$svg = "initPicture(0,$maxx,0,10);rect([0,0],[$maxx,7]);";
 	for ($i=1;$i<=$maxx;$i++) {

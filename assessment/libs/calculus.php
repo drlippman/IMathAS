@@ -11,10 +11,14 @@ array_push($allowedmacros,"calculusdiffquotient","calculusnumint");
 //calculusdiffquotient(function,variable,a,h)
 //calculated the difference quotient (f(a+h)-f(a))/h
 function calculusdiffquotient($func,$var,$ainputval,$hval) {
+	if (!is_numeric($ainputval) || !is_numeric($hval) || $hval == 0) {
+		return 0;
+	}
 	$func = makeMathFunction(makepretty($func), $var);
 	if ($func===false) { return 0;}
 	$fah = $func([$var => $ainputval + $hval]);
 	$fa = $func([$var => $ainputval]);
+	if (!is_numeric($fah) || !is_numeric($fa)) { return 0; }
 	return (($fah - $fa)/$hval);
 }
 
@@ -23,7 +27,7 @@ function calculusdiffquotient($func,$var,$ainputval,$hval) {
 //n subdivisions using specified method
 //method = left, right, midpoint, trapezoidal, or simpsons
 function calculusnumint($func,$var,$a,$b,$n,$method) {
-	if ($n<=0) {
+	if (!is_numeric($n) || !is_finite($n) || $n<=0 || $n > 100000) {
 		echo "invalid params to calculusnumint";
 		return false;
 	}

@@ -488,6 +488,10 @@ function comparelogic($a, $b, $vars) {
         return false;
     }
     $n = count($vars);
+    if ($n > 16) {
+        echo 'Too many variables in comparelogic';
+        return false;
+    }
     $max = pow(2, $n);
     $map = array_combine($vars, array_fill(0, count($vars), 0));
     for ($i = 0; $i < $max; $i++) {
@@ -563,6 +567,10 @@ function comparesetexp($a, $b, $vars) {
         return false;
     }
     $n = count($vars);
+    if ($n > 16) {
+        echo 'Too many variables in comparesetexp';
+        return false;
+    }
     $max = pow(2, $n);
     $map = array_combine($vars, array_fill(0, count($vars), 0));
     for ($i = 0; $i < $max; $i++) {

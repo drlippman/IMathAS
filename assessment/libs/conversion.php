@@ -62,8 +62,8 @@ array_push($allowedmacros, "conversionVer", "conversionAbbreviations",  "convers
 //}
 
 function verifyRounding($input) {
-	if(!is_null($input)) {
-		$rounding = $input;
+	if(!is_null($input) && is_numeric($input) && is_finite((float)$input)) {
+		$rounding = (int)$input;
 		if($rounding<1) {
             $rounding=1;
         } elseif ($rounding>8){
@@ -1061,6 +1061,9 @@ function conversionAbbreviations() {
 //
 function conversion_extract_column_array($v2,$columnindex) {
     $retval = array();
+    if (!is_array($v2)) {
+        return $retval;
+    }
 
     $rows = count($v2);
 
@@ -1497,8 +1500,10 @@ function conversionDisplay() {
     $index = 0;
     for($h=0;$h<$argCount;$h+=2){
         $j = $h+1;
+        if ($j >= $argCount) { break; }
         $Title = (string)$args[$h];
         $Factors = $args[$j];
+        if (!is_array($Factors)) { continue; }
         $element = count($Factors);
 
         if(strlen($Title) > 0) {
@@ -1533,6 +1538,9 @@ function conversionDisplay() {
 //
 // use  ConversionDisplay2HTML(array("cell 1","Cell 2"); returns the HTML to display the
 function conversionDisplay2HTML($CellValueArray,$cellPadding=4) {
+	if (!is_array($CellValueArray)) {
+		return '';
+	}
 	$HTML = "<table>\r\n<tr valign='top'>";
     $element = count($CellValueArray);
 
@@ -1556,6 +1564,9 @@ function conversionDisplay2HTML($CellValueArray,$cellPadding=4) {
 //
 // use  conversionDisplay2HTMLwithBorder(array("cell 1","Cell 2"); returns the HTML to display with a border
 function conversionDisplay2HTMLwithBorder($CellValueArray,$cellPadding=7) {
+	if (!is_array($CellValueArray)) {
+		return '';
+	}
 	$HTML = "<table style=\"border: 1px solid black;border-collapse: collapse;\">\r\n<tr valign='top'>";
     $element = count($CellValueArray);
 

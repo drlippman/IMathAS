@@ -274,6 +274,9 @@ function decimaltofraction($d, $format = "fraction", $maxden = 10000000) {
     if (abs($d) < 1e-12) {
         return '0';
     }
+    if (!is_numeric($maxden) || $maxden < 1) {
+        $maxden = 1;
+    }
     $maxden = min($maxden, 1e16);
 
     if ($d < 0) {
@@ -313,6 +316,9 @@ function decimaltofraction($d, $format = "fraction", $maxden = 10000000) {
 
         $prevCalcD = $calcD;
 
+        if ($d2 == $L2) {
+            break;
+        }
         $d2 = 1 / ($d2 - $L2);
     }
     if ($i < 1000 && abs($numerators[$i] / $denominators[$i] - $d) > 1e-12) {
@@ -350,7 +356,7 @@ function getnumbervalue($a) {
 }
 
 function mod($p, $n) {
-    if ($n == 0) {
+    if (!is_numeric($p) || !is_numeric($n) || (int)$n == 0) {
         return false;
     }
     return (($p % $n) + $n) % $n;

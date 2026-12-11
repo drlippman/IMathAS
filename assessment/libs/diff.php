@@ -10,6 +10,12 @@ array_push(
 );
 
 function diffbychar($old,$new) {
+    $old = (string)$old;
+    $new = (string)$new;
+    if (strlen($old) > 2000 || strlen($new) > 2000) {
+        echo 'Input too long for diffbychar';
+        return array();
+    }
     $d = diff(str_split($old), str_split($new));
     // seems to put empty edits at the start and/or end sometimes; strip those
     foreach ($d as $k=>$v) {
@@ -22,6 +28,12 @@ function diffbychar($old,$new) {
 
 function diffbycharhtml($old,$new,$format=3) {
     // format: 1: wrap ins, 2: wrap dec, 3: wrap both 
+    $old = (string)$old;
+    $new = (string)$new;
+    if (strlen($old) > 2000 || strlen($new) > 2000) {
+        echo 'Input too long for diffbycharhtml';
+        return '';
+    }
     $diff = diff(str_split($old), str_split($new));
     $ret = '';
 	foreach($diff as $k){

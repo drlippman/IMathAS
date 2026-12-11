@@ -58,7 +58,7 @@ function draw_angle() {
 
   foreach ($argsArray as $in) {
     if ($in[0] == "rotate") {
-      if (isset($in[1])) {
+      if (isset($in[1]) && is_numeric($in[1])) {
         $rot = ($in[1]>=0) ? $in[1] : 360+$in[1];
       } elseif (!isset($in[1])) {
         $rot = $GLOBALS['RND']->rand(0,360);
@@ -771,16 +771,20 @@ function draw_circlesector() {
       $angs[] = $in[1];
     }
   }
-  $maxAng = !empty($angs) ? max($angs) : 0;
+  if (empty($angs)) {
+    echo 'Eek! draw_circlesector requires at least one "angle".';
+    return '';
+  }
+  $maxAng = max($angs);
   $xs = calconarray($angs,"cos(M_PI*x/180)");
   $ys = calconarray($angs,"sin(M_PI*x/180)");
-  if (max($angs)<=90) {
+  if ($maxAng<=90) {
     $minXWindow = -0.35;
     $minYWindow = -0.35;
-  } elseif (max($angs)>90 && max($angs)<180) {
+  } elseif ($maxAng>90 && $maxAng<180) {
     $minXWindow = min($xs)-0.35;
     $minYWindow = -0.35;
-  } elseif (max($angs)>=180 && max($angs)<=270) {
+  } elseif ($maxAng>=180 && $maxAng<=270) {
     $minXWindow = -1.35;
     $minYWindow = min($ys)-0.35;
   } elseif (max($angs)>=270) {
@@ -802,7 +806,7 @@ function draw_circlesector() {
       }
     }
     
-    if ($in[0]=="size" && isset($in[1])) {
+    if ($in[0]=="size" && isset($in[1]) && is_numeric($in[1]) && $in[1] > 0) {
       $size = $in[1];
     }
     
@@ -1075,7 +1079,7 @@ function draw_square() {
         $colorFill = $in[1];
       }
     }
-    if ($in[0]=="size" && isset($in[1])) {
+    if ($in[0]=="size" && isset($in[1]) && is_numeric($in[1]) && $in[1] > 0) {
       $size = $in[1];
     }
     if ($in[0]=="base") {
@@ -1189,7 +1193,7 @@ function draw_rectangle() {
         $userAltText = $in[1];
       }
     }
-    if ($in[0]=="size" && isset($in[1])) {
+    if ($in[0]=="size" && isset($in[1]) && is_numeric($in[1]) && $in[1] > 0) {
       $size = $in[1];
     }
     if ($in[0]=="points") {
@@ -1286,12 +1290,11 @@ function draw_rectangle() {
     //$pointLab[$i] = $argsArray[$pointKey][$i+1];
   //}
 
-  $maxLen = max($base,$height);
-  
-  if ($base <= 0 || $height <= 0) {
+  if (!is_numeric($base) || !is_numeric($height) || $base <= 0 || $height <= 0) {
     echo "Eek! Base and height must be positive numbers.";
     return '';
   }
+  $maxLen = max($base,$height);
   $xmin = -$base/($maxLen);
   $xmax = $base/($maxLen);
   $ymin = -$height/($maxLen);
@@ -1720,7 +1723,7 @@ function draw_triangle() {
   $hasPerp = false;
   $perpKey = "";
   foreach ($ang as $key => $angle) {
-    if ($angle <= 0) {
+    if (!is_numeric($angle) || $angle <= 0) {
       echo "Eek! Angles must be positive numbers.";
       return '';
     }
@@ -1765,6 +1768,10 @@ function draw_triangle() {
   $sL0 = sqrt(pow($x[1]-$x[0],2)+pow($y[1]-$y[0],2));
   $sL1 = sqrt(pow($x[2]-$x[1],2)+pow($y[2]-$y[1],2));
   $sL2 = sqrt(pow($x[2]-$x[0],2)+pow($y[2]-$y[0],2));
+  if ($sL0 <= 1e-9 || $sL1 <= 1e-9 || $sL2 <= 1e-9) {
+    echo "Eek! Triangle angles are too small to draw.";
+    return '';
+  }
   $xab[0] = $sL1/($sL1+$sL2)*$x[0] + $sL2/($sL1+$sL2)*$x[1]; //coords of where bisector of angle 1 intersects opposite side
   $yab[0] = $sL1/($sL1+$sL2)*$y[0] + $sL2/($sL1+$sL2)*$y[1];
   $xab[1] = $sL0/($sL0+$sL2)*$x[2] + $sL2/($sL0+$sL2)*$x[1]; //coords of where bisector of angle 2 intersects opposite side
@@ -1773,9 +1780,12 @@ function draw_triangle() {
   $yab[2] = $sL1/($sL1+$sL0)*$y[0] + $sL0/($sL1+$sL0)*$y[2];
   
   //points toward which to move small angle labels, and where the side labels go
-  [$xDraw[0],$yDraw[0]] = [$xMid[0] - $xyDiff/2*($y[0]-$yMid[0])/sqrt(pow($y[0]-$yMid[0],2)+pow($x[0] - $xMid[0],2)), $yMid[0] + $xyDiff/2*($x[0] - $xMid[0])/sqrt(pow($y[0]-$yMid[0],2)+pow($x[0] - $xMid[0],2))];
-  [$xDraw[1],$yDraw[1]] = [$xMid[1] - $xyDiff/2*($y[1]-$yMid[1])/sqrt(pow($y[1]-$yMid[1],2)+pow($x[1] - $xMid[1],2)), $yMid[1] + $xyDiff/2*($x[1] - $xMid[1])/sqrt(pow($y[1]-$yMid[1],2)+pow($x[1] - $xMid[1],2))];
-  [$xDraw[2],$yDraw[2]] = [$xMid[2] - $xyDiff/2*($y[2]-$yMid[2])/sqrt(pow($y[2]-$yMid[2],2)+pow($x[2] - $xMid[2],2)), $yMid[2] + $xyDiff/2*($x[2] - $xMid[2])/sqrt(pow($y[2]-$yMid[2],2)+pow($x[2] - $xMid[2],2))];
+  $dMid0 = max(1e-9, sqrt(pow($y[0]-$yMid[0],2)+pow($x[0] - $xMid[0],2)));
+  $dMid1 = max(1e-9, sqrt(pow($y[1]-$yMid[1],2)+pow($x[1] - $xMid[1],2)));
+  $dMid2 = max(1e-9, sqrt(pow($y[2]-$yMid[2],2)+pow($x[2] - $xMid[2],2)));
+  [$xDraw[0],$yDraw[0]] = [$xMid[0] - $xyDiff/2*($y[0]-$yMid[0])/$dMid0, $yMid[0] + $xyDiff/2*($x[0] - $xMid[0])/$dMid0];
+  [$xDraw[1],$yDraw[1]] = [$xMid[1] - $xyDiff/2*($y[1]-$yMid[1])/$dMid1, $yMid[1] + $xyDiff/2*($x[1] - $xMid[1])/$dMid1];
+  [$xDraw[2],$yDraw[2]] = [$xMid[2] - $xyDiff/2*($y[2]-$yMid[2])/$dMid2, $yMid[2] + $xyDiff/2*($x[2] - $xMid[2])/$dMid2];
   
   if ($hasPerp === true) {
     //changes angle indices to point indices
@@ -2402,7 +2412,7 @@ function draw_polygon() {
     if (in_array("rotate",$in)) {
       $rotatePolygon = true;
     }
-    if ($in[0]=="size" && isset($in[1])) {
+    if ($in[0]=="size" && isset($in[1]) && is_numeric($in[1]) && $in[1] > 0) {
       $size = $in[1];
     }
     if (in_array("regular",$in)) {
@@ -2436,6 +2446,9 @@ function draw_polygon() {
   $avgCenterAngle = 180 - $sumAngles/$n;
   $minAngle = ceil(0.9*$avgCenterAngle);
   $maxAngle = floor($avgCenterAngle*(1+1/$n));
+  if ($maxAngle < $minAngle) {
+    $maxAngle = $minAngle;
+  }
   
   if ($isRegular === true) {
     for ($i=0;$i<$n;$i++) {
@@ -2601,7 +2614,7 @@ function draw_prismcubes() {
     }
     if ($in[0]=="cubes") {
       for ($i=1;$i<4;$i++) {
-        if ($in[$i]<1 || abs($in[$i]-round($in[$i]))>1E-9) {
+        if (!isset($in[$i]) || !is_numeric($in[$i]) || $in[$i]<1 || abs($in[$i]-round($in[$i]))>1E-9) {
           echo "Eek! Sides must be whole numbers greater than zero.";
           return '';
         }
@@ -2615,7 +2628,9 @@ function draw_prismcubes() {
       }
     }
     if ($in[0] == "size") {
-      $size = $in[1];
+      if (isset($in[1]) && is_numeric($in[1]) && $in[1] > 0) {
+        $size = $in[1];
+      }
     }
     if ($in[0]=="labels") {
       //for ($i=1; $i<4; $i++) {
@@ -3788,7 +3803,9 @@ function draw_polyomino() {
       }
     }
     if ($in[0] == "size") {
-      $size = $in[1];
+      if (isset($in[1]) && is_numeric($in[1]) && $in[1] > 0) {
+        $size = $in[1];
+      }
     }
     if ($in[0]=="alttext") {
       if (isset($in[1])) {

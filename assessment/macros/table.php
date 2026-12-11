@@ -258,7 +258,7 @@ function showdataarray($a, $n = 1, $opts = null) {
     if (!is_array($a)) {
         return '';
     }
-    $n = max(1, floor($n));
+    $n = is_nicenumber($n) ? max(1, floor($n)) : 1;
     $a = array_values($a);
     $format = 'list';
     $align = "default";
@@ -295,7 +295,7 @@ function showdataarray($a, $n = 1, $opts = null) {
         }
         $out = '<pre>';
         while ($cnt < count($a)) {
-            for ($i = 0; $i < $n; $i++) {
+            for ($i = 0; $i < $n && $cnt < count($a); $i++) {
                 $out .= sprintf("%{$maxwidth}s ", $a[$cnt]);
                 $cnt++;
             }
