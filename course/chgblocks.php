@@ -66,17 +66,17 @@ function updateBlocksArray(&$items,$tochg,$sets) {
 $overwriteBody = 0;
 $body = "";
 
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $pagetitle = "Mass Change Block Settings";
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=".$cid.'">'.Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Mass Change Block Settings";
-$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
-$stm->execute(array(':id'=>$cid));
-$items = unserialize($stm->fetchColumn(0));
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=".$cid.'">'.Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; Mass Change Block Settings";
 
 if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;
 	$body = "You need to log in as a teacher to access this page";
-} elseif (isset($_POST['checked'])) { //form posted, update the blocks
+} elseif (isset($_POST['checked']) && is_array($_POST['checked'])) { //form posted, update the blocks
+	$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
+	$stm->execute(array(':id'=>$cid));
+	$items = unserialize($stm->fetchColumn(0));
 	$checked = array();
 	foreach ($_POST['checked'] as $id) {
 		$id = intval($id);
@@ -116,11 +116,14 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		if ($_POST['colors']=="def") {
 			$colors = '';
 		} else if ($_POST['colors']=="copy") {
-			$blocktreecol = explode('-',$_POST['copycolors']);
+			$blocktreecol = explode('-', Sanitize::onlyString($_POST['copycolors'] ?? ''));
 			$sub2 = $items;
+			$colors = '';
 			for ($i=1;$i<count($blocktreecol);$i++) {
-				$colors = $sub2[$blocktreecol[$i]-1]['colors'];
-				$sub2 = $sub2[$blocktreecol[$i]-1]['items']; //-1 to adjust for 1-indexing
+				$bidx = Sanitize::onlyInt($blocktreecol[$i]) - 1;
+				if (!isset($sub2[$bidx]) || !is_array($sub2[$bidx]) || !isset($sub2[$bidx]['items']) || !is_array($sub2[$bidx]['items'])) { break; }
+				$colors = $sub2[$bidx]['colors'] ?? '';
+				$sub2 = $sub2[$bidx]['items']; //-1 to adjust for 1-indexing
 			}
 		} else {
 			$colors = $_POST['titlebg'].','.$_POST['titletxt'].','.$_POST['bi'];

@@ -54,9 +54,9 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	}
 	//TODO-assessver: figure out how to delete instructor attempts for new version
 
-	if (isset($teacherid) && isset($_GET['from']) && isset($_GET['to'])) {
-		$from = $_GET['from'];
-		$to = $_GET['to'];
+	if (isset($teacherid) && isset($_GET['from']) && isset($_GET['to']) && isset($_GET['block']) && is_string($_GET['block'])) {
+		$from = Sanitize::onlyInt($_GET['from']);
+		$to = Sanitize::onlyString($_GET['to']);
 		$block = $_GET['block'];
 		$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id'=>$cid));
@@ -64,19 +64,21 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 		$blocktree = explode('-',$block);
 		$sub =& $items;
 		for ($i=1;$i<count($blocktree)-1;$i++) {
-			if (!isset($sub[$blocktree[$i]-1]['items']) || !is_array($sub[$blocktree[$i]-1]['items'])) {
+			$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+			if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
 				echo _('Uh oh, something changed.  Please go back and try again');
 				exit;
 			}
-			$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+			$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 		}
 		if (count($blocktree)>1) {
-			if (!isset($sub[$blocktree[$i]-1]['items']) || !is_array($sub[$blocktree[$i]-1]['items'])) {
+			$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+			if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
 				echo _('Uh oh, something changed.  Please go back and try again');
 				exit;
 			}
-			$curblock =& $sub[$blocktree[$i]-1]['items'];
-			$blockloc = $blocktree[$i]-1;
+			$curblock =& $sub[$bidx]['items'];
+			$blockloc = $bidx;
 		} else {
 			$curblock =& $sub;
 		}
@@ -166,23 +168,26 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 		}
 	}
 
-	if (isset($teacherid) && isset($_GET['togglenewflag'])) { //handle toggle of NewFlag
+	if (isset($teacherid) && isset($_GET['togglenewflag']) && is_string($_GET['togglenewflag'])) { //handle toggle of NewFlag
 		$sub =& $items;
 		$blocktree = explode('-',$_GET['togglenewflag']);
+		$i = 0;
 		if (count($blocktree)>1) {
 			for ($i=1;$i<count($blocktree)-1;$i++) {
-				if (!isset($sub[$blocktree[$i]-1]['items']) || !is_array($sub[$blocktree[$i]-1]['items'])) {
+				$bidx = intval($blocktree[$i]) - 1;
+				if (!isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
 					echo _('Uh oh, something changed.  Please go back and try again');
 					exit;
 				}
-				$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+				$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 			}
 		}
-		if (!isset($sub[$blocktree[$i]-1]) || !is_array($sub[$blocktree[$i]-1])) {
+		$bidx = intval($blocktree[$i]) - 1;
+		if (!isset($sub[$bidx]) || !is_array($sub[$bidx])) {
 			echo _('Uh oh, something changed.  Please go back and try again');
 			exit;
 		}
-		$sub =& $sub[$blocktree[$i]-1];
+		$sub =& $sub[$bidx];
 		if (!isset($sub['newflag']) || $sub['newflag']==0) {
 			$sub['newflag']=1;
 		} else {
@@ -194,7 +199,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	}
 	if ((isset($teacherid) || isset($tutorid)) && isset($_GET['inlinetoggle'])) {
 		$inlineid = Sanitize::onlyInt($_GET['inlinetoggle']);
-		$val = Sanitize::onlyInt($_GET['val']);
+		$val = Sanitize::onlyInt($_GET['val'] ?? 0);
 		$stm = $DBH->prepare("SELECT text FROM imas_inlinetext WHERE id=? AND courseid=?");
 		$stm->execute(array($inlineid, $cid));
 		$text = $stm->fetchColumn(0);
@@ -214,21 +219,25 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 		$tutorid = $instrPreviewId;
 	}
 
-	if ((!isset($_GET['folder']) || $_GET['folder']=='') && !isset($_SESSION['folder'.$cid])) {
+	$reqFolder = Sanitize::onlyString($_GET['folder'] ?? '');
+	if ($reqFolder === '' && !isset($_SESSION['folder'.$cid])) {
 		$_GET['folder'] = '0';
 		$_SESSION['folder'.$cid] = '0';
-	} else if ((isset($_GET['folder']) && $_GET['folder']!='') && (!isset($_SESSION['folder'.$cid]) || $_SESSION['folder'.$cid]!=$_GET['folder'])) {
-		$_SESSION['folder'.$cid] = $_GET['folder'];
-	} else if ((!isset($_GET['folder']) || $_GET['folder']=='') && isset($_SESSION['folder'.$cid])) {
-		$_GET['folder'] = $_SESSION['folder'.$cid];
+	} else if ($reqFolder !== '' && (!isset($_SESSION['folder'.$cid]) || $_SESSION['folder'.$cid] != $reqFolder)) {
+		$_GET['folder'] = $reqFolder;
+		$_SESSION['folder'.$cid] = $reqFolder;
+	} else if ($reqFolder === '' && isset($_SESSION['folder'.$cid])) {
+		$_GET['folder'] = Sanitize::onlyString($_SESSION['folder'.$cid], '0');
+	} else {
+		$_GET['folder'] = $reqFolder;
 	}
 	if (!isset($_GET['quickview']) && !isset($_SESSION['quickview'.$cid])) {
 		$quickview = false;
 	} else if (isset($_GET['quickview'])) {
-		$quickview = $_GET['quickview'];
+		$quickview = Sanitize::onlyString($_GET['quickview']);
 		$_SESSION['quickview'.$cid] = $quickview;
 	} else if (isset($_SESSION['quickview'.$cid])) {
-		$quickview = $_SESSION['quickview'.$cid];
+		$quickview = Sanitize::onlyString($_SESSION['quickview'.$cid]);
 	}
 	if ($quickview=="on") {
 		$_GET['folder'] = '0';
@@ -259,12 +268,12 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	}
 
     $contentbehavior = 0;
-	if ($_GET['folder']!='0') {
+	if (is_string($_GET['folder']) && $_GET['folder']!='0') {
 		$now = time();
 		$blocktree = array_map('intval', explode('-',$_GET['folder']));
 		$backtrack = array();
 		for ($i=1;$i<count($blocktree);$i++) {
-			if (!isset($items[$blocktree[$i]-1]['name']) || (
+			if (!isset($items[$blocktree[$i]-1]) || !is_array($items[$blocktree[$i]-1]) || !isset($items[$blocktree[$i]-1]['name']) || !isset($items[$blocktree[$i]-1]['items']) || !is_array($items[$blocktree[$i]-1]['items']) || (
                 !isset($teacherid) && !isset($tutorid) && 
                 $items[$blocktree[$i]-1]['avail']<2 && 
                 $items[$blocktree[$i]-1]['SH'][0]!='S' && (

@@ -33,8 +33,13 @@
 	} else {
 		$ver = 'scored';
 	}
-	if (isset($_GET['page'])) {
+	if (isset($_GET['page']) && $_GET['page'] !== '') {
 		$page = Sanitize::onlyInt($_GET['page']);
+		if ($page < -1) {
+			$page = -1;
+		} else if ($page > 100000) {
+			$page = 100000;
+		}
 	} else {
 		$page = -1;
 	}
@@ -631,7 +636,7 @@
 		$qarr[':section'] = $secfilter;
 	}
 	$query .= "ORDER BY imas_users.LastName,imas_users.FirstName";
-	if ($page != -1) {
+	if ($page >= 0) {
 		$page = intval($page);
 		$query .= " LIMIT $page,1";
 	}

@@ -7,12 +7,12 @@ require_once "../assess2/AssessInfo.php";
 require_once "../assess2/AssessRecord.php";
 
 $isteacher = isset($teacherid);
-$cid = Sanitize::courseId($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
 if (!$isteacher) {
 	echo "This page not available to students";
 	exit;
 }
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $doemail = $dopts = $doptpts = $doraw = $doptraw = $doba = $dobaraw = $dobca = $dola = $doqsid = $dotime = $includelocked = false;
 if (isset($_POST['options'])) {
 	//ready to output

@@ -22,7 +22,7 @@ if ($myrights<20) {
 } else {
 	//data manipulation here
 	$useeditor = 1;
-  $qsetid = Sanitize::onlyInt($_GET['qsetid']);
+  $qsetid = Sanitize::onlyInt($_GET['qsetid'] ?? 0);
 	if (isset($_GET['seed'])) {
 		$seed = Sanitize::onlyInt($_GET['seed']);
 		$attempt = 0;
@@ -70,7 +70,7 @@ if ($myrights<20) {
 		$page_scoreMsg = "";
 		$_SESSION['choicemap'] = array();
 	}
-  $cid = Sanitize::courseId($_GET['cid']);
+  $cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	$page_formAction = "testquestion.php?cid=$cid&qsetid=".Sanitize::encodeUrlParam($qsetid);
 
 	if (isset($_POST['usecheck'])) {
@@ -93,6 +93,10 @@ if ($myrights<20) {
 	$stm = $DBH->prepare($query);
 	$stm->execute(array(':id'=>$qsetid));
 	$line = $stm->fetch(PDO::FETCH_ASSOC);
+	if ($line === false) {
+		echo 'Invalid question';
+		exit;
+	}
 
 	$lastmod = date("m/d/y g:i a",$line['lastmoddate']);
 

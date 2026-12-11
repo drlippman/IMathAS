@@ -53,7 +53,8 @@ else if (isset($_GET['getsubs']) && isset($_GET['cid']) && $_GET['cid']=="admin"
     $showmanagelibslinks = !empty($_GET['links']);
     
     $parent = Sanitize::onlyInt($_GET['getsubs']);
-    if ($parent > 0 || $_GET['type'] == 'grouproot' || $_GET['type'] == 'privateroot') {
+    $reqtype = Sanitize::onlyString($_GET['type'] ?? '');
+    if ($parent > 0 || $reqtype == 'grouproot' || $reqtype == 'privateroot') {
         $qarr = [$parent];
         $query = "SELECT imas_libraries.id,imas_libraries.name,imas_libraries.parent,imas_libraries.ownerid,imas_libraries.userights,imas_libraries.sortorder,imas_libraries.groupid,imas_libraries.federationlevel,COUNT(imas_library_items.id) AS count ";
         $query .= "FROM imas_libraries LEFT JOIN imas_library_items ON imas_library_items.libid=imas_libraries.id AND imas_library_items.deleted=0 WHERE imas_libraries.deleted=0 AND imas_libraries.parent=? ";

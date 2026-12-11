@@ -226,7 +226,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				$stm->execute($arr);
 			}
 			// mysql_query($query) or die("Query failed : $query " . mysql_error());
-			if ($caller=='thread' || $_GET['thread']==$tomodify) {
+			if ($caller=='thread' || (isset($_GET['thread']) && $_GET['thread']==$tomodify)) {
 				if ($groupsetid>0 && $isteacher && isset($_POST['stugroup'])) {
 					$groupid = intval($_POST['stugroup']);
 					if ($groupid > 0) {
@@ -366,11 +366,11 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			$stm = $DBH->prepare("SELECT * from imas_forum_posts WHERE id=:id AND forumid=:fid");
 			$stm->execute(array(':id'=>$tomodify, ':fid'=>$forumid));
 			$line = $stm->fetch(PDO::FETCH_ASSOC);
-			$replyby = $line['replyby'];
 			if ($line === false || (!$isteacher && $line['userid'] !== $userid)) {
 				echo 'Not your post';
 				exit;
 			}
+			$replyby = $line['replyby'];
 			if (!empty($groupsetid) && $isteacher && $line['parent']==0) {
 				$stm = $DBH->prepare("SELECT stugroupid FROM imas_forum_threads WHERE id=:id AND forumid=:fid");
 				$stm->execute(array(':id'=>$line['threadid'], ':fid'=>$forumid));
@@ -390,7 +390,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				$query = "SELECT ifp.subject,ig.score FROM imas_forum_posts AS ifp LEFT JOIN imas_grades AS ig ON ";
 				$query .= "ig.gradetype='forum' AND ifp.id=ig.refid WHERE ifp.id=:id AND ifp.forumid=:fid";
 				$stm = $DBH->prepare($query);
-				$stm->execute(array(':id'=>$_GET['replyto'], ':fid'=>$forumid));
+				$stm->execute(array(':id'=>($_GET['replyto'] ?? 0), ':fid'=>$forumid));
 				list($sub,$points) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null];
 				if ($sub === null) {
 					echo 'Invalid reply id';
@@ -423,9 +423,13 @@ if (isset($_GET['modify'])) { //adding or modifying post
                 }
 
 				echo "<h1>Add Thread - \n";
-				if (isset($_GET['quoteq'])) {
+				if (isset($_GET['quoteq']) && is_string($_GET['quoteq'])) {
 					$showa = false;
 					$parts = explode('-',$_GET['quoteq']);
+					if (count($parts) < 5) {
+						echo 'Invalid quoteq';
+						exit;
+					}
 					$GLOBALS['assessver'] = $parts[4];
                     if ($courseUIver > 1) {
                         require_once '../assess2/AssessStandalone.php';
@@ -457,9 +461,12 @@ if (isset($_GET['modify'])) { //adding or modifying post
 					if (isset($parts[3])) {
 						$stm = $DBH->prepare("SELECT name,itemorder FROM imas_assessments WHERE id=:id AND courseid=:cid");
 						$stm->execute(array(':id'=>$parts[3], ':cid'=>$cid));
-						list($aname, $itemorder) = $stm->fetch(PDO::FETCH_NUM);
-						// $result = mysql_query($query) or die("Query failed : $query " . mysql_error());
-						$line['subject'] = 'Question about #'.($parts[0]+1).' in '.str_replace('"','&quot;', $aname);
+						$assessrow = $stm->fetch(PDO::FETCH_NUM);
+						if ($assessrow !== false) {
+							list($aname, $itemorder) = $assessrow;
+							// $result = mysql_query($query) or die("Query failed : $query " . mysql_error());
+							$line['subject'] = 'Question about #'.((int)$parts[0]+1).' in '.str_replace('"','&quot;', $aname);
+						}
 						$isgroupedq = false;
 						if (strpos($itemorder, '~')!==false) {
 							$itemorder = explode(',',$itemorder);
@@ -902,9 +909,10 @@ if (isset($_GET['modify'])) { //adding or modifying post
 		$tochange[] = $tomove;
 		$list = implode(',', array_map('intval', $tochange));
 
-		if ($_POST['movetype']==0) { //move to different forum
+		if (isset($_POST['movetype']) && $_POST['movetype']==0) { //move to different forum
+			$movetof = Sanitize::onlyInt($_POST['movetof'] ?? 0);
 			$stm = $DBH->prepare('SELECT id FROM imas_forums WHERE id=? AND courseid=?');
-			$stm->execute([$_POST['movetof'], $cid]);
+			$stm->execute([$movetof, $cid]);
 			if ($stm->fetchColumn(0) === false) {
 				echo 'Invalid dest forum';
 				exit;
@@ -912,41 +920,46 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			if ($children[0][0] == $tomove) { //is post head of thread?
 				//if head of thread, then :
 				$stm = $DBH->prepare("UPDATE imas_forum_posts SET forumid=:forumid WHERE threadid=:threadid");
-				$stm->execute(array(':forumid'=>$_POST['movetof'], ':threadid'=>$tomove));
+				$stm->execute(array(':forumid'=>$movetof, ':threadid'=>$tomove));
 				$stm = $DBH->prepare("UPDATE imas_forum_threads SET forumid=:forumid WHERE id=:id");
-				$stm->execute(array(':forumid'=>$_POST['movetof'], ':id'=>$tomove));
+				$stm->execute(array(':forumid'=>$movetof, ':id'=>$tomove));
 			} else {
 				//if not head of thread, need to create new thread, move items to new thread, then move forum
 				$stm = $DBH->prepare("SELECT lastposttime,lastpostuser FROM imas_forum_threads WHERE id=:id");
 				$stm->execute(array(':id'=>$threadid));
 				$row = $stm->fetch(PDO::FETCH_NUM);
+				if ($row === false) {
+					echo 'Invalid thread';
+					exit;
+				}
 				//set all lower posts to new threadid and forumid
 				$stm = $DBH->prepare("UPDATE imas_forum_posts SET threadid=:threadid,forumid=:forumid WHERE id IN ($list)");
-				$stm->execute(array(':threadid'=>$tomove, ':forumid'=>$_POST['movetof']));
+				$stm->execute(array(':threadid'=>$tomove, ':forumid'=>$movetof));
 				//set post to head of thread
 				$stm = $DBH->prepare("UPDATE imas_forum_posts SET parent=0 WHERE id=:id");
 				$stm->execute(array(':id'=>$tomove));
 				//create new threads listing
 				$stm = $DBH->prepare("INSERT INTO imas_forum_threads (id,forumid,lastposttime,lastpostuser) VALUES (:id, :forumid, :lastposttime, :lastpostuser)");
-				$stm->execute(array(':id'=>$tomove, ':forumid'=>$_POST['movetof'], ':lastposttime'=>$row[0], ':lastpostuser'=>$row[1]));
+				$stm->execute(array(':id'=>$tomove, ':forumid'=>$movetof, ':lastposttime'=>$row[0], ':lastpostuser'=>$row[1]));
 			}
 			//update grade records
 			$stm = $DBH->prepare("UPDATE imas_grades SET gradetypeid=:gradetypeid WHERE gradetype='forum' AND refid IN ($list)");
-			$stm->execute(array(':gradetypeid'=>$_POST['movetof']));
+			$stm->execute(array(':gradetypeid'=>$movetof));
 
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/forums/thread.php?page=$page&cid=$cid&forum=$forumid&r=" . Sanitize::randomQueryStringParam());
 			exit;
-		} else if ($_POST['movetype']==1) { //move to different thread
-			if ($_POST['movetot'] != $threadid) {
+		} else if (isset($_POST['movetype']) && $_POST['movetype']==1) { //move to different thread
+			$movetot = Sanitize::onlyInt($_POST['movetot'] ?? 0);
+			if ($movetot != $threadid) {
 	   			$stm = $DBH->prepare("SELECT id FROM imas_forum_posts WHERE threadid=:threadid AND parent=0 AND forumid=:fid");
-		  		$stm->execute(array(':threadid'=>$_POST['movetot'], ':fid'=>$forumid));
+		  		$stm->execute(array(':threadid'=>$movetot, ':fid'=>$forumid));
 				$base = $stm->fetchColumn(0);
 				if ($base === false) {
 					echo 'Invalid dest thread';
 					exit;
 				}
 				$stm = $DBH->prepare("UPDATE imas_forum_posts SET threadid=:threadid WHERE id IN ($list)");
-				$stm->execute(array(':threadid'=>$_POST['movetot']));
+				$stm->execute(array(':threadid'=>$movetot));
 				$stm = $DBH->prepare("UPDATE imas_forum_posts SET parent=:parent WHERE id=:id");
 				$stm->execute(array(':parent'=>$base, ':id'=>$tomove));
 				if ($base != $tomove) {//if not moving back to self,
@@ -961,8 +974,9 @@ if (isset($_GET['modify'])) { //adding or modifying post
 
 		}
 	} else {
+		$moveid = Sanitize::onlyInt($_GET['move']);
 		if ($caller=='thread') {
-			$threadid = $_GET['move'];
+			$threadid = $moveid;
 		}
 		$placeinhead = '<script type="text/javascript">function toggleforumselect(v) {
 			if (v==0) {document.getElementById("fsel").style.display="block";document.getElementById("tsel").style.display="none";}
@@ -981,7 +995,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 		}
 
 		$stm = $DBH->prepare("SELECT parent FROM imas_forum_posts WHERE id=:id AND forumid=:fid");
-		$stm->execute(array(':id'=>$_GET['move'], ':fid'=>$forumid));
+		$stm->execute(array(':id'=>$moveid, ':fid'=>$forumid));
 		$moveparent = $stm->fetchColumn(0);
 		if ($moveparent === false) {
 			echo 'Invalid thread';
@@ -994,7 +1008,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			echo "<h2>Move Post</h2>\n";
 		}
 
-		echo "<form method=post action=\"$returnurl&move=".Sanitize::encodeUrlParam($_GET['move'])."\">";
+		echo "<form method=post action=\"$returnurl&move=".Sanitize::encodeUrlParam($moveid)."\">";
 		echo '<input type="hidden" name="thread" value="'.Sanitize::encodeStringForDisplay($threadid).'"/>';
 		echo "<fieldset class=plain><legend>What do you want to do?</legend>";
 		if ($ishead) {

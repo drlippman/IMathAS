@@ -15,11 +15,11 @@ require_once "importitemsfuncs.php";
 /*** pre-html data manipulation, including function code *******/
 
 //set some page specific variables and counters
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $overwriteBody = 0;
 $body = "";
 $pagetitle = $installname . ' ' . _('Import Course Items');
-$curBreadcrumb = "<div class=breadcrumb>$breadcrumbbase <a href=\"../course/course.php?cid=$cid\">" . Sanitize::encodeStringForDisplay($coursename) . "</a> &gt; " . _('Import Course Items') . "</div>\n";
+$curBreadcrumb = "<div class=breadcrumb>$breadcrumbbase <a href=\"../course/course.php?cid=$cid\">" . Sanitize::encodeStringForDisplay($coursename ?? '') . "</a> &gt; " . _('Import Course Items') . "</div>\n";
 
 //data manipulation here
 

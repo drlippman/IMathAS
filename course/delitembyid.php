@@ -272,11 +272,12 @@ function removeItemFromItemorder($cid,$itemid,$block) {
 	$sub =& $items;
 	$validpath = true;
 	for ($i=1;$i<count($blocktree);$i++) {
-		if (!isset($sub[$blocktree[$i]-1]['items']) || !is_array($sub[$blocktree[$i]-1]['items'])) {
+		$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
 			$validpath = false;
 			break;
 		}
-		$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+		$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 	}
 	if ($validpath) {
 		$key = array_search($itemid,$sub);

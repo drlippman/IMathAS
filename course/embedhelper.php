@@ -17,10 +17,10 @@ if((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']=='on') || (isset($_SERVER['HTT
 } else {
  	 $urlmode = 'http://';
 }
-$url = $_GET['url'];
-$type = $_GET['type'];
-$w = $_GET['w'];
-$h = $_GET['h'];
+$url = Sanitize::onlyString($_GET['url'] ?? '');
+$type = Sanitize::onlyString($_GET['type'] ?? '');
+$w = Sanitize::onlyString($_GET['w'] ?? '');
+$h = Sanitize::onlyString($_GET['h'] ?? '');
 if ($type=='tegrity' && substr($url,0,18)=='https://tegr.it/y/') {
 	echo '<script type="text/javascript" src="' . Sanitize::encodeStringForDisplay($url) . '"></script>';
 } else if ($type=='cdf') {

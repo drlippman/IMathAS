@@ -28,8 +28,14 @@ if (isset($_POST['versions'])) {
 }
 
 $nologo = true;
-$cid = Sanitize::courseId($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
+if ($overwriteBody==1) {
+	require_once "../header.php";
+	echo $body;
+	require_once "../footer.php";
+	exit;
+}
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 if (!empty($_GET['from']) && $_GET['from'] == 'addq2') {
     $addq = 'addquestions2';
     $from = 'addq2';

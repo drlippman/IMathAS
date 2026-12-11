@@ -26,7 +26,14 @@ if (!(isset($teacherid))) {
 
 /******* begin html output ********/
 
-$aid = Sanitize::onlyInt($_GET['aid']);
+if ($overwriteBody==1) {
+	require_once "../header.php";
+	echo $body;
+	require_once "../footer.php";
+	exit;
+}
+
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 if (!empty($_GET['from']) && $_GET['from'] == 'addq2') {
     $addq = 'addquestions2';
     $from = 'addq2';

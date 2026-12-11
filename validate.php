@@ -176,7 +176,7 @@ if ($haslogin && !$hasusername) {
         if (isset($_GET['cid'])) {$query .= ' AND id=:id';}
         $stm = $DBH->prepare($query);
         if (isset($_GET['cid'])) {
-            $stm->execute(array(':id' => $_GET['cid']));
+            $stm->execute(array(':id' => Sanitize::courseId($_GET['cid'])));
         } else {
             $stm->execute(array());
         }
@@ -205,7 +205,7 @@ if ($haslogin && !$hasusername) {
     ) {
         $query = "SELECT id,password,rights,groupid,jsondata,mfa FROM imas_users WHERE SID=:SID";
         $stm = $DBH->prepare($query);
-        $stm->execute(array(':SID' => $_POST['username']));
+        $stm->execute(array(':SID' => Sanitize::onlyString($_POST['username'] ?? '')));
         $line = $stm->fetch(PDO::FETCH_ASSOC);
         if ($line != false) {
             require_once __DIR__ . '/includes/loginlimit.php';

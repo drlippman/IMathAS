@@ -19,7 +19,7 @@ if (!(isset($teacherid))) {
     $body = _("You need to log in as a teacher to access this page");
 } else { //PERMISSIONS ARE OK, PERFORM DATA MANIPULATION
 
-    $cid = Sanitize::courseId($_GET['cid']);
+    $cid = Sanitize::courseId($_GET['cid'] ?? 0);
     $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 
     if (!empty($_GET['from']) && $_GET['from'] == 'addq2') {
@@ -107,10 +107,11 @@ if (!(isset($teacherid))) {
             }
         }
         if (isset($_GET['id'])) { //already have id - updating
+            $qid_param = Sanitize::onlyInt($_GET['id']);
             $stm = $DBH->prepare("SELECT iq.* FROM imas_questions AS iq
 				JOIN imas_assessments AS ia ON iq.assessmentid=ia.id
 				WHERE iq.id=? AND ia.courseid=?");
-			$stm->execute(array($_GET['id'], $cid));
+			$stm->execute(array($qid_param, $cid));
             $old_settings = $stm->fetch(PDO::FETCH_ASSOC);
             if ($old_settings === false) {
 				echo 'Invalid id';
@@ -132,7 +133,7 @@ if (!(isset($teacherid))) {
                     ':penalty' => $penalty, ':regen' => $regen, ':showans' => $showans, ':showwork' => $showwork,
                     ':rubric' => $rubric, ':showhints' => $showhints, ':fixedseeds' => $fixedseeds,
                     ':questionsetid' => $replacementid,':extracredit' => $extracredit, 
-                    ':id' => $_GET['id']);
+                    ':id' => $qid_param);
                 $stm->execute($settings);
             } else {
                 $query = "UPDATE imas_questions SET points=:points,attempts=:attempts,penalty=:penalty,regen=:regen,showans=:showans, showwork=:showwork, rubric=:rubric,showhints=:showhints,fixedseeds=:fixedseeds,extracredit=:extracredit";
@@ -141,7 +142,7 @@ if (!(isset($teacherid))) {
                 $settings = array(':points' => $points, ':attempts' => $attempts,
                     ':penalty' => $penalty, ':regen' => $regen, ':showans' => $showans, ':showwork' => $showwork,
                     ':rubric' => $rubric, ':showhints' => $showhints, ':fixedseeds' => $fixedseeds, ':extracredit' => $extracredit,
-                    ':id' => $_GET['id']);
+                    ':id' => $qid_param);
                 $stm->execute($settings);
             }
             $changes = array();
@@ -155,13 +156,13 @@ if (!(isset($teacherid))) {
                 TeacherAuditLog::addTracking(
                     $cid,
                     "Question Settings Change",
-                    $_GET['id'],
+                    $qid_param,
                     $changes
                 );
             }
             if (isset($_POST['copies']) && $_POST['copies'] > 0) {
                 $stm = $DBH->prepare("SELECT questionsetid FROM imas_questions WHERE id=:id");
-                $stm->execute(array(':id' => $_GET['id']));
+                $stm->execute(array(':id' => $qid_param));
                 $_GET['qsetid'] = $stm->fetchColumn(0);
             }
 
@@ -192,7 +193,7 @@ if (!(isset($teacherid))) {
                 $query .= "VALUES (:assessmentid, :points, :attempts, :penalty, :regen, :showans, :showwork, :questionsetid, :rubric, :showhints, :fixedseeds, :extracredit)";
                 $stm = $DBH->prepare($query);
                 $stm->execute(array(':assessmentid' => $aid, ':points' => $points, ':attempts' => $attempts, ':penalty' => $penalty, ':regen' => $regen,
-                    ':showans' => $showans, ':showwork' => $showwork, ':questionsetid' => $_GET['qsetid'], ':rubric' => $rubric, ':showhints' => $showhints, ':fixedseeds' => $fixedseeds, ':extracredit' => $extracredit));
+                    ':showans' => $showans, ':showwork' => $showwork, ':questionsetid' => Sanitize::onlyInt($_GET['qsetid']), ':rubric' => $rubric, ':showhints' => $showhints, ':fixedseeds' => $fixedseeds, ':extracredit' => $extracredit));
                 $qid = $DBH->lastInsertId();
 
                 //add to itemorder
@@ -256,7 +257,7 @@ if (!(isset($teacherid))) {
             $stm = $DBH->prepare("SELECT iq.* FROM imas_questions AS iq
 				JOIN imas_assessments AS ia ON iq.assessmentid=ia.id
 				WHERE iq.id=? AND ia.courseid=?");
-			$stm->execute(array($_GET['id'], $cid));
+			$stm->execute(array(Sanitize::onlyInt($_GET['id']), $cid));
 			$line = $stm->fetch(PDO::FETCH_ASSOC);
 			if ($line === false) {
 				echo 'Invalid id';

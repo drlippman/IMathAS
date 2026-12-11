@@ -39,7 +39,7 @@ if (!(isset($_GET['cid'])) || !isset($_REQUEST['bid']) || !isset($_GET['id']) ||
 		if (count($blocktree)>1) {
 			for ($i=1;$i<count($blocktree);$i++) {
 				$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
-				if (!isset($sub[$bidx]['items'])) {
+				if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
 					echo _('Uh oh, something changed.  Please go back and try again');
                 	exit;
 				}
@@ -47,8 +47,8 @@ if (!(isset($_GET['cid'])) || !isset($_REQUEST['bid']) || !isset($_GET['id']) ||
 			}
 		}
 		if (isset($sub[$blockid]) && is_array($sub[$blockid])) { //make sure it's really a block
-			$blockitems = $sub[$blockid]['items'];
-            $obid = $sub[$blockid]['id'];
+			$blockitems = (isset($sub[$blockid]['items']) && is_array($sub[$blockid]['items'])) ? $sub[$blockid]['items'] : array();
+            $obid = $sub[$blockid]['id'] ?? null;
             if ($obid != $_POST['bid']) {
                 echo _('Uh oh, something changed.  Please go back and try again');
                 exit;
@@ -89,7 +89,7 @@ if (!(isset($_GET['cid'])) || !isset($_REQUEST['bid']) || !isset($_GET['id']) ||
 		if (count($blocktree)>1) {
 			for ($i=1;$i<count($blocktree);$i++) {
 				$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
-                if (!isset($sub[$bidx]) || !is_array($sub[$bidx])) { echo 'Error'; exit; }
+                if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) { echo 'Error'; exit; }
 				$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 			}
 		}

@@ -14,10 +14,10 @@ require_once "../includes/parsedatetime.php";
 $overwriteBody = 0;
 $body = "";
 $pagetitle = _("Make Exception");
-$cid = Sanitize::courseId($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $asid = Sanitize::onlyInt($_GET['asid'] ?? 0);
-$uid = Sanitize::onlyInt($_GET['uid']);
+$uid = Sanitize::onlyInt($_GET['uid'] ?? 0);
 $rpq =  Sanitize::randomQueryStringParam();
 
 if (isset($_GET['stu'])) {
@@ -44,17 +44,17 @@ if (!isset($_GET['asid']) || $asid == 0) {
 
 $curBreadcrumb = $breadcrumbbase;
 if (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0) {
-	$curBreadcrumb .= "<a href=\"course.php?cid=". Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+	$curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 	if ($stu>0) {
 		$curBreadcrumb .= "<a href=\"gradebook.php?stu=0&cid=$cid\">" . _('Gradebook') . "</a> ";
 		$curBreadcrumb .= "&gt; <a href=\"gradebook.php?stu=" . Sanitize::encodeUrlParam($stu) . "&cid=$cid\">" . _('Student Detail') . "</a> &gt; ";
-	} else if ($_GET['from']=="isolate") {
+	} else if ($from=="isolate") {
 		$curBreadcrumb .= " <a href=\"gradebook.php?stu=0&cid=$cid\">" . _('Gradebook') . "</a> ";
 		$curBreadcrumb .= "&gt; <a href=\"isolateassessgrade.php?cid=$cid&aid=" . Sanitize::onlyInt($aid) . "\">" . _('View Scores') . "</a> &gt; ";
-	} else if ($_GET['from']=="gisolate") {
+	} else if ($from=="gisolate") {
 		$curBreadcrumb .= "<a href=\"gradebook.php?stu=0&cid=$cid\">" . _('Gradebook') . "</a> ";
 		$curBreadcrumb .= "&gt; <a href=\"isolateassessbygroup.php?cid=$cid&aid=" . Sanitize::onlyInt($aid) . "\">" . _('View Group Scores') . "</a> &gt; ";
-	}else if ($_GET['from']=='stugrp') {
+	}else if ($from=='stugrp') {
 		$curBreadcrumb .= "<a href=\"managestugrps.php?cid=$cid&aid=" . Sanitize::onlyInt($aid) . "\">" . _('Student Groups') . "</a> &gt; ";
 	} else {
 		$curBreadcrumb .= "<a href=\"gradebook.php?stu=0&cid=$cid\">" . _('Gradebook') . "</a> &gt; ";

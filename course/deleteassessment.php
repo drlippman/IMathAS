@@ -12,7 +12,6 @@ require_once "delitembyid.php";
 $overwriteBody = 0;
 $body = "";
 $pagetitle = _("Delete Assessment");
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=".Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; "._("Delete Assessment");
 
 if (!(isset($teacherid))) {
 	$overwriteBody = 1;
@@ -20,13 +19,14 @@ if (!(isset($teacherid))) {
 } elseif (!(isset($_GET['cid']))) {
 	$overwriteBody = 1;
 	$body = _("You need to access this page from the link on the course page");
-} elseif (!isset($_REQUEST['remove'])) {
+} elseif (!isset($_REQUEST['remove']) || !isset($_GET['id']) || !isset($_GET['block'])) {
 	$overwriteBody = 1;
 	$body = "You need to access this page from the link on the course page";
 } else { // a valid delete request loaded the page
 	$cid = Sanitize::courseId($_GET['cid']);
 	$block = Sanitize::stripHtmlTags($_GET['block']);
 	$aid = Sanitize::onlyInt($_GET['id']);
+	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; "._("Delete Assessment");
 
 	if (isset($_POST['remove']) && $_POST['remove']=="really") {
 		$DBH->beginTransaction();
@@ -41,13 +41,17 @@ if (!(isset($teacherid))) {
 
 		$DBH->commit();
 		$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
-		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=".Sanitize::courseId($_GET['cid']).$btf . "&r=" . Sanitize::randomQueryStringParam());
+		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=".$cid.$btf . "&r=" . Sanitize::randomQueryStringParam());
 
 		exit;
 	} else {
 		$stm = $DBH->prepare("SELECT name FROM imas_assessments WHERE id=:id AND courseid=:cid");
 		$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 		$itemname = $stm->fetchColumn(0);
+		if ($itemname === false) {
+			$overwriteBody = 1;
+			$body = _("Invalid ID");
+		}
 	}
 }
 
@@ -68,10 +72,10 @@ if ($overwriteBody==1) {
 	<h2><?php echo Sanitize::encodeStringForDisplay($itemname); ?></h2>
 	<?php echo _("Are you <b>SURE</b> you want to delete this assessment and all associated student attempts?"); ?>
 
-	<form method="POST" action="deleteassessment.php?cid=<?php echo Sanitize::courseId($_GET['cid']); ?>&block=<?php echo Sanitize::encodeUrlParam($block) ?>&id=<?php echo Sanitize::onlyInt($_GET['id']) ?>">
+	<form method="POST" action="deleteassessment.php?cid=<?php echo $cid; ?>&block=<?php echo Sanitize::encodeUrlParam($block) ?>&id=<?php echo $aid; ?>">
 	<p>
 	<button type=submit name="remove" value="really"><?php echo _("Yes, Delete"); ?></button>
-	<button type="button" class="secondarybtn" onClick="window.location='course.php?cid=<?php echo Sanitize::courseId($_GET['cid']); ?>'"><?php echo _("Nevermind"); ?></button>
+	<button type="button" class="secondarybtn" onClick="window.location='course.php?cid=<?php echo $cid; ?>'"><?php echo _("Nevermind"); ?></button>
 	</p>
 	</form>
 

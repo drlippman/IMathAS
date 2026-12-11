@@ -11,9 +11,9 @@ require_once "../init.php";
 /*** pre-html data manipulation, including function code *******/
 
 //set some page specific variables and counters
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 if (isset($_GET['secfilter'])) {
-	$secfilter = $_GET['secfilter'];
+	$secfilter = Sanitize::onlyString($_GET['secfilter']);
 	$_SESSION[$cid.'secfilter'] = $secfilter;
 } else if (isset($_SESSION[$cid.'secfilter'])) {
 	$secfilter = $_SESSION[$cid.'secfilter'];
@@ -21,10 +21,10 @@ if (isset($_GET['secfilter'])) {
 	$secfilter = -1;
 }
 if (isset($_GET['rmode'])) {
-	$rmode = $_GET['rmode'];
+	$rmode = Sanitize::onlyInt($_GET['rmode']);
 	$_SESSION[$cid.'rmode'] = $rmode;
 } else if (isset($_SESSION[$cid.'rmode'])) {
-	$rmode = $_SESSION[$cid.'rmode'];
+	$rmode = Sanitize::onlyInt($_SESSION[$cid.'rmode']);
 } else {
 	$rmode = 0;
 }
@@ -46,7 +46,7 @@ if (!isset($CFG['GEN']['allowinstraddtutors'])) {
 }
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
-    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
 if (!isset($teacherid)) { // loaded by a NON-teacher
 	$overwriteBody=1;
@@ -61,7 +61,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 	}
 	if (isset($_POST['lockinstead'])) {
 		$_GET['action'] = "lock";
-		$_POST['tolock'] = $_POST['tounenroll'] ?? $_GET['uid'];
+		$_POST['tolock'] = $_POST['tounenroll'] ?? $_GET['uid'] ?? '';
 	}
 
 	if (isset($_GET['assigncode'])) {

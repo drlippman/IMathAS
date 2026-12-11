@@ -23,20 +23,20 @@ $body = "";
 $useeditor = "summary,intro";
 $editorpublicids = "summary,intro"; //editors for course-page text: uploads stored publicly (instructors only)
 $pagetitle = "Assessment Settings";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
 if (isset($_GET['from'])) {
-	$from = $_GET['from'];
+	$from = Sanitize::onlyString($_GET['from']);
 } else {
 	$from = 'cp';
 }
 if (isset($_GET['tb'])) {
-	$totb = $_GET['tb'];
+	$totb = Sanitize::onlyString($_GET['tb']);
 } else {
 	$totb = 'b';
 }
 
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 if ($from=='gb') {
 	$curBreadcrumb .= "&gt; <a href=\"gradebook.php?cid=$cid\">Gradebook</a> ";
 } else if ($from=='mcd') {
@@ -50,10 +50,11 @@ if (isset($_GET['id'])) {
 }
 
 if (isset($_GET['id'])) {
+	$assessmentId = Sanitize::onlyInt($_GET['id']);
 	$stm = $DBH->prepare("SELECT courseid,ver FROM imas_assessments WHERE id=?");
-	$stm->execute(array(intval($_GET['id'])));
+	$stm->execute(array($assessmentId));
 	$row = $stm->fetch(PDO::FETCH_ASSOC);
-	if ($row === false || $row['courseid'] != $_GET['cid']) {
+	if ($row === false || $row['courseid'] != $cid) {
 		echo "Invalid ID";
 		exit;
 	} else if ($row['ver']>1) {
@@ -62,7 +63,7 @@ if (isset($_GET['id'])) {
 			exit;
 		}
 		header(sprintf('Location: %s/course/addassessment2.php?cid=%s&id=%d&r=' .Sanitize::randomQueryStringParam() ,
-			$GLOBALS['basesiteurl'], $cid, Sanitize::onlyInt($_GET['id'])));
+			$GLOBALS['basesiteurl'], $cid, $assessmentId));
 			exit;
 	}
 }
@@ -74,11 +75,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;
 	$body = "You need to access this page from the course page menu";
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
-        $cid = Sanitize::courseId($_GET['cid']);
         $block = $_GET['block'] ?? '';
 
         if (isset($_GET['id'])) {
-            $assessmentId = Sanitize::onlyInt($_GET['id']);
             $query = "SELECT COUNT(ias.id) FROM imas_assessment_sessions AS ias,imas_students WHERE ";
             $query .= "ias.assessmentid=:assessmentid AND ias.userid=imas_students.userid AND imas_students.courseid=:courseid";
             $stm = $DBH->prepare($query);
@@ -292,8 +291,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         if (!empty($copyFromId)) {
                 $stm = $DBH->prepare("SELECT timelimit,minscore,displaymethod,defpoints,defattempts,defpenalty,deffeedback,shuffle,gbcategory,password,cntingb,tutoredit,showcat,intro,summary,startdate,enddate,reviewdate,isgroup,groupmax,groupsetid,showhints,reqscorejson,reqscoretype,noprint,allowlate,eqnhelper,endmsg,caltag,calrtag,deffeedbacktext,showtips,exceptionpenalty,ltisecret,msgtoinstr,posttoforum,istutorial,defoutcome,extrefs FROM imas_assessments WHERE id=:id");
                 $stm->execute(array(':id'=>$copyFromId));
-
-                list($timelimit,$_POST['minscore'],$displayMethod,$defpoints,$defattempts,$defpenalty,$deffeedback,$shuffle,$grdebkcat,$assmpassword,$cntingb_int,$tutoredit,$shwqcat,$cpintro,$cpsummary,$cpstartdate,$cpenddate,$cpreviewdate,$isgroup,$grpmax,$grpsetid,$showhints,$reqscorejson,$reqscoretype,$_POST['noprint'],$allowlate,$eqnhelper,$endmsg,$_POST['caltagact'],$_POST['caltagrev'],$deffb,$showtips,$exceptpenalty,$ltisecret,$msgtoinstr,$posttoforum,$istutorial,$defoutcome,$extrefencoded) = $stm->fetch(PDO::FETCH_NUM);
+                $copyrow = $stm->fetch(PDO::FETCH_NUM);
+                if ($copyrow !== false) {
+                    list($timelimit,$_POST['minscore'],$displayMethod,$defpoints,$defattempts,$defpenalty,$deffeedback,$shuffle,$grdebkcat,$assmpassword,$cntingb_int,$tutoredit,$shwqcat,$cpintro,$cpsummary,$cpstartdate,$cpenddate,$cpreviewdate,$isgroup,$grpmax,$grpsetid,$showhints,$reqscorejson,$reqscoretype,$_POST['noprint'],$allowlate,$eqnhelper,$endmsg,$_POST['caltagact'],$_POST['caltagrev'],$deffb,$showtips,$exceptpenalty,$ltisecret,$msgtoinstr,$posttoforum,$istutorial,$defoutcome,$extrefencoded) = $copyrow;
+                }
                 if (isset($_POST['copyinstr'])) {
                     if (($introjson=json_decode($cpintro))!==null) { //is json intro
                         $_POST['intro'] = $introjson[0];
@@ -372,7 +373,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 						if (isset($_GET['id'])) {  //already have id; update
 							$stm = $DBH->prepare("SELECT * FROM imas_assessments WHERE id=:id");
-							$stm->execute(array(':id'=>$_GET['id']));
+							$stm->execute(array(':id'=>$assessmentId));
 							$curassess = $stm->fetch(PDO::FETCH_ASSOC);
 
                 if ($isgroup==0) { //set agroupid=0 if switching from groups to not groups
@@ -451,7 +452,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				//update ptsposs field
 				if (isset($_POST['defpoints'])) {
 					require_once "../includes/updateptsposs.php";
-					updatePointsPossible($_GET['id'], $curassess['itemorder'], $_POST['defpoints']);
+					updatePointsPossible($assessmentId, $curassess['itemorder'], $_POST['defpoints']);
 				}
 			}
 
@@ -459,7 +460,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				//removed default feedback text; remove it from existing attempts
 				$updatefb = $DBH->prepare("UPDATE imas_assessment_sessions SET feedback=? WHERE id=?");
 				$stm = $DBH->prepare("SELECT id,feedback FROM imas_assessment_sessions WHERE assessmentid=?");
-				$stm->execute(array($_GET['id']));
+				$stm->execute(array($assessmentId));
 				while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 					$fbjson = json_decode($row['feedback'], true);
 					if ($fbjson === null) {
@@ -549,7 +550,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 $blocktree = explode('-',$block);
                 $sub =& $items;
                 for ($i=1;$i<count($blocktree);$i++) {
-                    $sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+                    $bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+                    if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+                        break;
+                    }
+                    $sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
                 }
                 if ($totb=='b') {
                     $sub[] = $itemid;

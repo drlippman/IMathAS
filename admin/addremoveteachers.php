@@ -182,19 +182,20 @@ if (isset($_POST['remove']) && is_array($_POST['remove'])) {
 }
 
 $from = 'admin2';
-if (!empty($_GET['from'])) {
-	if ($_GET['from']=='home') {
+$rawfrom = Sanitize::onlyString($_GET['from'] ?? '');
+if ($rawfrom !== '') {
+	if ($rawfrom=='home') {
 		$from = 'home';
 		$backloc = '../index.php';
-	} else if ($_GET['from']=='admin2') {
+	} else if ($rawfrom=='admin2') {
 		$from = 'admin2';
 		$backloc = 'admin2.php';
-	} else if (substr($_GET['from'],0,2)=='ud') {
-		$userdetailsuid = Sanitize::onlyInt(substr($_GET['from'],2));
+	} else if (substr($rawfrom,0,2)=='ud') {
+		$userdetailsuid = Sanitize::onlyInt(substr($rawfrom,2));
 		$from = 'ud'.$userdetailsuid;
 		$backloc = 'userdetails.php?id='.Sanitize::encodeUrlParam($userdetailsuid);
-	} else if (substr($_GET['from'],0,2)=='gd') {
-		$groupdetailsgid = Sanitize::onlyInt(substr($_GET['from'],2));
+	} else if (substr($rawfrom,0,2)=='gd') {
+		$groupdetailsgid = Sanitize::onlyInt(substr($rawfrom,2));
 		$from = 'gd'.$groupdetailsgid;
 		$backloc = 'admin2.php?groupdetails='.Sanitize::encodeUrlParam($groupdetailsgid);
 	}
@@ -235,9 +236,9 @@ if ($from == 'admin') {
 	echo "<a href=\"admin2.php\">Admin</a> &gt; ";
 } else if ($from == 'admin2') {
 	echo '<a href="admin2.php">'._('Admin').'</a> &gt; ';
-} else if (substr($_GET['from'],0,2)=='ud') {
+} else if (substr($rawfrom,0,2)=='ud') {
 	echo '<a href="admin2.php">'._('Admin').'</a> &gt; <a href="'.$backloc.'">'._('User Details').'</a> &gt; ';
-} else if (substr($_GET['from'],0,2)=='gd') {
+} else if (substr($rawfrom,0,2)=='gd') {
 	echo '<a href="admin2.php">'._('Admin').'</a> &gt; <a href="'.$backloc.'">'._('Group Details').'</a> &gt; ';
 }
 echo "$pagetitle</div>\n";

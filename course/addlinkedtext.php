@@ -38,9 +38,9 @@ $body = "";
 $useeditor = "text,summary";
 $editorpublicids = "text,summary"; //editors for course-page text: uploads stored publicly (instructors only)
 
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 if (!empty($_GET['id'])) {
     $linkid = Sanitize::onlyInt($_GET['id']);
 	$curBreadcrumb .= "&gt; "._("Modify Link")."\n";
@@ -319,7 +319,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$blocktree = explode('-',$block);
 			$sub =& $items;
 			for ($i=1;$i<count($blocktree);$i++) {
-				$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+				$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+				if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+					break;
+				}
+				$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 			}
 			if ($totb=='b') {
 				$sub[] = $itemid;
@@ -363,6 +367,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm = $DBH->prepare("SELECT * FROM imas_linkedtext WHERE id=:id");
 			$stm->execute(array(':id'=>$linkid));
 			$line = $stm->fetch(PDO::FETCH_ASSOC);
+			if ($line === false) {
+				echo _("Invalid ID");
+				exit;
+			}
 			$startdate = $line['startdate'];
 			$enddate = $line['enddate'];
 			$gbcat = 0;

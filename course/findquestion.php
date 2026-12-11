@@ -16,8 +16,8 @@ if (!(isset($teacherid))) {
     $overwriteBody = 1;
     $body = _("You need to log in as a teacher to access this page");
 } else {	//PERMISSIONS ARE OK, PERFORM DATA MANIPULATION
-    $cid = Sanitize::courseId($_GET['cid']);
-    $aid = Sanitize::onlyInt($_GET['aid']);
+    $cid = Sanitize::courseId($_GET['cid'] ?? 0);
+    $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
     if (!empty($_GET['from']) && $_GET['from'] == 'addq2') {
         $addq = 'addquestions2';
         $from = 'addq2';

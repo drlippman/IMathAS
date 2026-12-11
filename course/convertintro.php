@@ -4,13 +4,13 @@ require_once "../init.php";
 require_once "../includes/htmLawed.php";
 require_once "../includes/convertintro.php";
 
-$cid = Sanitize::courseId($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
-
 if (!isset($teacherid)) {
 	echo "You are not authorized for this action";
 	exit;
 }
+
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 
 if (isset($_POST['convert']) && $_POST['convert']=='all') {
 	$stm = $DBH->prepare("SELECT intro,id,name FROM imas_assessments WHERE courseid=:courseid");

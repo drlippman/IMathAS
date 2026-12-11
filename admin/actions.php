@@ -16,25 +16,26 @@ if (isset($CFG['hooks']['admin/actions'])) {
 	require_once $CFG['hooks']['admin/actions'];
 }
 
-if (!isset($_POST['action'])) { exit; }
+if (!isset($_POST['action']) || !is_string($_POST['action'])) { exit; }
 
 $from = 'admin';
-if (isset($_GET['from'])) {
-	if ($_GET['from']=='home') {
+$rawfrom = Sanitize::onlyString($_GET['from'] ?? '');
+if ($rawfrom !== '') {
+	if ($rawfrom=='home') {
 		$from = 'home';
-	} else if ($_GET['from']=='admin2') {
+	} else if ($rawfrom=='admin2') {
 		$from = 'admin2';
-	} else if ($_GET['from']=='userreports') {
+	} else if ($rawfrom=='userreports') {
 		$from = 'userreports';
-	} else if (substr($_GET['from'],0,2)=='ud') {
-		$userdetailsuid = Sanitize::onlyInt(substr($_GET['from'],2));
+	} else if (substr($rawfrom,0,2)=='ud') {
+		$userdetailsuid = Sanitize::onlyInt(substr($rawfrom,2));
 		$from = 'ud'.$userdetailsuid;
 		$backloc = 'userdetails.php?id='.$userdetailsuid;
-	} else if (substr($_GET['from'],0,2)=='gd') {
-		$groupdetailsgid = Sanitize::onlyInt(substr($_GET['from'],2));
+	} else if (substr($rawfrom,0,2)=='gd') {
+		$groupdetailsgid = Sanitize::onlyInt(substr($rawfrom,2));
 		$from = 'gd'.$groupdetailsgid;
 		$backloc = 'admin2.php?groupdetails='.Sanitize::encodeUrlParam($groupdetailsgid);
-	} else if ($_GET['from']=='unhide') {
+	} else if ($rawfrom=='unhide') {
 		$from = 'unhide';
 		$backloc = 'unhidefromcourselist.php?type=teach';
 	} 
@@ -45,9 +46,9 @@ if ($from=='admin') {
 	$breadcrumbbase .= '<a href="admin2.php">Admin</a> &gt; ';
 } else if ($from == 'userreports') {
 	$breadcrumbbase .= '<a href="userreports.php">'._('User Reports').'</a> &gt; ';
-} else if (substr($_GET['from'],0,2)=='ud') {
+} else if (substr($rawfrom,0,2)=='ud') {
 	$breadcrumbbase .= '<a href="admin2.php">'._('Admin').'</a> &gt; <a href="'.$backloc.'">'._('User Details').'</a> &gt; ';
-} else if (substr($_GET['from'],0,2)=='gd') {
+} else if (substr($rawfrom,0,2)=='gd') {
 	$breadcrumbbase .= '<a href="admin2.php">'._('Admin').'</a> &gt; <a href="'.$backloc.'">'._('Group Details').'</a> &gt; ';
 } else if ($from == 'unhide') {
     $breadcrumbbase .= '<a href="'.$backloc.'">'._('Unhide Courses').'</a> &gt; ';
@@ -59,15 +60,16 @@ switch($_POST['action']) {
 			echo _("You don't have the authority for this action");
 			break;
 		}
-		if (!isset($_POST['challenge']) || $_POST['challenge'] !== $_SESSION['secchallenge']) {
+		if (!isset($_POST['challenge']) || $_POST['challenge'] !== ($_SESSION['secchallenge'] ?? '')) {
 			echo _('Error');
 			exit;
 		}
 		if ($_POST['newrights']>$myrights) {
 			$_POST['newrights'] = $myrights;
 		}
+		$uid = Sanitize::onlyInt($_GET['id'] ?? 0);
 		$stm = $DBH->prepare("SELECT rights,groupid,jsondata,SID,FirstName,LastName,email,specialrights,mfa FROM imas_users WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
+		$stm->execute(array(':id'=>$uid));
 		$row = $stm->fetch(PDO::FETCH_NUM);
 		if ($row === false) {
 			echo _("invalid id");
@@ -80,7 +82,7 @@ switch($_POST['action']) {
 		}
 
 		$stm = $DBH->prepare("SELECT id FROM imas_users WHERE SID=:SID");
-		$stm->execute(array(':SID'=>Sanitize::stripHtmlTags($_POST['SID'])));
+		$stm->execute(array(':SID'=>Sanitize::stripHtmlTags($_POST['SID'] ?? '')));
 		$row = $stm->fetch(PDO::FETCH_NUM);
 		$chgSID = true;
 		if ($row != null) {
@@ -115,7 +117,7 @@ switch($_POST['action']) {
 			$_POST['newrights'] = $myrights;
 		}
 
-		$arr = array(':rights'=>$_POST['newrights'], ':specialrights'=>$specialrights, ':id'=>$_GET['id'],
+		$arr = array(':rights'=>$_POST['newrights'], ':specialrights'=>$specialrights, ':id'=>$uid,
 				':FirstName'=>Sanitize::stripHtmlTags($_POST['firstname']),
 				':LastName'=>Sanitize::stripHtmlTags($_POST['lastname']),
 				':email'=>Sanitize::stripHtmlTags($_POST['email']));
@@ -171,7 +173,7 @@ switch($_POST['action']) {
 			if (isset($_POST['doresetpw'])) {
 				$query .= ',password=:password,forcepwreset=1';
 			}
-            if ($myrights == 100 && $_GET['id'] != $userid && !isset($_SESSION['emulateuseroriginaluser']) && !empty($_POST['clearMFA'])) {
+            if ($myrights == 100 && $uid != $userid && !isset($_SESSION['emulateuseroriginaluser']) && !empty($_POST['clearMFA'])) {
                 $query .= ",MFA=''";
             }
 			$query .= " WHERE id=:id";
@@ -179,7 +181,7 @@ switch($_POST['action']) {
 			$stm->execute($arr);
 			$userUpdated = $stm->rowCount() > 0;
 			$stm = $DBH->prepare("UPDATE imas_libraries SET groupid=:groupid WHERE ownerid=:ownerid");
-			$stm->execute(array(':groupid'=>$newgroup, ':ownerid'=>$_GET['id']));
+			$stm->execute(array(':groupid'=>$newgroup, ':ownerid'=>$uid));
 		} else {
 			$newgroup = $groupid;
 			$arr[':groupid'] = $groupid;
@@ -206,7 +208,7 @@ switch($_POST['action']) {
 			if (!empty($_POST['removefromgroup'])) {
 				// fix library group
 				$stm = $DBH->prepare("UPDATE imas_libraries SET groupid=0 WHERE ownerid=:ownerid");
-				$stm->execute(array(':ownerid'=>$_GET['id']));
+				$stm->execute(array(':ownerid'=>$uid));
 			}
 		}
 
@@ -238,12 +240,12 @@ switch($_POST['action']) {
 				$chglog['oldgroupid'] = $oldgroupid;
 				$chglog['newgroupid'] = $newgroup;
 			}
-			if ($myrights == 100 && $_GET['id'] != $userid && !isset($_SESSION['emulateuseroriginaluser']) && !empty($_POST['clearMFA']) && $oldmfa != '') {
+			if ($myrights == 100 && $uid != $userid && !isset($_SESSION['emulateuseroriginaluser']) && !empty($_POST['clearMFA']) && $oldmfa != '') {
 				$chglog['clearmfa'] = 1;
 			}
 			if (!empty($chglog)) {
 				$chglog['by'] = $userid;
-				addAccountChangeLog($_GET['id'], $chglog);
+				addAccountChangeLog($uid, $chglog);
 			}
 		}
 
@@ -252,7 +254,7 @@ switch($_POST['action']) {
             if (isset($CFG['GEN']['enrollonnewinstructor']) || isset($CFG['GEN']['enrolloninstructorapproval'])) {
                 $allInstrEnroll = array_unique(array_merge($CFG['GEN']['enrollonnewinstructor'] ?? [], $CFG['GEN']['enrolloninstructorapproval'] ?? [])); 
                 $stm = $DBH->prepare("SELECT courseid FROM imas_students WHERE userid=?");
-                $stm->execute([$_GET['id']]);
+                $stm->execute([$uid]);
                 $existingEnroll = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
                 $toEnroll = array_diff($allInstrEnroll, $existingEnroll);
                 if (count($toEnroll) > 0) {
@@ -260,7 +262,7 @@ switch($_POST['action']) {
                     $valvals = array();
                     foreach ($toEnroll as $ncid) {
                         $valbits[] = "(?,?)";
-                        array_push($valvals, $_GET['id'], $ncid);
+                        array_push($valvals, $uid, $ncid);
                     }
                     $stm = $DBH->prepare("INSERT INTO imas_students (userid,courseid) VALUES ".implode(',',$valbits));
                     $stm->execute($valvals);
@@ -271,16 +273,16 @@ switch($_POST['action']) {
 			//log new account
 			$now = time();
 			$stm = $DBH->prepare("INSERT INTO imas_log (time, log) VALUES (:now, :log)");
-			$stm->execute(array(':now'=>$now, ':log'=>"New Instructor Request: ".Sanitize::onlyInt($_GET['id']).":: Group: $newgroup, upgraded by $userid"));
+			$stm->execute(array(':now'=>$now, ':log'=>"New Instructor Request: ".$uid.":: Group: $newgroup, upgraded by $userid"));
 
 			$stm = $DBH->prepare("SELECT reqdata FROM imas_instr_acct_reqs WHERE userid=?");
-			$stm->execute(array($_GET['id']));
+			$stm->execute(array($uid));
 			$reqdata = $stm->fetchColumn(0);
 
 			if ($reqdata === false) {
 				$reqdata = array('upgraded'=>$now, 'actions'=>array(array('on'=>$now, 'by'=>$userid, 'status'=>11, 'via'=>'chgrights')));
 				$stm = $DBH->prepare("INSERT INTO imas_instr_acct_reqs (userid,status,reqdate,reqdata) VALUES (?,11,?,?)");
-				$stm->execute(array($_GET['id'], $now, json_encode($reqdata)));
+				$stm->execute(array($uid, $now, json_encode($reqdata)));
 			} else {
 				$reqdata = json_decode($reqdata, true);
 				if (!isset($reqdata['actions'])) {
@@ -288,7 +290,7 @@ switch($_POST['action']) {
 				}
 				$reqdata['actions'][] = array('on'=>$now, 'by'=>$userid, 'status'=>11, 'via'=>'chgrights');
 				$stm = $DBH->prepare("UPDATE imas_instr_acct_reqs SET reqdata=? where userid=?");
-				$stm->execute(array(json_encode($reqdata), $_GET['id']));
+				$stm->execute(array(json_encode($reqdata), $uid));
 			}
 
 		} else if ($oldrights>10 && $_POST['newrights']<=10 && 
@@ -298,11 +300,11 @@ switch($_POST['action']) {
 
 			require_once "../includes/unenroll.php";
 			foreach ($allInstrEnroll as $ncid) {
-				unenrollstu($ncid, array($_GET['id']));
+				unenrollstu($ncid, array($uid));
 			}
 		}
 
-		if ($chgSID==false && $row[0]!=$_GET['id']) {
+		if ($chgSID==false && $row[0]!=$uid) {
 			echo "Username in use - left unchanged";
 			exit;
 		}
@@ -317,13 +319,13 @@ switch($_POST['action']) {
 		}
 		if ($myrights < 100) {
 			$stm = $DBH->prepare("UPDATE imas_users SET password=:password WHERE id=:id AND groupid=:groupid AND rights<100");
-			$stm->execute(array(':password'=>$pwhash, ':id'=>$_GET['id'], ':groupid'=>$groupid));
+			$stm->execute(array(':password'=>$pwhash, ':id'=>Sanitize::onlyInt($_GET['id'] ?? 0), ':groupid'=>$groupid));
 		} else {
 			$stm = $DBH->prepare("UPDATE imas_users SET password=:password WHERE id=:id");
-			$stm->execute(array(':password'=>$pwhash, ':id'=>$_GET['id']));
+			$stm->execute(array(':password'=>$pwhash, ':id'=>Sanitize::onlyInt($_GET['id'] ?? 0)));
 		}
 		if ($stm->rowCount() > 0) {
-			addAccountChangeLog($_GET['id'], ['resetpw'=>1, 'by'=>$userid]);
+			addAccountChangeLog(Sanitize::onlyInt($_GET['id'] ?? 0), ['resetpw'=>1, 'by'=>$userid]);
 		}
 		break;
 	case "anonuser":
@@ -567,10 +569,15 @@ switch($_POST['action']) {
 			}
 		}
 		if (isset($_GET['id'])) {
+			$cid = Sanitize::onlyInt($_GET['id']);
 			$stm = $DBH->prepare("SELECT ic.*,iu.groupid FROM imas_courses AS ic
 				JOIN imas_users AS iu ON ic.ownerid=iu.id WHERE ic.id=:id");
-			$stm->execute(array(':id'=>$_GET['id']));
+			$stm->execute(array(':id'=>$cid));
 			$old_course_settings = $stm->fetch(PDO::FETCH_ASSOC);
+			if ($old_course_settings === false) {
+				echo "Invalid ID";
+				exit;
+			}
 			if (isset($CFG['cleanup']['groups'][$groupid]['allowoptout'])) {
 				$allowoptout = $CFG['cleanup']['groups'][$groupid]['allowoptout'];
 			} else {
@@ -816,7 +823,7 @@ switch($_POST['action']) {
 			}
 			if (!empty($changesToLog)) {
 				TeacherAuditLog::addTracking(
-						intval($_GET['id']),
+						$cid,
 						"Course Settings Change",
 						null,
 						$changesToLog
@@ -825,30 +832,30 @@ switch($_POST['action']) {
 
 			//call hook, if defined
 			if (function_exists('onModCourse')) {
-				onModCourse($_GET['id'], $userid, $myrights, $groupid);
+				onModCourse($cid, $userid, $myrights, $groupid);
 			}
 
 			if ($stm->rowCount()>0) {
 				if ($setdatesbylti==1) {
 					$stm = $DBH->prepare("UPDATE imas_assessments SET date_by_lti=1 WHERE date_by_lti=0 AND courseid=:cid");
-					$stm->execute(array(':cid'=>$_GET['id']));
+					$stm->execute(array(':cid'=>$cid));
 				} else {
 					//undo it - doesn't restore dates
 					$stm = $DBH->prepare("UPDATE imas_assessments SET date_by_lti=0 WHERE date_by_lti>0 AND courseid=:cid");
-					$stm->execute(array(':cid'=>$_GET['id']));
+					$stm->execute(array(':cid'=>$cid));
 					//remove is_lti from exceptions with latepasses
 					$query = "UPDATE imas_exceptions JOIN imas_assessments ";
 					$query .= "ON imas_exceptions.assessmentid=imas_assessments.id AND imas_exceptions.itemtype='A' ";
 					$query .= "SET imas_exceptions.is_lti=0 ";
 					$query .= "WHERE imas_exceptions.is_lti>0 AND imas_exceptions.islatepass>0 AND imas_assessments.courseid=:cid";
 					$stm = $DBH->prepare($query);
-					$stm->execute(array(':cid'=>$_GET['id']));
+					$stm->execute(array(':cid'=>$cid));
 					//delete any other is_lti exceptions
 					$query = "DELETE imas_exceptions FROM imas_exceptions JOIN imas_assessments ";
 					$query .= "ON imas_exceptions.assessmentid=imas_assessments.id AND imas_exceptions.itemtype='A' ";
 					$query .= "WHERE imas_exceptions.is_lti>0 AND imas_exceptions.islatepass=0 AND imas_assessments.courseid=:cid";
 					$stm = $DBH->prepare($query);
-					$stm->execute(array(':cid'=>$_GET['id']));
+					$stm->execute(array(':cid'=>$cid));
 				}
                 // fix any latepass-based exceptions to not exceed course end date
                 $query = "UPDATE imas_exceptions JOIN imas_assessments ";
@@ -856,7 +863,7 @@ switch($_POST['action']) {
                 $query .= "SET imas_exceptions.enddate = ? ";
                 $query .= "WHERE imas_exceptions.enddate > ? AND imas_exceptions.islatepass>0 AND imas_assessments.courseid=?";
                 $stm = $DBH->prepare($query);
-                $stm->execute([$enddate,$enddate,$_GET['id']]);
+                $stm->execute([$enddate,$enddate,$cid]);
 			}
 		} else { //new course
 
@@ -890,7 +897,9 @@ switch($_POST['action']) {
 				$stm = $DBH->prepare($query);
 				$stm->execute(array(':id'=>intval($_POST['usetemplate'])));
 				$ctcinfo = $stm->fetch(PDO::FETCH_ASSOC);
-				if ($ctcinfo['copyrights']<0 && $ctcinfo['ownerid'] != $courseownerid) {
+				if ($ctcinfo === false) {
+					$_POST['usetemplate'] = 0;
+				} else if ($ctcinfo['copyrights']<0 && $ctcinfo['ownerid'] != $courseownerid) {
 					$_POST['usetemplate'] = 0; //copying not allowed
 				} else if (($ctcinfo['copyrights']==0 && $ctcinfo['ownerid'] != $courseownerid) ||
 					($ctcinfo['copyrights']==1 && $ctcinfo['groupid']!=$groupid)) {
@@ -1133,11 +1142,12 @@ switch($_POST['action']) {
 		break;
 	case "delete":
 		if ($myrights < 40) { echo "You don't have the authority for this action"; break;}
+		$delcid = Sanitize::onlyInt($_GET['id'] ?? 0);
 		if (isset($CFG['GEN']['doSafeCourseDelete']) && $CFG['GEN']['doSafeCourseDelete']==true) {
 			$oktodel = false;
 			if ($myrights < 75) {
 				$stm = $DBH->prepare("SELECT id FROM imas_courses WHERE id=:id AND ownerid=:ownerid");
-				$stm->execute(array(':id'=>$_GET['id'], ':ownerid'=>$userid));
+				$stm->execute(array(':id'=>$delcid, ':ownerid'=>$userid));
 				if ($stm->fetchColumn() !== false) {
 					$oktodel = true;
 				}
@@ -1145,20 +1155,20 @@ switch($_POST['action']) {
 				$oktodel = true;
 			} else {
 				$stm = $DBH->prepare("SELECT imas_courses.id FROM imas_courses,imas_users WHERE imas_courses.id=:id AND imas_courses.ownerid=imas_users.id AND imas_users.groupid=:groupid");
-				$stm->execute(array(':id'=>$_GET['id'], ':groupid'=>$groupid));
+				$stm->execute(array(':id'=>$delcid, ':groupid'=>$groupid));
 				if ($stm->fetchColumn() !== false) {
 					$oktodel = true;
 				}
 			}
 			if ($oktodel) {
 				$stm = $DBH->prepare("UPDATE imas_courses SET available=4 WHERE id=:id");
-				$stm->execute(array(':id'=>$_GET['id']));
+				$stm->execute(array(':id'=>$delcid));
 			}
 			break;
 		} else {
 			require_once "../includes/delcourse.php";
 			$stm = $DBH->prepare("SELECT ic.ownerid,iu.groupid FROM imas_courses AS ic JOIN imas_users AS iu ON ic.ownerid=iu.id WHERE ic.id=:id");
-			$stm->execute(array(':id'=>$_GET['id']));
+			$stm->execute(array(':id'=>$delcid));
 			$userdata = $stm->fetch(PDO::FETCH_ASSOC);
 			$isOK = false;
 			if ($userdata === false) {
@@ -1177,7 +1187,7 @@ switch($_POST['action']) {
 				$isOK = false;
 			}
 			if ($isOK) {
-				deleteCourse($_GET['id']);
+				deleteCourse($delcid);
 			} else {
 				break;
 			}
@@ -1188,7 +1198,7 @@ switch($_POST['action']) {
 			echo 'Error: Unauthorized';
 			exit;
 		}
-		if ($_POST['uid']!== null && intval($_POST['uid'])>0) {
+		if (isset($_POST['uid']) && intval($_POST['uid'])>0) {
 			$uid = Sanitize::onlyInt($_POST['uid']);
 			if ($myrights < 75 && $uid != $userid) {
 				echo 'Error: Unauthorized';
@@ -1204,14 +1214,15 @@ switch($_POST['action']) {
 		} else {
 			$uid = $userid;
 		}
+		$remcid = Sanitize::onlyInt($_POST['id'] ?? 0);
 		$stm = $DBH->prepare("SELECT ownerid FROM imas_courses WHERE id=?");
-		$stm->execute(array($_POST['id']));
+		$stm->execute(array($remcid));
 		$courseownerid = $stm->fetchColumn(0);
 		if ($courseownerid==$uid) {
 			echo 'Error: Can not remove yourself as a teacher from a course you own';
 		} else {
 			$stm = $DBH->prepare("DELETE FROM imas_teachers WHERE userid=? AND courseid=?");
-			$stm->execute(array($uid, $_POST['id']));
+			$stm->execute(array($uid, $remcid));
 			if ($stm->rowCount()>0) {
 				echo 'OK';
 			} else {
@@ -1279,29 +1290,30 @@ switch($_POST['action']) {
 		break;
 	case "modgroup":
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
+		$gid = Sanitize::onlyInt($_GET['id'] ?? 0);
 		$stm = $DBH->prepare("SELECT id FROM imas_groups WHERE name=:name AND id<>:id");
-		$stm->execute(array(':name'=>$_POST['gpname'], ':id'=>$_GET['id']));
+		$stm->execute(array(':name'=>$_POST['gpname'], ':id'=>$gid));
 		if ($stm->fetchColumn() !== false) {
-			echoSimplePage("Group name already exists.  <a href=\"forms.php?action=modgroup&id=".Sanitize::encodeUrlParam($_GET['id'])."\">Try again</a>", _('Error'));
+			echoSimplePage("Group name already exists.  <a href=\"forms.php?action=modgroup&id=$gid\">Try again</a>", _('Error'));
 			exit;
 		}
 		$stm = $DBH->prepare("UPDATE imas_groups SET name=:name,parent=:parent WHERE id=:id");
-		$stm->execute(array(':name'=>$_POST['gpname'], ':parent'=>$_POST['parentid'], ':id'=>$_GET['id']));
+		$stm->execute(array(':name'=>$_POST['gpname'], ':parent'=>Sanitize::onlyInt($_POST['parentid'] ?? 0), ':id'=>$gid));
 
 		//call hook, if defined
 		if (function_exists('onModGroup')) {
-			onModGroup($_GET['id'], $userid, $myrights, $groupid);
+			onModGroup($gid, $userid, $myrights, $groupid);
 		}
 
 		break;
 	case "mergegroups":
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
-		if (empty($_POST['group']) || empty($_GET['id'])) {
+		$oldgroup = Sanitize::onlyInt($_GET['id'] ?? 0);
+		$newgroup = Sanitize::onlyInt($_POST['group'] ?? 0);
+		if (empty($newgroup) || empty($oldgroup)) {
 			echo 'Invalid group';
 			exit;
 		}
-		$oldgroup = $_GET['id'];
-		$newgroup = $_POST['group'];
 		$stm = $DBH->prepare('UPDATE imas_libraries SET groupid=? WHERE groupid=?');
 		$stm->execute(array($newgroup, $oldgroup));
 		$stm = $DBH->prepare('UPDATE imas_users SET groupid=? WHERE groupid=?');
@@ -1317,16 +1329,17 @@ switch($_POST['action']) {
   		break;
 	case "delgroup":
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
+		$gid = Sanitize::onlyInt($_GET['id'] ?? 0);
 		$stm = $DBH->prepare("DELETE FROM imas_groups WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
+		$stm->execute(array(':id'=>$gid));
 		$stm = $DBH->prepare("UPDATE imas_users SET groupid=0 WHERE groupid=:groupid");
-		$stm->execute(array(':groupid'=>$_GET['id']));
+		$stm->execute(array(':groupid'=>$gid));
 		$stm = $DBH->prepare("UPDATE imas_libraries SET groupid=0 WHERE groupid=:groupid");
-		$stm->execute(array(':groupid'=>$_GET['id']));
+		$stm->execute(array(':groupid'=>$gid));
 		break;
 	case "modltidomaincred":
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
-		if ($_GET['id']=='new') {
+		if (isset($_GET['id']) && $_GET['id']=='new') {
 			$query = "INSERT INTO imas_users (email,FirstName,LastName,SID,password,rights,groupid) VALUES ";
 			$query .= "(:email, :FirstName, :LastName, :SID, :password, :rights, :groupid)";
 			$stm = $DBH->prepare($query);
@@ -1337,13 +1350,13 @@ switch($_POST['action']) {
 			$query .= "SID=:SID,password=:password,rights=:rights,groupid=:groupid WHERE id=:id";
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':email'=>$_POST['ltidomain'], ':FirstName'=>$_POST['ltidomain'], ':SID'=>$_POST['ltikey'],
-				':password'=>$_POST['ltisecret'], ':rights'=>$_POST['createinstr'], ':groupid'=>$_POST['groupid'], ':id'=>$_GET['id']));
+				':password'=>$_POST['ltisecret'], ':rights'=>$_POST['createinstr'], ':groupid'=>$_POST['groupid'], ':id'=>Sanitize::onlyInt($_GET['id'] ?? 0)));
 		}
 		break;
 	case "delltidomaincred":
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
 		$stm = $DBH->prepare("DELETE FROM imas_users WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
+		$stm->execute(array(':id'=>Sanitize::onlyInt($_GET['id'] ?? 0)));
 		break;
 	case "modfedpeers":
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
@@ -1351,9 +1364,11 @@ switch($_POST['action']) {
 		// a secret that is new or changed must be long enough; an unchanged existing one is left alone
 		$newsecret = (string) ($_POST['secret'] ?? '');
 		$checksecret = true;
-		if ($_GET['id'] != 'new') {
+		$isnewpeer = (isset($_GET['id']) && $_GET['id'] == 'new');
+		$peerid = $isnewpeer ? 0 : Sanitize::onlyInt($_GET['id'] ?? 0);
+		if (!$isnewpeer) {
 			$stm = $DBH->prepare("SELECT secret FROM imas_federation_peers WHERE id=:id");
-			$stm->execute(array(':id'=>$_GET['id']));
+			$stm->execute(array(':id'=>$peerid));
 			$oldsecret = $stm->fetchColumn();
 			if ($oldsecret !== false && $oldsecret === $newsecret) { $checksecret = false; }
 		}
@@ -1367,15 +1382,15 @@ switch($_POST['action']) {
 			$pagetitle = _('Federation Peer');
 			require_once "../header.php";
 			echo '<p class="noticetext">' . Sanitize::encodeStringForDisplay($fedErr) . '</p>';
-			if ($_GET['id'] == 'new') {
+			if ($isnewpeer) {
 				echo '<p><a href="forms.php?action=listfedpeers&from=' . Sanitize::encodeUrlParam($from) . '">' . _('Go back') . '</a></p>';
 			} else {
-				echo '<p><a href="forms.php?action=modfedpeers&id=' . Sanitize::onlyInt($_GET['id']) . '&from=' . Sanitize::encodeUrlParam($from) . '">' . _('Go back') . '</a></p>';
+				echo '<p><a href="forms.php?action=modfedpeers&id=' . $peerid . '&from=' . Sanitize::encodeUrlParam($from) . '">' . _('Go back') . '</a></p>';
 			}
 			require_once "../footer.php";
 			exit;
 		}
-		if ($_GET['id']=='new') {
+		if ($isnewpeer) {
 			$query = "INSERT INTO imas_federation_peers (peername,peerdescription,secret,url,lastpull) VALUES ";
 			$query .= "(:peername, :peerdescription, :secret, :url, 0)";
 			$stm = $DBH->prepare($query);
@@ -1385,7 +1400,7 @@ switch($_POST['action']) {
 			$query = "UPDATE imas_federation_peers SET peername=:peername,peerdescription=:peerdescription,secret=:secret,url=:url WHERE id=:id";
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':peername'=>$_POST['peername'], ':peerdescription'=>$_POST['peerdescription'],
-				':secret'=>$_POST['secret'], ':url'=>$_POST['url'], ':id'=>$_GET['id']));
+				':secret'=>$_POST['secret'], ':url'=>$_POST['url'], ':id'=>$peerid));
 		}
 		header('Location: ' . $GLOBALS['basesiteurl'] . '/admin/forms.php?action=listfedpeers&from='.Sanitize::encodeUrlParam($from));
 		exit;
@@ -1393,7 +1408,7 @@ switch($_POST['action']) {
 	case "delfedpeers":
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
 		// also remove what was recorded about syncing with this peer
-		$delpeerid = intval($_GET['id']);
+		$delpeerid = Sanitize::onlyInt($_GET['id'] ?? 0);
 		foreach (array('imas_federation_items', 'imas_federation_staged', 'imas_federation_pulls') as $feddeltable) {
 			$stm = $DBH->prepare("DELETE FROM $feddeltable WHERE peerid=:id");
 			$stm->execute(array(':id'=>$delpeerid));
@@ -1405,14 +1420,15 @@ switch($_POST['action']) {
 		break;
 	case "removediag":
 		if ($myrights <60) { echo "You don't have the authority for this action"; break;}
+		$diagid = Sanitize::onlyInt($_GET['id'] ?? 0);
 		$stm = $DBH->prepare("SELECT imas_users.id,imas_users.groupid FROM imas_users JOIN imas_diags ON imas_users.id=imas_diags.ownerid AND imas_diags.id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
+		$stm->execute(array(':id'=>$diagid));
 		$row = $stm->fetch(PDO::FETCH_NUM);
-		if (($myrights<75 && $row[0]==$userid) || ($myrights==75 && $row[1]==$groupid) || $myrights==100) {
+		if ($row !== false && (($myrights<75 && $row[0]==$userid) || ($myrights==75 && $row[1]==$groupid) || $myrights==100)) {
 			$stm = $DBH->prepare("DELETE FROM imas_diags WHERE id=:id");
-			$stm->execute(array(':id'=>$_GET['id']));
+			$stm->execute(array(':id'=>$diagid));
 			$stm = $DBH->prepare("DELETE FROM imas_diag_onetime WHERE diag=:diag");
-			$stm->execute(array(':diag'=>$_GET['id']));
+			$stm->execute(array(':diag'=>$diagid));
 		}
 		break;
 	case "entermfa":
