@@ -22,7 +22,7 @@ $istutor = isset($tutorid);
 $threadsperpage = $listperpage;
 
 $cid = Sanitize::courseId($_GET['cid']);
-$forumid = Sanitize::onlyInt($_GET['forum']);
+$forumid = Sanitize::onlyInt($_GET['forum'] ?? 0);
 if (!isset($_GET['page']) || $_GET['page']=='') {
 	$page = 1;
 } else {
