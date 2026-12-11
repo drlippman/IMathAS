@@ -70,6 +70,7 @@ $midtoday = mktime(12,0,0,$curmonum,$dayofmo,$curyr)+$serveroffset;
 
 $hdrs = array();
 $ids = array();
+$dates = array();
 
 $lastmo = '';
 for ($i=0;$i<7*$callength;$i++) {

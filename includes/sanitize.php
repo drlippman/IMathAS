@@ -242,6 +242,9 @@ class Sanitize
 	 */
 	public static function encodeUrlParam($string)
 	{
+		if (!is_scalar($string)) {
+			return '';
+		}
 		$decoded = rawurldecode($string);
 		return rawurlencode($decoded);
 	}
@@ -567,7 +570,10 @@ class Sanitize
 	 */
 	public static function courseId($courseId)
 	{
-		if ("admin" == strtolower(trim($courseId ?? ''))) {
+		if (!is_scalar($courseId)) {
+			return 0;
+		}
+		if ("admin" == strtolower(trim($courseId))) {
 			return "admin";
 		} else {
 			return self::onlyInt($courseId);

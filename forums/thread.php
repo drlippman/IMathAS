@@ -33,6 +33,9 @@ if ($page < 1) {
 	if ($page == -1) { $_GET['type'] = 'new';}
 	else if ($page == -2) { $_GET['type'] = 'flagged';}
 	$page = 1;
+} else if ($page > 100000) {
+	// prevent (page-1)*perpage overflowing to a float in LIMIT
+	$page = 100000;
 }
 $type = $_GET['type'] ?? 'default';
 if (!in_array($type, ['default','new','flagged'], true)) {

@@ -23,7 +23,8 @@
 	if (!isset($_GET['page']) || $_GET['page']=='') {
 		$page = 1;
 	} else {
-		$page = Sanitize::onlyInt($_GET['page']);
+		// cap to prevent (page-1)*perpage overflowing to a float in LIMIT
+		$page = min(100000, Sanitize::onlyInt($_GET['page']));
 	}
 	if (isset($_GET['filtercid'])) {
 		$filtercid = Sanitize::onlyInt($_GET['filtercid']);

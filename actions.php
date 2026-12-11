@@ -974,6 +974,19 @@ require_once "includes/sanitize.php";
 			$pagetopper .= "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; Modify User Profile</div>\n";
 		}
 		$pagetopper .= '<div id="headerforms" class="pagetitle"><h1>Modify User Profile</h1></div>';
+		if (!isset($_POST['email']) || !isset($_POST['firstname'])) {
+			// form fields always present; empty POST usually means upload exceeded post_max_size
+			require_once "header.php";
+			echo $pagetopper;
+			if (!empty($_SERVER['CONTENT_LENGTH'])) {
+				echo _("No data was received. If you uploaded a picture, it may have been too large.");
+			} else {
+				echo _("No data was received.");
+			}
+			echo "  <a href=\"forms.php?action=chguserinfo$gb\">",_("Try Again"),"</a>\n";
+			require_once "footer.php";
+			exit;
+		}
 		require_once 'includes/userpics.php';
 		if (isset($_POST['msgnot'])) {
 			$msgnot = 1;
@@ -1014,7 +1027,7 @@ require_once "includes/sanitize.php";
 		foreach ($homelayout as $k=>$v) {
 			$homelayout[$k] = implode(',',$v);
 		}
-		$perpage = intval($_POST['perpage']);
+		$perpage = intval($_POST['perpage'] ?? 0);
 		if (isset($CFG['GEN']['fixedhomelayout']) && $CFG['GEN']['homelayout']) {
 			$deflayout = explode('|',$CFG['GEN']['homelayout']);
 			foreach ($CFG['GEN']['fixedhomelayout'] as $k) {
@@ -1024,7 +1037,7 @@ require_once "includes/sanitize.php";
 
 		$layoutstr = implode('|',$homelayout);
 		$chguserimg = '';
-		if (is_uploaded_file($_FILES['stupic']['tmp_name'])) {
+		if (isset($_FILES['stupic']) && is_uploaded_file($_FILES['stupic']['tmp_name'])) {
 			$savedimg = processImage($_FILES['stupic'],$userid,200,200);
 			if ($savedimg) {
 				processImage($_FILES['stupic'],'sm'.$userid,40,40);

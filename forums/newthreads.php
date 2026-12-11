@@ -14,6 +14,9 @@ $threadsperpage = $listperpage;
 $page = Sanitize::onlyInt($_GET['page'] ?? 1);
 if ($page < 1) {
 	$page = 1;
+} else if ($page > 100000) {
+	// prevent (page-1)*perpage overflowing to a float in LIMIT
+	$page = 100000;
 }
 
 /*

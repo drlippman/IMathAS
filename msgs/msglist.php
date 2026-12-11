@@ -33,7 +33,8 @@ $cid = Sanitize::courseId($_GET['cid'] ?? 0);
 if (!isset($_GET['page']) || $_GET['page'] == '') {
 	$page = 1;
 } else {
-	$page = Sanitize::onlyInt($_GET['page']);
+	// cap to prevent (page-1)*perpage overflowing to a float in LIMIT
+	$page = min(100000, Sanitize::onlyInt($_GET['page']));
 }
 if ($page == -1) {
 	$limittonew = 1;
@@ -523,9 +524,9 @@ if (isset($_GET['add'])) {
 			$query .= "LEFT JOIN imas_students AS i_s ON iu.id=i_s.userid AND i_s.courseid=:courseid ";
 			$query .= "WHERE iu.id=:id";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':courseid' => $courseid, ':id' => $_GET['to']));
+			$stm->execute(array(':courseid' => $courseid, ':id' => $to));
 			$row = $stm->fetch(PDO::FETCH_NUM);
-			if ($row[3] === null && !check_user_in_course($_GET['to'], $courseid)) {
+			if ($row === false || ($row[3] === null && !check_user_in_course($to, $courseid))) {
 				echo 'Invalid recipient';
 				exit;
 			}

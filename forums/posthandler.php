@@ -29,6 +29,9 @@ if (!empty($_GET['embed'])) {
 }
 
 $now = time();
+if (isset($_GET['replyto'])) {
+	$_GET['replyto'] = Sanitize::onlyInt($_GET['replyto']);
+}
 
 if (isset($_GET['modify'])) { //adding or modifying post
 	if ($caller=='thread') {
@@ -737,6 +740,9 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				}
 				function printparents($id) {
 					global $parent,$date,$subject,$message,$posttype,$poster;
+					if (!isset($parent[$id])) {
+						return;
+					}
 					echo "<div class=block>";
 					echo "<b>{$subject[$id]}</b><br/>Posted by: {$poster[$id]}, ";
 					echo tzdate("F j, Y, g:i a",$date[$id]);

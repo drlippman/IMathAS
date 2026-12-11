@@ -31,6 +31,9 @@ if ($page < 1) {
 	else if ($page == -5) { $_GET['type'] = 'courseflagged';}
 	else if ($page == -6) { $_GET['type'] = 'postsearch';}
 	$page = 1;
+} else if ($page > 100000) {
+	// prevent (page-1)*perpage overflowing to a float in LIMIT
+	$page = 100000;
 }
 if (!empty($_GET['embed'])) {
 	$flexwidth = true;
