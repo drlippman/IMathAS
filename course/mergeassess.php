@@ -7,11 +7,15 @@ if (!isset($teacherid)) {
 	exit;
 }
 
-if (isset($_POST['mergefrom'])) {
+if (isset($_POST['mergefrom']) && is_array($_POST['mergefrom'])) {
 	$seta = array();
 	foreach ($_POST['mergefrom'] as $aid=>$n) {
 		if (trim($n)!='') {
-			$seta[$n - 1] = $aid;
+			if (!is_numeric($n) || intval($n) < 1) {
+				echoSimplePage(_('Invalid numbering. Make sure numbers are sequential starting at 1 with no duplicates.'), _('Error'));
+				exit;
+			}
+			$seta[intval($n) - 1] = $aid;
 		}
 	}
 	//$fieldstocopy = 'name,summary,intro,startdate,enddate,reviewdate,timelimit,minscore,displaymethod,defpoints,defattempts,deffeedback,defpenalty,shuffle,gbcategory,password,cntingb,showcat,showhints,showtips,allowlate,exceptionpenalty,noprint,avail,groupmax,endmsg,deffeedbacktext,eqnhelper,caltag,calrtag,reqscore,reqscoreaid';

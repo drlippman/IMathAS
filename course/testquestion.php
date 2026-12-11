@@ -31,7 +31,7 @@ if ($myrights<20) {
 		$attempt = 0;
 	} else {
 		$seed = Sanitize::onlyInt($_POST['seed']);
-		$attempt = $_POST['attempt']+1;
+		$attempt = (isset($_POST['attempt']) && is_numeric($_POST['attempt'])) ? intval($_POST['attempt'])+1 : 1;
 	}
 	if (isset($_GET['onlychk']) && $_GET['onlychk']==1) {
 		$onlychk = 1;

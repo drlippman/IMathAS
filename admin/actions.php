@@ -610,7 +610,11 @@ switch($_POST['action']) {
 		if (isset($CFG['CPS']['msgset']) && $CFG['CPS']['msgset'][1]==0) {
 			$msgset = $CFG['CPS']['msgset'][0];
 		} else {
-			$msgset = $_POST['msgset'];
+			if (!isset($_POST['msgset']) || !is_numeric($_POST['msgset'])) {
+				echoSimplePage(_('Invalid message settings'), _('Error'));
+				exit;
+			}
+			$msgset = intval($_POST['msgset']);
 			if (isset($_POST['msgmonitor'])) {
 				$msgset += 5;
 			}
@@ -694,7 +698,11 @@ switch($_POST['action']) {
         if ((isset($CFG['CPS']['unenroll']) && $CFG['CPS']['unenroll'][1]==1) ||
             ($myrights == 100 && ($istemplate&4)==4)
         ) {
-            $unenroll = $_POST['allowunenroll'];
+            if (!isset($_POST['allowunenroll']) || !is_numeric($_POST['allowunenroll'])) {
+                echoSimplePage(_('Invalid unenroll setting'), _('Error'));
+                exit;
+            }
+            $unenroll = intval($_POST['allowunenroll']);
         } else if (isset($CFG['CPS']['unenroll'])) {
             $unenroll = $CFG['CPS']['unenroll'][0];
         }
@@ -1232,7 +1240,11 @@ switch($_POST['action']) {
 		exit;
 	case "deloldusers":
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
-		$old = time() - 60*60*24*30*$_POST['months'];
+		if (!isset($_POST['months']) || !is_numeric($_POST['months']) || floatval($_POST['months']) <= 0) {
+			echoSimplePage(_('Invalid number of months'), _('Error'));
+			exit;
+		}
+		$old = time() - 60*60*24*30*floatval($_POST['months']);
 		$who = $_POST['who'];
 		require_once "../includes/filehandler.php";
 		if ($who=="students") {

@@ -290,9 +290,13 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			}
 		}
 		//now handle any files
-		if (isset($_POST['filedesc'])) {
+		if (isset($_POST['filedesc']) && is_array($_POST['filedesc'])) {
 			foreach ($_POST['filedesc'] as $i=>$v) {
-				$files[2*$i] = str_replace('@@','@',$v);
+				if (!is_numeric($i) || intval($i) < 0) {
+					echoSimplePage(_('Invalid file index'), _('Error'));
+					exit;
+				}
+				$files[2*intval($i)] = str_replace('@@','@',$v);
 			}
 			for ($i=count($files)/2-1;$i>=0;$i--) {
 				if (isset($_POST['filedel'][$i])) {

@@ -31,6 +31,12 @@ if (!(isset($teacherid))) {
 			echoSimplePage(_('No columns selected to add'), _('Error'));
 			exit;
 		}
+		if (!isset($_POST['sidcol']) || !is_numeric($_POST['sidcol']) || intval($_POST['sidcol']) < 1 ||
+			!isset($_POST['headerrows']) || !is_numeric($_POST['headerrows']) || intval($_POST['headerrows']) < 0
+		) {
+			echoSimplePage(_('Invalid column or header row setting'), _('Error'));
+			exit;
+		}
 		//already uploaded file, ready for official upload
 		$filekey = Sanitize::simpleASCII($_POST['filekey']);
 		$uploadfile = getimportfilepath($filekey);
@@ -79,10 +85,11 @@ if (!(isset($teacherid))) {
 		$addsvals = array();
 		if (count($gbitemid)>0) {
 			$handle = fopen_utf8($uploadfile,'r');
-			for ($i = 0; $i<$_POST['headerrows']; $i++) {
+			$headerrows = intval($_POST['headerrows']);
+			for ($i = 0; $i<$headerrows; $i++) {
 				$line = fgetcsv($handle,4096, ',', '"', '');
 			}
-			$sidcol = $_POST['sidcol'] - 1;
+			$sidcol = intval($_POST['sidcol']) - 1;
 			while ($line = fgetcsv($handle, 4096, ',', '"', '')) { //for each student
 				if ($line[$sidcol]=='' || !isset($useridarr[$line[$sidcol]])) {
 					//echo "breaking 1";

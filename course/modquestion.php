@@ -60,7 +60,13 @@ if (!(isset($teacherid))) {
 					$penalty = 'S'.intval($_POST['skippenalty']).$penalty;
 				}
 			}
-			$regen = $_POST['regen'] + 3*$_POST['allowregen'];
+			if (!isset($_POST['regen']) || !is_numeric($_POST['regen']) ||
+				!isset($_POST['allowregen']) || !is_numeric($_POST['allowregen'])
+			) {
+				echoSimplePage(_('Invalid regeneration settings'), _('Error'));
+				exit;
+			}
+			$regen = intval($_POST['regen']) + 3*intval($_POST['allowregen']);
 			$showans = $_POST['showans'];
 			$rubric = intval($_POST['rubric']);
 			$showhints = intval($_POST['showhints']);

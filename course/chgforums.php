@@ -54,9 +54,17 @@ if (isset($_POST['checked']) && is_array($_POST['checked'])) { //form submitted
 		$qarr[':postby'] = $postby;
 	}
 	if (isset($_POST['chgallowlate'])) {
-		$allowlate = 0;
-		if ($_POST['allowlate']>0) {
-			$allowlate = $_POST['allowlate'] + 10*$_POST['allowlateon'];
+		if (!isset($_POST['allowlate']) || !is_numeric($_POST['allowlate'])) {
+			echoSimplePage(_('Invalid latepass setting'), _('Error'));
+			exit;
+		}
+		$allowlate = intval($_POST['allowlate']);
+		if ($allowlate>0) {
+			if (!isset($_POST['allowlateon']) || !is_numeric($_POST['allowlateon'])) {
+				echoSimplePage(_('Invalid latepass setting'), _('Error'));
+				exit;
+			}
+			$allowlate = $allowlate + 10*intval($_POST['allowlateon']);
 			if (isset($_POST['latepassafterdue'])) {
 				$allowlate += 100;
 			}

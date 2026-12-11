@@ -83,7 +83,12 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 			$curblock =& $sub;
 		}
 
-		$blockloc = $blocktree[count($blocktree)-1]-1;
+		$lastblock = $blocktree[count($blocktree)-1];
+		if (!is_numeric($lastblock)) {
+			echo _('Uh oh, something changed.  Please go back and try again');
+			exit;
+		}
+		$blockloc = intval($lastblock)-1;
 	   	//$sub[$blockloc]['items'] is block with items
 
 		if (strpos($to,'-')!==false) {  //in or out of block
@@ -97,13 +102,23 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 					array_splice($sub,$blockloc+1,0,$itemtomove);
 				}
 			} else {  //in to block
+				$to = substr($to,2);
+				if (!is_numeric($to)) {
+					echo _('Uh oh, something changed.  Please go back and try again');
+					exit;
+				}
+				$to = intval($to);
 				$itemtomove = $curblock[$from-1];  //-1 to adjust for 0 indexing vs 1 indexing
 				array_splice($curblock,$from-1,1);
-				$to = substr($to,2);
 				if ($from<$to) {$adj=1;} else {$adj=0;}
 				array_push($curblock[$to-1-$adj]['items'],$itemtomove);
 			}
 		} else { //move inside block
+			if (!is_numeric($to)) {
+				echo _('Uh oh, something changed.  Please go back and try again');
+				exit;
+			}
+			$to = intval($to);
 			$itemtomove = $curblock[$from-1];  //-1 to adjust for 0 indexing vs 1 indexing
 			array_splice($curblock,$from-1,1);
 			if (is_array($itemtomove)) {
