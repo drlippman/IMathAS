@@ -451,6 +451,23 @@ class Sanitize
 	}
 
 	/**
+	 * Sanitize data so it only contains an integer value or a fixed
+	 * set of other strings
+	 *
+	 * @param $data mixed A variable containing a number.
+	 * @param $fixed array An array of allow string values for $data
+	 * @return int|string A sanitized variable containing only an integer
+	 *                    or allowed string
+	 */
+	public static function onlyIntOrFixed($data,$fixed=[])
+	{
+		if (is_string($data) && in_array($data, $fixed)) {
+			return $data;
+		}
+		return (int) filter_var($data, FILTER_SANITIZE_NUMBER_INT);
+	}
+
+	/**
 	 * Sanitize data so it only contains a float value.
 	 *
 	 * @param $data mixed A variable containing a number.

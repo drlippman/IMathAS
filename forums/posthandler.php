@@ -34,10 +34,11 @@ if (isset($_GET['replyto'])) {
 }
 
 if (isset($_GET['modify'])) { //adding or modifying post
+	$tomodify = Sanitize::onlyIntOrFixed($_GET['modify'], ['new', 'reply']);
 	if ($caller=='thread') {
-		$threadid = $_GET['modify'];
+		$threadid = $tomodify;
 	}
-	if ($_GET['modify']!='new' && $threadid==0) {
+	if ($tomodify!='new' && $threadid==0) {
 		echo "I don't know what thread you're replying to.  Please go back and try again.";
 	}
 	if (isset($_POST['subject'])) {  //form submitted
@@ -83,7 +84,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				$thisposttime = parsedatetime($_POST['releasedate'],$_POST['releasetime'],$now-1);
 			}
 		}
-		if ($_GET['modify']=="new") { //new thread
+		if ($tomodify=="new") { //new thread
 			if ($groupsetid>0) {
 				if ($isteacher) {
 					if (isset($_POST['stugroup'])) {
@@ -131,9 +132,9 @@ if (isset($_GET['modify'])) { //adding or modifying post
 					}
 				}
 			}
-			$_GET['modify'] = $threadid;
+			$tomodify = $threadid;
 			$files = array();
-		} else if ($_GET['modify']=="reply") { //new reply post
+		} else if ($tomodify=="reply") { //new reply post
 			$stm = $DBH->prepare("SELECT userid,threadid FROM imas_forum_posts WHERE id=:id AND forumid=:fid");
 			$stm->execute(array(':id'=>$_GET['replyto'], ':fid'=>$forumid));
 			$postdata = $stm->fetch(PDO::FETCH_ASSOC);
@@ -155,7 +156,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				$query .= "(:forumid, :threadid, :subject, :message, :userid, :postdate, :parent, :posttype, :isanon)";
 				$stm = $DBH->prepare($query);
 				$stm->execute(array(':forumid'=>$forumid, ':threadid'=>$threadid, ':subject'=>$_POST['subject'], ':message'=>$_POST['message'], ':userid'=>$userid, ':postdate'=>$now, ':parent'=>$_GET['replyto'], ':posttype'=>0, ':isanon'=>$isanon));
-				$_GET['modify'] = $DBH->lastInsertId();
+				$tomodify = $DBH->lastInsertId();
 				$stm = $DBH->prepare("UPDATE imas_forum_threads SET lastposttime=:lastposttime,lastpostuser=:lastpostuser WHERE id=:id");
 				$stm->execute(array(':lastposttime'=>$now, ':lastpostuser'=>$userid, ':id'=>$threadid));
 
@@ -163,7 +164,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 					$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES ";
 					$query .= "(:userid, :courseid, :type, :typeid, :viewtime, :info)";
 					$stm = $DBH->prepare($query);
-					$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'forumreply', ':typeid'=>$_GET['modify'], ':viewtime'=>$now, ':info'=>"$forumid;$threadid"));
+					$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'forumreply', ':typeid'=>$tomodify, ':viewtime'=>$now, ':info'=>"$forumid;$threadid"));
 				}
 				if (isset($studentid) && $autoscore != '' && strlen(Sanitize::stripBlankLines($_POST['message']))>1) {
 					$autoscore = explode(',',$autoscore);
@@ -177,12 +178,12 @@ if (isset($_GET['modify'])) { //adding or modifying post
                                 $query = "INSERT INTO imas_grades (gradetype,gradetypeid,userid,refid,score) VALUES ";
                                 $query .= "(:gradetype, :gradetypeid, :userid, :refid, :score)";
                                 $stm = $DBH->prepare($query);
-                                $stm->execute(array(':gradetype'=>'forum', ':gradetypeid'=>$forumid, ':userid'=>$userid, ':refid'=>$_GET['modify'], ':score'=>$autoscore[2]));
+                                $stm->execute(array(':gradetype'=>'forum', ':gradetypeid'=>$forumid, ':userid'=>$userid, ':refid'=>$tomodify, ':score'=>$autoscore[2]));
                             }
                         }
 					}
 				}
-				if ($isteacher && isset($_POST['points']) && trim($_POST['points'])!='') {
+				if ($isteacher && isset($_POST['points']) && is_scalar($_POST['points']) && trim($_POST['points'])!=='') {
 					$stm = $DBH->prepare("SELECT id FROM imas_grades WHERE gradetype='forum' AND refid=:refid");
 					$stm->execute(array(':refid'=>$_GET['replyto']));
 					$gradeid = $stm->fetchColumn(0);
@@ -208,7 +209,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			}
 		} else {
 			$query = "UPDATE imas_forum_posts SET subject=:subject,message=:message,isanon=:isanon,tag=:tag,posttype=:posttype,replyby=:replyby";
-			$arr = array(':subject'=>$_POST['subject'], ':message'=>$_POST['message'], ':isanon'=>$isanon, ':tag'=>$tag, ':posttype'=>$type, ':replyby'=>$replyby, ':id'=>$_GET['modify'], ':fid'=>$forumid);
+			$arr = array(':subject'=>$_POST['subject'], ':message'=>$_POST['message'], ':isanon'=>$isanon, ':tag'=>$tag, ':posttype'=>$type, ':replyby'=>$replyby, ':id'=>$tomodify, ':fid'=>$forumid);
 			if ($isteacher && isset($_POST['releaseon']) && $_POST['releaseon'] != 'nochange') {
 					$query .= ",postdate=:postdate";
 					$arr[':postdate'] = $thisposttime;
@@ -224,7 +225,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				$stm->execute($arr);
 			}
 			// mysql_query($query) or die("Query failed : $query " . mysql_error());
-			if ($caller=='thread' || $_GET['thread']==$_GET['modify']) {
+			if ($caller=='thread' || $_GET['thread']==$tomodify) {
 				if ($groupsetid>0 && $isteacher && isset($_POST['stugroup'])) {
 					$groupid = intval($_POST['stugroup']);
 					if ($groupid > 0) {
@@ -232,12 +233,12 @@ if (isset($_GET['modify'])) { //adding or modifying post
 						checkGroupIDinCourse($groupid,$cid);
 					}
 					$stm = $DBH->prepare("UPDATE imas_forum_threads SET stugroupid=:stugroupid WHERE id=:id AND forumid=:fid");
-					$stm->execute(array(':stugroupid'=>$groupid, ':id'=>$_GET['modify'], ':fid'=>$forumid));
+					$stm->execute(array(':stugroupid'=>$groupid, ':id'=>$tomodify, ':fid'=>$forumid));
 
 				}
 				if ($isteacher && isset($_POST['releaseon']) && $_POST['releaseon'] != 'nochange') {
 					$stm = $DBH->prepare("UPDATE imas_forum_threads SET lastposttime=:newtime WHERE id=:id AND forumid=:fid");
-					$stm->execute(array(':newtime'=>$thisposttime, ':id'=>$_GET['modify'], ':fid'=>$forumid));
+					$stm->execute(array(':newtime'=>$thisposttime, ':id'=>$tomodify, ':fid'=>$forumid));
 				}
 			}
 
@@ -245,13 +246,13 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES ";
 				$query .= "(:userid, :courseid, :type, :typeid, :viewtime, :info)";
 				$stm = $DBH->prepare($query);
-				$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'forummod', ':typeid'=>$_GET['modify'], ':viewtime'=>$now, ':info'=>"$forumid;$threadid"));
+				$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'forummod', ':typeid'=>$tomodify, ':viewtime'=>$now, ':info'=>"$forumid;$threadid"));
 
 			}
 
 			$sendemail = false;
 			$stm = $DBH->prepare("SELECT files FROM imas_forum_posts WHERE id=:id AND forumid=:fid");
-			$stm->execute(array(':id'=>$_GET['modify'], ':fid'=>$forumid));
+			$stm->execute(array(':id'=>$tomodify, ':fid'=>$forumid));
 			$files = $stm->fetchColumn(0);
 
 			if ($files === false) {
@@ -294,7 +295,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			}
 			for ($i=count($files)/2-1;$i>=0;$i--) {
 				if (isset($_POST['filedel'][$i])) {
-					if (deleteforumfile($_GET['modify'],$files[2*$i+1])) {
+					if (deleteforumfile($tomodify,$files[2*$i+1])) {
 						array_splice($files,2*$i,2);
 					}
 				}
@@ -312,7 +313,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				$_POST['newfiledesc-'.$i] = str_replace('@@','@',$_POST['newfiledesc-'.$i]);
 				$extension = strtolower(strrchr($userfilename,"."));
 				if (!in_array($extension,$badextensions) && storeuploadedfile('newfile-'.$i,'ffiles/'
-						.intval($_GET['modify']).'/'.$userfilename,"private")) {
+						.intval($tomodify).'/'.$userfilename,"private")) {
 					$files[] = $_POST['newfiledesc-'.$i];
 					$files[] = $userfilename;
 				}
@@ -321,7 +322,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 		}
 		$files = implode('@@',$files);
 		$stm = $DBH->prepare("UPDATE imas_forum_posts SET files=:files WHERE id=:id AND forumid=:fid");
-		$stm->execute(array(':files'=>$files, ':id'=>$_GET['modify'], ':fid'=>$forumid));
+		$stm->execute(array(':files'=>$files, ':id'=>$tomodify, ':fid'=>$forumid));
 		if (!empty($_GET['embed'])) {
 			$returnurl = "embeddone.php?embed=true";
 		}
@@ -349,20 +350,20 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				echo "<a href=\"thread.php?page=$page&cid=$cid&forum=$forumid" . ($typeqs ?? '') . "\">Forum Topics</a> &gt; ";
 			}
 			echo "<a href=\"$returnurl\">$returnname</a> &gt; ";
-			if ($_GET['modify']!="reply" && $_GET['modify']!='new') {
+			if ($tomodify!="reply" && $tomodify!='new') {
 				echo "Modify Posting";
-			} else if ($_GET['modify']=='reply') {
+			} else if ($tomodify=='reply') {
 				echo "Post Reply";
-			} else if ($_GET['modify']=='new') {
+			} else if ($tomodify=='new') {
 				echo "Add Thread";
 			}
 			echo '</div>';
 		}
 		$notice = '';
-		if ($_GET['modify']!="reply" && $_GET['modify']!='new') {
+		if ($tomodify!="reply" && $tomodify!='new') {
 			// modifying post
 			$stm = $DBH->prepare("SELECT * from imas_forum_posts WHERE id=:id AND forumid=:fid");
-			$stm->execute(array(':id'=>$_GET['modify'], ':fid'=>$forumid));
+			$stm->execute(array(':id'=>$tomodify, ':fid'=>$forumid));
 			$line = $stm->fetch(PDO::FETCH_ASSOC);
 			$replyby = $line['replyby'];
 			if ($line === false || (!$isteacher && $line['userid'] !== $userid)) {
@@ -384,7 +385,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
             $line['tag'] = '';
             $line['isanon'] = 0;
             $replyby = null;
-			if ($_GET['modify']=='reply') {
+			if ($tomodify=='reply') {
 				$query = "SELECT ifp.subject,ig.score FROM imas_forum_posts AS ifp LEFT JOIN imas_grades AS ig ON ";
 				$query .= "ig.gradetype='forum' AND ifp.id=ig.refid WHERE ifp.id=:id AND ifp.forumid=:fid";
 				$stm = $DBH->prepare($query);
@@ -403,7 +404,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 					$haspoints = ($stm->fetchColumn(0)>0);
 				}
 				echo '<div id="headerposthandler" class="pagetitle"><h1>Post Reply</h1></div>';
-			} else if ($_GET['modify']=='new') {
+			} else if ($tomodify=='new') {
 				if (isset($studentid)) {
 					if (time()>$postby) {
 						echo 'It is after the New Threads due date.';
@@ -503,7 +504,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 		$stm->execute(array(':id'=>$forumid));
 		$forumsettings = $stm->fetch(PDO::FETCH_ASSOC);
 		$allowanon = $forumsettings['settings']%2;
-		if ($_GET['modify']=='new') {
+		if ($tomodify=='new') {
 			echo Sanitize::encodeStringForDisplay($forumsettings['name']).'</h1>';
 		}
 		$forumtype = $forumsettings['forumtype'];
@@ -515,16 +516,16 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			$replybydate = tzdate("m/d/Y",time()+7*24*60*60);
 			$replybytime = tzdate("g:i a",time()+7*24*60*60);
 		}
-		if ($forumsettings['postinstr'] != '' && $_GET['modify']=="new") {
+		if ($forumsettings['postinstr'] != '' && $tomodify=="new") {
 			echo '<h2>'._('Posting Instructions').'</h2>';
 			// $forumsettings['postinstr'] contains HTML.
 			echo '<div class="intro">'.Sanitize::outgoingHtml($forumsettings['postinstr']).'</div><br/>';
-		} else if ($forumsettings['replyinstr'] != '' && $_GET['modify']=="reply") {
+		} else if ($forumsettings['replyinstr'] != '' && $tomodify=="reply") {
 			echo '<h2>'._('Reply Instructions').'</h2>';
 			// $forumsettings['replyinstr'] contains HTML.
 			echo '<div class="intro">'.Sanitize::outgoingHtml($forumsettings['replyinstr']).'</div><br/>';
 		}
-        echo "<form enctype=\"multipart/form-data\" method=\"post\" action=\"$returnurl&modify=".Sanitize::encodeUrlParam($_GET['modify']);
+        echo "<form enctype=\"multipart/form-data\" method=\"post\" action=\"$returnurl&modify=".Sanitize::encodeUrlParam($tomodify);
         if (isset($_GET['replyto'])) {
             echo "&replyto=".Sanitize::encodeUrlParam($_GET['replyto']);
         }
@@ -551,8 +552,8 @@ if (isset($_GET['modify'])) { //adding or modifying post
 					$files = explode('@@',$line['files']);
 					for ($i=0;$i<count($files)/2;$i++) {
 						echo '<input type="text" name="filedesc['.$i.']" value="'.Sanitize::encodeStringForDisplay($files[2*$i]).'" aria-label="'._('Description').'"/>';
-						// $_GET['modify'] will be sanitized by getuserfileurl().
-						echo '<a href="'.Sanitize::encodeStringForDisplay(getprivfileurl('ffiles/'.$_GET['modify'].'/'.$files[2*$i+1])).'" target="_blank">View</a> ';
+						// $tomodify will be sanitized by getuserfileurl().
+						echo '<a href="'.Sanitize::encodeStringForDisplay(getprivfileurl('ffiles/'.$tomodify.'/'.$files[2*$i+1])).'" target="_blank">View</a> ';
 						echo '<label for="filedel['.$i.']">Delete?</label> <input type="checkbox" name="filedel['.$i.']" id="filedel['.$i.']" value="1"/><br/>';
 					}
 				}
@@ -561,7 +562,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				echo '<button type="button" class="linkbutton" onclick="addnewfile(this);return false;">Add another file</button>';
 				echo "</span><br class=form>\n";
 			}
-			if ($taglist!='' && ($_GET['modify']=='new' || $_GET['modify']==$threadid)) {
+			if ($taglist!='' && ($tomodify=='new' || $tomodify==$threadid)) {
 				$p = strpos($taglist,':');
 				echo '<span class="form"><label for="tag">'.Sanitize::encodeStringForDisplay(substr($taglist,0,$p)).'</label></span>';
 				echo '<span class="formright"><select name="tag" id="tag">';
@@ -588,8 +589,8 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				echo '<input type=hidden name=postanon value=1 />';
 			}
             if ($isteacher && 
-                ($_GET['modify']=='new' || (isset($line['userid']) && $line['userid']==$userid)) && 
-                ($_GET['modify']=='new' || $_GET['modify']==$threadid || ($_GET['modify']!='reply' && $line['parent']==0))
+                ($tomodify=='new' || (isset($line['userid']) && $line['userid']==$userid)) && 
+                ($tomodify=='new' || $tomodify==$threadid || ($tomodify!='reply' && $line['parent']==0))
             ) {
 				echo "<span class=form id=posttypelabel>Post Type:</span><span class=formright role=radiogroup aria-labelledby=posttypelabel>\n";
 				echo "<input type=radio name=type id=type0 value=0 ";
@@ -626,7 +627,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 
 				$thread_lastposttime = 0;
 
-				if ($_GET['modify']!='new' && $line['parent']==0) {
+				if ($tomodify!='new' && $line['parent']==0) {
 					$stm = $DBH->prepare("SELECT lastposttime FROM imas_forum_threads WHERE id=:id AND forumid=:fid");
 					$stm->execute(array(':id'=>$line['id'], ':fid'=>$forumid));
 					$thread_lastposttime = $stm->fetchColumn(0);
@@ -637,7 +638,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 					$releasebytime = tzdate("g:i a",$now);
 				}
 				echo "<span class=form id=releasepostlabel>Release Post:</span><span class=formright role=radiogroup aria-labelledby=releasepostlabel>\n";
-				if ($_GET['modify']=='new') {
+				if ($tomodify=='new') {
 					echo "<input type=radio name=releaseon id=releaseon1 value=\"Immediately\" ";
 					if ($thread_lastposttime<=$now) { echo "checked=1 ";}
 					echo "/> <label for=releaseon1>Immediately</label><br/>";
@@ -656,7 +657,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				echo "<img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button> ";
 				echo "at <input type=text class=timeinput name=releasetime value=\"$releasebytime\" aria-label=\"post release time\"></span><br class=\"form\" />";
 			}
-			if (!empty($groupsetid) && $isteacher && ($_GET['modify']=='new' || ($_GET['modify']!='reply' && $line['parent']==0))) {
+			if (!empty($groupsetid) && $isteacher && ($tomodify=='new' || ($tomodify!='reply' && $line['parent']==0))) {
                 if ($isSectionGroups) {
                     echo '<script>function onstugroupchg(el) {
                         $("#nonsectionwarn").toggle(el.value==0);
@@ -702,19 +703,19 @@ if (isset($_GET['modify'])) { //adding or modifying post
                 }
                 echo '</span><br class="form" />';
 			}
-			if ($isteacher && !empty($haspoints) && $_GET['modify']=='reply') {
+			if ($isteacher && !empty($haspoints) && $tomodify=='reply') {
 				echo '<span class="form"><label for="points">Points for message you\'re replying to</label>:</span><span class="formright">';
 				echo '<input type="text" size="4" name="points" id="points" value="'.Sanitize::encodeStringForDisplay($points).'" /></span><br class="form" />';
 			}
-			if ($_GET['modify']=='reply') {
+			if ($tomodify=='reply') {
 				echo "<div class=submit><input type=submit value='Post Reply'></div>\n";
-			} else if ($_GET['modify']=='new') {
+			} else if ($tomodify=='new') {
 				echo "<div class=submit><input type=submit value='Post Thread'></div>\n";
 			} else {
 				echo "<div class=submit><input type=submit value='Save Changes'></div>\n";
 			}
 
-			if ($_GET['modify']=='reply') {
+			if ($tomodify=='reply') {
 				echo "<p>Replying to:</p>";
 				$query = "SELECT imas_forum_posts.*,imas_users.FirstName,imas_users.LastName from imas_forum_posts,imas_users ";
 				$query .= "WHERE imas_forum_posts.userid=imas_users.id AND (imas_forum_posts.id=:id OR imas_forum_posts.threadid=:threadid) AND imas_forum_posts.forumid=:fid";
