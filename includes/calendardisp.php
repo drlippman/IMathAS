@@ -12,8 +12,9 @@ if (isset($_GET['calstart']) && isset($_GET['cid'])) {
 }
 if (isset($_GET['callength']) && isset($_GET['cid'])) {
 	$cid = Sanitize::courseId($_GET['cid']);
-	setsecurecookie("callength".$cid, Sanitize::onlyInt($_GET['callength']), 0, false);
-	$_COOKIE["callength".$cid] = Sanitize::onlyInt($_GET['callength']);
+	$callength = max(2, min(25, intval(Sanitize::onlyInt($_GET['callength']))));
+	setsecurecookie("callength".$cid, $callength, 0, false);
+	$_COOKIE["callength".$cid] = $callength;
 }
 
 require_once "filehandler.php";
@@ -42,6 +43,7 @@ if (!isset($_COOKIE['callength'.$cid])) {
 } else {
 	$callength = Sanitize::onlyInt($_COOKIE['callength'.$cid]);
 }
+$callength = max(2, min(25, intval($callength)));
 if (isset($_COOKIE['calview-'.$cid])) {
 	$calview = Sanitize::onlyInt($_COOKIE['calview-'.$cid]);
 } else {
