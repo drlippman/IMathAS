@@ -22,7 +22,7 @@ $isteacher = isset($teacherid);
 $istutor = isset($tutorid);
 
 if (!$isteacher && !$istutor && !isset($studentid)) {
-	echo _('Error - you are not a student, teacher, or tutor for this course');
+	echoSimplePage(_('Error - you are not a student, teacher, or tutor for this course'), _('Error'));
 	exit;
 }
 if ($isteacher || $istutor) {
@@ -74,8 +74,8 @@ if ($canviewall) {
 	} else {
 		$overridecollapse = array();
 	}
-	if (isset($_GET['catcollapse'])) {
-		$overridecollapse[$_GET['cat']] = $_GET['catcollapse'];
+	if (isset($_GET['catcollapse']) && isset($_GET['cat'])) {
+		$overridecollapse[Sanitize::onlyString($_GET['cat'])] = Sanitize::onlyInt($_GET['catcollapse']);
 		$_SESSION[$cid.'catcollapse'] = $overridecollapse;
 	}
 

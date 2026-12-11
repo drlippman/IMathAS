@@ -7,8 +7,8 @@ if (!isset($teacherid)) {
     exit;
 }
 
-$aid = intval($_GET['aid'] ?? 0);
-if (!empty($_GET['curassess'])) {
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+if (!empty($_GET['curassess']) && is_string($_GET['curassess'])) {
     $cur = explode(',', $_GET['curassess']);
 } else {
     $cur = [];

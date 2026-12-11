@@ -10,7 +10,7 @@
 
 require_once "../init.php";
 
-$type = Sanitize::simpleString($_GET['type']);
+$type = Sanitize::simpleString($_GET['type'] ?? '');
 
 $stm = $DBH->prepare("SELECT jsondata FROM imas_users WHERE id=?");
 $stm->execute(array($userid));
@@ -27,7 +27,7 @@ if ($type == 'take') {
 } else if ($type == 'teach') {
 	$table = "imas_teachers";
 } else {
-	echo "Invalid type";
+	echoSimplePage(_('Invalid type'), _('Error'));
 	exit;
 }
 
@@ -73,8 +73,8 @@ if (isset($_POST['order'])) {
 	 }
 
 	 //this call parses the item array, adds any new outcomes, and updates names of any existing ones
-	 $order = json_decode($_POST['order'], true);
-	 if ($order === null) {
+	 $order = json_decode(Sanitize::onlyString($_POST['order']), true);
+	 if (!is_array($order)) {
 		 echo '0:'._('Error: Unable to process. Refresh the page to load changes and try again.');
 	 	 exit;
 	 }

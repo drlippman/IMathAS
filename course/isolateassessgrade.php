@@ -13,8 +13,8 @@
 		require_once "../footer.php";
 		exit;
 	}
-	$cid = Sanitize::courseId($_GET['cid']);
-	$aid = Sanitize::onlyInt($_GET['aid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
     $now = time();
     require_once "../assess2/AssessClaim.php";
 
@@ -22,7 +22,7 @@
 	$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 	$res = $stm->fetch(PDO::FETCH_NUM);
 	if ($res === false) {
-		echo "Invalid ID";
+		echoSimplePage(_('Invalid ID'), _('Error'));
 		exit;
 	}
 	list($minscore,$timelimit,$overtime_grace,$deffeedback,$startdate,$enddate,$LPcutoff,$allowlate,$name,$itemorder,$aver,$deffeedbacktext,$tutoredit,$totalpossible,$scoresingb,$submitby,$showscores,$assesspw) = $res;
@@ -56,14 +56,14 @@
 			exit;
         }
 		if (isset($_POST['posted']) && $_POST['posted']=="manualrelease") {
-			$stus = $_POST['stus'] ?? [];
+			$stus = is_array($_POST['stus'] ?? null) ? $_POST['stus'] : [];
 			require_once '../assess2/AssessHelpers.php';
 			AssessHelpers::manuallyReleaseAll($cid, $aid, $stus, true);
 			header(sprintf('Location: %s/course/isolateassessgrade.php?cid=%s&aid=%s&r=%s',
 				$GLOBALS['basesiteurl'], $cid, $aid, Sanitize::randomQueryStringParam()));
 			exit;
 		} else if (isset($_POST['posted']) && $_POST['posted']=="manualunrelease") {
-			$stus = $_POST['stus'] ?? [];
+			$stus = is_array($_POST['stus'] ?? null) ? $_POST['stus'] : [];
 			require_once '../assess2/AssessHelpers.php';
 			AssessHelpers::manuallyReleaseAll($cid, $aid, $stus, false);
 			header(sprintf('Location: %s/course/isolateassessgrade.php?cid=%s&aid=%s&r=%s',
@@ -74,7 +74,7 @@
     if ($isteacher || ($istutor && $tutoredit == 3)) {
         if ((isset($_POST['posted']) && $_POST['posted']=="Make Exception") || isset($_GET['massexception'])) {
             $calledfrom='isolateassess';
-            $_POST['checked'] = $_POST['stus'] ?? [];
+            $_POST['checked'] = is_array($_POST['stus'] ?? null) ? $_POST['stus'] : [];
             $_POST['assesschk'] = array($aid);
 			require_once "massexception.php";
         }

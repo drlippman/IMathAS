@@ -24,11 +24,11 @@ $prefdefaults = array(
 	'drawentry'=>1,
 	'useed'=>1,
 	'livepreview'=>1);
-$prefcookie = json_decode($_COOKIE["embedquserprefs"] ?? '', true);
+$prefcookie = (isset($_COOKIE["embedquserprefs"]) && is_string($_COOKIE["embedquserprefs"])) ? json_decode($_COOKIE["embedquserprefs"], true) : null;
 $_SESSION['userprefs'] = array();
 foreach($prefdefaults as $key=>$def) {
-	if ($prefcookie!==null && isset($prefcookie[$key])) {
-		$_SESSION['userprefs'][$key] = filter_var($prefcookie[$key], FILTER_SANITIZE_NUMBER_INT);
+	if (is_array($prefcookie) && isset($prefcookie[$key])) {
+		$_SESSION['userprefs'][$key] = Sanitize::onlyInt($prefcookie[$key]);
 	} else {
 		$_SESSION['userprefs'][$key] = $def;
 	}
@@ -54,7 +54,7 @@ $qsetid=Sanitize::onlyInt($_GET['id']);
 $stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id=:id");
 $stm->execute(array(':id' => $qsetid));
 $line = $stm->fetch(PDO::FETCH_ASSOC);
-if ($line['userights'] == 0 || $line['deleted'] > 0) {
+if ($line === false || $line['userights'] == 0 || $line['deleted'] > 0) {
     echo 'Question not available';
     exit;
 }
@@ -62,7 +62,7 @@ if ($line['userights'] == 0 || $line['deleted'] > 0) {
 $page_formAction = "embedq.php?id=$qsetid";
 
 if (isset($_GET['theme'])) {
-	$theme = preg_replace('/\W/','',$_GET['theme']);
+	$theme = preg_replace('/\W/','',Sanitize::onlyString($_GET['theme']));
 	$_SESSION['coursetheme'] = $theme . '.css';
 	$page_formAction .= "&theme=$theme";
 } else {
@@ -99,8 +99,9 @@ if ($_GET['showans']==3) {//show always
 }
 $qcol = array();
 if (isset($_POST['seed']) && isset($_POST['check'])) {
+	$seed = Sanitize::onlyInt($_POST['seed']);
 	$rawscores = array();
-	list($score,$rawscores[0]) = scoreq(0,$qsetid,$_POST['seed'],$_POST['qn0']);
+	list($score,$rawscores[0]) = scoreq(0,$qsetid,$seed,$_POST['qn0'] ?? '');
 	if (strpos($score,'~')===false) {
 		$after = round($score,1);
 		if ($after < 0) { $after = 0;}
@@ -116,7 +117,7 @@ if (isset($_POST['seed']) && isset($_POST['check'])) {
 	if (empty($_GET['noresults'])) {
 		$qcol = explode('~',$rawscores[0]);
 	}
-	$page_scoreMsg =  printscore($after,$qsetid,$_POST['seed']);
+	$page_scoreMsg =  printscore($after,$qsetid,$seed);
 	$pts = getpts($after);
 	$page_scoreMsg .= '<script type="text/javascript">
 	function inIframe() {
@@ -148,7 +149,7 @@ if (isset($_GET['resizer'])) {
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/iframeSizer_contentWindow_min.js"></script>';
 }
 if (isset($_GET['frame_id'])) {
-	$frameid = preg_replace('/[^\w:.-]/','',$_GET['frame_id']);
+	$frameid = preg_replace('/[^\w:.-]/','',Sanitize::onlyString($_GET['frame_id']));
 	$placeinhead .= '<script type="text/javascript">
 		function sendresizemsg() {
 		 if(self != top){

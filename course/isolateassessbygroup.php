@@ -12,8 +12,8 @@
 		require_once "../footer.php";
 		exit;
 	}
-	$cid = Sanitize::courseId($_GET['cid']);
-	$aid = Sanitize::onlyInt($_GET['aid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 
 	require_once "../includes/gbmode.php";
 	$gbmode = loadGbMode($cid, true, false);
@@ -22,7 +22,7 @@
 	$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 	$row = $stm->fetch(PDO::FETCH_NUM);
 	if ($row === false) {
-		echo "Invalid ID";
+		echoSimplePage(_('Invalid ID'), _('Error'));
 		exit;
 	}
 	list($minscore,$timelimit,$deffeedback,$enddate,$name,$defpoints,$itemorder,$groupsetid,$aver,$deffeedbacktext,$scoresingb) = $row;

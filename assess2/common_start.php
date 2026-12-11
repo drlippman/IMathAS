@@ -33,7 +33,7 @@ if (!$isRealStudent) {
 // itself, and loadassess returns only settings, no question content.
 if ($isRealStudent && empty($skipClaimCheck) && !empty($_GET['aid'])) {
   require_once __DIR__ . '/AssessClaim.php';
-  AssessClaim::verify($userid, intval($_GET['aid']));
+  AssessClaim::verify($userid, Sanitize::onlyInt($_GET['aid']));
 }
 
 
@@ -95,7 +95,8 @@ if (empty($_POST['redirect'])) {
 
 $useeditor = "noinit";
 
-if (isset($CFG['GEN']['keeplastactionlog']) && isset($_SESSION['loginlog'.$_GET['cid']])) {
+$cidlog = Sanitize::courseId($_GET['cid'] ?? 0);
+if (isset($CFG['GEN']['keeplastactionlog']) && isset($_SESSION['loginlog'.$cidlog])) {
   $stm = $DBH->prepare("UPDATE imas_login_log SET lastaction=:lastaction WHERE id=:id");
-  $stm->execute(array(':lastaction'=>time(), ':id'=>$_SESSION['loginlog' . $_GET['cid']]));
+  $stm->execute(array(':lastaction'=>time(), ':id'=>$_SESSION['loginlog' . $cidlog]));
 }

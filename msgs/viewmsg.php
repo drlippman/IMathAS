@@ -27,7 +27,7 @@
 		$filterstu = 0;
 	}
 
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	$page = Sanitize::onlyInt($_GET['page'] ?? 0);
 	$type = Sanitize::simpleString($_GET['type'] ?? '');
 
@@ -39,7 +39,7 @@
 	}
 
 	if (isset($_GET['markunread'])) {
-		$msg = Sanitize::onlyInt($_GET['msgid']);
+		$msg = Sanitize::onlyInt($_GET['msgid'] ?? 0);
 		$stm = $DBH->prepare("UPDATE imas_msgs SET viewed=0 WHERE id=:id and viewed>0 AND msgto=:msgto");
 		$stm->execute(array(':id'=>$msg, ':msgto'=>$userid));
 		if ($type=='new') {
@@ -80,7 +80,12 @@
 
 
 
-	$msgid = Sanitize::onlyInt($_GET['msgid']);
+	$msgid = Sanitize::onlyInt($_GET['msgid'] ?? 0);
+	if ($msgid <= 0) {
+		echo "Message not found";
+		require_once "../footer.php";
+		exit;
+	}
 	$query = "SELECT imas_msgs.*,imas_users.LastName,imas_users.FirstName,imas_users.email,imas_users.hasuserimg,imas_students.section,imas_students.id as stuid ";
 	if ($type=='sent') {
 		$query .= "FROM imas_msgs LEFT JOIN imas_users ON imas_msgs.msgto=imas_users.id ";

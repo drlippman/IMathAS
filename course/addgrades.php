@@ -41,18 +41,19 @@
 		require_once "../footer.php";
 		exit;
 	}
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	$from = Sanitize::simpleString($_GET['from'] ?? '');
 
 	if (isset($_GET['del']) && $isteacher) {
 		$delItem = Sanitize::onlyInt($_GET['del']);
 		$stm = $DBH->prepare("SELECT name,courseid FROM imas_gbitems WHERE id=:id");
 		$stm->execute(array(':id'=>$delItem));
-		list($itemname,$itemcourseid) = $stm->fetch(PDO::FETCH_NUM);
-		if ($itemcourseid != $cid) {
-			echo "Invalid ID";
+		$delrow = $stm->fetch(PDO::FETCH_NUM);
+		if ($delrow === false || $delrow[1] != $cid) {
+			echoSimplePage(_('Invalid ID'), _('Error'));
 			exit;
 		}
+		list($itemname,$itemcourseid) = $delrow;
 		if (isset($_POST['confirm'])) {
 			$stm = $DBH->prepare("SELECT name FROM imas_gbitems WHERE id=:id");
 			$stm->execute(array(':id'=>$delItem));

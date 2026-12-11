@@ -40,6 +40,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 	}
 	if ($tomodify!='new' && $threadid==0) {
 		echo "I don't know what thread you're replying to.  Please go back and try again.";
+		exit;
 	}
 	if (isset($_POST['subject'])) {  //form submitted
 		if (isset($_POST['postanon']) && $_POST['postanon']==1) {
@@ -64,14 +65,14 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			$replyby = null;
 		}
 		if (isset($_POST['tag'])) {
-			$tag = $_POST['tag'];
+			$tag = Sanitize::onlyString($_POST['tag']);
 		} else {
 			$tag = '';
 		}
-		$_POST['subject'] = htmlentities($_POST['subject']);
+		$_POST['subject'] = htmlentities(Sanitize::onlyString($_POST['subject']));
 
         // stricter sanitizing for student posts
-        $_POST['message'] = Sanitize::trimEmptyPara(Sanitize::incomingHtml($_POST['message'],
+        $_POST['message'] = Sanitize::trimEmptyPara(Sanitize::incomingHtml($_POST['message'] ?? '',
             !isset($teacherid) && !isset($tutorid)));
 		$_POST['subject'] = trim(strip_tags($_POST['subject']));
 		if (trim($_POST['subject'])=='') {

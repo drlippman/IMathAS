@@ -118,7 +118,7 @@ class Imathas_LTI_Database implements LTI\Database
     public function find_registration_by_issuer(string $iss, ?string $client_id): ?LTI\LTI_Registration
     {
         if (empty($client_id)) {
-            if (isset($_GET['u'])) {
+            if (isset($_GET['u']) && is_string($_GET['u'])) {
                 $stm = $this->dbh->prepare('SELECT * FROM imas_lti_platforms WHERE issuer=? AND uniqid=?');
                 $stm->execute(array($iss, $_GET['u']));
             } else {

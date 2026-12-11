@@ -21,20 +21,20 @@
 		exit;
 	}
 
-	$cid = Sanitize::courseId($_GET['cid']);
-	$stu = $_GET['stu'];
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$stu = Sanitize::onlyInt($_GET['stu'] ?? 0);
 	require_once "../includes/gbmode.php";
 	$gbmode = loadGbMode($cid, true, false);
 	$hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
-	$aid = Sanitize::onlyInt($_GET['aid']);
-	$qid = Sanitize::onlyInt($_GET['qid']);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+	$qid = Sanitize::onlyInt($_GET['qid'] ?? 0);
 	if (isset($_GET['ver'])) {
-		$ver = $_GET['ver'];
+		$ver = Sanitize::simpleString($_GET['ver']);
 	} else {
 		$ver = 'scored';
 	}
 	if (isset($_GET['page'])) {
-		$page = intval($_GET['page']);
+		$page = Sanitize::onlyInt($_GET['page']);
 	} else {
 		$page = -1;
 	}
@@ -53,11 +53,12 @@
 
 	$stm = $DBH->prepare("SELECT name,defpoints,isgroup,groupsetid,deffeedbacktext,courseid,tutoredit,submitby,ver,itemorder,scoresingb FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-	list($aname,$defpoints,$isgroup,$groupsetid,$deffbtext,$assesscourseid,$tutoredit,$submitby,$aver,$itemorder,$scoresingb) = $stm->fetch(PDO::FETCH_NUM);
-	if ($assesscourseid != $cid) {
-		echo "Invalid assessment ID";
+	$row = $stm->fetch(PDO::FETCH_NUM);
+	if ($row === false || $row[5] != $cid) {
+		echoSimplePage(_('Invalid assessment ID'), _('Error'));
 		exit;
 	}
+	list($aname,$defpoints,$isgroup,$groupsetid,$deffbtext,$assesscourseid,$tutoredit,$submitby,$aver,$itemorder,$scoresingb) = $row;
 	if ($aver==1) {
 		echo "Wrong page - use gradeallq.php for older assessments";
 		exit;

@@ -60,7 +60,7 @@ if ($forumcourseid != $cid) {
 	exit;
 }
 
-if (($isteacher || isset($tutorid)) && isset($_POST['score'])) {
+if (($isteacher || isset($tutorid)) && isset($_POST['score']) && is_array($_POST['score']) && count($_POST['score']) > 0) {
 	if (isset($tutorid)) {
 		$stm = $DBH->prepare("SELECT tutoredit FROM imas_forums WHERE id=:id");
 		$stm->execute(array(':id'=>$forumid));

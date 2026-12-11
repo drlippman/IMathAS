@@ -16,14 +16,23 @@
 
  $stm = $DBH->prepare("SELECT itemorder,blockcnt FROM imas_courses WHERE id=:id");
  $stm->execute(array(':id'=>$cid));
- list($itemorder,$blockcnt) = $stm->fetch(PDO::FETCH_NUM);
+ $row = $stm->fetch(PDO::FETCH_NUM);
+ if ($row === false) {
+	 echo '0:Invalid course';
+	 exit;
+ }
+ list($itemorder,$blockcnt) = $row;
  $items = unserialize($itemorder);
 
  $stm = $DBH->prepare("SELECT id FROM imas_items WHERE courseid=?");
  $stm->execute([$cid]);
  $allCourseItems = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
 
- $order = json_decode($_POST['order'], true);
+ $order = json_decode(Sanitize::onlyString($_POST['order']), true);
+ if (!is_array($order)) {
+	 echo '0:'._('Error: Some item data was not sent correctly. Please try again.');
+	 exit;
+ }
  if (!isset($_POST['checkhash']) || md5($itemorder)!=$_POST['checkhash']) {
  	 echo '0:'._('Error: Items have changed in the course, perhaps in another window, since this page was loaded. Refresh the page to load changes and try again.');
  	 exit;

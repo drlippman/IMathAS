@@ -20,7 +20,7 @@
 
 	$threadsperpage = intval($listperpage);
 
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	if (!isset($_GET['page']) || $_GET['page']=='') {
 		$page = 1;
 	} else {
@@ -33,18 +33,20 @@
 		$filterstu = 0;
 	}
 
-	if (isset($_POST['remove'])) {
+	if (isset($_POST['remove']) && !empty($_POST['checked']) && is_array($_POST['checked'])) {
 		$goodmsgs = array();
 		foreach ($_POST['checked'] as $msgid) {
 			if (is_numeric($msgid) && $msgid!=0) {
 				$goodmsgs[] = intval($msgid);
 			}
 		}
-		$checklist = implode(',', $goodmsgs);
-		//TODO: check courseid on these msgs against teacher courses
-		$query = "DELETE FROM imas_msgs WHERE id IN ($checklist) AND courseid=?";
-		$stm = $DBH->prepare($query);
-		$stm->execute([$cid]);
+		if (count($goodmsgs) > 0) {
+			$checklist = implode(',', $goodmsgs);
+			//TODO: check courseid on these msgs against teacher courses
+			$query = "DELETE FROM imas_msgs WHERE id IN ($checklist) AND courseid=?";
+			$stm = $DBH->prepare($query);
+			$stm->execute([$cid]);
+		}
 	}
 
 	$pagetitle = "Student Messages";

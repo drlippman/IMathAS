@@ -52,13 +52,13 @@ try {
 	}
 	$params = ['key' => $key, 'sig' => $sig];
 	if ($mode === 'pub') {
-		$params['exp'] = $_GET['e'] ?? '';
+		$params['exp'] = Sanitize::onlyString($_GET['e'] ?? '');
 		$ok = filesig_verify('public', $params);
 	} else if ($mode === 'perm') {
 		$ok = filesig_verify('perm', $params);
 	} else if ($mode === 'user') {
-		$params['uid'] = $_GET['u'] ?? '';
-		$params['exp'] = $_GET['e'] ?? '';
+		$params['uid'] = Sanitize::onlyString($_GET['u'] ?? '');
+		$params['exp'] = Sanitize::onlyString($_GET['e'] ?? '');
 		$ok = filesig_verify('user', $params);
 	} else {
 		$ok = false;

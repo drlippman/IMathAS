@@ -58,11 +58,9 @@ if ($isyoutube) {
 	$vidid = str_replace(array(" ","\n","\r","\t"),'',$vidid);
   $vidid = preg_replace('/[^A-Za-z0-9_-]/','',$vidid);
 	$timestart = '?rel=0';
-	if (strpos($url,'start=')!==false) {
-		preg_match('/start=(\d+)/',$url,$m);
+	if (strpos($url,'start=')!==false && preg_match('/start=(\d+)/',$url,$m)) {
 		$timestart .= '&start='.intval($m[1]);
-	} else if (strpos($url,'t=')!==false) {
-		preg_match('/\Wt=((\d+)m)?((\d+)s?)?/',$url,$m);
+	} else if (strpos($url,'t=')!==false && preg_match('/\Wt=((\d+)m)?((\d+)s?)?/',$url,$m)) {
 		$timestart .= '&start='.((empty($m[2])?0:$m[2]*60) + (empty($m[4])?0:$m[4]*1));
 	}
 

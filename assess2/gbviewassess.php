@@ -4,16 +4,16 @@
 
 $init_csrfp_scope = 'question';
 require_once '../init.php';
-if (empty($_GET['cid']) || empty($_GET['aid'])) {
-  echo 'Error - need to specify course ID and assessment ID in URL';
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+if ($cid <= 0 || $aid <= 0) {
+  echoSimplePage(_('Error - need to specify course ID and assessment ID in URL'), _('Error'));
   exit;
 }
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
-  echo 'Error - you do not have access to this course';
+  echoSimplePage(_('Error - you do not have access to this course'), _('Error'));
   exit;
 }
-$cid = Sanitize::onlyInt($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
 $stu = Sanitize::onlyInt($_GET['stu'] ?? 0);
 
 $from = $_GET['from'] ?? '';

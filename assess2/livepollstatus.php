@@ -69,7 +69,12 @@ $assessInfoOut = $assess_info->extractSettings($include_from_assess_info);
 // get current livepoll status
 $stm = $DBH->prepare("SELECT curquestion,curstate,seed,startt FROM imas_livepoll_status WHERE assessmentid=:assessmentid");
 $stm->execute(array(':assessmentid'=>$aid));
-$livepollStatus = array_map('intval', $stm->fetch(PDO::FETCH_ASSOC));
+$livepollRow = $stm->fetch(PDO::FETCH_ASSOC);
+if ($livepollRow === false) {
+  echo '{"error": "not_ready"}';
+  exit;
+}
+$livepollStatus = array_map('intval', $livepollRow);
 
 if ($newState > 0) {
 

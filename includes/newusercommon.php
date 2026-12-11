@@ -221,17 +221,18 @@ function checkNewUserValidation($required = array('SID','firstname','lastname','
 
   $errors = array();
   foreach ($required as $v) {
-    if (empty($_POST[$v])) {
+    if (empty($_POST[$v]) || !is_string($_POST[$v])) {
       //JS validation should prevent us from ever showing this, hence the
       //cruddy unhelpful format here
       $errors[] = "Field ".Sanitize::encodeStringForDisplay($v)." is required";
     }
   }
 	if (in_array('SID',$required)) {
-	  if ($loginformat != '' && !checkFormatAgainstRegex($_POST['SID'], $loginformat)) {
+	  $sid_raw = Sanitize::onlyString($_POST['SID'] ?? '');
+	  if ($loginformat != '' && !checkFormatAgainstRegex($sid_raw, $loginformat)) {
 	    $errors[] = "$loginprompt has invalid format";
 	  }
-	  $sid_value = Sanitize::stripHtmlTags($_POST['SID']);
+	  $sid_value = Sanitize::stripHtmlTags($sid_raw);
 	  $stm = $DBH->prepare('SELECT id FROM imas_users WHERE SID=:sid');
 	  $stm->execute(array(':sid'=>$sid_value));
 	  if ($stm->fetch(PDO::FETCH_NUM) !== false) {
@@ -239,15 +240,18 @@ function checkNewUserValidation($required = array('SID','firstname','lastname','
 	  }
 	}
 	if (in_array('email',$required)) {
+		$email_raw = Sanitize::onlyString($_POST['email'] ?? '');
 		//if (!preg_match('/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/',$_POST['email']) ||
-		if (!filter_var($_POST['email'], FILTER_VALIDATE_EMAIL) ||
-	    (isset($CFG['acct']['emailFormat']) && !checkFormatAgainstRegex($_POST['email'], $CFG['acct']['emailFormat']))) {
+		if (!filter_var($email_raw, FILTER_VALIDATE_EMAIL) ||
+	    (isset($CFG['acct']['emailFormat']) && !checkFormatAgainstRegex($email_raw, $CFG['acct']['emailFormat']))) {
 	    $errors[] = "Invalid email address.";
 	  }
 	}
 	if (in_array('pw1',$required)) {
-	  $errors = array_merge($errors, getPasswordPolicyErrors($_POST['pw1']));
-	  if (in_array('pw2',$required) && $_POST['pw1'] != $_POST['pw2']) {
+	  $pw1_raw = Sanitize::onlyString($_POST['pw1'] ?? '');
+	  $pw2_raw = Sanitize::onlyString($_POST['pw2'] ?? '');
+	  $errors = array_merge($errors, getPasswordPolicyErrors($pw1_raw));
+	  if (in_array('pw2',$required) && $pw1_raw != $pw2_raw) {
 	    $errors[] = "Passwords don't match.";
 	  }
 	}

@@ -5,7 +5,7 @@ $pagetitle = _('Question License');
 require_once "../header.php";
 echo '<h1>'.$pagetitle.'</h1>';
 
-if (empty($_GET['id'])) {
+if (empty($_GET['id']) || !is_string($_GET['id'])) {
 	echo "No IDs specified";
 	exit;
 }

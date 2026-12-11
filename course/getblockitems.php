@@ -13,7 +13,7 @@
 	   require_once "../footer.php";
 	   exit;
    }
-   $cid = Sanitize::courseId($_GET['cid']);
+   $cid = Sanitize::courseId($_GET['cid'] ?? 0);
    require_once "../filter/filter.php";
 
    $stm = $DBH->prepare("SELECT name,itemorder,allowunenroll,msgset FROM imas_courses WHERE id=:id");
@@ -59,6 +59,7 @@
     }
 
    //if ($_GET['folder']!='0') {
+   $_GET['folder'] = Sanitize::onlyString($_GET['folder'] ?? '0');
    $contentbehavior = 0;
    if (strpos($_GET['folder'],'-')!==false) {
 	   $now = time();
@@ -90,7 +91,7 @@
    }
    
    $openblocks = Array(0);
-   if (isset($_COOKIE['openblocks-'.$cid]) && $_COOKIE['openblocks-'.$cid]!='') {$openblocks = explode(',',$_COOKIE['openblocks-'.$cid]);}
+   if (isset($_COOKIE['openblocks-'.$cid]) && is_string($_COOKIE['openblocks-'.$cid]) && $_COOKIE['openblocks-'.$cid]!='') {$openblocks = explode(',',$_COOKIE['openblocks-'.$cid]);}
    if (!empty($_SESSION['prevloadedblocks-'.$cid])) {$prevloadedblocks = $_SESSION['prevloadedblocks-'.$cid];} else {$prevloadedblocks = array();}
    if (in_array($_GET['folder'],$prevloadedblocks)) { $firstload = false;} else {$firstload = true;}
 

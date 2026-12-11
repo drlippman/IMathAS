@@ -14,30 +14,37 @@ if (isset($teacherid) || isset($tutorid)) {
 } else {
 	$viewall = false;
 }
-if ((!isset($_GET['folder']) || $_GET['folder']=='') && !isset($_SESSION['folder'.$cid])) {
+$reqFolder = Sanitize::onlyString($_GET['folder'] ?? '');
+if ($reqFolder === '' && !isset($_SESSION['folder'.$cid])) {
 	$_GET['folder'] = '0';
 	$_SESSION['folder'.$cid] = '0';
-} else if ((isset($_GET['folder']) && $_GET['folder']!='') && (!isset($_SESSION['folder'.$cid]) || $_SESSION['folder'.$cid]!=$_GET['folder'])) {
-	$_SESSION['folder'.$cid] = $_GET['folder'];
-} else if ((!isset($_GET['folder']) || $_GET['folder']=='') && isset($_SESSION['folder'.$cid])) {
+} else if ($reqFolder !== '' && (!isset($_SESSION['folder'.$cid]) || $_SESSION['folder'.$cid] != $reqFolder)) {
+	$_GET['folder'] = $reqFolder;
+	$_SESSION['folder'.$cid] = $reqFolder;
+} else if ($reqFolder === '' && isset($_SESSION['folder'.$cid])) {
 	$_GET['folder'] = $_SESSION['folder'.$cid];
 }
 
 if (isset($_GET['recordbookmark'])) {  //for recording bookmarks into the student's record
+	$bmval = Sanitize::onlyString($_GET['recordbookmark']);
 	$stm = $DBH->prepare("UPDATE imas_bookmarks SET value=:value WHERE userid=:userid AND courseid=:courseid AND name=:name");
-	$stm->execute(array(':value'=>$_GET['recordbookmark'], ':userid'=>$userid, ':courseid'=>$cid, ':name'=>'TR'.$_GET['folder']));
+	$stm->execute(array(':value'=>$bmval, ':userid'=>$userid, ':courseid'=>$cid, ':name'=>'TR'.$_GET['folder']));
 	if ($stm->rowCount()==0) {
 		$stm = $DBH->prepare("INSERT INTO imas_bookmarks (userid,courseid,name,value) VALUES (:userid, :courseid, :name, :value)");
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':name'=>'TR'.$_GET['folder'], ':value'=>$_GET['recordbookmark']));
+		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':name'=>'TR'.$_GET['folder'], ':value'=>$bmval));
 	}
 	echo "OK";
 	exit;
 }
 
-$cid = intval($_GET['cid']);
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
 $stm = $DBH->prepare("SELECT name,itemorder,allowunenroll,msgset FROM imas_courses WHERE id=:id");
 $stm->execute(array(':id'=>$cid));
 $line = $stm->fetch(PDO::FETCH_ASSOC);
+if ($line === false) {
+	echoSimplePage(_('Invalid course'), _('Error'));
+	exit;
+}
 $items = unserialize($line['itemorder']);
 
 if ($_GET['folder']!='0') {

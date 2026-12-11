@@ -43,7 +43,7 @@ $err = '';
 // no local user yet.  Parse submitted info.
 if ($localuserid === false) {
   // see if we're trying to login
-  if (!empty($_POST['curSID']) && (
+  if (!empty($_POST['curSID']) && is_string($_POST['curSID']) && (
     ($role=='Learner' && !empty($localcourse->get_allow_direct_login())) ||
     $role=='Instructor'
   )) {
@@ -59,7 +59,7 @@ if ($localuserid === false) {
       if (login_isBlocked($jsondata)) {
         $err = _('Too many invalid logins - please wait a minute before trying again, or use the forgot password link to reset your password');
         unset($tmpuserid);
-      } else if (password_verify($_POST['curPW'],$realpw)) {
+      } else if (password_verify(Sanitize::onlyString($_POST['curPW'] ?? ''), $realpw)) {
         // valid login
         login_resetFailures($tmpuserid, $jsondata);
         if ($mfadata !== '') {
@@ -204,7 +204,7 @@ if (!isset($_SESSION['userid'])) {
 $_SESSION['lti_user_id'] = $ltiuserid;
 $_SESSION['userid'] = $localuserid;
 $_SESSION['ltiver'] = '1.3';
-$_SESSION['tzoffset'] = floatval($_POST['tzoffset']);
+$_SESSION['tzoffset'] = Sanitize::onlyFloat($_POST['tzoffset'] ?? 0);
 $_SESSION['time'] = time();
 $_SESSION['started'] = time();
 $tzname = '';
@@ -215,7 +215,7 @@ if ($role !== 'Instructor') {
 }
 require_once __DIR__."/../includes/userprefs.php";
 generateuserprefs($localuserid);
-if (!empty($_POST['tzname'])) {
+if (!empty($_POST['tzname']) && is_string($_POST['tzname'])) {
     $_SESSION['tzname'] = $_POST['tzname'];
  	if (date_default_timezone_set($_SESSION['tzname'])) {
         $tzname = $_SESSION['tzname'];

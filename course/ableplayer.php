@@ -9,7 +9,7 @@ require '../config.php';
 } else {
 	echo '<html lang="en">';
 }
-if (!isset($_GET['video'])) {
+if (!isset($_GET['video']) || !is_string($_GET['video'])) {
     echo 'Need video';
     exit;
 }
@@ -31,7 +31,7 @@ if (strlen($video)==11 || strpos($video, 'youtube.com')!==false || strpos($video
         exit; 
     }
     $vidload = 'data-vimeo-id="'.Sanitize::encodeStringForDisplay($video).'"'.'>';
-} else if (strpos($video, 'https://')==0) {
+} else if (strpos($video, 'https://') === 0) {
     $video = Sanitize::url($video);
     if (strpos($video, '.webm')!==false) {
         $format = 'webm';

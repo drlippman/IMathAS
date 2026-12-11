@@ -6,8 +6,8 @@ require_once "../init.php";
 require_once "../includes/copyiteminc.php";
 require_once "../includes/loaditemshowdata.php";
 
-if (!is_numeric($_GET['cid'])) {
-    echo 'Invalid course ID.';
+if (!isset($_GET['cid']) || !is_numeric($_GET['cid'])) {
+    echoSimplePage(_('Invalid course ID.'), _('Error'));
     exit;
 }
 
@@ -29,7 +29,12 @@ if (isset($_GET['create']) && isset($_POST['whichitems'])) {
 } else {
     $stm = $DBH->prepare("SELECT itemorder,dates_by_lti,ltisecret FROM imas_courses WHERE id=:id");
     $stm->execute(array(':id' => $cid));
-    list($items, $datesbylti, $ltisecret) = $stm->fetch(PDO::FETCH_NUM);
+    $crow = $stm->fetch(PDO::FETCH_NUM);
+    if ($crow === false) {
+        echoSimplePage(_('Invalid course ID.'), _('Error'));
+        exit;
+    }
+    list($items, $datesbylti, $ltisecret) = $crow;
     $items = unserialize($items);
 
     $ids = array();

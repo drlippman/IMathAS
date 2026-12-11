@@ -15,8 +15,8 @@ $overwriteBody = 0;
 $body = "";
 $useeditor = "wikicontent";
 
-$cid = intval($_GET['cid']);
-$id = intval($_GET['id']);
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
+$id = Sanitize::onlyInt($_GET['id'] ?? 0);
 
 if (isset($_GET['framed'])) {
 	$flexwidth = true;
@@ -38,7 +38,7 @@ if ($cid==0) {
 	$body = "You need to access this page with a wiki id";
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
 
-    $grpback = !empty($_GET['grp']) ? '&grp='.intval($_GET['grp']) : '';
+    $grpback = !empty($_GET['grp']) ? '&grp='.Sanitize::onlyInt($_GET['grp']) : '';
 	$curBreadcrumb = "$breadcrumbbase <a href=\"$imasroot/course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 	$curBreadcrumb .= "<a href=\"$imasroot/wikis/viewwiki.php?cid=$cid&id=$id$grpback\">View Wiki</a> &gt; Edit Wiki";
 	$stm = $DBH->prepare("SELECT name,startdate,enddate,editbydate,avail,groupsetid FROM imas_wikis WHERE id=:id AND courseid=:cid");
@@ -56,7 +56,7 @@ if ($cid==0) {
 	} else {
 		if ($row['groupsetid']>0) {
 			if (isset($teacherid)) {
-				$groupid = intval($_GET['grp']);
+				$groupid = Sanitize::onlyInt($_GET['grp'] ?? 0);
 				$stm = $DBH->prepare("SELECT ig.name,igs.name AS igsname FROM imas_stugroups AS ig JOIN imas_stugroupset AS igs ON ig.groupsetid=igs.id WHERE ig.id=:id AND igs.courseid=:cid");
 				$stm->execute(array(':id'=>$groupid, ':cid'=>$cid));
                 list($groupname, $groupsetname) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null];
@@ -71,12 +71,16 @@ if ($cid==0) {
                 $query .= "WHERE i_sgm.userid=:userid AND i_sg.groupsetid=:groupsetid";
 				$stm = $DBH->prepare($query);
 				$stm->execute(array(':userid'=>$userid, ':groupsetid'=>$groupsetid));
-				list($groupid, $groupname, $groupsetname) = $stm->fetch(PDO::FETCH_NUM);
+				list($groupid, $groupname, $groupsetname) = $stm->fetch(PDO::FETCH_NUM) ?: [0, '', ''];
+				if ($groupid == 0) {
+					echo 'You are not a member of a group';
+					exit;
+				}
 			}
 		} else {
 			$groupid = 0;
 		}
-		if (!empty($_POST['wikicontent'])) { //FORM SUBMITTED, DATA PROCESSING
+		if (!empty($_POST['wikicontent']) && is_string($_POST['wikicontent'])) { //FORM SUBMITTED, DATA PROCESSING
 			$inconflict = false;
 			$stugroupid = 0;
 
@@ -103,7 +107,7 @@ if ($cid==0) {
 				} else {
 					$wikiver = 1;
 				}
-				if ($revisionid!=$_POST['baserevision']) { //someone else has updated this wiki since we retrieved it
+				if ($revisionid != Sanitize::onlyInt($_POST['baserevision'] ?? 0)) { //someone else has updated this wiki since we retrieved it
 					$inconflict = true;
 					$lastedittime = tzdate("F j, Y, g:i a",$row['time']);
 					$lasteditedby = $row['LastName'].', '.$row['FirstName'];

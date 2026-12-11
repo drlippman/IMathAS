@@ -25,9 +25,16 @@
 	$view = 0;
 
 	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
-	$msgid = Sanitize::onlyInt($_GET['msgid']);
-	$page = Sanitize::onlyInt($_GET['page']);
-	$type =  Sanitize::encodeStringForDisplay($_GET['type']);
+	$msgid = Sanitize::onlyInt($_GET['msgid'] ?? 0);
+	$page = Sanitize::onlyInt($_GET['page'] ?? 1);
+	$type = Sanitize::simpleString($_GET['type'] ?? '');
+	$filterstu = Sanitize::onlyInt($_GET['filterstu'] ?? 0);
+	if ($msgid <= 0) {
+		require_once "../header.php";
+		echo "Message not found";
+		require_once "../footer.php";
+		exit;
+	}
 
 	$pagetitle = "Message Conversation";
 	$placeinhead = "<style type=\"text/css\">\n@import url(\"$staticroot/forums/forums.css\");\n</style>\n";

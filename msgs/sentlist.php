@@ -24,7 +24,7 @@
 		$page = 1;
 	} else {
 		// cap to prevent (page-1)*perpage overflowing to a float in LIMIT
-		$page = min(100000, Sanitize::onlyInt($_GET['page']));
+		$page = min(100000, max(1, Sanitize::onlyInt($_GET['page'])));
 	}
 	if (isset($_GET['filtercid'])) {
 		$filtercid = Sanitize::onlyInt($_GET['filtercid']);
@@ -34,7 +34,7 @@
 		$filtercid = 0;
 	}
 	if (isset($_GET['filteruid'])) {
-		$filteruid = intval($_GET['filteruid']);
+		$filteruid = Sanitize::onlyInt($_GET['filteruid']);
 	} else {
 		$filteruid = 0;
 	}
@@ -43,14 +43,14 @@
 	deleted: 0 not deleted, 1 deleted by sender, 2 deleted by reader  (ordered this way so we can use < 2)
 	tagged: 0 no, 1 yes
 	*/
-	if (isset($_POST['remove']) && !empty($_POST['checked'])) {
+	if (isset($_POST['remove']) && !empty($_POST['checked']) && is_array($_POST['checked'])) {
 		$checklist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("DELETE FROM imas_msgs WHERE id IN ($checklist) AND deleted=2 AND msgfrom=?");
 		$stm->execute(array($userid));
 		$stm = $DBH->prepare("UPDATE imas_msgs SET deleted=1 WHERE id IN ($checklist) AND msgfrom=?");
 		$stm->execute(array($userid));
 	}
-	if (isset($_POST['unsend']) && !empty($_POST['checked']) && $isteacher) {
+	if (isset($_POST['unsend']) && !empty($_POST['checked']) && is_array($_POST['checked']) && $isteacher) {
 		$checklist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("DELETE FROM imas_msgs WHERE id IN ($checklist) AND msgfrom=?");
 		$stm->execute(array($userid));

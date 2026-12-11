@@ -18,7 +18,7 @@
 	$cid = Sanitize::courseId($_GET['cid']);
 
 	if (isset($_POST['searchsubmit'])) {
-		if (trim($_POST['search'])=='' && empty($_POST['tagfiltersel'])) {
+		if (trim(Sanitize::onlyString($_POST['search'] ?? ''))=='' && empty($_POST['tagfiltersel'])) {
 			$_GET['clearsearch'] = true;
 		}
 	}
@@ -31,9 +31,9 @@
         $searchstr = '';
         $searchtag = '';
 	} else if(isset($_POST['searchsubmit'])) {
-		$searchstr = trim($_POST['search']);
-		$searchtype = $_POST['searchtype'];
-		$searchtag = $_POST['tagfiltersel'] ?? '';
+		$searchstr = trim(Sanitize::onlyString($_POST['search'] ?? ''));
+		$searchtype = Sanitize::simpleString($_POST['searchtype'] ?? 'posts');
+		$searchtag = Sanitize::onlyString($_POST['tagfiltersel'] ?? '');
 		$_SESSION['forumsearchstr'.$cid] = $searchstr;
 		$_SESSION['forumsearchtype'.$cid] = $searchtype;
 		$_SESSION['forumsearchtag'.$cid] = $searchtag;

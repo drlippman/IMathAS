@@ -9,7 +9,7 @@
 	   exit;
 	}
 
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	if (isset($_GET['editing']) && isset($teacherid)) {
 		$editingon = $_GET['editing']=='on';
 		$_SESSION[$cid.'caledit'] = $editingon;
@@ -36,9 +36,9 @@
 			if ($_GET['viewcalas'] == 0) {
 				unset($_SESSION[$cid.'viewcalas']);
 			} else {
-				$userid = intval($_GET['viewcalas']);
+				$userid = Sanitize::onlyInt($_GET['viewcalas']);
 				if (!isset($stunames[$userid])) {
-					echo 'Error - invalid user';
+					echoSimplePage(_('Error - invalid user'), _('Error'));
 					exit;
 				}
 				$viewcalasstu = true;

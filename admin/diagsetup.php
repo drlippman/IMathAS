@@ -52,7 +52,12 @@ if (!empty($diagId)) {
 	$stm = $DBH->prepare("SELECT d.name,d.ownerid,u.groupid FROM imas_diags AS d 
 		JOIN imas_users AS u ON d.ownerid=u.id WHERE d.id=:id");
 	$stm->execute(array(':id'=>$diagId));
-	list($diagName, $diagOwner, $diagGroup) = $stm->fetch(PDO::FETCH_NUM);
+	$drow = $stm->fetch(PDO::FETCH_NUM);
+	if ($drow === false) {
+		echoSimplePage(_('Invalid diagnostic ID'), _('Error'));
+		exit;
+	}
+	list($diagName, $diagOwner, $diagGroup) = $drow;
 }
 	// SECURITY CHECK DATA PROCESSING
 if (($myrights<100 && ($myspecialrights&4)!=4) || 

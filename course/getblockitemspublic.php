@@ -6,7 +6,7 @@
    $ispublic = true;
    $_SESSION = ['mathdisp'=>1, 'graphdisp'=>1, 'useed'=>1];
    
-   $cid = Sanitize::courseId($_GET['cid']);
+   $cid = Sanitize::courseId($_GET['cid'] ?? 0);
    require_once "../filter/filter.php";
 
    $stm = $DBH->prepare("SELECT name,itemorder,allowunenroll,msgset,UIver FROM imas_courses WHERE id=:id");
@@ -23,6 +23,7 @@
    require_once "courseshowitems.php";
 
    //if ($_GET['folder']!='0') {
+   $_GET['folder'] = Sanitize::onlyString($_GET['folder'] ?? '0');
    $blockispublic = false;
    if (strpos($_GET['folder'],'-')!==false) {
 
@@ -57,7 +58,7 @@
    }
 
    $openblocks = Array(0);
-   if (isset($_COOKIE['openblocks-'.$cid]) && $_COOKIE['openblocks-'.$cid]!='') {$openblocks = explode(',',$_COOKIE['openblocks-'.$cid]);}
+   if (isset($_COOKIE['openblocks-'.$cid]) && is_string($_COOKIE['openblocks-'.$cid]) && $_COOKIE['openblocks-'.$cid]!='') {$openblocks = explode(',',$_COOKIE['openblocks-'.$cid]);}
    if (!empty($_SESSION['prevloadedblocks-'.$cid])) {$prevloadedblocks = $_SESSION['prevloadedblocks-'.$cid];} else {$prevloadedblocks = array();}
    if (in_array($_GET['folder'],$prevloadedblocks)) { $firstload = false;} else {$firstload = true;}
 

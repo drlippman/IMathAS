@@ -5,8 +5,8 @@
 
 	$isteacher = isset($teacherid);
 	$istutor = isset($tutorid);
-	$cid = Sanitize::courseId($_GET['cid']);
-	$aid = Sanitize::onlyInt($_GET['aid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 	if (!$isteacher && !$istutor) {
 		echo "This page not available to students";
 		exit;
@@ -47,13 +47,14 @@
 
 	$stm = $DBH->prepare("SELECT defpoints,name,itemorder,defoutcome,showhints,courseid,tutoredit,submitby,showwork FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-    list($defpoints, $aname, $itemorder, $defoutcome, $showhints, $assesscourseid, $tutoredit, $submitby, $showworkdef) = $stm->fetch(PDO::FETCH_NUM);
-    $showworkdef = ($showworkdef & 3);
-	$showhints = (($showhints&2)==2);
-	if ($assesscourseid != $cid) {
-		echo "Invalid assessment ID";
+	$row = $stm->fetch(PDO::FETCH_NUM);
+	if ($row === false || $row[5] != $cid) {
+		echoSimplePage(_('Invalid assessment ID'), _('Error'));
 		exit;
 	}
+    list($defpoints, $aname, $itemorder, $defoutcome, $showhints, $assesscourseid, $tutoredit, $submitby, $showworkdef) = $row;
+    $showworkdef = ($showworkdef & 3);
+	$showhints = (($showhints&2)==2);
 	if ($istutor && $tutoredit==2) {
 		require_once "../header.php";
 		echo "You not have access to view scores for this assessment";

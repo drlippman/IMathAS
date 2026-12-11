@@ -19,8 +19,9 @@ ini_set("max_execution_time", "600");
 	$get_uid = Sanitize::simpleString($_GET['uid'] ?? 'selected');
 	
 	if (isset($_POST['dolockstu']) || isset($_POST['lockinstead'])) { //do lockout - postback
+		$tolock = array();
 		if ($get_uid=="selected") {
-			$tolock = explode(",",$_POST['tolock']);
+			$tolock = explode(",", Sanitize::onlyString($_POST['tolock'] ?? ''));
 		} else if ($get_uid=="all") {
 			$stm = $DBH->prepare("SELECT userid FROM imas_students WHERE courseid=:courseid");
 			$stm->execute(array(':courseid'=>$cid));
@@ -31,10 +32,13 @@ ini_set("max_execution_time", "600");
 			$tolock[] = $get_uid;
 		}
 
-		$locklist = implode(',', array_map('intval',$tolock));
-		$now = time();
-		$stm = $DBH->prepare("UPDATE imas_students SET locked=:locked WHERE courseid=:courseid AND userid IN ($locklist)");
-		$stm->execute(array(':locked'=>$now, ':courseid'=>$cid));
+		$tolock = array_filter(array_map('intval', $tolock));
+		if (count($tolock) > 0) {
+			$locklist = implode(',', $tolock);
+			$now = time();
+			$stm = $DBH->prepare("UPDATE imas_students SET locked=:locked WHERE courseid=:courseid AND userid IN ($locklist)");
+			$stm->execute(array(':locked'=>$now, ':courseid'=>$cid));
+		}
 
 		if ($calledfrom=='lu') {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/listusers.php?cid=$cid&r=" . Sanitize::randomQueryStringParam());
@@ -44,7 +48,7 @@ ini_set("max_execution_time", "600");
 			exit;
 		}
 	} else if (isset($_POST['posted']) && $_POST['posted']=="Unlock") { // handle unlock
-		if (!empty($_POST['checked'])) {
+		if (!empty($_POST['checked']) && is_array($_POST['checked'])) {
 			$uids = array_map('intval', $_POST['checked']);
 			$ph = Sanitize::generateQueryPlaceholders($uids);
 			$stm = $DBH->prepare("UPDATE imas_students SET locked=0 WHERE courseid=? AND userid IN ($ph)");
@@ -63,7 +67,7 @@ ini_set("max_execution_time", "600");
 		}
 
 		if ($get_uid=="selected") {
-			if (!empty($_POST['checked'])) {
+			if (!empty($_POST['checked']) && is_array($_POST['checked'])) {
 				$ulist = implode(',', array_map('intval', $_POST['checked']));
 				$query = "SELECT u.LastName,u.FirstName,u.SID FROM imas_users AS u JOIN
 						  imas_students AS stu ON u.id=stu.userid AND stu.courseid=?

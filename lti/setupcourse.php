@@ -21,7 +21,12 @@ if (!isset($_POST['launchid'])) {
   exit;
 }
 $db = new Imathas_LTI_Database($DBH);
-$launch = LTI\LTI_Message_Launch::from_cache($_POST['launchid'], $db);
+try {
+  $launch = LTI\LTI_Message_Launch::from_cache(Sanitize::simpleASCII($_POST['launchid']), $db);
+} catch (\IMSGlobal\LTI\LTI_Exception $e) {
+  echoSimplePage(_('Error opening link. Go back and open from the LMS again.'), _('Error'));
+  exit;
+}
 
 $role = standardize_role($launch->get_roles());
 $contextid = $launch->get_platform_context_id();
@@ -33,8 +38,8 @@ if ($db->get_local_course($contextid, $launch)) {
   echo 'Error: course link already established';
   exit;
 }
-if ($_POST['linktype'] == 'assoc') {
-  $destcid = intval($_POST['assocselect']);
+if (($_POST['linktype'] ?? '') == 'assoc') {
+  $destcid = Sanitize::onlyInt($_POST['assocselect'] ?? 0);
   if (!$db->ok_to_associate($destcid, $userid)) {
     echo 'Invalid course to associate';
     exit;

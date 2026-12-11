@@ -17,8 +17,8 @@
 		$isteacher = false;
 	}
 
-	$forumid = Sanitize::onlyInt($_GET['forum']);
-    $cid = Sanitize::courseId($_GET['cid']);
+	$forumid = Sanitize::onlyInt($_GET['forum'] ?? 0);
+    $cid = Sanitize::courseId($_GET['cid'] ?? 0);
     $page = Sanitize::onlyInt($_GET['page'] ?? 0);
 
 	$stm = $DBH->prepare("SELECT settings,replyby,defdisplay,name,points,rubric,tutoredit, groupsetid,autoscore FROM imas_forums WHERE id=:id AND courseid=:cid");

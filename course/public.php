@@ -18,7 +18,7 @@
 	$stm->execute(array(':id'=>$cid));
 	$line = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($line == false) {
-		echo "Course cannot be found";
+		echoSimplePage(_('Course cannot be found'), _('Error'));
 		exit;
 	}
 	$coursename = $line['name'];
@@ -30,7 +30,8 @@
 
     require_once "courseshowitems.php";
 
-	if (!isset($_GET['folder']) || $_GET['folder']=='') {
+	$_GET['folder'] = Sanitize::onlyString($_GET['folder'] ?? '0');
+	if ($_GET['folder'] === '') {
 		$_GET['folder'] = '0';
 	}
 	$blockispublic = false;
@@ -68,12 +69,12 @@
 		}
 	}
 
-	$jsAddress1 = $GLOBALS['basesiteurl'] . "/course/public.php?cid=".Sanitize::courseId($_GET['cid']);
+	$jsAddress1 = $GLOBALS['basesiteurl'] . "/course/public.php?cid=" . $cid;
 	$jsAddress2 = $GLOBALS['basesiteurl'] . '/course';
 
 	$openblocks = Array(0);
 	$prevloadedblocks = array(0);
-	if (isset($_COOKIE['openblocks-'.$cid]) && $_COOKIE['openblocks-'.$cid]!='') {$openblocks = explode(',',$_COOKIE['openblocks-'.$cid]); $firstload=false;} else {$firstload=true;}
+	if (isset($_COOKIE['openblocks-'.$cid]) && is_string($_COOKIE['openblocks-'.$cid]) && $_COOKIE['openblocks-'.$cid]!='') {$openblocks = explode(',',$_COOKIE['openblocks-'.$cid]); $firstload=false;} else {$firstload=true;}
 	if (!empty($_SESSION['prevloadedblocks-'.$cid])) {$prevloadedblocks = $_SESSION['prevloadedblocks-'.$cid];}
 	$plblist = implode(',',$prevloadedblocks);
 	$oblist = implode(',',$openblocks);

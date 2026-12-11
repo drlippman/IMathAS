@@ -65,8 +65,8 @@ if (isset($_POST['order'])) {
 
 	 //this call parses the item array, adds any new outcomes, and updates names of any existing ones
 	 //$itemarray = additems($_POST['order']);
-	 $order = json_decode($_POST['order'], true);
-	 if ($order === null) {
+	 $order = json_decode(Sanitize::onlyString($_POST['order']), true);
+	 if (!is_array($order)) {
 		 echo '0:'._('Error: Unable to process. Refresh the page to load changes and try again.');
 	 	 exit;
 	 }

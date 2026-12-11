@@ -14,7 +14,8 @@
 	}
 //IMathAS:  Reads sections of the help.html file
 //(c) 2006 David Lippman
-	if (!isset($_GET['section']) && !isset($_GET['bare'])) {
+	$section = isset($_GET['section']) && is_string($_GET['section']) ? Sanitize::simpleString($_GET['section']) : null;
+	if ($section === null && !isset($_GET['bare'])) {
 		echo "<style type=\"text/css\">\n";
 		echo "div.h2 {margin-left: 10px;} \n div.h3 {margin-left: 20px;} \n div.h4 {margin-left: 30px;} \n div.h5 {margin-left: 40px;} \n";
 		echo "</style>\n";
@@ -22,7 +23,7 @@
 	if (!isset($_GET['bare'])) {
 		echo "</head><body>\n";
 	}
-	if (isset($_GET['section']) && !isset($_GET['bare'])) {
+	if ($section !== null && !isset($_GET['bare'])) {
 		echo '<div id="headerindex" class="pagetitle"><h1>'.$installname.' Help</h1></div>';
 	}
 
@@ -46,7 +47,7 @@
 				}
 				continue;
 			}
-			if (!isset($_GET['section'])) {
+			if ($section === null) {
 				echo $buffer;
 				continue;
 			} 
@@ -66,7 +67,7 @@
 					echo "</ul>\n";
 					$intoc = false;
 				}
-			} else if (strpos($buffer,"<li><a href=\"#{$_GET['section']}\"")!==false) {
+			} else if (strpos($buffer,"<li><a href=\"#{$section}\"")!==false) {
 				$next = fgets($handle, 4096);
 				if (strpos($next, "<ul>")!==false) {
 					$intoc = true;
@@ -76,7 +77,7 @@
 					echo $next;
 				}
 			
-			} else if (preg_match('/.*<h([1-6])\s+id="?([^">]+).*/',$buffer,$matches) && $matches[2]==$_GET['section']) {
+			} else if (preg_match('/.*<h([1-6])\s+id="?([^">]+).*/',$buffer,$matches) && $matches[2]==$section) {
 				if (!isset($_GET['bare'])) {
 					echo "<style>\n";
 					for ($i=$matches[1]+1;$i<5;$i++) {

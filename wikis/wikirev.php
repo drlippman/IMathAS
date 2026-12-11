@@ -16,9 +16,9 @@ require_once '../includes/stugroups.php';
 $overwriteBody = 0;
 $body = "";
 
-$cid = intval($_GET['cid']);
-$id = intval($_GET['id']);
-$groupid = intval($_GET['grp'] ?? 0);
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
+$id = Sanitize::onlyInt($_GET['id'] ?? 0);
+$groupid = Sanitize::onlyInt($_GET['grp'] ?? 0);
 
 if ($cid==0) {
 	$overwriteBody=1;
@@ -71,6 +71,10 @@ if ($cid==0) {
 		$stm->execute(array(':wikiid'=>$id, ':stugroupid'=>$groupid));
 		$numrevisions = $stm->rowCount();
 		$row = $stm->fetch(PDO::FETCH_ASSOC);
+		if ($row === false) {
+			echo '{"o":[],"h":[],"u":{}}';
+			exit;
+		}
 		$text = $row['revision'];
 		if (strlen($text)>6 && substr($text,0,6)=='**wver') {
 			$wikiver = substr($text,6,strpos($text,'**',6)-6);

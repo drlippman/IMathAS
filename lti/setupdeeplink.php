@@ -20,7 +20,12 @@ if (empty($_POST['deeplinktarget'])) {
   exit;
 }
 $db = new Imathas_LTI_Database($DBH);
-$launch = LTI\LTI_Message_Launch::from_cache($_POST['launchid'], $db);
+try {
+  $launch = LTI\LTI_Message_Launch::from_cache(Sanitize::simpleASCII($_POST['launchid']), $db);
+} catch (\IMSGlobal\LTI\LTI_Exception $e) {
+  echoSimplePage(_('Error opening link. Go back and open from the LMS again.'), _('Error'));
+  exit;
+}
 
 $role = standardize_role($launch->get_roles());
 $contextid = $launch->get_platform_context_id();
@@ -31,17 +36,18 @@ $localcourse = $db->get_local_course($contextid, $launch);
 
 $deeplink = $launch->get_deep_link();
 
-list($type,$typeid) = explode('-',$_POST['deeplinktarget']);
-if (empty($typeid)) {
-    echo 'Error: invalid selection';
+$dlparts = explode('-', Sanitize::onlyString($_POST['deeplinktarget']));
+if (count($dlparts) < 2 || empty($dlparts[1])) {
+    echoSimplePage(_('Error: invalid selection'), _('Error'));
     exit;
 }
+list($type, $typeid) = $dlparts;
 if ($type == 'assess') {
-    $aid = intval($typeid);
+    $aid = Sanitize::onlyInt($typeid);
     $stm = $DBH->prepare('SELECT courseid,name,startdate,enddate,ptsposs,ver,date_by_lti FROM imas_assessments WHERE id=?');
     $stm->execute(array($aid));
     $assessinfo = $stm->fetch(PDO::FETCH_ASSOC);
-    if ($assessinfo['courseid'] != $localcourse->get_courseid()) {
+    if ($assessinfo === false || $assessinfo['courseid'] != $localcourse->get_courseid()) {
         echo 'Invalid assessment';
         exit;
     }
