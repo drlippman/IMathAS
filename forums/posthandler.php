@@ -365,7 +365,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			$stm->execute(array(':id'=>$_GET['modify'], ':fid'=>$forumid));
 			$line = $stm->fetch(PDO::FETCH_ASSOC);
 			$replyby = $line['replyby'];
-			if (!$isteacher && $line['userid'] !== $userid) {
+			if ($line === false || (!$isteacher && $line['userid'] !== $userid)) {
 				echo 'Not your post';
 				exit;
 			}
