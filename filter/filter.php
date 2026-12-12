@@ -197,6 +197,10 @@
 						}
 					}
                     $url = trim(str_replace(array('"','&nbsp;'),'',$url));
+                    $w = preg_replace('/[^\d%]/', '', (string)$w);
+                    $h = preg_replace('/[^\d%]/', '', (string)$h);
+                    if ($w === '') { $w = 600; }
+                    if ($h === '') { $h = 400; }
                     if (substr($url,0,18)=='https://tegr.it/y/') {
 						$url = preg_replace('/[^\w:\/\.]/','',$url);
 						//$tag = '<script type="text/javascript" src="'.$url.'"></script>';
@@ -204,6 +208,13 @@
 						$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" frameborder=\"0\"></iframe>";
 
 					} else {
+						// only http(s) or site-relative; a literal prefix check can't be
+						// fooled by browser URL parsing (e.g. stripped tabs/control chars)
+						if (!preg_match('~^(https?://|/)~i', $url)) {
+							continue;
+						}
+						// $url comes from stored HTML, so keep existing entities like &amp;
+						$url = Sanitize::encodeStringForDisplay($url);
 						$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" ";
 						if ($nobord) {
 							$tag .= 'frameborder="0" ';
@@ -240,6 +251,8 @@
 					} else {
 						list ($junk,$url,$w,$h) = $resval;
 					}
+					$w = preg_replace('/[^\d%]/', '', $w);
+					$h = preg_replace('/[^\d%]/', '', $h);
 					$url = "$imasroot/course/embedhelper.php?w=$w&amp;h=$h&amp;type=cdf&amp;url=".Sanitize::encodeUrlParam($url);
 					$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" frameborder=\"0\"></iframe>";
 					$str = str_replace($resval[0], $tag, $str);

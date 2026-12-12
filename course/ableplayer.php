@@ -85,10 +85,10 @@ $(function() {
 <?php
 echo $vidload;
 if (isset($_GET['captions'])) {
-    echo '<track kind="captions" src="' . Sanitize::url($_GET['captions']) . '" />';
+    echo '<track kind="captions" src="' . Sanitize::encodeStringForDisplay($_GET['captions']) . '" />';
 }
 if (isset($_GET['descriptions'])) {
-    echo '<track kind="descriptions" src="' . Sanitize::url($_GET['descriptions']) . '" />';
+    echo '<track kind="descriptions" src="' . Sanitize::encodeStringForDisplay($_GET['descriptions']) . '" />';
 }
 ?>  
 </video>
