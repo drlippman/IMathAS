@@ -76,6 +76,52 @@ function reporterror($err) {
 	exit;
 }
 
+//adds guidance to an invalid signature error for course-level keys
+//only shown for instructor-type roles; roles is unsigned here, but it only gates the hint
+function ltiSigErrorHint($err, $ltikey) {
+	global $DBH, $installname;
+	$ltirole = (isset($_REQUEST['roles']) && is_string($_REQUEST['roles'])) ? strtolower($_REQUEST['roles']) : '';
+	$isTeacher = (strpos($ltirole,'instructor')!== false || strpos($ltirole,'administrator')!== false || strpos($ltirole,'contentdeveloper')!== false);
+	if (!$isTeacher ||
+		strpos($err, 'Invalid signature') !== 0 ||
+		!preg_match('/^(cid|placein|LTIkey)_(\d+)(_[01])?$/', $ltikey, $m)
+	) {
+		return $err;
+	}
+	$cid = intval($m[2]);
+	$err .= ' ' . sprintf(_('Make sure the secret you are using in the LMS is the one from the course settings of %s course ID %d.'), $installname, $cid);
+
+	//check if the course owner's group has a school-wide LTI setup
+	$stm = $DBH->prepare("SELECT iu.groupid FROM imas_courses AS ic JOIN imas_users AS iu ON ic.ownerid=iu.id WHERE ic.id=?");
+	$stm->execute(array($cid));
+	$groupid = $stm->fetchColumn();
+	if ($groupid !== false && intval($groupid) > 0) {
+		$stm = $DBH->prepare("SELECT id FROM imas_users WHERE (rights=11 OR rights=76 OR rights=77) AND groupid=? LIMIT 1");
+		$stm->execute(array($groupid));
+		$hasGroupLTI = ($stm->fetchColumn() !== false);
+		$stm = $DBH->prepare("SELECT deploymentid FROM imas_lti_groupassoc WHERE groupid=? LIMIT 1");
+		$stm->execute(array($groupid));
+		$hasLTI13 = ($stm->fetchColumn() !== false);
+		if ($hasLTI13) {
+			$err .= ' ' . _('Your school may already have a school-wide LTI 1.3 connection established. If so and you want to use that, remove the course-level LTI configuration in your LMS.');
+		} else if ($hasGroupLTI) {
+			$err .= ' ' . _('Your school may already have a school-wide key and secret established. If so and you want to use that, remove the course-level LTI configuration in your LMS.');
+		}
+	}
+
+	//Canvas: a second app install with a different secret is a common cause
+	$isCanvas = (($_REQUEST['tool_consumer_info_product_family_code'] ?? '') === 'canvas');
+	foreach (['tool_consumer_instance_guid', 'launch_presentation_return_url', 'ext_content_return_url'] as $p) {
+		if (isset($_REQUEST[$p]) && is_string($_REQUEST[$p]) && stripos($_REQUEST[$p], 'instructure.com') !== false) {
+			$isCanvas = true;
+		}
+	}
+	if ($isCanvas) {
+		$err .= ' ' . sprintf(_('Also make sure you don\'t have multiple %s "apps" in Canvas Settings -> Apps -> View App Configurations.'), $installname);
+	}
+	return $err;
+}
+
 /*
  * Everything after a launch redirects to basesiteurl, so the session cookie
  * set during the launch has to be one the browser will send there. If the
@@ -833,7 +879,7 @@ if (isset($_GET['launch'])) {
 	try {
 		$requestinfo = $server->verify_request($request);
 	} catch (Exception $e) {
-		reporterror($e->getMessage());
+		reporterror(ltiSigErrorHint($e->getMessage(), $ltikey));
 	}
 	if (!$store->mark_nonce_used($request)) {
 		reporterror(_("Nonce already used"));
@@ -2569,7 +2615,7 @@ if (isset($_GET['launch'])) {
 	try {
 		$requestinfo = $server->verify_request($request);
 	} catch (Exception $e) {
-		reporterror($e->getMessage());
+		reporterror(ltiSigErrorHint($e->getMessage(), $ltikey));
 	}
 	if (!$store->mark_nonce_used($request)) {
 		reporterror(_("Nonce already used"));
