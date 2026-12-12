@@ -220,6 +220,9 @@ class OAuthSignatureMethod_RSA_SHA1 extends OAuthSignatureMethod {
 
 class OAuthRequest {
   private $parameters;
+  // parameters with URL query values repeated identically in the POST body
+  // counted only once; null if there were no such repeats
+  private $deduplicated_parameters = null;
   private $http_method;
   private $http_url;
   // for debug purposes
@@ -227,11 +230,39 @@ class OAuthRequest {
   public static $version = '1.0';
   public static $POST_INPUT = 'php://input';
 
-  function __construct($http_method, $http_url, $parameters=NULL) {
+  function __construct($http_method, $http_url, $parameters=NULL, $deduplicated_parameters=NULL) {
     @$parameters or $parameters = array();
     $this->parameters = $parameters;
+    $this->deduplicated_parameters = $deduplicated_parameters;
     $this->http_method = $http_method;
     $this->http_url = $http_url;
+  }
+
+  /**
+   * Switch to the parameter set with identical query/body repeats counted
+   * once. Returns false if there is no such alternate set (or already using it).
+   */
+  public function use_deduplicated_parameters() {
+    if ($this->deduplicated_parameters === null) {
+      return false;
+    }
+    $this->parameters = $this->deduplicated_parameters;
+    $this->deduplicated_parameters = null;
+    return true;
+  }
+
+  /**
+   * Add a parameter to a parameter list, keeping all values if the name
+   * is already present (as RFC 5849 3.4.1.3 requires for signing)
+   */
+  private static function merge_parameter(&$parameters, $k, $v) {
+    if (isset($parameters[$k])) {
+      $existing = is_array($parameters[$k]) ? $parameters[$k] : array($parameters[$k]);
+      $incoming = is_array($v) ? $v : array($v);
+      $parameters[$k] = array_merge($existing, $incoming);
+    } else {
+      $parameters[$k] = $v;
+    }
   }
 
 
@@ -257,12 +288,19 @@ class OAuthRequest {
     // this request.
     // If you run XML-RPC or similar you should use this to provide your own
     // parsed parameter-list
+    $deduplicated = null;
     if (!$parameters) {
       // Find request headers
       $request_headers = OAuthUtil::get_headers();
 
       // Parse the query-string to find GET parameters
       $parameters = OAuthUtil::parse_parameters($_SERVER['QUERY_STRING']);
+      // Alternate parameter list for consumers (e.g. Canvas) that copy URL
+      // query params into the POST body while only signing them once. Only
+      // values identical to the query value are dropped, so it contains the
+      // same values as $parameters and can't be used to slip in unsigned ones.
+      $deduplicated = $parameters;
+      $has_identical_repeats = false;
 
       //$ourpost = $_POST;
       // Deal with magic_quotes
@@ -284,45 +322,46 @@ class OAuthRequest {
               && strstr($request_headers['Content-Type'], 'application/x-www-form-urlencoded')) {
               $post_data = OAuthUtil::parse_parameters(file_get_contents(self::$POST_INPUT));
               foreach ($post_data as $k => $v) {
-                if (isset($parameters[$k])) {
-                  if (is_string($parameters[$k]) && is_string($v) && $parameters[$k] === $v) {
-                    // Canvas copies URL query params into the POST body while only signing them once
-                    continue;
-                  }
-                  $existing = is_array($parameters[$k]) ? $parameters[$k] : array($parameters[$k]);
-                  $incoming = is_array($v) ? $v : array($v);
-                  $parameters[$k] = array_merge($existing, $incoming);
+                if (isset($deduplicated[$k]) && is_string($deduplicated[$k]) &&
+                  is_string($v) && $deduplicated[$k] === $v
+                ) {
+                  $has_identical_repeats = true;
                 } else {
-                  $parameters[$k] = $v;
+                  self::merge_parameter($deduplicated, $k, $v);
                 }
+                self::merge_parameter($parameters, $k, $v);
               }
       }
 
       if (isset($parameters['resource_link_description']) &&
-      	      !empty($parameters['ext_lms']) && substr($parameters['ext_lms'],0,3)=='bb-') {
+      	      !empty($parameters['ext_lms']) && is_string($parameters['ext_lms']) && substr($parameters['ext_lms'],0,3)=='bb-') {
       	      $parameters['resource_link_description'] = str_replace('><br><',">\r\n<",$parameters['resource_link_description']);
+      }
+      if (isset($deduplicated['resource_link_description']) &&
+      	      !empty($deduplicated['ext_lms']) && is_string($deduplicated['ext_lms']) && substr($deduplicated['ext_lms'],0,3)=='bb-') {
+      	      $deduplicated['resource_link_description'] = str_replace('><br><',">\r\n<",$deduplicated['resource_link_description']);
       }
 
       // We have a Authorization-header with OAuth data. Parse the header
       // and combine with GET/POST, preserving duplicates for signing
+      // (RFC 5849 3.5: protocol params may only be sent in one place, so a
+      // repeat becomes an array and fails the checks on those values)
       if (@substr($request_headers['Authorization'], 0, 6) == "OAuth ") {
         $header_parameters = OAuthUtil::split_header(
           $request_headers['Authorization']
         );
         foreach ($header_parameters as $k => $v) {
-          if (isset($parameters[$k])) {
-            $existing = is_array($parameters[$k]) ? $parameters[$k] : array($parameters[$k]);
-            $incoming = is_array($v) ? $v : array($v);
-            $parameters[$k] = array_merge($existing, $incoming);
-          } else {
-            $parameters[$k] = $v;
-          }
+          self::merge_parameter($parameters, $k, $v);
+          self::merge_parameter($deduplicated, $k, $v);
         }
       }
 
+      if (!$has_identical_repeats) {
+        $deduplicated = null;
+      }
     }
 
-    return new OAuthRequest($http_method, $http_url, $parameters);
+    return new OAuthRequest($http_method, $http_url, $parameters, $deduplicated);
   }
 
   /**
@@ -595,6 +634,9 @@ class OAuthServer {
     if (!$version) {
       $version = 1.0;
     }
+    if (!is_scalar($version)) {
+      throw new OAuthException("Invalid OAuth version");
+    }
     if ($version && $version != $this->version) {
       throw new OAuthException("OAuth version '$version' not supported");
     }
@@ -609,6 +651,9 @@ class OAuthServer {
         @$request->get_parameter("oauth_signature_method");
     if (!$signature_method) {
       $signature_method = "PLAINTEXT";
+    }
+    if (!is_string($signature_method)) {
+      throw new OAuthException("Invalid signature method");
     }
     if (!in_array($signature_method,
                   array_keys($this->signature_methods))) {
@@ -629,6 +674,9 @@ class OAuthServer {
     if (!$consumer_key) {
       throw new OAuthException("Invalid consumer key - no LTI key sepecified");
     }
+    if (!is_string($consumer_key)) {
+      throw new OAuthException("Invalid consumer key");
+    }
 
     $consumer = $this->data_store->lookup_consumer($consumer_key);
     if (!$consumer) {
@@ -644,6 +692,9 @@ class OAuthServer {
   private function get_token(&$request, $consumer, $token_type="access") {
     $token_field = @$request->get_parameter('oauth_token');
     if ( !$token_field) return false;
+    if (!is_string($token_field)) {
+      throw new OAuthException("Invalid $token_type token");
+    }
     $token = $this->data_store->lookup_token(
       $consumer, $token_type, $token_field
     );
@@ -677,6 +728,18 @@ class OAuthServer {
       $token,
       $signature
     );
+
+    if (!$valid_sig && $request->use_deduplicated_parameters()) {
+      // Signed per spec failed; try with URL query values that were repeated
+      // identically in the POST body counted once, as Canvas signs them.
+      // This changes no parameter values, so it can't admit unsigned ones.
+      $valid_sig = $signature_method->check_signature(
+        $request,
+        $consumer,
+        $token,
+        $signature
+      );
+    }
 
     if (!$valid_sig) {
       throw new OAuthException("Invalid signature: check your LTI secret.");

@@ -240,12 +240,18 @@ function do112relaunch() {
  * $_REQUEST with the verified params (for hook compatibility), clear
  * $_POST/$_GET so unsigned inputs cannot be read later, and return the
  * verified params array for explicit use by the launch code.
+ * A name sent more than once (e.g. in both query and body) had all its values
+ * signed, but which one was meant is ambiguous, so it's only accepted if
+ * every value is the same.
  */
 function useVerifiedLaunchParams($request, $ltiuserid, $ltikey, $expectPlaceAid = null) {
 	$params = $request->get_parameters();
 	foreach ($params as $k => $v) {
 		if (is_array($v)) {
-			$params[$k] = end($v);  // same as PHP: last duplicate wins
+			if (count(array_unique($v, SORT_STRING)) !== 1) {
+				reporterror(_("Unable to launch - launch parameter sent more than once with different values"));
+			}
+			$params[$k] = reset($v);
 		}
 	}
 	if (($params['user_id'] ?? null) !== $ltiuserid ||
