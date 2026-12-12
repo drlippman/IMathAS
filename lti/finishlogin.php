@@ -233,7 +233,8 @@ $db->set_user_lastaccess($localuserid);
 
 if ($role == 'Instructor' && $localcourse === null) {
     // try looking it up again, now that user connection is established
-    $localcourse = $db->get_local_course($contextid, $launch);
+    $localcourse = $db->get_local_course($contextid, $launch)
+        ?? $db->find_migrated_course_for_teacher($contextid, $launch, intval($localuserid));
 }
 
 if ($role == 'Instructor' && $localcourse === null) {

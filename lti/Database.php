@@ -584,6 +584,42 @@ class Imathas_LTI_Database implements LTI\Database
     }
 
     /**
+     * Look for an LTI 1.1 course connection with the same contextid on a course
+     * the user teaches, and if exactly one is found, connect it to this platform.
+     * Only call this for an authenticated instructor: the contextid is platform
+     * asserted, so the teacher check is what makes this safe. It only does what
+     * the teacher could already do by associating the course manually.
+     * @param  string $contextid  LMS provided contextid
+     * @param  LTI\LTI_Message_Launch $launch
+     * @param  int    $userid     local userid of the authenticated instructor
+     * @return null|LTI\LTI_Localcourse
+     */
+    public function find_migrated_course_for_teacher(string $contextid,
+        LTI\LTI_Message_Launch $launch, int $userid): ?LTI\LTI_Localcourse
+    {
+        if ($contextid === '' || $userid <= 0) {
+            return null;
+        }
+        $query = "SELECT ilc.courseid,ilc.copiedfrom,ilc.contextlabel FROM imas_lti_courses AS ilc
+            JOIN imas_teachers AS it ON it.courseid=ilc.courseid AND it.userid=?
+            WHERE ilc.contextid=? AND ilc.org NOT LIKE 'LTI13-%'";
+        $stm = $this->dbh->prepare($query);
+        $stm->execute(array($userid, $contextid));
+        $found = array();
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+            $found[$row['courseid']] = $row;
+        }
+        if (count($found) !== 1) { // none, or ambiguous
+            return null;
+        }
+        $row = reset($found);
+        $this->add_lti_course($contextid, $launch->get_platform_id(),
+            intval($row['courseid']), $row['contextlabel'], intval($row['copiedfrom']));
+        // re-lookup to get the full course record
+        return $this->get_local_course($contextid, $launch);
+    }
+
+    /**
      * Get previous copiedfrom for a course when doing assoc with existing course
      * @param int $courseid   course ID
      * @param int $platform_id   platform id
