@@ -19,8 +19,8 @@ if((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']=='on') || (isset($_SERVER['HTT
 }
 $url = Sanitize::onlyString($_GET['url'] ?? '');
 $type = Sanitize::onlyString($_GET['type'] ?? '');
-$w = Sanitize::onlyString($_GET['w'] ?? '');
-$h = Sanitize::onlyString($_GET['h'] ?? '');
+$w = Sanitize::onlyInt($_GET['w'] ?? 0);
+$h = Sanitize::onlyInt($_GET['h'] ?? 0);
 if ($type=='tegrity' && substr($url,0,18)=='https://tegr.it/y/') {
 	echo '<script type="text/javascript" src="' . Sanitize::encodeStringForDisplay($url) . '"></script>';
 } else if ($type=='cdf') {
