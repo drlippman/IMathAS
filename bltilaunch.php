@@ -182,9 +182,46 @@ function generateToolState() {
 	}
 	return substr($token, 0, 64);
 }
+function ltiIsSafeReturnUrl($url) {
+	if (!is_string($url) || $url === '') {
+		return false;
+	}
+	$parts = parse_url(trim($url));
+	if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+		return false;
+	}
+	$scheme = strtolower($parts['scheme']);
+	if ($scheme === 'https') {
+		return true;
+	}
+	if ($scheme === 'http' && strtolower($parts['host']) === 'localhost' && ($_SERVER['HTTP_HOST'] ?? '') === 'localhost') {
+		return true;
+	}
+	return false;
+}
+
+function ltiGetPostbackToken() {
+	if (empty($_SESSION['lti_postback_token'])) {
+		$_SESSION['lti_postback_token'] = bin2hex(random_bytes(16));
+	}
+	return $_SESSION['lti_postback_token'];
+}
+
+function ltiVerifyPostbackToken() {
+	if (empty($_SESSION['lti_postback_token']) ||
+		!is_string($_POST['lti_csrf_token'] ?? null) ||
+		!hash_equals($_SESSION['lti_postback_token'], $_POST['lti_csrf_token'])
+	) {
+		reporterror(_("Unable to verify request source. Please go back to your LMS and try again."));
+	}
+}
+
 function do112relaunch() {
 	if (!isset($_REQUEST['platform_state'])) {
 		reporterror(_("Missing platform_state"));
+	}
+	if (!ltiIsSafeReturnUrl($_REQUEST['relaunch_url'] ?? '')) {
+		reporterror(_("Invalid relaunch_url"));
 	}
 
 	$_SESSION['lti_tool_state'] = generateToolState();
@@ -200,9 +237,10 @@ function do112relaunch() {
  * and Authorization header params, while the launch code reads $_REQUEST,
  * which could include unsigned values (e.g. multipart POST body, cookies).
  * After signature verification, replace $_REQUEST with the verified params,
- * and make sure values read before verification weren't different.
+ * clear $_POST/$_GET so unsigned inputs cannot be read later, and make sure
+ * values read before verification weren't different.
  */
-function useVerifiedLaunchParams($request, $ltiuserid, $ltikey) {
+function useVerifiedLaunchParams($request, $ltiuserid, $ltikey, $expectPlaceAid = null) {
 	$params = $request->get_parameters();
 	foreach ($params as $k => $v) {
 		if (is_array($v)) {
@@ -210,21 +248,32 @@ function useVerifiedLaunchParams($request, $ltiuserid, $ltikey) {
 		}
 	}
 	if (($params['user_id'] ?? null) !== $ltiuserid ||
-		($params['oauth_consumer_key'] ?? null) !== $ltikey
+		($params['oauth_consumer_key'] ?? null) !== $ltikey ||
+		empty($params['context_id']) ||
+		empty($params['lti_version'])
 	) {
 		reporterror(_("Unable to launch - launch parameters do not match the signed request"));
 	}
+	if ($expectPlaceAid === true && !isset($params['custom_place_aid'])) {
+		reporterror(_("Unable to launch - launch parameters do not match the signed request"));
+	}
+	if ($expectPlaceAid === false && isset($params['custom_place_aid']) && substr($ltikey, 0, 7) !== 'placein') {
+		reporterror(_("Unable to launch - launch parameters do not match the signed request"));
+	}
 	$_REQUEST = $params;
+	$_POST = array();
+	$_GET = array();
 }
 
 function verify112relaunch() {
 	if (empty($_SESSION['lti_tool_state'])) {
 		reporterror(_("Invalid tool_state. May have been unable to set cookie."));
 		exit;
-	} else if ($_REQUEST['tool_state'] != $_SESSION['lti_tool_state']) {
+	} else if (!is_string($_REQUEST['tool_state'] ?? null) || !hash_equals($_SESSION['lti_tool_state'], $_REQUEST['tool_state'])) {
 		reporterror(_("Invalid tool_state"));
 		exit;
 	}
+	unset($_SESSION['lti_tool_state']);
 }
 
 //start session - session_start already called in init
@@ -250,6 +299,7 @@ if (isset($_GET['launch'])) {
 	if (empty($_SESSION['userid']) || empty($_SESSION['lti_key']) || !isset($_SESSION['ltiitemtype'])) {
 		reporterror(_("No authorized session exists. This is most likely caused by your browser blocking third-party cookies.  Please adjust your browser settings and try again. If you are using Safari, you may need to disable Prevent Cross-Site Tracking."));
 	}
+	ltiVerifyPostbackToken();
 	$userid = $_SESSION['userid'];
 	if (empty($_POST['tzname']) && (!isset($_POST['tzoffset']) || $_POST['tzoffset']=='')) {
 		echo _('Uh oh, something went wrong.  Please go back and try again');
@@ -342,6 +392,7 @@ if (isset($_GET['launch'])) {
 		echo ">";
     }
     echo '<input type=hidden name="orig_linkid" value="'. Sanitize::encodeStringForDisplay($_SESSION['lti_resource_link_id']) . '"/>';
+    echo '<input type=hidden name="lti_csrf_token" value="'. Sanitize::encodeStringForDisplay(ltiGetPostbackToken()) . '"/>';
 	?>
 	<div id="settings"><noscript>JavaScript is not enabled.  JavaScript is required for <?php echo $installname; ?>.
 	Please enable JavaScript and reload this page</noscript></div>
@@ -384,6 +435,7 @@ if (isset($_GET['launch'])) {
 		$allow_acctcreation = false;
 	}
 	if ($_GET['userinfo']=='set') {
+		ltiVerifyPostbackToken();
 		require_once "includes/password.php";
 
 		//check input
@@ -404,7 +456,7 @@ if (isset($_GET['launch'])) {
 		} else {
 			if (!empty($_POST['curSID']) && !empty($_POST['curPW'])) {
 				//provided current SID/PW pair
-				$stm = $DBH->prepare('SELECT password,id,mfa,jsondata FROM imas_users WHERE SID=:sid');
+				$stm = $DBH->prepare('SELECT password,id,mfa,jsondata,rights FROM imas_users WHERE SID=:sid');
 				require_once __DIR__.'/includes/loginlimit.php';
 				$stm->execute(array(':sid'=>$_POST['curSID']));
 				//if (mysql_num_rows($result)==0) {
@@ -412,8 +464,14 @@ if (isset($_GET['launch'])) {
 				if ($row === false) {
 					$infoerr = 'Username (key) is not valid';
 				} else {
-					list($realpw,$tmpuserid,$mfadata,$jsondata) = $row; //DB mysql_result($result,0,0);
-						if (login_isBlocked($jsondata)) {
+					list($realpw,$tmpuserid,$mfadata,$jsondata,$tmprights) = $row; //DB mysql_result($result,0,0);
+						if ($tmprights == 0) {
+							$infoerr = _('You have not yet confirmed your registration. You must respond to the email that was sent to you.');
+							unset($tmpuserid);
+						} else if ($tmprights < 10) {
+							$infoerr = _('This account cannot be linked via LTI.');
+							unset($tmpuserid);
+						} else if (login_isBlocked($jsondata)) {
 							$infoerr = 'Too many invalid logins - please wait a minute before trying again, or use the forgot password link to reset your password';
 							unset($tmpuserid);
 						} else if (password_verify($_POST['curPW'],$realpw)) {
@@ -456,6 +514,9 @@ if (isset($_GET['launch'])) {
 				} else {
 					require_once __DIR__.'/includes/newusercommon.php';
 					$infoerr = checkNewUserValidation();
+					if ($ltirole=='learner' && studentTOSRequired() && empty($_POST['agree'])) {
+						$infoerr .= '<p>'._('You must agree to the Terms of Use to set up an account.').'</p>';
+					}
 					//new info
 					if (isset($_POST['msgnot'])) {
 						$msgnot = 1;
@@ -535,6 +596,7 @@ if (isset($_GET['launch'])) {
 		}
 
 		echo "<form method=\"post\" id=\"pageform\" class=\"limitaftervalidate\" action=\"".$imasroot."/bltilaunch.php?userinfo=set\">";
+		echo '<input type="hidden" name="lti_csrf_token" value="'.Sanitize::encodeStringForDisplay(ltiGetPostbackToken()).'" />';
 		if ($name_only) {
 			//using LTI for authentication; don't need username/password
 			//only request name
@@ -659,13 +721,16 @@ if (isset($_GET['launch'])) {
 	}
 
 } else if (isset($_SESSION['ltiuserid']) && !isset($_REQUEST['oauth_consumer_key'])) {
-	//refreshed this page from accessibility options page so session already exists
+	//refreshed this page from docoursecopy or accessibility options page so session already exists
 	// (if user_id is set, then is new LTI request, so want to pass down to OAuth)
 	//pull necessary info and continue
-	if (isset($_SESSION['userid'])) {
+	if (isset($_SESSION['lti_pending_userid'])) {
+		$userid = $_SESSION['lti_pending_userid'];
+		unset($_SESSION['lti_pending_userid']);
+	} else if (isset($_SESSION['userid']) && !empty($_SESSION['lti_launch_complete'])) {
 		$userid = $_SESSION['userid'];
 	} else {
-			reporterror(_("No session recorded"));
+		reporterror(_("No session recorded"));
 	}
 
 	$keyparts = explode('_',$_SESSION['lti_key']);
@@ -726,16 +791,6 @@ if (isset($_GET['launch'])) {
 		reporterror(_("Unable to launch - Course information not provided (context_id is required)"));
 	}
 
-	if (isset($_SESSION['ltiuserid']) && $_SESSION['ltiuserid']!=$ltiuserid) {
-		//new user - need to clear out session
-		session_destroy();
-		session_start();
-		session_regenerate_id();
-		$sessionid = session_id();
-		$_SESSION = array();
-		//setcookie(session_name(),session_id(),0,'','',false,true );
-	}
-
 	/*if (empty($_REQUEST['roles'])) {
 		reporterror("roles is required");
 	} else {
@@ -771,23 +826,40 @@ if (isset($_GET['launch'])) {
 	} catch (Exception $e) {
 		reporterror($e->getMessage());
 	}
-	$store->mark_nonce_used($request);
-	useVerifiedLaunchParams($request, $ltiuserid, $ltikey);
+	if (!$store->mark_nonce_used($request)) {
+		reporterror(_("Nonce already used"));
+	}
+	useVerifiedLaunchParams($request, $ltiuserid, $ltikey, true);
 	$ltiorg = empty($_REQUEST['tool_consumer_instance_guid']) ? 'Unknown' : $_REQUEST['tool_consumer_instance_guid'];
 
 	$keyparts = explode('_',$ltikey);
-	$_SESSION['lti_origkey'] = $ltikey;
 
 	// prepend ltiorg with courseid or sso+userid to prevent cross-instructor hacking
 	if ($keyparts[0]=='LTIkey') {  //cid:org
-		$_SESSION['lti_keylookup'] = 'c';
+		$lti_keylookup = 'c';
 		$ltiorg = $keyparts[1].':'.$ltiorg;
 		$keytype = 'gc';
 	} else {
-		$_SESSION['lti_keylookup'] = 'u';
+		$lti_keylookup = 'u';
 		$ltiorg = $ltikey.':'.$ltiorg;
 		$keytype = 'g';
 	}
+
+	if ((isset($_SESSION['userid']) || isset($_SESSION['ltiuserid'])) &&
+		(!isset($_SESSION['ltiuserid']) || $_SESSION['ltiuserid'] !== $ltiuserid ||
+		 !isset($_SESSION['ltiorg']) || $_SESSION['ltiorg'] !== $ltiorg)
+	) {
+		//new user, different org, or switching from non-LTI session - clear out session
+		session_destroy();
+		session_start();
+		session_regenerate_id(true);
+		$sessionid = session_id();
+		$_SESSION = array();
+		$atstarthasltiuserid = false;
+	}
+
+	$_SESSION['lti_origkey'] = $ltikey;
+	$_SESSION['lti_keylookup'] = $lti_keylookup;
 	if (isset($_REQUEST['custom_place_aid'])) { //common catridge lti placement, or Canvas LTI selection
 		$placeaid = intval($_REQUEST['custom_place_aid']);
 		$keytype = 'cc-a';
@@ -828,11 +900,17 @@ if (isset($_GET['launch'])) {
 	$_SESSION['lti_keyrights'] = $requestinfo[0]->rights;
 	$_SESSION['lti_keygroupid'] = intval($requestinfo[0]->groupid);
 	if (isset($_REQUEST['selection_directive']) && $_REQUEST['selection_directive']=='select_link') {
+		if (!ltiIsSafeReturnUrl($_REQUEST['launch_presentation_return_url'] ?? '')) {
+			reporterror(_("Invalid launch_presentation_return_url"));
+		}
 		$_SESSION['lti_selection_return'] = $_REQUEST['launch_presentation_return_url'];
         $_SESSION['lti_selection_return_format'] = "Canvas";
         unset($_SESSION['place_aid']);
 	}
 	if (isset($_REQUEST['lti_message_type']) && $_REQUEST['lti_message_type']=='ContentItemSelectionRequest') {
+		if (!ltiIsSafeReturnUrl($_REQUEST['content_item_return_url'] ?? '')) {
+			reporterror(_("Invalid content_item_return_url"));
+		}
 		$_SESSION['lti_selection_return'] = $_REQUEST['content_item_return_url'];
 		$_SESSION['lti_selection_targets'] = $_REQUEST['accept_presentation_document_targets'];
 		$_SESSION['lti_selection_return_format'] = "IMSdeeplink";
@@ -987,6 +1065,7 @@ if (isset($_GET['launch'])) {
 //Do we need to ask for student's info?
 //either first connect or bad info on first submit
 if ($askforuserinfo == true) {
+	unset($_SESSION['userid'], $_SESSION['lti_pending_userid'], $_SESSION['lti_launch_complete']);
 	if (!empty($_REQUEST['tool_consumer_instance_description'])) {
 		$_SESSION['ltiorgname'] = $_REQUEST['tool_consumer_instance_description'];
 	}
@@ -1049,6 +1128,9 @@ if ($placementrow === false) {
 			//if instructor, see if the source course is ours
 			/***TODO:  check rights to see if they have course creation rights or not */
 			if ($_SESSION['ltirole']=='instructor') {
+				if (isset($_POST['docoursecopy'])) {
+					ltiVerifyPostbackToken();
+				}
 				$copycourse = "notify";
 				$stm = $DBH->prepare('SELECT id FROM imas_teachers WHERE courseid=:aidsourcecid AND userid=:userid');
 				$stm->execute(array(':aidsourcecid'=>$aidsourcecid, ':userid'=>$userid));
@@ -1088,7 +1170,7 @@ if ($placementrow === false) {
 					$ltilog = ['copy'=>'copyother', 'cid'=>$sourcecid];
 				}
 				if ($copycourse=="notify" || $copycourse=="ask") {
-					$_SESSION['userid'] = $userid; //remember me
+					$_SESSION['lti_pending_userid'] = $userid; //remember me without creating an authenticated session yet
 					$nologo = true;
 					$flexwidth = true;
 					$placeinhead = '<style type="text/css"> ul.nomark {margin-left: 20px;} ul.nomark li {text-indent: -20px;}</style>';
@@ -1120,6 +1202,7 @@ if ($placementrow === false) {
 						$advuseother .= '<br/>Using this option means students in this LMS course will show up in the Roster and Gradebook of the '.$installname.' course you associate it with.</span></li>';
 					}
 					echo "<form method=\"post\" action=\"".$imasroot."/bltilaunch.php\">";
+					echo '<input type="hidden" name="lti_csrf_token" value="'.Sanitize::encodeStringForDisplay(ltiGetPostbackToken()).'" />';
 					if ($copycourse=="ask") {
 						echo "<p>Your LMS course is not yet associated with a course on $installname.  The assignment associated with this
 							link is located in a $installname course you are already a teacher of (course ID $aidsourcecid).
@@ -1830,6 +1913,8 @@ if (!empty($_SESSION['userid'])) {	//check that same userid, and that we're not 
 		$createnewsession = false;
 	}
 } else {
+	session_regenerate_id(true);
+	$sessionid = session_id();
 	$_SESSION = array();
 	$createnewsession = true;
 }
@@ -1930,6 +2015,7 @@ if ($_SESSION['lti_keytype']=='gc') {
 
 $_SESSION['ltiuserid'] = $SESS['ltiuserid'];
 $_SESSION['userid'] = $userid;
+$_SESSION['lti_launch_complete'] = true;
 $_SESSION['time'] = $now;
 $_SESSION['started'] = $now;
 if ($createnewsession) {
@@ -1989,6 +2075,7 @@ if (isset($_GET['launch'])) {
 	if (empty($_SESSION['userid']) || empty($_SESSION['lti_key']) || !isset($_SESSION['ltiitemtype'])) {
 		reporterror(_("No authorized session exists. This is most likely caused by your browser blocking third-party cookies.  Please adjust your browser settings and try again. If you are using Safari, you may need to disable Prevent Cross-Site Tracking."));
 	}
+	ltiVerifyPostbackToken();
 	$userid = $_SESSION['userid'];
 	if (empty($_POST['tzname']) || $_POST['tzoffset']=='') {
 		echo _('Uh oh, something went wrong.  Please go back and try again');
@@ -2089,6 +2176,7 @@ if (isset($_GET['launch'])) {
 		echo ">";
     }
     echo '<input type=hidden name="orig_linkid" value="'. Sanitize::encodeStringForDisplay($_SESSION['lti_resource_link_id']) . '"/>';
+    echo '<input type=hidden name="lti_csrf_token" value="'. Sanitize::encodeStringForDisplay(ltiGetPostbackToken()) . '"/>';
 	?>
 	<div id="settings"><noscript>JavaScript is not enabled.  JavaScript is required for <?php echo $installname; ?>.
 	Please enable JavaScript and reload this page</noscript></div>
@@ -2132,6 +2220,7 @@ if (isset($_GET['launch'])) {
 		$allow_acctcreation = false;
 	}
 	if ($_GET['userinfo']=='set') {
+		ltiVerifyPostbackToken();
 		require_once "includes/password.php";
 
 		//check input
@@ -2153,14 +2242,18 @@ if (isset($_GET['launch'])) {
 			if (!empty($_POST['curSID']) && !empty($_POST['curPW'])) {
 				//provided current SID/PW pair
 				require_once __DIR__.'/includes/loginlimit.php';
-				$stm = $DBH->prepare("SELECT password,id,mfa,jsondata FROM imas_users WHERE SID=:SID");
+				$stm = $DBH->prepare("SELECT password,id,mfa,jsondata,rights FROM imas_users WHERE SID=:SID");
 				$stm->execute(array(':SID'=>$_POST['curSID']));
 				$row = $stm->fetch(PDO::FETCH_NUM);
 				if ($row === false) {
 					$infoerr = 'Username (key) is not valid';
 				} else {
-					list($realpw,$queryuserid,$mfadata,$jsondata) = $row;
-					if (login_isBlocked($jsondata)) {
+					list($realpw,$queryuserid,$mfadata,$jsondata,$queryrights) = $row;
+					if ($queryrights == 0) {
+						$infoerr = _('You have not yet confirmed your registration. You must respond to the email that was sent to you.');
+					} else if ($queryrights < 10) {
+						$infoerr = _('This account cannot be linked via LTI.');
+					} else if (login_isBlocked($jsondata)) {
 						$infoerr = 'Too many invalid logins - please wait a minute before trying again, or use the forgot password link to reset your password';
 					} else if (password_verify($_POST['curPW'],$realpw)) {
 						login_resetFailures($queryuserid, $jsondata);
@@ -2276,6 +2369,7 @@ if (isset($_GET['launch'])) {
 		}
 
 		echo "<form method=\"post\" id=\"pageform\" class=\"limitaftervalidate\" action=\"".$imasroot."/bltilaunch.php?userinfo=set\">";
+		echo '<input type="hidden" name="lti_csrf_token" value="'.Sanitize::encodeStringForDisplay(ltiGetPostbackToken()).'" />';
 		if ($name_only) {
 			//using LTI for authentication; don't need username/password
 			//only request name
@@ -2405,7 +2499,7 @@ if (isset($_GET['launch'])) {
 	//refreshed this page from accessibility options page so session already exists
 	// (if user_id is set, then is new LTI request, so want to pass down to OAuth)
 	//pull necessary info and continue
-	if (empty($_SESSION['userid'])) {
+	if (empty($_SESSION['userid']) || empty($_SESSION['lti_launch_complete'])) {
 		reporterror(_("No session recorded"));
 	} else {
 		$userid = $_SESSION['userid'];
@@ -2433,16 +2527,6 @@ if (isset($_GET['launch'])) {
 
 	if (empty($_REQUEST['context_id'])) {
 		reporterror(_("Unable to launch - Course information not provided (context_id is required)"));
-	}
-
-	if (isset($_SESSION['ltiuserid']) && $_SESSION['ltiuserid']!=$ltiuserid) {
-		//new user - need to clear out session
-		session_destroy();
-		session_start();
-		session_regenerate_id();
-		$sessionid = session_id();
-		$_SESSION = array();
-		//setcookie(session_name(),session_id(),0,'','',false,true );
 	}
 
 	/*if (empty($_REQUEST['roles'])) {
@@ -2478,17 +2562,20 @@ if (isset($_GET['launch'])) {
 	} catch (Exception $e) {
 		reporterror($e->getMessage());
 	}
-	$store->mark_nonce_used($request);
-	useVerifiedLaunchParams($request, $ltiuserid, $ltikey);
+	if (!$store->mark_nonce_used($request)) {
+		reporterror(_("Nonce already used"));
+	}
+	useVerifiedLaunchParams($request, $ltiuserid, $ltikey, false);
 	$ltiorg = empty($_REQUEST['tool_consumer_instance_guid']) ? 'Unknown' : $_REQUEST['tool_consumer_instance_guid'];
 
 	$keyparts = explode('_',$ltikey);
-	$_SESSION['lti_origkey'] = $ltikey;
-    unset($_SESSION['place_aid']); // make sure only set if for current launch
+	$lti_origkey = $ltikey;
+	$lti_place_aid = null;
+	$lti_view_folder = null;
 
 	// prepend ltiorg with courseid or sso+userid to prevent cross-instructor hacking
 	if ($keyparts[0]=='cid' || $keyparts[0]=='placein' || $keyparts[0]=='LTIkey') {  //cid:org
-		$_SESSION['lti_keylookup'] = 'c';
+		$lti_keylookup = 'c';
 		$ltiorg = $keyparts[1].':'.$ltiorg;
 		if ($keyparts[0]=='placein' || $keyparts[0]=='LTIkey') {
 			$keytype = 'gc';
@@ -2511,27 +2598,27 @@ if (isset($_GET['launch'])) {
 				$keytype = 'a';
 			} else {  //key is for a different course; mark as cc placement
 				$keytype = 'cc-c';
-				$_SESSION['place_aid'] = array($sourcecid,$_REQUEST['custom_place_aid']);
+				$lti_place_aid = array($sourcecid,$_REQUEST['custom_place_aid']);
 			}
 		} else if (isset($_REQUEST['custom_open_folder'])) {
 			$keytype = 'cc-of';
 			$parts = explode('-',$_REQUEST['custom_open_folder']);
 			$sourcecid = $parts[0];
-			$_SESSION['view_folder'] = array($sourcecid,$parts[1]);
+			$lti_view_folder = array($sourcecid,$parts[1]);
 		}
 	} else if ($keyparts[0]=='aid') {   //also cid:org
-		$_SESSION['lti_keylookup'] = 'a';
+		$lti_keylookup = 'a';
 		$aid = intval($keyparts[1]);
 		$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=:id");
 		$stm->execute(array(':id'=>$aid));
 		$ltiorg = $stm->fetchColumn(0) . ':' . $ltiorg;
 		$keytype = 'a';
 	} else if ($keyparts[0]=='sso') {  //ssouserid:org
-		$_SESSION['lti_keylookup'] = 'u';
+		$lti_keylookup = 'u';
 		$ltiorg = $keyparts[0].$keyparts[1]. ':' . $ltiorg;
 		$keytype = 's';
 	} else {
-		$_SESSION['lti_keylookup'] = 'u';
+		$lti_keylookup = 'u';
 		$ltiorg = $ltikey.':'.$ltiorg;
 		$keytype = 'g';
 		if (isset($_REQUEST['custom_place_aid'])) {
@@ -2544,19 +2631,45 @@ if (isset($_GET['launch'])) {
 				$diaginfo = "(Debug info: 6-$placeaid)";
 				reporterror(_("This assignment does not appear to exist anymore.")." $diaginfo");
 			}
-			$_SESSION['place_aid'] = array($sourcecid,$_REQUEST['custom_place_aid']);
+			$lti_place_aid = array($sourcecid,$_REQUEST['custom_place_aid']);
 		} else if (isset($_REQUEST['custom_view_folder'])) {
 			$keytype = 'cc-vf';
 			$parts = explode('-',$_REQUEST['custom_view_folder']);
 			$sourcecid = $parts[0];
-			$_SESSION['view_folder'] = array($sourcecid,$parts[1]);
+			$lti_view_folder = array($sourcecid,$parts[1]);
 		} else if (isset($_REQUEST['custom_open_folder'])) {
 			$keytype = 'cc-of';
 			$parts = explode('-',$_REQUEST['custom_open_folder']);
 			$sourcecid = $parts[0];
-			$_SESSION['view_folder'] = array($sourcecid,$parts[1]);
+			$lti_view_folder = array($sourcecid,$parts[1]);
 		}
     }
+
+	if ((isset($_SESSION['userid']) || isset($_SESSION['ltiuserid'])) &&
+		(!isset($_SESSION['ltiuserid']) || $_SESSION['ltiuserid'] !== $ltiuserid ||
+		 !isset($_SESSION['ltiorg']) || $_SESSION['ltiorg'] !== $ltiorg)
+	) {
+		//new user, different org, or switching from non-LTI session - clear out session
+		session_destroy();
+		session_start();
+		session_regenerate_id(true);
+		$sessionid = session_id();
+		$_SESSION = array();
+		$atstarthasltiuserid = false;
+	}
+
+	$_SESSION['lti_origkey'] = $lti_origkey;
+	$_SESSION['lti_keylookup'] = $lti_keylookup;
+	if ($lti_place_aid !== null) {
+		$_SESSION['place_aid'] = $lti_place_aid;
+	} else {
+		unset($_SESSION['place_aid']); // make sure only set if for current launch
+	}
+	if ($lti_view_folder !== null) {
+		$_SESSION['view_folder'] = $lti_view_folder;
+	} else {
+		unset($_SESSION['view_folder']);
+	}
    
 
 	//Store all LTI request data in session variable for reuse on submit
@@ -2587,11 +2700,17 @@ if (isset($_GET['launch'])) {
 	$_SESSION['lti_keyrights'] = $requestinfo[0]->rights;
 	$_SESSION['lti_keygroupid'] = intval($requestinfo[0]->groupid);
 	if (isset($_REQUEST['selection_directive']) && $_REQUEST['selection_directive']=='select_link') {
+		if (!ltiIsSafeReturnUrl($_REQUEST['launch_presentation_return_url'] ?? '')) {
+			reporterror(_("Invalid launch_presentation_return_url"));
+		}
 		$_SESSION['lti_selection_return'] = $_REQUEST['launch_presentation_return_url'];
         $_SESSION['lti_selection_return_format'] = "Canvas";
         unset($_SESSION['place_aid']);
 	}
 	if (isset($_REQUEST['lti_message_type']) && $_REQUEST['lti_message_type']=='ContentItemSelectionRequest') {
+		if (!ltiIsSafeReturnUrl($_REQUEST['content_item_return_url'] ?? '')) {
+			reporterror(_("Invalid content_item_return_url"));
+		}
 		$_SESSION['lti_selection_return'] = $_REQUEST['content_item_return_url'];
 		$_SESSION['lti_selection_targets'] = $_REQUEST['accept_presentation_document_targets'];
 		$_SESSION['lti_selection_return_format'] = "IMSdeeplink";
@@ -2720,6 +2839,7 @@ if (isset($_GET['launch'])) {
 //Do we need to ask for student's info?
 //either first connect or bad info on first submit
 if ($askforuserinfo == true) {
+	unset($_SESSION['userid'], $_SESSION['lti_pending_userid'], $_SESSION['lti_launch_complete']);
 	if (!empty($_REQUEST['tool_consumer_instance_description'])) {
 		$_SESSION['ltiorgname'] = $_REQUEST['tool_consumer_instance_description'];
 	}
@@ -2931,6 +3051,55 @@ if (((count($keyparts)==1 || $_SESSION['lti_keytype']=='gc') && $_SESSION['lti_k
 if ($_SESSION['lti_keytype']=='cc-vf' || $_SESSION['lti_keytype']=='cc-of') {
 	$keyparts = array('folder',$_SESSION['view_folder'][0],$_SESSION['view_folder'][1]);
 }
+if ($_SESSION['lti_keytype']=='cc-of') {
+	//do checks to make sure it's OK to link into this course.
+	$linkcid = intval($_SESSION['view_folder'][0]);
+	if ($_SESSION['lti_keylookup']=='c') {
+		$origkeyparts = explode('_', $_SESSION['lti_origkey']);
+		if (intval($origkeyparts[1]) !== $linkcid) {
+			reporterror(_("Not authorized to open folders in this course."));
+		}
+	}
+
+	//look to see if we've already linked this context_id with a course
+	$stm = $DBH->prepare("SELECT courseid FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org");
+	$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>addcslashes($shortorg, "%_\\").":%"));
+	$courselinkcid = $stm->fetchColumn(0);
+	if ($courselinkcid === false) {
+		//if instructor, see if the source course is ours
+		if ($_SESSION['ltirole']=='instructor') {
+			$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE courseid=:courseid AND userid=:userid");
+			$stm->execute(array(':courseid'=>$linkcid, ':userid'=>$userid));
+			if ($stm->fetch(PDO::FETCH_NUM) !== false) {
+				$stm = $DBH->prepare("INSERT INTO imas_lti_courses (org,contextid,courseid,contextlabel) VALUES (:org, :contextid, :courseid, :contextlabel)");
+				$stm->execute(array(
+					':org'=>$_SESSION['ltiorg'],
+					':contextid'=>$_SESSION['lti_context_id'],
+					':courseid'=>$linkcid,
+					':contextlabel'=>$_SESSION['lti_context_label']));
+				require_once 'includes/TeacherAuditLog.php';
+				TeacherAuditLog::addTracking(
+					$linkcid,
+					"Course Settings Change",
+					$linkcid,
+					[
+						'action'=>'Establish LTI course connection',
+						'type'=>'cc-of',
+						'contextid'=>$_SESSION['lti_context_id']
+					]
+				);
+			} else {
+				reporterror(_("You are not an instructor on the course and folder this link is pointing to. Auto-copying is not currently supported for folder-level links."));
+			}
+		} else {
+			reporterror(_("Course connection not established yet.  Notify your instructor they need to click this link to set it up."));
+		}
+	} else {
+		if ($courselinkcid != $linkcid) {
+			reporterror(_("This course in the LMS is not associated with the course this link is pointing to."));
+		}
+	}
+}
 //is course level placement
 if ($keyparts[0]=='cid' || $keyparts[0]=='placein' || $keyparts[0]=='LTIkey') {
 	$cid = intval($keyparts[1]);
@@ -3040,13 +3209,16 @@ if ($keyparts[0]=='cid' || $keyparts[0]=='placein' || $keyparts[0]=='LTIkey') {
 
 	}
 } else if ($keyparts[0]=='folder') {
-	$stm2 = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
+	$stm2 = $DBH->prepare("SELECT itemorder,available FROM imas_courses WHERE id=:id");
 	$stm2->execute(array(':id'=>$keyparts[1]));
 	$row = $stm2->fetch(PDO::FETCH_NUM);
 	if ($row === false) {
 		reporterror(_("invalid course identifier in folder view launch"));
 	} else {
 		$cid = intval($keyparts[1]);
+		if ($_SESSION['lti_keytype']=='cc-of' && $_SESSION['ltirole']!='instructor' && !($row[1]==0 || $row[1]==2)) {
+			reporterror(_("This course is not available"));
+		}
 		if ($_SESSION['lti_keytype']=='cc-vf') {
 			$usid = explode('_',$_SESSION['lti_origkey']);
 			$query = "SELECT imas_tutors.id FROM imas_tutors JOIN imas_users ON imas_tutors.userid=imas_users.id WHERE ";
@@ -3169,6 +3341,8 @@ if (!empty($_SESSION['userid'])) {
 		$createnewsession = false;
 	}
 } else {
+	session_regenerate_id(true);
+	$sessionid = session_id();
 	$_SESSION = array();
 	$createnewsession = true;
 }
@@ -3275,6 +3449,7 @@ if ($_SESSION['lti_keytype']=='cc-vf') {
 
 $_SESSION['ltiuserid'] = $SESS['ltiuserid'];
 $_SESSION['userid'] = $userid;
+$_SESSION['lti_launch_complete'] = true;
 $_SESSION['time'] = $now;
 $_SESSION['started'] = $now;
 if ($createnewsession) {

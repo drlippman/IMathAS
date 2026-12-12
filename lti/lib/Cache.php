@@ -41,13 +41,13 @@ class Cache {
     }
 
     public function check_nonce($nonce) {
-      $stm = $this->dbh->prepare('SELECT id FROM imas_ltinonces WHERE nonce=?');
-      $stm->execute(array($nonce));
-      if ($stm->fetchColumn() !== false) {
-        return true;
-      } else {
+      if (empty($nonce) || !is_string($nonce)) {
         return false;
       }
+      // Atomically consume the nonce so it can only be used once
+      $stm = $this->dbh->prepare('DELETE FROM imas_ltinonces WHERE nonce=?');
+      $stm->execute(array($nonce));
+      return ($stm->rowCount() > 0);
     }
 }
 ?>

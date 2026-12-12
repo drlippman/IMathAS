@@ -1,7 +1,7 @@
 <?php
 
 if (isset($GLOBALS['CFG']['hooks']['lti'])) {
-    require_once $CFG['hooks']['lti'];
+    require_once $GLOBALS['CFG']['hooks']['lti'];
 }
 /**
  * Implements IMSGlobal\LTI\Database interface
@@ -127,7 +127,7 @@ class Imathas_LTI_Database implements LTI\Database
                 $countstm = $this->dbh->prepare('SELECT COUNT(*) FROM imas_lti_platforms WHERE issuer=?');
                 $countstm->execute(array($iss));
                 if ($countstm->fetchColumn(0) > 1) {
-                    throw new OIDC_Exception("Multiple registrations found for this issuer. Platform must provide client_id on launch.", 1);
+                    throw new LTI\OIDC_Exception("Multiple registrations found for this issuer. Platform must provide client_id on launch.", 1);
                 }
             }
         } else {
@@ -348,16 +348,15 @@ class Imathas_LTI_Database implements LTI\Database
         }
 
         if ($userid === false) {
-            $contextid = $launch->get_platform_context_id();
             $migration_claim = $launch->get_migration_claim();
         } else if (substr($lastname,0,5) == 'anon_') {
             // if anonymized user, restore name from launch if possible
             $name = parse_name_from_launch($launch->get_launch_data());
             if (!empty($name) && 
-                (!empty($name['first']) || !empty($name['last']))
+                (!empty($name[0]) || !empty($name[1]))
             ) {
-                $deffirst = $name['first'] ?? '';
-                $deflast = $name['last'] ?? '';
+                $deffirst = $name[0] ?? '';
+                $deflast = $name[1] ?? '';
                 $newsid = 'lti-' . $refid;
                 $stm = $this->dbh->prepare('UPDATE imas_users SET SID=?, FirstName=?, LastName=? WHERE id=?');
                 $stm->execute(array($newsid, $deffirst, $deflast, $userid));
@@ -382,66 +381,12 @@ class Imathas_LTI_Database implements LTI\Database
             }
             $query .= ' ORDER BY iu.rights, lti.id';
             $stm = $this->dbh->prepare($query);
-            $stm->execute(array($oldltiuserid, $oldkey.':%'));
+            $stm->execute(array($oldltiuserid, addcslashes($oldkey, "%_\\").':%'));
             $userid = $stm->fetchColumn(0);
             if ($userid !== false) {
                 // found one; create a new ltiusers record using new ltiuserd/platformid
                 $this->create_lti_user($userid, $ltiuserid, $platform_id);
             }
-        } else if ($userid === false && $contextid != '') {
-            // look to see if we already have a user record with the same context id
-            // from an LTI 1.1 connection
-            $groups = $this->get_groups($platform_id, $launch->get_deployment_id());
-
-            if (count($groups)==0) {
-                return false;
-            }
-            $groups = array_column($groups, 'id');
-            // find old course connections using same contextid
-            $query = 'SELECT ilc.org,iu.groupid FROM imas_lti_courses AS ilc 
-                JOIN imas_courses AS ic ON ic.id=ilc.courseid 
-                JOIN imas_users AS iu ON ic.ownerid=iu.id WHERE ilc.contextid=?';
-            $stm = $this->dbh->prepare($query);
-            $stm->execute(array($contextid));
-
-            $qarr = array($ltiuserid);
-
-            $old_userid = $launch->get_lti1p1_userid();
-            if ($old_userid !== false && $old_userid != $ltiuserid) {
-                $qarr[] = $old_userid;
-            }
-            $orgcnt = 0;
-            while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-                if (substr($row['org'],0,5) == 'LTI13') { continue; }
-                if (in_array($row['groupid'], $groups)) { // check course is in right group
-                    $key = explode(':', $row['org'])[0];
-                    $qarr[] = $key.':%';
-                    $orgcnt++;
-                }
-            }
-
-            if ($orgcnt == 1) { // only use if one matching association
-                $query = 'SELECT lti.userid FROM imas_ltiusers AS lti 
-                    JOIN imas_users AS iu ON lti.userid=iu.id ';
-                if ($old_userid !== false && $old_userid != $ltiuserid) {
-                    $query .= 'WHERE (lti.ltiuserid=? OR lti.ltiuserid=?) AND lti.org LIKE ?';
-                } else {
-                    $query .= 'WHERE lti.ltiuserid=? AND lti.org LIKE ?';
-                    //$stm = $this->dbh->prepare('SELECT userid FROM imas_ltiusers WHERE ltiuserid=? AND org LIKE ?');
-                }
-                if ($role == 'Instructor') {
-                    $query .= ' AND iu.rights > 19';
-                }
-                $query .= ' ORDER BY iu.rights, lti.id';
-                $stm = $this->dbh->prepare($query);
-                $stm->execute($qarr);
-                $userid = $stm->fetchColumn(0);
-                if ($userid !== false) {
-                    // found one; create a new ltiusers record using new ltiuserd/platformid
-                    $this->create_lti_user($userid, $ltiuserid, $platform_id);
-                }
-            }
-            
         }
         return $userid;
     }
@@ -619,7 +564,7 @@ class Imathas_LTI_Database implements LTI\Database
                 $query = 'SELECT courseid,copiedfrom,contextlabel FROM imas_lti_courses 
                     WHERE contextid=? AND org LIKE ?';
                 $stm = $this->dbh->prepare($query);
-                $stm->execute(array($oldcontextid, $oldkey.':%'));
+                $stm->execute(array($oldcontextid, addcslashes($oldkey, "%_\\").':%'));
                 $row = $stm->fetch(PDO::FETCH_ASSOC);
                 if ($row !== false) {
                     // found one; create a new lti_course record using new contextid/platformid
@@ -628,40 +573,6 @@ class Imathas_LTI_Database implements LTI\Database
                     $localcourse = LTI\LTI_Localcourse::new()
                         ->set_courseid($row['courseid'])
                         ->set_copiedfrom($row['copiedfrom'])
-                        ->set_id($newlticourseid);
-                    return $localcourse;
-                }
-            } else if ($contextid != '') {
-                // look to see if we already have a user record with the same context id
-                // from an LTI 1.1 connection
-                $groups = $this->get_groups($platform_id, $launch->get_deployment_id());
-                if (count($groups)==0) {
-                    return null;
-                }
-                $groups = array_column($groups, 'id');
-                // find old course connections using same contextid
-                $query = 'SELECT ilc.courseid,ilc.copiedfrom,ilc.contextlabel,iu.groupid FROM imas_lti_courses AS ilc 
-                    JOIN imas_courses AS ic ON ic.id=ilc.courseid 
-                    JOIN imas_users AS iu ON ic.ownerid=iu.id WHERE ilc.contextid=?';
-                $stm = $this->dbh->prepare($query);
-                $stm->execute(array($contextid));
-                $foundrow = false;
-                while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-                    if (in_array($row['groupid'], $groups)) { // check course is in right group
-                        if ($foundrow === false) {
-                            $foundrow = $row;
-                        } else { // more than one; bail
-                            return null;
-                        }
-                    }
-                }
-                if ($foundrow !== false) {
-                    // found one; create a new lti_course record using new contextid/platformid
-                    $newlticourseid = $this->add_lti_course($contextid, $platform_id, 
-                        $foundrow['courseid'], $foundrow['contextlabel'], $foundrow['copiedfrom']);
-                    $localcourse = LTI\LTI_Localcourse::new()
-                        ->set_courseid($foundrow['courseid'])
-                        ->set_copiedfrom($foundrow['copiedfrom'])
                         ->set_id($newlticourseid);
                     return $localcourse;
                 }
@@ -1474,18 +1385,24 @@ class Imathas_LTI_Database implements LTI\Database
     }
 
     private function verify_migration_claim($claim) {
+        if (empty($claim['oauth_consumer_key']) || !is_string($claim['oauth_consumer_key']) ||
+            empty($claim['oauth_consumer_key_sign']) || !is_string($claim['oauth_consumer_key_sign']) ||
+            empty($claim['signing_string']) || !is_string($claim['signing_string'])
+        ) {
+            return false;
+        }
         $key = $claim['oauth_consumer_key'];
         $query = "SELECT password FROM imas_users WHERE SID=? 
             AND (rights=11 OR rights=76 OR rights=77)";
         $stm = $this->dbh->prepare($query);
         $stm->execute(array($key));
         $secret = $stm->fetchColumn(0);
-        if ($secret === false) {
+        if ($secret === false || $secret === '') {
             return false;
         }
         
-        $sig = base64_encode(hash_hmac('sha256', $claim['signing_string'], $secret));
-        return ($sig == $claim['oauth_consumer_key_sign']);
+        $sig = base64_encode(hash_hmac('sha256', $claim['signing_string'], $secret, true));
+        return hash_equals($sig, $claim['oauth_consumer_key_sign']);
     }
 
 }

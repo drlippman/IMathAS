@@ -49,14 +49,20 @@ if ($localuserid === false) {
   )) {
     // check login
     require_once '../includes/loginlimit.php';
-    $stm = $DBH->prepare('SELECT password,id,groupid,mfa,jsondata FROM imas_users WHERE SID=:sid');
+    $stm = $DBH->prepare('SELECT password,id,groupid,mfa,jsondata,rights FROM imas_users WHERE SID=:sid');
     $stm->execute(array(':sid'=>$_POST['curSID']));
     $row = $stm->fetch(PDO::FETCH_NUM);
     if ($row === false) {
       $err = _('Existing username or password is not valid');
     } else {
-      list($realpw,$tmpuserid,$tmpgroupid,$mfadata,$jsondata) = $row;
-      if (login_isBlocked($jsondata)) {
+      list($realpw,$tmpuserid,$tmpgroupid,$mfadata,$jsondata,$tmprights) = $row;
+      if ($tmprights == 0) {
+        $err = _('You have not yet confirmed your registration. You must respond to the email that was sent to you.');
+        unset($tmpuserid);
+      } else if ($tmprights < 10) {
+        $err = _('This account cannot be linked via LTI.');
+        unset($tmpuserid);
+      } else if (login_isBlocked($jsondata)) {
         $err = _('Too many invalid logins - please wait a minute before trying again, or use the forgot password link to reset your password');
         unset($tmpuserid);
       } else if (password_verify(Sanitize::onlyString($_POST['curPW'] ?? ''), $realpw)) {
@@ -78,8 +84,8 @@ if ($localuserid === false) {
             }
         }
         $localuserid = $tmpuserid;
-        if ($role == 'Instructor') {
-          // if teacher, make sure the deployment is associated with the groupid
+        if ($role == 'Instructor' && $tmprights >= 20 && $tmpgroupid > 0) {
+          // if teacher in a group, make sure the deployment is associated with the groupid
           $db->set_group_assoc($platform_id, $launch->get_deployment_id(), $tmpgroupid);
         }
       } else {

@@ -27,7 +27,7 @@ class LTI_Message_Launch {
     function __construct(Database $database, ?Cache $cache = null, ?Cookie $cookie = null) {
         $this->db = $database;
 
-        $this->launch_id = uniqid("lti1p3_launch_", true);
+        $this->launch_id = 'lti1p3_launch_' . bin2hex(random_bytes(16));
 
         if ($cache === null) {
             $cache = new Cache();
@@ -85,9 +85,9 @@ class LTI_Message_Launch {
 
         return $this->validate_state()
             ->validate_jwt_format()
-            ->validate_nonce()
             ->validate_registration()
             ->validate_jwt_signature()
+            ->validate_nonce()
             ->validate_deployment()
             ->validate_message()
             ->cache_launch_data();
@@ -251,7 +251,14 @@ class LTI_Message_Launch {
     }
 
     public function get_client_id() {
-      return is_array($this->jwt['body']['aud']) ? $this->jwt['body']['aud'][0] : $this->jwt['body']['aud'];
+      $aud = $this->jwt['body']['aud'] ?? null;
+      if (is_array($aud)) {
+        if (count($aud) > 1 && !empty($this->jwt['body']['azp'])) {
+          return $this->jwt['body']['azp'];
+        }
+        return $aud[0] ?? '';
+      }
+      return $aud ?? '';
     }
     public function get_issuer() {
       return $this->jwt['body']['iss'];
@@ -385,10 +392,37 @@ class LTI_Message_Launch {
         return $key['publickey'];
       }
 
-      // Download key set
-      $public_key_set = json_decode(file_get_contents($key_set_url), true);
+      if (!\lti_is_safe_url($key_set_url)) {
+        throw new LTI_Exception("Invalid key set URL", 1);
+      }
 
-      if (empty($public_key_set)) {
+      // Download key set via cURL with strict protocol/redirect/timeout limits
+      $ch = curl_init();
+      curl_setopt($ch, CURLOPT_URL, $key_set_url);
+      curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+      curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+      curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+      curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+      curl_setopt($ch, CURLOPT_USERAGENT, Sanitize::simpleASCII($GLOBALS['installname'] ?? 'IMathAS'));
+      $allowedProtos = (($_SERVER['HTTP_HOST'] ?? '') === 'localhost') ? (CURLPROTO_HTTPS | CURLPROTO_HTTP) : CURLPROTO_HTTPS;
+      if (defined('CURLOPT_PROTOCOLS')) {
+        curl_setopt($ch, CURLOPT_PROTOCOLS, $allowedProtos);
+      }
+      if (!empty($GLOBALS['CFG']['LTI']['skipsslverify'])) {
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+      }
+      $raw_key_set = curl_exec($ch);
+      $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+      if (PHP_VERSION_ID >= 80000) {
+        unset($ch);
+      } else {
+        curl_close($ch);
+      }
+      $public_key_set = ($raw_key_set !== false && $http_code >= 200 && $http_code < 300)
+        ? json_decode($raw_key_set, true) : null;
+
+      if (empty($public_key_set) || empty($public_key_set['keys']) || !is_array($public_key_set['keys'])) {
           // Failed to fetch public keyset from URL.
           throw new LTI_Exception("Failed to fetch public key", 1);
       }
@@ -449,15 +483,22 @@ class LTI_Message_Launch {
 
     private function validate_state() {
         // Check State for OIDC.
-        if (!isset($this->request['state']) || $this->cookie->get_cookie('lti1p3_' . $this->request['state']) !== $this->request['state']) {
+        $state = $this->request['state'] ?? null;
+        if (!is_string($state) || $state === '') {
+            throw new LTI_Exception("State not found", 1);
+        }
+        $cookie_val = $this->cookie->get_cookie('lti1p3_' . $state);
+        if (!is_string($cookie_val) || !hash_equals($cookie_val, $state)) {
             // Error if state doesn't match
             throw new LTI_Exception("State not found", 1);
         }
+        // Clear state cookie once validated so it cannot be reused
+        $this->cookie->clear_cookie('lti1p3_' . $state);
         return $this;
     }
 
     private function validate_jwt_format() {
-        if (empty($this->request['id_token'])) {
+        if (empty($this->request['id_token']) || !is_string($this->request['id_token'])) {
             throw new LTI_Exception("Missing id_token", 1);
         }
         $jwt = $this->request['id_token'];
@@ -475,23 +516,61 @@ class LTI_Message_Launch {
         // Decode JWT Body.
         $this->jwt['body'] = json_decode(JWT::urlsafeB64Decode($jwt_parts[1]), true);
 
+        if (!is_array($this->jwt['header']) || !is_array($this->jwt['body'])) {
+            throw new LTI_Exception("Invalid id_token payload", 1);
+        }
+
         return $this;
     }
 
     private function validate_nonce() {
-        if (!$this->cache->check_nonce($this->jwt['body']['nonce'])) {
-            //throw new LTI_Exception("Invalid Nonce");
+        if (empty($this->jwt['body']['nonce']) || !is_string($this->jwt['body']['nonce'])) {
+            throw new LTI_Exception("Missing Nonce", 1);
+        }
+        $nonce_key = hash('sha256',
+            $this->request['state'] . '|' .
+            $this->jwt['body']['nonce'] . '|' .
+            $this->registration->get_issuer() . '|' .
+            $this->registration->get_client_id()
+        );
+        if (!$this->cache->check_nonce($nonce_key)) {
+            throw new LTI_Exception("Invalid Nonce", 1);
         }
         return $this;
     }
 
     private function validate_registration() {
         // Find registration.
+        if (empty($this->jwt['body']['iss']) || !is_string($this->jwt['body']['iss'])) {
+            throw new LTI_Exception("Missing iss in JWT.", 1);
+        }
         if (empty($this->jwt['body']['aud'])) {
             echo "Unable to find registration. Missing client_id; no aud in JWT";
             throw new LTI_Exception("Missing aud in JWT.", 1);
         }
-        $client_id = is_array($this->jwt['body']['aud']) ? $this->jwt['body']['aud'][0] : $this->jwt['body']['aud'];
+        $aud = $this->jwt['body']['aud'];
+        $azp = $this->jwt['body']['azp'] ?? null;
+        if (is_array($aud)) {
+            if (count($aud) > 1) {
+                if (empty($azp) || !is_string($azp) || !in_array($azp, $aud, true)) {
+                    throw new LTI_Exception("Missing or invalid azp for multi-audience JWT.", 1);
+                }
+                $client_id = $azp;
+            } else {
+                $client_id = $aud[0] ?? '';
+                if (!empty($azp) && $azp !== $client_id) {
+                    throw new LTI_Exception("azp does not match aud in JWT.", 1);
+                }
+            }
+        } else {
+            $client_id = $aud;
+            if (!empty($azp) && $azp !== $client_id) {
+                throw new LTI_Exception("azp does not match aud in JWT.", 1);
+            }
+        }
+        if (!is_string($client_id) || $client_id === '') {
+            throw new LTI_Exception("Invalid client_id in JWT.", 1);
+        }
 
         $this->registration = $this->db->find_registration_by_issuer($this->jwt['body']['iss'], $client_id);
 
@@ -507,6 +586,17 @@ class LTI_Message_Launch {
     }
 
     private function validate_jwt_signature() {
+        // Require mandatory OIDC/LTI 1.3 time and replay claims
+        if (!isset($this->jwt['body']['exp']) || !is_numeric($this->jwt['body']['exp'])) {
+            throw new LTI_Exception("Missing exp claim in id_token", 1);
+        }
+        if (!isset($this->jwt['body']['iat']) || !is_numeric($this->jwt['body']['iat'])) {
+            throw new LTI_Exception("Missing iat claim in id_token", 1);
+        }
+        if (empty($this->jwt['body']['nonce']) || !is_string($this->jwt['body']['nonce'])) {
+            throw new LTI_Exception("Missing nonce claim in id_token", 1);
+        }
+
         // Fetch public key.
         $public_key = $this->get_public_key();
 
