@@ -5,7 +5,7 @@
 require_once "../init.php";
 
 
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 if (isset($_GET['secfilter'])) {
 	$secfilter = Sanitize::onlyASCII($_GET['secfilter']);
 	$_SESSION[$cid.'secfilter'] = $secfilter;
@@ -20,7 +20,7 @@ $hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
 
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
-    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
 $curBreadcrumb .= "<a href=\"listusers.php?cid=$cid\">Roster</a> &gt; Login Grid";
 
@@ -39,7 +39,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		if (($end-$start)/86400>365) {
 			$start = $end-365*24*60*60;
 		}
-	} else if (isset($_GET['start']) && $_GET['start']+7*24*60*60<=$now) {
+	} else if (isset($_GET['start']) && is_numeric($_GET['start']) && intval($_GET['start'])+7*24*60*60<=$now) {
 		$start = intval($_GET['start']);
 		$end = $start + 7*24*60*60;
 	} else {

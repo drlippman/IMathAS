@@ -204,6 +204,12 @@
 			$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/infopages.css\" type=\"text/css\">\n";
 		}
 		$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
+		if (!empty($CFG['allow_passkeys'])) {
+			$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/passkey-login.js?v=121126\" ></script>";
+		}
+		if (!empty($CFG['allow_google_login'])) {
+			require_once __DIR__ . '/includes/googleoauth.php';
+		}
 		$pagetitle = $coursename;
 		$challenge = bin2hex(random_bytes(16));
 		$_SESSION['challenge'] = $challenge;
@@ -237,7 +243,7 @@
         }
 
 ?>
-<form id="pageform" class=limitaftervalidate method="post" action="directaccess.php<?php echo $querys; ?>">
+<form id="pageform" class=limitaftervalidate method="post" action="directaccess.php<?php echo Sanitize::encodeStringForDisplay($querys); ?>">
 
 <?php
 if ($enrollkey!='closed') {
@@ -257,7 +263,7 @@ if ($enrollkey!='closed') {
 <?php
 	if ($haslogin) {echo '<p style="color: red;">',_('Login Error.  Try Again'),'</p>';}
 ?>
-<span class=form><?php echo $loginprompt;?>:</span><input class="form" type="text" size="15" id="username" name="username"><br class="form">
+<span class=form><?php echo $loginprompt;?>:</span><input class="form" type="text" size="15" id="username" name="username" autocomplete="username webauthn"><br class="form">
 <span class=form><?php echo _('Password'); ?>:</span><input class="form" type="password" size="15" id="password" name="password"><br class="form">
 <?php
 if (isset($_GET['ekey'])) {
@@ -267,8 +273,31 @@ if (isset($_GET['ekey'])) {
 }
 ?>
 <div class=submit><input type="submit" value=<?php echo "\"",_("Login and Enroll"),"\"" ?>></div>
+<?php
+if (!empty($CFG['allow_passkeys'])) {
+?>
+<div id="passkeyentry" style="display:none">
+<div class="separator"><span><?php echo _('or'); ?></span></div>
+<p id="passkeyerror" class="noticetext" style="display:none"></p>
+<div class=submit><button type=button onclick="loginWithPasskey()"><?php echo _('Login with Passkey'); ?></button></div>
+<input type="hidden" id="passkeyCredentialId" name="passkeyCredentialId" value="">
+<input type="hidden" id="passkeyClientDataJSON" name="passkeyClientDataJSON" value="">
+<input type="hidden" id="passkeySignature" name="passkeySignature" value="">
+<input type="hidden" id="passkeyAuthenticatorData" name="passkeyAuthenticatorData" value="">
+</div>
+<?php
+}
+if (!empty($CFG['allow_google_login'])) {
+	$directAccessReturnUrl = $GLOBALS['basesiteurl'] . '/directaccess.php' . $querys;
+	$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
+	$googleAuthUrl = $googleMgr->getAuthorizationUrl($directAccessReturnUrl);
+?>
+<div class="separator"><span><?php echo _('or'); ?></span></div>
+<div class=submit><button type=button onclick="location.href='<?php echo Sanitize::encodeStringForDisplay($googleAuthUrl); ?>'"><?php echo _('Sign in with Google'); ?></button></div>
+<?php
+}
+?>
 <span class=form> </span><span class=formright><a href="<?php echo $imasroot; ?>/forms.php?action=resetpw"><?php echo _("Forgot Password") ?></a></span><br class="form">
-</table>
 <div><noscript><?php echo sprintf(_("JavaScript is not enabled.  JavaScript is required for %s.  Please enable JavaScript and reload this page"),$installname) ?></noscript></div>
 
 <input type="hidden" id="tzoffset" name="tzoffset" value="">

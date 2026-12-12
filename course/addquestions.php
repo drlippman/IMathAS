@@ -17,10 +17,10 @@ $pagetitle = _("Add/Remove Questions");
 
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
-    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+    $curBreadcrumb .= " <a href=\"course.php?cid=" . Sanitize::courseId($_GET['cid'] ?? 0) . "\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
 if (isset($_GET['clearattempts']) || isset($_GET['clearqattempts']) || isset($_GET['withdraw'])) {
-	$curBreadcrumb .= " <a href=\"addquestions.php?cid=" . Sanitize::courseId($_GET['cid']) . "&aid=" . Sanitize::onlyInt($_GET['aid']) . "\">"._("Add/Remove Questions")."</a> &gt; Confirm\n";
+	$curBreadcrumb .= " <a href=\"addquestions.php?cid=" . Sanitize::courseId($_GET['cid'] ?? 0) . "&aid=" . Sanitize::onlyInt($_GET['aid'] ?? 0) . "\">"._("Add/Remove Questions")."</a> &gt; Confirm\n";
 	//$pagetitle = "Modify Inline Text";
 } else {
 	$curBreadcrumb .= _("Add/Remove Questions")."\n";
@@ -285,13 +285,13 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	*/
 	if (isset($_GET['withdraw'])) {
 		if (isset($_POST['withdrawtype'])) {
-			if (strpos($_GET['withdraw'],'-')!==false) {
+			if (is_string($_GET['withdraw']) && strpos($_GET['withdraw'],'-')!==false) {
 				$isingroup = true;
 				$loc = explode('-',$_GET['withdraw']);
-				$toremove = $loc[0];
+				$toremove = Sanitize::onlyInt($loc[0]);
 			} else {
 				$isingroup = false;
-				$toremove = $_GET['withdraw'];
+				$toremove = Sanitize::onlyInt($_GET['withdraw']);
 			}
 			$stm = $DBH->prepare("SELECT itemorder,defpoints FROM imas_assessments WHERE id=:id");
 			$stm->execute(array(':id'=>$aid));
@@ -1210,7 +1210,7 @@ if ($overwriteBody==1) {
     echo '<a href="'.$addassess.'?id='.$aid.'&amp;cid='.$cid.'">'._('Assessment Settings').'</a>';
     echo '<br><a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Categorize Questions').'</a>';
     echo '<br><a href="';
-    if (isset($CFG['GEN']['pandocserver'])) {
+    if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {
         echo 'printlayoutword.php?cid='.$cid.'&aid='.$aid;
     } else {
         echo 'printlayoutbare.php?cid='.$cid.'&aid='.$aid;

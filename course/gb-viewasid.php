@@ -81,7 +81,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 
 
 	if ($asid=="new" && $isteacher) {
-		$aid = Sanitize::onlyInt($_GET['aid']);
+		$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 		//student could have started, so better check to make sure it still doesn't exist
 		$stm = $DBH->prepare("SELECT ias.id FROM imas_assessment_sessions AS ias JOIN imas_assessments AS ia ON ia.id=ias.assessmentid WHERE ias.userid=:userid AND ias.assessmentid=:assessmentid AND ia.courseid=:courseid ORDER BY ias.id");
 		$stm->execute(array(':userid'=>$get_uid, ':assessmentid'=>$aid, ':courseid'=>$cid));
@@ -91,7 +91,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$stm = $DBH->prepare("SELECT * FROM imas_assessments WHERE id=:id");
 			$stm->execute(array(':id'=>$aid));
 			$adata = $stm->fetch(PDO::FETCH_ASSOC);
-			if ($adata['courseid'] != $cid) {
+			if ($adata === false || $adata['courseid'] != $cid) {
 				echo "Invalid assessment ID";
 				exit;
 			}
@@ -600,7 +600,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 				$query .= "WHERE agroupid=:qval AND assessmentid=:assessmentid";
 			} else { exit; }
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':starttime'=>$_GET['starttime'], ':assessmentid'=>$qp[2], ':qval'=>$qp[1]));
+			$stm->execute(array(':starttime'=>Sanitize::onlyInt($_GET['starttime']), ':assessmentid'=>$qp[2], ':qval'=>$qp[1]));
 		}
 		$query = "SELECT imas_assessments.name,imas_assessments.timelimit,imas_assessments.defpoints,imas_assessments.tutoredit,imas_assessments.defoutcome,";
 		$query .= "imas_assessments.showhints,imas_assessments.deffeedback,imas_assessments.startdate,imas_assessments.enddate,imas_assessments.LPcutoff,imas_assessments.allowlate,imas_assessment_sessions.* ";

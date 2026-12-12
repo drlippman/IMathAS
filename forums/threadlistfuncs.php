@@ -55,8 +55,10 @@ function forumThreadIdsForPage($DBH, $forumid, $pageNum, $threadsperpage, $sortb
 	} else {
 		$query .= "ORDER BY ifp.posttype DESC,imas_forum_threads.lastposttime DESC ";
 	}
-	$offset = max(0, $pageNum-1) * intval($threadsperpage);
-	$query .= "LIMIT $offset," . intval($threadsperpage);
+	$safePage = min(100000, max(1, intval($pageNum)));
+	$perPage = min(10000, max(1, intval($threadsperpage)));
+	$offset = ($safePage - 1) * $perPage;
+	$query .= "LIMIT $offset,$perPage";
 	$stm = $DBH->prepare($query);
 	$stm->execute($qarr);
 	$ids = [];
@@ -101,8 +103,10 @@ function courseThreadIdsForPage($DBH, $cid, $pageNum, $threadsperpage, $filterMo
 	list($fromwhere, $qarr) = courseThreadWhereClause($cid, $filterMode, $isteacher, $userid, $now);
 	$query = "SELECT imas_forum_threads.id, imas_forums.id " . $fromwhere;
 	$query .= "ORDER BY imas_forum_threads.lastposttime DESC ";
-	$offset = max(0, $pageNum-1) * intval($threadsperpage);
-	$query .= "LIMIT $offset," . intval($threadsperpage);
+	$safePage = min(100000, max(1, intval($pageNum)));
+	$perPage = min(10000, max(1, intval($threadsperpage)));
+	$offset = ($safePage - 1) * $perPage;
+	$query .= "LIMIT $offset,$perPage";
 	$stm = $DBH->prepare($query);
 	$stm->execute($qarr);
 	$ids = [];

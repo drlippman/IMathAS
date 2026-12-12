@@ -51,9 +51,9 @@ function exportcopysub($items,$parent,&$addtoarr) {
 $overwriteBody = 0;
 $body = "";
 $pagetitle = $installname . " Item Export";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $curBreadcrumb = "<div class=breadcrumb>$breadcrumbbase <a href=\"../course/course.php?cid=$cid\">"
-	. Sanitize::encodeStringForDisplay($coursename) . "</a> &gt; Export Course Items</div>\n";
+	. Sanitize::encodeStringForDisplay($coursename ?? '') . "</a> &gt; Export Course Items</div>\n";
 
 
 if (!(isset($teacherid))) {   //NO PERMISSIONS

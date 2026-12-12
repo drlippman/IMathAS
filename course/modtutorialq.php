@@ -32,7 +32,7 @@ function deescstring($str) {
 $isadmin = false;
 $isgrpadmin = false;
 if (!isset($_GET['aid'])) {
-	if ($_GET['cid']=="admin") {
+	if (isset($_GET['cid']) && $_GET['cid']=="admin") {
 		if ($myrights == 100) {
 			$isadmin = true;
 			$cid = 'admin';

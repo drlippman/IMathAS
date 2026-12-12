@@ -7,14 +7,13 @@ require_once "../init.php";
 require_once "../includes/copyiteminc.php";
 require_once "../includes/htmlutil.php";
 
-$cid = Sanitize::courseId($_GET['cid']);
-
 if (!isset($teacherid)) {
 	echo "You need to log in as a teacher to access this page";
 	exit;
 }
 
-$tocopy = $_GET['copyid'];
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$tocopy = Sanitize::onlyString($_GET['copyid'] ?? '');
 if (isset($_GET['noappend'])) {
 	$_POST['append'] = "";
 } else {

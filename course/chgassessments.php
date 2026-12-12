@@ -15,10 +15,10 @@ require_once "../includes/TeacherAuditLog.php";
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Mass Change Assessment Settings";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
-    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
 $curBreadcrumb .= _('Mass Change Assessment Settings');
 	// SECURITY CHECK DATA PROCESSING
@@ -26,9 +26,7 @@ if (!(isset($teacherid))) {
 	$overwriteBody = 1;
 	$body = "You need to log in as a teacher to access this page";
 } else {
-	$cid = Sanitize::courseId($_GET['cid']);
-
-	if (isset($_POST['checked'])) { //if the form has been submitted
+	if (isset($_POST['checked']) && is_array($_POST['checked'])) { //if the form has been submitted
 		$checked = array();
 		foreach ($_POST['checked'] as $id) {
 			$id = Sanitize::onlyInt($id);
@@ -39,9 +37,13 @@ if (!(isset($teacherid))) {
 		$checkedlist = implode(',',$checked); //sanitized
 
 		// verify source
-		$stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE id IN ($checkedlist) AND courseid=?");
-		$stm->execute([$cid]);
-		$checked = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+		if ($checkedlist !== '') {
+			$stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE id IN ($checkedlist) AND courseid=?");
+			$stm->execute([$cid]);
+			$checked = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+		} else {
+			$checked = [];
+		}
 		$checkedlist = implode(',', array_map('intval', $checked));
 
 		$sets = array();
@@ -49,11 +51,15 @@ if (!(isset($teacherid))) {
 		if (isset($_POST['docopyopt'])) {
 			$tocopy = 'password,timelimit,displaymethod,defpoints,defattempts,deffeedback,defpenalty,eqnhelper,showhints,allowlate,noprint,shuffle,gbcategory,cntingb,caltag,calrtag,minscore,exceptionpenalty,groupmax,showcat,msgtoinstr,posttoforum,extrefs';
 			$stm = $DBH->prepare("SELECT $tocopy FROM imas_assessments WHERE id=:id AND courseid=:courseid");
-			$stm->execute(array(':id'=>Sanitize::onlyInt($_POST['copyopt']), ':courseid'=>$cid));
+			$stm->execute(array(':id'=>Sanitize::onlyInt($_POST['copyopt'] ?? 0), ':courseid'=>$cid));
 			$qarr = $stm->fetch(PDO::FETCH_ASSOC);
-			$tocopyarr = explode(',',$tocopy);
-			foreach ($tocopyarr as $k=>$item) {
-				$sets[] = "$item=:$item";
+			if ($qarr !== false) {
+				$tocopyarr = explode(',',$tocopy);
+				foreach ($tocopyarr as $k=>$item) {
+					$sets[] = "$item=:$item";
+				}
+			} else {
+				$qarr = array();
 			}
 
 		} else {

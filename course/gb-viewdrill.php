@@ -20,8 +20,8 @@ function stddev($array){
   return sqrt($variance);
 }
 
-$cid = intval($_GET['cid']);
-$daid = intval($_GET['daid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$daid = Sanitize::onlyInt($_GET['daid'] ?? 0);
 
 if (!isset($teacherid)) {
 	echo 'You are not authorized to view this page';

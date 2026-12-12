@@ -326,6 +326,7 @@ IMathAS supports a clicker-style assessment format called LivePoll.  To use it, 
 - `$CFG['GEN']['livepollpassword']`:  This can optionally be defined to provide additional security to livepoll by signing all messages sent via sockets.
 
 ### Pandoc
+IMathAS uses Pandoc via WASM in-browser for Word conversion.  If that doesn't work or is too slow,
 IMathAS can convert assessments to Word format using pandoc setup as a web service.  It doesn't use pandoc locally for security and stability reasons.  To enable converting assessments to word, you'll need to install pandoc on a webserver and set up the front end found on the [IMathAS-Extras](https://github.com/drlippman/imathas-extras) Github page.  Once set up, define:
 - `$CFG['GEN']['pandocserver']`:  The address for the pandoc server, like `pandoc.mysite.com` or `pandoc.mysite.com/path`, to where `html2docx.php` is installed.
 

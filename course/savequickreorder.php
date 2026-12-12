@@ -100,11 +100,13 @@ function additems2($arr) {
       $blocktree = explode('-',$item['id']);
       $sub = $items;
       for ($i=1;$i<count($blocktree)-1;$i++) {
-        $sub = $sub[$blocktree[$i]-1]['items'] ?? null;
+        $bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+        $sub = (isset($sub[$bidx]) && is_array($sub[$bidx]) && isset($sub[$bidx]['items']) && is_array($sub[$bidx]['items'])) ? $sub[$bidx]['items'] : null;
         if (!is_array($sub)) { break; }
       }
 
-      $block = is_array($sub) ? ($sub[$blocktree[count($blocktree)-1]-1] ?? null) : null;
+      $lastidx = Sanitize::onlyInt($blocktree[count($blocktree)-1]) - 1;
+      $block = is_array($sub) ? ($sub[$lastidx] ?? null) : null;
       if (!is_array($block)) { // block not found; course structure out of sync
         $badstructure = true;
         continue;

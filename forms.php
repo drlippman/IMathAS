@@ -74,6 +74,21 @@ switch($_GET['action']) {
 		$pagetitle = _('Two-Factor Authentication Required');
 		break;
 }
+if ($_GET['action'] === 'googlelink') {
+	if (empty($CFG['allow_google_login'])) {
+		header('Location: ' . $imasroot . '/index.php');
+		exit;
+	}
+	require_once __DIR__ . '/includes/googleoauth.php';
+	$googlePending = GoogleOAuthManager::getPendingProfile();
+	if ($googlePending === null) {
+		header('Location: ' . $imasroot . '/index.php');
+		exit;
+	}
+} else if ($_GET['action'] === 'addpasskey' && empty($CFG['allow_passkeys'])) {
+	header('Location: ' . $imasroot . '/forms.php?action=chguserinfo' . $gb);
+	exit;
+}
 require_once "header.php";
 switch($_GET['action']) {
 	case "newuser":
@@ -81,8 +96,11 @@ switch($_GET['action']) {
 			echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_('New Student Signup'),"</div>\n";
 		}
 		echo '<div id="headerforms" class="pagetitle"><h1>',_('New Student Signup'),'</h1></div>';
-		require_once __DIR__ . '/includes/googleoauth.php';
-		$googlePending = GoogleOAuthManager::getPendingProfile();
+		$googlePending = null;
+		if (!empty($CFG['allow_google_login'])) {
+			require_once __DIR__ . '/includes/googleoauth.php';
+			$googlePending = GoogleOAuthManager::getPendingProfile();
+		}
 		if ($googlePending) {
 			echo '<p>'._('You signed in with Google. Finish creating your account below - your name and email have been filled in for you.')."</p>\n";
 		}
@@ -190,12 +208,6 @@ switch($_GET['action']) {
 		}
 		break;
 	case "googlelink":
-		require_once __DIR__ . '/includes/googleoauth.php';
-		$googlePending = GoogleOAuthManager::getPendingProfile();
-		if ($googlePending === null) {
-			header('Location: ' . $imasroot . '/index.php');
-			exit;
-		}
 		$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
 		$matchingUsernames = $googleMgr->findUsernamesByEmail($googlePending['email']);
 
@@ -210,7 +222,7 @@ switch($_GET['action']) {
 			}
 			echo '</ul>';
 		} else {
-			echo '<p>'._('No existing accounts use this email address.').'</p><ul>';
+			echo '<p>'._('No existing accounts use this email address.').'</p>';
 		}
 		echo '<p class="noticetext">'._('Note: any account using any email can be connected to Sign in with Google, but only one account can be connected.').'</p>';
 			
@@ -322,6 +334,14 @@ switch($_GET['action']) {
             }
 			// Passkey management
             $(function() {
+                if (typeof BroadcastChannel !== "undefined") {
+                    var passkeyBc = new BroadcastChannel("imas_passkeys");
+                    passkeyBc.onmessage = function(e) {
+                        if (e.data && e.data.added) {
+                            location.reload();
+                        }
+                    };
+                }
                 $(".deletePasskeyBtn").click(function() {
                     if (confirm("'._('Are you sure you want to delete this passkey?').'")) {
                         var passkeyId = $(this).data("passkey-id");
@@ -336,12 +356,18 @@ switch($_GET['action']) {
                     passkeyId: passkeyId
                 })
                 .done(function(response) {
-                    var data = (typeof response === "string") ? JSON.parse(response) : response;
-                    if (data.success) {
+                    var data = null;
+                    try {
+                        data = (typeof response === "string") ? JSON.parse(response) : response;
+                    } catch (e) {}
+                    if (data && data.success) {
                         alert("'._('Passkey deleted successfully').'");
                         location.reload();
+                    } else if (data && data.error === "no_session") {
+                        alert("'._('Your session has expired. Please log in again.').'");
+                        location.reload();
                     } else {
-                        alert("'._('Error deleting passkey').':" + data.error);
+                        alert("'._('Error deleting passkey').': " + ((data && data.error) || "'._('Unknown error').'"));
                     }
                 })
                 .fail(function() {
@@ -355,8 +381,14 @@ switch($_GET['action']) {
                     if (confirm("'._('Are you sure you want to disconnect your Google account?').'")) {
                         $.post("actions.php", {action: "disconnectGoogle"})
                          .done(function(response) {
-                             var data = (typeof response === "string") ? JSON.parse(response) : response;
-                             if (data.success) {
+                             var data = null;
+                             try {
+                                 data = (typeof response === "string") ? JSON.parse(response) : response;
+                             } catch (e) {}
+                             if (data && data.success) {
+                                 location.reload();
+                             } else if (data && data.error === "no_session") {
+                                 alert("'._('Your session has expired. Please log in again.').'");
                                  location.reload();
                              } else {
                                  alert("'._('Error disconnecting Google account').'");
@@ -441,7 +473,7 @@ switch($_GET['action']) {
 			$passkeyMgr = new PasskeyManager($rpId, isset($installname) ? $installname : 'IMathAS');
 			$userPasskeys = $passkeyMgr->getUserPasskeys($userid);
 			
-			echo '<span class=form><label for="passkeySection">'._('Passkeys').'</label></span>';
+			echo '<span class=form>'._('Passkeys').'</span>';
 			echo '<span class="formright">';
 			if (!empty($userPasskeys)) {
 				echo '<p>'._('You have registered ').' ' . count($userPasskeys) . ' passkey(s):</p>';
@@ -457,7 +489,7 @@ switch($_GET['action']) {
 			} else {
 				echo '<p>'._('No passkeys registered yet.').'</p>';
 			}
-			echo '<a href="forms.php?action=addpasskey' . $gb . '" target="_blank">' . _('Add Passkey') . '</a>';
+			echo '<a href="forms.php?action=addpasskey' . $gb . '" target="_blank" rel="opener">' . _('Add Passkey') . '</a>';
 			echo '</span><br class=form>';
 		}
 
@@ -467,13 +499,8 @@ switch($_GET['action']) {
 			$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
 			$linkedGoogle = $googleMgr->getLinkedAccount($userid);
 
-			echo '<span class=form><label for="googleSection">'._('Sign in with Google').'</label></span>';
+			echo '<span class=form>'._('Sign in with Google').'</span>';
 			echo '<span class="formright">';
-			if (!empty($_GET['googlelinked'])) {
-				echo '<p class="noticetext">'._('Your Google account has been connected.').'</p>';
-			} else if (!empty($_GET['googlelinkerror'])) {
-				echo '<p class="noticetext">'.Sanitize::encodeStringForDisplay($_GET['googlelinkerror']).'</p>';
-			}
 			if ($linkedGoogle) {
 				echo '<p>'.sprintf(_('Connected to %s'), '<span class="pii-email">'.Sanitize::encodeStringForDisplay($linkedGoogle['google_email']).'</span>').'</p>';
 				echo '<button type="button" id="disconnectGoogleBtn">'._('Disconnect').'</button>';
@@ -671,20 +698,22 @@ switch($_GET['action']) {
 		echo '<li>'._('Your device will prompt you to set up a passkey').'</li>';
 		echo '<li>'._('Follow your device instructions (face/fingerprint scan, PIN, etc)').'</li>';
 		echo '</ol>';
+		echo '<form id="addpasskeyform" onsubmit="registerNewPasskey(); return false;">';
 		echo '<label for="passkeyOldPw" class="form">'._('Enter current password:').'</label> <input type="password" id="passkeyOldPw" name="passkeyOldPw" size="20" autocomplete="current-password" /><br class=form>';
 		if (!empty($usermfa)) {
 			echo '<label for="passkeyOldMfa" class="form">'._('Enter 2-factor authentication code:').'</label> <input type="text" id="passkeyOldMfa" name="passkeyOldMfa" size="8" /><br class=form>';
 		}
-		echo '<span class=form></span><span class=formright><button type="button" id="registerPasskeyBtn">'._('Register Passkey').'</button>';
+		echo '<span class=form></span><span class=formright><button type="submit" id="registerPasskeyBtn">'._('Register Passkey').'</button>';
 		echo ' <button type="button" id="cancelPasskeyBtn">'._('Cancel').'</button></span><div class=clear></div>';
+		echo '</form>';
 
 		echo '<script type="text/javascript">
 			$(function() {
-				$("#registerPasskeyBtn").click(function() {
-					registerNewPasskey();
-				});
 				$("#cancelPasskeyBtn").click(function() {
 					window.close();
+					if (!window.closed) {
+						location.href = "forms.php?action=chguserinfo'.$gb.'";
+					}
 				});
 			});
 
@@ -699,13 +728,17 @@ switch($_GET['action']) {
 						for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
 						o[k] = u.buffer;
 						}
-					} else {
+					} else if (o[k] && typeof o[k] === "object") {
 						bta(o[k]);
 					}
 				}
 			}
 
 			async function registerNewPasskey() {
+				if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.create) {
+					alert("'._('Passkeys are not supported by this browser.').'");
+					return;
+				}
 				try {
 					const pwField = document.getElementById("passkeyOldPw");
 					const mfaField = document.getElementById("passkeyOldMfa");
@@ -722,8 +755,13 @@ switch($_GET['action']) {
 					});
 					pwField.value = "";
 					if (mfaField) { mfaField.value = ""; }
+					if (options.error === "no_session") {
+						alert("'._('Your session has expired. Please log in again.').'");
+						location.reload();
+						return;
+					}
 					if (options.success === false) {
-						alert("'._('Passkey registration failed').':" + (options.error || "Unknown error"));
+						alert("'._('Passkey registration failed').': " + (options.error || "Unknown error"));
 						return;
 					}
 
@@ -753,21 +791,33 @@ switch($_GET['action']) {
 						dataType: "json"
 					});
 
+					if (registerResult.error === "no_session") {
+						alert("'._('Your session has expired. Please log in again.').'");
+						location.reload();
+						return;
+					}
 					if (registerResult.success) {
 						alert("'._('Passkey registered successfully!').'");
 						if (window.opener && !window.opener.closed) {
 							window.opener.location.reload();
+						} else if (typeof BroadcastChannel !== "undefined") {
+							var passkeyBc = new BroadcastChannel("imas_passkeys");
+							passkeyBc.postMessage({ added: true });
+							passkeyBc.close();
 						}
 						window.close();
+						if (!window.closed) {
+							location.href = "forms.php?action=chguserinfo'.$gb.'";
+						}
 					} else {
-						alert("'._('Passkey registration failed').':" + (registerResult.error || "Unknown error"));
+						alert("'._('Passkey registration failed').': " + (registerResult.error || "Unknown error"));
 					}
 
 				} catch (error) {
 					console.error("Passkey registration error:", error);
 					var errMsg = (error && error.responseJSON && error.responseJSON.error) ||
 						(error && error.message) || (error && error.statusText) || error;
-					alert("'._('Passkey registration failed').':" + errMsg);
+					alert("'._('Passkey registration failed').': " + errMsg);
 				}
 			}
 		</script>';

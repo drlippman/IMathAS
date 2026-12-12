@@ -2861,7 +2861,11 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 				echo '</form>';
 			}
 		} else if ($testsettings['displaymethod'] == "Embed" || $testsettings['displaymethod'] == "VideoCue") {
-			if (!isset($_GET['page'])) { $_GET['page'] = 0;}
+			if (!isset($_GET['page']) || !is_numeric($_GET['page']) || intval($_GET['page']) < 0) {
+				$_GET['page'] = 0;
+			} else {
+				$_GET['page'] = intval($_GET['page']);
+			}
 			$intro = filter("<div class=\"intro\" role=region aria-label=\""._('Intro or instructions')."\">{$testsettings['intro']}</div>\n");
 			if ($testsettings['displaymethod'] == "VideoCue") {
 				echo substr(trim($intro),0,-6);
@@ -2918,7 +2922,11 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 				$intro = preg_replace('/<p[^>]*>((<span|<strong|<em)[^>]*>)?\[PAGE\s*([^\]]*)\]((<\/span|<\/strong|<\/em)[^>]*>)?<\/p>/','[PAGE $3]',$intro);
 				$intro = preg_replace('/\[PAGE\s*([^\]]*)\]/','</div>[PAGE $1]<div class="intro">',$intro);
 				$intropages = preg_split('/\[PAGE\s*([^\]]*)\]/',$intro,-1,PREG_SPLIT_DELIM_CAPTURE); //main pagetitle cont 1 pagetitle
-				if (!isset($_GET['page'])) { $_GET['page'] = 0;}
+				if (!isset($_GET['page']) || !is_numeric($_GET['page']) || intval($_GET['page']) < 0 || !isset($intropages[2*intval($_GET['page'])+2])) {
+					$_GET['page'] = 0;
+				} else {
+					$_GET['page'] = intval($_GET['page']);
+				}
 				if ($_GET['page']==0) {
 					$intropages[0] = preg_replace('/<span[^>]*>(&nbsp;|\s)*<\/span>/','',$intropages[0]);
 					$intropages[0] = preg_replace('/<div class="intro"[^>]*>\s*(&nbsp;|<p[^>]*>(\s|&nbsp;)*<\/p>|<\/p>|\s*)\s*<\/div>/','',$intropages[0]);

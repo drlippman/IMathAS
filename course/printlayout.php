@@ -38,8 +38,8 @@ if ($overwriteBody==1) {
 	echo $body;
 } else {
 
-	$cid = Sanitize::courseId($_GET['cid']);
-	$aid = Sanitize::onlyInt($_GET['aid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 	if (isset($_POST['vert'])) {
 		$ph = 11 - Sanitize::onlyFloat($_POST['vert']);
 		$pw = 8.5 - Sanitize::onlyFloat($_POST['horiz']);

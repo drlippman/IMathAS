@@ -207,7 +207,7 @@ function mapMetadata($action) {
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Teacher Audit Log";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 if (isset($_GET['userid'])) {
     $uid = Sanitize::onlyInt($_GET['userid']);
     $curBreadcrumb = "$breadcrumbbase <a href=\"admin2.php\">Admin</a> &gt; <a href=\"userdetails.php?id=$uid\">User Details</a> &gt; ";
@@ -219,9 +219,9 @@ $curBreadcrumb .= "Teacher Audit Log\n";
 
 if (isset($_GET['id'])) {
 	$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=?");
-	$stm->execute(array(intval($_GET['id'])));
+	$stm->execute(array(Sanitize::onlyInt($_GET['id'])));
 	$courseid = $stm->fetchColumn(0);
-	if ($courseid === false || $courseid != $_GET['cid']) {
+	if ($courseid === false || $courseid != $cid) {
 		echo "Invalid ID";
 		exit;
 	}

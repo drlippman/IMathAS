@@ -5,7 +5,7 @@
 require_once "../init.php";
 
 
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $stu = 0;
 $isteacher = isset($teacherid);
 $istutor = isset($tutorid);

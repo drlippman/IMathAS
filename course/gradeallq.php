@@ -14,20 +14,25 @@
 		exit;
 	}
 
-	$cid = Sanitize::courseId($_GET['cid']);
-	$stu = $_GET['stu'];
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$stu = Sanitize::onlyInt($_GET['stu'] ?? 0);
 	require_once "../includes/gbmode.php";
 	$gbmode = loadGbMode($cid, true, false);
 	$hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
-	$aid = Sanitize::onlyInt($_GET['aid']);
-	$qid = Sanitize::onlyInt($_GET['qid']);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+	$qid = Sanitize::onlyInt($_GET['qid'] ?? 0);
 	if (isset($_GET['ver'])) {
 		$ver = $_GET['ver'];
 	} else {
 		$ver = 'graded';
 	}
-	if (isset($_GET['page'])) {
-		$page = intval($_GET['page']);
+	if (isset($_GET['page']) && $_GET['page'] !== '') {
+		$page = Sanitize::onlyInt($_GET['page']);
+		if ($page < -1) {
+			$page = -1;
+		} else if ($page > 100000) {
+			$page = 100000;
+		}
 	} else {
 		$page = -1;
 	}
@@ -44,11 +49,12 @@
 
 	$stm = $DBH->prepare("SELECT name,defpoints,isgroup,groupsetid,deffeedbacktext,courseid,tutoredit FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-	list($aname,$defpoints,$isgroup,$groupsetid,$deffbtext,$assesscourseid,$tutoredit) = $stm->fetch(PDO::FETCH_NUM);
-	if ($assesscourseid != $cid) {
+	$row = $stm->fetch(PDO::FETCH_NUM);
+	if ($row === false || $row[5] != $cid) {
 		echo "Invalid assessment ID";
 		exit;
 	}
+	list($aname,$defpoints,$isgroup,$groupsetid,$deffbtext,$assesscourseid,$tutoredit) = $row;
 	if ($istutor && $tutoredit==2) {
 		require_once "../header.php";
 		echo "You not have access to view scores for this assessment";
@@ -408,7 +414,7 @@
 		$qarr[':section'] = $secfilter;
 	}
 	$query .= "ORDER BY imas_users.LastName,imas_users.FirstName";
-	if ($page != -1) {
+	if ($page >= 0) {
 		$page = intval($page);
 		$query .= " LIMIT $page,1";
 	}

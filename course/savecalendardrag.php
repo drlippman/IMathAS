@@ -64,13 +64,14 @@ if ($itemtype == 'B') {
 	$blocktree = explode('-', $idpts[1]);
 	$sub = &$items;
 	for ($i = 1; $i < count($blocktree)-1; $i++) {
-		if (!isset($sub[$blocktree[$i]]['items']) || !is_array($sub[$blocktree[$i]]['items'])) {
+		$bidx = Sanitize::onlyInt($blocktree[$i]);
+		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
 			echo '{"res":"error", "error":"Could not find block"}';
 			exit;
 		}
-		$sub = &$sub[$blocktree[$i]]['items'];
+		$sub = &$sub[$bidx]['items'];
 	}
-	$lastidx = $blocktree[count($blocktree)-1];
+	$lastidx = Sanitize::onlyInt($blocktree[count($blocktree)-1]);
 	if (!isset($sub[$lastidx]) || !is_array($sub[$lastidx])) {
 		echo '{"res":"error", "error":"Could not find block"}';
 		exit;

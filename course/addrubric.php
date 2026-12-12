@@ -12,38 +12,38 @@ require_once "../includes/htmlutil.php";
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$cid = Sanitize::courseId($_GET['cid']);
-$from = $_GET['from'] ?? '';
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$from = Sanitize::onlyString($_GET['from'] ?? '');
 $fromstr = '';
 
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 if ($from=='modq' && !empty($_GET['qid'])) {
 	$fromstr = '&amp;' . Sanitize::encodeStringforDisplay(
 		Sanitize::generateQueryStringFromMap(array(
 		'from' => 'modq', 
-		'aid' => Sanitize::onlyInt($_GET['aid']),
+		'aid' => Sanitize::onlyInt($_GET['aid'] ?? 0),
 		'qid' => Sanitize::onlyInt($_GET['qid']))));
 	$returnstr = 'modquestion.php?' . Sanitize::encodeStringforDisplay(Sanitize::generateQueryStringFromMap(array(
 		'cid' => $cid,
-		'aid' => Sanitize::onlyInt($_GET['aid']), 
+		'aid' => Sanitize::onlyInt($_GET['aid'] ?? 0), 
 		'id' => Sanitize::onlyInt($_GET['qid']))));
 	$curBreadcrumb .= "&gt; <a href=\"$returnstr\">Modify Question Settings</a> ";
 } else if ($from=='addg') {
 	$fromstr = '&amp;' . Sanitize::encodeStringforDisplay(Sanitize::generateQueryStringFromMap(array(
 		'from' => 'addg', 
-		'gbitem' => Sanitize::onlyInt($_GET['gbitem']))));
+		'gbitem' => Sanitize::onlyInt($_GET['gbitem'] ?? 0))));
 	$returnstr = 'addgrades.php?'. Sanitize::encodeStringforDisplay(Sanitize::generateQueryStringFromMap(array(
 		'cid' => $cid,
-		'gbitem' => Sanitize::onlyInt($_GET['gbitem']), 
+		'gbitem' => Sanitize::onlyInt($_GET['gbitem'] ?? 0), 
 		'grades' => 'all')));
 	$curBreadcrumb .= "&gt; <a href=\"$returnstr\">Offline Grades</a> ";
 } else if ($from=='addf') {
 	$fromstr = '&amp;' . Sanitize::encodeStringforDisplay(Sanitize::generateQueryStringFromMap(array(
 		'from' => 'addf', 
-		'fid' => Sanitize::onlyInt($_GET['fid']))));
+		'fid' => Sanitize::onlyInt($_GET['fid'] ?? 0))));
 	$returnstr = 'addforum.php?' . Sanitize::encodeStringforDisplay(Sanitize::generateQueryStringFromMap(array(
 		'cid' => $cid, 
-		'id' => Sanitize::onlyInt($_GET['fid']))));
+		'id' => Sanitize::onlyInt($_GET['fid'] ?? 0))));
 	$curBreadcrumb .= "&gt; <a href=\"$returnstr\">Modify Forum</a> ";
 }
 
@@ -73,7 +73,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$body = "You need to access this page from the course page menu";
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
 	if (!empty($_POST['delete'])) { // delete form submitted
-		$rubid = intval($_GET['id']);
+		$rubid = Sanitize::onlyInt($_GET['id'] ?? 0);
 		$stm = $DBH->prepare("DELETE FROM imas_rubrics WHERE id=? and ownerid=?");
 		$stm->execute(array($rubid, $userid));
 		if ($stm->rowCount() > 0) {
@@ -121,10 +121,16 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			}
 		}
 		$rubricstring = serialize($rubric);
-		if ($_GET['id']!='new') { //MODIFY
+		if (isset($_GET['id']) && $_GET['id']!='new') { //MODIFY
+			$rubid = Sanitize::onlyInt($_GET['id']);
 			$stm = $DBH->prepare("SELECT groupid,ownerid FROM imas_rubrics WHERE id=:id");
-			$stm->execute(array(':id'=>intval($_GET['id'])));
-			list($origgroupid,$origownerid) = $stm->fetch(PDO::FETCH_NUM);
+			$stm->execute(array(':id'=>$rubid));
+			$row = $stm->fetch(PDO::FETCH_NUM);
+			if ($row === false) {
+				echo 'Invalid ID';
+				exit;
+			}
+			list($origgroupid,$origownerid) = $row;
 			if ($origownerid !== $userid && $origgroupid !== $groupid) {
 				echo 'No rights';
 				exit;
@@ -132,7 +138,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$rubgrp = $origgroupid; // don't allow changing by group members
 			}
 			$stm = $DBH->prepare("UPDATE imas_rubrics SET name=:name,rubrictype=:rubrictype,groupid=:groupid,rubric=:rubric WHERE id=:id");
-			$stm->execute(array(':name'=>$_POST['rubname'], ':rubrictype'=>$_POST['rubtype'], ':groupid'=>$rubgrp, ':rubric'=>$rubricstring, ':id'=>$_GET['id']));
+			$stm->execute(array(':name'=>$_POST['rubname'], ':rubrictype'=>$_POST['rubtype'], ':groupid'=>$rubgrp, ':rubric'=>$rubricstring, ':id'=>$rubid));
 		} else {
 			$query = "INSERT INTO imas_rubrics (ownerid,name,rubrictype,groupid,rubric) VALUES ";
 			$query .= "(:ownerid, :name, :rubrictype, :groupid, :rubric)";
@@ -147,8 +153,13 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			if ($_GET['id']=='new') {//NEW
 				if (isset($_GET['copy'])) {
 					$stm = $DBH->prepare("SELECT name,groupid,rubrictype,rubric,ownerid FROM imas_rubrics WHERE id=:id");
-					$stm->execute(array(':id'=>intval($_GET['copy'])));
-					list($rubname,$rubgrp,$rubtype,$rubric,$origownerid) = $stm->fetch(PDO::FETCH_NUM);
+					$stm->execute(array(':id'=>Sanitize::onlyInt($_GET['copy'])));
+					$row = $stm->fetch(PDO::FETCH_NUM);
+					if ($row === false) {
+						echo 'Invalid ID';
+						exit;
+					}
+					list($rubname,$rubgrp,$rubtype,$rubric,$origownerid) = $row;
 					if ($origownerid !== $userid && $rubgrp !== $groupid) {
 						echo 'No rights';
 						exit;
@@ -166,7 +177,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$rubid = Sanitize::onlyInt($_GET['id']);
 				$stm = $DBH->prepare("SELECT name,groupid,rubrictype,rubric,ownerid FROM imas_rubrics WHERE id=:id");
 				$stm->execute(array(':id'=>$rubid));
-				list($rubname,$rubgrp,$rubtype,$rubric,$ownerid) = $stm->fetch(PDO::FETCH_NUM);
+				$row = $stm->fetch(PDO::FETCH_NUM);
+				if ($row === false) {
+					echo 'Invalid ID';
+					exit;
+				}
+				list($rubname,$rubgrp,$rubtype,$rubric,$ownerid) = $row;
 				if ($ownerid !== $userid && $rubgrp !== $groupid) {
 					echo 'No rights';
 					exit;

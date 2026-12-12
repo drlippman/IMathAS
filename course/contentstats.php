@@ -10,14 +10,14 @@ $overwritebody = false;
 if (!isset($teacherid) && !isset($tutorid)) {
 	$overwritebody = true;
 	$body = 'You do not have authorization to view this page';
-}
-$stype = $_GET['type'];
-$typeid = Sanitize::onlyInt($_GET['id']);
-
-if ($typeid==0 || !in_array($stype,array('I','L','A','W','F','D'))) {
-	$overwritebody = true;
-	$body = 'Invalid request';
 } else {
+	$stype = Sanitize::onlyString($_GET['type'] ?? '');
+	$typeid = Sanitize::onlyInt($_GET['id'] ?? 0);
+
+	if ($typeid==0 || !in_array($stype,array('I','L','A','W','F','D'), true)) {
+		$overwritebody = true;
+		$body = 'Invalid request';
+	} else {
 	$data = array();
 	$descrips = array();
 	$qarr = array(':courseid'=>$cid, ':typeid'=>$typeid);
@@ -96,6 +96,7 @@ if ($typeid==0 || !in_array($stype,array('I','L','A','W','F','D'))) {
 	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 		$stus[$row['id']] = $row['LastName'].', '.$row['FirstName'];
 	}
+	}
 }
 
 //*** begin HTML output***/
@@ -109,7 +110,7 @@ require_once "../header.php";
 if ($overwritebody) {
 	echo $body;
 } else {
-	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=".Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=".Sanitize::courseId($cid)."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 	echo " &gt; Content Stats</div>";
 
 	echo '<div id="headermoddataset" class="pagetitle">';

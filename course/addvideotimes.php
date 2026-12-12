@@ -8,7 +8,7 @@ require_once "../init.php";
 if (!isset($teacherid)) {
 	exit;
 }
-$aid = Sanitize::onlyInt($_GET['aid']);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 if (!empty($_GET['from']) && $_GET['from'] == 'addq2') {
     $addqpage = 'addquestions2.php';
 } else {

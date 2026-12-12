@@ -6,12 +6,12 @@ require_once "../init.php";
 require_once "../includes/copyiteminc.php";
 require_once "../includes/htmlutil.php";
 
-$cid = Sanitize::courseId($_GET['cid']);
-
 if (!isset($teacherid)) {
     echo "You need to log in as a teacher to access this page";
     exit;
 }
+
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
 $srccid = $cid;
 
@@ -112,11 +112,12 @@ if (isset($_GET['getitems'])) {
     if ($path !== 'none') {
         $blocktree = explode('-', $path);
         for ($i = 1; $i < count($blocktree); $i++) {
-            if (!isset($sub[$blocktree[$i] - 1]) || !is_array($sub[$blocktree[$i] - 1])) {
+            $bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+            if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
                 echo json_encode(['error' => _('Invalid location')]);
                 exit;
             }
-            $sub = $sub[$blocktree[$i] - 1]['items'];
+            $sub = $sub[$bidx]['items'];
         }
     }
     $destcid = $dest['id'];
@@ -234,12 +235,13 @@ if (isset($_POST['destcid'])) {
     if ($addto !== 'none') {
         $blocktree = explode('-', $addto);
         for ($i = 1; $i < count($blocktree); $i++) {
-            if (!isset($sub[$blocktree[$i] - 1]) || !is_array($sub[$blocktree[$i] - 1])) {
+            $bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+            if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
                 $DBH->rollBack();
                 echo json_encode(['error' => _('Invalid location')]);
                 exit;
             }
-            $sub =& $sub[$blocktree[$i] - 1]['items'];
+            $sub =& $sub[$bidx]['items'];
         }
     }
     $pos = count($sub); // end, or fallback if the "after" item can't be found

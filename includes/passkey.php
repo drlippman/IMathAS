@@ -30,8 +30,8 @@ class PasskeyManager {
             $excludeCredentials[] = ByteBuffer::fromBase64Url($credId);
         }
 
-        $args = $this->webauthn->getCreateArgs($userid, $username, $userfullname, 20, true, true, null, $excludeCredentials);
-        $_SESSION['passkey_registration_challenge'] = $this->webauthn->getChallenge()->getBinaryString();;
+        $args = $this->webauthn->getCreateArgs($userid, $username, $userfullname, 60, true, true, null, $excludeCredentials);
+        $_SESSION['passkey_registration_challenge'] = $this->webauthn->getChallenge()->getBinaryString();
         return $args;
     }
     
@@ -44,12 +44,14 @@ class PasskeyManager {
         if (empty($_SESSION['passkey_registration_challenge'])) {
             throw new Exception('No registration challenge found');
         }
+        $challenge = $_SESSION['passkey_registration_challenge'];
+        unset($_SESSION['passkey_registration_challenge']);
 
         try {
             $data = $this->webauthn->processCreate(
                 base64_decode($clientDataJSON), 
                 base64_decode($attestationObject), 
-                $_SESSION['passkey_registration_challenge'],
+                $challenge,
                 true, true, false
             );
         } catch (Exception $e) {
@@ -57,17 +59,17 @@ class PasskeyManager {
         }
 
         $stm = $DBH->prepare("
-            INSERT INTO imas_passkeys (user_id, credential_id, public_key)
-            VALUES (:user_id, :credential_id, :public_key)
+            INSERT INTO imas_passkeys (user_id, credential_id, public_key, sign_count)
+            VALUES (:user_id, :credential_id, :public_key, :sign_count)
         ");
         $stm->execute([
             ':user_id' => $userId,
             // stored base64url (no padding) to match the browser's PublicKeyCredential.id encoding
             ':credential_id' => rtrim(strtr(base64_encode($data->credentialId), '+/', '-_'), '='),
-            ':public_key' => $data->credentialPublicKey
+            ':public_key' => $data->credentialPublicKey,
+            ':sign_count' => (int)($data->signatureCounter ?? 0)
         ]);
         
-        unset($_SESSION['passkey_registration_challenge']);
         return true;
     }
     
@@ -95,7 +97,7 @@ class PasskeyManager {
         }
         // If username is 'silent', return empty allowCredentials to allow any registered passkey
 
-        $args = $this->webauthn->getGetArgs($allowCredentials, 30, true, true, true, true, true, true);
+        $args = $this->webauthn->getGetArgs($allowCredentials, 60, true, true, true, true, true, true);
         $_SESSION['passkey_assertion_challenge'] = $this->webauthn->getChallenge()->getBinaryString();
         $_SESSION['passkey_assertion_username'] = $username;
         
@@ -111,8 +113,11 @@ class PasskeyManager {
         if (empty($_SESSION['passkey_assertion_challenge'])) {
             throw new Exception('No assertion challenge found');
         }
+        $challenge = $_SESSION['passkey_assertion_challenge'];
+        $expectedUsername = $_SESSION['passkey_assertion_username'] ?? null;
+        unset($_SESSION['passkey_assertion_challenge'], $_SESSION['passkey_assertion_username']);
 
-        // Get stored public key - first try by username, then by userHandle
+        // Look up credential by ID
         $stm = $DBH->prepare("
             SELECT p.id, p.public_key, p.sign_count, u.id as user_id, u.SID
             FROM imas_passkeys p
@@ -127,8 +132,8 @@ class PasskeyManager {
         }
         $row['sign_count'] = (int)$row['sign_count'];
 
-    // If username was provided, verify it matches
-        if ($username && $username !== 'silent' && $row['SID'] !== $username) {
+        // Only verify username when the challenge was scoped to a specific username
+        if ($expectedUsername !== 'silent' && $username && $username !== 'silent' && strcasecmp($row['SID'], $username) !== 0) {
             throw new Exception('Username does not match passkey');
         }
         
@@ -138,7 +143,7 @@ class PasskeyManager {
                 base64_decode($authenticatorData),
                 base64_decode($signature),
                 $row['public_key'],
-                $_SESSION['passkey_assertion_challenge'],
+                $challenge,
                 $row['sign_count'],
                 true
             );
@@ -155,9 +160,6 @@ class PasskeyManager {
                 ':id' => $row['id']
             ]);
         }
-
-        unset($_SESSION['passkey_assertion_challenge']);
-        unset($_SESSION['passkey_assertion_username']);
 
         return $row['user_id'];
     }
@@ -188,10 +190,13 @@ class PasskeyManager {
             DELETE FROM imas_passkeys
             WHERE id = :id AND user_id = :user_id
         ");
-        return $stm->execute([
+        if (!$stm->execute([
             ':id' => $passkeyId,
             ':user_id' => $userId
-        ]);
+        ])) {
+            return false;
+        }
+        return $stm->rowCount() > 0;
     }
     
     /**

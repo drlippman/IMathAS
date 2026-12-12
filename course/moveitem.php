@@ -4,14 +4,14 @@
 
 require_once "../init.php";
 
-$cid = Sanitize::courseId($_GET['cid']);
 if (!isset($teacherid)) {
 	echo 'You must be a teacher to access this page';
 	exit;
 }
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 //$itemtomove will be imas_items.id or 'B'.block['id']
-$itemtomove = $_REQUEST['item'];
-$curblock = $_REQUEST['block'];
+$itemtomove = Sanitize::onlyString($_REQUEST['item'] ?? '');
+$curblock = Sanitize::onlyString($_REQUEST['block'] ?? '');
 if (!preg_match('/^B?[0-9]+$/',$itemtomove) || !preg_match('/^[0-9\-]+$/',$curblock)) {
 	echo 'Invalid item or block format';
 	exit;
@@ -22,29 +22,33 @@ $stm->execute(array(':id'=>$cid));
 $items = unserialize($stm->fetchColumn(0));
 
 if (isset($_POST['newblock'])) {
-	if (!preg_match('/^[0-9\-]+$/',$_POST['newblock'])) {
+	$newblock = Sanitize::onlyString($_POST['newblock']);
+	$moveafter = Sanitize::onlyString($_POST['moveafter'] ?? '');
+	if (!preg_match('/^[0-9\-]+$/',$newblock)) {
 		echo 'Invalid block format';
 		exit;
 	}
-	if (!preg_match('/^[0-9a-zA-Z\-]+$/',$_POST['moveafter'])) {
+	if (!preg_match('/^[0-9a-zA-Z\-]+$/',$moveafter)) {
 		echo 'Invalid move dest format';
 		exit;
 	}
 	$blocktree = explode('-',$curblock);
 	$sub =& $items;
 	for ($i=1;$i<count($blocktree)-1;$i++) {
-		if (!isset($sub[$blocktree[$i]-1]['items']) || !is_array($sub[$blocktree[$i]-1]['items'])) {
+		$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
 			echo 'Block not found; please reload and try again';
 			exit;
 		}
-		$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+		$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 	}
 	if (count($blocktree)>1) {
-		if (!isset($sub[$blocktree[$i]-1]['items']) || !is_array($sub[$blocktree[$i]-1]['items'])) {
+		$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
 			echo 'Block not found; please reload and try again';
 			exit;
 		}
-		$curblockitems =& $sub[$blocktree[$i]-1]['items'];
+		$curblockitems =& $sub[$bidx]['items'];
 	} else {
 		$curblockitems =& $sub;
 	}
@@ -52,18 +56,20 @@ if (isset($_POST['newblock'])) {
 	$blocktree = explode('-',$_POST['newblock']);
 	$sub =& $items;
 	for ($i=1;$i<count($blocktree)-1;$i++) {
-		if (!isset($sub[$blocktree[$i]-1]['items']) || !is_array($sub[$blocktree[$i]-1]['items'])) {
+		$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
 			echo 'Block not found; please reload and try again';
 			exit;
 		}
-		$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+		$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 	}
 	if (count($blocktree)>1) {
-		if (!isset($sub[$blocktree[$i]-1]['items']) || !is_array($sub[$blocktree[$i]-1]['items'])) {
+		$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
 			echo 'Block not found; please reload and try again';
 			exit;
 		}
-		$newblockitems =& $sub[$blocktree[$i]-1]['items'];
+		$newblockitems =& $sub[$bidx]['items'];
 	} else {
 		$newblockitems =& $sub;
 	}

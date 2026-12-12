@@ -15,12 +15,13 @@ if (($myspecialrights&4)!=4 && $myrights < 100) {
   $from = '';
   $list = 'self';
 }  else {
-  if ($myrights<75 || (isset($_GET['show']) && $_GET['show'][0]=='u')) {  //only show own
+  $showparam = Sanitize::onlyString($_GET['show'] ?? '');
+  if ($myrights<75 || ($showparam !== '' && $showparam[0]=='u')) {  //only show own
     if ($myrights<75) {
       $showuser = $userid;
       $from = 'ld';
     } else {
-      $showuser = Sanitize::onlyInt(substr($_GET['show'],1));
+      $showuser = Sanitize::onlyInt(substr($showparam,1));
       $from = 'ldu'.$showuser;
     }
     $query = "SELECT d.id,d.name,d.public,d.cid,ic.name AS cname FROM imas_diags as d ";
@@ -33,6 +34,10 @@ if (($myspecialrights&4)!=4 && $myrights < 100) {
     $stm = $DBH->prepare("SELECT LastName,FirstName,groupid FROM imas_users WHERE id=:userid");
     $stm->execute(array(':userid'=>$showuser));
     $userdata = $stm->fetch(PDO::FETCH_ASSOC);
+    if ($userdata === false) {
+      echo "Invalid user";
+      exit;
+    }
     $userdisplayname = $userdata['LastName'] . ', ' . $userdata['FirstName'];
 
     if ($myrights == 75 && $userdata['groupid'] !== $groupid) {
@@ -41,9 +46,9 @@ if (($myspecialrights&4)!=4 && $myrights < 100) {
     }
 
     $list = 'self';
-  } else if ($myrights<100 || (isset($_GET['show']) && $_GET['show'][0]=='g')) {  //show group's
+  } else if ($myrights<100 || ($showparam !== '' && $showparam[0]=='g')) {  //show group's
     if ($myrights==100) {
-      $showgroup = Sanitize::onlyInt(substr($_GET['show'],1));
+      $showgroup = Sanitize::onlyInt(substr($showparam,1));
     } else {
       $showgroup = $groupid;
     }

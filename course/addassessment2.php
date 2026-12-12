@@ -7,7 +7,7 @@ require_once "../init.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
 
-if ($courseUIver == 1) {
+if (isset($courseUIver) && $courseUIver == 1) {
 	if (isset($_GET['id'])) {
 		header(sprintf('Location: %s/course/addassessment.php?cid=%s&id=%d&r=' .Sanitize::randomQueryStringParam() ,
 			$GLOBALS['basesiteurl'], $cid, Sanitize::onlyInt($_GET['id'])));
@@ -25,22 +25,22 @@ $body = "";
 $useeditor = "summary,intro";
 $editorpublicids = "summary,intro"; //editors for course-page text: uploads stored publicly (instructors only)
 $pagetitle = "Assessment Settings";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
 if (isset($_GET['from'])) {
-	$from = $_GET['from'];
+	$from = Sanitize::onlyString($_GET['from']);
 } else {
 	$from = 'cp';
 }
 if (isset($_GET['tb'])) {
-	$totb = $_GET['tb'];
+	$totb = Sanitize::onlyString($_GET['tb']);
 } else {
 	$totb = 'b';
 }
 
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
-    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
 if ($from=='gb') {
 	$curBreadcrumb .= "<a href=\"gradebook.php?cid=$cid\">Gradebook</a> &gt; ";
@@ -55,10 +55,11 @@ if (isset($_GET['id'])) {
 }
 
 if (isset($_GET['id'])) {
+	$assessmentId = Sanitize::onlyInt($_GET['id']);
 	$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=?");
-	$stm->execute(array(intval($_GET['id'])));
+	$stm->execute(array($assessmentId));
 	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row === false || $row[0] != $_GET['cid']) {
+	if ($row === false || $row[0] != $cid) {
 		echo "Invalid ID";
 		exit;
 	}
@@ -71,11 +72,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;
 	$body = "You need to access this page from the course page menu";
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
-  $cid = Sanitize::courseId($_GET['cid']);
   $block = $_GET['block'] ?? '';
 
     if (isset($_GET['id'])) {  //INITIAL LOAD IN MODIFY MODE
-        $assessmentId = Sanitize::onlyInt($_GET['id']);
 		$query = "SELECT COUNT(iar.userid) FROM imas_assessment_records AS iar,imas_students WHERE ";
 		$query .= "iar.assessmentid=:assessmentid AND iar.userid=imas_students.userid AND imas_students.courseid=:courseid";
 		$stm = $DBH->prepare($query);
@@ -500,7 +499,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 		if (isset($_GET['id'])) {  //already have id; update
 			$stm = $DBH->prepare("SELECT * FROM imas_assessments WHERE id=:id");
-			$stm->execute(array(':id'=>$_GET['id']));
+			$stm->execute(array(':id'=>$assessmentId));
 			$curassess = $stm->fetch(PDO::FETCH_ASSOC);
 
       if ($toset['isgroup']==0) { //set agroupid=0 if switching from groups to not groups
@@ -676,7 +675,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
       $blocktree = explode('-',$block);
       $sub =& $items;
       for ($i=1;$i<count($blocktree);$i++) {
-        $sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+        $bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+        if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+          break;
+        }
+        $sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
       }
       if ($totb=='b') {
         $sub[] = $itemid;

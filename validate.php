@@ -71,7 +71,9 @@ if (!empty($_SESSION['userid'])) { // logged in
 }
 
 $hasusername = isset($userid);
-$haslogin = (isset($_POST['password']) && isset($_POST['username'])) || !empty($_POST['passkeyCredentialId']) || !empty($_POST['googleLoginToken']);
+$haslogin = (isset($_POST['password']) && isset($_POST['username']))
+    || (!empty($CFG['allow_passkeys']) && !empty($_POST['passkeyCredentialId']))
+    || (!empty($CFG['allow_google_login']) && !empty($_POST['googleLoginToken']));
 
 // A guest account is only created by a POST to a URL containing guestaccess
 // and carrying the session's challenge, which is issued on the confirmation page below.
@@ -174,7 +176,7 @@ if ($haslogin && !$hasusername) {
         if (isset($_GET['cid'])) {$query .= ' AND id=:id';}
         $stm = $DBH->prepare($query);
         if (isset($_GET['cid'])) {
-            $stm->execute(array(':id' => $_GET['cid']));
+            $stm->execute(array(':id' => Sanitize::courseId($_GET['cid'])));
         } else {
             $stm->execute(array());
         }
@@ -198,10 +200,12 @@ if ($haslogin && !$hasusername) {
         $line['password'] = password_hash('temp', PASSWORD_DEFAULT);
 
         $_POST['usedetected'] = true;
-    } else if (empty($_POST['passkeyCredentialId']) && empty($_POST['googleLoginToken'])) {
+    } else if ((empty($CFG['allow_passkeys']) || empty($_POST['passkeyCredentialId']))
+        && (empty($CFG['allow_google_login']) || empty($_POST['googleLoginToken']))
+    ) {
         $query = "SELECT id,password,rights,groupid,jsondata,mfa FROM imas_users WHERE SID=:SID";
         $stm = $DBH->prepare($query);
-        $stm->execute(array(':SID' => $_POST['username']));
+        $stm->execute(array(':SID' => Sanitize::onlyString($_POST['username'] ?? '')));
         $line = $stm->fetch(PDO::FETCH_ASSOC);
         if ($line != false) {
             require_once __DIR__ . '/includes/loginlimit.php';
@@ -216,7 +220,7 @@ if ($haslogin && !$hasusername) {
     // Check for passkey login first
     $passkeyApproved = false;
 
-    if (!empty($_POST['passkeyCredentialId'])) {
+    if (!empty($CFG['allow_passkeys']) && !empty($_POST['passkeyCredentialId'])) {
         if (isset($_POST['mfatoken']) && !empty($_SESSION['passkey_login_verified'][$_POST['passkeyCredentialId']])) {
             // MFA follow-up submission for a passkey login that was already verified below.
             // A WebAuthn assertion is single-use (its challenge and signature counter are
@@ -284,7 +288,7 @@ if ($haslogin && !$hasusername) {
     // Check for Google sign-in login next
     $googleApproved = false;
 
-    if (!empty($_POST['googleLoginToken'])) {
+    if (!empty($CFG['allow_google_login']) && !empty($_POST['googleLoginToken'])) {
         $googleToken = $_POST['googleLoginToken'];
         if (isset($_POST['mfatoken']) && !empty($_SESSION['google_login_verified'][$googleToken])) {
             // MFA follow-up submission for a Google login that was already verified below.
@@ -299,22 +303,23 @@ if ($haslogin && !$hasusername) {
                 $json_data = json_decode($line['jsondata'], true);
                 $googleApproved = true;
             }
-        } else if (!empty($_SESSION['google_login_pending'][$googleToken])) {
-            $userid = $_SESSION['google_login_pending'][$googleToken];
-            unset($_SESSION['google_login_pending'][$googleToken]); // consume - single use
+        } else {
+            require_once __DIR__ . '/includes/googleoauth.php';
+            $userid = GoogleOAuthManager::consumeLoginPendingToken($googleToken);
+            if ($userid !== null) {
+                $stm = $DBH->prepare("SELECT id, password, rights, groupid, jsondata, mfa, SID FROM imas_users WHERE id=:id");
+                $stm->execute([':id' => $userid]);
+                $line = $stm->fetch(PDO::FETCH_ASSOC);
 
-            $stm = $DBH->prepare("SELECT id, password, rights, groupid, jsondata, mfa, SID FROM imas_users WHERE id=:id");
-            $stm->execute([':id' => $userid]);
-            $line = $stm->fetch(PDO::FETCH_ASSOC);
-
-            if ($line) {
-                $_POST['username'] = $line['SID'];
-                $json_data = json_decode($line['jsondata'], true);
-                $googleApproved = true;
-                // Remember this verified login so a follow-up MFA submission
-                // (which resends the same, now-spent, googleLoginToken) doesn't
-                // need a still-valid pending token to succeed.
-                $_SESSION['google_login_verified'] = [$googleToken => $userid];
+                if ($line) {
+                    $_POST['username'] = $line['SID'];
+                    $json_data = json_decode($line['jsondata'], true);
+                    $googleApproved = true;
+                    // Remember this verified login so a follow-up MFA submission
+                    // (which resends the same, now-spent, googleLoginToken) doesn't
+                    // need a still-valid pending token to succeed.
+                    $_SESSION['google_login_verified'] = [$googleToken => $userid];
+                }
             }
         }
         if (!$googleApproved) {
@@ -387,21 +392,30 @@ if ($haslogin && !$hasusername) {
             $stm->execute(array(':lastaccess' => $now, ':jsondata' => $line['jsondata'], ':id' => $userid));
         }
 
-        // check for MFA before actual login
+        $pendingGoogle = null;
+        if (!empty($CFG['allow_google_login']) && !empty($_SESSION['google_pending_profile']) && !empty($_POST['googlelinktoken'])) {
+            require_once __DIR__ . '/includes/googleoauth.php';
+            $pendingGoogle = GoogleOAuthManager::getPendingProfileForToken($_POST['googlelinktoken']);
+        }
+        $isGoogleLink = ($pendingGoogle !== null);
+
+        // check for MFA before actual login. Linking a Google account adds a persistent
+        // login method, so always require a fresh MFA check
         if (!empty($line['mfa']) && 
             (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all') 
         ) {
             $loginmfaverified = false;
-            if (isset($_COOKIE['gatl']) && isset($mfadata['logintrusted']) &&
+            $showtrust = (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all');
+            if (!$isGoogleLink && isset($_COOKIE['gatl']) && isset($mfadata['logintrusted']) &&
                 mfa_tokenTrusted($mfadata['logintrusted'], $_COOKIE['gatl'])
             ) {
                 $loginmfaverified = true;
             }
             if (!$loginmfaverified && isset($_POST['mfatoken'])) {
-                $loginmfaverified = mfa_verify($mfadata, $formAction, $line['id']);
+                $loginmfaverified = mfa_verify($mfadata, $formAction, $line['id'], $showtrust);
             }
             if (!$loginmfaverified) {
-                mfa_showLoginEntryForm($formAction);
+                mfa_showLoginEntryForm($formAction, '', $showtrust);
                 exit;
             }
         }
@@ -415,6 +429,7 @@ if ($haslogin && !$hasusername) {
         unset($loginmfaverified);
         unset($_SESSION['challenge']); //challenge is used up - forget it.
         unset($_SESSION['passkey_login_verified']);
+        unset($_SESSION['google_login_pending']);
         unset($_SESSION['google_login_verified']);
         unset($_SESSION['is_lti_login']); // a real login isn't limited like an LTI-established session
 
@@ -422,9 +437,7 @@ if ($haslogin && !$hasusername) {
         // form (it carries the link token), this successful (rate-limited, MFA-gated) login
         // is the trigger to link the verified Google identity to this account. Any other
         // login just discards the pending identity.
-        if (!empty($_SESSION['google_pending_profile'])) {
-            require_once __DIR__ . '/includes/googleoauth.php';
-            $pendingGoogle = GoogleOAuthManager::getPendingProfileForToken($_POST['googlelinktoken'] ?? '');
+        if (!empty($CFG['allow_google_login']) && !empty($_SESSION['google_pending_profile'])) {
             if ($pendingGoogle !== null) {
                 $googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
                 try {

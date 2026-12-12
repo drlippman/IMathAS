@@ -7,8 +7,8 @@ require_once "../init.php";
 
 
 /*** pre-html data manipulation, including function code *******/
-$cid = Sanitize::courseId($_GET['cid']);
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\"> ".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; <a href=\"listusers.php?cid=$cid\">" . _('List Students') . "</a>\n";
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\"> ".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; <a href=\"listusers.php?cid=$cid\">" . _('List Students') . "</a>\n";
 
 if (!isset($teacherid)) { // loaded by a NON-teacher
 	$overwriteBody=1;

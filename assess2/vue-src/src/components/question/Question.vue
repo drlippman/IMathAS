@@ -59,7 +59,7 @@
           :id="'sw' + qn"
           :qn="qn"
           :value = "questionData.work"
-          rows = "3"
+          rows = "16"
           :active = "getwork === 2 || showWorkInput"
           @input = "updateWork"
           @blur = "workChanged"

@@ -89,10 +89,18 @@ if (($myrights<100 && ($myspecialrights&4)!=4) ||
 		$sel1 = array_values($sel1);
 	}
 
+	if (!isset($_POST['avail']) || !is_numeric($_POST['avail']) ||
+		!isset($_POST['public']) || !is_numeric($_POST['public']) ||
+		!isset($_POST['reentry']) || !is_numeric($_POST['reentry']) ||
+		!isset($_POST['reentrysame']) || !is_numeric($_POST['reentrysame'])
+	) {
+		echoSimplePage(_('Invalid diagnostic settings.'), _('Error'));
+		exit;
+	}
 	$sel1list = implode(',', array_map('encodeSelector',$sel1));
 	$iplist = implode(',',$ips);
 	$pwlist = implode(',',$pws) . ';'. implode(',',$spws);
-	$public = 1*$_POST['avail'] + 2*$_POST['public'] + 4*$_POST['reentry'] + 8*$_POST['reentrysame'];
+	$public = 1*intval($_POST['avail']) + 2*intval($_POST['public']) + 4*intval($_POST['reentry']) + 8*intval($_POST['reentrysame']);
 
 	if ($_POST['termtype']=='mo') {
 		$_POST['term'] = '*mo*';
@@ -217,7 +225,8 @@ if (($myrights<100 && ($myspecialrights&4)!=4) ||
 		$page_successMsg = "<p>Diagnostic Added</p>\n";
 	}
 	$page_diagLink = sprintf("<p>Direct link to diagnostic: <b>%s/diag/index.php?id=%d</b></p>", $GLOBALS['basesiteurl'], $id);
-	$page_publicLink = ($_POST['public']&2) ? sprintf("<p>Diagnostic is listed on the public listing at: <b>%s/diag/</b></p>\n", $GLOBALS['basesiteurl']) : ""  ;
+	$publicVal = is_numeric($_POST['public']) ? intval($_POST['public']) : 0;
+	$page_publicLink = ($publicVal&2) ? sprintf("<p>Diagnostic is listed on the public listing at: <b>%s/diag/</b></p>\n", $GLOBALS['basesiteurl']) : ""  ;
 
 } else {  //STEP 1 DATA PROCESSING, MODIFY MODE
 	if (isset($_GET['id'])) {

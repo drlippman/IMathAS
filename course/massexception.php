@@ -353,10 +353,10 @@ require_once __DIR__."/../includes/checkdata.php";
 	}
 
 	if (isset($_POST['tolist'])) {
-		$_POST['checked'] = explode(',',$_POST['tolist']);
+		$_POST['checked'] = explode(',', Sanitize::onlyString($_POST['tolist']));
 	}
 	if (isset($_GET['uid'])) {
-		$tolist = intval($_GET['uid']);
+		$tolist = Sanitize::onlyInt($_GET['uid']);
 		$formtag .= "<input type=hidden name=\"tolist\" value=\"" . Sanitize::onlyInt($_GET['uid']) . "\">\n";
 	} else {
 		if (empty($_POST['checked'])) {

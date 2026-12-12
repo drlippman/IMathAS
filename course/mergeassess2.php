@@ -7,12 +7,17 @@ if (!isset($teacherid)) {
 	exit;
 }
 
-if (isset($_POST['mergefrom'])) {
+if (isset($_POST['mergefrom']) && is_array($_POST['mergefrom'])) {
     require_once "../header.php";
 	$seta = array();
 	foreach ($_POST['mergefrom'] as $aid=>$n) {
 		if (trim($n)!='') {
-			$seta[$n - 1] = $aid;
+			if (!is_numeric($n) || intval($n) < 1) {
+				echo "Invalid numbering. Make sure numbers are sequential starting at 1 with no duplicates.";
+				require_once "../footer.php";
+				exit;
+			}
+			$seta[intval($n) - 1] = $aid;
 		}
 	}
 	for ($i=0;$i<count($seta);$i++) {

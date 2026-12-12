@@ -65,13 +65,33 @@
 
 		//WORK ON ME
 		$useweights = $_POST['useweights'];
-		$orderby = $_POST['orderby'];
+		if (!isset($_POST['orderby']) || !is_numeric($_POST['orderby'])) {
+			echoSimplePage(_('Invalid gradebook orderby setting'), _('Error'));
+			exit;
+		}
+		$orderby = intval($_POST['orderby']);
 		if (isset($_POST['grouporderby'])) {
 			$orderby += 1;
 		}
 		$usersort = $_POST['usersort'];
 		//name,scale,scaletype,chop,drop,weight
 		$ids = array_keys($_POST['weight']);
+		foreach ($ids as $id) {
+			if (isset($_POST['chop'][$id]) && (!isset($_POST['chopto'][$id]) || !is_numeric($_POST['chopto'][$id]))) {
+				echoSimplePage(_('Invalid chop-to value'), _('Error'));
+				exit;
+			}
+		}
+		$stugbmode = 0;
+		foreach ([1, 2, 4, 8, 16] as $bit) {
+			if (isset($_POST['stugbmode'.$bit])) {
+				if (!is_numeric($_POST['stugbmode'.$bit])) {
+					echoSimplePage(_('Invalid student gradebook mode setting'), _('Error'));
+					exit;
+				}
+				$stugbmode += intval($_POST['stugbmode'.$bit]);
+			}
+		}
 
 		foreach ($ids as $id) {
             if ($id != '0') {
@@ -83,7 +103,7 @@
 			}
 			$st = $_POST['st'][$id];
 			if (isset($_POST['chop'][$id])) {
-				$chop = round($_POST['chopto'][$id]/100,2);
+				$chop = round(floatval($_POST['chopto'][$id])/100,2);
 			} else {
 				$chop = 0;
 			}
@@ -157,7 +177,6 @@
 			'hidecode' => isset($_POST['gbm_showcode']) ? 0 : 1,
 			'shortenheaders' => isset($_POST['gbm_shortenheaders']) ? 1 : 0,
 		]);
-		$stugbmode = ($_POST['stugbmode1'] ?? 0) + ($_POST['stugbmode2'] ?? 0) + ($_POST['stugbmode4'] ?? 0) + ($_POST['stugbmode8'] ?? 0) + ($_POST['stugbmode16'] ?? 0);
 		$stm = $DBH->prepare("UPDATE imas_gbscheme SET useweights=:useweights,orderby=:orderby,usersort=:usersort,defaultcat=:defaultcat,defgbmode=:defgbmode,stugbmode=:stugbmode,colorize=:colorize WHERE courseid=:courseid");
 		$stm->execute(array(':useweights'=>$useweights, ':orderby'=>$orderby, ':usersort'=>$usersort, ':defaultcat'=>$defaultcat, ':defgbmode'=>$defgbmode, ':stugbmode'=>$stugbmode, ':colorize'=>$_POST['colorize'], ':courseid'=>$cid));
 

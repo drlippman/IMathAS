@@ -21,14 +21,15 @@ echo '<div class="pagetitle"><h1>'._('Add New Course').'</h1></div>';
 
 echo '<form method="POST" action="forms.php?from=home&action=addcourse">';
 $dispgroup = '';
-if (($myrights >= 75 || ($myspecialrights&32)==32) && isset($_GET['for']) && $_GET['for']>0 && $_GET['for'] != $userid) {
+$for = Sanitize::onlyInt($_GET['for'] ?? 0);
+if (($myrights >= 75 || ($myspecialrights&32)==32) && $for > 0 && $for != $userid) {
 	$stm = $DBH->prepare("SELECT FirstName,LastName,groupid FROM imas_users WHERE id=?");
-	$stm->execute(array($_GET['for']));
+	$stm->execute(array($for));
 	$forinfo = $stm->fetch(PDO::FETCH_ASSOC);
-	if ($myrights==100 || ($myspecialrights&32)==32 || $forinfo['groupid']==$groupid) {
+	if ($forinfo !== false && ($myrights==100 || ($myspecialrights&32)==32 || $forinfo['groupid']==$groupid)) {
 		echo '<p>'._('Adding Course For').': <span class="pii-full-name">';
 		echo Sanitize::encodeStringforDisplay($forinfo['LastName'].', '.$forinfo['FirstName']);
-		echo '</span><input type=hidden name=for value="'.Sanitize::onlyInt($_GET['for']).'" />';
+		echo '</span><input type=hidden name=for value="'.$for.'" />';
 		echo '</p>';
 		$dispgroup = $forinfo['groupid'];
 	}

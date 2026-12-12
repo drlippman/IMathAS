@@ -37,8 +37,8 @@ function buildExistBlocksArray($items,$parent) {
 $overwriteBody = 0;
 $body = "";
 $pagetitle = isset($_GET['id']) ? _('Modify Block') : _('Add Block');
-$cid = Sanitize::courseId($_GET['cid']);
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a>";
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a>";
 $curBreadcrumb .= "&gt; $pagetitle";
 
 if (isset($_GET['tb'])) {
@@ -96,20 +96,25 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$items = unserialize($itemlist);
 
 	if (isset($_GET['block'])) { //adding new
-		$blocktree = explode('-',$_GET['block']);
+		$blocktree = explode('-', Sanitize::onlyString($_GET['block']));
 	} else { //modifying existing
-		$blocktree = explode('-',$_GET['id']);
-		$existingid = array_pop($blocktree) - 1; //-1 adjust for 1-index
+		$blocktree = explode('-', Sanitize::onlyString($_GET['id'] ?? ''));
+		$existingid = Sanitize::onlyInt(array_pop($blocktree)) - 1; //-1 adjust for 1-index
 	}
 
 	if ($_POST['colors']=="def") {
 		$colors = '';
 	} else if ($_POST['colors']=="copy") {
-		$blocktreecol = explode('-',$_POST['copycolors']);
+		$blocktreecol = explode('-', Sanitize::onlyString($_POST['copycolors'] ?? ''));
 		$sub2 = $items;
 		for ($i=1;$i<count($blocktreecol);$i++) {
-			$colors = $sub2[$blocktreecol[$i]-1]['colors'];
-			$sub2 = $sub2[$blocktreecol[$i]-1]['items']; //-1 to adjust for 1-indexing
+			$bidx = Sanitize::onlyInt($blocktreecol[$i]) - 1;
+			if (!isset($sub2[$bidx]) || !is_array($sub2[$bidx]) || !isset($sub2[$bidx]['items']) || !is_array($sub2[$bidx]['items'])) {
+				echo 'Error';
+				exit;
+			}
+			$colors = $sub2[$bidx]['colors'] ?? '';
+			$sub2 = $sub2[$bidx]['items']; //-1 to adjust for 1-indexing
 		}
 	} else {
 		$colors = $_POST['titlebg'].','.$_POST['titletxt'].','.$_POST['bi'];
@@ -128,10 +133,19 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$sub =& $items;
 	if (count($blocktree)>1) {
 		for ($i=1;$i<count($blocktree);$i++) {
-			$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+			$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+			if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+				echo 'Error';
+				exit;
+			}
+			$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 		}
 	}
 	if (isset($existingid)) {  //already have id; update
+		if (!isset($sub[$existingid]) || !is_array($sub[$existingid])) {
+			echo 'Error';
+			exit;
+		}
 		$origSH = $sub[$existingid]['SH'];
 
 		$sub[$existingid]['name'] = htmlentities($_POST['title']);
@@ -210,13 +224,22 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		$stm->execute(array(':id'=>$cid));
 		$items = unserialize($stm->fetchColumn(0));
 
-		$blocktree = explode('-',$_GET['id']);
-		$existingid = array_pop($blocktree) - 1; //-1 adjust for 1-index
+		$blocktree = explode('-', Sanitize::onlyString($_GET['id']));
+		$existingid = Sanitize::onlyInt(array_pop($blocktree)) - 1; //-1 adjust for 1-index
 		$blockitems = $items;
 		if (count($blocktree)>1) {
 			for ($i=1;$i<count($blocktree);$i++) {
-				$blockitems = $blockitems[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+				$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+				if (!isset($blockitems[$bidx]) || !is_array($blockitems[$bidx]) || !isset($blockitems[$bidx]['items']) || !is_array($blockitems[$bidx]['items'])) {
+					echo 'Error';
+					exit;
+				}
+				$blockitems = $blockitems[$bidx]['items']; //-1 to adjust for 1-indexing
 			}
+		}
+		if (!isset($blockitems[$existingid]) || !is_array($blockitems[$existingid])) {
+			echo 'Error';
+			exit;
 		}
 		$title = $blockitems[$existingid]['name'];
 		$title = str_replace('"','&quot;',$title);

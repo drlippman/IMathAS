@@ -10,15 +10,19 @@ if (!isset($teacherid)) {
 	echo "You need to log in as a teacher to access this page";
 	exit;
 }
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
-if (isset($_POST['checked'])) { //form submitted
+if (isset($_POST['checked']) && is_array($_POST['checked'])) { //form submitted
 	require_once "../includes/parsedatetime.php";
 	$checked = $_POST['checked'];
 	$checkedlist = implode(',', array_map('intval', $checked));
-	$stm = $DBH->prepare("SELECT id FROM imas_forums WHERE id IN ($checkedlist) AND courseid=?");
-	$stm->execute([$cid]);
-	$checked = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+	if ($checkedlist !== '') {
+		$stm = $DBH->prepare("SELECT id FROM imas_forums WHERE id IN ($checkedlist) AND courseid=?");
+		$stm->execute([$cid]);
+		$checked = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+	} else {
+		$checked = [];
+	}
 	$checkedlist = implode(',', array_map('intval', $checked));
 	
 	$sets = array();
@@ -50,9 +54,17 @@ if (isset($_POST['checked'])) { //form submitted
 		$qarr[':postby'] = $postby;
 	}
 	if (isset($_POST['chgallowlate'])) {
-		$allowlate = 0;
-		if ($_POST['allowlate']>0) {
-			$allowlate = $_POST['allowlate'] + 10*$_POST['allowlateon'];
+		if (!isset($_POST['allowlate']) || !is_numeric($_POST['allowlate'])) {
+			echoSimplePage(_('Invalid latepass setting'), _('Error'));
+			exit;
+		}
+		$allowlate = intval($_POST['allowlate']);
+		if ($allowlate>0) {
+			if (!isset($_POST['allowlateon']) || !is_numeric($_POST['allowlateon'])) {
+				echoSimplePage(_('Invalid latepass setting'), _('Error'));
+				exit;
+			}
+			$allowlate = $allowlate + 10*intval($_POST['allowlateon']);
 			if (isset($_POST['latepassafterdue'])) {
 				$allowlate += 100;
 			}

@@ -365,10 +365,14 @@ if (!(isset($teacherid))) {
 				if ($_POST['addto']=="none") {
 					array_splice($items,$_POST['addwhere']=='top' ? 0 : count($items),0,$newitems);
 				} else {
-					$blocktree = explode('-',$_POST['addto']);
+					$blocktree = explode('-', Sanitize::onlyString($_POST['addto'] ?? ''));
 					$sub =& $items;
 					for ($i=1;$i<count($blocktree);$i++) {
-						$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+						$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+						if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+							break;
+						}
+						$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 					}
 					array_splice($sub,$_POST['addwhere']=='top' ? 0 : count($sub),0,$newitems);
 				}

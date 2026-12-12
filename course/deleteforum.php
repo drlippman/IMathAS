@@ -12,11 +12,9 @@ require_once "delitembyid.php";
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Delete Forum";
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=" . Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Delete Forum";
 $useeditor = "description";
-$forumid = Sanitize::onlyInt($_GET['id']);
 
-if (!(isset($_GET['cid'])) || !(isset($_GET['block']))) { //if the cid is missing go back to the index page
+if (!(isset($_GET['cid'])) || !(isset($_GET['block'])) || !(isset($_GET['id']))) { //if the cid is missing go back to the index page
 	$overwriteBody = 1;
 	$body = "You need to access this page from the link on the course page";
 } elseif (!(isset($teacherid))) {  //there is a cid but the user isn't a teacher
@@ -28,6 +26,8 @@ if (!(isset($_GET['cid'])) || !(isset($_GET['block']))) { //if the cid is missin
 } else { // a valid delete request loaded the page
 	$cid = Sanitize::courseId($_GET['cid']);
 	$block = Sanitize::stripHtmlTags($_GET['block']);
+	$forumid = Sanitize::onlyInt($_GET['id']);
+	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Delete Forum";
 
 	if (isset($_POST['remove']) && $_POST['remove']=="really") {
 		$DBH->beginTransaction();
@@ -49,6 +49,10 @@ if (!(isset($_GET['cid'])) || !(isset($_GET['block']))) { //if the cid is missin
 		$stm = $DBH->prepare("SELECT name FROM imas_forums WHERE id=:id AND courseid=:cid");
 		$stm->execute(array(':id'=>$forumid, ':cid'=>$cid));
 		$itemname = $stm->fetchColumn(0);
+		if ($itemname === false) {
+			$overwriteBody = 1;
+			$body = _("Invalid ID");
+		}
 	}
 }
 
@@ -67,10 +71,10 @@ if ($overwriteBody==1) {
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
 	<h2><?php echo Sanitize::encodeStringForDisplay($itemname); ?></h2>
 	Are you SURE you want to delete this forum and all associated postings and grades?
-	<form method="POST" action="deleteforum.php?cid=<?php echo Sanitize::courseId($_GET['cid']); ?>&block=<?php echo Sanitize::encodeUrlParam($block) ?>&id=<?php echo Sanitize::onlyInt($_GET['id']) ?>">
+	<form method="POST" action="deleteforum.php?cid=<?php echo $cid; ?>&block=<?php echo Sanitize::encodeUrlParam($block) ?>&id=<?php echo $forumid; ?>">
 	<p>
 	<button type=submit name="remove" value="really">Yes, Delete</button>
-	<input type=button value="Nevermind" class="secondarybtn" onClick="window.location='course.php?cid=<?php echo Sanitize::courseId($_GET['cid']); ?>'">
+	<input type=button value="Nevermind" class="secondarybtn" onClick="window.location='course.php?cid=<?php echo $cid; ?>'">
 	</p>
 	</form>
 

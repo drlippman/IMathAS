@@ -11,14 +11,14 @@ require_once "../header.php";
 
 $isteacher = isset($teacherid);
 $istutor = isset($tutorid);
-$cid = Sanitize::courseId($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
-$qid = $_GET['qid'];
-$type = $_GET['type'];
 if (!$isteacher && !$istutor) {
 	echo "This page not available to students";
 	exit;
 }
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+$qid = Sanitize::onlyInt($_GET['qid'] ?? 0);
+$type = Sanitize::onlyString($_GET['type'] ?? '');
 if ($istutor) {
 	$stm = $DBH->prepare("SELECT tutoredit FROM imas_assessments WHERE id=?");
 	$stm->execute(array($aid));

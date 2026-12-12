@@ -7,14 +7,14 @@
 require_once "../init.php";
 require_once "../includes/courselinkinc.php";
 
-$cid = Sanitize::courseId($_GET['cid']);
-$preselected = isset($_GET['selected']) ? Sanitize::simpleString($_GET['selected']) : '';
-$opennewwindow = !empty($_GET['newwindow']);
-
 if (!isset($teacherid) && !isset($tutorid)) {
     echo "You need to log in as a teacher to access this page";
     exit;
 }
+
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$preselected = isset($_GET['selected']) ? Sanitize::simpleString($_GET['selected']) : '';
+$opennewwindow = !empty($_GET['newwindow']);
 
 $stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
 $stm->execute(array(':id' => $cid));
