@@ -536,11 +536,15 @@ require_once "includes/sanitize.php";
             $linkdata = verify_pwreset_link($resetcode);
 
 			if (isset($linkdata['uid'])) {
-                $newpw = password_hash($_POST['pw1'], PASSWORD_DEFAULT);
-                
 				$stm = $DBH->prepare("SELECT jsondata,email FROM imas_users WHERE id=:id");
 				$stm->execute(array(':id'=>$linkdata['uid']));
-				list($jsondata,$oldemail) = $stm->fetch(PDO::FETCH_NUM);
+				$row = $stm->fetch(PDO::FETCH_NUM);
+				if ($row === false) {
+					echo _('Invalid code');
+					exit;
+				}
+				list($jsondata,$oldemail) = $row;
+				$newpw = password_hash($_POST['pw1'], PASSWORD_DEFAULT);
 				$jsondata = json_decode($jsondata ?: "", true);
 				if (!is_array($jsondata)) {
 					$jsondata = [];

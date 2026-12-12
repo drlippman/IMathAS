@@ -6,7 +6,11 @@ if ($myrights<100) {
 if (isset($_REQUEST['cid'])) {
 	$stm = $DBH->prepare("SELECT itemorder,blockcnt FROM imas_courses WHERE id=:id");
 	$stm->execute(array(':id'=>$_REQUEST['cid']));
-	list($itemorder, $blockcnt) = $stm->fetch(PDO::FETCH_NUM);
+	$row = $stm->fetch(PDO::FETCH_NUM);
+	if ($row === false) {
+		exit;
+	}
+	list($itemorder, $blockcnt) = $row;
 	$items = unserialize($itemorder);
 	if ($items===false) {$items = array();}
 } else {

@@ -13,7 +13,12 @@ if (!isset($_GET['cid'])) {
 
 $stm = $DBH->prepare("SELECT itemorder,ownerid FROM imas_courses WHERE id=?");
 $stm->execute(array($cid));
-list($itemorder,$courseowner) = $stm->fetch(PDO::FETCH_NUM);
+$row = $stm->fetch(PDO::FETCH_NUM);
+if ($row === false) {
+	echo "Invalid course ID";
+	exit;
+}
+list($itemorder,$courseowner) = $row;
 $itemorder = unserialize($itemorder);
 
 if (isset($_POST['libs'])) {

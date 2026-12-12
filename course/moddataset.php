@@ -333,19 +333,22 @@
 			if (isset($_GET['templateid'])) {
 				$stm = $DBH->prepare("SELECT ancestors,author,ancestorauthors FROM imas_questionset WHERE id=:id");
 				$stm->execute(array(':id'=>$_GET['templateid']));
-				list($ancestors,$lastauthor,$ancestorauthors) = $stm->fetch(PDO::FETCH_NUM);
-				if ($ancestors!='') {
-					$ancestors = intval($_GET['templateid']) . ','. $ancestors;
-				} else {
-					$ancestors = intval($_GET['templateid']);
-				}
-				if ($ancestorauthors!='') {
-					$aaarr = explode('; ',$ancestorauthors);
-					if (!in_array($lastauthor,$aaarr)) {
-						$ancestorauthors = $lastauthor.'; '.$ancestorauthors;
+				$row = $stm->fetch(PDO::FETCH_NUM);
+				if ($row !== false) {
+					list($ancestors,$lastauthor,$ancestorauthors) = $row;
+					if ($ancestors!='') {
+						$ancestors = intval($_GET['templateid']) . ','. $ancestors;
+					} else {
+						$ancestors = intval($_GET['templateid']);
 					}
-				} else if ($lastauthor != $_POST['author']) {
-					$ancestorauthors = $lastauthor;
+					if ($ancestorauthors!='') {
+						$aaarr = explode('; ',$ancestorauthors);
+						if (!in_array($lastauthor,$aaarr)) {
+							$ancestorauthors = $lastauthor.'; '.$ancestorauthors;
+						}
+					} else if ($lastauthor != $_POST['author']) {
+						$ancestorauthors = $lastauthor;
+					}
 				}
 			}
 			$query = "INSERT INTO imas_questionset (uniqueid,adddate,lastmoddate,description,ownerid,author,userights,license,otherattribution,qtype,control,qcontrol,qtext,answer,hasimg,ancestors,ancestorauthors,extref,replaceby,solution,solutionopts,isrand,a11yalttype,a11yalt) VALUES ";
@@ -758,14 +761,19 @@
 			$line['replaceby'] = 0;
 			$line['a11yalttype'] = 0;
 			$line['a11yalt'] = '';
-			if (isset($_GET['aid']) && isset($_SESSION['lastsearchlibs'.$_GET['aid']])) {
-				$inlibs = $_SESSION['lastsearchlibs'.Sanitize::onlyInt($_GET['aid'])];
+			$searchaid = isset($_GET['aid']) ? Sanitize::onlyInt($_GET['aid']) : 0;
+			if (isset($_GET['aid']) && isset($_SESSION['lastsearchlibs'.$searchaid])) {
+				$inlibs = $_SESSION['lastsearchlibs'.$searchaid];
 			} else if (isset($_SESSION['lastsearchlibs'.$cid])) {
 				//$searchlibs = explode(",",$_SESSION['lastsearchlibs']);
 				$inlibs = $_SESSION['lastsearchlibs'.$cid];
 			} else {
 				$inlibs = $userdeflib;
 			}
+			if (is_array($inlibs)) {
+				$inlibs = implode(',', $inlibs);
+			}
+			$inlibs = (string) ($inlibs ?? '0');
 			$locklibs='';
 			$images = array();
 			$extref = array();

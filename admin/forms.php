@@ -709,6 +709,8 @@ switch($action) {
 			$startdate = 0;
 			$enddate = 2000000000;
 			$for = 0;
+			$ctc = 0;
+			$ctcekey = '';
 			if (($myrights >= 75 || ($myspecialrights&32)==32) && isset($_POST['for']) && $_POST['for']>0) {
 				$for = Sanitize::onlyInt($_POST['for']);
 				$stm = $DBH->prepare("SELECT FirstName,LastName,groupid FROM imas_users WHERE id=?");
@@ -766,6 +768,8 @@ switch($action) {
 					$msgset = $ctcinfo['msgset'];
 					$courselevel = $ctcinfo['level'];
                     $deftime = $ctcinfo['deftime'];
+				} else {
+					$ctc = 0;
 				}
 			} else {
 				$ctc = 0;

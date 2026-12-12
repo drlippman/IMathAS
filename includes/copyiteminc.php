@@ -837,7 +837,11 @@ function getiteminfo($itemid)
             break;
     }
     $stm->execute(array(':id' => $typeid));
-    list($name, $summary) = $stm->fetch(PDO::FETCH_NUM);
+    $row = $stm->fetch(PDO::FETCH_NUM);
+    if ($row === false) {
+        return array(false, false, false, false);
+    }
+    list($name, $summary) = $row;
     return array($itemtype, $name, $summary, $typeid);
 }
 

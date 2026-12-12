@@ -759,7 +759,7 @@ class Imathas_LTI_Database implements LTI\Database
         // see if we're allowed to do copies of copies
         $stm = $this->dbh->prepare('SELECT jsondata,UIver FROM imas_courses WHERE id=:sourcecid');
         $stm->execute(array(':sourcecid' => $target['refcid']));
-        list($sourcejsondata, $sourceUIver) = $stm->fetch(PDO::FETCH_NUM);
+        list($sourcejsondata, $sourceUIver) = $stm->fetch(PDO::FETCH_NUM) ?: ['', 1];
         $sourcejsondata = json_decode($sourcejsondata, true);
         $blockLTICopyOfCopies = ($sourcejsondata !== null && !empty($sourcejsondata['blockLTICopyOfCopies']));
 

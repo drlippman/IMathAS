@@ -22,7 +22,13 @@ if (!isset($_POST['aid']) || !isset($_POST['uid'])) {
 
 	$stm = $DBH->prepare("SELECT ver,ptsposs FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-	list($ver, $ptsposs) = $stm->fetch(PDO::FETCH_NUM);
+	$row = $stm->fetch(PDO::FETCH_NUM);
+	if ($row === false) {
+		echo "Assessment not found";
+		require_once "../footer.php";
+		exit;
+	}
+	list($ver, $ptsposs) = $row;
 
 	if ($ver == 2) {
   	$query = "SELECT lti_sourcedid as sourcedid, score as scores "

@@ -4,7 +4,7 @@
 	require_once "../init.php";
 
 	$isteacher = isset($teacherid);
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	if (!$isteacher) {
 		echo "This page not available to students";
 		exit;
@@ -111,13 +111,13 @@
 
 
 	$commentloc = $_POST['commentloc'];  //0: interleve, 1: at end
-	$pointsln = $_POST['pointsln']; //0: on main, 1: separate line
-	$lastlogin = $_POST['lastlogin']; //0: no, 1 yes
-    $logincnt = $_POST['logincnt']; //0: no, 1 yes
+	$pointsln = $_POST['pointsln'] ?? 0; //0: on main, 1: separate line
+	$lastlogin = $_POST['lastlogin'] ?? 0; //0: no, 1 yes
+    $logincnt = $_POST['logincnt'] ?? 0; //0: no, 1 yes
     $includeemail = !empty($_POST['emailcol']);
-	$hidelocked = ($_POST['locked']=='hide')?true:false;
-	$includetimes = intval($_POST['timestype']); //1 total time, 2 time on task
-    $includelastchange = $_POST['lastchanged']; //0: no, 1 yes
+	$hidelocked = (($_POST['locked'] ?? '')=='hide')?true:false;
+	$includetimes = intval($_POST['timestype'] ?? 0); //1 total time, 2 time on task
+    $includelastchange = $_POST['lastchanged'] ?? 0; //0: no, 1 yes
 
 	$catfilter = -1;
 	$secfilter = -1;
@@ -130,7 +130,7 @@
 
 	require_once "gbtable2.php";
 	$includecomments = true;
-	if ($_POST['submit']=="Download Gradebook for Excel") {
+	if (($_POST['submit'] ?? '')=="Download Gradebook for Excel") {
 		header('Content-type: application/vnd.ms-excel');
 		header('Content-Disposition: attachment; filename="gradebook-'.$cid.'.xls"');
 		header('Cache-Control: must-revalidate, post-check=0, pre-check=0');

@@ -318,7 +318,7 @@ class LTI_Grade_Update {
     if (empty($client_id)) {
       $stm = $this->dbh->prepare('SELECT client_id,auth_token_url,auth_server FROM imas_lti_platforms WHERE id=?');
       $stm->execute(array($platform_id));
-      list($client_id, $token_server, $auth_server) = $stm->fetch(PDO::FETCH_NUM);
+      list($client_id, $token_server, $auth_server) = $stm->fetch(PDO::FETCH_NUM) ?: ['', '', ''];
     }
     if (!lti_is_safe_url($token_server)) {
       $this->token_request_failure($platform_id, '', 'Invalid token server URL');

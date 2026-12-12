@@ -272,7 +272,12 @@ if (isset($_POST['action']) && $_POST['action']=='jumptoitem') {
 		$aid = Sanitize::onlyInt($_POST['aid']);
 		$stm = $DBH->prepare("SELECT courseid,ver FROM imas_assessments WHERE id=?");
 		$stm->execute(array($aid));
-		list($destcid,$aver) = $stm->fetch(PDO::FETCH_NUM);
+		$row = $stm->fetch(PDO::FETCH_NUM);
+		if ($row === false) {
+			echo 'Invalid assessment ID';
+			exit;
+		}
+		list($destcid,$aver) = $row;
         if ($aver > 1) {
 		    header('Location: ' . $GLOBALS['basesiteurl'] . "/course/addassessment2.php?cid=".Sanitize::onlyInt($destcid)."&id=".$aid."&r=".Sanitize::randomQueryStringParam());
         } else {

@@ -55,7 +55,7 @@ function delitembyid($itemid) {
 	} else if ($itemtype == "LinkedText") {
 		$stm = $DBH->prepare("SELECT title,text,points,fileid FROM imas_linkedtext WHERE id=:id");
 		$stm->execute(array(':id'=>$typeid));
-		list($itemname,$text,$points,$fileid) = $stm->fetch(PDO::FETCH_NUM);
+		list($itemname,$text,$points,$fileid) = $stm->fetch(PDO::FETCH_NUM) ?: [null, '', 0, 0];
 		TeacherAuditLog::addTracking(
 			$cid,
 			"Delete Item",

@@ -1923,7 +1923,7 @@ if (!empty($_SESSION['userid'])) {	//check that same userid, and that we're not 
 if ($linkparts[0]=='aid') {
 	$stm = $DBH->prepare("SELECT timelimit,ver FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-	list($timelimit, $aver) = $stm->fetch(PDO::FETCH_NUM);
+	list($timelimit, $aver) = $stm->fetch(PDO::FETCH_NUM) ?: [0, 1];
 	$timelimit = abs($timelimit * $timelimitmult);
 	if ($timelimit>0 && $aver==1) {
 		 if ($timelimit>3600) {
@@ -3351,7 +3351,7 @@ if (!empty($_SESSION['userid'])) {
 if ($keyparts[0]=='aid') {
 	$stm = $DBH->prepare("SELECT timelimit,ver FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-	list($timelimit, $aver) = $stm->fetch(PDO::FETCH_NUM);
+	list($timelimit, $aver) = $stm->fetch(PDO::FETCH_NUM) ?: [0, 1];
 	$timelimit = abs($timelimit * $timelimitmult);
 	if ($timelimit>0 && $aver==1) {
 		 if ($timelimit>3600) {
