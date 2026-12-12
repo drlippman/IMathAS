@@ -125,9 +125,9 @@ export default {
         const prefix = 'Q' + refpts[1] + ': ';
         if (help.url.match(/watchvid\.php/)) {
           const cp = help.url.split(/url=/);
-          window.recclick('extref', help.ref, prefix + decodeURIComponent(cp[1]));
+          window.recclick('extref', help.ref, prefix + decodeURIComponent(cp[1]), help.title);
         } else {
-          window.recclick('extref', help.ref, prefix + help.url);
+          window.recclick('extref', help.ref, prefix + help.url, help.title);
         }
       }
       window.popupwindow('help', help.url, help.w, help.h, true);
