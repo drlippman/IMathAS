@@ -415,6 +415,31 @@ var myMQeditor = (function($) {
     ]
   };
 
+  var calctab = {
+    p:'∫',
+    sm: 1,
+    enabled: false,
+    tabcontent: [
+      {
+        flow: 'row',
+        s: 6,
+        contents: [
+          {l:'\\int', a:_('Integral'), pr:'<span>∫</span>'},
+          {l:'\\sum', a:_('Summation'), pr:'<span>∑</span>'},
+          {l:'\\partial', a:_('Partial'), pr:'<span>∂</span>'},
+          {l:'\\nabla', a:_('Nabla'), pr:'<span>∇</span>'},
+          {l:'\\Delta', a:_('Delta'), pr:'<span>Δ</span>'},
+          {l:'\\lim_{}', c:'f', a:_('Limit'), pr:'<span>lim</span>'},
+          {l:'\\to',a:_('arrow right'),pr:'<span class="mq-binary-operator">→</span>'},
+          {b:'\'', a:_('Prime'), r:'<span class="mq-math-mode">′</span>'},
+          {l:'\\times', a:_('Cross times'), pr:'<span>×</span>'},
+          {l:'\\left\\lVert\\right\\rVert', c:'i', a:_('Norm'), w:['\\left\\lVert','\\right\\rVert']},
+          {l:'\\left\\langle\\right\\rangle', c:'i', a:_('vector brackets'),w:['\\left\\langle','\\right\\rangle']}
+        ]
+      }
+    ]
+  };
+
 
   function getLayout(el, layoutstyle) {
     var baseid = el.id.substring(8);
