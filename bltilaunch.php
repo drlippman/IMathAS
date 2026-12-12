@@ -234,11 +234,12 @@ function do112relaunch() {
 
 /*
  * OAuthRequest::from_request only signs query string, urlencoded POST body,
- * and Authorization header params, while the launch code reads $_REQUEST,
- * which could include unsigned values (e.g. multipart POST body, cookies).
- * After signature verification, replace $_REQUEST with the verified params,
- * clear $_POST/$_GET so unsigned inputs cannot be read later, and make sure
- * values read before verification weren't different.
+ * and Authorization header params, while $_REQUEST could include unsigned
+ * values (e.g. multipart POST body, cookies). After signature verification,
+ * make sure values read before verification weren't different, replace
+ * $_REQUEST with the verified params (for hook compatibility), clear
+ * $_POST/$_GET so unsigned inputs cannot be read later, and return the
+ * verified params array for explicit use by the launch code.
  */
 function useVerifiedLaunchParams($request, $ltiuserid, $ltikey, $expectPlaceAid = null) {
 	$params = $request->get_parameters();
@@ -263,6 +264,7 @@ function useVerifiedLaunchParams($request, $ltiuserid, $ltikey, $expectPlaceAid 
 	$_REQUEST = $params;
 	$_POST = array();
 	$_GET = array();
+	return $params;
 }
 
 function verify112relaunch() {
@@ -280,6 +282,7 @@ function verify112relaunch() {
 $sessionid = session_id();
 $atstarthasltiuserid = isset($_SESSION['ltiuserid']);
 $askforuserinfo = false;
+$signedParams = array();
 
 $now = time();
 
@@ -829,8 +832,8 @@ if (isset($_GET['launch'])) {
 	if (!$store->mark_nonce_used($request)) {
 		reporterror(_("Nonce already used"));
 	}
-	useVerifiedLaunchParams($request, $ltiuserid, $ltikey, true);
-	$ltiorg = empty($_REQUEST['tool_consumer_instance_guid']) ? 'Unknown' : $_REQUEST['tool_consumer_instance_guid'];
+	$signedParams = useVerifiedLaunchParams($request, $ltiuserid, $ltikey, true);
+	$ltiorg = empty($signedParams['tool_consumer_instance_guid']) ? 'Unknown' : $signedParams['tool_consumer_instance_guid'];
 
 	$keyparts = explode('_',$ltikey);
 
@@ -860,13 +863,13 @@ if (isset($_GET['launch'])) {
 
 	$_SESSION['lti_origkey'] = $ltikey;
 	$_SESSION['lti_keylookup'] = $lti_keylookup;
-	if (isset($_REQUEST['custom_place_aid'])) { //common catridge lti placement, or Canvas LTI selection
-		$placeaid = intval($_REQUEST['custom_place_aid']);
+	if (isset($signedParams['custom_place_aid'])) { //common catridge lti placement, or Canvas LTI selection
+		$placeaid = intval($signedParams['custom_place_aid']);
 		$keytype = 'cc-a';
-		$_SESSION['place_aid'] = $_REQUEST['custom_place_aid'];
-	} else if (isset($_REQUEST['custom_open_folder'])) {
+		$_SESSION['place_aid'] = $signedParams['custom_place_aid'];
+	} else if (isset($signedParams['custom_open_folder'])) {
 		$keytype = 'cc-of';
-		$parts = explode('-',$_REQUEST['custom_open_folder']);
+		$parts = explode('-',$signedParams['custom_open_folder']);
 		$sourcecid = $parts[0];
 		$_SESSION['open_folder'] = array($sourcecid,$parts[1]);
 	}
@@ -876,7 +879,7 @@ if (isset($_GET['launch'])) {
 	//if we got this far, secret has already been verified
 	$_SESSION['ltiuserid'] = $ltiuserid;
 	$_SESSION['ltiorg'] = $ltiorg;
-	$ltirole = strtolower($_REQUEST['roles']);
+	$ltirole = strtolower($signedParams['roles']);
 	if (strpos($ltirole,'instructor')!== false || strpos($ltirole,'administrator')!== false || strpos($ltirole,'contentdeveloper')!== false) {
 		$ltirole = 'instructor';
 	} else {
@@ -884,55 +887,55 @@ if (isset($_GET['launch'])) {
 	}
 
 	$_SESSION['ltirole'] = $ltirole;
-	$_SESSION['lti_context_id'] = $_REQUEST['context_id'];
-    if (!empty($_REQUEST['context_label'])) {
-        $_SESSION['lti_context_label'] = $_REQUEST['context_label'];
-    } else if (!empty($_REQUEST['context_title'])) {
-        $_SESSION['lti_context_label'] = $_REQUEST['context_title'];
+	$_SESSION['lti_context_id'] = $signedParams['context_id'];
+    if (!empty($signedParams['context_label'])) {
+        $_SESSION['lti_context_label'] = $signedParams['context_label'];
+    } else if (!empty($signedParams['context_title'])) {
+        $_SESSION['lti_context_label'] = $signedParams['context_title'];
     } else {
-        $_SESSION['lti_context_label'] = $_REQUEST['context_id'];
+        $_SESSION['lti_context_label'] = $signedParams['context_id'];
     }
-    $_SESSION['lti_resource_link_id'] = $_REQUEST['resource_link_id'] ?? '';
-	$_SESSION['lti_lis_result_sourcedid'] = $_REQUEST['lis_result_sourcedid'] ?? '';
-	$_SESSION['lti_outcomeurl'] = $_REQUEST['lis_outcome_service_url'] ?? '';
+    $_SESSION['lti_resource_link_id'] = $signedParams['resource_link_id'] ?? '';
+	$_SESSION['lti_lis_result_sourcedid'] = $signedParams['lis_result_sourcedid'] ?? '';
+	$_SESSION['lti_outcomeurl'] = $signedParams['lis_outcome_service_url'] ?? '';
 	$_SESSION['lti_key'] = $ltikey;
 	$_SESSION['lti_keytype'] = $keytype;
 	$_SESSION['lti_keyrights'] = $requestinfo[0]->rights;
 	$_SESSION['lti_keygroupid'] = intval($requestinfo[0]->groupid);
-	if (isset($_REQUEST['selection_directive']) && $_REQUEST['selection_directive']=='select_link') {
-		if (!ltiIsSafeReturnUrl($_REQUEST['launch_presentation_return_url'] ?? '')) {
+	if (isset($signedParams['selection_directive']) && $signedParams['selection_directive']=='select_link') {
+		if (!ltiIsSafeReturnUrl($signedParams['launch_presentation_return_url'] ?? '')) {
 			reporterror(_("Invalid launch_presentation_return_url"));
 		}
-		$_SESSION['lti_selection_return'] = $_REQUEST['launch_presentation_return_url'];
+		$_SESSION['lti_selection_return'] = $signedParams['launch_presentation_return_url'];
         $_SESSION['lti_selection_return_format'] = "Canvas";
         unset($_SESSION['place_aid']);
 	}
-	if (isset($_REQUEST['lti_message_type']) && $_REQUEST['lti_message_type']=='ContentItemSelectionRequest') {
-		if (!ltiIsSafeReturnUrl($_REQUEST['content_item_return_url'] ?? '')) {
+	if (isset($signedParams['lti_message_type']) && $signedParams['lti_message_type']=='ContentItemSelectionRequest') {
+		if (!ltiIsSafeReturnUrl($signedParams['content_item_return_url'] ?? '')) {
 			reporterror(_("Invalid content_item_return_url"));
 		}
-		$_SESSION['lti_selection_return'] = $_REQUEST['content_item_return_url'];
-		$_SESSION['lti_selection_targets'] = $_REQUEST['accept_presentation_document_targets'];
+		$_SESSION['lti_selection_return'] = $signedParams['content_item_return_url'];
+		$_SESSION['lti_selection_targets'] = $signedParams['accept_presentation_document_targets'];
 		$_SESSION['lti_selection_return_format'] = "IMSdeeplink";
-		if (isset($_REQUEST['ltiseltype']) && $_REQUEST['ltiseltype']=='assn') {
+		if (isset($signedParams['ltiseltype']) && $signedParams['ltiseltype']=='assn') {
 			$_SESSION['lti_selection_type'] = 'assn';
-		} else if (isset($_REQUEST['ltiseltype']) && $_REQUEST['ltiseltype']=='link') {
+		} else if (isset($signedParams['ltiseltype']) && $signedParams['ltiseltype']=='link') {
 			$_SESSION['lti_selection_type'] = 'link';
 		} else {
 			$_SESSION['lti_selection_type'] = 'all';
 		}
-        $_SESSION['lti_selection_data'] = @$_REQUEST['data'];
+        $_SESSION['lti_selection_data'] = @$signedParams['data'];
         unset($_SESSION['place_aid']);
 	}
 	unset($_SESSION['lti_duedate']);
-	if (!isset($_REQUEST['custom_canvas_assignment_due_at'])) {
-		if (isset($_REQUEST['custom_assignment_due_at'])) {
-			$_REQUEST['custom_canvas_assignment_due_at'] = $_REQUEST['custom_assignment_due_at'];
+	if (!isset($signedParams['custom_canvas_assignment_due_at'])) {
+		if (isset($signedParams['custom_assignment_due_at'])) {
+			$signedParams['custom_canvas_assignment_due_at'] = $signedParams['custom_assignment_due_at'];
 		}
     }
 
-    if (array_key_exists('custom_canvas_assignment_due_at', $_REQUEST)) {
-		$duedate = strtotime($_REQUEST['custom_canvas_assignment_due_at'] ?? '');
+    if (array_key_exists('custom_canvas_assignment_due_at', $signedParams)) {
+		$duedate = strtotime($signedParams['custom_canvas_assignment_due_at'] ?? '');
 		if ($duedate !== false) {
 			$_SESSION['lti_duedate'] = $duedate;
 		} else {
@@ -958,17 +961,17 @@ if (isset($_GET['launch'])) {
 	$userrow = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($userrow !== false) { //yup, we know them
 		$userid = $userrow['userid'];
-		if (((!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) || !empty($_REQUEST['lis_person_name_full'])) &&
+		if (((!empty($signedParams['lis_person_name_given']) && !empty($signedParams['lis_person_name_family'])) || !empty($signedParams['lis_person_name_full'])) &&
 		   ((count($keyparts)==1 && $ltirole=='learner') || (count($keyparts)>2 && $keyparts[2]==1 && $ltirole=='learner') )) {
-			if (!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) {
-				$firstname = $_REQUEST['lis_person_name_given'];
-				$lastname = $_REQUEST['lis_person_name_family'];
+			if (!empty($signedParams['lis_person_name_given']) && !empty($signedParams['lis_person_name_family'])) {
+				$firstname = $signedParams['lis_person_name_given'];
+				$lastname = $signedParams['lis_person_name_family'];
 			} else {
 				$firstname = '';
-				$lastname = $_REQUEST['lis_person_name_full'];
+				$lastname = $signedParams['lis_person_name_full'];
 			}
-			if (!empty($_REQUEST['lis_person_contact_email_primary'])) {
-				$email = $_REQUEST['lis_person_contact_email_primary'];
+			if (!empty($signedParams['lis_person_contact_email_primary'])) {
+				$email = $signedParams['lis_person_contact_email_primary'];
 			} else if (!empty($userrow['email'])) {
                 $email = $userrow['email']; // keep existing if we have it and no new one
             } else {
@@ -998,18 +1001,18 @@ if (isset($_GET['launch'])) {
 		//but not if a student needs to agree to terms of use first
 
 		require_once __DIR__.'/includes/newusercommon.php';
-		if (((!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) || !empty($_REQUEST['lis_person_name_full'])) &&
+		if (((!empty($signedParams['lis_person_name_given']) && !empty($signedParams['lis_person_name_family'])) || !empty($signedParams['lis_person_name_full'])) &&
 		   !($ltirole=='learner' && studentTOSRequired()) &&
 		   ((count($keyparts)==1 && $ltirole=='learner') || (count($keyparts)>2 && $keyparts[2]==1 && $ltirole=='learner') )) {
-			if (!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) {
-				$firstname = $_REQUEST['lis_person_name_given'];
-				$lastname = $_REQUEST['lis_person_name_family'];
+			if (!empty($signedParams['lis_person_name_given']) && !empty($signedParams['lis_person_name_family'])) {
+				$firstname = $signedParams['lis_person_name_given'];
+				$lastname = $signedParams['lis_person_name_family'];
 			} else {
 				$firstname = '';
-				$lastname = $_REQUEST['lis_person_name_full'];
+				$lastname = $signedParams['lis_person_name_full'];
 			}
-			if (!empty($_REQUEST['lis_person_contact_email_primary'])) {
-				$email = $_REQUEST['lis_person_contact_email_primary'];
+			if (!empty($signedParams['lis_person_contact_email_primary'])) {
+				$email = $signedParams['lis_person_contact_email_primary'];
 			} else {
 				$email = 'none@none.com';
 			}
@@ -1050,10 +1053,10 @@ if (isset($_GET['launch'])) {
 		} else {
 			////create form asking them for user info
 			$askforuserinfo = true;
-			$_SESSION['LMSfirstname'] = $_REQUEST['lis_person_name_given'] ?? '';
-			$_SESSION['LMSlastname'] = $_REQUEST['lis_person_name_family'] ?? '';
-			if (!empty($_REQUEST['lis_person_contact_email_primary'])) {
-				$_SESSION['LMSemail'] = $_REQUEST['lis_person_contact_email_primary'];
+			$_SESSION['LMSfirstname'] = $signedParams['lis_person_name_given'] ?? '';
+			$_SESSION['LMSlastname'] = $signedParams['lis_person_name_family'] ?? '';
+			if (!empty($signedParams['lis_person_contact_email_primary'])) {
+				$_SESSION['LMSemail'] = $signedParams['lis_person_contact_email_primary'];
 			}
 		}
 	}
@@ -1066,8 +1069,8 @@ if (isset($_GET['launch'])) {
 //either first connect or bad info on first submit
 if ($askforuserinfo == true) {
 	unset($_SESSION['userid'], $_SESSION['lti_pending_userid'], $_SESSION['lti_launch_complete']);
-	if (!empty($_REQUEST['tool_consumer_instance_description'])) {
-		$_SESSION['ltiorgname'] = $_REQUEST['tool_consumer_instance_description'];
+	if (!empty($signedParams['tool_consumer_instance_description'])) {
+		$_SESSION['ltiorgname'] = $signedParams['tool_consumer_instance_description'];
 	}
 	header('Location: ' . $GLOBALS['basesiteurl'] . "/bltilaunch.php?userinfo=ask");
 	exit;
@@ -2565,8 +2568,8 @@ if (isset($_GET['launch'])) {
 	if (!$store->mark_nonce_used($request)) {
 		reporterror(_("Nonce already used"));
 	}
-	useVerifiedLaunchParams($request, $ltiuserid, $ltikey, false);
-	$ltiorg = empty($_REQUEST['tool_consumer_instance_guid']) ? 'Unknown' : $_REQUEST['tool_consumer_instance_guid'];
+	$signedParams = useVerifiedLaunchParams($request, $ltiuserid, $ltikey, false);
+	$ltiorg = empty($signedParams['tool_consumer_instance_guid']) ? 'Unknown' : $signedParams['tool_consumer_instance_guid'];
 
 	$keyparts = explode('_',$ltikey);
 	$lti_origkey = $ltikey;
@@ -2582,8 +2585,8 @@ if (isset($_GET['launch'])) {
 		} else {
 			$keytype = 'c';
 		}
-		if (isset($_REQUEST['custom_place_aid'])) { //common catridge blti placement using cid_### or placein_### key type
-			$placeaid = intval($_REQUEST['custom_place_aid']);
+		if (isset($signedParams['custom_place_aid'])) { //common catridge blti placement using cid_### or placein_### key type
+			$placeaid = intval($signedParams['custom_place_aid']);
 			$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=:id");
 			$stm->execute(array(':id'=>$placeaid));
 			$sourcecid = $stm->fetchColumn(0);
@@ -2598,11 +2601,11 @@ if (isset($_GET['launch'])) {
 				$keytype = 'a';
 			} else {  //key is for a different course; mark as cc placement
 				$keytype = 'cc-c';
-				$lti_place_aid = array($sourcecid,$_REQUEST['custom_place_aid']);
+				$lti_place_aid = array($sourcecid,$signedParams['custom_place_aid']);
 			}
-		} else if (isset($_REQUEST['custom_open_folder'])) {
+		} else if (isset($signedParams['custom_open_folder'])) {
 			$keytype = 'cc-of';
-			$parts = explode('-',$_REQUEST['custom_open_folder']);
+			$parts = explode('-',$signedParams['custom_open_folder']);
 			$sourcecid = $parts[0];
 			$lti_view_folder = array($sourcecid,$parts[1]);
 		}
@@ -2621,8 +2624,8 @@ if (isset($_GET['launch'])) {
 		$lti_keylookup = 'u';
 		$ltiorg = $ltikey.':'.$ltiorg;
 		$keytype = 'g';
-		if (isset($_REQUEST['custom_place_aid'])) {
-			$placeaid = intval($_REQUEST['custom_place_aid']);
+		if (isset($signedParams['custom_place_aid'])) {
+			$placeaid = intval($signedParams['custom_place_aid']);
 			$keytype = 'cc-g';
 			$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=:id");
 			$stm->execute(array(':id'=>$placeaid));
@@ -2631,15 +2634,15 @@ if (isset($_GET['launch'])) {
 				$diaginfo = "(Debug info: 6-$placeaid)";
 				reporterror(_("This assignment does not appear to exist anymore.")." $diaginfo");
 			}
-			$lti_place_aid = array($sourcecid,$_REQUEST['custom_place_aid']);
-		} else if (isset($_REQUEST['custom_view_folder'])) {
+			$lti_place_aid = array($sourcecid,$signedParams['custom_place_aid']);
+		} else if (isset($signedParams['custom_view_folder'])) {
 			$keytype = 'cc-vf';
-			$parts = explode('-',$_REQUEST['custom_view_folder']);
+			$parts = explode('-',$signedParams['custom_view_folder']);
 			$sourcecid = $parts[0];
 			$lti_view_folder = array($sourcecid,$parts[1]);
-		} else if (isset($_REQUEST['custom_open_folder'])) {
+		} else if (isset($signedParams['custom_open_folder'])) {
 			$keytype = 'cc-of';
-			$parts = explode('-',$_REQUEST['custom_open_folder']);
+			$parts = explode('-',$signedParams['custom_open_folder']);
 			$sourcecid = $parts[0];
 			$lti_view_folder = array($sourcecid,$parts[1]);
 		}
@@ -2676,7 +2679,7 @@ if (isset($_GET['launch'])) {
 	//if we got this far, secret has already been verified
 	$_SESSION['ltiuserid'] = $ltiuserid;
 	$_SESSION['ltiorg'] = $ltiorg;
-	$ltirole = strtolower($_REQUEST['roles']);
+	$ltirole = strtolower($signedParams['roles']);
 	if (strpos($ltirole,'instructor')!== false || strpos($ltirole,'administrator')!== false || strpos($ltirole,'contentdeveloper')!== false) {
 		$ltirole = 'instructor';
 	} else {
@@ -2684,54 +2687,54 @@ if (isset($_GET['launch'])) {
 	}
 
 	$_SESSION['ltirole'] = $ltirole;
-    $_SESSION['lti_context_id'] = $_REQUEST['context_id'];
-    if (!empty($_REQUEST['context_label'])) {
-        $_SESSION['lti_context_label'] = $_REQUEST['context_label'];
-    } else if (!empty($_REQUEST['context_title'])) {
-        $_SESSION['lti_context_label'] = $_REQUEST['context_title'];
+    $_SESSION['lti_context_id'] = $signedParams['context_id'];
+    if (!empty($signedParams['context_label'])) {
+        $_SESSION['lti_context_label'] = $signedParams['context_label'];
+    } else if (!empty($signedParams['context_title'])) {
+        $_SESSION['lti_context_label'] = $signedParams['context_title'];
     } else {
-        $_SESSION['lti_context_label'] = $_REQUEST['context_id'];
+        $_SESSION['lti_context_label'] = $signedParams['context_id'];
     }
-	$_SESSION['lti_resource_link_id'] = $_REQUEST['resource_link_id'] ?? '';
-	$_SESSION['lti_lis_result_sourcedid'] = $_REQUEST['lis_result_sourcedid'] ?? '';
-	$_SESSION['lti_outcomeurl'] = $_REQUEST['lis_outcome_service_url'] ?? '';
+	$_SESSION['lti_resource_link_id'] = $signedParams['resource_link_id'] ?? '';
+	$_SESSION['lti_lis_result_sourcedid'] = $signedParams['lis_result_sourcedid'] ?? '';
+	$_SESSION['lti_outcomeurl'] = $signedParams['lis_outcome_service_url'] ?? '';
 	$_SESSION['lti_key'] = $ltikey;
 	$_SESSION['lti_keytype'] = $keytype;
 	$_SESSION['lti_keyrights'] = $requestinfo[0]->rights;
 	$_SESSION['lti_keygroupid'] = intval($requestinfo[0]->groupid);
-	if (isset($_REQUEST['selection_directive']) && $_REQUEST['selection_directive']=='select_link') {
-		if (!ltiIsSafeReturnUrl($_REQUEST['launch_presentation_return_url'] ?? '')) {
+	if (isset($signedParams['selection_directive']) && $signedParams['selection_directive']=='select_link') {
+		if (!ltiIsSafeReturnUrl($signedParams['launch_presentation_return_url'] ?? '')) {
 			reporterror(_("Invalid launch_presentation_return_url"));
 		}
-		$_SESSION['lti_selection_return'] = $_REQUEST['launch_presentation_return_url'];
+		$_SESSION['lti_selection_return'] = $signedParams['launch_presentation_return_url'];
         $_SESSION['lti_selection_return_format'] = "Canvas";
         unset($_SESSION['place_aid']);
 	}
-	if (isset($_REQUEST['lti_message_type']) && $_REQUEST['lti_message_type']=='ContentItemSelectionRequest') {
-		if (!ltiIsSafeReturnUrl($_REQUEST['content_item_return_url'] ?? '')) {
+	if (isset($signedParams['lti_message_type']) && $signedParams['lti_message_type']=='ContentItemSelectionRequest') {
+		if (!ltiIsSafeReturnUrl($signedParams['content_item_return_url'] ?? '')) {
 			reporterror(_("Invalid content_item_return_url"));
 		}
-		$_SESSION['lti_selection_return'] = $_REQUEST['content_item_return_url'];
-		$_SESSION['lti_selection_targets'] = $_REQUEST['accept_presentation_document_targets'];
+		$_SESSION['lti_selection_return'] = $signedParams['content_item_return_url'];
+		$_SESSION['lti_selection_targets'] = $signedParams['accept_presentation_document_targets'];
 		$_SESSION['lti_selection_return_format'] = "IMSdeeplink";
-		if (isset($_REQUEST['ltiseltype']) && $_REQUEST['ltiseltype']=='assn') {
+		if (isset($signedParams['ltiseltype']) && $signedParams['ltiseltype']=='assn') {
 			$_SESSION['lti_selection_type'] = 'assn';
-		} else if (isset($_REQUEST['ltiseltype']) && $_REQUEST['ltiseltype']=='link') {
+		} else if (isset($signedParams['ltiseltype']) && $signedParams['ltiseltype']=='link') {
 			$_SESSION['lti_selection_type'] = 'link';
 		} else {
 			$_SESSION['lti_selection_type'] = 'all';
 		}
-        $_SESSION['lti_selection_data'] = @$_REQUEST['data'];
+        $_SESSION['lti_selection_data'] = @$signedParams['data'];
         unset($_SESSION['place_aid']);
     }
     unset($_SESSION['lti_duedate']);
-	if (!isset($_REQUEST['custom_canvas_assignment_due_at'])) {
-		if (isset($_REQUEST['custom_assignment_due_at'])) {
-			$_REQUEST['custom_canvas_assignment_due_at'] = $_REQUEST['custom_assignment_due_at'];
+	if (!isset($signedParams['custom_canvas_assignment_due_at'])) {
+		if (isset($signedParams['custom_assignment_due_at'])) {
+			$signedParams['custom_canvas_assignment_due_at'] = $signedParams['custom_assignment_due_at'];
 		}
     }
-	if (isset($_REQUEST['custom_canvas_assignment_due_at'])) {
-		$duedate = strtotime($_REQUEST['custom_canvas_assignment_due_at']);
+	if (isset($signedParams['custom_canvas_assignment_due_at'])) {
+		$duedate = strtotime($signedParams['custom_canvas_assignment_due_at']);
 		if ($duedate !== false) {
 			$_SESSION['lti_duedate'] = $duedate;
 		} else {
@@ -2766,19 +2769,19 @@ if (isset($_GET['launch'])) {
 		//a _1 type placement and (student or instructor with acceptable key rights)
 
 		require_once __DIR__.'/includes/newusercommon.php';
-		if (((!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) || !empty($_REQUEST['lis_person_name_full'])) &&
+		if (((!empty($signedParams['lis_person_name_given']) && !empty($signedParams['lis_person_name_family'])) || !empty($signedParams['lis_person_name_full'])) &&
 		   !($ltirole=='learner' && studentTOSRequired()) &&
 		   ((count($keyparts)==1 && $ltirole=='learner') || (count($keyparts)==1 && $keytype=='cc-vf' && $_SESSION['lti_keyrights']>75) ||
 		   (count($keyparts)>2 && $keyparts[2]==1 && $ltirole=='learner'))) {
-			if (!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) {
-				$firstname = $_REQUEST['lis_person_name_given'];
-				$lastname = $_REQUEST['lis_person_name_family'];
+			if (!empty($signedParams['lis_person_name_given']) && !empty($signedParams['lis_person_name_family'])) {
+				$firstname = $signedParams['lis_person_name_given'];
+				$lastname = $signedParams['lis_person_name_family'];
 			} else {
 				$firstname = '';
-				$lastname = $_REQUEST['lis_person_name_full'];
+				$lastname = $signedParams['lis_person_name_full'];
 			}
-			if (!empty($_REQUEST['lis_person_contact_email_primary'])) {
-				$email = $_REQUEST['lis_person_contact_email_primary'];
+			if (!empty($signedParams['lis_person_contact_email_primary'])) {
+				$email = $signedParams['lis_person_contact_email_primary'];
 			} else {
 				$email = 'none@none.com';
 			}
@@ -2824,10 +2827,10 @@ if (isset($_GET['launch'])) {
 		} else {
 			////create form asking them for user info
 			$askforuserinfo = true;
-			$_SESSION['LMSfirstname'] = $_REQUEST['lis_person_name_given'] ?? '';
-			$_SESSION['LMSlastname'] = $_REQUEST['lis_person_name_family'] ?? '';
-			if (!empty($_REQUEST['lis_person_contact_email_primary'])) {
-				$_SESSION['LMSemail'] = $_REQUEST['lis_person_contact_email_primary'];
+			$_SESSION['LMSfirstname'] = $signedParams['lis_person_name_given'] ?? '';
+			$_SESSION['LMSlastname'] = $signedParams['lis_person_name_family'] ?? '';
+			if (!empty($signedParams['lis_person_contact_email_primary'])) {
+				$_SESSION['LMSemail'] = $signedParams['lis_person_contact_email_primary'];
 			}
 		}
 	}
@@ -2840,8 +2843,8 @@ if (isset($_GET['launch'])) {
 //either first connect or bad info on first submit
 if ($askforuserinfo == true) {
 	unset($_SESSION['userid'], $_SESSION['lti_pending_userid'], $_SESSION['lti_launch_complete']);
-	if (!empty($_REQUEST['tool_consumer_instance_description'])) {
-		$_SESSION['ltiorgname'] = $_REQUEST['tool_consumer_instance_description'];
+	if (!empty($signedParams['tool_consumer_instance_description'])) {
+		$_SESSION['ltiorgname'] = $signedParams['tool_consumer_instance_description'];
 	}
 	header('Location: ' . $GLOBALS['basesiteurl'] . "/bltilaunch.php?userinfo=ask");
 	exit;

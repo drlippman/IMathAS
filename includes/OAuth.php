@@ -285,6 +285,10 @@ class OAuthRequest {
               $post_data = OAuthUtil::parse_parameters(file_get_contents(self::$POST_INPUT));
               foreach ($post_data as $k => $v) {
                 if (isset($parameters[$k])) {
+                  if (is_string($parameters[$k]) && is_string($v) && $parameters[$k] === $v) {
+                    // Canvas copies URL query params into the POST body while only signing them once
+                    continue;
+                  }
                   $existing = is_array($parameters[$k]) ? $parameters[$k] : array($parameters[$k]);
                   $incoming = is_array($v) ? $v : array($v);
                   $parameters[$k] = array_merge($existing, $incoming);
