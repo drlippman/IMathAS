@@ -28,7 +28,7 @@
             id="swgen"
             qn="gen"
             :value = "genwork"
-            rows = "20"
+            rows = "26"
             @input = "(val) => workChanged('gen', val)"
           />
       </div>
@@ -52,7 +52,7 @@
             :id="'sw' + curqn"
             :qn="curqn"
             :value = "question.work"
-            rows = "3"
+            rows = "16"
             @input = "(val) => workChanged(curqn, val)"
           />
         </div>
