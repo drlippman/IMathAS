@@ -377,7 +377,7 @@ th[aria-sort="descending"]::after {
 		column-gap: .75em;
 		margin-top: 4px;
 		padding-bottom: 2px;
-		border: 1px solid currentColor;
+		border: 1px solid #ccc;
 	}
 	table.narrowcards > tbody > tr > * {
 		border: 0;
