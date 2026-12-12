@@ -27,10 +27,10 @@
 }
 @font-face {
   font-family: Symbola;
-  /*src: url(fonts/Symbola-basic.eot);
-  src: local('Symbola Regular'), local('Symbola'), url(fonts/Symbola-basic.woff2) format('woff2'), url(fonts/Symbola-basic.woff) format('woff'), url(fonts/Symbola-basic.ttf) format('truetype');
+  /*
+  src: url(fonts/Symbola-basic.eot);
   */
-  src: local('Symbola Regular'), local('Symbola'), url(fonts/Symbola-subset.woff2) format('woff2'), url(fonts/Symbola-subset.woff) format('woff'), url(fonts/Symbola-subset.ttf) format('truetype');
+  src: local('Symbola Regular'), local('Symbola'), url(fonts/Symbola-subset.woff2) format('woff2'), url(fonts/Symbola-subset.woff) format('woff'), url(fonts/Symbola-subset.ttf) format('truetype');  
 }
 .mq-editable-field {
   display: -moz-inline-box;
@@ -61,10 +61,6 @@
 }
 .mq-math-mode .mq-editable-field {
   margin: 1px;
-}
-.mq-math-mode .mqinnerselect  {
-  display: inline-block;
-  margin: 2px;
 }
 .mq-editable-field .mq-latex-command-input {
   color: inherit;
@@ -240,6 +236,10 @@
 .mq-math-mode big {
   font-size: 200%;
 }
+.mq-math-mode .mq-int {
+  display: -moz-inline-box;
+  display: inline-block;
+}
 .mq-math-mode .mq-int > big {
   display: inline-block;
   -webkit-transform: scaleX(0.7);
@@ -249,15 +249,11 @@
   transform: scaleX(0.7);
   vertical-align: -0.16em;
 }
-.mq-math-mode .mq-int > .mq-supsub {
+.mq-math-mode .mq-supsub.mq-int-limits {
   font-size: 80%;
-  vertical-align: -1.1em;
   padding-right: 0.2em;
 }
-.mq-math-mode .mq-int > .mq-supsub > .mq-sup > .mq-sup-inner {
-  vertical-align: 1.3em;
-}
-.mq-math-mode .mq-int > .mq-supsub > .mq-sub {
+.mq-math-mode .mq-supsub.mq-int-limits > .mq-sub {
   margin-left: -0.35em;
 }
 .mq-math-mode .mq-roman {
@@ -472,6 +468,36 @@
   padding-top: 0.2em;
   text-align: center;
   position: relative;
+}
+.mq-math-mode .mq-widehat,
+.mq-math-mode .mq-widetilde {
+  position: relative;
+  display: inline-block;
+  min-width: 0.5em;
+  padding-top: 0.18em;
+  margin-top: 1px;
+}
+.mq-math-mode .mq-widehat::before,
+.mq-math-mode .mq-widetilde::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0.18em;
+  background-color: currentColor;
+}
+.mq-math-mode .mq-widehat::before {
+  -webkit-mask: no-repeat center / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'%3E%3Cpath d='M0,20 L0,18 Q30,14 50,0 Q70,14 100,18 L100,20 Q70,16 50,6 Q30,16 0,20 Z' fill='black'/%3E%3C/svg%3E");
+  mask: no-repeat center / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'%3E%3Cpath d='M0,20 L0,18 Q30,14 50,0 Q70,14 100,18 L100,20 Q70,16 50,6 Q30,16 0,20 Z' fill='black'/%3E%3C/svg%3E");
+}
+.mq-math-mode .mq-widetilde {
+  padding-top: 0.22em;
+}
+.mq-math-mode .mq-widetilde::before {
+  height: 0.22em;
+  -webkit-mask: no-repeat center / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'%3E%3Cpath d='M0,12 C12,0 32,0 50,8 C68,16 88,16 100,4 L100,8 C88,20 68,20 50,12 C32,4 12,4 0,16 Z' fill='black'/%3E%3C/svg%3E");
+  mask: no-repeat center / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'%3E%3Cpath d='M0,12 C12,0 32,0 50,8 C68,16 88,16 100,4 L100,8 C88,20 68,20 50,12 C32,4 12,4 0,16 Z' fill='black'/%3E%3C/svg%3E");
 }
 .mq-arrow-right-content {
   position: absolute;
