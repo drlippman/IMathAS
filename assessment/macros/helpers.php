@@ -616,6 +616,152 @@ function getlinesdata($str, $xmin = null, $xmax = null, $ymin = null, $ymax = nu
     return $out;
 }
 
+/**
+ * Expand twopoint drawing $answers given with an interval domain, like "x+1,[3,5)" or
+ * "x^2,(-oo,2]", into the curve with domain ("x+1,3,5") plus a dot for each finite
+ * endpoint ("3,4" closed, "5,6,open"). "x=c,[a,b)" gives a y interval for a vertical line.
+ * An endpoint outside the window, or where the curve is undefined or off the window,
+ * is treated as unbounded with no dot, since a student could not draw it.
+ * "optional" carries to the dots; "dashedline" stays on the curve.
+ * If $markers is passed as an array, no dots are added; instead $markers[key] is set to
+ * [0 => 'closed'|'open' for the lower bound, 1 => ... for the upper], for drawing the
+ * endpoints as curve markers.
+ *
+ * With $type 'numberline', an answer that is just an interval, like "(2,3]" or "[1,2)U(3,oo)",
+ * becomes the line "0,2,3" plus endpoint dots "2,0,open" and "3,0". Unbounded or
+ * out of window ends extend past the window, as the numberline grader needs numeric bounds.
+ */
+function expanddrawintervalanswers($answers, $type, $xmin, $xmax, $ymin, $ymax, &$markers = null) {
+    $isnumberline = ($type == 'numberline');
+    $isbalanced = function ($s) {
+        $depth = 0;
+        for ($i = 0; $i < strlen($s); $i++) {
+            if ($s[$i] == '(') { $depth++; }
+            else if ($s[$i] == ')' && --$depth < 0) { return false; }
+        }
+        return $depth == 0;
+    };
+    $xtol = ($xmax - $xmin) / 1000;
+    $ytol = ($ymax - $ymin) / 1000;
+    $out = [];
+    $newdots = [];
+    if ($isnumberline) {
+        // split unions into separate answers; extra pieces go at the end
+        $extra = [];
+        foreach ($answers as $key => $ans) {
+            if (!is_string($ans) || strpos($ans, 'U') === false) { continue; }
+            $pre = '';
+            if (preg_match('/^\s*optional\s*,/', $ans, $m)) {
+                $pre = 'optional,';
+                $ans = substr($ans, strlen($m[0]));
+            }
+            $pieces = array_map('trim', explode('U', $ans));
+            $answers[$key] = $pre . array_shift($pieces);
+            foreach ($pieces as $piece) {
+                $extra[] = $pre . $piece;
+            }
+        }
+        foreach ($extra as $piece) {
+            $answers[] = $piece;
+        }
+    }
+    foreach ($answers as $key => $ans) {
+        if (!is_string($ans) || strpos($ans, '[') === false && strpos($ans, '(') === false) {
+            $out[$key] = $ans;
+            continue;
+        }
+        $parts = array_map('trim', explode(',', $ans));
+        $prefix = [];
+        while (count($parts) > ($isnumberline ? 2 : 3) && ($parts[0] == 'optional' || $parts[0] == 'dashedline')) {
+            $prefix[] = array_shift($parts);
+        }
+        if ($isnumberline) {
+            if (count($parts) != 2) {
+                $out[$key] = $ans;
+                continue;
+            }
+            array_unshift($parts, '0');
+        }
+        if (count($parts) != 3 || $parts[1] === '' || $parts[2] === '' ||
+            ($parts[1][0] !== '[' && $parts[1][0] !== '(') ||
+            (substr($parts[2], -1) !== ']' && substr($parts[2], -1) !== ')')
+        ) {
+            $out[$key] = $ans;
+            continue;
+        }
+        $lo = trim(substr($parts[1], 1));
+        $hi = trim(substr($parts[2], 0, -1));
+        // "(-2),(3)" is a plain xmin,xmax, not an interval
+        if ($lo === '' || $hi === '' || !$isbalanced($lo) || !$isbalanced($hi)) {
+            $out[$key] = $ans;
+            continue;
+        }
+        $closed = [$parts[1][0] === '[', substr($parts[2], -1) === ']'];
+        $bounds = [$lo, $hi];
+        $isvert = (substr($parts[0], 0, 2) == 'x=');
+        if ($isnumberline) {
+            $func = function ($v) { return 0; };
+        } else if ($isvert) {
+            $vx = evalbasic(substr($parts[0], 2), true);
+        } else {
+            $func = makeMathFunction(makepretty($parts[0]), 'x');
+        }
+        $dots = [];
+        foreach ([0, 1] as $s) {
+            $inf = ($s == 0) ? '-oo' : 'oo';
+            if (in_array($bounds[$s], ['oo', '+oo', '-oo', 'inf', '-inf', '+inf'])) {
+                $bounds[$s] = $inf;
+                continue;
+            }
+            $b = evalbasic($bounds[$s], true);
+            if ($isvert) {
+                $pt = [$vx, $b];
+            } else {
+                $pt = [$b, ($func === false || !is_numeric($b)) ? NAN : @$func(['x' => $b])];
+            }
+            if (!is_numeric($pt[0]) || !is_numeric($pt[1]) || !is_finite($pt[0]) || !is_finite($pt[1]) ||
+                $pt[0] < $xmin - $xtol || $pt[0] > $xmax + $xtol ||
+                (!$isnumberline && ($pt[1] < $ymin - $ytol || $pt[1] > $ymax + $ytol))
+            ) {
+                $bounds[$s] = $inf;
+                continue;
+            }
+            if (is_array($markers)) {
+                $markers[$key][$s] = $closed[$s] ? 'closed' : 'open';
+            } else {
+                $dots[] = $pt[0] . ',' . $pt[1] . ($closed[$s] ? '' : ',open');
+            }
+        }
+        if ($isnumberline) {
+            if ($bounds[0] !== '-oo' && $bounds[1] !== 'oo' &&
+                abs(evalbasic($bounds[0], true) - evalbasic($bounds[1], true)) < $xtol
+            ) {
+                // [a,a]: just a dot
+                if (is_array($markers)) { unset($markers[$key]); }
+                $out[$key] = implode(',', array_merge(array_diff($prefix, ['dashedline']), [evalbasic($bounds[0], true), 0]));
+                continue;
+            }
+            // the numberline grader needs numeric bounds; extend unbounded ends past the window
+            if ($bounds[0] === '-oo') { $bounds[0] = $xmin - 1; }
+            if ($bounds[1] === 'oo') { $bounds[1] = $xmax + 1; }
+            $out[$key] = implode(',', array_merge($prefix, [$parts[0]], $bounds));
+        } else if ($bounds[0] === '-oo' && $bounds[1] === 'oo') {
+            $out[$key] = implode(',', array_merge($prefix, [$parts[0]]));
+        } else {
+            $out[$key] = implode(',', array_merge($prefix, [$parts[0]], $bounds));
+        }
+        $dotprefix = in_array('optional', $prefix) ? 'optional,' : '';
+        foreach ($dots as $dot) {
+            $newdots[] = $dotprefix . $dot;
+        }
+    }
+    // added after, so they can't collide with the keys of later answers
+    foreach ($newdots as $dot) {
+        $out[] = $dot;
+    }
+    return $out;
+}
+
 function getsnapwidthheight($xmin, $xmax, $ymin, $ymax, $width, $height, $snaptogrid) {
     $imgborder = 5;
 

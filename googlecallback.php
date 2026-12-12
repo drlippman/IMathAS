@@ -9,11 +9,11 @@ if (empty($CFG['allow_google_login'])) {
     exit;
 }
 
-$returnTo = !empty($_SESSION['google_oauth_returnto']) ? $_SESSION['google_oauth_returnto'] : $GLOBALS['basesiteurl'] . '/index.php';
-
-$expectedState = $_SESSION['google_oauth_state'] ?? null;
-unset($_SESSION['google_oauth_state']);
-unset($_SESSION['google_oauth_returnto']);
+$matchedReturnTo = GoogleOAuthManager::consumeAuthorizationState($_GET['state'] ?? null);
+$defaultReturn = $GLOBALS['basesiteurl'] . '/index.php';
+$returnTo = ($matchedReturnTo !== null && strpos($matchedReturnTo, $GLOBALS['basesiteurl']) === 0)
+    ? $matchedReturnTo
+    : $defaultReturn;
 
 function googlecallback_error(string $message) {
     global $imasroot, $staticroot, $installname;
@@ -29,7 +29,7 @@ if (!empty($_GET['error'])) {
     exit;
 }
 
-if (empty($expectedState) || empty($_GET['state']) || !is_string($_GET['state']) || !hash_equals($expectedState, $_GET['state'])) {
+if ($matchedReturnTo === null) {
     googlecallback_error(_('Your Google sign-in request could not be verified. Please try again.'));
 }
 
@@ -37,7 +37,7 @@ if (empty($_GET['code']) || !is_string($_GET['code'])) {
     googlecallback_error(_('Google did not return an authorization code. Please try again.'));
 }
 
-$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'], $CFG['GOOGLE']['client_secret'], $GLOBALS['basesiteurl'] . '/googlecallback.php');
+$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
 
 try {
     $tokenData = $googleMgr->exchangeCodeForToken($_GET['code']);
@@ -49,8 +49,7 @@ try {
 $foundUserId = $googleMgr->findLinkedUserBySub($profile['sub']);
 
 if ($foundUserId) {
-    $token = bin2hex(random_bytes(16));
-    $_SESSION['google_login_pending'][$token] = $foundUserId;
+    $token = GoogleOAuthManager::createLoginPendingToken($foundUserId);
     ?>
 <!DOCTYPE html>
 <html lang="en"><head><title><?php echo _('Signing in...'); ?></title>

@@ -17,8 +17,15 @@ if (!isset($teacherid) && !isset($tutorid)) {
 	exit;
 }
 
-$cid = intval($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']); //imas_assessments id
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0); //imas_assessments id
+
+$stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE id=:id AND courseid=:cid");
+$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
+if ($stm->fetchColumn(0) === false) {
+	echoSimplePage(_('Invalid assessment ID'), _('Error'));
+	exit;
+}
 
 //pull questionset ids
 $qsids = array();
@@ -26,6 +33,10 @@ $stm = $DBH->prepare("SELECT id,questionsetid FROM imas_questions WHERE assessme
 $stm->execute(array(':assessmentid'=>$aid));
 while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 	$qsids[$row[0]] = $row[1];
+}
+if (count($qsids) == 0) {
+	echoSimplePage(_('No questions in assessment'), _('Error'));
+	exit;
 }
 
 //pull question data

@@ -5,7 +5,7 @@ if (!isset($teacherid)) {
 	exit;
 }
 
-$ids = explode('-',$_GET['ids']);
+$ids = explode('-', Sanitize::onlyString($_GET['ids'] ?? ''));
 $idlist = implode(',', array_map('intval', $ids));
 $query = "SELECT imas_users.FirstName,imas_users.LastName,imas_users.email ";
 $query .= "FROM imas_students JOIN imas_users ON imas_students.userid=imas_users.id WHERE imas_students.courseid=:courseid AND imas_users.id IN ($idlist) ";

@@ -18,7 +18,15 @@ AddType application/vnd.openxmlformats-officedocument.spreadsheetml.sheet xlsx
 AddType application/vnd.ms-excel.template.macroEnabled.12 xltm
 AddType application/vnd.openxmlformats-officedocument.spreadsheetml.template xltx
 AddType application/mathematica ma nb mb
+AddType application/wasm .wasm
 Options -Indexes
+
+# Compress WebAssembly (e.g. javascript/weavon/weavon_wasm.wasm: 6.2 MB, 2.5 MB gzipped)
+<IfModule mod_filter.c>
+ <IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/wasm
+ </IfModule>
+</IfModule>
 
 <IfModule mod_php7.c>
   php_value upload_max_filesize 15M
@@ -39,7 +47,7 @@ Options -Indexes
  <FilesMatch "\.(eot|ttf|otf|woff|woff2|png|jpg|gif|cur|css)$">
   Header set Access-Control-Allow-Origin "*"
  </FilesMatch>
- <FilesMatch "\.(eot|ttf|otf|woff|woff2|png|jpg|gif|svg|cur|css|js)$">
+ <FilesMatch "\.(eot|ttf|otf|woff|woff2|png|jpg|gif|svg|cur|css|js|wasm)$">
   Header set Cache-Control "public, max-age=14400"
  </FilesMatch>
 </IfModule>

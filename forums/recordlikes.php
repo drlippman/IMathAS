@@ -15,9 +15,9 @@ if (isset($teacherid)) {
 } else {
 	$isteacher = 0;
 }
-$cid = intval($_GET['cid']);
-$postid = intval($_GET['postid']);
-$like = intval($_GET['like']);
+$cid = Sanitize::onlyInt($_GET['cid']);
+$postid = Sanitize::onlyInt($_GET['postid']);
+$like = Sanitize::onlyInt($_GET['like']);
 
 $stm = $DBH->prepare("SELECT ifp.threadid FROM imas_forum_posts AS ifp JOIN
 	imas_forums AS ifs ON ifp.forumid=ifs.id WHERE ifp.id=:id AND ifs.courseid=:cid");

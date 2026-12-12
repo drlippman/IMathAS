@@ -66,7 +66,7 @@ function writeHtmlMultiSelect($name,$valList,$labelList,$selectedVals=array(),$d
 				(!is_array($valList[0]) && !isset($val[$v])) ||
 				(is_array($valList[0]) && !isset($labelList[$v]))
 			 ) { continue; }
-			echo '<div class="multiselitem"><span class="right"><a href="#" onclick="removemultiselect(this);return false;">Remove</a></span>';
+			echo '<div class="multiselitem"><span class="right"><button type="button" class="linkbutton" onclick="removemultiselect(this);return false;">Remove</button></span>';
 			echo '<input type="hidden" name="'.$name.'[]" value="'.Sanitize::encodeStringForDisplay($v).'"/>'
 				.(is_array($valList[0])?Sanitize::encodeStringForDisplay($labelList[$v]):Sanitize::encodeStringForDisplay($val[$v]));
 			echo '</div>';

@@ -81,7 +81,7 @@ $placeinhead .= '<script>
         return false;
     }
 </script>';
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>\n";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 
 require_once "../header.php";
 echo '<div class="breadcrumb">'. $curBreadcrumb . '&gt; '.$pagetitle.'</div>';
@@ -154,9 +154,9 @@ if ($stm->rowCount()==0) {
         echo '<td>'.tzdate('n/j/y g:ia', $row['lastchange']).'</td>';
         echo '<td>';
         if (($row['status']&8) == 8) {
-            echo '<a href="#" class="small feedbacksh pointer" ';
+            echo '<button type="button" class="linkbutton small feedbacksh pointer" ';
             echo 'onclick="return showfb2('.Sanitize::onlyInt($row['assessmentid']).','.Sanitize::onlyInt($row['userid']).',\'A2\')">';
-            echo _('[Show Feedback]'), '</a>';
+            echo _('[Show Feedback]'), '</button>';
         }
         echo '</td>';
         echo '</tr>';

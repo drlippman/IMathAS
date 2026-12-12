@@ -46,6 +46,16 @@ export default {
           this.activeTabHash = tab.hash;
         }
       },
+      removeTab: (hash) => {
+        const idx = this.tabs.findIndex(tab => tab.hash === hash);
+        if (idx === -1) {
+          return;
+        }
+        this.tabs.splice(idx, 1);
+        if (this.activeTabHash === hash) {
+          this.activeTabHash = this.tabs.length > 0 ? this.tabs[0].hash : '';
+        }
+      },
       activeTabHash: computed(() => this.activeTabHash)
     };
   },

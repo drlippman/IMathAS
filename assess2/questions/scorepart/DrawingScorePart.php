@@ -52,6 +52,7 @@ class DrawingScorePart implements ScorePart
         }
 
         if ($multi) { $qn = ($qn+1)*1000+$partnum; }
+
         $scorePartResult->setLastAnswerAsGiven($givenans);
         if (isset($overridescore) && is_numeric($overridescore)) {
             return $scorePartResult;
@@ -76,6 +77,12 @@ class DrawingScorePart implements ScorePart
             $answerformat = array('line','dot','opendot');
         } else if (!is_array($answerformat)) {
             $answerformat = explode(',',$answerformat);
+        }
+        // piecewise: twopoint curves can have restricted domains, which are scored
+        $piecewise = false;
+        if ($answerformat[0] == 'twopoint' && ($pwloc = array_search('piecewise', array_map('trim', $answerformat))) !== false) {
+            $piecewise = true;
+            array_splice($answerformat, $pwloc, 1);
         }
         if ($answerformat[0]=='numberline') {
             $settings = array(-5,5,-0.5,0.5,1,0,300,50);
@@ -158,6 +165,10 @@ class DrawingScorePart implements ScorePart
             if (substr($function,0,4)=='alt:') {
                 unset($answers[$key]);
             }
+        }
+        if ($answerformat[0] == 'twopoint' || $answerformat[0] == 'numberline') {
+            // "x+1,[3,5)" -> "x+1,3,5" with endpoint dots
+            $answers = expanddrawintervalanswers($answers, $answerformat[0], $settings[0], $settings[1], $settings[2], $settings[3]);
         }
 
         if ($answerformat[0]=="polygon" || $answerformat[0]=='closedpolygon') {
@@ -461,6 +472,12 @@ class DrawingScorePart implements ScorePart
                 } else {
                     $func = makeMathFunction(makepretty($function[0]), 'x');
                     if ($func === false) { continue; }
+
+                    if ($piecewise && count($function) == 3) {
+                        // function,xmin,xmax: in piecewise mode the curve is scored ignoring its domain;
+                        // the endpoints are scored separately as dots.
+                        array_splice($function, 1);
+                    }
 
                     $y1 = @$func(['x'=>$x1]);
                     $y2 = @$func(['x'=>$x2]);
@@ -843,6 +860,7 @@ class DrawingScorePart implements ScorePart
             $cubics = array();
             $cuberoots = array();
             $markers = array('4.1'=>array(), '4.2'=>array());
+            $stuendpts = array(); // piecewise endpoint dots: [x, y, 1 closed / 2 open]
             if ($tplines=='') {
                 $tplines = array();
             } else {
@@ -861,6 +879,17 @@ class DrawingScorePart implements ScorePart
                       //the points are the same; skip it except for vectors
                       unset($tplines[$k]);
                       continue;
+                    }
+                    // piecewise domain: after the points, xL,yL,styleL,xR,yR,styleR; style 0 is unbounded.
+                    // The curve itself is scored ignoring its domain; endpoints are scored as dots.
+                    $nctrl = in_array($pts[0], [6.7, 8.5, 8.6, 9.2]) ? 3 : 2;
+                    if ($piecewise && count($pts) >= 1 + 2*$nctrl + 6) {
+                        $di = 1 + 2*$nctrl;
+                        foreach ([0, 1] as $side) {
+                            $estyle = $pts[$di + 3*$side + 2];
+                            if ($estyle == 0) { continue; }
+                            $stuendpts[] = [$pts[$di + 3*$side], $pts[$di + 3*$side + 1], $estyle];
+                        }
                     }
                     if ($pts[0]==5 || $pts[0]==5.1) {
                         $dashed = ($pts[0] == 5.1);
@@ -1073,7 +1102,7 @@ class DrawingScorePart implements ScorePart
                         } else {
                             $secs[] = array($pts[1],$pts[3],$pts[2],$pts[4]);
                         }
-                    } 
+                    }
                 }
             }
             if ($dots=='') {
@@ -1090,6 +1119,13 @@ class DrawingScorePart implements ScorePart
                 $odots = explode('),(', substr($odots,1,strlen($odots)-2));
                 foreach ($odots as $k=>$pt) {
                     $odots[$k] = array_map('floatval', explode(',',$pt));
+                }
+            }
+            foreach ($stuendpts as $endpt) {
+                if ($endpt[2] == 2) {
+                    $odots[] = [$endpt[0], $endpt[1]];
+                } else {
+                    $dots[] = [$endpt[0], $endpt[1]];
                 }
             }
 

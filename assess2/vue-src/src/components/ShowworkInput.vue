@@ -7,6 +7,7 @@
         ref="inbox"
         class="fbbox swbox"
         :rows="rows"
+        :style="{height: edheight + 'px'}"
         :aria-label="$t('question-showwork_n', {n: qn+1})"
       ></textarea>
     </div>
@@ -70,6 +71,9 @@ export default {
     },
     worktype: function () {
       return (store.assessInfo.showworktype === 4) ? 1 : 0;
+    },
+    edheight: function () {
+      return this.rows ? (this.rows * 24) + 110 : 400;
     }
   },
   mounted: function () {

@@ -15,7 +15,8 @@ $body = "";
 $useeditor = "description";
 $editorpublicids = "description"; //editors for course-page text: uploads stored publicly (instructors only)
 
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=". Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 
 if (isset($_GET['tb'])) {
 	$totb = Sanitize::encodeStringForDisplay($_GET['tb']);
@@ -24,10 +25,11 @@ if (isset($_GET['tb'])) {
 }
 
 if (isset($_GET['id'])) {
+	$wikiid = Sanitize::onlyInt($_GET['id']);
 	$stm = $DBH->prepare("SELECT courseid FROM imas_wikis WHERE id=?");
-	$stm->execute(array(intval($_GET['id'])));
+	$stm->execute(array($wikiid));
 	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row === false || $row[0] != $_GET['cid']) {
+	if ($row === false || $row[0] != $cid) {
 		echo "Invalid ID";
 		exit;
 	}
@@ -40,18 +42,16 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;
 	$body = "You need to access this page from the course page menu";
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
-	$cid = Sanitize::courseId($_GET['cid']);
 	$block = $_GET['block'] ?? '';
 
 	if (isset($_REQUEST['clearattempts'])) {
-		$id = Sanitize::onlyInt($_GET['id']);
 		if (isset($_POST['clearattempts']) && $_POST['clearattempts']=="true") {
 			$stm = $DBH->prepare("DELETE FROM imas_wiki_revisions WHERE wikiid=:wikiid");
-			$stm->execute(array(':wikiid'=>$id));
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/addwiki.php?cid=$cid&id=$id&r=" .Sanitize::randomQueryStringParam());
+			$stm->execute(array(':wikiid'=>$wikiid));
+			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/addwiki.php?cid=$cid&id=$wikiid&r=" .Sanitize::randomQueryStringParam());
 			exit;
 		} else {
-			$curBreadcrumb .= " &gt; <a href=\"addwiki.php?cid=$cid&id=$id\">Modify Wiki</a>";
+			$curBreadcrumb .= " &gt; <a href=\"addwiki.php?cid=$cid&id=$wikiid\">Modify Wiki</a>";
 			$curBreadcrumb .= " &gt; Clear all Wiki Revisions\n";
 			$pagetitle = "Confirm Page Contents Delete";
 		}
@@ -100,8 +100,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$query .= "WHERE id=:id";
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':name'=>$_POST['name'], ':description'=>$_POST['description'], ':startdate'=>$startdate, ':enddate'=>$enddate,
-				':editbydate'=>$revisedate, ':avail'=>$_POST['avail'], ':groupsetid'=>$_POST['groupsetid'], ':settings'=>$settings, ':id'=>$_GET['id']));
-			$newwikiid = $_GET['id'];
+				':editbydate'=>$revisedate, ':avail'=>$_POST['avail'], ':groupsetid'=>$_POST['groupsetid'], ':settings'=>$settings, ':id'=>$wikiid));
+			$newwikiid = $wikiid;
 		} else { //add new
 			$query = "INSERT INTO imas_wikis (courseid,name,description,startdate,enddate,editbydate,avail,settings,groupsetid) VALUES ";
 			$query .= "(:courseid, :name, :description, :startdate, :enddate, :editbydate, :avail, :settings, :groupsetid);";
@@ -122,7 +122,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$blocktree = explode('-',$block);
 			$sub =& $items;
 			for ($i=1;$i<count($blocktree);$i++) {
-				$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+				$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+				if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+					break;
+				}
+				$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 			}
 			if ($totb=='b') {
 				$sub[] = $itemid;
@@ -152,14 +156,18 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 		if (isset($_GET['id'])) { //MODIFY MODE
 			$stm = $DBH->prepare("SELECT * FROM imas_wikis WHERE id=:id");
-			$stm->execute(array(':id'=>$_GET['id']));
+			$stm->execute(array(':id'=>$wikiid));
 			$line = $stm->fetch(PDO::FETCH_ASSOC);
+			if ($line === false) {
+				echo "Invalid ID";
+				exit;
+			}
 			$startdate = $line['startdate'];
 			$enddate = $line['enddate'];
 			$revisedate = $line['editbydate'];
 			$settings = $line['settings'];
 			$stm = $DBH->prepare("SELECT id FROM imas_wiki_revisions WHERE wikiid=:wikiid");
-			$stm->execute(array(':wikiid'=>$_GET['id']));
+			$stm->execute(array(':wikiid'=>$wikiid));
 			if ($stm->fetch(PDO::FETCH_NUM) !== false) {
 				$started = true;
 			} else {
@@ -182,7 +190,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		}
 
 		$page_formActionTag = "?block=".Sanitize::encodeUrlParam($block)."&cid=$cid&folder=" . Sanitize::encodeUrlParam($_GET['folder'] ?? '0');
-		$page_formActionTag .= (isset($_GET['id'])) ? "&id=" . Sanitize::encodeUrlParam($_GET['id']) : "";
+		$page_formActionTag .= (isset($_GET['id'])) ? "&id=" . $wikiid : "";
 		$page_formActionTag .= "&tb=".Sanitize::encodeUrlParam($totb);
 
 		$hr = floor($coursedeftime/60)%12;

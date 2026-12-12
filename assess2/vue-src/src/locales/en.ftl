@@ -354,6 +354,7 @@ error-file_invalidtype = Error uploading file - invalid file type
 # Confirm
 confirm-ok = OK
 confirm-cancel = Cancel
+confirm-confirm = Confirm
 
 # Score result
 scoreresult-correct = Correct
@@ -470,6 +471,7 @@ timer-min =
     }
 timer-overtime = Overtime
 timer-show = Show timelimit countdown
+timer-sr-remaining = { $time } remaining
 
 # Help
 helps-help = Question Help

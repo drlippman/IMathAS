@@ -65,7 +65,7 @@ $placeinhead = '
    }
    #homefullwidth { clear: both;}
   </style>';
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>\n";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 if ($showpostsgadget) {
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=090226\"></script>\n";
 }
@@ -80,7 +80,8 @@ if ($myrights>15) {
   		thishtml += \' <li><a href="#" onclick="hidefromcourselist(this,\'+cid+\',\\\'teach\\\');return false;">'._('Hide from course list').'</a></li>\';
   		thishtml += \' <li><a href="admin/addremoveteachers.php?from=home&id=\'+cid+\'">'._('Add/remove teachers').'</a></li>\';
   		thishtml += \' <li><a href="admin/transfercourse.php?from=home&id=\'+cid+\'">'._('Transfer ownership').'</a></li>\';
-  		thishtml += \' <li><a href="admin/teacherauditlog.php?from=home&cid=\'+cid+\'">'._('Teacher Activity Log').'</a></li>\';		
+  		thishtml += \' <li><a href="admin/teacherauditlog.php?from=home&cid=\'+cid+\'">'._('Teacher Activity Log').'</a></li>\';	
+		thishtml += \' <li><a href="admin/forms.php?from=home&action=addcourse&ctc=\'+cid+\'">'._('Copy Course').'</a></li>\';	
   		thishtml += \' <li><a href="admin/forms.php?from=home&action=delete&id=\'+cid+\'">'._('Delete').'</a></li>\';
   		thishtml += \'</ul></div>\';
   		$(el).append(thishtml);
@@ -404,7 +405,8 @@ if (isset($CFG['GEN']['hometitle'])) {
 echo '</h1>';
 echo '</div>';
 if (isset($_SESSION['emulateuseroriginaluser'])) {
-	echo '<p>Currenting emulating this user.  <a href="util/utils.php?unemulateuser=true">Stop emulating user</a></p>';
+	echo '<form method="post" action="util/utils.php"><p>Currenting emulating this user. ';
+	echo '<button type="submit" class="linkbutton" name="unemulateuser" value="1">Stop emulating user</button></p></form>';
 }
 
 if ($myrights==100 && count($brokencnt)>0) {
@@ -637,7 +639,7 @@ function printMessagesGadget() {
 		echo '</div></div>';
 		return;
 	}
-	echo '<table class="gb" id="newmsglist"><thead><tr><th>', _('Message'), '</th><th>', _('From'), '</th><th>', _('Course'), '</th><th>' ,_('Sent'), '</th></tr></thead>';
+	echo '<table class="gb narrowcards" id="newmsglist"><thead><tr><th class="cardtitle">', _('Message'), '</th><th>', _('From'), '</th><th>', _('Course'), '</th><th>' ,_('Sent'), '</th></tr></thead>';
 	echo '<tbody>';
 	foreach ($page_newmessagelist as $line) {
 		echo '<tr>';
@@ -700,7 +702,7 @@ function printPostsGadget() {
 		$threaddata[$tline['id']] = $tline;
 	}
 
-	echo '<table class="gb" id="newpostlist"><thead><tr><th>', _('Thread'), '</th><th>', _('Started By'), '</th><th>', _('Course'), '</th><th>', _('Last Post'), '</th></tr></thead>';
+	echo '<table class="gb narrowcards" id="newpostlist"><thead><tr><th class="cardtitle">', _('Thread'), '</th><th>', _('Started By'), '</th><th>', _('Course'), '</th><th>', _('Last Post'), '</th></tr></thead>';
 	echo '<tbody>';
 	foreach ($page_newpostlist as $line) {
 		if (!isset($threaddata[$line['threadid']])) { 

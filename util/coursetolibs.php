@@ -18,9 +18,14 @@ $itemorder = unserialize($itemorder);
 
 if (isset($_POST['libs'])) {
 	$blockbase = $itemorder;
-	$blocktree = explode('-', $_POST['pullfrom']);
+	$blocktree = explode('-', Sanitize::onlyString($_POST['pullfrom'] ?? ''));
 	for ($i=1;$i<count($blocktree);$i++) {
-		$blockbase =& $blockbase[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+		$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+		if (!isset($blockbase[$bidx]) || !is_array($blockbase[$bidx]) || !isset($blockbase[$bidx]['items']) || !is_array($blockbase[$bidx]['items'])) {
+			echo 'Invalid block';
+			exit;
+		}
+		$blockbase =& $blockbase[$bidx]['items']; //-1 to adjust for 1-indexing
 	}
 	$now = time();
 	

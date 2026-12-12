@@ -102,7 +102,7 @@ if ($myrights < 20) {
       $sorg = $org;
   } else {
       $searchstr = 'ilp.org LIKE ? ';
-      $sorg = $org . ':%';
+      $sorg = addcslashes($org, "%_\\") . ':%';
   }
   if (!$isadmin) {
     $stm = $DBH->prepare("SELECT it.id FROM imas_lti_courses AS ilp
@@ -165,7 +165,7 @@ if ($isadmin) {
 $curBreadcrumb .= _('LTI Connections');
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 $placeinhead .= '<script type="text/javascript">
 function removeuserlti(el,id) {
   return removelti(el,"user",id);
@@ -297,8 +297,8 @@ If you remove a user connection, it will require you to login again to your <?ph
     if ($alt==0) {echo "<tr class=even>"; $alt=1;} else {echo "<tr class=odd>"; $alt=0;}
     echo '<td>',Sanitize::encodeStringForDisplay($u['org']),'</td>';
     echo '<td>',Sanitize::encodeStringForDisplay($u['ltiuserid']),'</td>';
-    echo '<td><a onclick="return removeuserlti(this,'.Sanitize::encodeStringForJavascript($u['id']).')" href="#">';
-    echo _('Remove connection').'</a></td>';
+    echo '<td><button type="button" class="linkbutton" onclick="return removeuserlti(this,'.Sanitize::encodeStringForJavascript($u['id']).')">';
+    echo _('Remove connection').'</button></td>';
     echo '</tr>';
   }
   echo '</tbody></table>';
@@ -329,8 +329,8 @@ If you remove a user connection, it will require you to login again to your <?ph
     	    echo '<br/>',Sanitize::encodeStringForDisplay($u['contextlabel']);
     }
     echo '</td>';
-    echo '<td><a onclick="return removecourselti(this,'.Sanitize::encodeStringForJavascript($u['id']).')" href="#">';
-    echo _('Remove connection').'</a></td>';
+    echo '<td><button type="button" class="linkbutton" onclick="return removecourselti(this,'.Sanitize::encodeStringForJavascript($u['id']).')">';
+    echo _('Remove connection').'</button></td>';
     echo '</tr>';
   }
   echo '</tbody></table>';

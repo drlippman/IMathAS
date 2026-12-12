@@ -62,6 +62,16 @@ if (empty($_POST['from']) || empty($_POST['to'])) {
 	$query = "UPDATE imas_ltiusers SET userid=$to WHERE userid=$from";
 	$DBH->query($query);
 
+	$query = "UPDATE imas_passkeys SET user_id=$to WHERE user_id=$from";
+	$DBH->query($query);
+
+	$res = $DBH->query("SELECT 1 FROM imas_google WHERE user_id=$to");
+	if ($res && $res->fetchColumn() !== false) {
+		$DBH->query("DELETE FROM imas_google WHERE user_id=$from");
+	} else {
+		$DBH->query("UPDATE imas_google SET user_id=$to WHERE user_id=$from");
+	}
+
 	$query = "UPDATE imas_login_log SET userid=$to WHERE userid=$from";
 	$DBH->query($query);
 

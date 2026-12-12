@@ -39,13 +39,13 @@ $prefdefaults = array(
 );
 
 // override via cookie if set
-if (!empty($_COOKIE["embedq2userprefs"])) {
+if (!empty($_COOKIE["embedq2userprefs"]) && is_string($_COOKIE["embedq2userprefs"])) {
     $prefcookie = json_decode($_COOKIE["embedq2userprefs"], true);
 }
 $_SESSION['userprefs'] = array();
 foreach ($prefdefaults as $key => $def) {
-    if (!empty($prefcookie) && isset($prefcookie[$key])) {
-        $_SESSION['userprefs'][$key] = filter_var($prefcookie[$key], FILTER_SANITIZE_NUMBER_INT);
+    if (!empty($prefcookie) && is_array($prefcookie) && isset($prefcookie[$key])) {
+        $_SESSION['userprefs'][$key] = Sanitize::onlyInt($prefcookie[$key]);
     } else {
         $_SESSION['userprefs'][$key] = $def;
     }

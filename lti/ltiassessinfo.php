@@ -21,12 +21,24 @@ require_once __DIR__ . '/Database.php';
 require_once __DIR__ . '/helpers.php';
 
 $db = new Imathas_LTI_Database($DBH);
-$launch = LTI\LTI_Message_Launch::from_cache($_GET['launchid'], $db);
+try {
+    $launch = LTI\LTI_Message_Launch::from_cache(Sanitize::simpleASCII($_GET['launchid']), $db);
+} catch (\IMSGlobal\LTI\LTI_Exception $e) {
+    echoSimplePage(_('Error opening link. Go back and open from the LMS again.'), _('Error'));
+    exit;
+}
+$role = standardize_role($launch->get_roles());
 $contextid = $launch->get_platform_context_id();
 $platform_id = $launch->get_platform_id();
 $resource_link = $launch->get_resource_link();
 $link = $db->get_link_assoc($resource_link['id'], $contextid, $platform_id);
 $localcourse = $db->get_local_course($contextid, $launch);
+if ($role !== 'Instructor' || $link === null || $localcourse === null ||
+    ($myrights < 100 && !$db->ok_to_associate($localcourse->get_courseid(), $userid))
+) {
+    echo _("Not authorized to view this page");
+    exit;
+}
 
 //Handle Postbacks
 if (!empty($_POST['makelineitem'])) {

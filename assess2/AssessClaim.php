@@ -73,41 +73,63 @@ class AssessClaim
     }
 
     /**
-     * Record an event in imas_content_track for later review
-     * @param  string $type  content_track type
+     * Build the content_track info value for an assessment access: a 6-char
+     * identifier derived from the IP, then ":attempt" if given.
+     * Older rows have only the IP identifier.
+     * @param  int $attempt  1-based attempt number, or 0 to omit
+     * @return string
      */
-    public static function log($uid, $cid, $aid, $type) {
-        global $DBH;
+    public static function trackInfo($attempt = 0) {
         $userIP = $_SERVER['HTTP_CF_CONNECTING_IP']
             ?? $_SERVER['HTTP_X_FORWARDED_FOR']
             ?? $_SERVER['REMOTE_ADDR']
             ?? $_SERVER['HTTP_CLIENT_IP']
             ?? '';
-        $stm = $DBH->prepare('INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES (?,?,?,?,?,?)');
-        $stm->execute([$uid, $cid, $type, $aid, time(),
-            substr(base64_encode(hex2bin(md5($userIP))), -8, 6)]);
+        $info = substr(base64_encode(hex2bin(md5($userIP))), -8, 6);
+        if ($attempt > 0) {
+            $info .= ':' . intval($attempt);
+        }
+        return $info;
     }
 
     /**
-     * Find students who accessed a timed or passworded assessment from more
-     * than one IP, using the access log. A claim row alone can't show this,
-     * since a student leaving cleanly releases their claim.
+     * Record an event in imas_content_track for later review
+     * @param  string $type  content_track type
+     * @param  int $attempt  1-based attempt number the event applies to
+     */
+    public static function log($uid, $cid, $aid, $type, $attempt) {
+        global $DBH;
+        $stm = $DBH->prepare('INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES (?,?,?,?,?,?)');
+        $stm->execute([$uid, $cid, $type, $aid, time(), self::trackInfo($attempt)]);
+    }
+
+    /**
+     * Find students who accessed a single attempt of a timed or passworded
+     * assessment from more than one IP, using the access log. A claim row
+     * alone can't show this, since a student leaving cleanly releases their
+     * claim. Different IPs on different attempts are not flagged. Rows logged
+     * before attempts were recorded are treated as one attempt.
      * @param  int $cid
      * @param  int $aid
      * @param  int $uid  limit to one user, or 0 for everyone
-     * @return array  userid => ['ips'=>distinct IP count, 'blocked'=>blocked attempts]
+     * @return array  userid => ['ips'=>most distinct IPs in one attempt,
+     *                'blocked'=>blocked attempts]
      *                Empty if the assessment is neither timed nor passworded.
      */
     public static function getMultiIPUsers($cid, $aid, $uid = 0) {
         global $DBH;
-        $query = "SELECT userid,COUNT(DISTINCT info),SUM(type='assessblocked') FROM imas_content_track
+        // info is "xxxxxx" (IP identifier) or "xxxxxx:N" (with attempt number)
+        $query = "SELECT userid,MAX(ipcnt),SUM(blocked) FROM (
+            SELECT userid,SUBSTRING(info,8) AS att,COUNT(DISTINCT LEFT(info,6)) AS ipcnt,
+              SUM(type='assessblocked') AS blocked
+            FROM imas_content_track
             WHERE courseid=? AND typeid=? AND type IN ('assess','assesstakeover','assessblocked')";
         $qarr = [$cid, $aid];
         if ($uid > 0) {
             $query .= ' AND userid=?';
             $qarr[] = $uid;
         }
-        $query .= ' GROUP BY userid HAVING COUNT(DISTINCT info)>1';
+        $query .= ' GROUP BY userid,att) AS t GROUP BY userid HAVING MAX(ipcnt)>1';
         $stm = $DBH->prepare($query);
         $stm->execute($qarr);
         $out = [];

@@ -80,9 +80,9 @@ function makeFilestoreAbs($str) {
 $overwriteBody = 0;
 $body = "";
 $pagetitle = $installname . " Item Export";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $curBreadcrumb = "<div class=breadcrumb>$breadcrumbbase <a href=\"../course/course.php?cid=$cid\">"
-	. Sanitize::encodeStringForDisplay($coursename) . "</a> &gt; Export Course Items</div>\n";
+	. Sanitize::encodeStringForDisplay($coursename ?? '') . "</a> &gt; Export Course Items</div>\n";
 
 if (!(isset($teacherid))) {   //NO PERMISSIONS
 	$overwriteBody = 1;
@@ -639,7 +639,7 @@ if ($overwriteBody==1) {
 	<form id="qform" method=post action="exportitems2.php?cid=<?php echo $cid ?>">
 		<p>Select items to export</p>
 
-		Check: <a href="#" onclick="return chkAllNone('qform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)">None</a>
+		Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
 
 		<table cellpadding=5 class=gb>
         <caption class="sr-only">Course Items</caption>

@@ -200,8 +200,8 @@ $vueData = array(
         </div>
 		<div v-show="copyopts === 'DNC'" style="border-top: 3px double #ccc;">
 		<div style="padding-top:4px;">
-			<a href="#" onclick="groupToggleAll(1);return false;"><?php echo _('Expand All'); ?></a>&nbsp;
-	 		<a href="#" onclick="groupToggleAll(0);return false;"><?php echo _('Collapse All'); ?></a>
+			<button type="button" class="linkbutton" onclick="groupToggleAll(1);return false;"><?php echo _('Expand All'); ?></button>&nbsp;
+	 		<button type="button" class="linkbutton" onclick="groupToggleAll(0);return false;"><?php echo _('Collapse All'); ?></button>
 		</div>
 		<div class="block grouptoggle">
 			<img class="mida" src="<?php echo $staticroot;?>/img/collapse.svg" alt="Collapse" />

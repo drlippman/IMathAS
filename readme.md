@@ -111,6 +111,7 @@ Many system defaults can be adjusted using config changes.
     - Set `$CFG['S3']['endpoint']` and `$CFG['S3']['region']`, and optionally `$CFG['S3']['useSSL']`
     - `$CFG['GEN']['AWSforcoursefiles']`:   If the variables above are set, by default S3 will be used only for user uploads through the text editor, and local storage will still be used for course files and question images.  Set this option to true to also use S3 for these types of files.
 - `$CFG['GEN']['noFileBrowser']`: Set this to true to prevent the use of the file and image uploads through the text editor.  Do not define this to allow use of the file browser.
+- `$CFG['GEN']['stricterIframeHosts']`: An array of domains, like `['youtube.com', 'desmos.com']`, from which iframes are allowed in student-submitted work.  Subdomains of a listed domain are also allowed, and only https URLs are.  Iframes from other hosts are removed. 
 - `$CFG['GEN']['filewhitelist']`: An array of extensions, like `['.png', '.pdf', ...]` to allow within file uploads.
   This will override the default blacklist.
 - `$CFG['GEN']['sendquestionproblemsthroughcourse']`:  By default, clicking the "Report problem with question" will open email.  To send using an IMathAS message instead, set this option to a course ID, ideally one that all instructors are participants in.
@@ -311,6 +312,7 @@ IMathAS supports a clicker-style assessment format called LivePoll.  To use it, 
 - `$CFG['GEN']['livepollpassword']`:  This can optionally be defined to provide additional security to livepoll by signing all messages sent via sockets.
 
 ### Pandoc
+IMathAS uses Pandoc via WASM in-browser for Word conversion.  If that doesn't work or is too slow,
 IMathAS can convert assessments to Word format using pandoc setup as a web service.  It doesn't use pandoc locally for security and stability reasons.  To enable converting assessments to word, you'll need to install pandoc on a webserver and set up the front end found on the [IMathAS-Extras](https://github.com/drlippman/imathas-extras) Github page.  Once set up, define:
 - `$CFG['GEN']['pandocserver']`:  The address for the pandoc server, like `pandoc.mysite.com` or `pandoc.mysite.com/path`, to where `html2docx.php` is installed.
 

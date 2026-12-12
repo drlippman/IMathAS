@@ -38,8 +38,12 @@ check_for_required('POST', array('scores', 'feedback'));
 $cid = Sanitize::onlyInt($_GET['cid']);
 $aid = Sanitize::onlyInt($_GET['aid']);
 $uid = Sanitize::onlyInt($_GET['uid']);
-$scores = json_decode($_POST['scores'], true);
-$feedbacks = json_decode($_POST['feedback'], true);
+$scores = json_decode(Sanitize::onlyString($_POST['scores']), true);
+$feedbacks = json_decode(Sanitize::onlyString($_POST['feedback']), true);
+if (!is_array($scores) || !is_array($feedbacks)) {
+  echo '{"error": "invalid_params"}';
+  exit;
+}
 
 //load settings without questions
 $assess_info = new AssessInfo($DBH, $aid, $cid, false);
@@ -84,7 +88,7 @@ if (!$assess_record->hasRecord()) {
 
 // an assessment override of "x" means excuse the assessment, not an override
 $excuseChange = null;
-if (isset($scores['gen']) && strtolower(trim($scores['gen'])) === 'x') {
+if (isset($scores['gen']) && is_string($scores['gen']) && strtolower(trim($scores['gen'])) === 'x') {
   unset($scores['gen']);
   $stm = $DBH->prepare("INSERT IGNORE INTO imas_excused (userid, courseid, type, typeid, dateset) VALUES (?,?,?,?,?)");
   $stm->execute(array($uid, $cid, 'A', $aid, time()));

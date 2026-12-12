@@ -2532,6 +2532,7 @@ $table = showarrays(array("x","y"), array($xs,$ys))</pre></details></li>
   <details class="example"><summary>Parameters</summary>
   <p>Data is presented in one column unless a column count is provided. Options can be a string "c", "l", or "r" to align data,
   or an array with <code>$opts["align"]</code>, <code>$opts["tablealign"]="center"</code>, and <code>$opts["caption"]</code>.</p>
+  <p>The data is output as a list, laid out visually in the requested number of columns.</p>
   </details>
   <details class="example"><summary>Example</summary><pre>$data = array(10,20,30,40,50,60)
 $table = showdataarray($data)         // single column
@@ -3915,7 +3916,9 @@ if the entry is numeric, so is highly recommended.
 <li><strong>$requestclearla</strong>:  If you set $requestclearla=true in your code, it will request the display to clear out the student's last answer.
   This might be useful if your question branches based on attempt count.  Example: <code>$requestclearla = true if ($attemptn==2 &amp;&amp; !$scoreiscorrect[$thisq])</code></li>
 <li><strong>$graphdispmode</strong>: This will be 0 if the student has text-based alternatives 
-  for graph display enabled, and 1 or 2 if an image-based mode is enabled.</li>
+  for graph display enabled, and 1 or 2 if an image-based mode is enabled. It will also be 0
+  if the student has the "Text-explorable SVG, text alternatives otherwise" option enabled; in
+  that mode, graphs from showplot and similar functions will still display as explorable SVG.</li>
 <li><strong>$drawentrymode</strong>: This will be 0 if the student has keyboard-based 
   alternatives for drawing entry enabled, or 1 for mouse-based entry.</li>
 </ul>
@@ -4295,6 +4298,15 @@ $displayformat = "select" // display as drop-down
 	index is the index in $questions, and score is a proportion between 0 and 1 to award as partial credit.  For example, if $answer = 0
 	and $partialcredit = array(2,.3), then the student would get full credit for selecting the item corresponding with $questions[0], and 30% credit
 	for selecting the item corresponding with $questions[2].  All other answers would receive 0 credit.</dd>
+<dt>$questionstem = string</dt>
+	<dd>A string that will be displayed before the choices and be associated as the question stem. This can contain 
+		math but should not contain fancier stuff like graphs, tables, lists, etc.
+	</dd>
+<dt>data-stem (In Question Text)</dt>
+	<dd>An alternative to $questionstem. To associate the question stem with the choice list for screenreader users, add a <code>data-stem</code>
+	attribute to the HTML element containing the stem, like <code>&lt;p data-stem&gt;Which of these is ...&lt;/p&gt;</code>.
+	In a multipart question, give the part index: <code>&lt;p data-stem="2"&gt;</code>, or a space-separated list
+	of indexes if the stem applies to several parts.  Do not put the $answerbox inside the stem element.</dd>
 <dt>$readerlabel = string</dt>
     <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
 <dt>$ansprompt = string</dt>
@@ -4354,6 +4366,15 @@ $answers = "0,1"  // indexes 0 and 1 are both correct
 	<dd>Adds "None of these" to the options. This is added automatically if <code>$answers=""</code>, and you can 
         add "None of these" yourself to <code>$questions</code>, but this provides another way to always include the 
         "None of these" option.</dd>
+<dt>$questionstem = string</dt>
+	<dd>A string that will be displayed before the choices and be associated as the question stem. This can contain 
+		math but should not contain fancier stuff like graphs, tables, lists, etc.
+	</dd>
+<dt>data-stem (In Question Text)</dt>
+	<dd>An alternative to $questionstem. To associate the question stem with the choice list for screenreader users, add a <code>data-stem</code>
+	attribute to the HTML element containing the stem, like <code>&lt;p data-stem&gt;Which of these is ...&lt;/p&gt;</code>.
+	In a multipart question, give the part index: <code>&lt;p data-stem="2"&gt;</code>, or a space-separated list
+	of indexes if the stem applies to several parts.  Do not put the $answerbox inside the stem element.</dd>
 <dt>$readerlabel = string</dt>
     <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
 <dt>$answerbox (In Question Text)</dt>
@@ -4413,6 +4434,15 @@ $displayformat = "select" // puts the $answers in dropdowns next to each $questi
 <dt>$scoremethod = "allornothing" </dt>
 	<dd>Setting "allornothing" will mean no partial credit is given, and the student must match all parts 
         correctly to get credit.</dd>
+<dt>$questionstem = string</dt>
+	<dd>A string that will be displayed before the choices and be associated as the question stem. This can contain 
+		math but should not contain fancier stuff like graphs, tables, lists, etc.
+	</dd>
+<dt>data-stem (In Question Text)</dt>
+	<dd>An alternative to $questionstem. To associate the question stem with the choice list for screenreader users, add a <code>data-stem</code>
+	attribute to the HTML element containing the stem, like <code>&lt;p data-stem&gt;Which of these is ...&lt;/p&gt;</code>.
+	In a multipart question, give the part index: <code>&lt;p data-stem="2"&gt;</code>, or a space-separated list
+	of indexes if the stem applies to several parts.  Do not put the $answerbox inside the stem element.</dd>
 <dt>$ansprompt = string</dt>
     <dd>This allows you to override the default "-" that displays in the dropdowns when no selection 
     has been made, for example to replace it with "?". 
@@ -4824,6 +4854,16 @@ $answers = intervalstodraw("(-2,3]")
                 Note you can use $scoremethod to change how vectors are scored.
             </li>
 	      </ul>
+	    <p>Add "piecewise" to a twopoint $answerformat, like "twopoint,line,parab,piecewise", to add closed and open endpoint tools for drawing
+	       piecewise functions. Students draw a curve, then use an endpoint tool to restrict its domain, with an endpoint dot. This works for
+	       lines, parabolas, half parabolas, cubics, square roots, cube roots, absolute values, rationals, exponentials, logs, and trig curves.
+	       Give $answers for a restricted curve as a function with domain, like "x^2,-2,1" or "x^2,-oo,1", and give each endpoint as a
+	       dot, like "-2,4" for a closed endpoint and "1,1,open" for an open one. Bounds outside the graphing window are treated as unbounded, and a bound
+	       at the start of a square root is optional for the student. Curves given without a domain must be drawn unrestricted.
+	       As a shortcut, give the domain in interval notation, like "x^2,[-2,1)" or "x+1,(-oo,3]", which gives both the restricted curve
+	       and its endpoint dots. An endpoint is left unbounded, with no dot, if it is outside the graphing window or the curve is undefined
+	       or off the window there. Interval notation can also be used for line segments and rays in twopoint without piecewise, like "x+1,[3,5)",
+	       and for vertical lines, like "x=2,[-1,3)".</p>
 	    <p>$answerformat = "polygon" can be used for drawing a single polygon; give $answer as array of points in order joined with edges.</p>
 	    <p> $answerformat = "closedpolygon" can be used for drawing a single polygon that is closed; the enclosed area will be shaded and the drawing terminate when the shape is
 	       closed. The format is the same as "polygon", except make sure the first and last entry of your $answers array are identical.</p>
@@ -4834,7 +4874,9 @@ $answers = intervalstodraw("(-2,3]")
         <p>$answerformat="inequality,abs" will use a set of drawing tools for graphing absolute value inequalities in two variables.  Give $answers in form
             like "&gt;=abs(x-3)+4", "&lt;3abs(x)".  Use $answerformat="inequality,line,abs,parab" or some combo to turn on multiple tools.</p>
 	    <p>$answerformat="numberline" will use a set of drawing tools for graphing inequalities or points in one variable on a number line.  Give $answers as dots and
-	       line segments, or use the intervalstodraw function from the interval macro library to form the $answers array.</p>
+	       line segments, or use the intervalstodraw function from the interval macro library to form the $answers array.
+	       You can also give an $answers element as an interval directly, like "(-2,3]" or "(-oo,1)U[3,oo)", which gives the line segment and its
+	       endpoint dots.</p>
         <p>$answerformat="freehand" will allow freehand drawing without any drawing tools. This mode can NOT be autograded, and should 
             only be used for manually graded answers.
         </p>
@@ -6311,6 +6353,11 @@ how you interact with the system, and allow you to work around technical issues.
  	<ul>
 	<li>SVG: The recommended default, this is the highest quality display,
 	which will look clear and sharp even when zoomed in.</li>
+	<li>Text-explorable SVG, text alternatives otherwise: graphs that can be
+	explored with the keyboard, or that already include a text description,
+	are shown as SVG. Graphs and interactive elements without one are replaced
+	with a text alternative, and questions with an accessible alternative
+	version for graphs will use that version.</li>
 	<li>Image-based: this option uses images to display graphs. The quality
 	is not as high and will look fuzzy if zoomed in.</li>
 	<li>Text alternatives: this option will replace auto-generated graphs

@@ -12,7 +12,7 @@ require_once "../includes/htmlutil.php";
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Diagnostic One-time Passwords";
-$diag = Sanitize::onlyInt($_GET['id']);
+$diag = Sanitize::onlyInt($_GET['id'] ?? 0);
 
 $curBreadcrumb = "<div class=breadcrumb>$breadcrumbbase ";
 if (!empty($_GET['from'])) {

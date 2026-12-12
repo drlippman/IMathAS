@@ -12,20 +12,24 @@ $ischanged = [];
 $now = time();
 
 if (isset($_REQUEST['libitemid'])) {
-    $libitemids = [$_REQUEST['libitemid']];
+    $libitemids = [Sanitize::onlyInt($_REQUEST['libitemid'])];
     if (!isset($_REQUEST['flag'])) {
         exit;
     }
-    $flags = [$_REQUEST['flag']];
+    $flags = [Sanitize::onlyInt($_REQUEST['flag'])];
 } else {
-    $libitemids = explode(',', $_REQUEST['libitemids']);
+    $libitemids = array_map('Sanitize::onlyInt', explode(',', Sanitize::onlyString($_REQUEST['libitemids'])));
     if (!isset($_REQUEST['flags'])) {
         exit;
     }
-    $flags = explode(',', $_REQUEST['flags']);
+    $flags = array_map('Sanitize::onlyInt', explode(',', Sanitize::onlyString($_REQUEST['flags'])));
 }
 
 for ($i=0; $i<count($libitemids); $i++) {
+    if (!isset($flags[$i])) {
+        $ischanged[$i] = 'Error';
+        continue;
+    }
     $stm = $DBH->prepare("UPDATE imas_library_items SET junkflag=:junkflag,lastmoddate=:lastmoddate WHERE id=:id");
     $stm->execute(array(':junkflag'=>$flags[$i], ':lastmoddate'=>$now, ':id'=>$libitemids[$i]));
     if ($stm->rowCount()>0) {

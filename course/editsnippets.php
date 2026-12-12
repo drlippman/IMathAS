@@ -20,7 +20,11 @@ if (isset($_POST['snippets'])) {
 	if ($jsondata===null) {
 		$jsondata = array();
 	}
-	$newsnippets = json_decode($_POST['snippets'], true);
+	$newsnippets = json_decode(Sanitize::onlyString($_POST['snippets']), true);
+	if (!is_array($newsnippets)) {
+		echo _('Invalid data');
+		exit;
+	}
 	$safesnips = array();
 	foreach ($newsnippets as $g=>$gv) {
 		if (!isset($gv['items'])) {

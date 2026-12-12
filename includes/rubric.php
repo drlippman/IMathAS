@@ -40,9 +40,9 @@ function printrubriclink($rubricid,$points,$scorebox,$feedbackbox,$qn='null',$wi
 	$qn = Sanitize::encodeStringForJavascript($qn);
 	$width = Sanitize::onlyInt($width);
 
-	$out = "<a onclick=\"imasrubric_show($rubricid,$points,'$scorebox','$feedbackbox','$qn',$width); return false;\" href=\"#\">";
-	$out .= "<img width=16 border=0 src=\"$staticroot/img/assess.png\" alt=\"rubric\"></a>";
-	$out .= "<a onclick=\"imasrubric_show($rubricid,$points,'$scorebox','$feedbackbox','$qn',$width); return false;\" href=\"#\" style=\"display:none\" class=\"rubriclink\" id=\"rublink-$scorebox\">";
-	$out .= "<img width=16 border=0 src=\"$staticroot/img/assess.png\" alt=\"rubric\"></a>";
+	$out = "<button type=\"button\" class=\"linkbutton\" onclick=\"imasrubric_show($rubricid,$points,'$scorebox','$feedbackbox','$qn',$width); return false;\">";
+	$out .= "<img width=16 border=0 src=\"$staticroot/img/assess.png\" alt=\"rubric\"></button>";
+	$out .= "<button type=\"button\" onclick=\"imasrubric_show($rubricid,$points,'$scorebox','$feedbackbox','$qn',$width); return false;\" style=\"display:none\" class=\"linkbutton rubriclink\" id=\"rublink-$scorebox\">";
+	$out .= "<img width=16 border=0 src=\"$staticroot/img/assess.png\" alt=\"rubric\"></button>";
 	return $out;
 }

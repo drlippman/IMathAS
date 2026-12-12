@@ -390,8 +390,8 @@ $_SESSION['challenge'] = uniqid();
 
     <span class=form><input type=checkbox name=agree id=agree>
         <label for="agree">I have read and agree to the 
-        <a href="#" onclick="GB_show('Terms of Use','<?php echo $CFG['GEN']['TOSpage'];?>',700,500);return false;">
-        Terms of Use</a></label></span><br class=form />
+        <button type="button" class="linkbutton" onclick="GB_show('Terms of Use','<?php echo $CFG['GEN']['TOSpage'];?>',700,500);return false;">
+        Terms of Use</button></label></span><br class=form />
 
     <p><button type=submit id=step3btn disabled>Request Account</button></p>
 </div>

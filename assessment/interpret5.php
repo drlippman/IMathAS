@@ -33,7 +33,9 @@ function interpret($blockname,$anstype,$str,$countcnt=1,$included_qs=[])
 		$str = preg_replace_callback('/(include|import)qtextfrom\((\d+)\)/',function($m) use ($included_qs) { return getquestionqtext($m, $included_qs); }, $str);
 		$str = str_replace('"','\"',$str);
 		$str = str_replace("\r\n","\n",$str);
-		$str = str_replace("\n\n","<br/><br/>\n",$str);
+		// convert blank lines to <br>s, but not inside script or style blocks
+		$newstr = preg_replace('~<(script|style)\b[^>]*>.*?</\1\s*>(*SKIP)(*FAIL)|\n\n~is', "<br/><br/>\n", $str);
+		$str = ($newstr === null) ? str_replace("\n\n","<br/><br/>\n",$str) : $newstr;
 		$str = removeDisallowedVarsString($str,$anstype,$countcnt,'"',$included_qs);
 		return $str;
 	} else {

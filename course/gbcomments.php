@@ -11,9 +11,9 @@
 		require_once "../footer.php";
 		exit;
 	}
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	if (isset($_GET['comtype'])) {
-		$comtype = $_GET['comtype'];
+		$comtype = Sanitize::simpleString($_GET['comtype']);
 	} else {
 		$comtype = 'stu';
 	}
@@ -49,31 +49,35 @@
 				$failures = array();
 				$successes = 0;
 
-				if ($_POST['useridtype']==0) {
-					$usercol = $_POST['usernamecol']-1;
-				} else if ($_POST['useridtype']==1) {
-					$usercol = $_POST['fullnamecol']-1;
+				$useridtype = Sanitize::onlyInt($_POST['useridtype'] ?? -1);
+				$usercol = 0;
+				if ($useridtype == 0) {
+					$usercol = Sanitize::onlyInt($_POST['usernamecol'] ?? 1) - 1;
+				} else if ($useridtype == 1) {
+					$usercol = Sanitize::onlyInt($_POST['fullnamecol'] ?? 1) - 1;
 				}
-				$scorecol = $_POST['gradecol']-1;
+				$scorecol = Sanitize::onlyInt($_POST['gradecol'] ?? 1) - 1;
+				$hashdr = Sanitize::onlyInt($_POST['hashdr'] ?? 0);
 
 				// $_FILES[]['tmp_name'] is not user provided. This is safe.
 				$handle = fopen_utf8(realpath($_FILES['userfile']['tmp_name']),'r');
-				if ($_POST['hashdr']==1) {
+				if ($hashdr == 1) {
 					$data = fgetcsv($handle,4096, ',', '"', '');
-				} else if ($_POST['hashdr']==2) {
+				} else if ($hashdr == 2) {
 					$data = fgetcsv($handle,4096, ',', '"', '');
 					$data = fgetcsv($handle,4096, ',', '"', '');
 				}
 				while (($data = fgetcsv($handle, 4096, ',', '"', '')) !== FALSE) {
+					if (!isset($data[$usercol]) || !isset($data[$scorecol])) { continue; }
 					$query = "SELECT imas_users.id FROM imas_users,imas_students WHERE imas_users.id=imas_students.userid AND imas_students.courseid=:cid AND ";
 					$qarr = array(':cid'=>$cid);
-					if ($_POST['useridtype']==0) {
+					if ($useridtype == 0) {
 						$query .= "imas_users.SID=:SID";
 						$qarr[':SID'] = Sanitize::stripHtmlTags($data[$usercol]);
-					} else if ($_POST['useridtype']==1) {
-						list($last,$first) = explode(',',$data[$usercol]);
-						$first = str_replace(' ','',$first);
-						$last = str_replace(' ','',$last);
+					} else if ($useridtype == 1) {
+						$nameparts = explode(',', $data[$usercol]);
+						$last = str_replace(' ', '', $nameparts[0] ?? '');
+						$first = str_replace(' ', '', $nameparts[1] ?? '');
 						$query .= "imas_users.FirstName=:first AND imas_users.LastName=:last";
 						$qarr[':first'] = Sanitize::stripHtmlTags($first);
 						$qarr[':last'] = Sanitize::stripHtmlTags($last);

@@ -71,6 +71,9 @@
 	10.4: quadratic < or >
     10.5: abs < or >
     10.6: abs <= or >=
+   piecewise endpoint tools (restrict the domain of an existing twopoint curve)
+	11.1: closed endpoint
+	11.2: open endpoint
 */
 
 var canvases = new Array();
@@ -115,6 +118,14 @@ var tpModeN = {
 	"9": 2, "9.1": 2, "9.2": 3, "9.3": 2,
 	"10": 3, "10.2": 3, "10.3": 3, "10.4": 3};
 var tpHasAsymp = { "7.4": 1, "7.5": 1, "8.2": 1, "8.5": 1, "8.6": 1};
+// twopoint types that are functions of x, so can have their domain restricted (piecewise answerformat).
+// A restricted curve has a .dom property on its tplines entry: {l: xpix|null, ls: 1|2, r: xpix|null, rs: 1|2}
+// where null means unbounded on that side, and 1/2 are closed/open endpoint dots
+var tpPiecewiseTypes = {
+	"5": 1, "5.1": 1, "6": 1, "6.2": 1, "6.3": 1, "6.5": 1, "6.6": 1, "6.7": 1,
+	"8": 1, "8.2": 1, "8.3": 1, "8.4": 1, "8.5": 1, "8.6": 1,
+	"9": 1, "9.1": 1, "9.2": 1, "9.3": 1};
+var epHover = null; // preview of endpoint placement in endpoint tool modes
 
 function reset() {
 	clearAllDrawListners();
@@ -175,6 +186,11 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
         vispreview = false;
         ansformats.pop();
     }
+    var piecewise = false;
+    if (ansformats.indexOf('piecewise') > -1) {
+        piecewise = true;
+        ansformats.splice(ansformats.indexOf('piecewise'), 1);
+    }
 	var xmin = canvdata[2];
 	var xmax = canvdata[3];
 	var ymin = canvdata[4];
@@ -204,7 +220,7 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
         }
         $(".a11ydrawadd[data-qn="+tarnum+"]").prop('disabled', true);
     }
-	targets[tarnum] = {type:'a11y', el: tarel, vispreview: vispreview, xmin: xmin, xmax: xmax, ymin: ymin, ymax: ymax, imgborder: imgborder, imgwidth: imgwidth, imgheight: imgheight};
+	targets[tarnum] = {type:'a11y', el: tarel, vispreview: vispreview, piecewise: piecewise, xmin: xmin, xmax: xmax, ymin: ymin, ymax: ymax, imgborder: imgborder, imgwidth: imgwidth, imgheight: imgheight};
     if (vispreview) {
         targets[tarnum].canv = document.getElementById("canvas"+tarnum);
     } 
@@ -359,16 +375,24 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
                 for (var j=0;j<tplines[tarnum][i].length;j++) {
                     tpvals.push(pixcoordstopointlist(tplines[tarnum][i][j], tarnum));
                 }
-                adda11ydraw(tarnum, tptypes[tarnum][i], tpvals.join(","));
+                var boundstr = '';
+                if (tpIsBounded(tarnum, i)) {
+                    var dom = tplines[tarnum][i].dom, bparts = [];
+                    if (dom.l !== null) { bparts.push('l:' + dom.ls + ':' + pixxtocoord(dom.l, tarnum)); }
+                    if (dom.r !== null) { bparts.push('r:' + dom.rs + ':' + pixxtocoord(dom.r, tarnum)); }
+                    boundstr = bparts.join('|');
+                }
+                adda11ydraw(tarnum, tptypes[tarnum][i], tpvals.join(","), boundstr);
             }
             for (var i=0;i<ineqlines[tarnum].length;i++) {
                 adda11ydraw(tarnum, ineqtypes[tarnum][i], pixcoordstopointlist(ineqlines[tarnum][i][0], tarnum)+","+pixcoordstopointlist(ineqlines[tarnum][i][1], tarnum)+","+pixcoordstopointlist(ineqlines[tarnum][i][2], tarnum));
             }
         } else if (thisdrawla != null) {
             for (var i=0;i<thisdrawla.length;i++) {
-                //format:  mode, "entered answer"
+                //format:  mode, "entered answer"[, "piecewise bounds"]
                 //but somehow have to preserve parens in the entered answer??
-                adda11ydraw(tarnum, thisdrawla[i][0], thisdrawla[i][1].replace(/\[/g,"(").replace(/\]/g,")"));
+                adda11ydraw(tarnum, thisdrawla[i][0], thisdrawla[i][1].replace(/\[/g,"(").replace(/\]/g,")"),
+                    (thisdrawla[i].length > 2) ? String(thisdrawla[i][2]).replace(/\[/g,"(").replace(/\]/g,")") : '');
             }
         }
     }
@@ -378,7 +402,7 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
 
 }
 
-function adda11ydraw(tarnum,initmode,defval) {
+function adda11ydraw(tarnum,initmode,defval,defbounds) {
 	var thistarg = targets[tarnum];
 	var mode = (typeof initmode === 'undefined' || initmode === null || initmode === '')
 		? document.getElementById("a11ydrawnew"+tarnum).value : initmode;
@@ -390,7 +414,7 @@ function adda11ydraw(tarnum,initmode,defval) {
     html = numname;
     html += thistarg.moderef[mode].descr + '.<br/>';
 	html += '<label><span class="a11ydrawinstr"></span><br/>';
-    html += '<input type="text" value="'+val+'" data-n="'+thistarg.moderef[mode].inN+'" ' + disabled;
+    html += '<input type="text" class="a11ydrawpts" value="'+val+'" data-n="'+thistarg.moderef[mode].inN+'" ' + disabled;
     html += 'onblur="imathasDraw.updatea11ydraw(this)" ';
     html += 'onkeydown="if(event.key===\'Enter\'){event.preventDefault();imathasDraw.updatea11ydraw(this,true);}"/></label>';
 	html += '<button type="button" class="imgbutton" onclick="imathasDraw.removea11ydraw(this)"' + disabled + '>';
@@ -398,9 +422,194 @@ function adda11ydraw(tarnum,initmode,defval) {
 	var li = $("<li>", {class:"a11ydrawrow", "data-mode":mode}).html(html);
 	$(thistarg.el).append(li);
 	li.find(".a11ydrawinstr").text(thistarg.moderef[mode].input);
-	if (!defval) {
-		li.find("input").focus();
+	if (thistarg.piecewise && tpPiecewiseTypes.hasOwnProperty(mode)) {
+		var addbtn = $("<button>", {type: "button", class: "a11yaddbound", text: _("Add bound")})
+			.prop('disabled', targetOuts[tarnum].disabled)
+			.on('click', function() {
+				adda11ybound(li, tarnum, 'l', 1, '', true);
+			});
+		li.find("label").first().after($("<div>", {class: "a11ybounds"}), addbtn);
+		if (defbounds) {
+			var bparts = defbounds.split('|');
+			for (var i=0; i<bparts.length; i++) {
+				var bpart = bparts[i].split(':');
+				if (bpart.length == 3) {
+					adda11ybound(li, tarnum, bpart[0], bpart[1], bpart[2], false);
+				}
+			}
+		}
 	}
+	if (!defval) {
+		li.find("input").first().focus();
+	}
+}
+
+// piecewise bound on a keyboard-entry twopoint element:
+//   "The graph ends on the [left/right] at x = [__] with a [closed/open dot]"
+function adda11ybound(li, tarnum, side, style, xval, dofocus) {
+	var existing = li.find(".a11yboundrow");
+	if (existing.length >= 2) { return; }
+	if (existing.length == 1) {
+		side = (existing.find(".a11ybside").val() == 'l') ? 'r' : 'l';
+	}
+	var isdisabled = targetOuts[tarnum].disabled;
+	var row = $("<div>", {class: "a11yboundrow"});
+	var sidesel = $("<select>", {class: "a11ybside"}).append(
+		$("<option>", {value: "l", text: _("left")}),
+		$("<option>", {value: "r", text: _("right")})
+	).val(side);
+	var xin = $("<input>", {type: "text", class: "a11ybx", size: 8}).val(xval);
+	var stylesel = $("<select>", {class: "a11ybstyle"}).append(
+		$("<option>", {value: "1", text: _("closed dot")}),
+		$("<option>", {value: "2", text: _("open dot")})
+	).val(String(style) == '2' ? '2' : '1');
+	var rembtn = $("<button>", {type: "button", class: "imgbutton", text: _("Remove bound")});
+	row.append(
+		$("<label>").append(document.createTextNode(_("The graph ends on the") + ' '), sidesel), ' ',
+		$("<label>").append(document.createTextNode(_("at x =") + ' '), xin), ' ',
+		$("<label>").append(document.createTextNode(_("with a") + ' '), stylesel), ' ',
+		rembtn
+	);
+	row.find("select,input,button").prop('disabled', isdisabled);
+	sidesel.on('change', function() {
+		// only one bound per side; flip the other bound
+		var other = li.find(".a11yboundrow").not(row);
+		if (other.length > 0) {
+			other.find(".a11ybside").val(sidesel.val() == 'l' ? 'r' : 'l');
+		}
+		updatea11ybound(row);
+	});
+	stylesel.on('change', function() { updatea11ybound(row); });
+	xin.on('blur', function() { updatea11ybound(row); });
+	xin.on('keydown', function(event) {
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			updatea11ybound(row, true);
+		}
+	});
+	rembtn.on('click', function() {
+		var qn = parseInt(li.closest('.a11ydraw').attr("id").substring(8));
+		row.remove();
+		li.find(".a11yaddbound").show().focus();
+		setariastatus(_('Removed bound'));
+		encodea11ydraw(qn);
+	});
+	li.find(".a11ybounds").append(row);
+	li.find(".a11yaddbound").toggle(li.find(".a11yboundrow").length < 2);
+	if (dofocus) {
+		// start of the sentence, so its label "The graph ends on the" is read
+		sidesel.focus();
+	}
+}
+
+function updatea11ybound(row, fromEnter) {
+	var li = row.closest(".a11ydrawrow");
+	var qn = parseInt(li.closest('.a11ydraw').attr("id").substring(8));
+	encodea11ydraw(qn);
+	var res = row.data('bres');
+	if (res && res.err) {
+		if (res.err != 'empty') {
+			setariastatus(a11yBoundErrMsg(res.err));
+		}
+	} else if (res) {
+		var msg = (res.style == 2) ? _('Open dot at') : _('Closed dot at');
+		setariastatus(msg + ' (' + res.xv + ', ' + res.yv + ')');
+	} else if (fromEnter) {
+		setariastatus(_("Graph Updated"));
+	}
+}
+
+function a11yBoundErrMsg(err) {
+	if (err == 'badx') {
+		return _('Error: Enter a number for the x-value where the graph ends');
+	} else if (err == 'order') {
+		return _('Error: The left end of the graph must be to the left of the right end');
+	} else if (err == 'undef') {
+		return _('Error: The graph is not defined at this x-value');
+	}
+	return '';
+}
+
+// raw entered bounds for a keyboard-entry element, as "l:1:-2|r:2:3", to restore entry
+function getA11yBoundStr(li) {
+	var parts = [];
+	$(li).find(".a11yboundrow").each(function(k, row) {
+		var xstr = $(row).find(".a11ybx").val().replace(/["\\|:]/g, '').trim();
+		parts.push($(row).find(".a11ybside").val() + ':' + $(row).find(".a11ybstyle").val() + ':' + xstr);
+	});
+	return parts.join('|');
+}
+
+// sets the domain of twopoint curve tpidx from the bounds entered in li,
+// and records the result of each bound in its row's bres data
+function readA11yBounds(li, tarnum, tpidx) {
+	var thistarg = targets[tarnum];
+	var vals = [];
+	$(li).find(".a11yboundrow").each(function(k, row) {
+		var res = {
+			side: $(row).find(".a11ybside").val(),
+			style: parseInt($(row).find(".a11ybstyle").val()),
+			err: null
+		};
+		var xstr = $(row).find(".a11ybx").val().trim();
+		if (xstr === '') {
+			res.err = 'empty';
+		} else {
+			var xv;
+			try {
+				xv = evalMathParser(xstr);
+			} catch(e) {
+				xv = NaN;
+			}
+			if (!isFinite(xv)) {
+				res.err = 'badx';
+			} else {
+				res.xv = Math.round(xv*100)/100;
+				res.xp = (xv - thistarg.xmin)*thistarg.pixperx + thistarg.imgborder;
+			}
+		}
+		vals.push([row, res]);
+	});
+	if (vals.length == 2 && !vals[0][1].err && !vals[1][1].err &&
+		vals[0][1].side != vals[1][1].side
+	) {
+		var lo = (vals[0][1].side == 'l') ? vals[0][1] : vals[1][1];
+		var hi = (vals[0][1].side == 'l') ? vals[1][1] : vals[0][1];
+		if (lo.xp >= hi.xp) {
+			lo.err = 'order';
+			hi.err = 'order';
+		}
+	}
+	var dom = {l: null, ls: 1, r: null, rs: 1};
+	tplines[tarnum][tpidx].dom = dom;
+	for (var k=0; k<vals.length; k++) {
+		var res = vals[k][1];
+		if (!res.err) {
+			var yp = tpEvalY(tarnum, tpidx, res.xp);
+			if (!isFinite(yp)) {
+				res.err = 'undef';
+			} else {
+				dom[res.side] = res.xp;
+				dom[res.side+'s'] = res.style;
+				res.yv = Math.round(((thistarg.imgheight - yp - thistarg.imgborder)/thistarg.pixpery + thistarg.ymin)*100)/100;
+			}
+		}
+		$(vals[k][0]).data('bres', res);
+	}
+}
+
+function showA11yBoundErrors(tarnum) {
+	$("#a11ydraw"+tarnum).find(".a11yboundrow").each(function(k, row) {
+		var xin = $(row).find(".a11ybx");
+		$(row).find(".noticetext").remove();
+		xin.removeAttr('aria-invalid').removeAttr('aria-describedby');
+		var res = $(row).data('bres');
+		if (res && res.err && res.err != 'empty') {
+			var errid = uniqid('a11ydrawerr');
+			$(row).append($("<span>", {class: "noticetext", id: errid}).append('<br/>', document.createTextNode(a11yBoundErrMsg(res.err))));
+			xin.attr('aria-invalid', true).attr('aria-describedby', errid);
+		}
+	});
 }
 
 function removea11ydraw(el) {
@@ -486,6 +695,10 @@ function pixcoordstopointlist(vals,tarnum) {
 	y = Math.round(y*100)/100;
 	return "("+x+","+y+")";
 }
+function pixxtocoord(xp, tarnum) {
+	var thistarg = targets[tarnum];
+	return Math.round(((xp - thistarg.imgborder)/thistarg.pixperx + thistarg.xmin)*100)/100;
+}
 function encodea11ydraw(qn) {
     if (typeof qn == 'undefined') {
         qn = -1;
@@ -514,13 +727,15 @@ function encodea11ydraw(qn) {
 		var saveinput = [];
 		var afgroup = targets[tarnum].afgroup;
 		$("#a11ydraw"+tarnum).find(".a11ydrawrow").each(function(i,el) {
-            var input = $(el).find("input").val();
+            var input = $(el).find("input.a11ydrawpts").val();
             var mode = el.getAttribute('data-mode');
-            var expectedn = $(el).find("input").attr('data-n');
+            var expectedn = $(el).find("input.a11ydrawpts").attr('data-n');
 			if (mode == 0.8 || mode == 0.9) {
 				expectedn++; // adjust because we add a second point
 			}
-			saveinput.push("["+mode+',"'+input+'"]');
+			$(el).find(".a11yboundrow").data('bres', null);
+			var boundstr = getA11yBoundStr(el);
+			saveinput.push("["+mode+',"'+input+'"' + (boundstr !== '' ? ',"'+boundstr+'"' : '') + "]");
 			var outpts = [];
 			var outptsraw = [];
 			if (targets[tarnum].isnumberline && !input.match(/\(/)) {
@@ -591,15 +806,26 @@ function encodea11ydraw(qn) {
 				enclines.push('('+outpts.join('),(')+')');
                 lines[tarnum].push(outptsraw);
 			} else if (mode>=4 && mode<10) {
-				enctplines.push('('+mode+','+outpts.join(',')+')');
                 tplines[tarnum].push(outptsraw);
                 tptypes[tarnum].push(mode);
+                var tpidx = tplines[tarnum].length - 1;
+                var domenc = '';
+                if (thistarg.piecewise && tpPiecewiseTypes.hasOwnProperty(mode)) {
+                    readA11yBounds(el, tarnum, tpidx);
+                    if (tpIsBounded(tarnum, tpidx)) {
+                        domenc = encodeTPDomain(tarnum, tpidx);
+                    }
+                }
+				enctplines.push('('+mode+','+outpts.join(',')+domenc+')');
 			} else if (mode>=10) {
 				enctpineq.push('('+mode+','+outpts.join(',')+')');
                 ineqlines[tarnum].push(outptsraw);
                 ineqtypes[tarnum].push(mode);
 			}
 		});
+		if (thistarg.piecewise) {
+			showA11yBoundErrors(tarnum);
+		}
 		targetOuts[tarnum].value = enclines.join(';')+';;'+encdots.join(',')+';;'+encodots.join(',')+';;'+enctplines.join(',')+';;'+enctpineq.join(',')+';;'+saveinput.join(',');
 		$(targetOuts[tarnum]).trigger("input").trigger("change");
 	}
@@ -952,966 +1178,9 @@ function drawTarget(x,y,skipencode) {
 	}
 	ctx.strokeStyle = "rgb(0,0,255)";
 	for (var i=0;i<tplines[curTarget].length; i++) {
-		if (tptypes[curTarget][i]==4.1 || tptypes[curTarget][i]==4.2) {//solid triangle or square marker
-			var mx = tplines[curTarget][i][0][0];
-			var my = tplines[curTarget][i][0][1];
-			ctx.beginPath();
-			if (tptypes[curTarget][i]==4.1) {
-				ctx.moveTo(mx, my-6);
-				ctx.lineTo(mx+6, my+5);
-				ctx.lineTo(mx-6, my+5);
-				ctx.closePath();
-			} else {
-				ctx.rect(mx-5, my-5, 10, 10);
-			}
-			ctx.fill();
-			ctx.beginPath();
-		} else if (tptypes[curTarget][i]>=5 && tptypes[curTarget][i]<5.5) {//if a tpline
-			var slope = null;
-			var x2 = null;
-			var y2 = null; var u, uperp;
-			if (tplines[curTarget][i].length==2) {  //if two points set
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {  //one point set, use mouse pos for third
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null) { //at least one point set
-				if (tptypes[curTarget][i]==5.3 || tptypes[curTarget][i]==5.4) {
-					ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
-					ctx.lineTo(x2,y2);
-					if (tptypes[curTarget][i]==5.4) {
-						var u = [x2 - tplines[curTarget][i][0][0], y2 - tplines[curTarget][i][0][1]];
-						var d = Math.sqrt(u[0]*u[0]+u[1]*u[1]);
-						if (d > 0.0001) {
-						 	 u = [u[0]/d, u[1]/d];
-						 	 uperp = [-u[1],u[0]];
-						 	 ctx.moveTo(x2 - 15*u[0]-4*uperp[0],y2-15*u[1]-5*uperp[1]);
-						 	 ctx.lineTo(x2,y2);
-						 	 ctx.moveTo(x2 - 15*u[0]+4*uperp[0],y2-15*u[1]+5*uperp[1]);
-						 	 ctx.lineTo(x2,y2);
-						 }
-					}
-				} else {
-					if (x2!=tplines[curTarget][i][0][0]) {
-						var slope = (y2 - tplines[curTarget][i][0][1])/(x2-tplines[curTarget][i][0][0]);
-					}
-					if (Math.abs(x2-tplines[curTarget][i][0][0])<1 || Math.abs(slope)>100) { //vert line
-						//document.getElementById("ans0-0").innerHTML = 'vert';
-						if (tptypes[curTarget][i]==5.1) {
-							ctx.dashedLine(tplines[curTarget][i][0][0],0,tplines[curTarget][i][0][0],targets[curTarget].imgheight);
-						} else if (tptypes[curTarget][i]==5.2) {
-							ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
-							if (y2>tplines[curTarget][i][0][1]) {
-								ctx.lineTo(tplines[curTarget][i][0][0],targets[curTarget].imgheight);
-							} else {
-								ctx.lineTo(tplines[curTarget][i][0][0],0);
-							}
-						} else {
-							ctx.moveTo(tplines[curTarget][i][0][0],0);
-							ctx.lineTo(tplines[curTarget][i][0][0],targets[curTarget].imgheight);
-						}
-					} else {
-						var yleft = tplines[curTarget][i][0][1] - slope*tplines[curTarget][i][0][0];
-						var yright = tplines[curTarget][i][0][1] + slope*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]);
-
-						//document.getElementById("ans0-0").innerHTML = slope;
-						var yleft = tplines[curTarget][i][0][1] - slope*tplines[curTarget][i][0][0];
-						var yright = tplines[curTarget][i][0][1] + slope*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]);
-						if (tptypes[curTarget][i]==5.1) {
-							ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],targets[curTarget].imgwidth,yright);
-							ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],0,yleft);
-						} else if (tptypes[curTarget][i]==5.2) {
-							ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
-							if (x2>tplines[curTarget][i][0][0]) {
-								ctx.lineTo(targets[curTarget].imgwidth,yright);
-							} else {
-								ctx.lineTo(0,yleft);
-							}
-						} else {
-							//TODO:  fix for very large slopes;
-							ctx.moveTo(0,yleft);
-							ctx.lineTo(targets[curTarget].imgwidth,yright);
-						}
-					}
-				}
-			}
-		} else if (tptypes[curTarget][i]==5.9) { //if a tp rectangle
-			var y2 = null;
-			var x2 = null;
-			if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null) {
-				var x1 = tplines[curTarget][i][0][0];
-				var y1 = tplines[curTarget][i][0][1];
-				ctx.moveTo(x1,y1);
-				ctx.lineTo(x2,y1);
-				ctx.lineTo(x2,y2);
-				ctx.lineTo(x1,y2);
-				ctx.closePath();
-				ctx.save();
-				ctx.fillStyle = "rgba(0,0,255,0.2)"; // 20% opacity fill matching the rgb(0,0,255) stroke used for tplines
-				ctx.fill();
-				ctx.restore();
-			}
-		} else if (tptypes[curTarget][i]==5.8) { //if a tp trapezoid
-			var y2 = null;
-			var x2 = null;
-			if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null) {
-				var x1 = tplines[curTarget][i][0][0];
-				var y1 = tplines[curTarget][i][0][1];
-				var originy = targets[curTarget].ymax*targets[curTarget].pixpery + targets[curTarget].imgborder;
-				ctx.moveTo(x1,originy);
-				ctx.lineTo(x1,y1);
-				ctx.lineTo(x2,y2);
-				ctx.lineTo(x2,originy);
-				ctx.closePath();
-				ctx.save();
-				ctx.fillStyle = "rgba(0,0,255,0.2)"; // 20% opacity fill matching the rgb(0,0,255) stroke used for tplines
-				ctx.fill();
-				ctx.restore();
-			}
-		} else if (tptypes[curTarget][i]==6 || tptypes[curTarget][i]==6.1 || tptypes[curTarget][i]==6.2) {//if a tp parabola
-			var y2 = null;
-			var x2 = null;
-			if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null) {
-				if (tptypes[curTarget][i]==6) {
-					if (y2==tplines[curTarget][i][0][1]) {
-						ctx.moveTo(0,y2);
-						ctx.lineTo(targets[curTarget].imgwidth,y2);
-					} else if (x2 == tplines[curTarget][i][0][0]) {
-						ctx.moveTo(x2,tplines[curTarget][i][0][1]);
-						if (y2>tplines[curTarget][i][0][1]) {
-							ctx.lineTo(x2,targets[curTarget].imgheight);
-						} else {
-							ctx.lineTo(x2,0);
-						}
-					} else {
-						var stretch = (y2 - tplines[curTarget][i][0][1])/((x2 - tplines[curTarget][i][0][0])*(x2 - tplines[curTarget][i][0][0]));
-						if (y2>tplines[curTarget][i][0][1]) {
-							//crosses at y=imgheight
-							var inta = Math.sqrt((targets[curTarget].imgheight - tplines[curTarget][i][0][1])/stretch)+tplines[curTarget][i][0][0];
-							var intb = -1*Math.sqrt((targets[curTarget].imgheight - tplines[curTarget][i][0][1])/stretch)+tplines[curTarget][i][0][0];
-							var cnty = tplines[curTarget][i][0][1] - (targets[curTarget].imgheight - tplines[curTarget][i][0][1]);
-							var qy = targets[curTarget].imgheight;
-						} else {
-							var inta = Math.sqrt((0 - tplines[curTarget][i][0][1])/stretch)+tplines[curTarget][i][0][0];
-							var intb = -1*Math.sqrt((0 - tplines[curTarget][i][0][1])/stretch)+tplines[curTarget][i][0][0];
-							var cnty = 2*tplines[curTarget][i][0][1];
-							var qy = 0;
-						}
-						var cp1x = inta + 2.0/3.0*(tplines[curTarget][i][0][0] - inta);
-						var cp1y = qy + 2.0/3.0*(cnty - qy);
-						var cp2x = cp1x + (intb - inta)/3.0;
-						var cp2y = cp1y;
-						ctx.moveTo(inta,qy);
-						ctx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,intb,qy);
-					}
-				} else if (tptypes[curTarget][i]==6.1) {
-					if (x2==tplines[curTarget][i][0][0]) {
-						ctx.moveTo(x2,0);
-						ctx.lineTo(x2,targets[curTarget].imgheight);
-					} else if (y2 == tplines[curTarget][i][0][1]) {
-						ctx.moveTo(tplines[curTarget][i][0][0],y2);
-						if (x2>tplines[curTarget][i][0][0]) {
-							ctx.lineTo(targets[curTarget].imgwidth,y2);
-						} else {
-							ctx.lineTo(0,y2);
-						}
-					} else {
-						var stretch = (x2 - tplines[curTarget][i][0][0])/((y2 - tplines[curTarget][i][0][1])*(y2 - tplines[curTarget][i][0][1]));
-						if (x2>tplines[curTarget][i][0][0]) {
-							//crosses at x=imgwidth
-							var inta = Math.sqrt((targets[curTarget].imgwidth - tplines[curTarget][i][0][0])/stretch)+tplines[curTarget][i][0][1];
-							var intb = -1*Math.sqrt((targets[curTarget].imgwidth - tplines[curTarget][i][0][0])/stretch)+tplines[curTarget][i][0][1];
-							var cntx = tplines[curTarget][i][0][0] - (targets[curTarget].imgwidth - tplines[curTarget][i][0][0]);
-							var qx = targets[curTarget].imgwidth;
-						} else {
-							var inta = Math.sqrt((0 - tplines[curTarget][i][0][0])/stretch)+tplines[curTarget][i][0][1];
-							var intb = -1*Math.sqrt((0 - tplines[curTarget][i][0][0])/stretch)+tplines[curTarget][i][0][1];
-							var cntx = 2*tplines[curTarget][i][0][0];
-							var qx = 0;
-						}
-						var cp1y = inta + 2.0/3.0*(tplines[curTarget][i][0][1] - inta);
-						var cp1x = qx + 2.0/3.0*(cntx - qx);
-						var cp2y = cp1y + (intb - inta)/3.0;
-						var cp2x = cp1x;
-						ctx.moveTo(qx,inta);
-						ctx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,qx,intb);
-					}
-				} else if (tptypes[curTarget][i]==6.2) {
-					if (y2==tplines[curTarget][i][0][1]) {
-						ctx.moveTo(tplines[curTarget][i][0][0],y2);
-						ctx.lineTo(x2 < tplines[curTarget][i][0][0] ? 0 : targets[curTarget].imgwidth,y2);
-					} else if (x2 == tplines[curTarget][i][0][0]) {
-						ctx.moveTo(x2,tplines[curTarget][i][0][1]);
-						if (y2>tplines[curTarget][i][0][1]) {
-							ctx.lineTo(x2,targets[curTarget].imgheight);
-						} else {
-							ctx.lineTo(x2,0);
-						}
-					} else {
-						var stretch = (y2 - tplines[curTarget][i][0][1])/((x2 - tplines[curTarget][i][0][0])*(x2 - tplines[curTarget][i][0][0]));
-						var xm = (x2 < tplines[curTarget][i][0][0]) ? -1 : 1;
-                        if (y2>tplines[curTarget][i][0][1]) {
-							//crosses at y=imgheight
-                            var xs = Math.sqrt((targets[curTarget].imgheight - tplines[curTarget][i][0][1])/stretch);
-							var qy = targets[curTarget].imgheight;
-						} else {
-                            var xs = Math.sqrt((0 - tplines[curTarget][i][0][1])/stretch);
-							var qy = 0;
-						}
-                        if (x2 < tplines[curTarget][i][0][0]) {
-                            xs *= -1;
-                        }
-						var cp1x = tplines[curTarget][i][0][0] + 1.0/3.0*xs;
-						var cp1y = tplines[curTarget][i][0][1];
-						var cp2x = tplines[curTarget][i][0][0] + 2.0/3.0*xs;
-						var cp2y = tplines[curTarget][i][0][1] + 1.0/3.0*stretch*xs*xs;
-						ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
-						ctx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,tplines[curTarget][i][0][0] + xs,qy);
-					}
-                }
-			}
-		} else if (tptypes[curTarget][i]==6.7) {//if a 3p parab
-			var y2 = null;
-			var x2 = null;
-			var y3 = null;
-			var x3 = null;
-			if (tplines[curTarget][i].length==3) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-				x3 = tplines[curTarget][i][2][0];
-				y3 = tplines[curTarget][i][2][1];
-			} else if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-				x3 = x;
-				y3 = y;
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			if (x3 != null && x1!=x2 && x2!=x3) {
-				var x1 = tplines[curTarget][i][0][0];
-				var y1 = tplines[curTarget][i][0][1];
-				if (y1==y2 && y3==y2) {
-					ctx.moveTo(0,y3);
-					ctx.lineTo(targets[curTarget].imgwidth,y3);
-				} else {
-					var a = (x1*(y3-y2) + x2*(y1-y3) + x3*(y2-y1))/((x1-x2)*(x1-x3)*(x2-x3));
-					var b = (y2-y1)/(x2-x1) - a*(x1+x2);
-					var c = y1 - a*x1*x1 - b*x1;
-					var h = -b/(2*a);
-					var k  = (4*a*c - b*b)/(4*a);
-					if (a>0) {
-						//crosses at y=imgheight
-						var inta = Math.sqrt((targets[curTarget].imgheight - k)/a)+h;
-						var intb = -1*Math.sqrt((targets[curTarget].imgheight - k)/a)+h;
-						var cnty = k - (targets[curTarget].imgheight - k);
-						var qy = targets[curTarget].imgheight;
-					} else {
-						var inta = Math.sqrt((0 - k)/a)+h;
-						var intb = -1*Math.sqrt((0 - k)/a)+h;
-						var cnty = 2*k;
-						var qy = 0;
-					}
-					var cp1x = inta + 2.0/3.0*(h - inta);
-					var cp1y = qy + 2.0/3.0*(cnty - qy);
-					var cp2x = cp1x + (intb - inta)/3.0;
-					var cp2y = cp1y;
-					ctx.moveTo(inta,qy);
-					ctx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,intb,qy);
-				}
-			}
-		} else if (tptypes[curTarget][i]==6.5) {//if a tp sqrtt
-			var y2 = null;
-			var x2 = null;
-			if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null && x2!=tplines[curTarget][i][0][0]) {
-				if (y2==tplines[curTarget][i][0][1]) {
-					ctx.moveTo(tplines[curTarget][i][0][0],y2);
-					if (x2 > tplines[curTarget][i][0][0]) {
-						ctx.lineTo(targets[curTarget].imgwidth,y2);
-					} else {
-						ctx.lineTo(0,y2);
-					}
-				} else {
-					var flip = (x2 < tplines[curTarget][i][0][0])?-1:1;
-					var stretch = (y2-tplines[curTarget][i][0][1])/Math.sqrt(flip*(x2-tplines[curTarget][i][0][0]));
-					ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
-					curx = tplines[curTarget][i][0][0]; cury = tplines[curTarget][i][0][1];
-
-					do {
-						curx += flip*3;
-                        cury = stretch*Math.sqrt(flip*(curx - tplines[curTarget][i][0][0])) + tplines[curTarget][i][0][1];
-						ctx.lineTo(curx, cury);
-					} while (curx > 0 && curx < targets[curTarget].imgwidth && cury > 0 && cury < targets[curTarget].imgheight);
-				}
-			}
-		} else if (tptypes[curTarget][i]==6.3) {//if a tp cubic
-			var y2 = null;
-			var x2 = null;
-			if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null && x2!=tplines[curTarget][i][0][0]) {
-				if (y2==tplines[curTarget][i][0][1]) {
-					ctx.moveTo(0,y2);
-					ctx.lineTo(targets[curTarget].imgwidth,y2);
-				} else {
-					var stretch = (y2-tplines[curTarget][i][0][1])/safepow(x2-tplines[curTarget][i][0][0], 3);
-					var cury = 0;
-					for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 1) {
-						cury = stretch*safepow(curx-tplines[curTarget][i][0][0],3) + tplines[curTarget][i][0][1];
-						if (cury<-100) { cury = -100;}
-						if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
-						if (curx==0) {
-							ctx.moveTo(curx,cury);
-						} else {
-							ctx.lineTo(curx,cury);
-						}
-					}
-				}
-			}
-		} else if (tptypes[curTarget][i]==6.6) {//if a tp cube root
-			var y2 = null;
-			var x2 = null;
-			if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null && x2!=tplines[curTarget][i][0][0]) {
-				if (y2==tplines[curTarget][i][0][1]) {
-					ctx.moveTo(0,y2);
-					ctx.lineTo(targets[curTarget].imgwidth,y2);
-				} else {
-					var stretch = (y2-tplines[curTarget][i][0][1])/safepow(x2-tplines[curTarget][i][0][0], 1/3);
-					var cury = 0;
-					for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 1) {
-						cury = stretch*safepow(curx-tplines[curTarget][i][0][0], 1/3) + tplines[curTarget][i][0][1];
-						//if (curx==90) {console.log(originy+","+tplines[curTarget][i][0][0]+","+tplines[curTarget][i][0][1]+","+curx+","+cury)};
-						if (cury<-100) { cury = -100;}
-						if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
-						if (curx==0) {
-							ctx.moveTo(curx,cury);
-						} else {
-							ctx.lineTo(curx,cury);
-						}
-					}
-				}
-			}
-		} else if (tptypes[curTarget][i]>=7 && tptypes[curTarget][i]<8) {//if a tp circle
-			var y2 = null;
-			var x2 = null;
-			if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null && (x2!=tplines[curTarget][i][0][0] || y2!=tplines[curTarget][i][0][1])) {
-				if (tptypes[curTarget][i]==7) { //is a tp circle
-                    // old code: required square grid
-					//var rad = Math.sqrt((x2-tplines[curTarget][i][0][0])*(x2-tplines[curTarget][i][0][0]) + (y2-tplines[curTarget][i][0][1])*(y2-tplines[curTarget][i][0][1]));
-					//ctx.arc(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],rad,0,2*Math.PI,true);
-                    // new code: draw as ellipse
-                    var dx = Math.abs(x2-tplines[curTarget][i][0][0]);
-					var dy = Math.abs(y2-tplines[curTarget][i][0][1]);
-                    // convert to coordinate values to find radius
-                    var dxv = dx / targets[curTarget].pixperx;
-                    var dyv = dy / targets[curTarget].pixpery;
-                    var rad = Math.sqrt(dxv*dxv+dyv*dyv);
-                    ctx.save(); // save state
-					ctx.beginPath();
-                    // scale to grid
-                    var rx = rad*targets[curTarget].pixperx;
-                    var ry = rad*targets[curTarget].pixpery;
-					ctx.translate(tplines[curTarget][i][0][0]-rx, tplines[curTarget][i][0][1]-ry);
-					ctx.scale(rx, ry);
-					ctx.arc(1, 1, 1, 0, 2 * Math.PI, false);
-					ctx.restore(); // restore to original state
-				} else if (tptypes[curTarget][i]==7.2) { //if a tp ellipse
-					var rx = Math.abs(x2-tplines[curTarget][i][0][0]);
-					var ry = Math.abs(y2-tplines[curTarget][i][0][1]);
-					if (curTPcurve==i || (dragObj != null && dragObj.num==i)) {
-						ctx.strokeStyle = "rgb(0,255,255)";
-						ctx.lineWidth = 1;
-						ctx.dashedLine(x2,y2,x2-2*(x2-tplines[curTarget][i][0][0]),y2,5);
-						ctx.dashedLine(x2,y2,x2,y2-2*(y2-tplines[curTarget][i][0][1]),5);
-						ctx.dashedLine(x2,y2-2*(y2-tplines[curTarget][i][0][1]),x2-2*(x2-tplines[curTarget][i][0][0]),y2-2*(y2-tplines[curTarget][i][0][1]),5);
-						ctx.dashedLine(x2-2*(x2-tplines[curTarget][i][0][0]),y2,x2-2*(x2-tplines[curTarget][i][0][0]),y2-2*(y2-tplines[curTarget][i][0][1]),5);
-						ctx.lineWidth = 2;
-					}
-					ctx.strokeStyle = "rgb(0,0,255)";
-					ctx.save(); // save state
-					ctx.beginPath();
-					ctx.translate(tplines[curTarget][i][0][0]-rx, tplines[curTarget][i][0][1]-ry);
-					ctx.scale(rx, ry);
-					ctx.arc(1, 1, 1, 0, 2 * Math.PI, false);
-					ctx.restore(); // restore to original state
-				} else if (tptypes[curTarget][i]==7.4) { //if a tp vert hyperbola
-					var b = Math.abs(x2-tplines[curTarget][i][0][0]);
-					var a = Math.abs(y2-tplines[curTarget][i][0][1]);
-					var m = Math.abs(a/b);
-					ctx.strokeStyle = asymcolor;
-					ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],targets[curTarget].imgwidth,tplines[curTarget][i][0][1]+m*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]));
-					ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],targets[curTarget].imgwidth,tplines[curTarget][i][0][1]-m*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]));
-					ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],0,tplines[curTarget][i][0][1]-m*tplines[curTarget][i][0][0]);
-					ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],0,tplines[curTarget][i][0][1]+m*tplines[curTarget][i][0][0]);
-					if (curTPcurve==i || (dragObj != null && dragObj.num==i)) {
-						ctx.strokeStyle = "rgb(0,255,255)";
-						ctx.lineWidth = 1;
-						ctx.dashedLine(x2,y2,x2-2*(x2-tplines[curTarget][i][0][0]),y2,5);
-						ctx.dashedLine(x2,y2,x2,y2-2*(y2-tplines[curTarget][i][0][1]),5);
-						ctx.dashedLine(x2,y2-2*(y2-tplines[curTarget][i][0][1]),x2-2*(x2-tplines[curTarget][i][0][0]),y2-2*(y2-tplines[curTarget][i][0][1]),5);
-						ctx.dashedLine(x2-2*(x2-tplines[curTarget][i][0][0]),y2,x2-2*(x2-tplines[curTarget][i][0][0]),y2-2*(y2-tplines[curTarget][i][0][1]),5);
-						ctx.lineWidth = 2;
-					}
-					ctx.beginPath();
-					ctx.strokeStyle = "rgb(0,0,255)";
-					for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 3) {
-						cury = tplines[curTarget][i][0][1] + Math.sqrt((Math.pow(curx-tplines[curTarget][i][0][0], 2)/(b*b) + 1)*a*a);
-						if (cury<-100) { cury = -100;}
-						if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
-						if (curx==0) {
-							ctx.moveTo(curx,cury);
-						} else {
-							ctx.lineTo(curx,cury);
-						}
-					}
-					ctx.stroke();
-					ctx.beginPath();
-					for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 3) {
-						cury = tplines[curTarget][i][0][1] - Math.sqrt((Math.pow(curx-tplines[curTarget][i][0][0], 2)/(b*b) + 1)*a*a);
-						if (cury<-100) { cury = -100;}
-						if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
-						if (curx==0) {
-							ctx.moveTo(curx,cury);
-						} else {
-							ctx.lineTo(curx,cury);
-						}
-					}
-				} else if (tptypes[curTarget][i]==7.5) { //if a tp horiz hyperbola
-					var a = Math.abs(x2-tplines[curTarget][i][0][0]);
-					var b = Math.abs(y2-tplines[curTarget][i][0][1]);
-					var m = Math.abs(b/a);
-					ctx.strokeStyle = asymcolor;
-					ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],targets[curTarget].imgwidth,tplines[curTarget][i][0][1]+m*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]));
-					ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],targets[curTarget].imgwidth,tplines[curTarget][i][0][1]-m*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]));
-					ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],0,tplines[curTarget][i][0][1]-m*tplines[curTarget][i][0][0]);
-					ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],0,tplines[curTarget][i][0][1]+m*tplines[curTarget][i][0][0]);
-					if (curTPcurve==i || (dragObj != null && dragObj.num==i)) {
-						ctx.strokeStyle = "rgb(0,255,255)";
-						ctx.lineWidth = 1;
-						ctx.dashedLine(x2,y2,x2-2*(x2-tplines[curTarget][i][0][0]),y2,5);
-						ctx.dashedLine(x2,y2,x2,y2-2*(y2-tplines[curTarget][i][0][1]),5);
-						ctx.dashedLine(x2,y2-2*(y2-tplines[curTarget][i][0][1]),x2-2*(x2-tplines[curTarget][i][0][0]),y2-2*(y2-tplines[curTarget][i][0][1]),5);
-						ctx.dashedLine(x2-2*(x2-tplines[curTarget][i][0][0]),y2,x2-2*(x2-tplines[curTarget][i][0][0]),y2-2*(y2-tplines[curTarget][i][0][1]),5);
-						ctx.lineWidth = 2;
-					}
-					ctx.beginPath();
-					ctx.strokeStyle = "rgb(0,0,255)";
-					for (var cury=0;cury < targets[curTarget].imgwidth+4;cury += 3) {
-						curx = tplines[curTarget][i][0][0] + Math.sqrt((Math.pow(cury-tplines[curTarget][i][0][1], 2)/(b*b) + 1)*a*a);
-						if (curx<-100) { curx = -100;}
-						if (curx>targets[curTarget].imgwidth+100) { curx=targets[curTarget].imgwidth+100;}
-						if (cury==0) {
-							ctx.moveTo(curx,cury);
-						} else {
-							ctx.lineTo(curx,cury);
-						}
-					}
-					ctx.stroke();
-					ctx.beginPath();
-					for (var cury=0;cury < targets[curTarget].imgwidth+4;cury += 3) {
-						curx = tplines[curTarget][i][0][0] - Math.sqrt((Math.pow(cury-tplines[curTarget][i][0][1], 2)/(b*b) + 1)*a*a);
-						if (curx<-100) { curx = -100;}
-						if (curx>targets[curTarget].imgwidth+100) { curx=targets[curTarget].imgwidth+100;}
-						if (cury==0) {
-							ctx.moveTo(curx,cury);
-						} else {
-							ctx.lineTo(curx,cury);
-						}
-					}
-				}
-			}
-		} else if (tptypes[curTarget][i]==8) {//if a tp absolute value
-			var slope = null;
-			var x2 = null;
-			var y2 = null;
-			if (tplines[curTarget][i].length==2) {  //if two points set
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {  //one point set, use mouse pos for third
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null) { //at least one point set
-				if (x2!=tplines[curTarget][i][0][0]) {
-					var slope = (y2 - tplines[curTarget][i][0][1])/(x2-tplines[curTarget][i][0][0]);
-					if (x2<tplines[curTarget][i][0][0]) {  //want slope on right
-						slope *= -1;
-					}
-				}
-				if (Math.abs(x2-tplines[curTarget][i][0][0])<1 || Math.abs(slope)>100) { //vert line
-					ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
-					if (y2>tplines[curTarget][i][0][1]) {
-						ctx.lineTo(tplines[curTarget][i][0][0],targets[curTarget].imgheight);
-					} else {
-						ctx.lineTo(tplines[curTarget][i][0][0],0);
-					}
-				} else {
-					var yleft = tplines[curTarget][i][0][1] + slope*tplines[curTarget][i][0][0];
-					var yright = tplines[curTarget][i][0][1] + slope*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]);
-					ctx.moveTo(0,yleft);
-					ctx.lineTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
-					ctx.lineTo(targets[curTarget].imgwidth,yright);
-
-				}
-
-			}
-		} else if (tptypes[curTarget][i]==8.3) {//if a tp exponential (unshifted)
-			var y2 = null;
-			var x2 = null;
-			if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null && x2!=tplines[curTarget][i][0][0]) {
-				if (y2==tplines[curTarget][i][0][1]) {
-					ctx.moveTo(0,y2);
-					ctx.lineTo(targets[curTarget].imgwidth,y2);
-				} else {
-					// (x1, y1) (x2, y2)
-					// b^(x2-x1) = y2/y1
-					// a = y1/b^x1
-
-					var originy = targets[curTarget].ymax*targets[curTarget].pixpery + targets[curTarget].imgborder;
-					var adjy1 = originy - tplines[curTarget][i][0][1];
-					var adjy2 = originy - y2;
-					if (adjy1*adjy2>0 && x2 != tplines[curTarget][i][0][0]) {
-						var expbase = safepow(adjy2/adjy1, 1/(x2-tplines[curTarget][i][0][0]));
-						var stretch = adjy2/safepow(expbase,x2);
-						ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
-						var cury = 0;
-						for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 3) {
-							cury = originy - stretch*safepow(expbase,curx);
-							if (cury<-100) { cury = -100;}
-							if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
-							if (curx==0) {
-								ctx.moveTo(curx,cury);
-							} else {
-								ctx.lineTo(curx,cury);
-							}
-						}
-					}
-				}
-			}
-		} else if (tptypes[curTarget][i]==8.4) {//if a tp log (unshifted)
-			var y2 = null;
-			var x2 = null;
-			if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null && x2!=tplines[curTarget][i][0][0] && y2!=tplines[curTarget][i][0][1]) {
-				// Treat as x = ab^y
-				// (x1, y1) (x2, y2)
-				// b^(y2-y1) = x2/x1
-				// a = x1/b^y1
-
-				var originx = -targets[curTarget].xmin*targets[curTarget].pixperx + targets[curTarget].imgborder;
-				var adjx1 = originx - tplines[curTarget][i][0][0];
-				var adjx2 = originx - x2;
-				if (adjx1*adjx2>0 && y2 != tplines[curTarget][i][0][1]) {
-					var expbase = safepow(adjx2/adjx1, 1/(y2-tplines[curTarget][i][0][1]));
-					var stretch = adjx2/safepow(expbase,y2);
-					ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
-					var cury = 0;
-					for (var cury=0;cury < targets[curTarget].imgheight+4;cury += 3) {
-						curx = originx - stretch*safepow(expbase,cury);
-						if (curx<-100) { curx = -100;}
-						if (curx>targets[curTarget].imgwidth+100) { curx=targets[curTarget].imgwidth+100;}
-						if (cury==0) {
-							ctx.moveTo(curx,cury);
-						} else {
-							ctx.lineTo(curx,cury);
-						}
-					}
-				}
-
-			}
-		} else if (tptypes[curTarget][i]==8.5) {//if a 3p exponential (shifted)
-			var y2 = null;
-			var x2 = null;
-			var y3 = null;
-			var x3 = null;
-			if (tplines[curTarget][i].length==3) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-				x3 = tplines[curTarget][i][2][0];
-				y3 = tplines[curTarget][i][2][1];
-			} else if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-				x3 = x;
-				y3 = y;
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			var y1 = tplines[curTarget][i][0][1];
-			ctx.strokeStyle = asymcolor;
-			ctx.dashedLine(5,y1,targets[curTarget].imgwidth,y1);
-			ctx.beginPath();
-			ctx.strokeStyle = "rgb(0,0,255)";
-			if (x3 != null && x3!=x2) {
-				if (y3==y2) {
-					ctx.moveTo(0,y3);
-					ctx.lineTo(targets[curTarget].imgwidth,y3);
-				} else {
-					// (x2, y2-y1) (x3, y3-y1)
-					// b^(x3-x2) = (y3-y1)/(y2-y1)
-					// a = (y3-y1)/b^x3
-
-					var adjy2 = y1 - y2;
-					var adjy3 = y1 - y3;
-					if (adjy2*adjy3>0 && x3 != x2) {
-						var expbase = safepow(adjy3/adjy2, 1/(x3-x2));
-						var stretch = adjy3/safepow(expbase,x3);
-						ctx.moveTo(x2,y2);
-						var cury = 0;
-						for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 3) {
-							cury = y1 - stretch*safepow(expbase,curx);
-							if (cury<-100) { cury = -100;}
-							if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
-							if (curx==0) {
-								ctx.moveTo(curx,cury);
-							} else {
-								ctx.lineTo(curx,cury);
-							}
-						}
-					}
-				}
-			}
-		} else if (tptypes[curTarget][i]==8.6) {//if a 3p log (shifted)
-			var y2 = null;
-			var x2 = null;
-			var y3 = null;
-			var x3 = null;
-			if (tplines[curTarget][i].length==3) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-				x3 = tplines[curTarget][i][2][0];
-				y3 = tplines[curTarget][i][2][1];
-			} else if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-				x3 = x;
-				y3 = y;
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			var x1 = tplines[curTarget][i][0][0];
-			ctx.strokeStyle = asymcolor;
-			ctx.dashedLine(x1,5,x1,targets[curTarget].imgheight);
-			ctx.beginPath();
-			ctx.strokeStyle = "rgb(0,0,255)";
-			if (x3 != null && x3!=x2 && y3!=y2) {
-				// treat as x = ab^y + c
-				// (x2-x1, y2) (x3-x1, y3)
-				// b^(y3-y2) = (x3-x1)/(x2-x1)
-				// a = (x2-x1)/b^y2
-
-				var adjx2 = x2 - x1;
-				var adjx3 = x3 - x1;
-				if (adjx2*adjx3>0) {
-					var expbase = safepow(adjx3/adjx2, 1/(y3-y2));
-					var stretch = adjx3/safepow(expbase,y3);
-					ctx.moveTo(x2,y2);
-					var curx = 0;
-					for (var cury=0;cury < targets[curTarget].imgheight+4;cury += 3) {
-						curx = x1 + stretch*safepow(expbase,cury);
-						if (curx<-100) { curx = -100;}
-						if (curx>targets[curTarget].imgwidth+100) { curx=targets[curTarget].imgwidth+100;}
-						if (cury==0) {
-							ctx.moveTo(curx,cury);
-						} else {
-							ctx.lineTo(curx,cury);
-						}
-					}
-				}
-			}
-		} else if (tptypes[curTarget][i]==8.2) {//if a tp linear/linear rational
-			var y2 = null;
-			var x2 = null;
-			if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			ctx.strokeStyle = asymcolor;
-			ctx.dashedLine(5,tplines[curTarget][i][0][1],targets[curTarget].imgwidth,tplines[curTarget][i][0][1]);
-			ctx.dashedLine(tplines[curTarget][i][0][0],5,tplines[curTarget][i][0][0],targets[curTarget].imgheight);
-			ctx.beginPath();
-			ctx.strokeStyle = "rgb(0,0,255)";
-			if (x2 != null && x2!=tplines[curTarget][i][0][0] && y2!=tplines[curTarget][i][0][1]) {
-
-				//y = c/(x-p) + k
-				var stretch = (y2 - tplines[curTarget][i][0][1])*(x2 - tplines[curTarget][i][0][0]);
-
-				for (var curx=tplines[curTarget][i][0][0]-1;curx>-4;curx -= 3) {
-					cury = stretch/(curx - tplines[curTarget][i][0][0]) + tplines[curTarget][i][0][1];
-					if (cury<-100) { cury = -100;}
-					if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
-					if (curx==tplines[curTarget][i][0][0]-1) {
-						ctx.moveTo(curx,cury);
-					} else {
-						ctx.lineTo(curx,cury);
-					}
-				}
-				for (var curx=tplines[curTarget][i][0][0]+1;curx<targets[curTarget].imgwidth+4;curx += 3) {
-					cury = stretch/(curx - tplines[curTarget][i][0][0]) + tplines[curTarget][i][0][1];
-					if (cury<-100) { cury = -100;}
-					if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
-					if (curx==tplines[curTarget][i][0][0]+1) {
-						ctx.moveTo(curx,cury);
-					} else {
-						ctx.lineTo(curx,cury);
-					}
-				}
-				ctx.stroke();
-			}
-		} else if (tptypes[curTarget][i]==9  || tptypes[curTarget][i]==9.1 ) {//if a tp sin/cos
-			var y2 = null;
-			var x2 = null;
-			if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null && x2!=tplines[curTarget][i][0][0]) {
-				if (y2==tplines[curTarget][i][0][1]) {
-					ctx.moveTo(0,y2);
-					ctx.lineTo(targets[curTarget].imgwidth,y2);
-				} else {
-					if (tptypes[curTarget][i]==9) {
-						var amp = -1*Math.abs(y2-tplines[curTarget][i][0][1])/2;
-						var mid = (y2+tplines[curTarget][i][0][1])/2;
-						var stretch = Math.PI/Math.abs(x2-tplines[curTarget][i][0][0]);
-						var horizs = (y2 < tplines[curTarget][i][0][1])?x2:tplines[curTarget][i][0][0];
-					} else if (tptypes[curTarget][i]==9.1) {
-						var amp = -1*Math.abs(y2-tplines[curTarget][i][0][1]);
-						var mid = tplines[curTarget][i][0][1];
-						var stretch = 0.5*Math.PI/Math.abs(x2-tplines[curTarget][i][0][0]);
-						var horizs = (y2 < tplines[curTarget][i][0][1])?x2:(x2+2*Math.abs(x2-tplines[curTarget][i][0][0]));
-					}
-
-					var cury = 0;
-					for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 3) {
-						cury = amp*Math.cos(stretch*(curx - horizs)) + mid;
-						if (curx==0) {
-							ctx.moveTo(curx,cury);
-						} else {
-							ctx.lineTo(curx,cury);
-						}
-					}
-				}
-			}
-		} else if (tptypes[curTarget][i]==9.2) {//if a tp tangent
-			var y2 = null;
-			var x2 = null;
-			var y3 = null;
-			var x3 = null;
-			if (tplines[curTarget][i].length==3) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-				x3 = tplines[curTarget][i][2][0];
-				y3 = tplines[curTarget][i][2][1];
-			} else if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-				x3 = x;
-				y3 = y;
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			var x1 = tplines[curTarget][i][0][0];
-			var y1 = tplines[curTarget][i][0][1];
-			var asymp = [];
-			if (x2 != null && Math.abs(x2-x1)>2) {
-				// draw asymptotes
-				// y = atan(b(x-h))+k    b=pi/period
-				ctx.strokeStyle = asymcolor;
-				var mid = y1;
-				var horizs = x1;
-				var period = 2*Math.round(Math.abs(x2-x1));
-				var n=0;
-				while (x2 + period*n < targets[curTarget].imgwidth) {
-					// draw asymptote
-					ctx.dashedLine(x2 + period*n,0,x2 + period*n,targets[curTarget].imgheight);
-					asymp.push(x2 + period*n);
-					n++;
-				}
-				n=-1;
-				while (x2 + period*n > 0) {
-					// draw asymptote
-					ctx.dashedLine(x2 + period*n,0,x2 + period*n,targets[curTarget].imgheight);
-					asymp.push(x2 + period*n);
-					n--;
-				}
-				ctx.beginPath();
-				ctx.strokeStyle = "rgb(0,0,255)";
-				if (x3 != null && x3!=x2 && x3!=x1 && y3!=y1 && (Math.round(Math.abs(2*(x3-x1)))%period) != 0) {
-					// draw curve
-					// y = atan(b(x-h))+k    b=pi/period
-					var stretch = Math.PI/period;
-					var amp = (y3-y1)/Math.tan(stretch*(x3-x1));
-					
-					asymp.push(targets[curTarget].imgwidth+1);
-					asymp.sort(function(a,b) { return a - b; });
-
-					var leftstart=0, rightend, cury;
-					for (var cursec=0;cursec<asymp.length;cursec++) {
-						rightend = asymp[cursec];
-						if (cursec > 0) {
-							leftstart = asymp[cursec - 1] + 1;
-						}
-						for (var curx=leftstart;curx < rightend;curx += 1) {
-							cury = amp*Math.tan(stretch*(curx - horizs)) + mid;
-							if ((cursec > 0 && curx == leftstart) || 
-								(cursec < asymp.length - 1 && rightend-curx <= 1)
-							) {
-								if (cury > y1 && cury < targets[curTarget].imgheight) {
-									cury = targets[curTarget].imgheight;
-								} else if (cury < y1 && cury > 0) {
-									cury = 0;
-								}
-							}
-							if (curx==leftstart) {
-								ctx.moveTo(curx,cury);
-							} else {
-								ctx.lineTo(curx,cury);
-							}
-						}
-					}
-				}
-			}
-		} else if (tptypes[curTarget][i]==9.3 ) {//if a tp sec/csc
-			var y2 = null;
-			var x2 = null;
-			if (tplines[curTarget][i].length==2) {
-				x2 = tplines[curTarget][i][1][0];
-				y2 = tplines[curTarget][i][1][1];
-			} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
-				x2 = x;
-				y2 = y;
-			}
-			if (x2 != null && x2!=tplines[curTarget][i][0][0] && y2!=tplines[curTarget][i][0][1]) {
-				var amp = -1*Math.abs(y2-tplines[curTarget][i][0][1])/2;
-				var mid = (y2+tplines[curTarget][i][0][1])/2;
-				var period = Math.abs(x2-tplines[curTarget][i][0][0]);
-				var stretch = Math.PI/period;
-				var horizs = (y2 < tplines[curTarget][i][0][1])?x2:tplines[curTarget][i][0][0];
-
-				ctx.strokeStyle = asymcolor;
-				var n=0;
-				var asymbase = (x2+tplines[curTarget][i][0][0])/2;
-				var asymp = [];
-				while (asymbase + period*n < targets[curTarget].imgwidth) {
-					// draw asymptote
-					ctx.dashedLine(asymbase + period*n,0,asymbase + period*n,targets[curTarget].imgheight);
-					asymp.push(asymbase + period*n);
-					n++;
-				}
-				n=-1;
-				while (asymbase + period*n > 0) {
-					// draw asymptote
-					ctx.dashedLine(asymbase + period*n,0,asymbase + period*n,targets[curTarget].imgheight);
-					asymp.push(asymbase + period*n);
-					n--;
-				}
-				ctx.beginPath();
-				ctx.strokeStyle = "rgb(0,0,255)";
-				asymp.push(targets[curTarget].imgwidth+1);
-				asymp.sort(function(a,b) { return a - b; });
-
-				var leftstart=0, rightend, cury;
-				for (var cursec=0;cursec<asymp.length;cursec++) {
-					rightend = asymp[cursec];
-					if (cursec > 0) {
-						leftstart = asymp[cursec - 1] + 1;
-					}
-					for (var curx=leftstart;curx < rightend;curx += 1) {
-						cury = amp/Math.cos(stretch*(curx - horizs)) + mid;
-						if ((cursec > 0 && curx == leftstart) || 
-							(cursec < asymp.length - 1 && rightend-curx <= 1)
-						) {
-							if (cury-mid > amp && cury < targets[curTarget].imgheight) {
-								cury = targets[curTarget].imgheight;
-							} else if (cury-mid < amp && cury > 0) {
-								cury = 0;
-							}
-						}
-						if (curx==leftstart) {
-							ctx.moveTo(curx,cury);
-						} else {
-							ctx.lineTo(curx,cury);
-						}
-					}
-				}
-			}
-		}
-		ctx.stroke();
-		ctx.beginPath();
+		drawTPCurveWithDomain(ctx, i, x, y);
 	}
+	drawTPEndpoints(ctx);
 	if (curTPcurve === null && tpHasAsymp.hasOwnProperty(targets[curTarget].mode)) { //has asymptotes
 		ctx.strokeStyle = "rgb(200,200,200)";
 
@@ -2056,7 +1325,1348 @@ function drawTarget(x,y,skipencode) {
 
 }
 
-function deleteCurve(curveType,num) {
+// Builds the path (and draws any asymptotes) for twopoint curve i, without the final stroke
+function drawTPCurvePath(ctx, i, x, y) {
+	if (tptypes[curTarget][i]==4.1 || tptypes[curTarget][i]==4.2) {//solid triangle or square marker
+		var mx = tplines[curTarget][i][0][0];
+		var my = tplines[curTarget][i][0][1];
+		ctx.beginPath();
+		if (tptypes[curTarget][i]==4.1) {
+			ctx.moveTo(mx, my-6);
+			ctx.lineTo(mx+6, my+5);
+			ctx.lineTo(mx-6, my+5);
+			ctx.closePath();
+		} else {
+			ctx.rect(mx-5, my-5, 10, 10);
+		}
+		ctx.fill();
+		ctx.beginPath();
+	} else if (tptypes[curTarget][i]>=5 && tptypes[curTarget][i]<5.5) {//if a tpline
+		var slope = null;
+		var x2 = null;
+		var y2 = null; var u, uperp;
+		if (tplines[curTarget][i].length==2) {  //if two points set
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {  //one point set, use mouse pos for third
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null) { //at least one point set
+			if (tptypes[curTarget][i]==5.3 || tptypes[curTarget][i]==5.4) {
+				ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
+				ctx.lineTo(x2,y2);
+				if (tptypes[curTarget][i]==5.4) {
+					var u = [x2 - tplines[curTarget][i][0][0], y2 - tplines[curTarget][i][0][1]];
+					var d = Math.sqrt(u[0]*u[0]+u[1]*u[1]);
+					if (d > 0.0001) {
+					 	 u = [u[0]/d, u[1]/d];
+					 	 uperp = [-u[1],u[0]];
+					 	 ctx.moveTo(x2 - 15*u[0]-4*uperp[0],y2-15*u[1]-5*uperp[1]);
+					 	 ctx.lineTo(x2,y2);
+					 	 ctx.moveTo(x2 - 15*u[0]+4*uperp[0],y2-15*u[1]+5*uperp[1]);
+					 	 ctx.lineTo(x2,y2);
+					 }
+				}
+			} else {
+				if (x2!=tplines[curTarget][i][0][0]) {
+					var slope = (y2 - tplines[curTarget][i][0][1])/(x2-tplines[curTarget][i][0][0]);
+				}
+				if (Math.abs(x2-tplines[curTarget][i][0][0])<1 || Math.abs(slope)>100) { //vert line
+					//document.getElementById("ans0-0").innerHTML = 'vert';
+					if (tptypes[curTarget][i]==5.1) {
+						ctx.dashedLine(tplines[curTarget][i][0][0],0,tplines[curTarget][i][0][0],targets[curTarget].imgheight);
+					} else if (tptypes[curTarget][i]==5.2) {
+						ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
+						if (y2>tplines[curTarget][i][0][1]) {
+							ctx.lineTo(tplines[curTarget][i][0][0],targets[curTarget].imgheight);
+						} else {
+							ctx.lineTo(tplines[curTarget][i][0][0],0);
+						}
+					} else {
+						ctx.moveTo(tplines[curTarget][i][0][0],0);
+						ctx.lineTo(tplines[curTarget][i][0][0],targets[curTarget].imgheight);
+					}
+				} else {
+					var yleft = tplines[curTarget][i][0][1] - slope*tplines[curTarget][i][0][0];
+					var yright = tplines[curTarget][i][0][1] + slope*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]);
+
+					//document.getElementById("ans0-0").innerHTML = slope;
+					var yleft = tplines[curTarget][i][0][1] - slope*tplines[curTarget][i][0][0];
+					var yright = tplines[curTarget][i][0][1] + slope*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]);
+					if (tptypes[curTarget][i]==5.1) {
+						ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],targets[curTarget].imgwidth,yright);
+						ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],0,yleft);
+					} else if (tptypes[curTarget][i]==5.2) {
+						ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
+						if (x2>tplines[curTarget][i][0][0]) {
+							ctx.lineTo(targets[curTarget].imgwidth,yright);
+						} else {
+							ctx.lineTo(0,yleft);
+						}
+					} else {
+						//TODO:  fix for very large slopes;
+						ctx.moveTo(0,yleft);
+						ctx.lineTo(targets[curTarget].imgwidth,yright);
+					}
+				}
+			}
+		}
+	} else if (tptypes[curTarget][i]==5.9) { //if a tp rectangle
+		var y2 = null;
+		var x2 = null;
+		if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null) {
+			var x1 = tplines[curTarget][i][0][0];
+			var y1 = tplines[curTarget][i][0][1];
+			ctx.moveTo(x1,y1);
+			ctx.lineTo(x2,y1);
+			ctx.lineTo(x2,y2);
+			ctx.lineTo(x1,y2);
+			ctx.closePath();
+			ctx.save();
+			ctx.fillStyle = "rgba(0,0,255,0.2)"; // 20% opacity fill matching the rgb(0,0,255) stroke used for tplines
+			ctx.fill();
+			ctx.restore();
+		}
+	} else if (tptypes[curTarget][i]==5.8) { //if a tp trapezoid
+		var y2 = null;
+		var x2 = null;
+		if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null) {
+			var x1 = tplines[curTarget][i][0][0];
+			var y1 = tplines[curTarget][i][0][1];
+			var originy = targets[curTarget].ymax*targets[curTarget].pixpery + targets[curTarget].imgborder;
+			ctx.moveTo(x1,originy);
+			ctx.lineTo(x1,y1);
+			ctx.lineTo(x2,y2);
+			ctx.lineTo(x2,originy);
+			ctx.closePath();
+			ctx.save();
+			ctx.fillStyle = "rgba(0,0,255,0.2)"; // 20% opacity fill matching the rgb(0,0,255) stroke used for tplines
+			ctx.fill();
+			ctx.restore();
+		}
+	} else if (tptypes[curTarget][i]==6 || tptypes[curTarget][i]==6.1 || tptypes[curTarget][i]==6.2) {//if a tp parabola
+		var y2 = null;
+		var x2 = null;
+		if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null) {
+			if (tptypes[curTarget][i]==6) {
+				if (y2==tplines[curTarget][i][0][1]) {
+					ctx.moveTo(0,y2);
+					ctx.lineTo(targets[curTarget].imgwidth,y2);
+				} else if (x2 == tplines[curTarget][i][0][0]) {
+					ctx.moveTo(x2,tplines[curTarget][i][0][1]);
+					if (y2>tplines[curTarget][i][0][1]) {
+						ctx.lineTo(x2,targets[curTarget].imgheight);
+					} else {
+						ctx.lineTo(x2,0);
+					}
+				} else {
+					var stretch = (y2 - tplines[curTarget][i][0][1])/((x2 - tplines[curTarget][i][0][0])*(x2 - tplines[curTarget][i][0][0]));
+					if (y2>tplines[curTarget][i][0][1]) {
+						//crosses at y=imgheight
+						var inta = Math.sqrt((targets[curTarget].imgheight - tplines[curTarget][i][0][1])/stretch)+tplines[curTarget][i][0][0];
+						var intb = -1*Math.sqrt((targets[curTarget].imgheight - tplines[curTarget][i][0][1])/stretch)+tplines[curTarget][i][0][0];
+						var cnty = tplines[curTarget][i][0][1] - (targets[curTarget].imgheight - tplines[curTarget][i][0][1]);
+						var qy = targets[curTarget].imgheight;
+					} else {
+						var inta = Math.sqrt((0 - tplines[curTarget][i][0][1])/stretch)+tplines[curTarget][i][0][0];
+						var intb = -1*Math.sqrt((0 - tplines[curTarget][i][0][1])/stretch)+tplines[curTarget][i][0][0];
+						var cnty = 2*tplines[curTarget][i][0][1];
+						var qy = 0;
+					}
+					var cp1x = inta + 2.0/3.0*(tplines[curTarget][i][0][0] - inta);
+					var cp1y = qy + 2.0/3.0*(cnty - qy);
+					var cp2x = cp1x + (intb - inta)/3.0;
+					var cp2y = cp1y;
+					ctx.moveTo(inta,qy);
+					ctx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,intb,qy);
+				}
+			} else if (tptypes[curTarget][i]==6.1) {
+				if (x2==tplines[curTarget][i][0][0]) {
+					ctx.moveTo(x2,0);
+					ctx.lineTo(x2,targets[curTarget].imgheight);
+				} else if (y2 == tplines[curTarget][i][0][1]) {
+					ctx.moveTo(tplines[curTarget][i][0][0],y2);
+					if (x2>tplines[curTarget][i][0][0]) {
+						ctx.lineTo(targets[curTarget].imgwidth,y2);
+					} else {
+						ctx.lineTo(0,y2);
+					}
+				} else {
+					var stretch = (x2 - tplines[curTarget][i][0][0])/((y2 - tplines[curTarget][i][0][1])*(y2 - tplines[curTarget][i][0][1]));
+					if (x2>tplines[curTarget][i][0][0]) {
+						//crosses at x=imgwidth
+						var inta = Math.sqrt((targets[curTarget].imgwidth - tplines[curTarget][i][0][0])/stretch)+tplines[curTarget][i][0][1];
+						var intb = -1*Math.sqrt((targets[curTarget].imgwidth - tplines[curTarget][i][0][0])/stretch)+tplines[curTarget][i][0][1];
+						var cntx = tplines[curTarget][i][0][0] - (targets[curTarget].imgwidth - tplines[curTarget][i][0][0]);
+						var qx = targets[curTarget].imgwidth;
+					} else {
+						var inta = Math.sqrt((0 - tplines[curTarget][i][0][0])/stretch)+tplines[curTarget][i][0][1];
+						var intb = -1*Math.sqrt((0 - tplines[curTarget][i][0][0])/stretch)+tplines[curTarget][i][0][1];
+						var cntx = 2*tplines[curTarget][i][0][0];
+						var qx = 0;
+					}
+					var cp1y = inta + 2.0/3.0*(tplines[curTarget][i][0][1] - inta);
+					var cp1x = qx + 2.0/3.0*(cntx - qx);
+					var cp2y = cp1y + (intb - inta)/3.0;
+					var cp2x = cp1x;
+					ctx.moveTo(qx,inta);
+					ctx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,qx,intb);
+				}
+			} else if (tptypes[curTarget][i]==6.2) {
+				if (y2==tplines[curTarget][i][0][1]) {
+					ctx.moveTo(tplines[curTarget][i][0][0],y2);
+					ctx.lineTo(x2 < tplines[curTarget][i][0][0] ? 0 : targets[curTarget].imgwidth,y2);
+				} else if (x2 == tplines[curTarget][i][0][0]) {
+					ctx.moveTo(x2,tplines[curTarget][i][0][1]);
+					if (y2>tplines[curTarget][i][0][1]) {
+						ctx.lineTo(x2,targets[curTarget].imgheight);
+					} else {
+						ctx.lineTo(x2,0);
+					}
+				} else {
+					var stretch = (y2 - tplines[curTarget][i][0][1])/((x2 - tplines[curTarget][i][0][0])*(x2 - tplines[curTarget][i][0][0]));
+					var xm = (x2 < tplines[curTarget][i][0][0]) ? -1 : 1;
+                        if (y2>tplines[curTarget][i][0][1]) {
+						//crosses at y=imgheight
+                            var xs = Math.sqrt((targets[curTarget].imgheight - tplines[curTarget][i][0][1])/stretch);
+						var qy = targets[curTarget].imgheight;
+					} else {
+                            var xs = Math.sqrt((0 - tplines[curTarget][i][0][1])/stretch);
+						var qy = 0;
+					}
+                        if (x2 < tplines[curTarget][i][0][0]) {
+                            xs *= -1;
+                        }
+					var cp1x = tplines[curTarget][i][0][0] + 1.0/3.0*xs;
+					var cp1y = tplines[curTarget][i][0][1];
+					var cp2x = tplines[curTarget][i][0][0] + 2.0/3.0*xs;
+					var cp2y = tplines[curTarget][i][0][1] + 1.0/3.0*stretch*xs*xs;
+					ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
+					ctx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,tplines[curTarget][i][0][0] + xs,qy);
+				}
+                }
+		}
+	} else if (tptypes[curTarget][i]==6.7) {//if a 3p parab
+		var y2 = null;
+		var x2 = null;
+		var y3 = null;
+		var x3 = null;
+		if (tplines[curTarget][i].length==3) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+			x3 = tplines[curTarget][i][2][0];
+			y3 = tplines[curTarget][i][2][1];
+		} else if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+			x3 = x;
+			y3 = y;
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		if (x3 != null && x1!=x2 && x2!=x3) {
+			var x1 = tplines[curTarget][i][0][0];
+			var y1 = tplines[curTarget][i][0][1];
+			if (y1==y2 && y3==y2) {
+				ctx.moveTo(0,y3);
+				ctx.lineTo(targets[curTarget].imgwidth,y3);
+			} else {
+				var a = (x1*(y3-y2) + x2*(y1-y3) + x3*(y2-y1))/((x1-x2)*(x1-x3)*(x2-x3));
+				var b = (y2-y1)/(x2-x1) - a*(x1+x2);
+				var c = y1 - a*x1*x1 - b*x1;
+				var h = -b/(2*a);
+				var k  = (4*a*c - b*b)/(4*a);
+				if (a>0) {
+					//crosses at y=imgheight
+					var inta = Math.sqrt((targets[curTarget].imgheight - k)/a)+h;
+					var intb = -1*Math.sqrt((targets[curTarget].imgheight - k)/a)+h;
+					var cnty = k - (targets[curTarget].imgheight - k);
+					var qy = targets[curTarget].imgheight;
+				} else {
+					var inta = Math.sqrt((0 - k)/a)+h;
+					var intb = -1*Math.sqrt((0 - k)/a)+h;
+					var cnty = 2*k;
+					var qy = 0;
+				}
+				var cp1x = inta + 2.0/3.0*(h - inta);
+				var cp1y = qy + 2.0/3.0*(cnty - qy);
+				var cp2x = cp1x + (intb - inta)/3.0;
+				var cp2y = cp1y;
+				ctx.moveTo(inta,qy);
+				ctx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,intb,qy);
+			}
+		}
+	} else if (tptypes[curTarget][i]==6.5) {//if a tp sqrtt
+		var y2 = null;
+		var x2 = null;
+		if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null && x2!=tplines[curTarget][i][0][0]) {
+			if (y2==tplines[curTarget][i][0][1]) {
+				ctx.moveTo(tplines[curTarget][i][0][0],y2);
+				if (x2 > tplines[curTarget][i][0][0]) {
+					ctx.lineTo(targets[curTarget].imgwidth,y2);
+				} else {
+					ctx.lineTo(0,y2);
+				}
+			} else {
+				var flip = (x2 < tplines[curTarget][i][0][0])?-1:1;
+				var stretch = (y2-tplines[curTarget][i][0][1])/Math.sqrt(flip*(x2-tplines[curTarget][i][0][0]));
+				ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
+				curx = tplines[curTarget][i][0][0]; cury = tplines[curTarget][i][0][1];
+
+				do {
+					curx += flip*3;
+                        cury = stretch*Math.sqrt(flip*(curx - tplines[curTarget][i][0][0])) + tplines[curTarget][i][0][1];
+					ctx.lineTo(curx, cury);
+				} while (curx > 0 && curx < targets[curTarget].imgwidth && cury > 0 && cury < targets[curTarget].imgheight);
+			}
+		}
+	} else if (tptypes[curTarget][i]==6.3) {//if a tp cubic
+		var y2 = null;
+		var x2 = null;
+		if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null && x2!=tplines[curTarget][i][0][0]) {
+			if (y2==tplines[curTarget][i][0][1]) {
+				ctx.moveTo(0,y2);
+				ctx.lineTo(targets[curTarget].imgwidth,y2);
+			} else {
+				var stretch = (y2-tplines[curTarget][i][0][1])/safepow(x2-tplines[curTarget][i][0][0], 3);
+				var cury = 0;
+				for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 1) {
+					cury = stretch*safepow(curx-tplines[curTarget][i][0][0],3) + tplines[curTarget][i][0][1];
+					if (cury<-100) { cury = -100;}
+					if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
+					if (curx==0) {
+						ctx.moveTo(curx,cury);
+					} else {
+						ctx.lineTo(curx,cury);
+					}
+				}
+			}
+		}
+	} else if (tptypes[curTarget][i]==6.6) {//if a tp cube root
+		var y2 = null;
+		var x2 = null;
+		if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null && x2!=tplines[curTarget][i][0][0]) {
+			if (y2==tplines[curTarget][i][0][1]) {
+				ctx.moveTo(0,y2);
+				ctx.lineTo(targets[curTarget].imgwidth,y2);
+			} else {
+				var stretch = (y2-tplines[curTarget][i][0][1])/safepow(x2-tplines[curTarget][i][0][0], 1/3);
+				var cury = 0;
+				for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 1) {
+					cury = stretch*safepow(curx-tplines[curTarget][i][0][0], 1/3) + tplines[curTarget][i][0][1];
+					//if (curx==90) {console.log(originy+","+tplines[curTarget][i][0][0]+","+tplines[curTarget][i][0][1]+","+curx+","+cury)};
+					if (cury<-100) { cury = -100;}
+					if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
+					if (curx==0) {
+						ctx.moveTo(curx,cury);
+					} else {
+						ctx.lineTo(curx,cury);
+					}
+				}
+			}
+		}
+	} else if (tptypes[curTarget][i]>=7 && tptypes[curTarget][i]<8) {//if a tp circle
+		var y2 = null;
+		var x2 = null;
+		if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null && (x2!=tplines[curTarget][i][0][0] || y2!=tplines[curTarget][i][0][1])) {
+			if (tptypes[curTarget][i]==7) { //is a tp circle
+                    // old code: required square grid
+				//var rad = Math.sqrt((x2-tplines[curTarget][i][0][0])*(x2-tplines[curTarget][i][0][0]) + (y2-tplines[curTarget][i][0][1])*(y2-tplines[curTarget][i][0][1]));
+				//ctx.arc(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],rad,0,2*Math.PI,true);
+                    // new code: draw as ellipse
+                    var dx = Math.abs(x2-tplines[curTarget][i][0][0]);
+				var dy = Math.abs(y2-tplines[curTarget][i][0][1]);
+                    // convert to coordinate values to find radius
+                    var dxv = dx / targets[curTarget].pixperx;
+                    var dyv = dy / targets[curTarget].pixpery;
+                    var rad = Math.sqrt(dxv*dxv+dyv*dyv);
+                    ctx.save(); // save state
+				ctx.beginPath();
+                    // scale to grid
+                    var rx = rad*targets[curTarget].pixperx;
+                    var ry = rad*targets[curTarget].pixpery;
+				ctx.translate(tplines[curTarget][i][0][0]-rx, tplines[curTarget][i][0][1]-ry);
+				ctx.scale(rx, ry);
+				ctx.arc(1, 1, 1, 0, 2 * Math.PI, false);
+				ctx.restore(); // restore to original state
+			} else if (tptypes[curTarget][i]==7.2) { //if a tp ellipse
+				var rx = Math.abs(x2-tplines[curTarget][i][0][0]);
+				var ry = Math.abs(y2-tplines[curTarget][i][0][1]);
+				if (curTPcurve==i || (dragObj != null && dragObj.num==i)) {
+					ctx.strokeStyle = "rgb(0,255,255)";
+					ctx.lineWidth = 1;
+					ctx.dashedLine(x2,y2,x2-2*(x2-tplines[curTarget][i][0][0]),y2,5);
+					ctx.dashedLine(x2,y2,x2,y2-2*(y2-tplines[curTarget][i][0][1]),5);
+					ctx.dashedLine(x2,y2-2*(y2-tplines[curTarget][i][0][1]),x2-2*(x2-tplines[curTarget][i][0][0]),y2-2*(y2-tplines[curTarget][i][0][1]),5);
+					ctx.dashedLine(x2-2*(x2-tplines[curTarget][i][0][0]),y2,x2-2*(x2-tplines[curTarget][i][0][0]),y2-2*(y2-tplines[curTarget][i][0][1]),5);
+					ctx.lineWidth = 2;
+				}
+				ctx.strokeStyle = "rgb(0,0,255)";
+				ctx.save(); // save state
+				ctx.beginPath();
+				ctx.translate(tplines[curTarget][i][0][0]-rx, tplines[curTarget][i][0][1]-ry);
+				ctx.scale(rx, ry);
+				ctx.arc(1, 1, 1, 0, 2 * Math.PI, false);
+				ctx.restore(); // restore to original state
+			} else if (tptypes[curTarget][i]==7.4) { //if a tp vert hyperbola
+				var b = Math.abs(x2-tplines[curTarget][i][0][0]);
+				var a = Math.abs(y2-tplines[curTarget][i][0][1]);
+				var m = Math.abs(a/b);
+				ctx.strokeStyle = asymcolor;
+				ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],targets[curTarget].imgwidth,tplines[curTarget][i][0][1]+m*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]));
+				ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],targets[curTarget].imgwidth,tplines[curTarget][i][0][1]-m*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]));
+				ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],0,tplines[curTarget][i][0][1]-m*tplines[curTarget][i][0][0]);
+				ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],0,tplines[curTarget][i][0][1]+m*tplines[curTarget][i][0][0]);
+				if (curTPcurve==i || (dragObj != null && dragObj.num==i)) {
+					ctx.strokeStyle = "rgb(0,255,255)";
+					ctx.lineWidth = 1;
+					ctx.dashedLine(x2,y2,x2-2*(x2-tplines[curTarget][i][0][0]),y2,5);
+					ctx.dashedLine(x2,y2,x2,y2-2*(y2-tplines[curTarget][i][0][1]),5);
+					ctx.dashedLine(x2,y2-2*(y2-tplines[curTarget][i][0][1]),x2-2*(x2-tplines[curTarget][i][0][0]),y2-2*(y2-tplines[curTarget][i][0][1]),5);
+					ctx.dashedLine(x2-2*(x2-tplines[curTarget][i][0][0]),y2,x2-2*(x2-tplines[curTarget][i][0][0]),y2-2*(y2-tplines[curTarget][i][0][1]),5);
+					ctx.lineWidth = 2;
+				}
+				ctx.beginPath();
+				ctx.strokeStyle = "rgb(0,0,255)";
+				for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 3) {
+					cury = tplines[curTarget][i][0][1] + Math.sqrt((Math.pow(curx-tplines[curTarget][i][0][0], 2)/(b*b) + 1)*a*a);
+					if (cury<-100) { cury = -100;}
+					if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
+					if (curx==0) {
+						ctx.moveTo(curx,cury);
+					} else {
+						ctx.lineTo(curx,cury);
+					}
+				}
+				ctx.stroke();
+				ctx.beginPath();
+				for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 3) {
+					cury = tplines[curTarget][i][0][1] - Math.sqrt((Math.pow(curx-tplines[curTarget][i][0][0], 2)/(b*b) + 1)*a*a);
+					if (cury<-100) { cury = -100;}
+					if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
+					if (curx==0) {
+						ctx.moveTo(curx,cury);
+					} else {
+						ctx.lineTo(curx,cury);
+					}
+				}
+			} else if (tptypes[curTarget][i]==7.5) { //if a tp horiz hyperbola
+				var a = Math.abs(x2-tplines[curTarget][i][0][0]);
+				var b = Math.abs(y2-tplines[curTarget][i][0][1]);
+				var m = Math.abs(b/a);
+				ctx.strokeStyle = asymcolor;
+				ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],targets[curTarget].imgwidth,tplines[curTarget][i][0][1]+m*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]));
+				ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],targets[curTarget].imgwidth,tplines[curTarget][i][0][1]-m*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]));
+				ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],0,tplines[curTarget][i][0][1]-m*tplines[curTarget][i][0][0]);
+				ctx.dashedLine(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1],0,tplines[curTarget][i][0][1]+m*tplines[curTarget][i][0][0]);
+				if (curTPcurve==i || (dragObj != null && dragObj.num==i)) {
+					ctx.strokeStyle = "rgb(0,255,255)";
+					ctx.lineWidth = 1;
+					ctx.dashedLine(x2,y2,x2-2*(x2-tplines[curTarget][i][0][0]),y2,5);
+					ctx.dashedLine(x2,y2,x2,y2-2*(y2-tplines[curTarget][i][0][1]),5);
+					ctx.dashedLine(x2,y2-2*(y2-tplines[curTarget][i][0][1]),x2-2*(x2-tplines[curTarget][i][0][0]),y2-2*(y2-tplines[curTarget][i][0][1]),5);
+					ctx.dashedLine(x2-2*(x2-tplines[curTarget][i][0][0]),y2,x2-2*(x2-tplines[curTarget][i][0][0]),y2-2*(y2-tplines[curTarget][i][0][1]),5);
+					ctx.lineWidth = 2;
+				}
+				ctx.beginPath();
+				ctx.strokeStyle = "rgb(0,0,255)";
+				for (var cury=0;cury < targets[curTarget].imgwidth+4;cury += 3) {
+					curx = tplines[curTarget][i][0][0] + Math.sqrt((Math.pow(cury-tplines[curTarget][i][0][1], 2)/(b*b) + 1)*a*a);
+					if (curx<-100) { curx = -100;}
+					if (curx>targets[curTarget].imgwidth+100) { curx=targets[curTarget].imgwidth+100;}
+					if (cury==0) {
+						ctx.moveTo(curx,cury);
+					} else {
+						ctx.lineTo(curx,cury);
+					}
+				}
+				ctx.stroke();
+				ctx.beginPath();
+				for (var cury=0;cury < targets[curTarget].imgwidth+4;cury += 3) {
+					curx = tplines[curTarget][i][0][0] - Math.sqrt((Math.pow(cury-tplines[curTarget][i][0][1], 2)/(b*b) + 1)*a*a);
+					if (curx<-100) { curx = -100;}
+					if (curx>targets[curTarget].imgwidth+100) { curx=targets[curTarget].imgwidth+100;}
+					if (cury==0) {
+						ctx.moveTo(curx,cury);
+					} else {
+						ctx.lineTo(curx,cury);
+					}
+				}
+			}
+		}
+	} else if (tptypes[curTarget][i]==8) {//if a tp absolute value
+		var slope = null;
+		var x2 = null;
+		var y2 = null;
+		if (tplines[curTarget][i].length==2) {  //if two points set
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {  //one point set, use mouse pos for third
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null) { //at least one point set
+			if (x2!=tplines[curTarget][i][0][0]) {
+				var slope = (y2 - tplines[curTarget][i][0][1])/(x2-tplines[curTarget][i][0][0]);
+				if (x2<tplines[curTarget][i][0][0]) {  //want slope on right
+					slope *= -1;
+				}
+			}
+			if (Math.abs(x2-tplines[curTarget][i][0][0])<1 || Math.abs(slope)>100) { //vert line
+				ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
+				if (y2>tplines[curTarget][i][0][1]) {
+					ctx.lineTo(tplines[curTarget][i][0][0],targets[curTarget].imgheight);
+				} else {
+					ctx.lineTo(tplines[curTarget][i][0][0],0);
+				}
+			} else {
+				var yleft = tplines[curTarget][i][0][1] + slope*tplines[curTarget][i][0][0];
+				var yright = tplines[curTarget][i][0][1] + slope*(targets[curTarget].imgwidth-tplines[curTarget][i][0][0]);
+				ctx.moveTo(0,yleft);
+				ctx.lineTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
+				ctx.lineTo(targets[curTarget].imgwidth,yright);
+
+			}
+
+		}
+	} else if (tptypes[curTarget][i]==8.3) {//if a tp exponential (unshifted)
+		var y2 = null;
+		var x2 = null;
+		if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null && x2!=tplines[curTarget][i][0][0]) {
+			if (y2==tplines[curTarget][i][0][1]) {
+				ctx.moveTo(0,y2);
+				ctx.lineTo(targets[curTarget].imgwidth,y2);
+			} else {
+				// (x1, y1) (x2, y2)
+				// b^(x2-x1) = y2/y1
+				// a = y1/b^x1
+
+				var originy = targets[curTarget].ymax*targets[curTarget].pixpery + targets[curTarget].imgborder;
+				var adjy1 = originy - tplines[curTarget][i][0][1];
+				var adjy2 = originy - y2;
+				if (adjy1*adjy2>0 && x2 != tplines[curTarget][i][0][0]) {
+					var expbase = safepow(adjy2/adjy1, 1/(x2-tplines[curTarget][i][0][0]));
+					var stretch = adjy2/safepow(expbase,x2);
+					ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
+					var cury = 0;
+					for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 3) {
+						cury = originy - stretch*safepow(expbase,curx);
+						if (cury<-100) { cury = -100;}
+						if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
+						if (curx==0) {
+							ctx.moveTo(curx,cury);
+						} else {
+							ctx.lineTo(curx,cury);
+						}
+					}
+				}
+			}
+		}
+	} else if (tptypes[curTarget][i]==8.4) {//if a tp log (unshifted)
+		var y2 = null;
+		var x2 = null;
+		if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null && x2!=tplines[curTarget][i][0][0] && y2!=tplines[curTarget][i][0][1]) {
+			// Treat as x = ab^y
+			// (x1, y1) (x2, y2)
+			// b^(y2-y1) = x2/x1
+			// a = x1/b^y1
+
+			var originx = -targets[curTarget].xmin*targets[curTarget].pixperx + targets[curTarget].imgborder;
+			var adjx1 = originx - tplines[curTarget][i][0][0];
+			var adjx2 = originx - x2;
+			if (adjx1*adjx2>0 && y2 != tplines[curTarget][i][0][1]) {
+				var expbase = safepow(adjx2/adjx1, 1/(y2-tplines[curTarget][i][0][1]));
+				var stretch = adjx2/safepow(expbase,y2);
+				ctx.moveTo(tplines[curTarget][i][0][0],tplines[curTarget][i][0][1]);
+				var cury = 0;
+				for (var cury=0;cury < targets[curTarget].imgheight+4;cury += 3) {
+					curx = originx - stretch*safepow(expbase,cury);
+					if (curx<-100) { curx = -100;}
+					if (curx>targets[curTarget].imgwidth+100) { curx=targets[curTarget].imgwidth+100;}
+					if (cury==0) {
+						ctx.moveTo(curx,cury);
+					} else {
+						ctx.lineTo(curx,cury);
+					}
+				}
+			}
+
+		}
+	} else if (tptypes[curTarget][i]==8.5) {//if a 3p exponential (shifted)
+		var y2 = null;
+		var x2 = null;
+		var y3 = null;
+		var x3 = null;
+		if (tplines[curTarget][i].length==3) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+			x3 = tplines[curTarget][i][2][0];
+			y3 = tplines[curTarget][i][2][1];
+		} else if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+			x3 = x;
+			y3 = y;
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		var y1 = tplines[curTarget][i][0][1];
+		ctx.strokeStyle = asymcolor;
+		ctx.dashedLine(5,y1,targets[curTarget].imgwidth,y1);
+		ctx.beginPath();
+		ctx.strokeStyle = "rgb(0,0,255)";
+		if (x3 != null && x3!=x2) {
+			if (y3==y2) {
+				ctx.moveTo(0,y3);
+				ctx.lineTo(targets[curTarget].imgwidth,y3);
+			} else {
+				// (x2, y2-y1) (x3, y3-y1)
+				// b^(x3-x2) = (y3-y1)/(y2-y1)
+				// a = (y3-y1)/b^x3
+
+				var adjy2 = y1 - y2;
+				var adjy3 = y1 - y3;
+				if (adjy2*adjy3>0 && x3 != x2) {
+					var expbase = safepow(adjy3/adjy2, 1/(x3-x2));
+					var stretch = adjy3/safepow(expbase,x3);
+					ctx.moveTo(x2,y2);
+					var cury = 0;
+					for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 3) {
+						cury = y1 - stretch*safepow(expbase,curx);
+						if (cury<-100) { cury = -100;}
+						if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
+						if (curx==0) {
+							ctx.moveTo(curx,cury);
+						} else {
+							ctx.lineTo(curx,cury);
+						}
+					}
+				}
+			}
+		}
+	} else if (tptypes[curTarget][i]==8.6) {//if a 3p log (shifted)
+		var y2 = null;
+		var x2 = null;
+		var y3 = null;
+		var x3 = null;
+		if (tplines[curTarget][i].length==3) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+			x3 = tplines[curTarget][i][2][0];
+			y3 = tplines[curTarget][i][2][1];
+		} else if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+			x3 = x;
+			y3 = y;
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		var x1 = tplines[curTarget][i][0][0];
+		ctx.strokeStyle = asymcolor;
+		ctx.dashedLine(x1,5,x1,targets[curTarget].imgheight);
+		ctx.beginPath();
+		ctx.strokeStyle = "rgb(0,0,255)";
+		if (x3 != null && x3!=x2 && y3!=y2) {
+			// treat as x = ab^y + c
+			// (x2-x1, y2) (x3-x1, y3)
+			// b^(y3-y2) = (x3-x1)/(x2-x1)
+			// a = (x2-x1)/b^y2
+
+			var adjx2 = x2 - x1;
+			var adjx3 = x3 - x1;
+			if (adjx2*adjx3>0) {
+				var expbase = safepow(adjx3/adjx2, 1/(y3-y2));
+				var stretch = adjx3/safepow(expbase,y3);
+				ctx.moveTo(x2,y2);
+				var curx = 0;
+				for (var cury=0;cury < targets[curTarget].imgheight+4;cury += 3) {
+					curx = x1 + stretch*safepow(expbase,cury);
+					if (curx<-100) { curx = -100;}
+					if (curx>targets[curTarget].imgwidth+100) { curx=targets[curTarget].imgwidth+100;}
+					if (cury==0) {
+						ctx.moveTo(curx,cury);
+					} else {
+						ctx.lineTo(curx,cury);
+					}
+				}
+			}
+		}
+	} else if (tptypes[curTarget][i]==8.2) {//if a tp linear/linear rational
+		var y2 = null;
+		var x2 = null;
+		if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		ctx.strokeStyle = asymcolor;
+		ctx.dashedLine(5,tplines[curTarget][i][0][1],targets[curTarget].imgwidth,tplines[curTarget][i][0][1]);
+		ctx.dashedLine(tplines[curTarget][i][0][0],5,tplines[curTarget][i][0][0],targets[curTarget].imgheight);
+		ctx.beginPath();
+		ctx.strokeStyle = "rgb(0,0,255)";
+		if (x2 != null && x2!=tplines[curTarget][i][0][0] && y2!=tplines[curTarget][i][0][1]) {
+
+			//y = c/(x-p) + k
+			var stretch = (y2 - tplines[curTarget][i][0][1])*(x2 - tplines[curTarget][i][0][0]);
+
+			for (var curx=tplines[curTarget][i][0][0]-1;curx>-4;curx -= 3) {
+				cury = stretch/(curx - tplines[curTarget][i][0][0]) + tplines[curTarget][i][0][1];
+				if (cury<-100) { cury = -100;}
+				if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
+				if (curx==tplines[curTarget][i][0][0]-1) {
+					ctx.moveTo(curx,cury);
+				} else {
+					ctx.lineTo(curx,cury);
+				}
+			}
+			for (var curx=tplines[curTarget][i][0][0]+1;curx<targets[curTarget].imgwidth+4;curx += 3) {
+				cury = stretch/(curx - tplines[curTarget][i][0][0]) + tplines[curTarget][i][0][1];
+				if (cury<-100) { cury = -100;}
+				if (cury>targets[curTarget].imgheight+100) { cury=targets[curTarget].imgheight+100;}
+				if (curx==tplines[curTarget][i][0][0]+1) {
+					ctx.moveTo(curx,cury);
+				} else {
+					ctx.lineTo(curx,cury);
+				}
+			}
+			ctx.stroke();
+		}
+	} else if (tptypes[curTarget][i]==9  || tptypes[curTarget][i]==9.1 ) {//if a tp sin/cos
+		var y2 = null;
+		var x2 = null;
+		if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null && x2!=tplines[curTarget][i][0][0]) {
+			if (y2==tplines[curTarget][i][0][1]) {
+				ctx.moveTo(0,y2);
+				ctx.lineTo(targets[curTarget].imgwidth,y2);
+			} else {
+				if (tptypes[curTarget][i]==9) {
+					var amp = -1*Math.abs(y2-tplines[curTarget][i][0][1])/2;
+					var mid = (y2+tplines[curTarget][i][0][1])/2;
+					var stretch = Math.PI/Math.abs(x2-tplines[curTarget][i][0][0]);
+					var horizs = (y2 < tplines[curTarget][i][0][1])?x2:tplines[curTarget][i][0][0];
+				} else if (tptypes[curTarget][i]==9.1) {
+					var amp = -1*Math.abs(y2-tplines[curTarget][i][0][1]);
+					var mid = tplines[curTarget][i][0][1];
+					var stretch = 0.5*Math.PI/Math.abs(x2-tplines[curTarget][i][0][0]);
+					var horizs = (y2 < tplines[curTarget][i][0][1])?x2:(x2+2*Math.abs(x2-tplines[curTarget][i][0][0]));
+				}
+
+				var cury = 0;
+				for (var curx=0;curx < targets[curTarget].imgwidth+4;curx += 3) {
+					cury = amp*Math.cos(stretch*(curx - horizs)) + mid;
+					if (curx==0) {
+						ctx.moveTo(curx,cury);
+					} else {
+						ctx.lineTo(curx,cury);
+					}
+				}
+			}
+		}
+	} else if (tptypes[curTarget][i]==9.2) {//if a tp tangent
+		var y2 = null;
+		var x2 = null;
+		var y3 = null;
+		var x3 = null;
+		if (tplines[curTarget][i].length==3) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+			x3 = tplines[curTarget][i][2][0];
+			y3 = tplines[curTarget][i][2][1];
+		} else if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+			x3 = x;
+			y3 = y;
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		var x1 = tplines[curTarget][i][0][0];
+		var y1 = tplines[curTarget][i][0][1];
+		var asymp = [];
+		if (x2 != null && Math.abs(x2-x1)>2) {
+			// draw asymptotes
+			// y = atan(b(x-h))+k    b=pi/period
+			ctx.strokeStyle = asymcolor;
+			var mid = y1;
+			var horizs = x1;
+			var period = 2*Math.round(Math.abs(x2-x1));
+			var n=0;
+			while (x2 + period*n < targets[curTarget].imgwidth) {
+				// draw asymptote
+				ctx.dashedLine(x2 + period*n,0,x2 + period*n,targets[curTarget].imgheight);
+				asymp.push(x2 + period*n);
+				n++;
+			}
+			n=-1;
+			while (x2 + period*n > 0) {
+				// draw asymptote
+				ctx.dashedLine(x2 + period*n,0,x2 + period*n,targets[curTarget].imgheight);
+				asymp.push(x2 + period*n);
+				n--;
+			}
+			ctx.beginPath();
+			ctx.strokeStyle = "rgb(0,0,255)";
+			if (x3 != null && x3!=x2 && x3!=x1 && y3!=y1 && (Math.round(Math.abs(2*(x3-x1)))%period) != 0) {
+				// draw curve
+				// y = atan(b(x-h))+k    b=pi/period
+				var stretch = Math.PI/period;
+				var amp = (y3-y1)/Math.tan(stretch*(x3-x1));
+				
+				asymp.push(targets[curTarget].imgwidth+1);
+				asymp.sort(function(a,b) { return a - b; });
+
+				var leftstart=0, rightend, cury;
+				for (var cursec=0;cursec<asymp.length;cursec++) {
+					rightend = asymp[cursec];
+					if (cursec > 0) {
+						leftstart = asymp[cursec - 1] + 1;
+					}
+					for (var curx=leftstart;curx < rightend;curx += 1) {
+						cury = amp*Math.tan(stretch*(curx - horizs)) + mid;
+						if ((cursec > 0 && curx == leftstart) || 
+							(cursec < asymp.length - 1 && rightend-curx <= 1)
+						) {
+							if (cury > y1 && cury < targets[curTarget].imgheight) {
+								cury = targets[curTarget].imgheight;
+							} else if (cury < y1 && cury > 0) {
+								cury = 0;
+							}
+						}
+						if (curx==leftstart) {
+							ctx.moveTo(curx,cury);
+						} else {
+							ctx.lineTo(curx,cury);
+						}
+					}
+				}
+			}
+		}
+	} else if (tptypes[curTarget][i]==9.3 ) {//if a tp sec/csc
+		var y2 = null;
+		var x2 = null;
+		if (tplines[curTarget][i].length==2) {
+			x2 = tplines[curTarget][i][1][0];
+			y2 = tplines[curTarget][i][1][1];
+		} else if (curTPcurve==i && x!=null && tplines[curTarget][i].length==1) {
+			x2 = x;
+			y2 = y;
+		}
+		if (x2 != null && x2!=tplines[curTarget][i][0][0] && y2!=tplines[curTarget][i][0][1]) {
+			var amp = -1*Math.abs(y2-tplines[curTarget][i][0][1])/2;
+			var mid = (y2+tplines[curTarget][i][0][1])/2;
+			var period = Math.abs(x2-tplines[curTarget][i][0][0]);
+			var stretch = Math.PI/period;
+			var horizs = (y2 < tplines[curTarget][i][0][1])?x2:tplines[curTarget][i][0][0];
+
+			ctx.strokeStyle = asymcolor;
+			var n=0;
+			var asymbase = (x2+tplines[curTarget][i][0][0])/2;
+			var asymp = [];
+			while (asymbase + period*n < targets[curTarget].imgwidth) {
+				// draw asymptote
+				ctx.dashedLine(asymbase + period*n,0,asymbase + period*n,targets[curTarget].imgheight);
+				asymp.push(asymbase + period*n);
+				n++;
+			}
+			n=-1;
+			while (asymbase + period*n > 0) {
+				// draw asymptote
+				ctx.dashedLine(asymbase + period*n,0,asymbase + period*n,targets[curTarget].imgheight);
+				asymp.push(asymbase + period*n);
+				n--;
+			}
+			ctx.beginPath();
+			ctx.strokeStyle = "rgb(0,0,255)";
+			asymp.push(targets[curTarget].imgwidth+1);
+			asymp.sort(function(a,b) { return a - b; });
+
+			var leftstart=0, rightend, cury;
+			for (var cursec=0;cursec<asymp.length;cursec++) {
+				rightend = asymp[cursec];
+				if (cursec > 0) {
+					leftstart = asymp[cursec - 1] + 1;
+				}
+				for (var curx=leftstart;curx < rightend;curx += 1) {
+					cury = amp/Math.cos(stretch*(curx - horizs)) + mid;
+					if ((cursec > 0 && curx == leftstart) || 
+						(cursec < asymp.length - 1 && rightend-curx <= 1)
+					) {
+						if (cury-mid > amp && cury < targets[curTarget].imgheight) {
+							cury = targets[curTarget].imgheight;
+						} else if (cury-mid < amp && cury > 0) {
+							cury = 0;
+						}
+					}
+					if (curx==leftstart) {
+						ctx.moveTo(curx,cury);
+					} else {
+						ctx.lineTo(curx,cury);
+					}
+				}
+			}
+		}
+	}
+}
+
+/*
+  Piecewise (domain-restricted) twopoint curves
+*/
+function isEndpointMode(mode) {
+	return (mode == 11.1 || mode == 11.2);
+}
+// curve is complete, and a type that can have its domain restricted
+function tpCanBound(tarnum, i) {
+	return (tpPiecewiseTypes.hasOwnProperty(tptypes[tarnum][i]) &&
+		tplines[tarnum][i].length == tpModeN[tptypes[tarnum][i]]);
+}
+function tpIsBounded(tarnum, i) {
+	var dom = tplines[tarnum][i].dom;
+	return (!!dom && (dom.l !== null || dom.r !== null) && tpCanBound(tarnum, i));
+}
+
+// y pixel value of twopoint curve i at x pixel value xp, or NaN if undefined there.
+// Must match the curve drawn by drawTPCurvePath
+function tpEvalY(tarnum, i, xp) {
+	var p = tplines[tarnum][i];
+	var tar = targets[tarnum];
+	var x1 = p[0][0], y1 = p[0][1];
+	var x2 = p.length > 1 ? p[1][0] : null, y2 = p.length > 1 ? p[1][1] : null;
+	var x3 = p.length > 2 ? p[2][0] : null, y3 = p.length > 2 ? p[2][1] : null;
+	var slope, stretch, base, amp, mid, horizs, period, v;
+	switch (1*tptypes[tarnum][i]) {
+		case 5:
+		case 5.1:
+			if (Math.abs(x2-x1)<1) { return NaN; }
+			slope = (y2-y1)/(x2-x1);
+			if (Math.abs(slope)>100) { return NaN; }
+			return y1 + slope*(xp-x1);
+		case 6:
+		case 6.2:
+			if (x2 == x1) { return NaN; }
+			if (tptypes[tarnum][i] == 6.2 && (xp-x1)*(x2-x1) < 0) { return NaN; }
+			return (y2-y1)/((x2-x1)*(x2-x1))*(xp-x1)*(xp-x1) + y1;
+		case 6.7:
+			if (x1==x2 || x2==x3 || x1==x3) { return NaN; }
+			var a = (x1*(y3-y2) + x2*(y1-y3) + x3*(y2-y1))/((x1-x2)*(x1-x3)*(x2-x3));
+			var b = (y2-y1)/(x2-x1) - a*(x1+x2);
+			var c = y1 - a*x1*x1 - b*x1;
+			return a*xp*xp + b*xp + c;
+		case 6.5:
+			if (x2 == x1) { return NaN; }
+			var flip = (x2 < x1) ? -1 : 1;
+			if (flip*(xp-x1) < 0) { return NaN; }
+			if (y2 == y1) { return y1; }
+			return (y2-y1)/Math.sqrt(flip*(x2-x1))*Math.sqrt(flip*(xp-x1)) + y1;
+		case 6.3:
+			if (x2 == x1) { return NaN; }
+			return (y2-y1)/Math.pow(x2-x1,3)*Math.pow(xp-x1,3) + y1;
+		case 6.6:
+			if (x2 == x1) { return NaN; }
+			return (y2-y1)/Math.cbrt(x2-x1)*Math.cbrt(xp-x1) + y1;
+		case 8:
+			if (Math.abs(x2-x1)<1) { return NaN; }
+			slope = (y2-y1)/(x2-x1);
+			if (x2 < x1) { slope *= -1; }
+			if (Math.abs(slope)>100) { return NaN; }
+			return y1 + slope*Math.abs(xp-x1);
+		case 8.2:
+			if (x2 == x1 || y2 == y1 || xp == x1) { return NaN; }
+			return (y2-y1)*(x2-x1)/(xp-x1) + y1;
+		case 8.3:
+			if (x2 == x1) { return NaN; }
+			if (y2 == y1) { return y1; }
+			var originy = tar.ymax*tar.pixpery + tar.imgborder;
+			if ((originy-y1)*(originy-y2) <= 0) { return NaN; }
+			base = Math.pow((originy-y2)/(originy-y1), 1/(x2-x1));
+			stretch = (originy-y2)/Math.pow(base, x2);
+			return originy - stretch*Math.pow(base, xp);
+		case 8.5:
+			if (x3 == x2) { return NaN; }
+			if (y3 == y2) { return y3; }
+			if ((y1-y2)*(y1-y3) <= 0) { return NaN; }
+			base = Math.pow((y1-y3)/(y1-y2), 1/(x3-x2));
+			stretch = (y1-y3)/Math.pow(base, x3);
+			return y1 - stretch*Math.pow(base, xp);
+		case 8.4: // drawn as x = originx - stretch*base^y
+			if (x2 == x1 || y2 == y1) { return NaN; }
+			var originx = -tar.xmin*tar.pixperx + tar.imgborder;
+			if ((originx-x1)*(originx-x2) <= 0) { return NaN; }
+			base = Math.pow((originx-x2)/(originx-x1), 1/(y2-y1));
+			stretch = (originx-x2)/Math.pow(base, y2);
+			v = (originx-xp)/stretch;
+			return (v > 0) ? Math.log(v)/Math.log(base) : NaN;
+		case 8.6: // drawn as x = x1 + stretch*base^y
+			if (x3 == x2 || y3 == y2) { return NaN; }
+			if ((x2-x1)*(x3-x1) <= 0) { return NaN; }
+			base = Math.pow((x3-x1)/(x2-x1), 1/(y3-y2));
+			stretch = (x3-x1)/Math.pow(base, y3);
+			v = (xp-x1)/stretch;
+			return (v > 0) ? Math.log(v)/Math.log(base) : NaN;
+		case 9:
+		case 9.1:
+			if (x2 == x1) { return NaN; }
+			if (y2 == y1) { return y1; }
+			if (tptypes[tarnum][i] == 9) {
+				amp = -1*Math.abs(y2-y1)/2;
+				mid = (y2+y1)/2;
+				stretch = Math.PI/Math.abs(x2-x1);
+				horizs = (y2 < y1) ? x2 : x1;
+			} else {
+				amp = -1*Math.abs(y2-y1);
+				mid = y1;
+				stretch = 0.5*Math.PI/Math.abs(x2-x1);
+				horizs = (y2 < y1) ? x2 : (x2+2*Math.abs(x2-x1));
+			}
+			return amp*Math.cos(stretch*(xp-horizs)) + mid;
+		case 9.2:
+			if (Math.abs(x2-x1) <= 2) { return NaN; }
+			period = 2*Math.round(Math.abs(x2-x1));
+			if (x3 == x2 || x3 == x1 || y3 == y1 || (Math.round(Math.abs(2*(x3-x1)))%period) == 0) { return NaN; }
+			stretch = Math.PI/period;
+			if (Math.abs(Math.cos(stretch*(xp-x1))) < 1e-6) { return NaN; }
+			amp = (y3-y1)/Math.tan(stretch*(x3-x1));
+			return amp*Math.tan(stretch*(xp-x1)) + y1;
+		case 9.3:
+			if (x2 == x1 || y2 == y1) { return NaN; }
+			amp = -1*Math.abs(y2-y1)/2;
+			mid = (y2+y1)/2;
+			stretch = Math.PI/Math.abs(x2-x1);
+			horizs = (y2 < y1) ? x2 : x1;
+			v = Math.cos(stretch*(xp-horizs));
+			if (Math.abs(v) < 1e-6) { return NaN; }
+			return amp/v + mid;
+	}
+	return NaN;
+}
+
+// draw twopoint curve i, clipped to its domain if it has one
+function drawTPCurveWithDomain(ctx, i, x, y) {
+	if (!tpIsBounded(curTarget, i)) {
+		drawTPCurvePath(ctx, i, x, y);
+		ctx.stroke();
+		ctx.beginPath();
+		return;
+	}
+	var dom = tplines[curTarget][i].dom;
+	var mode = targets[curTarget].mode;
+	if (tptypes[curTarget][i] == mode || mode == -1 || isEndpointMode(mode)) {
+		// faint full curve, so control points outside the domain stay visibly connected
+		ctx.save();
+		ctx.globalAlpha = 0.3;
+		ctx.setLineDash([4,4]);
+		ctx.beginPath();
+		drawTPCurvePath(ctx, i, x, y);
+		ctx.stroke();
+		ctx.restore();
+	}
+	var left = (dom.l === null) ? -10 : dom.l;
+	var right = (dom.r === null) ? targets[curTarget].imgwidth + 10 : dom.r;
+	ctx.save();
+	ctx.beginPath();
+	ctx.rect(left, -10, right - left, targets[curTarget].imgheight + 20);
+	ctx.clip();
+	ctx.beginPath();
+	drawTPCurvePath(ctx, i, x, y);
+	ctx.stroke();
+	ctx.restore();
+	ctx.beginPath();
+}
+
+// color is the dot color; defaults to the drawing blue
+function drawEndpointDot(ctx, ex, ey, style, color) {
+	color = color || "rgb(0,0,255)";
+	ctx.beginPath();
+	if (style == 2) {
+		ctx.arc(ex, ey, 4, 0, 2*Math.PI, true);
+		ctx.fillStyle = "rgb(255,255,255)";
+		ctx.fill();
+		ctx.strokeStyle = color;
+		ctx.stroke();
+	} else {
+		ctx.arc(ex, ey, 5, 0, 2*Math.PI, true);
+		ctx.fillStyle = color;
+		ctx.fill();
+	}
+}
+
+// for a curve with only one bound, the position of the handle at the end of the
+// arrow showing which side is kept, or null if there isn't one
+function epDirHandle(tarnum, i) {
+	if (!tpIsBounded(tarnum, i)) { return null; }
+	var dom = tplines[tarnum][i].dom;
+	if (dom.l !== null && dom.r !== null) { return null; }
+	var side = (dom.l !== null) ? 'l' : 'r';
+	var ex = dom[side];
+	var ey = tpEvalY(tarnum, i, ex);
+	if (!isFinite(ey)) { return null; }
+	var hx = ex + ((side == 'l') ? 30 : -30);
+	hx = Math.max(4, Math.min(targets[tarnum].imgwidth - 4, hx));
+	return {side: side, ex: ex, ey: ey, x: hx, y: ey};
+}
+
+function drawTPEndpoints(ctx) {
+	ctx.save();
+	ctx.lineWidth = 2;
+	ctx.strokeStyle = "rgb(0,0,255)";
+	var showcontrols = isEndpointMode(targets[curTarget].mode);
+	for (var i=0; i<tplines[curTarget].length; i++) {
+		if (!tpIsBounded(curTarget, i)) { continue; }
+		var dom = tplines[curTarget][i].dom;
+		if (showcontrols) {
+			// grey arrow pointing to the kept side, with a handle to change it
+			var handle = epDirHandle(curTarget, i);
+			if (handle !== null) {
+				var adir = (handle.x > handle.ex) ? 1 : -1;
+				ctx.save();
+				ctx.strokeStyle = "rgb(150,150,150)";
+				ctx.beginPath();
+				ctx.moveTo(handle.ex + 7*adir, handle.y);
+				ctx.lineTo(handle.x, handle.y);
+				ctx.moveTo(handle.x - 7*adir, handle.y - 5);
+				ctx.lineTo(handle.x, handle.y);
+				ctx.lineTo(handle.x - 7*adir, handle.y + 5);
+				ctx.stroke();
+				ctx.restore();
+			}
+		}
+		var sides = ['l','r'];
+		for (var s=0; s<2; s++) {
+			if (dom[sides[s]] === null) { continue; }
+			var ey = tpEvalY(curTarget, i, dom[sides[s]]);
+			if (!isFinite(ey)) { continue; }
+			// in endpoint tool mode, draw dots red like other control points (keeping open/closed visible)
+			drawEndpointDot(ctx, dom[sides[s]], ey, dom[sides[s]+'s'], showcontrols ? "rgb(255,0,0)" : null);
+		}
+		if (showcontrols && handle !== null) {
+			ctx.fillStyle = "rgb(255,0,0)";
+			ctx.fillRect(handle.x-3, handle.y-3, 6, 6);
+		}
+	}
+	if (epHover !== null && epHover.tarnum == curTarget && isEndpointMode(targets[curTarget].mode)) {
+		ctx.globalAlpha = 0.5;
+		drawEndpointDot(ctx, epHover.x, epHover.y, epHover.style);
+	}
+	ctx.restore();
+}
+
+// appends ",xL,yL,styleL,xR,yR,styleR" to a twopoint encoding; style 0 means unbounded
+function encodeTPDomain(tarnum, i) {
+	var dom = tplines[tarnum][i].dom;
+	var out = '';
+	var sides = ['l','r'];
+	for (var s=0; s<2; s++) {
+		var bx = dom[sides[s]];
+		var by = (bx === null) ? NaN : tpEvalY(tarnum, i, bx);
+		if (bx === null || !isFinite(by)) {
+			out += ',0,0,0';
+		} else {
+			out += ','+roundToDec(bx,4)+','+roundToDec(by,4)+','+dom[sides[s]+'s'];
+		}
+	}
+	return out;
+}
+
+function epSnapX(tarnum, xp) {
+	if (targets[tarnum].snaptogridx > 0) {
+		return snaptogrid({x: xp, y: 0}, tarnum).x;
+	}
+	return xp;
+}
+
+// find the boundable curve closest to (mx,my), only considering the part currently shown
+// and skipping curves that already have both bounds
+function findNearTPCurve(tarnum, mx, my) {
+	var best = null;
+	var bestdist = hasTouch ? 15 : 8;
+	for (var i=tplines[tarnum].length-1; i>=0; i--) {
+		if (!tpCanBound(tarnum, i)) { continue; }
+		var dom = tplines[tarnum][i].dom;
+		if (dom) {
+			if (dom.l !== null && dom.r !== null) { continue; }
+			if (dom.l !== null && mx < dom.l) { continue; }
+			if (dom.r !== null && mx > dom.r) { continue; }
+		}
+		var cy = tpEvalY(tarnum, i, mx);
+		if (!isFinite(cy)) { continue; }
+		var dist = Math.abs(cy - my);
+		// adjust for slope to approximate perpendicular distance
+		var ya = tpEvalY(tarnum, i, mx-1);
+		var yb = tpEvalY(tarnum, i, mx+1);
+		if (isFinite(ya) && isFinite(yb)) {
+			var s = (yb - ya)/2;
+			dist = dist/Math.sqrt(1 + s*s);
+		}
+		if (dist < bestdist) {
+			best = i;
+			bestdist = dist;
+		}
+	}
+	return best;
+}
+
+// endpoint tool pressed down at raw (unsnapped) mouse position
+function startEndpoint(rawOff) {
+	var i = findNearTPCurve(curTarget, rawOff.x, rawOff.y);
+	if (i === null) { return; }
+	var style = (targets[curTarget].mode == 11.2) ? 2 : 1;
+	var curve = tplines[curTarget][i];
+	var ex = epSnapX(curTarget, rawOff.x);
+	if (!isFinite(tpEvalY(curTarget, i, ex))) {
+		ex = rawOff.x;
+	}
+	if (!curve.dom) {
+		curve.dom = {l: null, ls: 1, r: null, rs: 1};
+	}
+	var dom = curve.dom;
+	var side;
+	if (dom.l === null && dom.r === null) {
+		// first bound: default to keeping the larger part of the window, and grab the
+		// direction handle so a drag picks the side to keep; it can be changed later with that handle
+		side = (ex > targets[curTarget].imgwidth/2) ? 'r' : 'l';
+		dragObj = {mode: 11, num: i, side: side, dir: true};
+	} else {
+		// second bound always goes on the open side
+		side = (dom.l === null) ? 'l' : 'r';
+		if ((side == 'l' && ex > dom.r - 2) || (side == 'r' && ex < dom.l + 2)) {
+			return;
+		}
+		dragObj = {mode: 11, num: i, side: side};
+	}
+	dom[side] = ex;
+	dom[side+'s'] = style;
+	setCursor('move');
+}
+
+// drag of an endpoint
+function moveEndpoint(rawOff) {
+	var dom = tplines[curTarget][dragObj.num].dom;
+	if (dragObj.dir) {
+		// direction handle of a lone bound: which side of the dot it's on is the side kept.
+		// The dot stays put.
+		if (dom.l !== null && dom.r !== null) { return; } // locked by a second bound
+		var ex = dom[dragObj.side];
+		var dx = rawOff.x - ex;
+		if (Math.abs(dx) > 4) {
+			var side = (dx < 0) ? 'r' : 'l'; // handle on the left keeps the left part, so this is a right bound
+			if (side != dragObj.side) {
+				dom[side] = ex;
+				dom[side+'s'] = dom[dragObj.side+'s'];
+				dom[dragObj.side] = null;
+				dragObj.side = side;
+			}
+		}
+		return;
+	}
+	var ex = epSnapX(curTarget, rawOff.x);
+	if (ex < 0 || ex > targets[curTarget].imgwidth) { return; }
+	if (dragObj.side == 'l' && dom.r !== null && ex > dom.r - 2) { return; }
+	if (dragObj.side == 'r' && dom.l !== null && ex < dom.l + 2) { return; }
+	if (!isFinite(tpEvalY(curTarget, dragObj.num, ex))) { return; }
+	dom[dragObj.side] = ex;
+}
+
+// update endpoint placement preview; returns true if it changed
+function updateEndpointHover(tarnum, rawOff) {
+	var newhover = null;
+	if (rawOff !== null && isEndpointMode(targets[tarnum].mode)) {
+		var i = findNearTPCurve(tarnum, rawOff.x, rawOff.y);
+		if (i !== null) {
+			var ex = epSnapX(tarnum, rawOff.x);
+			var ey = tpEvalY(tarnum, i, ex);
+			if (isFinite(ey)) {
+				newhover = {tarnum: tarnum, x: ex, y: ey, style: (targets[tarnum].mode == 11.2) ? 2 : 1};
+			}
+		}
+	}
+	var changed = (JSON.stringify(newhover) != JSON.stringify(epHover));
+	epHover = newhover;
+	return changed;
+}
+
+function deleteCurve(curveType,num,subnum) {
+	if (curveType==11) { //piecewise endpoint: remove that bound
+		tplines[curTarget][num].dom[subnum] = null;
+		drawTarget();
+		return;
+	}
 	if (curveType==1) { //if dot, delete dot
 		dots[curTarget].splice(num,1);
 	} else if (curveType==2) { //if open dot, delete dot
@@ -2122,6 +2732,9 @@ function encodeDraw() {
 			tpoutstr = '('+tptypes[curTarget][i];
 			for (var j=0; j<tplines[curTarget][i].length; j++) {
 				tpoutstr += ','+roundToDec(tplines[curTarget][i][j][0],4)+','+roundToDec(tplines[curTarget][i][j][1],4);
+			}
+			if (tpIsBounded(curTarget, i)) {
+				tpoutstr += encodeTPDomain(curTarget, i);
 			}
 			tplineout.push(tpoutstr + ')');
 		}
@@ -2202,17 +2815,19 @@ function drawMouseDown(ev) {
 				ev.preventDefault(); //prevent pinch-zoom too
 			}
 			*/
+			var rawOff = {x: mouseOff.x, y: mouseOff.y};
 			if (targets[curTarget].snaptogridx > 0) {mouseOff = snaptogrid(mouseOff,curTarget);}
 			if (drawlocky[curTarget]==1) {
 				mouseOff.y = targets[curTarget].imgheight/2;
 			}
+			epHover = null;
 
 			//see if current point
 
-			var foundpt = findnearpoint(curTarget,mouseOff);
+			var foundpt = findnearpoint(curTarget,mouseOff,rawOff);
 			if (foundpt!=null) {
 				if (targets[curTarget].mode==-1) { //if in erase
-					deleteCurve(foundpt[0], foundpt[1]);
+					deleteCurve(foundpt[0], foundpt[1], foundpt[2]);
 					return;
 				}
 				if (curLine!=null && foundpt[0]<1 && curLine!=foundpt[1]) {
@@ -2289,6 +2904,8 @@ function drawMouseDown(ev) {
 							curIneqcurve = null;
 						}
 					}
+				} else if (isEndpointMode(targets[curTarget].mode)) { //piecewise endpoint tool
+					startEndpoint(rawOff);
 				}
 			} else { //clicked on current point
 				if (foundpt[0]==0 || foundpt[0]==0.5) { //if point is on line
@@ -2354,6 +2971,14 @@ function drawMouseDown(ev) {
 						//curIneqcurve = foundpt[1];
 						clickmightbenewcurve = true;
 					}
+				} else if (foundpt[0]==11 && foundpt[3]=='dir') { //direction handle of a piecewise endpoint
+					setCursor('move');
+					dragObj = {mode: 11, num: foundpt[1], side: foundpt[2], dir: true};
+				} else if (foundpt[0]==11) { //if point is a piecewise endpoint
+					// switch it to the current tool's dot style, and allow dragging it along the curve
+					setCursor('move');
+					tplines[curTarget][foundpt[1]].dom[foundpt[2]+'s'] = (targets[curTarget].mode == 11.2) ? 2 : 1;
+					dragObj = {mode: 11, num: foundpt[1], side: foundpt[2]};
 				}
 
 			}
@@ -2395,7 +3020,7 @@ function drawMouseDown(ev) {
 
 }
 
-function findnearpoint(thetarget,mouseOff) {
+function findnearpoint(thetarget,mouseOff,rawOff) {
 	if (hasTouch) {
 		var chkdist = Math.max(15*window.innerWidth/screen.width,15);
 		chkdist *= chkdist;
@@ -2426,6 +3051,31 @@ function findnearpoint(thetarget,mouseOff) {
 		for (var i=odots[thetarget].length-1; i>=0; i--) { //check opendots
 			if (Math.pow(odots[thetarget][i][0]-mouseOff.x,2) + Math.pow(odots[thetarget][i][1]-mouseOff.y,2)<chkdist) {
 				return [2,i];
+			}
+		}
+	}
+	if (isEndpointMode(targets[thetarget].mode) || targets[thetarget].mode==-1) { //piecewise endpoints
+		// endpoints are snapped in x only, so compare against the unsnapped position
+		var epOff = rawOff || mouseOff;
+		var sides = ['l','r'];
+		for (var i=tplines[thetarget].length-1; i>=0; i--) {
+			if (!tpIsBounded(thetarget, i)) { continue; }
+			for (var s=0; s<2; s++) {
+				var ex = tplines[thetarget][i].dom[sides[s]];
+				if (ex === null) { continue; }
+				var ey = tpEvalY(thetarget, i, ex);
+				if (isFinite(ey) && Math.pow(ex-epOff.x,2) + Math.pow(ey-epOff.y,2)<chkdist) {
+					return [11,i,sides[s]];
+				}
+			}
+		}
+		if (targets[thetarget].mode != -1) {
+			// direction handles of curves with a single bound
+			for (var i=tplines[thetarget].length-1; i>=0; i--) {
+				var handle = epDirHandle(thetarget, i);
+				if (handle !== null && Math.pow(handle.x-epOff.x,2) + Math.pow(handle.y-epOff.y,2)<chkdist) {
+					return [11,i,handle.side,'dir'];
+				}
 			}
 		}
 	}
@@ -2576,6 +3226,8 @@ function drawMouseUp(ev) {
 				lines[curTarget].splice(dragObj.num,1);
 			} else if (dragObj.mode==0) { //if line, return pt to orig pos
 				lines[curTarget][dragObj.num][dragObj.subnum] = oldpointpos;
+			} else if (dragObj.mode==11) { //if piecewise endpoint, remove that bound
+				tplines[curTarget][dragObj.num].dom[dragObj.side] = null;
 			} else if (dragObj.mode>=4 && dragObj.mode<10) { //if twopoint, delete line
 				tplines[curTarget].splice(dragObj.num,1);
 				tptypes[curTarget].splice(dragObj.num,1);
@@ -2635,6 +3287,7 @@ function drawMouseMove(ev) {
 		mouseintarget = tempTarget;
 		var tarelpos = getPosition(targets[tempTarget].el);
 		var mouseOff = {x:(mousePos.x - tarelpos.x), y: (mousePos.y-tarelpos.y)};
+		var rawOff = {x: mouseOff.x, y: mouseOff.y};
 		if (targets[tempTarget].snaptogridx > 0) {mouseOff = snaptogrid(mouseOff,tempTarget);}
 		if (drawlocky[tempTarget]==1) {
 			mouseOff.y = targets[tempTarget].imgheight/2;
@@ -2642,7 +3295,7 @@ function drawMouseMove(ev) {
 		if (mouseOff.x>-1 && mouseOff.x<targets[tempTarget].width && mouseOff.y>-1 && mouseOff.y<targets[tempTarget].height) {
 			if (dragObj==null) {
 				if (curLine==null) {
-					var foundpt = findnearpoint(tempTarget,mouseOff);
+					var foundpt = findnearpoint(tempTarget,mouseOff,rawOff);
 					if (foundpt==null) {
 						setCursor('pen', tempTarget);
 						//targets[tempTarget].el.style.cursor = 'url('+imasroot+'/img/pen.cur), auto';
@@ -2657,6 +3310,7 @@ function drawMouseMove(ev) {
 		}
 	} else {
 		if (mouseintarget != null && mouseintarget != -1) {
+			epHover = null;
 			if (curTarget != null) {
 				drawTarget();
 			} else {
@@ -2683,6 +3337,7 @@ function drawMouseMove(ev) {
 		}
 		var tarelpos = getPosition(targets[curTarget].el);
 		var mouseOff = {x:(mousePos.x - tarelpos.x), y: (mousePos.y-tarelpos.y)};
+		var rawOff = {x: mouseOff.x, y: mouseOff.y};
 		if (targets[curTarget].snaptogridx > 0) {mouseOff = snaptogrid(mouseOff,curTarget);}
 		if (drawlocky[curTarget]==1) {
 			mouseOff.y = targets[curTarget].imgheight/2;
@@ -2691,10 +3346,10 @@ function drawMouseMove(ev) {
 		if (mouseOff.x>-1 && mouseOff.x<targets[curTarget].width && mouseOff.y>-1 && mouseOff.y<targets[curTarget].height) {
 			if (dragObj==null) { //notdragging{
 				if (targets[curTarget].mode==-1) { //erasing
-					var foundpt = findnearpoint(curTarget,mouseOff);
+					var foundpt = findnearpoint(curTarget,mouseOff,rawOff);
 					if (foundpt!=null) {
 						if (mouseisdown) {
-							deleteCurve(foundpt[0], foundpt[1]);
+							deleteCurve(foundpt[0], foundpt[1], foundpt[2]);
 						} else {
 							setCursor('not-allowed');
 						}
@@ -2748,15 +3403,18 @@ function drawMouseMove(ev) {
 					}
 
 				} else { //see if we're near a point
-					var foundpt = findnearpoint(curTarget,mouseOff);
+					var foundpt = findnearpoint(curTarget,mouseOff,rawOff);
 					if (foundpt==null) {
 						setCursor('pen');
 						//targets[curTarget].el.style.cursor = 'url('+imasroot+'/img/pen.cur), auto';
 
 						if (tpHasAsymp.hasOwnProperty(targets[curTarget].mode) && tempTarget !== null) {
 							drawTarget(mouseOff.x,mouseOff.y);
+						} else if (isEndpointMode(targets[curTarget].mode) && updateEndpointHover(curTarget, rawOff)) {
+							drawTarget();
 						}
 					} else {
+						epHover = null;
 						drawTarget();
 						if (targets[curTarget].mode != -1) {
 							setCursor('move');
@@ -2774,6 +3432,8 @@ function drawMouseMove(ev) {
 					dots[curTarget][dragObj.num] = [mouseOff.x,mouseOff.y];
 				} else if (dragObj.mode==2) {
 					odots[curTarget][dragObj.num] = [mouseOff.x,mouseOff.y];
+				} else if (dragObj.mode==11) {
+					moveEndpoint(rawOff);
 				} else if (dragObj.mode>=4 && dragObj.mode<10) {
 					tplines[curTarget][dragObj.num][dragObj.subnum] = [mouseOff.x,mouseOff.y];
 				} else if (dragObj.mode>=10 && dragObj.mode<11) {
@@ -2789,6 +3449,8 @@ function drawMouseMove(ev) {
 		curTarget = tempTarget;
 		if (tpHasAsymp.hasOwnProperty(targets[curTarget].mode)) {
 				drawTarget(mouseOff.x,mouseOff.y);
+		} else if (isEndpointMode(targets[curTarget].mode) && updateEndpointHover(curTarget, rawOff)) {
+				drawTarget();
 		}
 		curTarget = null;
 	}
@@ -2928,6 +3590,17 @@ function initCanvases(k) {
 						tplines[canvases[i][0]][j] = [];
 						for (var ptidx=0; ptidx<tpModeN[tptypes[canvases[i][0]][j]]; ptidx++) {
 							tplines[canvases[i][0]][j].push(drawla[i][3][j].slice(1+2*ptidx,3+2*ptidx));
+						}
+						// piecewise domain: xL,yL,styleL,xR,yR,styleR after the points
+						var domidx = 1+2*tpModeN[tptypes[canvases[i][0]][j]];
+						if (drawla[i][3][j].length >= domidx+6) {
+							var domraw = drawla[i][3][j];
+							tplines[canvases[i][0]][j].dom = {
+								l: (domraw[domidx+2] > 0) ? domraw[domidx] : null,
+								ls: (domraw[domidx+2] > 0) ? domraw[domidx+2] : 1,
+								r: (domraw[domidx+5] > 0) ? domraw[domidx+3] : null,
+								rs: (domraw[domidx+5] > 0) ? domraw[domidx+5] : 1
+							};
 						}
 					}
 				}

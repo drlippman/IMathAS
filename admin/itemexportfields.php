@@ -49,16 +49,40 @@ $db_itemtypekeys = array(
 	'Wiki'=>'wiki', 'Assessment'=>'assessment', 'Drill'=>'drill'
 );
 
+//fields that are legitimately arrays/objects in an export file (the importer
+//converts them back). Every other field in $db_fields must be a scalar or null.
+$db_arrayfields = array(
+	'inlinetext'=>array('fileorder'),
+	'forum_posts'=>array('files'),
+	'assessment'=>array('itemorder','endmsg'),
+	'drill'=>array('itemids'),
+	'questionset'=>array('qimgs')
+);
+
 /**
- * Check parsed import data for required fields.
- * Only checks the first record of each type, consistent with how the importer
- * decides which columns to use.
+ * Check parsed import data for required fields and field types.
+ * Required fields are only checked on the first record of each type, consistent
+ * with how the importer decides which columns to use. Field types are checked on
+ * every record, since any non-scalar value would be bound into a DB insert.
  * @param array $data  parsed JSON import
- * @return array  list of error strings (empty if all required fields present)
+ * @return array  list of error strings (empty if the data looks valid)
  */
 function checkImportRequiredFields($data) {
-	global $db_required, $db_itemtypekeys;
+	global $db_required, $db_itemtypekeys, $db_fields, $db_arrayfields;
 	$missing = array();
+	$badfields = array();
+	$checkTypes = function ($key, $record) use (&$badfields, $db_fields, $db_arrayfields) {
+		if (!is_array($record) || !isset($db_fields[$key])) {
+			return;
+		}
+		$fields = is_array($db_fields[$key]) ? $db_fields[$key] : explode(',', $db_fields[$key]);
+		$allowed = $db_arrayfields[$key] ?? array();
+		foreach ($fields as $field) {
+			if (isset($record[$field]) && !is_scalar($record[$field]) && !in_array($field, $allowed)) {
+				$badfields[$key][$field] = true;
+			}
+		}
+	};
 	$check = function ($key, $record) use (&$missing, $db_required) {
 		if (!is_array($record)) {
 			$m = $db_required[$key];
@@ -75,6 +99,9 @@ function checkImportRequiredFields($data) {
 	foreach ($sections as $key => $datakey) {
 		if (isset($data[$datakey]) && is_array($data[$datakey]) && count($data[$datakey]) > 0) {
 			$check($key, reset($data[$datakey]));
+			foreach ($data[$datakey] as $record) {
+				$checkTypes($key, $record);
+			}
 		}
 	}
 	//items: check first item of each type
@@ -86,7 +113,11 @@ function checkImportRequiredFields($data) {
 			$badtypes[] = is_string($type) ? $type : gettype($type);
 			continue;
 		}
-		if ($type === 'Calendar' || isset($seen[$type])) {
+		if ($type === 'Calendar') {
+			continue;
+		}
+		$checkTypes($db_itemtypekeys[$type], $item['data'] ?? null);
+		if (isset($seen[$type])) {
 			continue;
 		}
 		$seen[$type] = true;
@@ -98,6 +129,9 @@ function checkImportRequiredFields($data) {
 	}
 	foreach ($missing as $key => $fields) {
 		$errors[] = sprintf(_('Missing required fields for %s: %s'), $key, implode(', ', array_unique($fields)));
+	}
+	foreach ($badfields as $key => $fields) {
+		$errors[] = sprintf(_('Invalid (non-scalar) values for %s fields: %s'), $key, implode(', ', array_keys($fields)));
 	}
 	return $errors;
 }

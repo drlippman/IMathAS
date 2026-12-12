@@ -376,12 +376,25 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$blocktree = explode('-',$id);
                 $bid = array_pop($blocktree);
 				$sub =& $items;
-				if (count($blocktree)>1) {
+				$validblock = count($blocktree) > 1;
+				if ($validblock) {
 					for ($j=1;$j<count($blocktree)-1;$j++) {
-						$sub =& $sub[$blocktree[$j]-1]['items']; //-1 to adjust for 1-indexing
+						$bidx = Sanitize::onlyInt($blocktree[$j]) - 1;
+						if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+							$validblock = false;
+							break;
+						}
+						$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 					}
 				}
-				$sub =& $sub[$blocktree[$j]-1];
+				if (!$validblock) {
+					continue;
+				}
+				$lastidx = Sanitize::onlyInt($blocktree[$j]) - 1;
+				if (!isset($sub[$lastidx]) || !is_array($sub[$lastidx])) {
+					continue;
+				}
+				$sub =& $sub[$lastidx];
                 if (empty($sub['id']) || $sub['id'] != $bid) {
                     continue; // if block id is wrong
                 }
@@ -616,7 +629,7 @@ if ($overwriteBody==1) {
 	echo "Note that Always/Never/Hidden values cannot be sent down the list, but you can use the checkboxes and the pulldowns to change those settings for many items at once.</p>";
 	echo "<form id=\"qform\">";
 
-	echo '<p>Check: <a href="#" onclick="return chkAllNone(\'qform\',\'all\',true)">All</a> <a href="#" onclick="return chkAllNone(\'qform\',\'all\',false)">None</a>. ';
+	echo '<p>Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'all\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'all\',false)">None</button>. ';
 
 	echo 'Change selected items <select id="swaptype" onchange="chgswaptype(this)" aria-label="attribute to change">
 		<option value="a" selected>Show</option>

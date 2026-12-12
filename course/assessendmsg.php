@@ -11,7 +11,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	exit;
 }
 
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
     if (!empty($_GET['from']) && $_GET['from'] == 'addq2') {
         $addq = 'addquestions2';
         $from = 'addq2';
@@ -22,29 +22,31 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 	if (isset($_GET['record'])) {
 		$endmsg = array();
-		$endmsg['type'] = Sanitize::onlyInt($_POST['type']);
-		$endmsg['def'] = Sanitize::incomingHtml($_POST['msg'][0]);
+		$endmsg['type'] = Sanitize::onlyInt($_POST['type'] ?? 0);
+		$endmsg['def'] = Sanitize::incomingHtml($_POST['msg'][0] ?? '');
 		$i=1;
 		$msgarr = array();
 		while (isset($_POST['sc'][$i]) && !empty($_POST['sc'][$i]) ) {
-			$key = (int)$_POST['sc'][$i];
+			$key = Sanitize::onlyInt($_POST['sc'][$i]);
 			if ($key>0) {
-				$msgarr[$key] = Sanitize::incomingHtml($_POST['msg'][$i]);
+				$msgarr[$key] = Sanitize::incomingHtml($_POST['msg'][$i] ?? '');
 			}
 			$i++;
 		}
 		krsort($msgarr);
 		$endmsg['msgs'] = $msgarr;
-		$endmsg['commonmsg'] = Sanitize::incomingHtml($_POST['commonmsg']);
+		$endmsg['commonmsg'] = Sanitize::incomingHtml($_POST['commonmsg'] ?? '');
 		$msgstr = serialize($endmsg);
 		if (isset($_POST['aid'])) {
 			$stm = $DBH->prepare("UPDATE imas_assessments SET endmsg=:endmsg WHERE id=:id AND courseid=:courseid");
 			$stm->execute(array(':endmsg'=>$msgstr, ':id'=>Sanitize::onlyInt($_POST['aid']), ':courseid'=>$cid));
 		} else if (isset($_POST['aidlist'])) {
-			$aidlist = implode(',', array_map('intval', explode(',',$_POST['aidlist'])));
-			$stm = $DBH->prepare("UPDATE imas_assessments SET endmsg=:endmsg WHERE id IN ($aidlist) AND courseid=:courseid");
-			$stm->execute(array(':endmsg'=>$msgstr, ':courseid'=>$cid));
-
+			$aidarr = array_filter(array_map('intval', explode(',', Sanitize::onlyString($_POST['aidlist']))));
+			if (count($aidarr) > 0) {
+				$aidlist = implode(',', $aidarr);
+				$stm = $DBH->prepare("UPDATE imas_assessments SET endmsg=:endmsg WHERE id IN ($aidlist) AND courseid=:courseid");
+				$stm->execute(array(':endmsg'=>$msgstr, ':courseid'=>$cid));
+			}
 		}
 		$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
 		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid" .$btf. "&r=" . Sanitize::randomQueryStringParam());
@@ -61,18 +63,20 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
 	if (!isset($_POST['checked'])) {
-		echo "<a href=\"$addq.php?cid=$cid&amp;aid=" . Sanitize::onlyInt($_GET['aid']) . "\">Add/Remove Questions</a> &gt; End of Assessment Msg</div>\n";
+		echo "<a href=\"$addq.php?cid=$cid&amp;aid=" . Sanitize::onlyInt($_GET['aid'] ?? 0) . "\">Add/Remove Questions</a> &gt; End of Assessment Msg</div>\n";
 	} else {
 		echo "<a href=\"chgassessments.php?cid=$cid\">Mass Change Assessments</a> &gt; End of Assessment Msg</div>\n";
 	}
 	if (!isset($_POST['checked'])) {
 		$stm = $DBH->prepare("SELECT endmsg,courseid FROM imas_assessments WHERE id=:id");
-		$stm->execute(array(':id'=>Sanitize::onlyInt($_GET['aid'])));
-		list($endmsg,$sourcecid) = $stm->fetch(PDO::FETCH_NUM);
-		if ($sourcecid !== $cid) {
+		$stm->execute(array(':id'=>Sanitize::onlyInt($_GET['aid'] ?? 0)));
+		$row = $stm->fetch(PDO::FETCH_NUM);
+		if ($row === false || $row[1] !== $cid) {
 			echo 'Invalid aid';
+			require_once "../footer.php";
 			exit;
 		}
+		list($endmsg,$sourcecid) = $row;
 	} else {
 		$endmsg = '';
 		if (empty($_POST['checked'])) {

@@ -18,6 +18,6 @@ require_once "../init.php";
 require_once "./AssessClaim.php";
 
 if (!empty($_GET['aid']) && !empty($userid)) {
-  AssessClaim::release(intval($_GET['aid']));
+  AssessClaim::release(Sanitize::onlyInt($_GET['aid']));
 }
 echo '{"ok": 1}';

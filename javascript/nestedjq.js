@@ -4,7 +4,7 @@
 // Website: http://www.clanccc.co.uk/moo/nested.html
 var noblockcookie = false;
 var caneditallnames = caneditallnames || false;
-var hidelinksonchange = hidelinksonchange || true;
+var hidelinksonchange = (typeof hidelinksonchange !== 'undefined') ? hidelinksonchange : true;
 var Nested = function(listid, newoptions) {
 	var options;
 	var list;
@@ -55,15 +55,29 @@ var Nested = function(listid, newoptions) {
 			// Delay to allow focus to settle
 			requestAnimationFrame(() => {
 				if (!this.contains(document.activeElement) && !list.hasClass("dragactive")) {
-					this.removeAttribute('aria-activedescendant');
-					$(this).find("li.drag").removeClass("drag");
-					list.removeClass('dragactive');
+					list.removeClass('treefocus');
+				}
+				if (!this.contains(document.activeElement)) {
+					// focus left the tree while an item was picked up; drop it
+					// (only keyboard pick-ups, which store origParent; not mouse drags)
+					var dragged = $(this).find("li.drag").filter(function() {
+						return !!$(this).data('origParent');
+					});
+					if (dragged.length) {
+						dragged.removeClass("drag").attr("aria-selected", "false")
+							.removeData('origParent').removeData('origNext');
+						list.removeClass('dragactive treefocus');
+						announce(_('Item Dropped'));
+					}
 				}
 			});
 		});
 
 		addsortmarkup(listid);
 		list.children("li").first().attr("tabindex","0");
+		if (document.getElementById(listid + '-kbhelp')) {
+			list.attr("aria-describedby", listid + '-kbhelp');
+		}
 		if (options.initialize) options.initialize.call(this);
 	};
 
@@ -167,129 +181,251 @@ var Nested = function(listid, newoptions) {
 				setCookie('openblocks-' +cid, oblist);
 			}
 		}
+		ensureTreeTabStop(list);
+	}
+
+	function announce(msg) {
+		$("#statusmsg").text(msg);
+	}
+
+	// all currently visible tree items, in tree (document) order
+	function visibleItems() {
+		return list.find(options.childTag).filter(':visible');
+	}
+
+	// move the roving tabindex to target and focus it
+	function setActive(target) {
+		if (!target || target.length == 0) return false;
+		list.find(options.childTag).attr("tabindex","-1");
+		target.first().attr("tabindex","0").focus();
+		return true;
+	}
+
+	function getItemName(el) {
+		var c = el.children(".tree-content").clone();
+		c.find(".links,input,.treehandle,.sr-only").remove();
+		return c.text().replace(/\s+/g,' ').trim();
+	}
+
+	function setDrag(el, on) {
+		el.toggleClass('drag', on);
+		list.toggleClass('dragactive', on);
+		el.attr("aria-selected", on ? 'true' : 'false');
+		if (on) {
+			// remember starting location so the move can be cancelled
+			el.data('origParent', el.parent()[0]);
+			el.data('origNext', el.next()[0] || null);
+		} else {
+			el.removeData('origParent').removeData('origNext');
+		}
+	}
+
+	function cancelMove(el) {
+		var origParent = el.data('origParent');
+		var origNext = el.data('origNext');
+		if (origParent) {
+			if (origNext && origNext.parentNode === origParent) {
+				origParent.insertBefore(el[0], origNext);
+			} else {
+				origParent.appendChild(el[0]);
+			}
+		}
+		// make sure the restored location is visible
+		el.parents(options.childTag+'.'+options.collapseClass).each(function(i,p) {
+			if ($.contains(list[0], p)) toggleCollapse($(p));
+		});
+	}
+
+	var typeBuffer = '';
+	var typeTimer = null;
+	function typeAhead(el, ch) {
+		clearTimeout(typeTimer);
+		typeBuffer += ch.toLowerCase();
+		typeTimer = setTimeout(function() { typeBuffer = ''; }, 500);
+		var items = visibleItems();
+		var n = items.length;
+		var cur = items.index(el);
+		// a single char searches from the next item; a longer string refines the current match
+		var from = (typeBuffer.length == 1) ? cur+1 : cur;
+		for (var i=0; i<n; i++) {
+			var it = items.eq((from + i + n) % n);
+			if (getItemName(it).toLowerCase().indexOf(typeBuffer) === 0) {
+				setActive(it);
+				return;
+			}
+		}
+	}
+
+	// keys pressed while focus is on a control inside an item (edit box, links)
+	function handleInnerKey(event, target) {
+		var li = target.closest(options.childTag);
+		if (li.length == 0 || !$.contains(list[0], li[0])) return;
+		if (target.is("input.editname")) {
+			if (event.key == 'Escape') {
+				// cancel the edit
+				target.val(target.attr("data-initial"));
+				li.focus();
+				event.preventDefault();
+			} else if (event.key == 'Enter') {
+				// commit the edit (done by the blur handler)
+				li.focus();
+				event.preventDefault();
+			}
+		} else if (event.key == 'Escape') {
+			li.focus();
+			event.preventDefault();
+		}
 	}
 
 	function handleKey(event) {
 		var el = $(event.target);
-		
-		if (el[0].nodeName != options.childTag || el.children("div").children('.'+options.handleClass).length == 0) return;
 
-		/*
-		if (!el.hasClass(options.handleClass)) return;
-
-		while (el[0].nodeName != options.childTag && el[0] != list[0]) {
-			el = el.parent();
+		if (el[0].nodeName != options.childTag) {
+			handleInnerKey(event, el);
+			return;
 		}
-		if (el[0].nodeName != options.childTag) return true;
-		el = $(el);
-		*/
-		let indrag = el.hasClass('drag');
+		if (el.children("div").children('.'+options.handleClass).length == 0) return;
+		if (event.altKey || event.ctrlKey || event.metaKey) return;
 
-		if (indrag && options.lock == 'class' && el.hasClass(options.lockClass)) return;
+		if (el.hasClass('drag')) {
+			if (options.lock == 'class' && el.hasClass(options.lockClass)) return;
+			var madechg = handleMoveKey(event, el);
+			if (madechg && !haschanged) {
+				haschanged = true;
+				options.onFirstChange(el);
+			}
+			// DOM moves can drop focus; restore it
+			el.focus();
+		} else {
+			handleNavKey(event, el);
+		}
+	}
 
-		let madechg = false;
+	// keys while an item is picked up for moving.  Returns true if the item moved
+	function handleMoveKey(event, el) {
+		var madechg = false;
+		var parentli = el.parent().closest(options.childTag);
+		if (!$.contains(list[0], parentli[0])) parentli = $();
+		// in a nochildren list, items can't move up to the top level, so allow
+		// jumping directly between sibling groups instead
+		var cantleave = el.parent().parent().closest(options.parentTag).hasClass('nochildren');
+
 		if (event.key == 'ArrowDown') {
-			if (el.next('li').length) {
-				if (indrag) {
-					el.insertAfter(el.next('li'));
-					$("#statusmsg").text(_('Item moved to position ') + (el.index()+1));
-					madechg = true;
-				} else {
-					el.attr("tabindex","-1");
-					el.next('li').attr("tabindex","0").focus();
-				}
-			} else if (indrag && el.closest('ul').parent().closest('ul').hasClass('nochildren')) {
-				// special case to provide a way to jump when can't move to parent
-				if (el.closest('ul').closest('li').next('li').find('ul').length) {
-					el.prependTo(el.closest('ul').closest('li').next('li').find('ul').first());
-					madechg = true;
-				}
+			if (el.next(options.childTag).length) {
+				el.insertAfter(el.next(options.childTag));
+				announce(_('Item moved to position ') + (el.index()+1));
+				madechg = true;
+			} else if (cantleave && parentli.next(options.childTag).find(options.parentTag).length) {
+				el.prependTo(parentli.next(options.childTag).find(options.parentTag).first());
+				announce(_('Item moved into next group, position ') + (el.index()+1));
+				madechg = true;
 			}
 			event.preventDefault();
 		} else if (event.key == 'ArrowUp') {
-			if (el.prev('li').length) {
-				if (indrag) {
-					el.insertBefore(el.prev('li'));
-					$("#statusmsg").text(_('Item moved to position ') + (el.index()+1));
-					madechg = true;
-				} else {
-					el.attr("tabindex","-1");
-					el.prev('li').attr("tabindex","0").focus();
-				}
-			} else if (indrag && el.closest('ul').parent().closest('ul').hasClass('nochildren')) {
-				// special case to provide a way to jump when can't move to parent
-				if (el.closest('ul').closest('li').prev('li').find('ul').length) {
-					el.appendTo(el.closest('ul').closest('li').prev('li').find('ul').first());
-					madechg = true;
-				}
+			if (el.prev(options.childTag).length) {
+				el.insertBefore(el.prev(options.childTag));
+				announce(_('Item moved to position ') + (el.index()+1));
+				madechg = true;
+			} else if (cantleave && parentli.prev(options.childTag).find(options.parentTag).length) {
+				el.appendTo(parentli.prev(options.childTag).find(options.parentTag).first());
+				announce(_('Item moved into previous group, position ') + (el.index()+1));
+				madechg = true;
 			}
 			event.preventDefault();
 		} else if (event.key == 'ArrowLeft') {
-			if (indrag) {
-				if (el.closest('ul').closest('li').length && 
-					!el.closest('ul').parent().closest('ul').hasClass('nochildren')
-				) {
-					el.insertAfter(el.closest('ul').closest('li'));
-					$("#statusmsg").text(_('Item moved to parent list position ') + (el.index()+1));
-					madechg = true;	
+			if (parentli.length && !cantleave) {
+				el.insertAfter(parentli);
+				announce(_('Item moved to parent list position ') + (el.index()+1));
+				madechg = true;
+			}
+			event.preventDefault();
+		} else if (event.key == 'ArrowRight') {
+			var prev = el.prev(options.childTag);
+			if (prev.length && prev.children(options.parentTag).length) {
+				if (prev.hasClass(options.collapseClass)) {
+					toggleCollapse(prev);
 				}
+				el.appendTo(prev.children(options.parentTag));
+				announce(_('Item moved into child list position ') + (el.index()+1));
+				madechg = true;
+			}
+			event.preventDefault();
+		} else if (event.key == ' ') {
+			setDrag(el, false);
+			announce(_('Item Dropped'));
+			event.preventDefault();
+		} else if (event.key == 'Escape') {
+			cancelMove(el);
+			setDrag(el, false);
+			announce(_('Move cancelled'));
+			event.preventDefault();
+		} else if (event.key == 'Tab') {
+			setDrag(el, false);
+			announce(_('Item Dropped'));
+		}
+		return madechg;
+	}
+
+	// keys for navigating the tree
+	function handleNavKey(event, el) {
+		var items, idx;
+		if (event.key == 'ArrowDown') {
+			items = visibleItems();
+			idx = items.index(el);
+			if (idx > -1 && idx < items.length - 1) setActive(items.eq(idx+1));
+			event.preventDefault();
+		} else if (event.key == 'ArrowUp') {
+			items = visibleItems();
+			idx = items.index(el);
+			if (idx > 0) setActive(items.eq(idx-1));
+			event.preventDefault();
+		} else if (event.key == 'Home') {
+			setActive(visibleItems().first());
+			event.preventDefault();
+		} else if (event.key == 'End') {
+			setActive(visibleItems().last());
+			event.preventDefault();
+		} else if (event.key == 'ArrowLeft') {
+			if (el.children(options.parentTag).length && !el.hasClass(options.collapseClass)) {
+				// left arrow on expanded branch; collapse it
+				toggleCollapse(el);
 			} else {
-				if (el.children('ul').length && !el.hasClass('nCollapse')) {
-					// left arrow on header of expanded branch; collapse it
-					toggleCollapse(el);
-				} else {
-					el.attr("tabindex","-1");
-					el.closest('ul').closest('li').attr("tabindex","0").focus();
+				var parentli = el.parent().closest(options.childTag);
+				if (parentli.length && $.contains(list[0], parentli[0])) {
+					setActive(parentli);
 				}
 			}
 			event.preventDefault();
 		} else if (event.key == 'ArrowRight') {
-			if (indrag) {
-				if (el.prev('li').length && el.prev('li').children('ul').length) {
-					if (el.prev('li').hasClass('nCollapse')) {
-						toggleCollapse(el.prev('li'));
-						//el.prev('li').removeClass('nCollapse').children('ul').show();
-					}
-					$("#statusmsg").text(_('Item moved into child list position') + (el.index()+1));
-					el.appendTo(el.prev('li').children('ul'));
-					madechg = true;
-				} 
+			if (el.hasClass(options.collapseClass)) {
+				// right arrow on collapsed branch; expand it
+				toggleCollapse(el);
 			} else {
-					if (el.hasClass('nCollapse')) {
-						// right arrow on collapsed item; expand it
-						toggleCollapse(el)
-					} else if (el.children('ul').length) {
-						// right arrow on expanded item with children; move into
-						el.attr("tabindex","-1");
-						el.children('ul').children('li').first().attr("tabindex","0").focus();
-					}
+				// right arrow on expanded branch; move to first child, if any
+				setActive(el.children(options.parentTag).children(options.childTag).first());
 			}
+			event.preventDefault();
+		} else if (event.key == '*') {
+			// expand all sibling branches
+			el.parent().children(options.childTag+'.'+options.collapseClass).each(function(i,sib) {
+				toggleCollapse($(sib));
+			});
+			event.preventDefault();
 		} else if (event.key == ' ') {
 			if (!(options.lock == 'class' && el.hasClass(options.lockClass))) {
-				el.toggleClass('drag');
-				list.toggleClass('dragactive');
-				var newstate = (el.attr("aria-selected") !== 'true');
-				el.attr("aria-selected", newstate);
-				if (newstate == true) {
-					$("#statusmsg").text(_('Item Selected') + ' ' + $(el).find(".namewrap,.namewrapnoedit").text());
-				} else {
-					$("#statusmsg").text(_('Item Dropped'));
-				}
+				setDrag(el, true);
+				announce(_('Item Selected') + ' ' + getItemName(el));
+			}
+			event.preventDefault();
+		} else if (event.key == 'Enter' || event.key == 'F2') {
+			var inp = el.children("div").children("input.editname");
+			if (inp.length) {
+				inp.focus();
 				event.preventDefault();
 			}
-		} else if (event.key == 'Tab') {
-			if (el.hasClass("drag")) {
-				el.removeClass("drag");
-				list.removeClass('dragactive');
-			}
-		}
-
-		if (madechg && !haschanged) {
-			haschanged = true;
-			options.onFirstChange(el);
-		}
-		if (indrag) {
-			$(event.target).focus();
+		} else if (event.key.length == 1 && event.key != ' ') {
+			typeAhead(el, event.key);
+			event.preventDefault();
 		}
 	}
 
@@ -564,7 +700,7 @@ function submitChanges(format,which) {
 			setlinksdisp("");
 			document.getElementById("qviewtree").innerHTML = data.substring(p+1);
 			addsortmarkup("qviewtree");
-			$("#qviewtree").removeAttr("aria-activedescendant").children("li").first().attr("tabindex","0");
+			$("#qviewtree").removeClass("treefocus").children("li").first().attr("tabindex","0");
 			sortIt.haschanged = false;
 		} else if (data.charAt(0)=='2') {
 			document.getElementById('recchg').disabled = true;
@@ -572,7 +708,7 @@ function submitChanges(format,which) {
 			document.getElementById(target).innerHTML=_("Saved");
 			setlinksdisp("");
 			$("#qviewtree").find("li").attr("tabindex","-1");
-			$("#qviewtree").removeAttr("aria-activedescendant").children("li").first().attr("tabindex","0");
+			$("#qviewtree").removeClass("treefocus").children("li").first().attr("tabindex","0");
 			sortIt.haschanged = false;
 	  } else {
 			document.getElementById(target).innerHTML=data.substring(2);
@@ -587,14 +723,35 @@ function submitChanges(format,which) {
 
 function quickviewexpandAll() {
 	jQuery("#qviewtree li.blockli.nCollapse .treehandle").text("-");
-	jQuery("#qviewtree li.blockli.nCollapse .icon").attr("aria-expanded", true);
-	jQuery("#qviewtree li.blockli.nCollapse").removeClass("nCollapse").children("ul").show();
-	
+	jQuery("#qviewtree li.blockli.nCollapse").attr("aria-expanded", true)
+		.removeClass("nCollapse").children("ul").show();
 }
 function quickviewcollapseAll() {
 	jQuery("#qviewtree li.blockli:not(.nCollapse) .treehandle").text("+");
-	jQuery("#qviewtree li.blockli:not(.nCollapse) .icon").attr("aria-expanded", false);
-	jQuery("#qviewtree li.blockli:not(.nCollapse)").addClass("nCollapse").children("ul").hide();
+	jQuery("#qviewtree li.blockli:not(.nCollapse)").attr("aria-expanded", false)
+		.addClass("nCollapse").children("ul").hide();
+	ensureTreeTabStop("#qviewtree");
+}
+
+// Make sure the tree has exactly one visible item with tabindex=0, e.g. after
+// collapsing a branch that contained it.  Moves focus too if it was in a hidden item.
+function ensureTreeTabStop(list) {
+	list = $(list);
+	var cur = list.find('li[tabindex="0"]').first();
+	if (cur.length && cur.is(':visible')) {
+		list.find('li[tabindex="0"]').not(cur).attr("tabindex","-1");
+		return;
+	}
+	var target = cur.length ? cur.parents('li').filter(function() {
+		return $.contains(list[0], this) && $(this).is(':visible');
+	}).first() : $();
+	if (target.length == 0) {
+		target = list.find('li').filter(':visible').first();
+	}
+	var hadfocus = cur.length && cur[0].contains(document.activeElement);
+	list.find('li').attr("tabindex","-1");
+	target.attr("tabindex","0");
+	if (hadfocus) target.focus();
 }
 
 function setlinksdisp(disp) {
@@ -608,7 +765,7 @@ function setlinksdisp(disp) {
 	if (disp == "none" && hidelinksonchange) {
 		$(".links a").addClass("hidden");
 	} else {
-		$(".links").removeClass("hidden");
+		$(".links, .links a").removeClass("hidden");
 	}
 }
 
@@ -665,7 +822,7 @@ function addsortmarkup(baseid) {
 	});
 	base.find("ul").attr("role", "group");
 	base.find("li.blockli").each(function(i,el) {
-		$(el).attr("aria-expanded", !$(el).hasClass("nCollapsed"));
+		$(el).attr("aria-expanded", !$(el).hasClass("nCollapse"));
 	});
 	base.find("li.blockli").each(function(i,el) {
 		let bid = el.id;
@@ -691,8 +848,8 @@ function addsortmarkup(baseid) {
 				return;
 			}
 			$(next).addClass("namewrap");
-			$(refel).addClass("item-name").on('mousedown', function(ev) {
-				$("#qviewtree").find("li").attr("tabindex","-1");
+			$(refel).addClass("item-name").off('mousedown.nested').on('mousedown.nested', function(ev) {
+				$("#qviewtree").addClass("treefocus").find("li").attr("tabindex","-1");
 				$(this).closest("li").attr("tabindex","0");
 				let id = 'input' + this.id;
 				requestAnimationFrame(function() {
@@ -720,8 +877,8 @@ function addsortmarkup(baseid) {
 			$(el).after(inp);
 		}
 	});
-	base.find("li").on("focus", function() {
-		$("#qviewtree").attr("aria-activedescendant", this.id).find("li").attr("tabindex","-1");
+	base.find("li").off("focus.nested").on("focus.nested", function() {
+		base.addClass("treefocus").find("li").attr("tabindex","-1");
 		$(this).attr("tabindex","0");
 	});
 }
@@ -736,7 +893,7 @@ function addnewblock() {
 		 '<ul class=qview></ul></li>'
     );
 	addsortmarkup('qviewtree');
-	$("#qviewtree").attr("aria-activedescendant", "").find("li").attr("tabindex","-1");
+	$("#qviewtree").find("li").attr("tabindex","-1");
 	$("#newblock"+newblockcnt).attr("tabindex","0").focus();
 	sortIt.fireEvent('onFirstChange', null);
 	newblockcnt++;

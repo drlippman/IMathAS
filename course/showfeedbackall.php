@@ -1,7 +1,7 @@
 <?php
 
 require_once "../init.php";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
 $isteacher = isset($teacherid);
 $istutor = isset($tutorid);
@@ -65,7 +65,7 @@ $includecomments = true;
 
 $gbt = gbtable($stu);
 if (!isset($gbt[1][0][0])) {
-	echo 'Invalid student';
+	echoSimplePage(_('Invalid student'), _('Error'));
 	exit;
 }
 if (isset($studentid)) {

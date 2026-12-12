@@ -25,9 +25,16 @@
 	$view = 0;
 
 	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
-	$msgid = Sanitize::onlyInt($_GET['msgid']);
-	$page = Sanitize::onlyInt($_GET['page']);
-	$type =  Sanitize::encodeStringForDisplay($_GET['type']);
+	$msgid = Sanitize::onlyInt($_GET['msgid'] ?? 0);
+	$page = Sanitize::onlyInt($_GET['page'] ?? 1);
+	$type = Sanitize::simpleString($_GET['type'] ?? '');
+	$filterstu = Sanitize::onlyInt($_GET['filterstu'] ?? 0);
+	if ($msgid <= 0) {
+		require_once "../header.php";
+		echo "Message not found";
+		require_once "../footer.php";
+		exit;
+	}
 
 	$pagetitle = "Message Conversation";
 	$placeinhead = "<style type=\"text/css\">\n@import url(\"$staticroot/forums/forums.css\");\n</style>\n";
@@ -121,7 +128,7 @@
 			$line['message'] = preg_replace('/<embed[^>]*alt="([^"]*)"[^>]*>/',"[$1]", $line['message']);
 		}
 		if (($p = strpos($line['message'],'<hr'))!==false) {
-			$line['message'] = substr($line['message'],0,$p).'<a href="#" class="small" onclick="showtrimmed(this,\''.$line['id'].'\');return false;">[Show trimmed content]</a><div id="trimmed'.$line['id'].'" style="display:none;">'.substr($line['message'],$p).'</div>';
+			$line['message'] = substr($line['message'],0,$p).'<button type="button" class="linkbutton small" onclick="showtrimmed(this,\''.$line['id'].'\');return false;">[Show trimmed content]</button><div id="trimmed'.$line['id'].'" style="display:none;">'.substr($line['message'],$p).'</div>';
 		}
 		$message[$line['id']] = $line['message'];
 		$ownerid[$line['id']] = $line['msgfrom'];
@@ -275,7 +282,7 @@
 			echo "</div>\n";
 			echo "<div class=\"blockitems\" id=\"item$icnt\">";
 			$icnt++;
-			echo filter($message[$child]);
+			echo '<div class="usercontent">'.filter($message[$child]).'</div>';
 			echo "</div>\n";
 			if (isset($children[$child])) { //if has children
 				echo "<div class=";

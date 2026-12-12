@@ -17,8 +17,8 @@
 		$isteacher = false;
 	}
 
-	$forumid = Sanitize::onlyInt($_GET['forum']);
-    $cid = Sanitize::courseId($_GET['cid']);
+	$forumid = Sanitize::onlyInt($_GET['forum'] ?? 0);
+    $cid = Sanitize::courseId($_GET['cid'] ?? 0);
     $page = Sanitize::onlyInt($_GET['page'] ?? 0);
 
 	$stm = $DBH->prepare("SELECT settings,replyby,defdisplay,name,points,rubric,tutoredit, groupsetid,autoscore FROM imas_forums WHERE id=:id AND courseid=:cid");
@@ -73,7 +73,7 @@
 
 	$placeinhead = '<link rel="stylesheet" href="'.$staticroot.'/forums/forums.css?ver=082911" type="text/css" />';
 	if ($haspoints && $caneditscore && $rubric != 0) {
-		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=112026"></script>';
+		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=120926"></script>';
 		require_once "../includes/rubric.php";
 	}
 	if ($caneditscore && $_SESSION['useed']!=0) {
@@ -342,7 +342,7 @@
 			}
 		}
 		//$content .= "<a href=\"posts.php?cid=$cid&forum=$forumid&thread=".Sanitize::onlyInt($line['threadid'])."\">Thread</a> ";
-		$content .= "<a href=\"#\" onclick=\"return GBviewThread(".Sanitize::onlyInt($line['threadid']).")\">Thread</a> ";
+		$content .= "<button type=\"button\" class=\"linkbutton\" onclick=\"return GBviewThread(".Sanitize::onlyInt($line['threadid']).")\">Thread</button> ";
 
 		/* don't really need these links on this page
 		if ($isteacher || ($line['userid']==$userid && $allowmod)) {
@@ -353,13 +353,13 @@
 		}
 		*/
 		if ($line['posttype']!=2 && $myrights > 5 && $allowreply) {
-			$content .= "<a href=\"#\" onclick=\"return GBdoReply(".Sanitize::onlyInt($line['threadid']).",".Sanitize::onlyInt($line['id']).")\">Reply</a> ";
+			$content .= "<button type=\"button\" class=\"linkbutton\" onclick=\"return GBdoReply(".Sanitize::onlyInt($line['threadid']).",".Sanitize::onlyInt($line['id']).")\">Reply</button> ";
 			//$content .= "<a href=\"postsbyname.php?cid=$cid&forum=$forumid&thread=".Sanitize::onlyInt($line['threadid'])."&modify=reply&replyto=".Sanitize::onlyInt($line['id'])."\">Reply</a>";
 		}
 		$content .= '</span>';
 
 		$content .= '</div>';
-		$content .= "<div id=\"m$cnt\" class=\"hidden\">".Sanitize::outgoingHtml(filter($line['message']));
+		$content .= "<div id=\"m$cnt\" class=\"hidden\"><div class=\"usercontent\">".Sanitize::outgoingHtml(filter($line['message'])).'</div>';
 		if ($haspoints) {
 			if ($caneditscore && $line['stuid']!==null) {
 				$content .= '<hr/>';

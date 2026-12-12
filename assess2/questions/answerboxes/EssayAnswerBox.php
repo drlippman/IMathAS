@@ -77,8 +77,6 @@ class EssayAnswerBox implements AnswerBox
         }
 
         if ($GLOBALS['useeditor'] == 'review' || ($GLOBALS['useeditor'] == 'reviewifneeded' && trim($la) == '')) {
-            $la = str_replace('&quot;', '"', $la);
-
             if ($displayformat == 'pre') {
                 $la = str_replace(['<','>'],['&lt;','&gt;'], $la);
             } else if ($displayformat != 'editor') {
@@ -101,7 +99,6 @@ class EssayAnswerBox implements AnswerBox
         } else {
             $arialabel = $this->answerBoxParams->getQuestionIdentifierString() .
                 (!empty($readerlabel) ? ' ' . Sanitize::encodeStringForDisplay($readerlabel) : '');
-            $la = str_replace('&quot;', '"', $la);
 
             if ($rows < 2) {
                 $out .= "<input type=\"text\" class=\"text $colorbox\" size=\"$cols\" name=\"qn$qn\" id=\"qn$qn\" value=\"" . Sanitize::encodeStringForDisplay($la) . "\" ";
@@ -109,13 +106,16 @@ class EssayAnswerBox implements AnswerBox
             } else {
                 if ($colorbox != '') {$out .= '<div class="' . $colorbox . '">';}
                 $out .= "<textarea rows=\"$rows\" name=\"qn$qn\" id=\"qn$qn\" ";
-                if ($displayformat == 'editor' && $_SESSION['userprefs']['useed'] == 1) {
+                // $la is stored as HTML (via htmLawed). The editor reads the textarea's text as HTML,
+                // so it needs the HTML double-encoded; a plain textarea should show the decoded text.
+                $useeditor = ($displayformat == 'editor' && $_SESSION['userprefs']['useed'] == 1);
+                if ($useeditor) {
                     $out .= "style=\"width:98%;\" class=\"mceEditor\" ";
                 } else {
                     $out .= "cols=\"$cols\" ";
                 }
                 $out .= 'aria-label="' . $arialabel . '" ';
-                $out .= sprintf(">%s</textarea>\n", Sanitize::encodeStringForDisplay($la, true));
+                $out .= sprintf(">%s</textarea>\n", Sanitize::encodeStringForDisplay($la, $useeditor));
                 if ($colorbox != '') {$out .= '</div>';}
             }
             if ($displayformat == 'editor' && $_SESSION['userprefs']['useed'] == 1) {

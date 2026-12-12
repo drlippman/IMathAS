@@ -3,6 +3,7 @@
 foreach (glob(__DIR__ . "/php-jwt/*.php") as $filename) {
     require_once $filename;
 }
+require_once __DIR__ . "/helpers.php";
 Firebase\JWT\JWT::$leeway = 5;
 use Firebase\JWT\JWT;
 
@@ -155,16 +156,35 @@ class LTI_Grade_Update {
   	  }
     }
     */
+    if (!lti_is_safe_url($score_url)) {
+      if ($detailed) {
+        return [
+          'success' => false,
+          'http_code' => 0,
+          'error' => 'Invalid score URL',
+          'headers' => [],
+          'body' => '',
+          'url' => $score_url
+        ];
+      }
+      return false;
+    }
     // do it the usual way, waiting for a response
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_URL, $score_url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_HEADER, 1);
-    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
     curl_setopt($ch, CURLOPT_POST, 1);
     curl_setopt($ch, CURLOPT_POSTFIELDS, strval($content['body']));
     curl_setopt($ch, CURLOPT_HTTPHEADER, $content['header']);
     curl_setopt($ch, CURLOPT_USERAGENT, \Sanitize::simpleASCII($GLOBALS['installname'] ?? 'IMathAS'));
+    $allowedProtos = (($_SERVER['HTTP_HOST'] ?? '') === 'localhost') ? (CURLPROTO_HTTPS | CURLPROTO_HTTP) : CURLPROTO_HTTPS;
+    if (defined('CURLOPT_PROTOCOLS')) {
+      curl_setopt($ch, CURLOPT_PROTOCOLS, $allowedProtos);
+    }
 
     if (!empty($GLOBALS['CFG']['LTI']['skipsslverify'])) {
       curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
@@ -300,6 +320,10 @@ class LTI_Grade_Update {
       $stm->execute(array($platform_id));
       list($client_id, $token_server, $auth_server) = $stm->fetch(PDO::FETCH_NUM);
     }
+    if (!lti_is_safe_url($token_server)) {
+      $this->token_request_failure($platform_id, '', 'Invalid token server URL');
+      return false;
+    }
     $this->debuglog('requesting a token from '.$platform_id);
     $request_post = $this->get_token_request_post($platform_id, $client_id, $token_server, $auth_server);
     // Make request to get auth token
@@ -308,8 +332,14 @@ class LTI_Grade_Update {
     curl_setopt($ch, CURLOPT_POST, 1);
     curl_setopt($ch, CURLOPT_POSTFIELDS, $request_post);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
     curl_setopt($ch, CURLOPT_USERAGENT, \Sanitize::simpleASCII($GLOBALS['installname'] ?? 'IMathAS'));
+    $allowedProtos = (($_SERVER['HTTP_HOST'] ?? '') === 'localhost') ? (CURLPROTO_HTTPS | CURLPROTO_HTTP) : CURLPROTO_HTTPS;
+    if (defined('CURLOPT_PROTOCOLS')) {
+      curl_setopt($ch, CURLOPT_PROTOCOLS, $allowedProtos);
+    }
 
     if (!empty($GLOBALS['CFG']['LTI']['skipsslverify'])) {
       curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);

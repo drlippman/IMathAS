@@ -1468,6 +1468,30 @@ class AssessRecord
   }
 
   /**
+   * Get the 1-based number of the attempt a student opening the assessment
+   * now is working on: the last attempt if it's unsubmitted, or the
+   * one about to be created otherwise.
+   * @return int
+   */
+  public function getCurrentAttemptNum() {
+    if (empty($this->assessRecord)) {
+      return 1;
+    }
+    $this->parseData();
+    $cnt = count($this->data['assess_versions'] ?? []);
+    if ($cnt == 0) {
+      return 1;
+    }
+    $status = $this->data['assess_versions'][$cnt - 1]['status'];
+    if ($status === 0 || $status === -1 ||
+      $this->assess_info->getSetting('submitby') == 'by_question'
+    ) {
+      return $cnt;
+    }
+    return $cnt + 1;
+  }
+
+  /**
    * Determine if there is an unstarted assessment attempt
    * Typically only happens if first opened in review mode then later
    * in scored mode
@@ -2589,7 +2613,7 @@ class AssessRecord
     if (($numParts == 0 || !empty($qver['useda11yalt'])) && $this->assess_info->getSetting('displaymethod') !== 'livepoll') {
       $qsdata = $this->assess_info->getQuestionSetData($qsettings['questionsetid']);
       if (!empty($qver['useda11yalt']) ||
-        (($qsdata['a11yalttype']&1)==1 && ($_SESSION['userprefs']['graphdisp'] ?? 1)==0) ||
+        (($qsdata['a11yalttype']&1)==1 && in_array($_SESSION['userprefs']['graphdisp'] ?? 1, [0, 3])) ||
         (($qsdata['a11yalttype']&2)==2 && ($_SESSION['userprefs']['drawentry'] ?? 1)==0)
       ) {
         // sub out for accessible alt
@@ -4566,8 +4590,8 @@ class AssessRecord
           $filename = basename($file);
           $outstr = "<a href=\"$url\" target=\"_blank\" class=\"attach\">$filename</a>";
           /*if (in_array(strtolower($extension),array('jpg','gif','png','bmp','jpe'))) {
-            $outstr .= " <span aria-expanded=\"false\" aria-controls=\"img$qn-$pn-$tn\" class=\"pointer clickable\" id=\"filetog$qn-$pn-$tn\" onclick=\"toggleinlinebtn('img$qn-$pn-$tn','filetog$qn-$pn-$tn');\">[+]</span>";
-            $outstr .= " <br/><div><img id=\"img$qn-$pn-$tn\" style=\"display:none;max-width:80%;\" aria-hidden=\"true\" onclick=\"rotateimg(this)\" src=\"$url\" alt=\"Student uploaded image\"/></div>";
+            $outstr .= " <span aria-expanded=\"false\" aria-controls=\"img$qn-$pn-$tn\" class=\"pointer clickable togglecontrol\" role=\"button\" tabindex=\"0\" id=\"filetog$qn-$pn-$tn\">[+]</span>";
+            $outstr .= " <br/><div><img id=\"img$qn-$pn-$tn\" style=\"display:none;max-width:80%;\" onclick=\"rotateimg(this)\" src=\"$url\" alt=\"Student uploaded image\"/></div>";
           }*/
           $out[$pn][] = $outstr;
         } else if ($qtype == 'essay') {
@@ -4821,6 +4845,9 @@ class AssessRecord
         } else {
             unset($work[$qn]);
         }
+        continue;
+      }
+      if (!isset($assessver['questions'][$qn])) {
         continue;
       }
       $question_versions = &$assessver['questions'][$qn]['question_versions'];

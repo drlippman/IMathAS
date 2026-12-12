@@ -9,7 +9,9 @@ if (!isset($teacherid)) {
 	echo '{"res":"error", "error":"invalid user rights"}';
 	exit;
 }
-if (!isset($_GET['item']) || !isset($_GET['dest'])) {
+if (!isset($_GET['item']) || !is_string($_GET['item']) || strlen($_GET['item']) < 3 ||
+	!isset($_GET['dest']) || !is_string($_GET['dest'])
+) {
 	echo '{"res":"error", "error":"missing item or destination"}';
 	exit;
 }
@@ -22,7 +24,12 @@ if ($itemid==0) {
 	exit;
 }
 
-list($year,$month,$day) = explode('-', $_GET['dest']);
+$destparts = explode('-', $_GET['dest']);
+if (count($destparts) < 3) {
+	echo '{"res":"error", "error":"invalid destination"}';
+	exit;
+}
+list($year,$month,$day) = array_map('intval', $destparts);
 
 switch ($itemtype) {
 	case 'A': $table = 'imas_assessments'; break;
@@ -50,12 +57,26 @@ if ($itemtype == 'B') {
 	$stm->execute(array(':id'=>$cid));
 	$items = unserialize($stm->fetchColumn(0));
 	$idpts = explode(':', substr($_GET['item'],2));
+	if (count($idpts) < 2) {
+		echo '{"res":"error", "error":"Could not find block"}';
+		exit;
+	}
 	$blocktree = explode('-', $idpts[1]);
 	$sub = &$items;
 	for ($i = 1; $i < count($blocktree)-1; $i++) {
-		$sub = &$sub[$blocktree[$i]]['items'];
+		$bidx = Sanitize::onlyInt($blocktree[$i]);
+		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+			echo '{"res":"error", "error":"Could not find block"}';
+			exit;
+		}
+		$sub = &$sub[$bidx]['items'];
 	}
-	$block = &$sub[$blocktree[count($blocktree)-1]];
+	$lastidx = Sanitize::onlyInt($blocktree[count($blocktree)-1]);
+	if (!isset($sub[$lastidx]) || !is_array($sub[$lastidx])) {
+		echo '{"res":"error", "error":"Could not find block"}';
+		exit;
+	}
+	$block = &$sub[$lastidx];
 
 	if ($block['id'] == $idpts[0]) {
 		if ($itempart == 'S') {

@@ -84,12 +84,6 @@ if (!$in_practice && !empty($_POST['has_ltisourcedid']) &&
   exit;
 }
 
-// load user's assessment record
-$assess_record = new AssessRecord($DBH, $assess_info, $in_practice);
-$assess_record->loadRecord($uid);
-if ($canViewAll) {
-    $assess_record->setIncludeErrors(true); //only show errors to teachers/tutors
-}
 // check password, if needed
 $doCheckPassword = true;
 if ($in_practice || $canViewAll) {
@@ -102,10 +96,34 @@ if ($in_practice || $canViewAll) {
 ) {
     $doCheckPassword = false;
 }
-if ($doCheckPassword && !$assess_info->checkPassword($_POST['password'] ?? '')) {
+if ($doCheckPassword && !$assess_info->checkPassword(Sanitize::onlyString($_POST['password'] ?? ''))) {
   echo '{"error": "invalid_password"}';
   exit;
-} 
+}
+
+// only one session at a time may work on a timed or passworded assessment.
+// Claim before loadRecord opens its transaction, so the claim commits on its
+// own; inside the transaction, its row lock would block other requests'
+// claim checks (heartbeats) until the end of this script.
+$use_claim = (!$in_practice && $isRealStudent && AssessClaim::applies($assess_info));
+$claimResult = $use_claim ? AssessClaim::claim($uid, $aid, true) : 'ok';
+
+// load user's assessment record
+$assess_record = new AssessRecord($DBH, $assess_info, $in_practice);
+if ($claimResult === 'in_use') {
+  // read without locking, just for the attempt number, so the log commits
+  $assess_record->loadRecord($uid, false);
+  AssessClaim::log($uid, $cid, $aid, 'assessblocked', $assess_record->getCurrentAttemptNum());
+  echo '{"error": "attempt_in_use"}';
+  exit;
+}
+$assess_record->loadRecord($uid);
+if ($canViewAll) {
+    $assess_record->setIncludeErrors(true); //only show errors to teachers/tutors
+}
+if ($claimResult === 'takeover') {
+  AssessClaim::log($uid, $cid, $aid, 'assesstakeover', $assess_record->getCurrentAttemptNum());
+}
 
 if (!$in_practice && $assess_info->getSetting('timelimit') > 0 && 
     $assess_info->getSetting('timeext') > 0
@@ -121,19 +139,6 @@ if (!$in_practice && $assess_info->getSetting('timelimit') > 0 &&
         // apply time limit extension
         $assess_record->applyTimeLimitExtension($assess_info->getSetting('timeext'));
     }
-}
-
-// only one session at a time may work on a timed or passworded assessment
-$use_claim = (!$in_practice && $isRealStudent && AssessClaim::applies($assess_info));
-if ($use_claim) {
-  $claimResult = AssessClaim::claim($uid, $aid, true);
-  if ($claimResult === 'in_use') {
-    AssessClaim::log($uid, $cid, $aid, 'assessblocked');
-    echo '{"error": "attempt_in_use"}';
-    exit;
-  } else if ($claimResult === 'takeover') {
-    AssessClaim::log($uid, $cid, $aid, 'assesstakeover');
-  }
 }
 
 // reject start if has current attempt, time limit expired, and is kick out
@@ -279,20 +284,15 @@ if (!$assess_record->hasUnsubmittedAttempt()) {
   }
 }
 
-// log access
+// log access, with the attempt number so multiple IPs can be checked per attempt
 if ($isRealStudent) {
-  $userIP = $_SERVER['HTTP_CF_CONNECTING_IP']
-        ?? $_SERVER['HTTP_X_FORWARDED_FOR']
-        ?? $_SERVER['REMOTE_ADDR']
-        ?? $_SERVER['HTTP_CLIENT_IP']
-        ?? '';
   $query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES ";
   $query .= "(:userid, :courseid, :type, :typeid, :viewtime, :info)";
   $stm = $DBH->prepare($query);
   $stm->execute(array(':userid'=>$uid, ':courseid'=>$cid,
     ':type'=>$in_practice?'assessreview':'assess',
-    ':typeid'=>$aid, ':viewtime'=>time(), 
-    ':info'=>substr(base64_encode(hex2bin(md5($userIP))),-8,6)
+    ':typeid'=>$aid, ':viewtime'=>time(),
+    ':info'=>AssessClaim::trackInfo($in_practice ? 0 : $assess_record->getCurrentAttemptNum())
   ));
 }
 

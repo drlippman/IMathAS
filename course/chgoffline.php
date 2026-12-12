@@ -176,7 +176,7 @@ if (count($gbitems)==0) {
 	echo '<div class="cpmid"><a href="uploadmultgrades.php?cid='.$cid.'">Upload multiple offline grades</a></div>';
 }
 ?>
-Check: <a href="#" onclick="return chkAllNone('mainform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('mainform','checked[]',false)">None</a>
+Check: <button type="button" class="linkbutton" onclick="return chkAllNone('mainform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('mainform','checked[]',false)">None</button>
 
 <ul class=nomark>
 

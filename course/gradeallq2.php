@@ -21,20 +21,25 @@
 		exit;
 	}
 
-	$cid = Sanitize::courseId($_GET['cid']);
-	$stu = $_GET['stu'];
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$stu = Sanitize::onlyInt($_GET['stu'] ?? 0);
 	require_once "../includes/gbmode.php";
 	$gbmode = loadGbMode($cid, true, false);
 	$hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
-	$aid = Sanitize::onlyInt($_GET['aid']);
-	$qid = Sanitize::onlyInt($_GET['qid']);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+	$qid = Sanitize::onlyInt($_GET['qid'] ?? 0);
 	if (isset($_GET['ver'])) {
-		$ver = $_GET['ver'];
+		$ver = Sanitize::simpleString($_GET['ver']);
 	} else {
 		$ver = 'scored';
 	}
-	if (isset($_GET['page'])) {
-		$page = intval($_GET['page']);
+	if (isset($_GET['page']) && $_GET['page'] !== '') {
+		$page = Sanitize::onlyInt($_GET['page']);
+		if ($page < -1) {
+			$page = -1;
+		} else if ($page > 100000) {
+			$page = 100000;
+		}
 	} else {
 		$page = -1;
 	}
@@ -53,11 +58,12 @@
 
 	$stm = $DBH->prepare("SELECT name,defpoints,isgroup,groupsetid,deffeedbacktext,courseid,tutoredit,submitby,ver,itemorder,scoresingb FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-	list($aname,$defpoints,$isgroup,$groupsetid,$deffbtext,$assesscourseid,$tutoredit,$submitby,$aver,$itemorder,$scoresingb) = $stm->fetch(PDO::FETCH_NUM);
-	if ($assesscourseid != $cid) {
-		echo "Invalid assessment ID";
+	$row = $stm->fetch(PDO::FETCH_NUM);
+	if ($row === false || $row[5] != $cid) {
+		echoSimplePage(_('Invalid assessment ID'), _('Error'));
 		exit;
 	}
+	list($aname,$defpoints,$isgroup,$groupsetid,$deffbtext,$assesscourseid,$tutoredit,$submitby,$aver,$itemorder,$scoresingb) = $row;
 	if ($aver==1) {
 		echo "Wrong page - use gradeallq.php for older assessments";
 		exit;
@@ -270,11 +276,11 @@
 		if (isset($_GET['quick'])) {
 			echo "saved";
 		} else if ($page == -1 || isset($_POST['islaststu'])) {
-            if ($page == -1 && !empty($_POST['prevqid'])) {
+            if (!empty($_POST['prevqid'])) {
                 header('Location: ' . $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
                     . Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
                     'qid' => intval($_POST['prevqid']), 'r' => Sanitize::randomQueryStringParam(),)));
-            } else if ($page == -1 && !empty($_POST['nextqid'])) {
+            } else if (!empty($_POST['nextqid'])) {
                 header('Location: ' . $GLOBALS['basesiteurl'] . "/course/gradeallq2.php?"
                     . Sanitize::generateQueryStringFromMap(array('stu' => $stu, 'cid' => $cid, 'aid' => $aid,
                     'qid' => intval($_POST['nextqid']), 'r' => Sanitize::randomQueryStringParam(),)));
@@ -369,7 +375,7 @@
 
 
 	$useeditor='review';
-	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=100526"></script>';
+	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=120926"></script>';
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
@@ -630,7 +636,7 @@
 		$qarr[':section'] = $secfilter;
 	}
 	$query .= "ORDER BY imas_users.LastName,imas_users.FirstName";
-	if ($page != -1) {
+	if ($page >= 0) {
 		$page = intval($page);
 		$query .= " LIMIT $page,1";
 	}
@@ -850,17 +856,17 @@
                     }
                     $fullscores = implode(',', $fullscores);
 
-                    echo '<br/>Quick grade: <a href="#" class="fullcredlink" onclick="quickgrade('.$cnt.',0,\'scorebox\','.count($qdata['answeights']).',['.$fullscores.']);return false;">Full credit all parts</a>';
+                    echo '<br/>Quick grade: <button type="button" class="linkbutton fullcredlink" onclick="quickgrade('.$cnt.',0,\'scorebox\','.count($qdata['answeights']).',['.$fullscores.']);return false;">Full credit all parts</button>';
                     if (count($togr)>0) {
                         $togr = implode(',',$togr);
-                        echo ' | <a href="#" class="fullcredmanuallink" onclick="quickgrade('.$cnt.',1,\'scorebox\',['.$togr.'],['.$fullscores.']);return false;">Full credit all manually-graded parts</a>';
+                        echo ' | <button type="button" class="linkbutton fullcredmanuallink" onclick="quickgrade('.$cnt.',1,\'scorebox\',['.$togr.'],['.$fullscores.']);return false;">Full credit all manually-graded parts</button>';
                     }
                 } else if ($canedit) {
                     $class = 'fullcredlink';
                     if (!empty($qdata['parts'][0]['req_manual'])) {
                         $class .= ' fullcredmanuallink';
                     }
-                    echo '<br/>Quick grade: <a href="#" class="'.$class.'" onclick="quicksetscore(\'scorebox' . $cnt .'\','.Sanitize::onlyInt($qdata['points_possible']).',this);return false;">Full credit</a> <span class=quickfb></span>';
+                    echo '<br/>Quick grade: <button type="button" class="linkbutton '.$class.'" onclick="quicksetscore(\'scorebox' . $cnt .'\','.Sanitize::onlyInt($qdata['points_possible']).',this);return false;">Full credit</button> <span class=quickfb></span>';
                 }
 
                 if (!empty($qdata['other_tries'])) {

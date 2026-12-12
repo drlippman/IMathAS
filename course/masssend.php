@@ -258,7 +258,7 @@ require_once '../includes/checkdata.php';
 		exit;
 	} else {
 		$stm = $DBH->prepare("SELECT count(id) FROM imas_tutors WHERE courseid=:courseid");
-		$stm->execute(array(':courseid'=>$_GET['cid']));
+		$stm->execute(array(':courseid'=>$cid));
 		$hastutors = ($stm->fetchColumn(0)>0);
 
 		$sendtype = $_POST['posted'] ?? $_POST['submit'] ?? $_GET['masssend'] ?? 'Message'; //E-mail or Message
@@ -269,7 +269,7 @@ require_once '../includes/checkdata.php';
 		$pagetitle = "Send Mass $sendtype";
 		require_once "../header.php";
 		if ($calledfrom=='embed') {
-			$_POST['checked'] = explode('-', $_GET['to']);
+			$_POST['checked'] = explode('-', Sanitize::onlyString($_GET['to'] ?? ''));
 		} else {
             echo "<div class=breadcrumb>$breadcrumbbase ";
             if (empty($_COOKIE['fromltimenu'])) {

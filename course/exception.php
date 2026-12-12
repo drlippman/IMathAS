@@ -14,10 +14,10 @@ require_once "../includes/parsedatetime.php";
 $overwriteBody = 0;
 $body = "";
 $pagetitle = _("Make Exception");
-$cid = Sanitize::courseId($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $asid = Sanitize::onlyInt($_GET['asid'] ?? 0);
-$uid = Sanitize::onlyInt($_GET['uid']);
+$uid = Sanitize::onlyInt($_GET['uid'] ?? 0);
 $rpq =  Sanitize::randomQueryStringParam();
 
 if (isset($_GET['stu'])) {
@@ -44,17 +44,17 @@ if (!isset($_GET['asid']) || $asid == 0) {
 
 $curBreadcrumb = $breadcrumbbase;
 if (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0) {
-	$curBreadcrumb .= "<a href=\"course.php?cid=". Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+	$curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 	if ($stu>0) {
 		$curBreadcrumb .= "<a href=\"gradebook.php?stu=0&cid=$cid\">" . _('Gradebook') . "</a> ";
 		$curBreadcrumb .= "&gt; <a href=\"gradebook.php?stu=" . Sanitize::encodeUrlParam($stu) . "&cid=$cid\">" . _('Student Detail') . "</a> &gt; ";
-	} else if ($_GET['from']=="isolate") {
+	} else if ($from=="isolate") {
 		$curBreadcrumb .= " <a href=\"gradebook.php?stu=0&cid=$cid\">" . _('Gradebook') . "</a> ";
 		$curBreadcrumb .= "&gt; <a href=\"isolateassessgrade.php?cid=$cid&aid=" . Sanitize::onlyInt($aid) . "\">" . _('View Scores') . "</a> &gt; ";
-	} else if ($_GET['from']=="gisolate") {
+	} else if ($from=="gisolate") {
 		$curBreadcrumb .= "<a href=\"gradebook.php?stu=0&cid=$cid\">" . _('Gradebook') . "</a> ";
 		$curBreadcrumb .= "&gt; <a href=\"isolateassessbygroup.php?cid=$cid&aid=" . Sanitize::onlyInt($aid) . "\">" . _('View Group Scores') . "</a> &gt; ";
-	}else if ($_GET['from']=='stugrp') {
+	}else if ($from=='stugrp') {
 		$curBreadcrumb .= "<a href=\"managestugrps.php?cid=$cid&aid=" . Sanitize::onlyInt($aid) . "\">" . _('Student Groups') . "</a> &gt; ";
 	} else {
 		$curBreadcrumb .= "<a href=\"gradebook.php?stu=0&cid=$cid\">" . _('Gradebook') . "</a> &gt; ";
@@ -223,7 +223,7 @@ if (!(isset($teacherid) || (isset($tutorid) && $tutoredit == 3))) { // loaded by
 
 		header('Location: ' . $backurl);
         exit;
-	} else if (isset($_GET['clear'])) {
+	} else if (isset($_POST['clear'])) {
 		$stm = $DBH->prepare("DELETE FROM imas_exceptions WHERE userid=:uid AND assessmentid=:aid");
 		$stm->execute(array(':uid'=>$uid, ':aid'=>$aid));
 		header('Location: ' . $backurl);
@@ -254,7 +254,12 @@ if (!(isset($teacherid) || (isset($tutorid) && $tutoredit == 3))) { // loaded by
 		$savetitle = _('Create Exception');
 		if ($erow != null) {
 			$savetitle = _('Save Changes');
-			$page_isExceptionMsg = "<p>" . _('An exception already exists.') . "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid=" . Sanitize::onlyInt($aid) . "&uid=" . Sanitize::onlyInt($uid) . "&clear=" . Sanitize::encodeUrlParam($erow['id']) . "&asid=" . Sanitize::onlyInt($asid) . "&stu=" . Sanitize::encodeUrlParam($stu) . "&from=" . Sanitize::encodeUrlParam($from) . "'\">"._("Clear Exception").'</button> '. _('or modify below.') . '</p>';
+			$clearUrl = "exception.php?" . Sanitize::generateQueryStringFromMap(array('cid' => $cid,
+				'aid' => $aid, 'uid' => $uid, 'stu' => $stu, 'asid' => $asid, 'from' => $from,
+			));
+			$page_isExceptionMsg = "<form method=\"post\" style=\"display:block\" action=\"" . Sanitize::encodeStringForDisplay($clearUrl) . "\" onsubmit=\"return confirm('" . Sanitize::encodeStringForJavascript(_('Are you sure you want to clear this exception?')) . "');\">";
+			$page_isExceptionMsg .= "<p>" . _('An exception already exists.') . ' <input type="hidden" name="clear" value="' . Sanitize::onlyInt($erow['id']) . '"/>';
+			$page_isExceptionMsg .= '<button type="submit">' . _("Clear Exception") . '</button> ' . _('or modify below.') . '</p></form>';
 			$sdate = tzdate("m/d/Y",$erow['startdate']);
 			$edate = tzdate("m/d/Y",$erow['enddate']);
 			$stime = tzdate("g:i a",$erow['startdate']);

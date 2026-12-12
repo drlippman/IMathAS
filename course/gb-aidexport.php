@@ -5,12 +5,12 @@
 require_once "../init.php";
 
 $isteacher = isset($teacherid);
-$cid = Sanitize::courseId($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
 if (!$isteacher) {
 	echo "This page not available to students";
 	exit;
 }
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 
 function getpts($sc) {
 	if (strpos($sc,'~')===false) {

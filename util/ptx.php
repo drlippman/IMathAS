@@ -41,7 +41,7 @@ $_SESSION['drill']['cid'] = 0;
 $_SESSION['drill']['sa'] = 0;
 $_SESSION['secsalt'] = "12345";
 $cid = "mbx";
-if (empty($_GET['id'])) {
+if (empty($_GET['id']) || !is_string($_GET['id'])) {
 	echo 'Need to supply an id';
 	exit;
 }

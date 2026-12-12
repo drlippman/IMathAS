@@ -11,7 +11,11 @@
 		echo _("Invalid address.  Address must be directaccess.php?cid=###, where ### is your courseid");
 		exit;
 	}
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::onlyInt($_GET['cid']);
+	if ($cid <= 0) {
+		echo _("Invalid address.  Address must be directaccess.php?cid=###, where ### is your courseid");
+		exit;
+	}
 	 if((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']=='on') || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO']=='https'))  {
 		 $urlmode = 'https://';
 	 } else {
@@ -24,7 +28,7 @@
 	 }
 	 $page_newaccounterror = '';
 	 if (isset($_POST['submit']) && $_POST['submit']=="Sign Up") {
-        if (!isset($_SESSION['challenge']) || $_POST['challenge'] !== $_SESSION['challenge'] ||
+        if (!isset($_SESSION['challenge']) || ($_POST['challenge'] ?? '') !== $_SESSION['challenge'] ||
 			!empty($_POST['hval']) ||
 			!isset($_SESSION['newuserstart']) || (time() - $_SESSION['newuserstart']) < 5
 		) {
@@ -39,17 +43,18 @@
 
 		$page_newaccounterror = checkNewUserValidation();
 		$stm = $DBH->prepare("SELECT enrollkey,deflatepass,allowunenroll,msgset FROM imas_courses WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['cid']));
+		$stm->execute(array(':id'=>$cid));
         list($enrollkey,$deflatepass,$allowunenroll,$msgset) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null];
+        $ekey2 = trim(Sanitize::onlyString($_POST['ekey2'] ?? ''));
         if ($enrollkey === null) {
             $page_newaccounterror .= _('Invalid course ID');
 		} else if (($allowunenroll&2)==2) {
             $page_newaccounterror .= _('Course is closed for self enrollment.  Contact your instructor for access.');
-        } else if (strlen($enrollkey)>0 && trim($_POST['ekey2'])=='') {
+        } else if (strlen($enrollkey)>0 && $ekey2=='') {
 			$page_newaccounterror .= _("Please provide the enrollment key");
 		} else if (strlen($enrollkey)>0) {
             $keylist = array_map('trim',explode(';',$enrollkey));
-            if (($p = array_search(strtolower(trim($_POST['ekey2'])), array_map('strtolower', $keylist))) === false) {
+            if (($p = array_search(strtolower($ekey2), array_map('strtolower', $keylist))) === false) {
 				$page_newaccounterror .= _("Enrollment key is invalid.");
 			} else {
                 $_POST['ekey'] = $keylist[$p];
@@ -67,7 +72,7 @@
 			} else {
 				$msgnot = 0;
 			}
-			if (!empty($_POST['code'])) {
+			if (!empty($_POST['code']) && is_string($_POST['code'])) {
 				$code = preg_replace('/[^\w]/','',$_POST['code']);
 			} else {
 				$code = '';
@@ -139,25 +144,26 @@
 	if ($verified) { //already have session
 		if (!isset($studentid) && !isset($teacherid) && !isset($tutorid)) {  //have account, not a student
 			$stm = $DBH->prepare("SELECT name,enrollkey,deflatepass,allowunenroll,msgset FROM imas_courses WHERE id=:id");
-			$stm->execute(array(':id'=>$_GET['cid']));
+			$stm->execute(array(':id'=>$cid));
 			list($coursename,$enrollkey,$deflatepass,$allowunenroll,$msgset) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null,null];
             if ($enrollkey === null) {
 				echo "Invalid course ID";
 				exit;
 			}
 			$keylist = array_map('trim',explode(';',$enrollkey));
+            $reqekey = Sanitize::onlyString($_REQUEST['ekey'] ?? '');
             if (($allowunenroll&2)==2) {
                 require_once "header.php";
                 echo "<h1>" . Sanitize::encodeStringForDisplay($coursename) . "</h1>";
                 echo '<p>'._('Course is closed for self enrollment.  Contact your instructor for access.').'</p>';
                 require_once "footer.php";
                 exit;
-            } else if (strlen($enrollkey)==0 || (isset($_REQUEST['ekey']) && in_array($_REQUEST['ekey'], $keylist))) {
+            } else if (strlen($enrollkey)==0 || (isset($_REQUEST['ekey']) && is_string($_REQUEST['ekey']) && in_array($reqekey, $keylist))) {
                 require_once './includes/setSectionGroups.php';
 				if (count($keylist)>1) {
 					$stm = $DBH->prepare("INSERT INTO imas_students (userid,courseid,section,latepass) VALUES (:userid, :courseid, :section, :latepass)");
-                    $stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':section'=>$_REQUEST['ekey'], ':latepass'=>$deflatepass));
-                    setSectionGroups($userid, $cid, $_REQUEST['ekey']);
+                    $stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':section'=>$reqekey, ':latepass'=>$deflatepass));
+                    setSectionGroups($userid, $cid, $reqekey);
 				} else {
 					$stm = $DBH->prepare("INSERT INTO imas_students (userid,courseid,latepass) VALUES (:userid, :courseid, :latepass)");
                     $stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':latepass'=>$deflatepass));
@@ -185,8 +191,12 @@
 	} else { //not verified
 		//$placeinhead = "<link rel=\"stylesheet\" href=\"$imasroot/infopages.css\" type=\"text/css\" />\n";
 		$stm = $DBH->prepare("SELECT name FROM imas_courses WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['cid']));
+		$stm->execute(array(':id'=>$cid));
 		$coursename = $stm->fetchColumn(0);
+		if ($coursename === false) {
+			echo "Invalid course ID";
+			exit;
+		}
 
 		if (isset($CFG['GEN']['directaccessincludepath'])) {
 			$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/".$CFG['GEN']['directaccessincludepath']."infopages.css\" type=\"text/css\">\n";
@@ -194,6 +204,12 @@
 			$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/infopages.css\" type=\"text/css\">\n";
 		}
 		$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
+		if (!empty($CFG['allow_passkeys'])) {
+			$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/passkey-login.js?v=121126\" ></script>";
+		}
+		if (!empty($CFG['allow_google_login'])) {
+			require_once __DIR__ . '/includes/googleoauth.php';
+		}
 		$pagetitle = $coursename;
 		$challenge = bin2hex(random_bytes(16));
 		$_SESSION['challenge'] = $challenge;
@@ -227,7 +243,7 @@
         }
 
 ?>
-<form id="pageform" class=limitaftervalidate method="post" action="directaccess.php<?php echo $querys; ?>">
+<form id="pageform" class=limitaftervalidate method="post" action="directaccess.php<?php echo Sanitize::encodeStringForDisplay($querys); ?>">
 
 <?php
 if ($enrollkey!='closed') {
@@ -247,7 +263,7 @@ if ($enrollkey!='closed') {
 <?php
 	if ($haslogin) {echo '<p style="color: red;">',_('Login Error.  Try Again'),'</p>';}
 ?>
-<span class=form><?php echo $loginprompt;?>:</span><input class="form" type="text" size="15" id="username" name="username"><br class="form">
+<span class=form><?php echo $loginprompt;?>:</span><input class="form" type="text" size="15" id="username" name="username" autocomplete="username webauthn"><br class="form">
 <span class=form><?php echo _('Password'); ?>:</span><input class="form" type="password" size="15" id="password" name="password"><br class="form">
 <?php
 if (isset($_GET['ekey'])) {
@@ -257,8 +273,31 @@ if (isset($_GET['ekey'])) {
 }
 ?>
 <div class=submit><input type="submit" value=<?php echo "\"",_("Login and Enroll"),"\"" ?>></div>
+<?php
+if (!empty($CFG['allow_passkeys'])) {
+?>
+<div id="passkeyentry" style="display:none">
+<div class="separator"><span><?php echo _('or'); ?></span></div>
+<p id="passkeyerror" class="noticetext" style="display:none"></p>
+<div class=submit><button type=button onclick="loginWithPasskey()"><?php echo _('Login with Passkey'); ?></button></div>
+<input type="hidden" id="passkeyCredentialId" name="passkeyCredentialId" value="">
+<input type="hidden" id="passkeyClientDataJSON" name="passkeyClientDataJSON" value="">
+<input type="hidden" id="passkeySignature" name="passkeySignature" value="">
+<input type="hidden" id="passkeyAuthenticatorData" name="passkeyAuthenticatorData" value="">
+</div>
+<?php
+}
+if (!empty($CFG['allow_google_login'])) {
+	$directAccessReturnUrl = $GLOBALS['basesiteurl'] . '/directaccess.php' . $querys;
+	$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
+	$googleAuthUrl = $googleMgr->getAuthorizationUrl($directAccessReturnUrl);
+?>
+<div class="separator"><span><?php echo _('or'); ?></span></div>
+<div class=submit><button type=button onclick="location.href='<?php echo Sanitize::encodeStringForDisplay($googleAuthUrl); ?>'"><?php echo _('Sign in with Google'); ?></button></div>
+<?php
+}
+?>
 <span class=form> </span><span class=formright><a href="<?php echo $imasroot; ?>/forms.php?action=resetpw"><?php echo _("Forgot Password") ?></a></span><br class="form">
-</table>
 <div><noscript><?php echo sprintf(_("JavaScript is not enabled.  JavaScript is required for %s.  Please enable JavaScript and reload this page"),$installname) ?></noscript></div>
 
 <input type="hidden" id="tzoffset" name="tzoffset" value="">

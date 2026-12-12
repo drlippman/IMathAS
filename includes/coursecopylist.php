@@ -118,21 +118,22 @@ if (isset($_POST['cidlookup'])) {
 	exit;
 
 } else if (isset($_GET['loadothergroup'])) {
+	$loadothergroup = Sanitize::onlyInt($_GET['loadothergroup']);
 
 	$query = "SELECT ic.id,ic.name,ic.copyrights,iu.LastName,iu.FirstName,iu.email,it.userid,iu.groupid,ic.termsurl,ic.istemplate FROM imas_courses AS ic,imas_teachers AS it,imas_users AS iu  WHERE ";
 	$query .= "it.courseid=ic.id AND it.userid=iu.id AND iu.groupid=:groupid AND iu.id<>:userid AND ic.available<4 AND ic.copyrights>-1 ";
-	if ($_GET['loadothergroup'] == 0) {
+	if ($loadothergroup == 0) {
 		// add extra filter to bypass students in group 0
 		$query .= "AND iu.rights>19 ";
 	}
 	$query .= "ORDER BY iu.LastName,iu.FirstName,it.userid,ic.name";
 	$courseGroupResults = $DBH->prepare($query);
-	$courseGroupResults->execute(array(':groupid'=>$_GET['loadothergroup'], ':userid'=>$userid));
+	$courseGroupResults->execute(array(':groupid'=>$loadothergroup, ':userid'=>$userid));
 
 	$grptree = getGroupTree($courseGroupResults);
 	if (count($grptree)==0) {
 		$grptree[] = [
-			'id'=>'none'.$_GET['loadothergroup'],
+			'id'=>'none'.$loadothergroup,
 			'label'=>_('No Courses'),
 			'notselectable'=>true
 		];

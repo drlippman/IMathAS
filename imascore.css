@@ -77,6 +77,11 @@ div.itemsum {
 	/*margin-top: -.5em;
 	margin-bottom: -.5em;*/
 }
+/* prevent overlays */
+div.itemsum, .usercontent, .questionpane>.question {
+	contain: paint;
+	overflow: auto;
+}
 
 span.iteminfo {
 	margin-left: 30px;
@@ -223,6 +228,22 @@ ul.nomark li {
 	margin-left: 0px;
 	padding-left: 0px;
 }
+/* matching answer list: letter is real text, hung in the left gutter */
+ul.nomark.matchans {
+	margin-left: 0px;
+	padding-left: 10px;
+}
+ul.nomark.matchans li {
+	padding-left: 2em;
+}
+ul.nomark.matchans .matchletter {
+	display: inline-block;
+	box-sizing: border-box;
+	width: 2em;
+	margin-left: -2em;
+	padding-right: .35em;
+	text-align: right;
+}
 
 ul.qview {
 	list-style-type: none;
@@ -249,6 +270,7 @@ ul.qview > li {
 	display: inline-block;
 	width: 12px;
 	height: 12px;
+	line-height: 12px;
 	margin-right: 2px;
 	font-size: 10px;
 	border: 1px solid black;
@@ -256,10 +278,10 @@ ul.qview > li {
 	cursor: pointer;
 	user-select:none;
 }
-ul[aria-activedescendant] li[tabindex="0"] > div > .namewrap, .editname, li .links  {
+ul.treefocus li[tabindex="0"] > div > .namewrap, .editname, li .links  {
 	display: none;
 }
-li[tabindex="-1"] > div > .namewrap, ul[aria-activedescendant] li[tabindex="0"] > div > .editname, ul[aria-activedescendant] li[tabindex="0"] > div > .links {
+li[tabindex="-1"] > div > .namewrap, ul.treefocus li[tabindex="0"] > div > .editname, ul.treefocus li[tabindex="0"] > div > .links {
 	display: inline;
 }
 #qviewtree .tree-content:hover >  .links {
@@ -306,7 +328,7 @@ table.gb {
 	position:relative;
 }
 
-table.gb thead th {
+table.gb thead th, table.gb thead td {
 	position: relative;
 	text-align: center;
 	z-index: 20;
@@ -335,6 +357,60 @@ th[aria-sort="ascending"]::after {
 th[aria-sort="descending"]::after {
 	content: "\2193";
 	content: "\2193" / "";
+}
+/* table.narrowcards: on narrow screens, show one card per row instead of a table.
+   labelTableCells in general.js sets each cell's data-label from its column header,
+   and marks the column whose th has class cardtitle (plus any columns before it,
+   like a checkbox, as cardlead) to form the top line of the card. */
+@media screen and (max-width: 600px) {
+	table.narrowcards, table.narrowcards > tbody {
+		display: block;
+		width: 100%;
+	}
+	table.narrowcards > thead {
+		display: none;
+	}
+	table.narrowcards > tbody > tr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		column-gap: .75em;
+		margin-top: 4px;
+		padding-bottom: 2px;
+		border: 1px solid #ccc;
+	}
+	table.narrowcards > tbody > tr > * {
+		border: 0;
+		text-align: left;
+	}
+	table.narrowcards > tbody > tr > :empty {
+		display: none;
+	}
+	/* translucent tint on the title line, so row colors (tagged, sticky) still show through */
+	table.narrowcards > tbody > tr > .cardlead,
+	table.narrowcards > tbody > tr > .cardtitle {
+		background-color: rgba(0,0,0,.06);
+		align-self: stretch; /* same height across the title line */
+	}
+	table.narrowcards > tbody > tr > .cardlead {
+		flex: 0 0 2em;
+		margin-right: -.75em; /* close the column gap so the tint is continuous */
+		box-sizing: border-box;
+		padding: 2px 0; /* vertical padding matches td, keeping the checkbox on the text line */
+		text-align: center;
+	}
+	table.narrowcards > tbody > tr > .cardtitle {
+		flex: 1 1 calc(100% - 3em);
+		box-sizing: border-box;
+	}
+	table.narrowcards > tbody > tr > .cardtitle:first-child,
+	table.narrowcards > tbody > tr > [colspan] {
+		flex-basis: 100%;
+	}
+	table.narrowcards td[data-label]::before {
+		content: attr(data-label) ": ";
+		font-weight: bold;
+	}
 }
 th.tsortable {
 	cursor:pointer;
@@ -388,8 +464,18 @@ td.r {
 	top: 0;
 	z-index: 23;
 }
-.sticky-table thead tr:first-child th {
-	border-bottom: 1px solid black;
+.sticky-table thead tr th,.sticky-table thead tr td {
+	border-bottom: 1px solid black !important;
+}
+/* gradebook second header row (points, dates, links) scrolls away normally,
+   but sticks under the first row while the header is hovered or has focus.
+   Sticky keeps its layout slot, so toggling it causes no reflow.
+   Offset is set by JS (--hdr1h) in gbSetHdrOffset */
+.sticky-table thead:hover tr.hdr2,
+.sticky-table thead:focus-within tr.hdr2 {
+	position: sticky;
+	top: var(--hdr1h, 0px);
+	z-index: 23;
 }
 
 span.form, label.form {
@@ -1004,6 +1090,9 @@ button.linkbutton, button.linkbutton:hover, button.linkbutton:focus, button.link
 }
 button.linkbutton:focus-visible {
 	text-decoration: underline;
+}
+button.linkbutton.small {
+	font-size: 70%;
 }
 
 
@@ -1665,8 +1754,8 @@ a.dropdown-toggle.arrow-down:hover {
     border: none;
     width: 100%;
 }
-img[src*="cal.svg"] {
-	vertical-align: text-top;
+input.dateinput + button.linkbutton {
+  vertical-align: middle;
 }
 :not([class="mjx-var"][size="s"]) > [class="mjx-c2032"] {
     vertical-align: 0.513em;

@@ -31,6 +31,9 @@ if ($page < 1) {
 	else if ($page == -5) { $_GET['type'] = 'courseflagged';}
 	else if ($page == -6) { $_GET['type'] = 'postsearch';}
 	$page = 1;
+} else if ($page > 100000) {
+	// prevent (page-1)*perpage overflowing to a float in LIMIT
+	$page = 100000;
 }
 if (!empty($_GET['embed'])) {
 	$flexwidth = true;
@@ -252,7 +255,7 @@ if ($groupsetid>0) {
 }
 $placeinhead = '';
 if ($haspoints && $caneditscore && $rubric != 0) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=101025"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=120926"></script>';
 	require_once "../includes/rubric.php";
 }
 
@@ -704,7 +707,7 @@ function printchildren($base,$restricttoowner=false) {
 			echo '<button type=button id="likeicon'.$child.'" class="plain nopad" role="switch" aria-checked="' . ($icon=='liked'?'true':'false').'" onclick="savelike(this)">';
 			echo "<img class=\"likeicon$likeclass\" src=\"$staticroot/img/$icon.png\" title=\"$likemsg\" alt=\"Like\">";
 			echo '</button>';
-			echo "<a href=\"#\" id=\"likecnt$child\" onclick=\"GB_show('"._('Post Likes')."','listlikes.php?cid=$cid&amp;post=$child',500,500);return false;\" aria-label=\"View likes\">".($likecnt>0?$likecnt:'').' </a> ';
+			echo "<button type=\"button\" class=\"linkbutton\" id=\"likecnt$child\" onclick=\"GB_show('"._('Post Likes')."','listlikes.php?cid=$cid&amp;post=$child',500,500);return false;\" aria-label=\"View likes\">".($likecnt>0?$likecnt:'').' </button> ';
 			//echo '</div>';
 		}
 		if ($view==2) {
@@ -768,7 +771,7 @@ function printchildren($base,$restricttoowner=false) {
 			//if (count($fl)>2) {echo '</ul>';}
 			echo '</p>';
 		}
-		echo filter($message[$child]);
+		echo '<div class="usercontent">'.filter($message[$child]).'</div>';
 		if ($haspoints) {
 			if ($caneditscore && $isstu[$child]) {
 				echo '<hr/>';

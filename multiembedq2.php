@@ -22,8 +22,19 @@ $myrights = 5;
 
 $issigned = false;
 // Get basic settings from JWT or query string
-if (isset($_POST['state'])) {
-    $state = json_decode(json_encode(JWT::decode($_POST['state'], $statesecret)), true);
+$decodedState = null;
+if (isset($_POST['state']) && is_string($_POST['state'])) {
+    try {
+        $decodedState = json_decode(json_encode(JWT::decode($_POST['state'], $statesecret)), true);
+    } catch (Exception $e) {
+        echo "Error decoding state";
+        exit;
+    }
+    if (!is_array($decodedState) || empty($decodedState['qsid']) || !is_array($decodedState['qsid'])) {
+        echo "Invalid state";
+        exit;
+    }
+    $state = $decodedState;
     $QS = $state;
     $QS['id'] = $state['qsid'];
 } else {
@@ -35,9 +46,9 @@ if (!isset($QS['id'])) {
     exit;
 }
 if (!is_array($QS['id'])) {
-    $QS['id'] = explode('-', $QS['id']);
+    $QS['id'] = explode('-', Sanitize::onlyString($QS['id']));
 }
-$QS['id'] = array_filter(array_map('trim', $QS['id']), 'is_numeric');
+$QS['id'] = array_filter(array_map(function($v) { return trim(Sanitize::onlyString($v)); }, $QS['id']), 'is_numeric');
 
 if (empty($QS['id'])) {
     echo 'Need to supply an id';
@@ -53,23 +64,23 @@ $prefdefaults = array(
     'livepreview' => 1);
 
 // override via cookie if set
-if (!empty($_COOKIE["embedq2userprefs"])) {
+if (!empty($_COOKIE["embedq2userprefs"]) && is_string($_COOKIE["embedq2userprefs"])) {
     $prefcookie = json_decode($_COOKIE["embedq2userprefs"], true);
 }
 $_SESSION['userprefs'] = array();
 foreach ($prefdefaults as $key => $def) {
     if (isset($QS[$key])) { // can overwrite via JWT
-        $_SESSION['userprefs'][$key] = filter_var($QS[$key], FILTER_SANITIZE_NUMBER_INT);
-    } else if (!empty($prefcookie) && isset($prefcookie[$key])) {
-        $_SESSION['userprefs'][$key] = filter_var($prefcookie[$key], FILTER_SANITIZE_NUMBER_INT);
+        $_SESSION['userprefs'][$key] = Sanitize::onlyInt($QS[$key]);
+    } else if (!empty($prefcookie) && is_array($prefcookie) && isset($prefcookie[$key])) {
+        $_SESSION['userprefs'][$key] = Sanitize::onlyInt($prefcookie[$key]);
     } else {
         $_SESSION['userprefs'][$key] = $def;
     }
 }
 // override via query string or post value; record into cookie
 if (isset($_REQUEST['graphdisp'])) { //currently same is used for graphdisp and drawentry
-    $_SESSION['userprefs']['graphdisp'] = filter_var($_REQUEST['graphdisp'], FILTER_SANITIZE_NUMBER_INT);
-    $_SESSION['userprefs']['drawentry'] = filter_var($_REQUEST['graphdisp'], FILTER_SANITIZE_NUMBER_INT);
+    $_SESSION['userprefs']['graphdisp'] = Sanitize::onlyInt($_REQUEST['graphdisp']);
+    $_SESSION['userprefs']['drawentry'] = Sanitize::onlyInt($_REQUEST['graphdisp']);
     setsecurecookie("embedq2userprefs", json_encode(array(
         'graphdisp' => $_SESSION['userprefs']['graphdisp'],
         'drawentry' => $_SESSION['userprefs']['drawentry'],
@@ -109,8 +120,8 @@ $numq = count($QS['id']);
 
 $a2= new AssessStandalone($DBH);
 
-if (isset($_POST['state'])) {
-    $state = json_decode(json_encode(JWT::decode($_POST['state'], $statesecret)), true);
+if ($decodedState !== null) {
+    $state = $decodedState;
 } else {
     $seeds = array();
     for($qn=0; $qn<$numq; $qn++) {
@@ -180,23 +191,29 @@ if (isset($QS['autoseq'])) {
     $state['autoseq'] = 1;
 }
 
-if (!empty($_POST['regen'])) {
-    $qntoregen = $_POST['regen'];
-    $seed = rand(0, 9999) + 10000;
-    $state['seeds'][$qntoregen] = $seed;
-    unset($state['stuanswers'][$qntoregen+1]);
-    unset($state['stuanswersval'][$qntoregen+1]);
-    $state['scorenonzero'][$qntoregen+1] = -1;
-    $state['scoreiscorrect'][$qntoregen+1] = -1;
-    $state['partattemptn'][$qntoregen] = array();
-    $state['rawscores'][$qntoregen] = array();
-    $state['useda11yalt'][$qntoregen] = false;
+if (isset($_POST['regen']) && $_POST['regen'] !== '') {
+    $qntoregen = Sanitize::onlyInt($_POST['regen']);
+    if (isset($state['seeds'][$qntoregen])) {
+        $seed = rand(0, 9999) + 10000;
+        $state['seeds'][$qntoregen] = $seed;
+        unset($state['stuanswers'][$qntoregen+1]);
+        unset($state['stuanswersval'][$qntoregen+1]);
+        $state['scorenonzero'][$qntoregen+1] = -1;
+        $state['scoreiscorrect'][$qntoregen+1] = -1;
+        $state['partattemptn'][$qntoregen] = array();
+        $state['rawscores'][$qntoregen] = array();
+        $state['useda11yalt'][$qntoregen] = false;
+    }
 }
 
 $a2->setState($state);
 
-if (isset($_POST['toscoreqn'])) {
+if (isset($_POST['toscoreqn']) && is_string($_POST['toscoreqn'])) {
     $toscoreqn = json_decode($_POST['toscoreqn'], true);
+    if (!is_array($toscoreqn)) {
+        echo json_encode(['error' => 'Invalid request']);
+        exit;
+    }
     $qns = array_keys($toscoreqn);
     if (count($qns)>1) {
         echo "Error - can only handle submitting one question at a time";

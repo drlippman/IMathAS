@@ -81,7 +81,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 
 
 	if ($asid=="new" && $isteacher) {
-		$aid = Sanitize::onlyInt($_GET['aid']);
+		$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 		//student could have started, so better check to make sure it still doesn't exist
 		$stm = $DBH->prepare("SELECT ias.id FROM imas_assessment_sessions AS ias JOIN imas_assessments AS ia ON ia.id=ias.assessmentid WHERE ias.userid=:userid AND ias.assessmentid=:assessmentid AND ia.courseid=:courseid ORDER BY ias.id");
 		$stm->execute(array(':userid'=>$get_uid, ':assessmentid'=>$aid, ':courseid'=>$cid));
@@ -91,7 +91,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$stm = $DBH->prepare("SELECT * FROM imas_assessments WHERE id=:id");
 			$stm->execute(array(':id'=>$aid));
 			$adata = $stm->fetch(PDO::FETCH_ASSOC);
-			if ($adata['courseid'] != $cid) {
+			if ($adata === false || $adata['courseid'] != $cid) {
 				echo "Invalid assessment ID";
 				exit;
 			}
@@ -581,7 +581,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		$_SESSION['coursetheme'] = $coursetheme;
 		$_SESSION['isteacher'] = $isteacher;
 		if ($isteacher || $istutor) {
-			$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=112026"></script>';
+			$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=120926"></script>';
 			require_once "../includes/rubric.php";
 			$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
 			if ($_SESSION['useed']!=0) {
@@ -600,7 +600,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 				$query .= "WHERE agroupid=:qval AND assessmentid=:assessmentid";
 			} else { exit; }
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':starttime'=>$_GET['starttime'], ':assessmentid'=>$qp[2], ':qval'=>$qp[1]));
+			$stm->execute(array(':starttime'=>Sanitize::onlyInt($_GET['starttime']), ':assessmentid'=>$qp[2], ':qval'=>$qp[1]));
 		}
 		$query = "SELECT imas_assessments.name,imas_assessments.timelimit,imas_assessments.defpoints,imas_assessments.tutoredit,imas_assessments.defoutcome,";
 		$query .= "imas_assessments.showhints,imas_assessments.deffeedback,imas_assessments.startdate,imas_assessments.enddate,imas_assessments.LPcutoff,imas_assessments.allowlate,imas_assessment_sessions.* ";
@@ -831,7 +831,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		if ($isteacher) {
 			echo "<div class=\"cpmid\"><a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid={$asid}&from=$from&uid=$get_uid&clearattempt=true\" data-tip=\"Clear everything, resetting things like the student never started.  Student will get new versions of questions.\">Clear Attempt</a> | ";
 			echo "<a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid={$asid}&from=$from&uid=$get_uid&clearscores=true\" data-tip=\"Clear scores and attempts, but keep same versions of questions\">Clear Scores</a> | ";
-			echo "<a href=\"#\" onclick=\"markallfullscore();$('#uppersubmit').show();return false;\" data-tip=\"Change all scores to full credit\">All Full Credit</a> ";
+			echo "<button type=\"button\" class=\"linkbutton\" onclick=\"markallfullscore();$('#uppersubmit').show();return false;\" data-tip=\"Change all scores to full credit\">All Full Credit</button> ";
 			echo '<input style="display:none;" id="uppersubmit" type="submit" value="Record Changed Grades"> | ';
 			echo "<a href=\"$imasroot/assessment/showtest.php?cid=$cid&id={$line['assessmentid']}&actas=$get_uid\" data-tip=\"Take on role of this student, bypassing date restrictions, to submit answers\">View as student</a> | ";
 			echo "<a href=\"$imasroot/assessment/printtest.php?cid=$cid&asid={$asid}\" target=\"_blank\" data-tip=\"Pull up a print version of this student's assessment\">Print Version</a> ";
@@ -1041,7 +1041,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			echo "in {$attempts[$i]} attempt(s) ";
 			if ($isteacher || $istutor) {
 				if (empty($feedback["Q$i"])) {
-					echo '<a href="#" onclick="return revealfb('.$i.',true);" id="fb-'.$i.'-add">Add Feedback</a>';
+					echo '<button type="button" class="linkbutton" onclick="return revealfb('.$i.',true);" id="fb-'.$i.'-add">Add Feedback</button>';
 					echo '<span id="fb-'.$i.'-wrap" style="display:none;">';
 				} else {
 					echo '<span id="fb-'.$i.'-wrap">';
@@ -1071,13 +1071,13 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 						}
 					}
 
-					echo 'Quick grade: <a href="#" class="quickgrade" onclick="quickgrade('.$i.',0,\'scorebox\','.count($prts).',['.implode(',',$answeights[$questions[$i]]).']);return false;">Full credit all parts</a>';
+					echo 'Quick grade: <button type="button" class="linkbutton quickgrade" onclick="quickgrade('.$i.',0,\'scorebox\','.count($prts).',['.implode(',',$answeights[$questions[$i]]).']);return false;">Full credit all parts</button>';
 					if (count($togr)>0) {
 						$togr = implode(',',$togr);
-						echo ' | <a href="#" onclick="quickgrade('.$i.',1,\'scorebox\',['.$togr.'],['.implode(',',$answeights[$questions[$i]]).']);return false;">Full credit all manually-graded parts</a>';
+						echo ' | <button type="button" class="linkbutton" onclick="quickgrade('.$i.',1,\'scorebox\',['.$togr.'],['.implode(',',$answeights[$questions[$i]]).']);return false;">Full credit all manually-graded parts</button>';
 					}
 				} else if ($canedit) {
-					echo 'Quick grade: <a class="quickgrade" href="#" onclick="quicksetscore(\'scorebox'.$i.'\','.$pts[$questions[$i]].');return false;">Full credit</a>';
+					echo 'Quick grade: <button type="button" class="linkbutton quickgrade" onclick="quicksetscore(\'scorebox'.$i.'\','.$pts[$questions[$i]].');return false;">Full credit</button>';
 				}
 				$laarr = explode('##',$lastanswers[$i]);
 

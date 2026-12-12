@@ -635,7 +635,7 @@ if (!(isset($teacherid))) {
 		deleteimport(Sanitize::simplestring($_POST['filekey']));
 
 		$userights = $_POST['userights'];
-		$newlibs = explode(",",array_map('intval',$_POST['libs']));
+		$newlibs = array_map('intval', explode(',', Sanitize::onlyString($_POST['libs'] ?? '')));
 
 		$checked = $_POST['checked'];
 		$stm = $DBH->prepare("SELECT blockcnt,itemorder FROM imas_courses WHERE id=:id");
@@ -793,7 +793,7 @@ function chkgrp(frm, arr, mark) {
 		<input type=hidden name="libs" id="libs"  value="0">
 		<button type=button onClick="libselect()"><?php echo _("Select Libraries"); ?><br>
 
-		<?php echo _('Check:'); ?> <a href="#" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All'); ?></a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None'); ?></a>
+		<?php echo _('Check:'); ?> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None'); ?></button>
 
 
 <?php

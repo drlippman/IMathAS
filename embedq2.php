@@ -27,17 +27,32 @@ $myrights = 5;
 
 $issigned = false;
 // Get basic settings from JWT or query string
-if (isset($_POST['state'])) {
-    $state = json_decode(json_encode(JWT::decode($_POST['state'], $statesecret)), true);
+$decodedState = null;
+if (isset($_POST['state']) && is_string($_POST['state'])) {
+    try {
+        $decodedState = json_decode(json_encode(JWT::decode($_POST['state'], $statesecret)), true);
+    } catch (Exception $e) {
+        echo "Error decoding state";
+        exit;
+    }
+    if (!is_array($decodedState) || !isset($decodedState['qsid'][$qn])) {
+        echo "Invalid state";
+        exit;
+    }
+    $state = $decodedState;
     $QS = $state;
     $QS['id'] = $state['qsid'][$qn];
-} else if (isset($_REQUEST['jwt'])) {
+} else if (isset($_REQUEST['jwt']) && is_string($_REQUEST['jwt'])) {
     try {
         // decode JWT.  Stupid hack to convert it into an assoc array
         // verification using 'auth' is built-into the JWT method
         $QS = json_decode(json_encode(JWT::decode($_REQUEST['jwt'])), true);
     } catch (Exception $e) {
         echo "Error decoding JWT";
+        exit;
+    }
+    if (!is_array($QS)) {
+        echo "Invalid JWT";
         exit;
     }
     if (!empty($QS['auth'])) {
@@ -71,23 +86,23 @@ $prefdefaults = array(
     'livepreview' => 1);
 
 // override via cookie if set
-if (!empty($_COOKIE["embedq2userprefs"])) {
+if (!empty($_COOKIE["embedq2userprefs"]) && is_string($_COOKIE["embedq2userprefs"])) {
     $prefcookie = json_decode($_COOKIE["embedq2userprefs"], true);
 }
 $_SESSION['userprefs'] = array();
 foreach ($prefdefaults as $key => $def) {
     if (isset($QS[$key])) { // can overwrite via JWT
-        $_SESSION['userprefs'][$key] = filter_var($QS[$key], FILTER_SANITIZE_NUMBER_INT);
-    } else if (!empty($prefcookie) && isset($prefcookie[$key])) {
-        $_SESSION['userprefs'][$key] = filter_var($prefcookie[$key], FILTER_SANITIZE_NUMBER_INT);
+        $_SESSION['userprefs'][$key] = Sanitize::onlyInt($QS[$key]);
+    } else if (!empty($prefcookie) && is_array($prefcookie) && isset($prefcookie[$key])) {
+        $_SESSION['userprefs'][$key] = Sanitize::onlyInt($prefcookie[$key]);
     } else {
         $_SESSION['userprefs'][$key] = $def;
     }
 }
 // override via query string or post value; record into cookie
 if (isset($_REQUEST['graphdisp'])) { //currently same is used for graphdisp and drawentry
-    $_SESSION['userprefs']['graphdisp'] = filter_var($_REQUEST['graphdisp'], FILTER_SANITIZE_NUMBER_INT);
-    $_SESSION['userprefs']['drawentry'] = filter_var($_REQUEST['graphdisp'], FILTER_SANITIZE_NUMBER_INT);
+    $_SESSION['userprefs']['graphdisp'] = Sanitize::onlyInt($_REQUEST['graphdisp']);
+    $_SESSION['userprefs']['drawentry'] = Sanitize::onlyInt($_REQUEST['graphdisp']);
     setsecurecookie("embedq2userprefs", json_encode(array(
         'graphdisp' => $_SESSION['userprefs']['graphdisp'],
         'drawentry' => $_SESSION['userprefs']['drawentry'],
@@ -117,15 +132,24 @@ if ($line === false || $line['userights'] == 0 || $line['deleted'] > 0) {
 $a2 = new AssessStandalone($DBH);
 $a2->setQuestionData($line['id'], $line);
 
-if (isset($_POST['state'])) {
-    $state = json_decode(json_encode(JWT::decode($_POST['state'], $statesecret)), true);
-    $seed = $state['seeds'][$qn];
+if (isset($_POST['state']) && is_string($_POST['state'])) {
+    try {
+        $state = $decodedState ?? json_decode(json_encode(JWT::decode($_POST['state'], $statesecret)), true);
+    } catch (Exception $e) {
+        echo "Error decoding state";
+        exit;
+    }
+    if (!is_array($state) || !isset($state['seeds'][$qn])) {
+        echo "Invalid state";
+        exit;
+    }
+    $seed = Sanitize::onlyInt($state['seeds'][$qn]);
     if (!$issigned) {
         $seed = ($seed%10000) + 10000;
     }
 } else {
     if (isset($QS['seed'])) {
-        $seed = intval($QS['seed'])%10000;
+        $seed = Sanitize::onlyInt($QS['seed'])%10000;
     } else {
         $seed = rand(0, 9999);
     }

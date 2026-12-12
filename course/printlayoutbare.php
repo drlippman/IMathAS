@@ -28,8 +28,14 @@ if (isset($_POST['versions'])) {
 }
 
 $nologo = true;
-$cid = Sanitize::courseId($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
+if ($overwriteBody==1) {
+	require_once "../header.php";
+	echo $body;
+	require_once "../footer.php";
+	exit;
+}
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 if (!empty($_GET['from']) && $_GET['from'] == 'addq2') {
     $addq = 'addquestions2';
     $from = 'addq2';
@@ -68,12 +74,13 @@ if ($overwriteBody==1) {
 	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">Add/Remove Questions</a> ";
 	echo "&gt; Print Test</div>\n";
 
-    if ($courseUIver == 1 || isset($CFG['GEN']['pandocserver'])) {
+    $canword = isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false;
+    if ($courseUIver == 1 || $canword) {
         echo '<div class="cpmid">';
         if ($courseUIver == 1) {
             echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for in-browser printing</a>';
         }
-	if (isset($CFG['GEN']['pandocserver'])) {
+	if ($canword) {
             if ($courseUIver == 1) {
                 echo ' | ';
 	}

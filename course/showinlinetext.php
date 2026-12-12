@@ -4,8 +4,8 @@
 	require_once "../init.php";
 	require_once "../includes/filehandler.php";
 	
-	$inlinetextid = Sanitize::onlyInt($_GET['id']);
-	$cid = Sanitize::courseId($_GET['cid']);
+	$inlinetextid = Sanitize::onlyInt($_GET['id'] ?? 0);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($instrPreviewId)) {
 		require_once "../header.php";
 		echo "You are not enrolled in this course.  Please return to the <a href=\"../index.php\">Home Page</a> and enroll\n";
@@ -24,7 +24,7 @@
 	$stm->execute(array(':id'=>$inlinetextid, ':cid'=>$cid));
 	list($text,$title,$fileorder) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null];
 	if ($text === null || $text === false) {
-		echo "Invalid ID";
+		echoSimplePage(_('Invalid ID'), _('Error'));
 		exit;
 	}
 	$titlesimp = strip_tags($title);

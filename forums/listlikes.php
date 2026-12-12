@@ -11,7 +11,7 @@ if (!isset($_GET['post'])) {
 	echo "No post specified";
 	exit;
 }
-$postid = intval($_GET['post']);
+$postid = Sanitize::onlyInt($_GET['post']);
 $query = "SELECT imas_forums.id FROM imas_forums JOIN imas_forum_posts ON imas_forums.id=imas_forum_posts.forumid ";
 $query .= " WHERE imas_forum_posts.id=:id AND imas_forums.courseid=:courseid";
 $stm = $DBH->prepare($query);

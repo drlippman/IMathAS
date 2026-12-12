@@ -86,6 +86,15 @@ if (!defined('__CSRF_PROTECTOR__')) {
 			if (empty($scopeList)) {
 				$scopeList = array('default');
 			}
+			// An 'admin' token is never exposed anywhere a 'default' one isn't
+			// (admin-scope pages get extra headers, see includes/scopeheaders.php,
+			// and the token is withheld more strictly, see withholdToken),
+			// so accept it wherever 'default' is accepted. That lets admin-scope
+			// pages post to ordinary endpoints, while admin-only endpoints
+			// (scope 'admin') still refuse a default token.
+			if (in_array('default', $scopeList, true) && !in_array('admin', $scopeList, true)) {
+				$scopeList[] = 'admin';
+			}
 			self::$scope = $scopeList[0];
 			self::$acceptScopes = $scopeList;
 
@@ -99,12 +108,27 @@ if (!defined('__CSRF_PROTECTOR__')) {
 			// having a session token, not just the primary one, so a request
 			// carrying a valid secondary-scope token isn't skipped just
 			// because the primary scope hasn't been issued one yet.
-			if (self::anyAcceptedSessionTokenSet()) {
+			// Admin-only endpoints always check: otherwise any POST would get
+			// through until an admin page had issued an admin token this session.
+			$adminOnly = in_array('admin', self::$acceptScopes, true) &&
+				!in_array('default', self::$acceptScopes, true);
+			if ($adminOnly || self::anyAcceptedSessionTokenSet()) {
 				self::authorizePost();
 			}
 
 			if (!isset($_SESSION[self::sessionKey()])) {
 				self::refreshToken();
+			}
+
+			// An admin page loaded by a browser that doesn't send Sec-Fetch
+			// headers won't get a token (see withholdToken), so its forms
+			// can't be submitted. Say why instead of failing on submit.
+			if (self::$scope === 'admin' && self::$config['failedAuthAction'] === 'block' &&
+				!isset($_SERVER['HTTP_SEC_FETCH_MODE'])
+			) {
+				http_response_code(403);
+				echo _('Admin pages need a current web browser (one that sends Sec-Fetch headers), on a secure (https) connection.');
+				exit;
 			}
 
 			// Initialize output buffering handler
@@ -287,6 +311,35 @@ if (!defined('__CSRF_PROTECTOR__')) {
 		}
 
 		/*
+		 * Function: withholdToken
+		 * Whether to leave the token out of this response because it was
+		 * requested by script (fetch/XHR) rather than loaded as a page.
+		 * Otherwise script in a question-scope page could fetch any page, or
+		 * an endpoint that redirects to one, and read that page's token. The
+		 * page's own token is still added to forms on submit by the csrfp JS.
+		 *
+		 * The admin scope fails closed: its token is only given to a top-level
+		 * page load, so browsers that don't send Sec-Fetch headers never get
+		 * one. Question script can always borrow a same-origin default-scope
+		 * page (iframe or window.open) to make requests from, so nothing short
+		 * of this keeps an admin token from it in those browsers. Other scopes
+		 * fail open: a default token is readable from such a borrowed page
+		 * anyway, and students shouldn't need a current browser.
+		 *
+		 * Returns:
+		 * bool
+		 */
+		private static function withholdToken()
+		{
+			$mode = $_SERVER['HTTP_SEC_FETCH_MODE'] ?? '';
+			if (self::$scope === 'admin') {
+				return $mode !== 'navigate' ||
+					($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '') !== 'document';
+			}
+			return $mode !== '' && $mode !== 'navigate';
+		}
+
+		/*
 		* Function: get_csrf_input_tag
 		*
 		* Return:
@@ -309,6 +362,9 @@ if (!defined('__CSRF_PROTECTOR__')) {
 		 */
 		public static function output_header_code()
 		{
+			if (self::withholdToken()) {
+				return '';
+			}
 			$out = '<script type="text/javascript" src="' . self::$config['jsUrl'] . '"></script>';
 			$out .= '<script type="text/javascript">';
 			$out .= 'CSRFP.setToken("'.$_SESSION[self::sessionKey()].'");</script>';
@@ -330,6 +386,9 @@ if (!defined('__CSRF_PROTECTOR__')) {
 		 */
 		public static function ob_handler($buffer, $flags)
 		{
+			if (self::withholdToken()) {
+				return $buffer;
+			}
 			// Even though the user told us to rewrite, we should do a quick heuristic
 		    // to check if the page is *actually* HTML. We don't begin rewriting until
 		    // we hit the first <html tag.

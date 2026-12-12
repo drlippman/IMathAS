@@ -4,13 +4,19 @@
 require_once "../init.php";
 require_once "threadlistfuncs.php";
 
-$cid = Sanitize::courseId($_GET['cid']);
-$from = $_GET['from'] ?? '';
+if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
+	exit;
+}
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$from = Sanitize::simpleString($_GET['from'] ?? '');
 
 $threadsperpage = $listperpage;
 $page = Sanitize::onlyInt($_GET['page'] ?? 1);
 if ($page < 1) {
 	$page = 1;
+} else if ($page > 100000) {
+	// prevent (page-1)*perpage overflowing to a float in LIMIT
+	$page = 100000;
 }
 
 $now = time();
@@ -66,7 +72,7 @@ if (isset($_GET['unflagall'])) {
 
 
 $placeinhead = "<style type=\"text/css\">\n@import url(\"$staticroot/forums/forums.css\");\n</style>\n";
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/tablesorter.js?v=112426"></script>';
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/tablesorter.js?v=120326"></script>';
 $placeinhead .= "<script type=\"text/javascript\">var AHAHsaveurl = '" . $GLOBALS['basesiteurl'] . "/forums/savetagged.php?cid=$cid';</script>";
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/thread.js?v=021326"></script>';
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/forumthreadcache.js?v=090226"></script>';

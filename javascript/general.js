@@ -63,14 +63,26 @@ function tipshow(el,tip, e) {
 	}
 	curtipel = el;
 	// data-tip is plain text (it may come from user-authored content); newlines are kept.
-	// HTML is only allowed via the tip argument, which must come from trusted code.
+	// data-tiptemplate shows a copy of the element's child <template>.  That
+	// content is already in the page (and went through whatever sanitizing the
+	// page did), so copying it can't add anything new; scripts are dropped to
+	// match innerHTML behavior.
+	// HTML is otherwise only allowed via the tip argument, which must come from trusted code.
 	tipobj.style.whiteSpace = "pre-line";
+	var tiptpl = el.hasAttribute("data-tiptemplate") ? el.querySelector(":scope > template") : null;
 	if (el.hasAttribute("data-tip")) {
 		tipobj.textContent = el.getAttribute("data-tip");
+	} else if (tiptpl) {
+		var tipfrag = document.importNode(tiptpl.content, true);
+		var tipscripts = tipfrag.querySelectorAll("script");
+		for (var i = 0; i < tipscripts.length; i++) {
+			tipscripts[i].parentNode.removeChild(tipscripts[i]);
+		}
+		tipobj.textContent = '';
+		tipobj.appendChild(tipfrag);
 	} else {
 		tipobj.innerHTML = tip;
 	}
-	tipobj.style.left = "5px";
 	//tipobj.style.display = "block";
 	$(tipobj).stop(true,true).fadeIn(100);
 	tipobj.setAttribute("aria-hidden","false");
@@ -78,10 +90,22 @@ function tipshow(el,tip, e) {
 
 	if (typeof usingASCIIMath!='undefined' && typeof noMathRender != 'undefined') {
 		if (usingASCIIMath && !noMathRender && tipobj.innerHTML.indexOf('`')!=-1) {
-			rendermathnode(tipobj);
+			// rendered math changes the tip's size, so position again once it's done
+			rendermathnode(tipobj, function() {
+				if (curtipel === el) {
+					positiontip(el);
+				}
+			});
 		}
 	}
+	positiontip(el);
+}
+
+function positiontip(el) {
+	// reset first so the width is measured with the full available space
+	tipobj.style.left = "5px";
 	var p = findPos(el);
+	var x;
 
 	if (self.innerHeight) {
 		x = self.innerWidth;
@@ -128,10 +152,10 @@ function tipout(e) {
 	}
 	curtipel = null;
 }
-// set up tip show/hide listeners on elements with data-tip within base.
+// set up tip show/hide listeners on elements with data-tip or data-tiptemplate within base.
 // Skips form fields (data-tip there is used by the question entry tips)
 function setupTooltips(base) {
-	jQuery(base || 'body').find('[data-tip]')
+	jQuery(base || 'body').find('[data-tip], [data-tiptemplate]')
 		.not('input, textarea, select, .tipready')
 		.addClass('tipready')
 		.on('mouseenter focus', function() { tipshow(this); })
@@ -154,24 +178,133 @@ function popupwindow(id,content,width,height,scroll) {
 	if (scroll!=null && scroll==true) {
 		attr += ",scrollbars=1";
 	}
-
-	if (typeof(popupwins[id])!="undefined" && !popupwins[id].closed) {
-		popupwins[id].focus();
-        if (popupwins[id].location.href == content) {
-            return;
-        }
-	}
-	if (content.match(/^http/)) {
-		popupwins[id] = window.open(content,id,attr);
+	if (/^https?:\/\//i.test(content)) {
+		openPopupUrl(id, content, attr);
 	} else {
-		var win1 = window.open('',id,attr);
-		win1.document.write('<html lang=en><head><title>Popup</title></head><body>');
-		win1.document.write(content);
-		win1.document.write('</body></html>');
-		win1.document.close();
-		popupwins[id] = win1;
+		openPopupHtml(id, content, attr);
 	}
 }
+function openPopupUrl(id, url, attr) {
+	var existing = popupwins[id];
+	if (typeof existing != "undefined" && existing && !existing.closed) {
+		existing.focus();
+		try {
+			if (existing.location.href == url) {
+				return;
+			}
+		} catch (e) { } // cross-origin; just navigate it
+	}
+	popupwins[id] = window.open(url, id, attr);
+}
+/*
+ * Shows an HTML string in a popup window.  The HTML is placed in a sandboxed
+ * iframe (no allow-scripts, no allow-same-origin), so any script, event
+ * handler, or javascript: URL in it will not run, and it gets an opaque
+ * origin with no access to this page, cookies, or storage.
+ */
+function openPopupHtml(id, html, attr) {
+	var win = window.open('', id, attr);
+	if (!win) { return; } // popup blocked
+	try {
+		win.document.body;
+	} catch (e) {
+		// existing window with this name is showing a cross-origin page
+		win.close();
+		win = window.open('', id, attr);
+		if (!win) { return; }
+	}
+	var doc = win.document;
+	doc.open();
+	doc.write('<!DOCTYPE html><html lang="en"><head><title>Popup</title></head><body></body></html>');
+	doc.close();
+	doc.documentElement.style.height = '100%';
+	doc.body.style.cssText = 'margin:0;height:100%;';
+	var frame = doc.createElement('iframe');
+	frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+	frame.setAttribute('title', 'Popup');
+	frame.style.cssText = 'border:0;width:100%;height:100%;display:block;';
+	frame.srcdoc = html;
+	doc.body.appendChild(frame);
+	win.focus();
+	popupwins[id] = win;
+}
+function popupFeatures(spec) {
+	var allowedprops = ['popup','width','innerWidth','height','innerHeight','left','screenX','top','screenY','scrollbars'];
+	var parts = (spec || '').split(/,/);
+	var out = [];
+	for (var i=0; i<parts.length; i++) {
+		var pts = parts[i].split(/=/);
+		if (pts.length != 2) { continue; }
+		var key = pts[0].trim();
+		if (allowedprops.indexOf(key) === -1) { continue; }
+		var val = ((key == 'height' || key == 'innerHeight') && pts[1].trim() == 'fit') ?
+			window.innerHeight - 80 : parseInt(pts[1]);
+		if (!isNaN(val)) {
+			out.push(key + '=' + val);
+		}
+	}
+	return out.join(',');
+}
+function safePopupUrl(url) {
+	if (!url) { return null; }
+	try {
+		var u = new URL(url, document.baseURI);
+	} catch (e) {
+		return null;
+	}
+	return (u.protocol == 'http:' || u.protocol == 'https:') ? u.href : null;
+}
+/*
+ * Delegated handler for popups.  Any element with data-popup="width=..,height=.."
+ * opens a popup when clicked:
+ *   - <a href>: opens the href
+ *   - other elements: opens data-href
+ *   - data-popuphtml: HTML string to show instead, sandboxed (see openPopupHtml)
+ *   - data-popupname: optional window name, so the same popup can be reused
+ *   - data-popuprec="type-typeid", data-popuprecinfo: optional click tracking
+ * These attributes may come from user content, so URLs are limited to
+ * http(s) and window names are prefixed so they can't target _self/_top.
+ */
+jQuery(document).on('click.popup', '[data-popup]', function(e) {
+	var el = this;
+	if (jQuery(el).closest('.mce-content-body').length > 0) {
+		return; // in an inline editor
+	}
+	e.preventDefault();
+	var name = el.getAttribute('data-popupname');
+	if (name) {
+		name = name.replace(/[^\w\-]/g, '');
+	}
+	if (!name) {
+		if (!el.id) { el.id = 'link' + Math.random().toString(16).slice(2); }
+		name = el.id;
+	}
+	name = 'popup_' + name;
+	var features = popupFeatures(el.getAttribute('data-popup'));
+	var html = el.getAttribute('data-popuphtml');
+	var url = null;
+	if (html === null) {
+		url = safePopupUrl(el.tagName == 'A' ? el.getAttribute('href') : el.getAttribute('data-href'));
+		if (url === null) {
+			return false;
+		}
+	}
+	var rec = el.getAttribute('data-popuprec');
+	if (rec && typeof recclick == 'function') {
+		var dash = rec.indexOf('-');
+		if (dash > 0) {
+			recclick(rec.substring(0, dash), rec.substring(dash + 1),
+				el.getAttribute('data-popuprecinfo') || url || '',
+				jQuery(el).clone().find(".sr-only").remove().end().text());
+		}
+	}
+	if (html !== null) {
+		openPopupHtml(name, html, features);
+	} else {
+		openPopupUrl(name, url, features);
+	}
+	return false;
+});
 
 var inIframe = function() {
 	try {
@@ -636,12 +769,12 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		selector: selectorstr,
 		inline: inlinemode,
 		license_key: 'gpl',
-		cache_suffix: '?v=112326',
+		cache_suffix: '?v=120926',
 		plugins: "lists advlist autolink image charmap anchor searchreplace code link media table rollups asciimath asciisvg attach snippet emoticons accordion ableplayer drawing mathquill" + (usertype>0?" courselink":""),
 		menubar: false,
 		toolbar1: "myEdit myInsert styles | bold italic underline subscript superscript | forecolor backcolor | snippet code",
 		toolbar2: " alignleft aligncenter alignright | bullist numlist outdent indent  | attach link unlink image | table | asciimath mathquill asciisvg | saveclose",
-		extended_valid_elements : 'iframe[src|width|height|name|align|allowfullscreen|frameborder|style|class],param[name|value],@[sscr],asvg[sscr|src|type|style|alt]',
+		extended_valid_elements : 'iframe[src|width|height|name|align|allowfullscreen|frameborder|style|clas|title|aria-label],param[name|value],@[sscr],asvg[sscr|src|type|style|alt]',
 		custom_elements: 'asvg',
         content_css : inline ? '' : (staticroot+(cssmode==1?'/assessment/mathtest.css,':'/imascore.css,')+staticroot+'/themes/'+coursetheme),
 		AScgiloc : imasroot+'/filter/graph/svgimg.php',
@@ -683,6 +816,10 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		snippet_list: (tinymceUseSnippets==1)?imasroot+'/tinymce8/getsnippets.php':false,
         autolink_pattern: /^(https?:\/\/|www\.)(.+)$/i,
 		text_patterns: false,
+		iframe_template_callback: function (data) {
+			const title = data.title || _('Embedded media'); // Fallback title for accessibility
+			return `<iframe title="${title}" width="${data.width}" height="${data.height}" src="${data.source}" allowfullscreen="allowfullscreen"></iframe>`;
+		},
 		mobile: {
 			toolbar_mode: 'wrap'
 		},
@@ -706,6 +843,14 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 				var baseel = editor.getElement();
 				var textareaHeight = baseel.rows ? (baseel.rows-5)*16+108 : 400;
 				var desiredMinHeight = 150;
+				if (baseel.dataset.contentheight && editor.editorContainer) {
+					// size the content area to the requested height; add toolbar/statusbar chrome
+					var iframeel = editor.editorContainer.querySelector('.tox-edit-area__iframe');
+					if (iframeel) {
+						textareaHeight = parseInt(baseel.dataset.contentheight) +
+							editor.editorContainer.offsetHeight - iframeel.offsetHeight;
+					}
+				}
 				
 				if (textareaHeight > desiredMinHeight && editor.editorContainer) {
 					editor.editorContainer.style.height = textareaHeight + 'px';
@@ -1065,13 +1210,15 @@ function togglevideoembed() {
 			jQuery(this).attr('aria-label',_("Embed video") + ' ' + jQuery(this).prev().text());
 		}
 	} else {
-		var href = jQuery(this).prev().attr('href');
+		var alink = jQuery(this).prev();
+		var href = alink.attr('href');
 		href = rewriteVideoUrl(href);
         var viframe = jQuery('<iframe/>', {
 			id: 'videoiframe'+id,
 			width: 640,
 			height: href.match(/ableplayer/)?530:400,
 			src: href,
+			title: _('Video') + ' ' + alink.text(),
 			frameborder: 0,
 			allowfullscreen: 1
         });
@@ -1201,6 +1348,20 @@ function supportsPdf() {
 	return false;
 }
 
+// External viewers fetch files from their own servers, without our session, so
+// user-signed getfile.php URLs need swapping for a short-lived session-less one.
+function getexternalviewurl(href, callback) {
+	var u = new URL(href);
+	if (!u.pathname.match(/\/getfile\.php$/) || !u.searchParams.has('u')) {
+		callback(href);
+		return;
+	}
+	u.searchParams.set('preview', 1);
+	jQuery.getJSON(u.href)
+		.done(function (data) { callback(data && data.url ? data.url : href); })
+		.fail(function () { callback(href); });
+}
+
 function togglefileembed(id, newstate) {
 	var els = jQuery('#fileiframe'+id);
     var toggleel = jQuery('#'+id);
@@ -1222,23 +1383,29 @@ function togglefileembed(id, newstate) {
       return; // want closed; already is  
     } else {
 		var href = toggleel.prev().attr('href');
+		// make abs
+		href = new URL(href, document.baseURI).href;
 		if (href.match(/\.(doc|docx|pdf|xls|xlsx|ppt|pptx)($|\?)/i)) {
-			var src;
-			if (href.match(/\.pdf/) && supportsPdf()) {
-				src = href;
-			} else if (href.match(/\.(doc|docx|xls|xlsx|ppt|pptx)($|\?)/i)) {
-				src = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(href);
-			} else {
-				src = 'https://docs.google.com/gview?embedded=true&url=' + encodeURIComponent(href);
-			}
-			jQuery('<iframe/>', {
+			var iframe = jQuery('<iframe/>', {
 				id: 'fileiframe'+id,
 				width: "90%",
 				height: 600,
-				src: src,
 				frameborder: 0,
 				allowfullscreen: 1
 			}).insertAfter(toggleel);
+			if (href.match(/\.pdf/) && supportsPdf()) {
+				iframe.attr('src', href);
+			} else {
+				var viewer;
+				if (href.match(/\.(doc|docx|xls|xlsx|ppt|pptx)($|\?)/i)) {
+					viewer = 'https://view.officeapps.live.com/op/embed.aspx?src=';
+				} else {
+					viewer = 'https://docs.google.com/gview?embedded=true&url=';
+				}
+				getexternalviewurl(href, function (url) {
+					iframe.attr('src', viewer + encodeURIComponent(url));
+				});
+			}
 		} else if (href.match(/\.(heic)($|\?)/i)) {
 			jQuery('<div>', {
 				id: 'fileiframe' + id,
@@ -1359,7 +1526,7 @@ function addmultiselect(el,n) {
 	var val = jQuery('#'+n).val();
 	var txt = jQuery('#'+n+' option[value='+val+']').prop('disabled',true).html();
 	if (val != 'null') {
-		p.append('<div class="multiselitem"><span class="right"><a href="#" onclick="removemultiselect(this);return false;">Remove</a></span><input type="hidden" name="'+n+'[]" value="'+val+'"/>'+txt+'</div>');
+		p.append('<div class="multiselitem"><span class="right"><button type="button" class="linkbutton" onclick="removemultiselect(this);return false;">Remove</button></span><input type="hidden" name="'+n+'[]" value="'+val+'"/>'+txt+'</div>');
 	}
 	jQuery('#'+n).val('null');
 }
@@ -1495,19 +1662,28 @@ jQuery(document).ready(function($) {
 function setupCopyTableButtons(base) {
 	$(base).find('button.copytablebtn').not('.prepped').each(function(i,btn) {
 		$(btn).addClass('prepped').on('click', function() {
-			var tb = $(btn).closest('div.copytablewrap').find('table').get(0);
-			if (!tb) { return; }
+			var wrap = $(btn).closest('div.copytablewrap');
+			var tb = wrap.find('table').get(0);
 			var rows = [];
-			for (var i = 0; i < tb.rows.length; i++) {
-				var row = [];
-				for (var j = 0; j < tb.rows[i].cells.length; j++) {
-					var c = tb.rows[i].cells[j];
-					row.push(c.textContent.replace(/\s+/g, ' ').trim());
-					for (var k = 1; k < (parseInt(c.colSpan) || 1); k++) {
-						row.push('');
+			if (tb) {
+				for (var i = 0; i < tb.rows.length; i++) {
+					var row = [];
+					for (var j = 0; j < tb.rows[i].cells.length; j++) {
+						var c = tb.rows[i].cells[j];
+						row.push(c.textContent.replace(/\s+/g, ' ').trim());
+						for (var k = 1; k < (parseInt(c.colSpan) || 1); k++) {
+							row.push('');
+						}
 					}
+					rows.push(row.join('\t'));
 				}
-				rows.push(row.join('\t'));
+			} else {
+				// showdataarray list: one value per line, regardless of visual columns
+				var items = wrap.find('ul.dataarray > li');
+				if (items.length == 0) { return; }
+				items.each(function() {
+					rows.push(this.textContent.replace(/\s+/g, ' ').trim());
+				});
 			}
 			var t = rows.join('\n');
 			var orig = btn.textContent;
@@ -1548,7 +1724,6 @@ function initlinkmarkup(base) {
     setupToggler(base);
 	setupToggler2(base);
 	setupCopyTableButtons(base);
-    setupPopuplinks(base);
 	setupTooltips(base);
     //setupToggleResize(base);
 	$(base).fitVids();
@@ -1578,6 +1753,9 @@ function setIframeSpinner(base) {
         $(el).on("load", function() {
             this.style.backgroundImage = 'none';
         });
+		if (!el.title) {
+			el.title = _('Embedded content');
+		}
     });
 }
 
@@ -1751,45 +1929,45 @@ function setupToggler(base) {
 	});
 }
 
+// .togglecontrol: clicking shows/hides the element named in aria-controls.
+// Behavior is a delegated handler (below), so it works on content added later;
+// this just fills in aria-expanded where the markup didn't set it.
 function setupToggler2(base) {
-	$(base).find(".togglecontrol:not(.togglerinit)").each(function() {
-		$(this).addClass("togglerinit").attr("aria-expanded", false)
-		.on("click keydown", function(e) {
-			if (e.type=="click" || e.which==13) {
-				var targ = $("#"+$(this).attr("aria-controls"));
-				if ($(this).attr("aria-expanded") == "true") {
-					$(this).attr("aria-expanded", false);
-					targ.hide();
-				} else {
-					$(this).attr("aria-expanded", true);
-					targ.show();
-				}
-                sendLTIresizemsg();
-				return false;
-			}
-		});
-	});
+	$(base).find(".togglecontrol:not([aria-expanded])").attr("aria-expanded", false);
 }
-function setupPopuplinks(base) {
-    var allowedprops = ['popup','width','innerWidth','height','innerHeight','left','screenX','top','screenY'];
-	$(base).find("a[data-popup]").each(function(i,el) {
-		if (!el.id) { el.id = 'link' + Math.random().toString(16).slice(2); }
-        $(el).off("click.popup").on("click.popup", function(e) {
-            e.preventDefault();
-            var attr = el.getAttribute('data-popup').split(/,/);
-            var attrout = [];
-            for (let i=0;i < attr.length; i++) {
-                let pts = attr[i].split(/=/);
-                if (pts.length == 2 && allowedprops.includes(pts[0])) {
-                    attrout.push(pts[0] + '=' + parseInt(pts[1]));
-                }
-            }
-            console.log(attrout.join(','));
-            window.open(el.href, 'popup_'+el.id, attrout.join(','));
-            return false;
-        });
-    });
+// swap a [+] / [-] marker in the control's text, if it has one
+function toggleControlMarker(el, expanded) {
+	var from = expanded ? '[+]' : '[-]';
+	var to = expanded ? '[-]' : '[+]';
+	var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+	var node;
+	while ((node = walker.nextNode())) {
+		if (node.nodeValue.indexOf(from) !== -1) {
+			node.nodeValue = node.nodeValue.replace(from, to);
+			return;
+		}
+	}
 }
+jQuery(document).on('click.togglecontrol keydown.togglecontrol', '.togglecontrol', function(e) {
+	if (e.type == 'keydown') {
+		// buttons and links already turn Enter/Space into a click
+		if (this.tagName == 'BUTTON' || this.tagName == 'A' || (e.which != 13 && e.which != 32)) {
+			return;
+		}
+	}
+	e.preventDefault();
+	var expand = (this.getAttribute('aria-expanded') != 'true');
+	this.setAttribute('aria-expanded', expand ? 'true' : 'false');
+	var targ = document.getElementById(this.getAttribute('aria-controls'));
+	if (targ) {
+		jQuery(targ).toggle(expand);
+	}
+	toggleControlMarker(this, expand);
+	if (typeof sendLTIresizemsg == 'function') {
+		sendLTIresizemsg();
+	}
+	return false;
+});
 
 //generic grouping block toggle
 function groupToggleAll(dir) {
@@ -2365,4 +2543,51 @@ $(function() {
 			$("h1").attr("tabindex","-1").focus();
 		}
 	});
+});
+
+// Label each body cell of a table with its column header text, as data-label,
+// for layouts that reflow a table into cards on narrow screens (table.narrowcards
+// in imascore.css). The label is the header text up to the first <br>, ignoring
+// .sr-only text; th.nolabel gives no label. If a header has class cardtitle, that
+// column's cells get class cardtitle (and no label) and cells in earlier columns
+// get cardlead.
+function labelTableCells(tbl) {
+	var hdrrow = tbl.querySelector("thead tr");
+	if (!hdrrow) { return; }
+	var labels = [], titlecol = -1, col = 0, tmp = document.createElement("template");
+	Array.prototype.forEach.call(hdrrow.cells, function(th) {
+		var label = "";
+		if (!th.classList.contains("nolabel")) {
+			tmp.innerHTML = th.innerHTML.split(/<br\s*\/?>/i)[0];
+			tmp.content.querySelectorAll(".sr-only").forEach(function(el) { el.remove(); });
+			label = tmp.content.textContent.replace(/\s+/g, " ").trim();
+		}
+		if (titlecol < 0 && th.classList.contains("cardtitle")) {
+			titlecol = col;
+		}
+		for (var i = 0; i < th.colSpan; i++) {
+			labels[col++] = label;
+		}
+	});
+	tbl.querySelectorAll("tbody tr").forEach(function(tr) {
+		col = 0;
+		Array.prototype.forEach.call(tr.cells, function(cell) {
+			if (cell.tagName === "TD" && cell.colSpan === 1) {
+				if (col === titlecol) {
+					cell.classList.add("cardtitle");
+				} else {
+					if (labels[col]) {
+						cell.setAttribute("data-label", labels[col]);
+					}
+					if (col < titlecol) {
+						cell.classList.add("cardlead");
+					}
+				}
+			}
+			col += cell.colSpan;
+		});
+	});
+}
+document.addEventListener("DOMContentLoaded", function() {
+	document.querySelectorAll("table.narrowcards").forEach(labelTableCells);
 });

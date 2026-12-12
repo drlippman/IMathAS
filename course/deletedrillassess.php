@@ -12,9 +12,7 @@ require_once "delitembyid.php";
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Delete Drill";
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=". Sanitize::courseId($_GET['cid']) ."\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Delete Drill";
-$daid = Sanitize::onlyInt($_GET['id']);
-if (!(isset($_GET['cid'])) || !(isset($_GET['block']))) { //if the cid is missing go back to the index page
+if (!(isset($_GET['cid'])) || !(isset($_GET['block'])) || !(isset($_GET['id']))) { //if the cid is missing go back to the index page
 	$overwriteBody = 1;
 	$body = "You need to access this page from the link on the course page";
 } elseif (!(isset($teacherid))) {  //there is a cid but the user isn't a teacher
@@ -26,6 +24,8 @@ if (!(isset($_GET['cid'])) || !(isset($_GET['block']))) { //if the cid is missin
 } else { // a valid delete request loaded the page
 	$cid = Sanitize::courseId($_GET['cid']);
 	$block = Sanitize::stripHtmlTags($_GET['block']);
+	$daid = Sanitize::onlyInt($_GET['id']);
+	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Delete Drill";
 
 	if (isset($_POST['remove']) && $_POST['remove']=="really") {
 		$stm = $DBH->prepare("SELECT id FROM imas_items WHERE typeid=:typeid AND itemtype='Drill' AND courseid=:courseid");
@@ -41,13 +41,17 @@ if (!(isset($_GET['cid'])) || !(isset($_GET['block']))) { //if the cid is missin
 		}
 
 		$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
-		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=".Sanitize::courseId($_GET['cid']) .$btf. "&r=" . Sanitize::randomQueryStringParam());
+		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=".$cid .$btf. "&r=" . Sanitize::randomQueryStringParam());
 
 		exit;
 	} else {
 		$stm = $DBH->prepare("SELECT name FROM imas_drillassess WHERE id=:id AND courseid=:cid");
 		$stm->execute(array(':id'=>$daid, ':cid'=>$cid));
 		$itemname = $stm->fetchColumn(0);
+		if ($itemname === false) {
+			$overwriteBody = 1;
+			$body = _("Invalid ID");
+		}
 	}
 }
 
@@ -66,10 +70,10 @@ if ($overwriteBody==1) {
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
 	<h2><?php echo Sanitize::encodeStringForDisplay($itemname); ?></h2>
 	Are you SURE you want to delete this Drill Assessment and all associated student work?
-	<form method="POST" action="deletedrillassess.php?cid=<?php echo Sanitize::courseId($_GET['cid']); ?>&block=<?php echo Sanitize::encodeUrlParam($block) ?>&id=<?php echo Sanitize::onlyInt($_GET['id']) ?>">
+	<form method="POST" action="deletedrillassess.php?cid=<?php echo $cid; ?>&block=<?php echo Sanitize::encodeUrlParam($block) ?>&id=<?php echo $daid; ?>">
 	<p>
 	<button type=submit name="remove" value="really">Yes, Delete</button>
-	<input type=button value="Nevermind" class="secondarybtn" onClick="window.location='course.php?cid=<?php echo Sanitize::courseId($_GET['cid']); ?>'">
+	<input type=button value="Nevermind" class="secondarybtn" onClick="window.location='course.php?cid=<?php echo $cid; ?>'">
 	</p>
 	</form>
 

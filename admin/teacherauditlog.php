@@ -210,7 +210,7 @@ function mapMetadata($action) {
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Teacher Audit Log";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 if (isset($_GET['userid'])) {
     $uid = Sanitize::onlyInt($_GET['userid']);
     $curBreadcrumb = "$breadcrumbbase <a href=\"admin2.php\">Admin</a> &gt; <a href=\"userdetails.php?id=$uid\">User Details</a> &gt; ";
@@ -222,9 +222,9 @@ $curBreadcrumb .= "Teacher Audit Log\n";
 
 if (isset($_GET['id'])) {
 	$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=?");
-	$stm->execute(array(intval($_GET['id'])));
+	$stm->execute(array(Sanitize::onlyInt($_GET['id'])));
 	$courseid = $stm->fetchColumn(0);
-	if ($courseid === false || $courseid != $_GET['cid']) {
+	if ($courseid === false || $courseid != $cid) {
 		echo "Invalid ID";
 		exit;
 	}
@@ -311,7 +311,7 @@ if ($overwriteBody==1) {
             echo '<td>' . Sanitize::onlyInt($action['itemid']) . '</td>';
             echo '<td>' . Sanitize::encodeStringForDisplay($action['itemname'] ?? '') . '</td>';
             echo '</td>';
-            echo '<td><a href="#" onclick="GB_show(\'Details\',\'<span>' . Sanitize::encodeStringForDisplay(str_replace(',',', ',$action['metadata'])) . '</span>\'); return false;">Details</a></td>';
+            echo '<td><button type="button" class="linkbutton" onclick="GB_show(\'Details\',\'<span>' . Sanitize::encodeStringForDisplay(str_replace(',',', ',$action['metadata'])) . '</span>\'); return false;">Details</button></td>';
             echo '</tr>'."\n";
         }
         echo '</tbody></table>';

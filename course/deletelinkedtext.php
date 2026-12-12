@@ -11,9 +11,6 @@ require_once "delitembyid.php";
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=".Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-$curBreadcrumb .= "&gt; Delete Link\n";
 $pagetitle = "Delete Link";
 
 
@@ -23,13 +20,15 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 } elseif (!(isset($_GET['cid']))) {
 	$overwriteBody=1;
 	$body = "You need to access this page from the course page menu";
-} elseif (!isset($_REQUEST['remove'])) {
+} elseif (!isset($_REQUEST['remove']) || !isset($_GET['id']) || !isset($_GET['block'])) {
 	$overwriteBody=1;
 	$body = "You need to access this page from the course page menu";
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
 	$cid = Sanitize::courseId($_GET['cid']);
 	$block = Sanitize::stripHtmlTags($_GET['block']);
 	$textid = Sanitize::onlyInt($_GET['id']);
+	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+	$curBreadcrumb .= "&gt; Delete Link\n";
 
 	if (isset($_POST['remove']) && $_POST['remove']=="really") {
 		require_once "../includes/filehandler.php";
@@ -52,6 +51,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		$stm = $DBH->prepare("SELECT title FROM imas_linkedtext WHERE id=:id AND courseid=:cid");
 		$stm->execute(array(':id'=>$textid, ':cid'=>$cid));
 		$itemname = $stm->fetchColumn(0);
+		if ($itemname === false) {
+			$overwriteBody = 1;
+			$body = _("Invalid ID");
+		}
 	}
 }
 
@@ -69,10 +72,10 @@ if ($overwriteBody==1) {
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
 	<h2><?php echo Sanitize::encodeStringForDisplay($itemname); ?></h2>
 	Are you SURE you want to delete this link item?
-	<form method="POST" action="deletelinkedtext.php?cid=<?php echo Sanitize::courseId($_GET['cid']); ?>&block=<?php echo Sanitize::encodeUrlParam($block) ?>&id=<?php echo Sanitize::onlyInt($_GET['id']) ?>">
+	<form method="POST" action="deletelinkedtext.php?cid=<?php echo $cid; ?>&block=<?php echo Sanitize::encodeUrlParam($block) ?>&id=<?php echo $textid; ?>">
 	<p>
 	<button type=submit name="remove" value="really">Yes, Delete</button>
-	<input type=button value="Nevermind" class="secondarybtn" onClick="window.location='course.php?cid=<?php echo Sanitize::courseId($_GET['cid']); ?>'">
+	<input type=button value="Nevermind" class="secondarybtn" onClick="window.location='course.php?cid=<?php echo $cid; ?>'">
 	</p>
 	</form>
 

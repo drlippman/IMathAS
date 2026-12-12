@@ -55,7 +55,11 @@ class Sanitize
 	 */
 	public static function sanitizeFilenameAndCheckBlacklist($uncleanFilename)
 	{
-		$safeFilename = self::singleExtension(preg_replace('/[^\da-z\._\-]/i', '', $uncleanFilename));
+		if (!is_scalar($uncleanFilename)) {
+			print("Invalid filename used! Halting.\n");
+			exit;
+		}
+		$safeFilename = self::singleExtension(preg_replace('/[^\da-z\._\-]/i', '', (string)$uncleanFilename));
 
 		if (self::isFilenameBlacklisted($safeFilename)) {
 			print("Invalid filename used! Halting.\n");
@@ -80,7 +84,11 @@ class Sanitize
 	 */
 	public static function sanitizeFilePathAndCheckBlacklist($uncleanPath, $keepInnerDots = false)
 	{
-		$saferFilePath = preg_replace('/[^\da-z\._\-\/]/i', '', $uncleanPath);
+		if (!is_scalar($uncleanPath)) {
+			print("Invalid filename used! Halting.\n");
+			exit;
+		}
+		$saferFilePath = preg_replace('/[^\da-z\._\-\/]/i', '', (string)$uncleanPath);
 		//prevent ../ paths
 		$cnt = 1;
 		while ($cnt>0) {  //repeat until there are no more
@@ -178,7 +186,7 @@ class Sanitize
 	 */
 	public static function encodeStringForDisplay($string, $doubleencode = false)
 	{
-        if ($string === null) { return '';}
+        if (!is_scalar($string)) { return '';}
         $string = (string) $string; //force to string type
 		return htmlspecialchars($string, ENT_QUOTES | ENT_HTML401, ini_get("default_charset"), $doubleencode);
 	}
@@ -194,6 +202,7 @@ class Sanitize
 	 */
 	public static function encodeStringForJavascript($string)
 	{
+		if (!is_scalar($string)) { return ''; }
 		$string = (string) $string; //force to string type
 		$string = json_encode($string, JSON_HEX_QUOT | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_TAG | JSON_INVALID_UTF8_IGNORE);
 		return mb_substr($string, 1, -1);
@@ -221,6 +230,8 @@ class Sanitize
 	 */
 	public static function encodeStringForCSS($string)
 	{
+		if (!is_scalar($string)) { return ''; }
+		$string = (string) $string;
 		$safeString = '';
 
 		$stringLength = strlen($string);
@@ -242,6 +253,9 @@ class Sanitize
 	 */
 	public static function encodeUrlParam($string)
 	{
+		if (!is_scalar($string)) {
+			return '';
+		}
 		$decoded = rawurldecode($string);
 		return rawurlencode($decoded);
 	}
@@ -255,7 +269,8 @@ class Sanitize
 	 */
 	public static function rawurlencodePath($string)
 	{
-		return implode("/", array_map("rawurlencode", explode("/", $string)));
+		if (!is_scalar($string)) { return ''; }
+		return implode("/", array_map("rawurlencode", explode("/", (string)$string)));
 	}
 
 	/**
@@ -269,7 +284,8 @@ class Sanitize
 	*/
 	public static function encodeUrlForHref($url)
 	{
-		$url = filter_var($url, FILTER_SANITIZE_URL);
+		if (!is_scalar($url)) { return ''; }
+		$url = filter_var((string)$url, FILTER_SANITIZE_URL);
 		return htmlspecialchars($url, ENT_QUOTES | ENT_HTML401, ini_get("default_charset"), false);
 	}
 
@@ -303,8 +319,9 @@ class Sanitize
 	 */
 	public static function url($url)
 	{
+		if (!is_scalar($url)) { return ''; }
 		// Sanitize url parts
-		$parsed_url = parse_url(trim($url));
+		$parsed_url = parse_url(trim((string)$url));
 		$scheme = isset($parsed_url['scheme'])
 			? preg_replace('/[^a-z]/i', '', $parsed_url['scheme']) : '';
 		$user = isset($parsed_url['user']) ? rawurlencode(rawurldecode($parsed_url['user'])) : '';
@@ -406,8 +423,9 @@ class Sanitize
 	 */
 	public static function fullQueryString($string)
 	{
+		if (!is_scalar($string)) { return ''; }
 		$query_map = array();
-		parse_str($string, $query_map);
+		parse_str((string)$string, $query_map);
 		$encoded_query = http_build_query($query_map);
 
 		return $encoded_query;
@@ -421,11 +439,12 @@ class Sanitize
 	 */
 	public static function stripHtmlTags($string)
 	{
+		if (!is_scalar($string)) { return ''; }
 		//changed to strip_tags since FILTER_SANITIZE_STRING removes
 		//anything following a < symbol, which is overkill
 
 		//return filter_var($string, FILTER_SANITIZE_STRING);
-		return strip_tags($string);
+		return strip_tags((string)$string);
     }
     
     /**
@@ -433,7 +452,8 @@ class Sanitize
      */
     public static function stripBlankLines($string) 
     {
-        return preg_replace('/<p[^>]*>(&nbsp;|\s)*<\/p>\s*/','', $string);
+		if (!is_scalar($string)) { return ''; }
+        return preg_replace('/<p[^>]*>(&nbsp;|\s)*<\/p>\s*/','', (string)$string);
     }
 
 	/**
@@ -444,6 +464,23 @@ class Sanitize
 	 */
 	public static function onlyInt($data)
 	{
+		return (int) filter_var($data, FILTER_SANITIZE_NUMBER_INT);
+	}
+
+	/**
+	 * Sanitize data so it only contains an integer value or a fixed
+	 * set of other strings
+	 *
+	 * @param $data mixed A variable containing a number.
+	 * @param $fixed array An array of allow string values for $data
+	 * @return int|string A sanitized variable containing only an integer
+	 *                    or allowed string
+	 */
+	public static function onlyIntOrFixed($data,$fixed=[])
+	{
+		if (is_string($data) && in_array($data, $fixed)) {
+			return $data;
+		}
 		return (int) filter_var($data, FILTER_SANITIZE_NUMBER_INT);
 	}
 
@@ -459,6 +496,18 @@ class Sanitize
 	}
 
 	/**
+	 * Ensure data is a scalar string (guards against array/null inputs).
+	 *
+	 * @param $data mixed A variable expected to be a string.
+	 * @param $default string Value to return if $data is not scalar.
+	 * @return string
+	 */
+	public static function onlyString($data, $default = '')
+	{
+		return is_scalar($data) ? (string) $data : $default;
+	}
+
+	/**
 	 * Sanitize data so it only contains simple characters: a-zA-Z0-9_-
 	 *
 	 * @param $data mixed A variable containing a string.
@@ -466,7 +515,8 @@ class Sanitize
 	 */
 	public static function simpleString($data)
 	{
-		return preg_replace('/[^\w\-]/','',$data);
+		if (!is_scalar($data)) { return ''; }
+		return preg_replace('/[^\w\-]/','',(string)$data);
 	}
 
 	/**
@@ -478,9 +528,10 @@ class Sanitize
 	 */
 	public static function simpleASCII($data)
 	{
+		if (!is_scalar($data)) { return ''; }
         //return filter_var($data, FILTER_SANITIZE_STRING, FILTER_FLAG_STRIP_LOW | FILTER_FLAG_STRIP_HIGH);
         // FILTER_SANITIZE_STRING is deprecated.
-        return htmlspecialchars(preg_replace('/[^\x20-\x7E]/','',strip_tags($data)));
+        return htmlspecialchars(preg_replace('/[^\x20-\x7E]/','',strip_tags((string)$data)));
 	}
 	/**
 	 * Sanitize a domain name without a port.
@@ -492,7 +543,8 @@ class Sanitize
 	 */
 	public static function domainNameWithoutPort($domainName)
 	{
-		return preg_replace('/[^\da-z\.-]/i', '', $domainName);
+		if (!is_scalar($domainName)) { return ''; }
+		return preg_replace('/[^\da-z\.-]/i', '', (string)$domainName);
 	}
 
 	/**
@@ -507,15 +559,16 @@ class Sanitize
 	 */
 	public static function domainNameWithPort($domainName)
 	{
+		if (!is_scalar($domainName)) { return null; }
 		// Remove non-acceptable characters.
-		$cleanDomainName = preg_replace('/[^\da-z\.:-]/i', '', $domainName);
+		$cleanDomainName = preg_replace('/[^\da-z\.:-]/i', '', (string)$domainName);
 
 		// Only allow one colon or domain strings without a port.
 		$matches = null;
 		preg_match('/([\da-z\.-]+:\d+|[\da-z\.-]+)/i', $cleanDomainName, $matches);
 
 		if (null == $matches || 2 != count($matches)) {
-			error_log(sprintf(": A valid domain string could not be found in \"%s\"",
+			error_log(sprintf("%s: A valid domain string could not be found in \"%s\"",
 				__METHOD__, $domainName));
 			// Normally, an exception would be thrown here, but we don't have exception handling. Yet! :)
 			return null;
@@ -532,7 +585,8 @@ class Sanitize
 	 */
 	public static function emailAddress($address)
 	{
-		return filter_var($address, FILTER_SANITIZE_EMAIL);
+		if (!is_scalar($address)) { return ''; }
+		return filter_var((string)$address, FILTER_SANITIZE_EMAIL);
 	}
 
 	/**
@@ -543,6 +597,8 @@ class Sanitize
 	 */
 	public static function fullEmailAddress($address)
 	{
+		if (!is_scalar($address)) { return ''; }
+		$address = (string)$address;
 		if (preg_match('/^\s*(.*?)\s+<(.*?)>\s*$/', $address, $match)) {
 			if (!filter_var($match[2], FILTER_VALIDATE_EMAIL)) {
 				return '';
@@ -567,7 +623,10 @@ class Sanitize
 	 */
 	public static function courseId($courseId)
 	{
-		if ("admin" == strtolower(trim($courseId ?? ''))) {
+		if (!is_scalar($courseId)) {
+			return 0;
+		}
+		if ("admin" == strtolower(trim($courseId))) {
 			return "admin";
 		} else {
 			return self::onlyInt($courseId);
@@ -640,8 +699,9 @@ class Sanitize
 	 * @return string The sanitized content.
 	 */
 	public static function outgoingHtml($unsafeContent) {
+		if (!is_scalar($unsafeContent)) { return ''; }
 		// pre-signed private file URLs -> URLs signed for the current viewer
-		return signfileurls(myhtmLawed($unsafeContent));
+		return signfileurls(myhtmLawed((string)$unsafeContent));
 	}
 
 
@@ -652,19 +712,24 @@ class Sanitize
 	 * Note: This method currently uses htmLawed.
 	 *
 	 * @param $unsafeContent string The content to sanitize.
-	 * @param $stricter boolean Strip some attributes from the HTML that might interfere with things
+	 * @param $stricter boolean Strip some attributes from the HTML that might interfere with things,
+	 *   remove object/applet and embed src, and replace iframes with a link to their src unless
+	 *   their src is on an allowed host ($CFG['GEN']['stricterIframeHosts'])
 	 * @param $trim int Trim if over this many characters (0 for no trim)
 	 * @return string The sanitized content.
 	 */
 	public static function incomingHtml($unsafeContent, $stricter = false, $trim = 0) {
+		if (!is_scalar($unsafeContent)) { return ''; }
+		$unsafeContent = (string)$unsafeContent;
+		$NC = 1;
 		if ($stricter) {
 			$NC = [
-				'deny_attribute' => 'on*,data*,aria*,tabindex,id'
+				'deny_attribute' => 'on*,data*,aria*,tabindex,id',
+				'elements' => '*-script-form-style-link-meta-object-applet',
+				'hook_tag' => 'imas_htmlawed_tag_hook_strict'
 			];
-			$str = myhtmLawed($unsafeContent, $NC);
-		} else {
-			$str = myhtmLawed($unsafeContent);
 		}
+		$str = myhtmLawed($unsafeContent, $NC);
 		if ($trim > 0 && strlen($str) > $trim) {
 			$str = substr($str,0,$trim) . ' (remainder truncated due to length)';
             $str = myhtmLawed($str, $NC); // do again to close any truncated tags
@@ -694,7 +759,8 @@ class Sanitize
     }
     
     public static function trimEmptyPara($str) {
-        return preg_replace('/(<p>(&nbsp;)?<\/p>\s*)+$/','', $str);
+        if (!is_scalar($str)) { return ''; }
+        return preg_replace('/(<p>(&nbsp;)?<\/p>\s*)+$/','', (string)$str);
     }
 
     public static function gzexpand($data) {

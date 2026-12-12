@@ -65,13 +65,33 @@
 
 		//WORK ON ME
 		$useweights = $_POST['useweights'];
-		$orderby = $_POST['orderby'];
+		if (!isset($_POST['orderby']) || !is_numeric($_POST['orderby'])) {
+			echoSimplePage(_('Invalid gradebook orderby setting'), _('Error'));
+			exit;
+		}
+		$orderby = intval($_POST['orderby']);
 		if (isset($_POST['grouporderby'])) {
 			$orderby += 1;
 		}
 		$usersort = $_POST['usersort'];
 		//name,scale,scaletype,chop,drop,weight
 		$ids = array_keys($_POST['weight']);
+		foreach ($ids as $id) {
+			if (isset($_POST['chop'][$id]) && (!isset($_POST['chopto'][$id]) || !is_numeric($_POST['chopto'][$id]))) {
+				echoSimplePage(_('Invalid chop-to value'), _('Error'));
+				exit;
+			}
+		}
+		$stugbmode = 0;
+		foreach ([1, 2, 4, 8, 16] as $bit) {
+			if (isset($_POST['stugbmode'.$bit])) {
+				if (!is_numeric($_POST['stugbmode'.$bit])) {
+					echoSimplePage(_('Invalid student gradebook mode setting'), _('Error'));
+					exit;
+				}
+				$stugbmode += intval($_POST['stugbmode'.$bit]);
+			}
+		}
 
 		foreach ($ids as $id) {
             if ($id != '0') {
@@ -83,7 +103,7 @@
 			}
 			$st = $_POST['st'][$id];
 			if (isset($_POST['chop'][$id])) {
-				$chop = round($_POST['chopto'][$id]/100,2);
+				$chop = round(floatval($_POST['chopto'][$id])/100,2);
 			} else {
 				$chop = 0;
 			}
@@ -157,7 +177,6 @@
 			'hidecode' => isset($_POST['gbm_showcode']) ? 0 : 1,
 			'shortenheaders' => isset($_POST['gbm_shortenheaders']) ? 1 : 0,
 		]);
-		$stugbmode = ($_POST['stugbmode1'] ?? 0) + ($_POST['stugbmode2'] ?? 0) + ($_POST['stugbmode4'] ?? 0) + ($_POST['stugbmode8'] ?? 0);
 		$stm = $DBH->prepare("UPDATE imas_gbscheme SET useweights=:useweights,orderby=:orderby,usersort=:usersort,defaultcat=:defaultcat,defgbmode=:defgbmode,stugbmode=:stugbmode,colorize=:colorize WHERE courseid=:courseid");
 		$stm->execute(array(':useweights'=>$useweights, ':orderby'=>$orderby, ':usersort'=>$usersort, ':defaultcat'=>$defaultcat, ':defgbmode'=>$defgbmode, ':stugbmode'=>$stugbmode, ':colorize'=>$_POST['colorize'], ':courseid'=>$cid));
 
@@ -257,7 +276,7 @@
 		tr.appendChild(td);
 
 		var td = document.createElement("td");
-		td.innerHTML = \'<a href="#" onclick="removecat(\'+addrowcnt+\'); return false;" id="rn\'+addrowcnt+\'" aria-labelledby="rn\'+addrowcnt+\' namenew\'+addrowcnt+\'">'.addslashes(_('Remove')).'</a>\';
+		td.innerHTML = \'<button type="button" class="linkbutton" onclick="removecat(\'+addrowcnt+\'); return false;" id="rn\'+addrowcnt+\'" aria-labelledby="rn\'+addrowcnt+\' namenew\'+addrowcnt+\'">'.addslashes(_('Remove')).'</button>\';
 		tr.appendChild(td);
 
 		document.getElementById("cattbody").appendChild(tr);
@@ -464,10 +483,11 @@
 
 	<span class="form" id="totlbl"><?php echo _('Totals to show students:'); ?></span>
 	<span class=formright role=group aria-labelledby=totlbl>
-		<input type="checkbox" name="stugbm_availshow" value="1" id="totshow1" <?php writeHtmlChecked(($stugbmode)&1,1);?>/><label for="totshow1"><?php echo _('Past Due'); ?></label><br/>
+		<input type="checkbox" name="stugbmode1" value="1" id="totshow1" <?php writeHtmlChecked(($stugbmode)&1,1);?>/><label for="totshow1"><?php echo _('Past Due'); ?></label><br/>
 		<input type="checkbox" name="stugbmode2" value="2" id="totshow2" <?php writeHtmlChecked(($stugbmode)&2,2);?>/><label for="totshow2"><?php echo _('Past Due and Attempted'); ?></label><br/>
 		<input type="checkbox" name="stugbmode4" value="4" id="totshow4" <?php writeHtmlChecked(($stugbmode)&4,4);?>/><label for="totshow4"><?php echo _('Past Due and Available'); ?></label><br/>
 		<input type="checkbox" name="stugbmode8" value="8" id="totshow8" <?php writeHtmlChecked(($stugbmode)&8,8);?>/><label for="totshow8"><?php echo _('All (including future)'); ?></label><br/>
+		<input type="checkbox" name="stugbmode16" value="16" id="totshow16" <?php writeHtmlChecked(($stugbmode)&16,16);?>/><label for="totshow16"><?php echo _('Hide overall total'); ?></label><br/>
 	</span><br class="form" />
 	</fieldset>
 	<fieldset><legend><?php echo _('Gradebook Categories'); ?></legend>
@@ -602,7 +622,7 @@
 		}
 		echo "\" aria-label=\"" . _('category weighted total') . "\"/></td>";
 		if ($id!=0) {
-			echo "<td><a href=\"#\" onclick=\"removeexistcat($id);return false;\" id=\"r$id\" aria-labelledby=\"r$id name$id\">" . _('Remove') . "</a></td></tr>";
+			echo "<td><button type=\"button\" class=\"linkbutton\" onclick=\"removeexistcat($id);return false;\" id=\"r$id\" aria-labelledby=\"r$id name$id\">" . _('Remove') . "</button></td></tr>";
 		} else {
 			echo "<td></td></tr>";
 		}

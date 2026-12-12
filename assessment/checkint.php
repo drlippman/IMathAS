@@ -14,7 +14,7 @@ if (isset($CFG['locale'])) {
 <head><title>Interpreter test</title></head>
 <body>
 <form action="checkint.php" method=post>
-<textarea name=txt cols=80 rows=10><?php $cleaned = $_POST['txt']??''; echo Sanitize::encodeStringForDisplay($cleaned);?></textarea>
+<textarea name=txt cols=80 rows=10><?php $cleaned = Sanitize::onlyString($_POST['txt'] ?? ''); echo Sanitize::encodeStringForDisplay($cleaned);?></textarea>
 <BR>
 <input type=submit value=submit>
 </form>

@@ -3,8 +3,8 @@
 //(c) 2007 IMathAS/WAMAP Project
 	require_once "../init.php";
 	require_once "../includes/viddatautil.php";
-	$cid = Sanitize::courseId($_GET['cid']);
-	$aid = Sanitize::onlyInt($_GET['aid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 	if (!isset($teacherid)) {
         echo "error: validation";
         exit;
@@ -12,11 +12,12 @@
     
 	$stm = $DBH->prepare("SELECT itemorder,viddata,intro,defpoints,courseid,ver,showhints,showwork,drilljson,displaymethod FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-	list($rawitemorder, $viddata,$current_intro_json, $defpoints,$assesscourseid,$aver,$showhints,$showwork,$rawdrilljson,$assessdisplaymethod) = $stm->fetch(PDO::FETCH_NUM);
-	if ($assesscourseid != $cid) {
+	$assessrow = $stm->fetch(PDO::FETCH_NUM);
+	if ($assessrow === false || $assessrow[4] != $cid) {
 		echo "error: invalid ID";
 		exit;
     }
+	list($rawitemorder, $viddata,$current_intro_json, $defpoints,$assesscourseid,$aver,$showhints,$showwork,$rawdrilljson,$assessdisplaymethod) = $assessrow;
     
     $showwork = ($showwork & 3);
     if ($aver > 1) {
@@ -35,6 +36,10 @@
 	}
 
     if (isset($_POST['addnewdef'])) {
+        if (!is_array($_POST['addnewdef'])) {
+            echo '{"error": "invalid data"}';
+            exit;
+        }
         if (!isset($_POST['lastitemhash']) || md5($rawitemorder . $current_intro_json) !== $_POST['lastitemhash']) {
             echo '{"error": "assessment questions have changed elsewhere. Reload the page and try again."}';
             exit;
@@ -170,37 +175,44 @@
 	//update question point values
 	$ptschanged = false;
 	if (isset($_POST['pts'])) {
-		$newpts = json_decode($_POST['pts'], true);
-        $newextracredit = json_decode($_POST['extracredit'], true);
-		$upd_pts = $DBH->prepare("UPDATE imas_questions SET points=?,extracredit=? WHERE id=?");
-		$stm = $DBH->prepare("SELECT id,points,extracredit FROM imas_questions WHERE assessmentid=?");
-		$stm->execute(array($aid));
-		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-			if (!isset($newpts['qn'.$row['id']])) {
-				continue;  //shouldn't happen
+		$newpts = json_decode(Sanitize::onlyString($_POST['pts']), true);
+        $newextracredit = json_decode(Sanitize::onlyString($_POST['extracredit'] ?? ''), true);
+        if (is_array($newpts) && is_array($newextracredit)) {
+			$upd_pts = $DBH->prepare("UPDATE imas_questions SET points=?,extracredit=? WHERE id=?");
+			$stm = $DBH->prepare("SELECT id,points,extracredit FROM imas_questions WHERE assessmentid=?");
+			$stm->execute(array($aid));
+			while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+				if (!isset($newpts['qn'.$row['id']]) || !isset($newextracredit['qn'.$row['id']])) {
+					continue;  //shouldn't happen
+				}
+				if ($row['points'] != $newpts['qn'.$row['id']] || $row['extracredit'] != $newextracredit['qn'.$row['id']]) {
+					$upd_pts->execute(array($newpts['qn'.$row['id']], $newextracredit['qn'.$row['id']], $row['id']));
+					$ptschanged = true;
+				}
 			}
-			if ($row['points'] != $newpts['qn'.$row['id']] || $row['extracredit'] != $newextracredit['qn'.$row['id']]) {
-				$upd_pts->execute(array($newpts['qn'.$row['id']], $newextracredit['qn'.$row['id']], $row['id']));
-				$ptschanged = true;
-			}
-		}
+        }
 	} else if (isset($_POST['extracredit'])) {
-        $newextracredit = json_decode($_POST['extracredit'], true);
-		$upd_pts = $DBH->prepare("UPDATE imas_questions SET extracredit=? WHERE id=?");
-		$stm = $DBH->prepare("SELECT id,extracredit FROM imas_questions WHERE assessmentid=?");
-		$stm->execute(array($aid));
-		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-			if ($row['extracredit'] != $newextracredit['qn'.$row['id']]) {
-				$upd_pts->execute(array($newextracredit['qn'.$row['id']], $row['id']));
-				$ptschanged = true;
+        $newextracredit = json_decode(Sanitize::onlyString($_POST['extracredit']), true);
+        if (is_array($newextracredit)) {
+			$upd_pts = $DBH->prepare("UPDATE imas_questions SET extracredit=? WHERE id=?");
+			$stm = $DBH->prepare("SELECT id,extracredit FROM imas_questions WHERE assessmentid=?");
+			$stm->execute(array($aid));
+			while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+				if (!isset($newextracredit['qn'.$row['id']])) {
+					continue;
+				}
+				if ($row['extracredit'] != $newextracredit['qn'.$row['id']]) {
+					$upd_pts->execute(array($newextracredit['qn'.$row['id']], $row['id']));
+					$ptschanged = true;
+				}
 			}
-		}
+        }
     }
 
 	//update drill display names
 	$drilljsonchanged = false;
 	if ($assessdisplaymethod == 'drill' && isset($_POST['dispnames'])) {
-		$newdispnames = json_decode($_POST['dispnames'], true);
+		$newdispnames = json_decode(Sanitize::onlyString($_POST['dispnames']), true);
 		if (is_array($newdispnames)) {
 			$drilljson = ($rawdrilljson != '') ? json_decode($rawdrilljson, true) : array();
 			if (!is_array($drilljson)) { $drilljson = array(); }

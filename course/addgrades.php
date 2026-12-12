@@ -41,18 +41,19 @@
 		require_once "../footer.php";
 		exit;
 	}
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	$from = Sanitize::simpleString($_GET['from'] ?? '');
 
 	if (isset($_GET['del']) && $isteacher) {
 		$delItem = Sanitize::onlyInt($_GET['del']);
 		$stm = $DBH->prepare("SELECT name,courseid FROM imas_gbitems WHERE id=:id");
 		$stm->execute(array(':id'=>$delItem));
-		list($itemname,$itemcourseid) = $stm->fetch(PDO::FETCH_NUM);
-		if ($itemcourseid != $cid) {
-			echo "Invalid ID";
+		$delrow = $stm->fetch(PDO::FETCH_NUM);
+		if ($delrow === false || $delrow[1] != $cid) {
+			echoSimplePage(_('Invalid ID'), _('Error'));
 			exit;
 		}
+		list($itemname,$itemcourseid) = $delrow;
 		if (isset($_POST['confirm'])) {
 			$stm = $DBH->prepare("SELECT name FROM imas_gbitems WHERE id=:id");
 			$stm->execute(array(':id'=>$delItem));
@@ -479,7 +480,7 @@
 		 	padding-top: .5em;
 		 }
 		 </style>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=101025"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=120926"></script>';
 	$useeditor = "noinit";
 	if ($_SESSION['useed']!=0) {
 		$placeinhead .= '<script type="text/javascript"> initeditor("divs","fbbox",null,true);</script>';
@@ -726,7 +727,7 @@
 			echo '<input type=button value="Expand Feedback Boxes" onClick="togglefeedback(this)"/> ';
 		}
 		if ($hassection) {
-			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>\n";
+			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 		}
 		if ($_GET['grades']=='all') {
 			echo '<button type="button" id="useqa" onclick="togglequickadd(this)">'._("Use Quicksearch Entry").'</button>';

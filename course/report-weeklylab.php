@@ -284,7 +284,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) { //loaded by 
 			}
 		}
 	</script>';
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 }
 
 /******* begin html output ********/
@@ -311,7 +311,7 @@ if ($overwriteBody==1) {
 		echo 'Activity is divided into "credit" or "no credit" using a score of '.$breakpercent.'.</p>';
 	}
 
-	echo '<p><a href="#" onclick="toggleadv(this);return false">Edit report settings</a></p>';
+	echo '<p><button type="button" class="linkbutton" onclick="toggleadv(this);return false">Edit report settings</button></p>';
 	echo '<fieldset style="display:none;" id="viewfield"><legend>Report Settings</legend>';
 	echo '<form method="post" action="report-weeklylab.php?cid='.$cid.'">';
 	echo '<label for=interval class="form">Time interval to display:</label>';

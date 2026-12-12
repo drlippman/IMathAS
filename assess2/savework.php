@@ -58,6 +58,8 @@ if (!$assess_record->hasRecord()) {
   $out['error'] = 'active_attempt';
 } else if ($workafterCutoff > 0 && $now > $workafterCutoff + 30) {
   $out['error'] = 'workafter_expired';
+} else if (!isset($_POST['work']) || !is_array($_POST['work'])) {
+  $out['error'] = 'missing_param';
 } else {
   $res = $assess_record->saveWork($_POST['work']);
   $assess_record->saveRecordIfNeeded();

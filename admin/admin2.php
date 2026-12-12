@@ -183,7 +183,7 @@ if ($myrights < 75) {
 }
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=112426\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 require_once "../header.php";
 
 if ($overwriteBody==1) {
@@ -325,8 +325,8 @@ if ($overwriteBody==1) {
       echo '<form method="post" id="uform">';
       if ($showgroup>-1) {
         echo '<p>'._('Check').': ';
-        echo '<a href="#" onclick="return chkAllNone(\'uform\',\'checked[]\',true)">'._('All').'</a> ';
-        echo '<a href="#" onclick="return chkAllNone(\'uform\',\'checked[]\',false)">'.('None').'</a> ';
+        echo '<button type="button" class="linkbutton" onclick="return chkAllNone(\'uform\',\'checked[]\',true)">'._('All').'</button> ';
+        echo '<button type="button" class="linkbutton" onclick="return chkAllNone(\'uform\',\'checked[]\',false)">'.('None').'</button> ';
         echo _('With Selected:');
         echo ' <button type=submit name=chgrights>'._('Change Rights').'</button>';
         echo '</p>';

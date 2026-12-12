@@ -2,24 +2,24 @@
 require_once "../../init.php";
 
 if (empty($_GET['linkid'])) {
-	echo "no link id provided";
+	echoSimplePage(_('No link ID provided'), _('Error'));
 	exit;
 }
-if (!isset($teacher) && !isset($tutorid) && !isset($studentid)) {
-	echo 'Invalid link';
+if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
+	echoSimplePage(_('Invalid link'), _('Error'));
 	exit;
 }
 $linkid = Sanitize::onlyInt($_GET['linkid']);
 $stm = $DBH->prepare("SELECT text,title,points FROM imas_linkedtext WHERE id=:id AND courseid=:cid");
 $stm->execute(array(':id'=>$linkid, ':cid'=>$cid));
 list($text,$title,$points) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null];
-if ($text === null) {
-	echo 'Invalid linkid';
+if ($text === null || substr($text, 0, 8) !== 'exttool:') {
+	echoSimplePage(_('Invalid link'), _('Error'));
 	exit;
 }
 $toolparts = explode('~~',substr($text,8));
 $tool = $toolparts[0];
-$linkcustom = $toolparts[1];
+$linkcustom = $toolparts[1] ?? '';
 if (isset($toolparts[2]) && $toolparts[2]!="") {
 	$toolcustomurl = $toolparts[2];
 } else {
@@ -101,7 +101,7 @@ if (isset($CFG['GEN']['locale'])) {
 } else {
 	$parms['launch_presentation_locale'] = 'en-US';
 }
-if ($_GET['target']=='new') {
+if (($_GET['target'] ?? '') == 'new') {
 	$parms['launch_presentation_document_target'] = 'window';
 } else {
 	$parms['launch_presentation_document_target'] = 'iframe';

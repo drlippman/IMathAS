@@ -53,18 +53,32 @@ if (isset($_POST['submit'])) {
 				$tag = Sanitize::stripHtmlTags($_POST['tagnew-'.$newcnt]);
 				$title = Sanitize::stripHtmlTags($_POST['txtnew-'.$newcnt]);
 				$qarr = [$cid, $datenew, $tag, $title];
-				if (!empty($_POST['repeat'.$newcnt])) {
-					foreach ($_POST['repeat'.$newcnt] as $daytorepeat) {
-						$dayoffset = ($daytorepeat - $dayofweek + 7)%7;
-						for ($i=($dayoffset==0)?1:0;$i<$_POST['repeatN'.$newcnt];$i++) {
-							$date = strtotime("+$dayoffset days +$i weeks", $datenew);
-							array_push($qarr, $cid, $date, $tag, $title);
+				$repeatvalid = true;
+				if (!empty($_POST['repeat'.$newcnt]) && is_array($_POST['repeat'.$newcnt])) {
+					if (!isset($_POST['repeatN'.$newcnt]) || !is_numeric($_POST['repeatN'.$newcnt])) {
+						$err .= _('Invalid repeat count; new item skipped. ');
+						$repeatvalid = false;
+					} else {
+						$repeatN = intval($_POST['repeatN'.$newcnt]);
+						foreach ($_POST['repeat'.$newcnt] as $daytorepeat) {
+							if (!is_numeric($daytorepeat)) {
+								$err .= _('Invalid repeat day; new item skipped. ');
+								$repeatvalid = false;
+								break;
+							}
+							$dayoffset = (intval($daytorepeat) - $dayofweek + 7)%7;
+							for ($i=($dayoffset==0)?1:0;$i<$repeatN;$i++) {
+								$date = strtotime("+$dayoffset days +$i weeks", $datenew);
+								array_push($qarr, $cid, $date, $tag, $title);
+							}
 						}
 					}
 				}
-				$ph = Sanitize::generateQueryPlaceholdersGrouped($qarr, 4);
-				$stm = $DBH->prepare("INSERT INTO imas_calitems (courseid,date,tag,title) VALUES $ph");
-				$stm->execute($qarr);
+				if ($repeatvalid) {
+					$ph = Sanitize::generateQueryPlaceholdersGrouped($qarr, 4);
+					$stm = $DBH->prepare("INSERT INTO imas_calitems (courseid,date,tag,title) VALUES $ph");
+					$stm->execute($qarr);
+				}
 			}  else {
 				$err .= sprintf(_('Error parsing date "%s"; new item skipped. '), Sanitize::encodeStringForDisplay($date));
 			}
@@ -190,8 +204,8 @@ echo '<table class="gb" id="newEventsTable">
 </thead>
 <tbody>';
 $now = time();
-if (isset($_GET['addto'])) {
-	$date = tzdate("m/d/Y",$_GET['addto']);
+if (isset($_GET['addto']) && is_numeric($_GET['addto'])) {
+	$date = tzdate("m/d/Y",intval($_GET['addto']));
 } else if (isset($datenew)) {
 	$date = tzdate("m/d/Y",$datenew);
 } else  {

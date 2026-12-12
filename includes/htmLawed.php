@@ -52,14 +52,169 @@ function stripdataimage($in) {
     return $in;
 }
 
+/**
+ * Filter a style attribute value (as htmLawed outputs it, entity-encoded) so
+ * user content can't escape its place on the page: no fixed/sticky
+ * positioning (overlaying the page, e.g. a fake login), no z-index above
+ * the site's own menus and dialogs, and no indirection that could smuggle
+ * those in (custom properties, var(), attr()).
+ *
+ * Declarations are split on every ";", even inside strings or parentheses.
+ * The browser only starts a declaration at the start or after a ";", so
+ * every declaration it sees starts one of these pieces, and none can be
+ * hidden inside another. Returns the original value if nothing is dropped.
+ */
+function imas_filter_style_attr($style) {
+	// numeric character references without ";" are still decoded by browsers
+	$css = preg_replace(['/&#(\d+)(?![\d;])/', '/&#(x[0-9a-f]+)(?![0-9a-f;])/i'], '&#$1;', $style);
+	$css = html_entity_decode($css, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	// CSS escapes and comments can disguise names; htmLawed blanks these,
+	// but decoding entities above could have revealed new ones
+	$css = preg_replace('~\\\\.?|/\*|\*/~s', ' ', $css);
+
+	$pieces = explode(';', $css);
+	$kept = [];
+	$changed = false;
+	foreach ($pieces as $piece) {
+		if (preg_match('/^\s*([a-z0-9_-]+)\s*:(.*)$/is', $piece, $m)) {
+			$prop = strtolower($m[1]);
+			$val = strtolower(trim(preg_replace('/!\s*important\s*$/i', '', $m[2])));
+			if (substr($prop, 0, 2) == '--' ||
+				preg_match('/\b(var|attr)\(/', $val) ||
+				($prop == 'position' && !in_array($val, ['static','relative','absolute'])) ||
+				preg_match('/^(position-|anchor-|offset)/', $prop) ||
+				($prop == 'z-index' && $val != 'auto' &&
+					(!preg_match('/^[+-]?\d+$/', $val) || intval($val) > 10))
+			) {
+				$changed = true;
+				continue;
+			}
+		}
+		$kept[] = $piece;
+	}
+	if (!$changed) {
+		return $style;
+	}
+	return htmlspecialchars(trim(implode(';', $kept), " ;"), ENT_COMPAT, 'UTF-8');
+}
+
+/**
+ * htmLawed hook_tag callback: builds tags as htmLawed does by default,
+ * after filtering any style attribute through imas_filter_style_attr.
+ */
+function imas_htmlawed_tag_hook($ele, $attrs = 0) {
+	static $emptyEleAr = array('area'=>1, 'br'=>1, 'col'=>1, 'command'=>1, 'embed'=>1, 'hr'=>1, 'img'=>1, 'input'=>1, 'isindex'=>1, 'keygen'=>1, 'link'=>1, 'meta'=>1, 'param'=>1, 'source'=>1, 'track'=>1, 'wbr'=>1);
+	if (!is_array($attrs)) { // closing tag
+		return "</$ele>";
+	}
+	if (isset($attrs['style'])) {
+		$attrs['style'] = imas_filter_style_attr($attrs['style']);
+		if ($attrs['style'] === '') {
+			unset($attrs['style']);
+		}
+	}
+	$attrStr = '';
+	foreach ($attrs as $k=>$v) {
+		$attrStr .= " {$k}=\"{$v}\"";
+	}
+	return "<{$ele}{$attrStr}". (isset($emptyEleAr[$ele]) ? ' /' : ''). '>';
+}
+
+/**
+ * Whether an iframe src (as htmLawed outputs it, entity-encoded) points to
+ * one of the allowed hosts: an https (or protocol-relative) URL whose host
+ * is a listed domain or a subdomain of one.
+ */
+function imas_iframe_src_allowed($src) {
+	global $CFG;
+	$hosts = $CFG['GEN']['stricterIframeHosts'] ?? [
+		'youtu.be', 'youtube.com', 'youtube-nocookie.com', 'vimeo.com',
+		'desmos.com', 'geogebra.org'
+	];
+	$src = trim(html_entity_decode($src, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+	if (!preg_match('~^(https:)?//~i', $src)) {
+		return false;
+	}
+	$host = parse_url((substr($src, 0, 2) == '//' ? 'https:' : '') . $src, PHP_URL_HOST);
+	if (!is_string($host) || $host === '') {
+		return false;
+	}
+	$host = strtolower(rtrim($host, '.'));
+	foreach ($hosts as $allowed) {
+		$allowed = strtolower($allowed);
+		if ($host === $allowed || substr($host, -strlen($allowed) - 1) === '.' . $allowed) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * htmLawed hook_tag callback for stricter mode: as imas_htmlawed_tag_hook,
+ * but replaces iframes with a link to their src, labeled with its host
+ * (keeping their fallback content), unless their src is on an allowed host (see
+ * imas_iframe_src_allowed), and drops the src of embeds (asciisvg embeds use
+ * sscr, and load nothing external). An iframe whose src isn't an absolute
+ * http(s) URL is dropped with no link.
+ */
+function imas_htmlawed_tag_hook_strict($ele, $attrs = 0) {
+	if ($ele == 'embed' && is_array($attrs)) {
+		unset($attrs['src']);
+	}
+	// one entry per open iframe: whether its tag was kept. htmLawed balances
+	// tags, so every opening tag passed here gets a matching closing one.
+	static $iframeStack = [];
+	if ($ele == 'iframe') {
+		if (!is_array($attrs)) {
+			return array_pop($iframeStack) ? '</iframe>' : '';
+		}
+		// srcdoc would be shown instead of the allowed src
+		unset($attrs['srcdoc']);
+		$keep = isset($attrs['src']) && imas_iframe_src_allowed($attrs['src']);
+		$iframeStack[] = $keep;
+		if (!$keep) {
+			$src = isset($attrs['src'])
+				? trim(html_entity_decode($attrs['src'], ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+				: '';
+			if (!preg_match('~^(https?:)?//[^/\s]~i', $src)) {
+				return '';
+			}
+			// label the link with the host, and the iframe's title if it has a
+			// descriptive one (not a generic one like "iframe" or "Embedded iframe")
+			$host = preg_replace('/^www\./i', '', (string) parse_url($src, PHP_URL_HOST));
+			$host = htmlspecialchars($host, ENT_QUOTES, 'UTF-8');
+			$title = isset($attrs['title'])
+				? trim(html_entity_decode($attrs['title'], ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+				: '';
+			if ($title !== '' && stripos($title, 'iframe') === false) {
+				$label = htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . ' (' . $host . ')';
+			} else {
+				$label = sprintf(_('Embedded content from %s'), $host);
+			}
+			// src is entity-encoded by htmLawed, so it can be output as is
+			return '<a href="' . $attrs['src'] . '" target="_blank" rel="noopener noreferrer">'
+				. $label . '</a>';
+		}
+	}
+	return imas_htmlawed_tag_hook($ele, $attrs);
+}
+
 function myhtmLawed($t, $NC=1, $NS='') {
 	$t = convertdatauris($t);
+	// Remove style blocks entirely: they apply page-wide (htmLawed's "scoped"
+	// isn't supported by browsers), and htmLawed would leave the CSS as text
+	$t = preg_replace('~<style\b[^>]*>.*?(</style\s*>|$)~is', '', $t);
 	$C = array(
-		'elements'=>'*-script-form',
+		// style/link: page-wide or remote CSS; meta: refresh redirects
+		'elements'=>'*-script-form-style-link-meta',
 		'direct_list_nest'=>1,
 		'deny_attribute'=>'id,on*',
 		'cdata'=>0,
-		'comment'=>1
+		'comment'=>1,
+		// htmLawed's defaults, less javascript, data and app, which it only
+		// blocks in safe mode (not used, since it would remove iframes and embeds)
+		'schemes'=>'href: aim, feed, file, ftp, gopher, http, https, irc, mailto, news, nntp, sftp, ssh, tel, telnet, ws, wss; *: file, http, https, ws, wss',
+		'hook_tag'=>'imas_htmlawed_tag_hook'
 		);
 	$S = "embed=sscr,alt";
 	if (is_array($NC)) { //overwrite or append new config
@@ -68,7 +223,7 @@ function myhtmLawed($t, $NC=1, $NS='') {
 		}
 	}
 	if ($NS!='') {
-		$S .= ';'.$S;
+		$S .= ';'.$NS;
 	}
 	
 	// store private file URLs in pre-signed form, not as expiring viewer-signed URLs

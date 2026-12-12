@@ -522,7 +522,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
             }
             if ($xmax != $xmin) {
                 $alt .= "<table class=stats><thead><tr><th>$xvar</th><th>$yvar</th></thead></tr><tbody>";
-            } else {
+            } else if ($alt !== '') {
                 $alt .= '. ';
             }
         } else {
@@ -584,7 +584,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                 }
                 $x = cleanround($x, $xrnd); //round(eval("return ($xfunc);"),3);
                 $y = cleanround($yorig, $yrnd); //round(eval("return ($yfunc);"),3);
-                if ($xmax != $xmin && $y > $yyaltmin && $y < $yyaltmax) {
+                if ($xmax != $xmin && $y > $yyaltmin && $y < $yyaltmax && $_SESSION['graphdisp'] == 0) {
                     $alt .= "<tr><td>$x</td><td>$y</td></tr>";
                 }
             } else {
@@ -613,7 +613,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                 }
                 $y = cleanround($yorig, $yrnd); //round(eval("return ($func);"),3);
                 $x = cleanround($x, $xrnd);
-                if ($xmax != $xmin && $y > $yyaltmin && $y < $yyaltmax) {
+                if ($xmax != $xmin && $y > $yyaltmin && $y < $yyaltmax && $_SESSION['graphdisp'] == 0) {
                     $alt .= "<tr><td>$x</td><td>$y</td></tr>";
                 }
             }
@@ -822,7 +822,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
         if ($shadenote !== '') {
             $path .= "ASshaded(\"$shadenote\");";
         }
-        if ($xmax != $xmin) {
+        if ($xmax != $xmin && $_SESSION['graphdisp'] == 0) {
             $alt .= "</tbody></table>\n";
         }
 
@@ -914,7 +914,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                 ($yvar == '' ? '' : " labeled $yvar") . ": {$ymin} to {$ymax}") . '.&nbsp;' . $alt;
     } else {
         $alt = "Graphing window shows horizontal axis: {$winxmin} to {$winxmax}" . 
-            ($noyaxis?"":", vertical axis: {$ymin} to {$ymax}.") . '.&nbsp;' . $alt;
+            ($noyaxis?"":", vertical axis: {$ymin} to {$ymax}") . '.&nbsp;' . $alt;
     }
 
     if ($_SESSION['graphdisp'] == 0) {
@@ -1153,7 +1153,7 @@ function addfractionaxislabels($plot, $step, $axis = "x") {
         echo "error: bad step size on pilabels";
         return;
     }
-    if (($_SESSION['graphdisp'] ?? 0) == 1) {
+    if (in_array($_SESSION['graphdisp'] ?? 0, [1, 3])) {
         // SVG: asciisvg's axes() accepts a fraction string for the step, and draws the
         // ticks and fraction labels itself (not explorable, and used for keyboard steps)
         $jsstep = (($ispi && $num == 1) ? '' : $num) . ($ispi ? 'pi' : '') . ($den == 1 ? '' : '/' . $den);

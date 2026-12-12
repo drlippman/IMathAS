@@ -58,23 +58,21 @@ function rotatepics() {
 	picsize = (picsize+1)%3;
 	picshow(picsize);
 }
+// size 0: hide pictures, 1: small pictures, 2: large pictures.
+// Visibility is controlled by the showpics class on the table (see msglist.php css)
 function picshow(size) {
-	if (size==0) {
-		els = document.getElementById("myTable").getElementsByTagName("img");
-		for (var i=0; i<els.length; i++) {
-			els[i].style.display = "none";
-		}
-	} else {
-		els = document.getElementById("myTable").getElementsByTagName("img");
-		for (var i=0; i<els.length; i++) {
-			els[i].style.display = "inline";
-			if (els[i].getAttribute("src").match("userimg_sm")) {
-				if (size==2) {
-					els[i].setAttribute("src",els[i].getAttribute("src").replace("_sm","_"));
-				}
-			} else if (size==1) {
-				els[i].setAttribute("src",els[i].getAttribute("src").replace("_","_sm"));
-			}
+	var tbl = document.getElementById("myTable");
+	tbl.classList.toggle("showpics", size != 0);
+	if (size == 0) {
+		return;
+	}
+	var els = tbl.querySelectorAll("img.userpic");
+	for (var i=0; i<els.length; i++) {
+		var src = els[i].getAttribute("src");
+		if (size == 2) {
+			els[i].setAttribute("src", src.replace("userimg_sm", "userimg_"));
+		} else {
+			els[i].setAttribute("src", src.replace(/userimg_(?!sm)/, "userimg_sm"));
 		}
 	}
 }

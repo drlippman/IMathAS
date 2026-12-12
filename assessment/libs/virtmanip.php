@@ -40,6 +40,9 @@ array_push($allowedmacros,"vmsetup","vmgetlistener","vmgetparam","vmparamtoarray
 function vmsetup($vmname, $vmparams, $width, $height, $qn, $part=null) {
 	if ($part !== null) {$qn = 1000*($qn)+$part;} else {$qn--;}
 	$vmparams['a11y_graph'] = Sanitize::onlyInt($_SESSION['userprefs']['graphdisp']);
+	if ($vmparams['a11y_graph'] == 3) {
+		$vmparams['a11y_graph'] = 0; // force accessible mode if 3
+	}
 	$vmparams['a11y_mouse'] = Sanitize::onlyInt($_SESSION['userprefs']['drawentry']);
 	$vmparams['a11y_math'] = Sanitize::onlyInt($_SESSION['userprefs']['mathdisp']);
 	$vmparams['qn'] = $qn;

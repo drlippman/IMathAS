@@ -33,6 +33,7 @@ class QuestionHtmlGenerator
      */
     const ALLOWED_QUESTION_WRITER_VARS = array(
         'ansprompt',
+        'questionstem',
         'anstypes',
         'answeights',
         'answer',
@@ -141,6 +142,9 @@ class QuestionHtmlGenerator
         $teacherInGb = $this->questionParams->getTeacherInGb();
         $showGbDetails = $this->questionParams->getShowGbDetails();
         $graphdispmode = $_SESSION['userprefs']['graphdisp'] ?? 1;
+        if ($graphdispmode == 3) {
+            $graphdispmode = 0; // use accessible alt
+        }
         $drawentrymode = $_SESSION['userprefs']['drawentry'] ?? 1;
 
         if ($thisq != $this->questionParams->getDisplayQuestionNumber() + 1) {

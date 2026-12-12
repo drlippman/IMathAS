@@ -1315,11 +1315,11 @@ function generateTable() {
                         (curqnum + "-" + j) +
                         '"/></td><td>';
                     html +=
-                        '<a href="#" onclick="return ungroupitem(\'' +
+                        '<button type="button" class="linkbutton" onclick="return ungroupitem(\'' +
                         i +
                         "-" +
                         j +
-                        "');\">Ungroup</a>"; //FIX
+                        "');\">Ungroup</button>"; //FIX
                 }
                 html += "</td>";
             }
@@ -1405,11 +1405,11 @@ function generateTable() {
                 //	html += "<td></td>";
                 //} else {
                 html +=
-                    '<td class=c><a href="#" onclick="return removeitem(\'' +
+                    '<td class=c><button type="button" class="linkbutton" onclick="return removeitem(\'' +
                     i +
                     "');\">" +
                     _("Remove") +
-                    "</a></td>";
+                    "</button></td>";
                 //}
             } else {
                 if (beentaken && curitems[j][6] == 1) {
@@ -1708,7 +1708,7 @@ function generateTable() {
                     }
                 } else {
                     html += "<td class=c><a href=\"moddataset.php?id="+curitems[j][1]+"&template=true&aid="+curaid+"&cid="+curcid+"\">Template</a></td>"; //add link
-                    html += "<td class=c><a href=\"#\" onclick=\"return removeitem("+(curisgroup?"'"+i+'-'+j+"'":"'"+i+"'")+");\">Remove</a></td>"; //add link and checkbox
+                    html += "<td class=c><button type=\"button\" class=\"linkbutton\" onclick=\"return removeitem("+(curisgroup?"'"+i+'-'+j+"'":"'"+i+"'")+");\">Remove</button></td>"; //add link and checkbox
                 }
                 */
             }

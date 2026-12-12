@@ -108,7 +108,7 @@ class MoleculeAnswerBox implements AnswerBox
                 '" />';
             $out .= '<div id="chemdraw'.$qn.'" class="' . implode(' ', $classes) .'"></div>';
             if ($la !== '') {
-                $params['chemla'] = html_entity_decode($laparts[1]);
+                $params['chemla'] = $laparts[1];
             }
             $out .= '</div>';
             $params['displayformat'] = $displayformat;

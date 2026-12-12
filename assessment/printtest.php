@@ -7,7 +7,7 @@
 		exit;
 	}
 	if ($isteacher && isset($_GET['scored'])) {
-		$scoredtype = $_GET['scored'];
+		$scoredtype = Sanitize::simpleString($_GET['scored']);
 		$scoredview = true;
 		$showcolormark = true;
 	} else {
@@ -61,7 +61,7 @@
 	if ($isteacher && isset($_GET['asid'])) {
 		$testid = Sanitize::onlyInt($_GET['asid']);
 	} else {
-		$testid = $_SESSION['sessiontestid'];
+		$testid = $_SESSION['sessiontestid'] ?? 0;
 	}
 	$stm = $DBH->prepare("SELECT * FROM imas_assessment_sessions WHERE id=:id");
 	$stm->execute(array(':id'=>$testid));

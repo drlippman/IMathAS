@@ -353,10 +353,10 @@ require_once __DIR__."/../includes/checkdata.php";
 	}
 
 	if (isset($_POST['tolist'])) {
-		$_POST['checked'] = explode(',',$_POST['tolist']);
+		$_POST['checked'] = explode(',', Sanitize::onlyString($_POST['tolist']));
 	}
 	if (isset($_GET['uid'])) {
-		$tolist = intval($_GET['uid']);
+		$tolist = Sanitize::onlyInt($_GET['uid']);
 		$formtag .= "<input type=hidden name=\"tolist\" value=\"" . Sanitize::onlyInt($_GET['uid']) . "\">\n";
 	} else {
 		if (empty($_POST['checked'])) {
@@ -415,7 +415,7 @@ require_once __DIR__."/../includes/checkdata.php";
 	if (count($existingexceptions)>0) {
 		//echo "<h3>Existing Exceptions</h3>";
 		echo _("Select exceptions to clear.") . " ";
-		echo _('Check:') . ' <a href="#" onclick="return chkAllNone(\'qform\',\'clears[]\',true)">' . _('All') . '</a> <a href="#" onclick="return chkAllNone(\'qform\',\'clears[]\',false)">' . _('None') . '</a>. ';
+		echo _('Check:') . ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'clears[]\',true)">' . _('All') . '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'clears[]\',false)">' . _('None') . '</button>. ';
 
 		echo '<ul>';
 		if ($isall) {
@@ -688,7 +688,7 @@ require_once __DIR__."/../includes/checkdata.php";
 		echo _('at') . " <input type=text class=timeinput name=etime value=\"$etime\" aria-label=\"" . _('available until time') . "\"></span><BR class=form>\n";
 
 		echo _("Set Exception for assessments:") . " ";
-		echo _('Check:') . ' <a href="#" onclick="return chkAllNone(\'qform2\',\'addexc[]\',true)">' . _('All') . '</a> <a href="#" onclick="return chkAllNone(\'qform2\',\'addexc[]\',false)">' . _('None') . '</a>. ';
+		echo _('Check:') . ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform2\',\'addexc[]\',true)">' . _('All') . '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform2\',\'addexc[]\',false)">' . _('None') . '</button>. ';
 
 		echo '<ul class="nomark">';
 
@@ -732,7 +732,7 @@ require_once __DIR__."/../includes/checkdata.php";
 
 
 		echo _("Set Exception for forums:") . " ";
-		echo _('Check:') . ' <a href="#" onclick="return chkAllNone(\'qform2\',\'addfexc[]\',true)">' . _('All') . '</a> <a href="#" onclick="return chkAllNone(\'qform2\',\'addfexc[]\',false)">' . _('None') . '</a>. ';
+		echo _('Check:') . ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform2\',\'addfexc[]\',true)">' . _('All') . '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform2\',\'addfexc[]\',false)">' . _('None') . '</button>. ';
 
 		echo '<ul class="nomark">';
 

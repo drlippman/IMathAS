@@ -894,8 +894,8 @@
 
 	$useeditor = "noinit";
 	$editorquestionids = "qtext,solution"; //question editors: uploads stored publicly
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.js?v=112526"></script>';
-	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.css?v=112426b">';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.js?v=120926"></script>';
+	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.css?v=120926">';
 
 	//$placeinhead .= '<script src="//sagecell.sagemath.org/embedded_sagecell.js"></script>'.PHP_EOL;
 	$placeinhead .= '<script type="text/javascript">
@@ -917,12 +917,16 @@
 	$placeinhead .= 'var canedit = ' . ($canedit ? "true" : "false") . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=112426"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=112926"></script>';
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=112226\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
-		#ccbox .cm-editor, #qtbox .cm-editor {max-height:600px;}
-		#ccbox .cm-scroller, #qtbox .cm-scroller {min-height:220px;}
+		#ccbox .cm-editor, #qtbox .cm-editor, #solutionwrapper .cm-editor {max-height:70vh;}
+		#ccbox .cm-scroller, #qtbox .cm-scroller, #solutionwrapper .cm-scroller {min-height:150px;}
+			.boxexpanded .cm-editor {max-height:none !important; min-height: 90vh;}
+			.sizetoggle svg {width:1em; height:1em; vertical-align:-0.125em; fill:none; stroke:currentColor; stroke-width:1.5;}
+			.sizetoggle .icon-collapse, .sizetoggle[aria-pressed=true] .icon-expand {display:none;}
+			.sizetoggle[aria-pressed=true] .icon-collapse {display:inline;}
 		
 		.cm-editor { -webkit-text-size-adjust: 100%; }
         .dd-active {background-color: #eef;}
@@ -1035,7 +1039,7 @@ if (!isset($line['ownerid']) || isset($_GET['template']) || $line['ownerid']==$u
 	echo '<option value="4" '.($line['license']==4?'selected':'').'>Creative Commons Attribution-ShareAlike</option>';
 	echo '</select><span id="licensewarn" class=noticetext style="font-size:80%;"></span>';
 	if ($line['otherattribution']=='') {
-		echo '<br><a href="#" onclick="$(\'#addattrspan\').show();$(this).hide();return false;">'._('Add additional attribution').'</a>';
+		echo '<br><button type="button" class="linkbutton" onclick="$(\'#addattrspan\').show();$(this).hide();return false;">'._('Add additional attribution').'</button>';
 		echo '<span id="addattrspan" style="display:none;">';
 	} else {
 		echo '<br><span id="addattrspan">';
@@ -1137,14 +1141,22 @@ if ($olnames !== '') {
 <input type=hidden name=qtype id=qtype value="<?php echo Sanitize::encodeStringForDisplay($line['qtype']);?>" />
 </div>
 <p>
-<a href="#" onclick="window.open('<?php echo $imasroot;?>/help.php?section=writingquestions','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6));return false;"><?php echo _('Writing Questions Help'); ?></a> |
-<a href="#" onclick="window.open('<?php echo $imasroot;?>/assessment/libs/libhelp.php','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6));return false;"><?php echo _('Macro Library Help'); ?></a>
+<button type="button" class="linkbutton" onclick="window.open('<?php echo $imasroot;?>/help.php?section=writingquestions','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6));return false;"><?php echo _('Writing Questions Help'); ?></button> |
+<button type="button" class="linkbutton" onclick="window.open('<?php echo $imasroot;?>/assessment/libs/libhelp.php','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6));return false;"><?php echo _('Macro Library Help'); ?></button>
 <?php if (!isset($_GET['id'])) {
 	echo ' | <a href="modtutorialq.php?'.Sanitize::encodeStringForDisplay($_SERVER['QUERY_STRING']).'">'._('Tutorial Style editor').'</a>';
 }?>
 </p>
 <div id=ccbox class="skipmathrender">
-<label for=control><?php echo _('Common Control'); ?></label>: <span class="noselect"><span class=pointer onclick="incctrlboxsize('control')">[+]</span><span class=pointer onclick="decctrlboxsize('control')">[-]</span></span>
+<?php
+function sizeToggleButton($id) {
+	return '<button type="button" class="sizetoggle" aria-pressed="false" aria-label="'._('Expand to fit content').'" title="'._('Expand to fit content').'" onclick="toggleboxsize(\''.$id.'\')">'
+	. '<svg class="icon-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4-4 4 4M4 10l4 4 4-4"/></svg>'
+	. '<svg class="icon-collapse" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l4 4 4-4M4 14l4-4 4 4"/></svg>'
+	. '</button> ';
+}
+?>
+<label for=control><?php echo _('Common Control'); ?></label>: <?php echo sizeToggleButton('control'); ?>
 <input type=button id="solveropenbutton" value="Solver">
 <button type="submit"><?php echo _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
@@ -1156,7 +1168,7 @@ if ($olnames !== '') {
 
 
 <div id=qtbox class="skipmathrender">
-<label for=qtext><?php echo _('Question Text'); ?></label>: <span class="noselect"><span class=pointer onclick="incqtboxsize('qtext')">[+]</span><span class=pointer onclick="decqtboxsize('qtext')">[-]</span></span>
+<label for=qtext><?php echo _('Question Text'); ?></label>: <?php echo sizeToggleButton('qtext'); ?>
 <button type="button" onclick="toggleeditor('qtext')" ><?php echo _("Toggle Editor"); ?></button>
 <button type="submit"><?php echo _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
@@ -1168,14 +1180,14 @@ if ($olnames !== '') {
 
 <?php
 if ($line['solution']=='') {
-	echo '<p><a href="#" onclick="$(this).parent().hide();$(\'#solutionwrapper\').show();initsolneditor();return false;">'._('Add a detailed solution').'</a></p>';
+	echo '<p><button type="button" class="linkbutton" onclick="$(this).parent().hide();$(\'#solutionwrapper\').show();initsolneditor();return false;">'._('Add a detailed solution').'</button></p>';
 	echo '<div id="solutionwrapper" class="skipmathrender" style="display:none;">';
 } else {
 	echo '<div id="solutionwrapper" class="skipmathrender">';
 }
 ?>
 <label for="solution"><?php echo _('Detailed Solution:'); ?></label>
-<span class="noselect"><span class=pointer onclick="incqtboxsize('solution')">[+]</span><span class=pointer onclick="decqtboxsize('solution')">[-]</span></span>
+<?php echo sizeToggleButton('solution'); ?>
 <button type="button" onclick="toggleeditor('solution')" ><?php echo _("Toggle Editor"); ?></button>
 <button type="submit"><?php echo _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />

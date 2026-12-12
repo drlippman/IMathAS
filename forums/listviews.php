@@ -12,7 +12,7 @@ if (!isset($_GET['thread'])) {
 	echo "No thread specified";
 	exit;
 }
-$thread = intval($_GET['thread']);
+$thread = Sanitize::onlyInt($_GET['thread']);
 $query = "SELECT imas_forums.id FROM imas_forums JOIN imas_forum_threads ON imas_forums.id=imas_forum_threads.forumid ";
 $query .= "WHERE imas_forum_threads.id=:id AND imas_forums.courseid=:courseid";
 $stm = $DBH->prepare($query);
@@ -36,7 +36,7 @@ if ($stm->rowCount()==0) {
 	echo '<table><thead><tr><th>'._('Name').'</th><th>'._('Last Viewed').'</th></tr></thead>';
 	echo '<tbody>';
 	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-		echo '<tr><td><span class="pii-full-name">'.$row['LastName'].', '.$row['FirstName'].'</span></td>';
+		echo '<tr><td><span class="pii-full-name">'.Sanitize::encodeStringForDisplay($row['LastName']).', '.Sanitize::encodeStringForDisplay($row['FirstName']).'</span></td>';
 		echo '<td>'.tzdate("F j, Y, g:i a", $row['lastview']).'</td></tr>';
 	}
 	echo '</tbody></table>';

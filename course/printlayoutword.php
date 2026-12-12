@@ -12,21 +12,27 @@ $overwriteBody = 0;
 $body = "";
 $pagetitle = "Print Layout";
 
-
-	//CHECK PERMISSIONS AND SET FLAGS
+//CHECK PERMISSIONS AND SET FLAGS
 if (!(isset($teacherid))) {
  	$overwriteBody = 1;
 	$body = "You need to log in as a teacher to access this page";
-} else if (!isset($CFG['GEN']['pandocserver'])) {
+} else if (!isset($CFG['GEN']['pandocserver']) && ($CFG['GEN']['pandocwasm'] ?? true) === false) {
 	$overwriteBody = 1;
-	$body = 'No pandoc server specified in config';
+	$body = 'Word conversion is disabled in config';
 } else {	//PERMISSIONS ARE OK, PERFORM DATA MANIPULATION
 
 }
 
 /******* begin html output ********/
 
-$aid = Sanitize::onlyInt($_GET['aid']);
+if ($overwriteBody==1) {
+	require_once "../header.php";
+	echo $body;
+	require_once "../footer.php";
+	exit;
+}
+
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 if (!empty($_GET['from']) && $_GET['from'] == 'addq2') {
     $addq = 'addquestions2';
     $from = 'addq2';
@@ -448,11 +454,20 @@ if ($overwriteBody==1) {
 
 	$out = preg_replace('|(<img[^>]*?)src="/|', '$1 src="'.$urlmode.Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']).'/', $out);
 
-	if (substr($CFG['GEN']['pandocserver'],0,4)=='http') {
-		$pandocurl = $CFG['GEN']['pandocserver'];
-	} else {
-		$pandocurl = 'http://'.$CFG['GEN']['pandocserver'];
+	$pandocurl = '';
+	if (isset($CFG['GEN']['pandocserver'])) {
+		if (substr($CFG['GEN']['pandocserver'],0,4)=='http') {
+			$pandocurl = $CFG['GEN']['pandocserver'];
+		} else {
+			$pandocurl = 'http://'.$CFG['GEN']['pandocserver'];
+		}
 	}
+	// In-browser conversion using Weavon (a pandoc-compatible converter) compiled to
+	// WebAssembly, self-hosted in javascript/weavon/. See javascript/weavon/README.md.
+	// Enabled unless $CFG['GEN']['pandocwasm'] = false (name kept for existing configs).
+	$usewasm = (($CFG['GEN']['pandocwasm'] ?? true) !== false);
+	$weavonjs = $staticroot . '/javascript/weavon/weavon.js?v=20261211';
+	$weavonwasm = $staticroot . '/javascript/weavon/weavon_wasm.wasm?v=20261211';
 
 	require_once "../header.php";
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
@@ -468,13 +483,22 @@ if ($overwriteBody==1) {
 	echo "<h1>"._('Generate Word Version')."</h1>";
 	echo '<p>'._('Assessment is prepared, and ready for conversion').'.</p>';
 	echo '<p>'._('NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.').'</p>';
-	echo '<form id="theform" method="post" action="'.$pandocurl.'/html2docx.php">';
+	echo '<form id="theform" method="post" action="'.($pandocurl === '' ? '' : Sanitize::encodeStringForDisplay($pandocurl).'/html2docx.php').'">';
 	echo '<p><label><input type="checkbox" name="darkgrid"> '._('Darken graph grid lines').'</label><br/>';
 	echo '<label><input type="checkbox" name="usesvg" id="usesvg" checked="checked"> '._('Use scalable (SVG) graphs. Higher quality, but requires a recent version of Word.').'</label><br/>';
 	echo '<label id="doubleimgslbl" style="display:none"><input type="checkbox" name="doubleimgs"> '._('Double image sizes').'</label></p>';
 
-	echo '<p><input type="submit" value="'._("Convert to Word").'"/> ';
+	echo '<p>';
+	if ($usewasm) {
+		echo '<button type="button" id="convertwasm">'._("Convert to Word").'</button> ';
+	}
+	if ($pandocurl !== '') {
+		echo '<input type="submit" value="'.($usewasm ? _("Convert to Word using server") : _("Convert to Word")).'"/> ';
+	}
 	echo '<a href="printlayoutword.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Change print settings').'</a></p>';
+	if ($usewasm) {
+		echo '<p id="wasmstatus" role="status"></p>';
+	}
 	echo '<textarea name="html" style="visibility:hidden">'.Sanitize::encodeStringForDisplay($out).'</textarea>';
 	echo '</form>';
 	?>
@@ -504,8 +528,8 @@ if ($overwriteBody==1) {
 				// remove interactive/screen-reader extras
 				var junk = svg.querySelectorAll('#magglass1,#magglass2,#magglass3,#pointerpos');
 				for (var k = 0; k < junk.length; k++) { junk[k].remove(); }
-				var sr = wrap.querySelector('[id="' + id + '-srlabel"]');
-				if (sr) { sr.remove(); }
+				// remove -live, -help, -srlabel
+				$(wrap).find('[id="' + id + '-live"],[id="' + id + '-help"],[id="' + id + '-srlabel"]').remove();
 				var w = svg.getAttribute('width'), h = svg.getAttribute('height');
 				svg.removeAttribute('style');
 				svg.removeAttribute('aria-hidden');
@@ -531,6 +555,7 @@ if ($overwriteBody==1) {
 	document.getElementById('usesvg').addEventListener('change', toggleDoubleImgs);
 	toggleDoubleImgs();
 	document.getElementById('theform').addEventListener('submit', function(e) {
+		if (!this.getAttribute('action')) { e.preventDefault(); return; }
 		var ta = this.elements['html'];
 		if (!document.getElementById('usesvg').checked || ta.dataset.svgdone) { return; }
 		try {
@@ -543,45 +568,276 @@ if ($overwriteBody==1) {
 	});
 	</script>
 	<?php
+	if ($usewasm) {
+	?>
+	<script>
+	// In-browser conversion with Weavon compiled to WebAssembly.
+	// The converter has no network access, so every image is fetched here and
+	// handed to it as a media file.
+	(function() {
+		var cfg = <?php echo json_encode([
+			'js' => $weavonjs,
+			'wasm' => $weavonwasm,
+			'filename' => 'print'.$aid.'.docx',
+			'loading' => _('Loading converter (about 3 MB the first time; it is cached after that)...'),
+			'images' => _('Collecting images...'),
+			'converting' => _('Converting...'),
+			'done' => _('Done. The Word file has been downloaded.'),
+			'failedimgs' => _('Some images could not be loaded and were replaced by their descriptions:'),
+			'error' => _('Conversion failed:'),
+			'oldbrowser' => _('This may be because your browser is out of date.')
+		]); ?>;
 
-	/*
 
-	$data = 'html='.Sanitize::encodeUrlParam($out);
+		var weavonPromise = null;
+		function loadWeavon() {
+			if (weavonPromise === null) {
+				weavonPromise = (async function() {
+					var mod = await import(cfg.js);
+					return await mod.createWeavon(fetch(cfg.wasm));
+				})();
+				weavonPromise.catch(function() { weavonPromise = null; });
+			}
+			return weavonPromise;
+		}
 
-	$params = array (
-            'http' => array (
-                    'method' => 'POST',
-                    'content' => $data,
-                    'timeout' => 4.0,
-                    'header' => "Content-type: application/x-www-form-urlencoded\r\n" .
-                    "Content-Length: " . strlen ( $data ) . "\r\n"
-            )
-        );
-        $ctx = stream_context_create ( $params );
-        $fp = fopen ( 'http://'.$CFG['GEN']['pandocserver'].'/html2docx.php', 'rb', false, $ctx );
+		// Converts page break markers to Word page breaks, in the pandoc JSON AST.
+		// Same as pagebreak.lua in the IMathAS-Extras pandoc server. Supports:
+		//   * the literal text PAGEBREAK (legacy; same as pagebreak.php)
+		//   * <div class="pagebreak"></div>
+		//   * <div style="page-break-after: always"></div> (or break-after: page)
+		var PAGE_BREAK = '<w:r><w:br w:type="page" /></w:r>';
+		function pageBreaks(node) {
+			if (Array.isArray(node)) {
+				return node.map(pageBreaks);
+			}
+			if (node === null || typeof node !== 'object') {
+				return node;
+			}
+			if (node.t === 'Str' && node.c === 'PAGEBREAK') {
+				return {t: 'RawInline', c: ['openxml', PAGE_BREAK]};
+			}
+			if (node.t === 'Div') {
+				var attr = node.c[0]; // [id, classes, [[key, value], ...]]
+				var style = '';
+				attr[2].forEach(function(kv) { if (kv[0] === 'style') { style = kv[1]; } });
+				if (attr[1].indexOf('pagebreak') !== -1 ||
+					/page-break-after\s*:\s*always/.test(style) ||
+					/break-after\s*:\s*page/.test(style)) {
+					return {t: 'RawBlock', c: ['openxml', '<w:p>' + PAGE_BREAK + '</w:p>']};
+				}
+			}
+			if ('c' in node) {
+				node.c = pageBreaks(node.c);
+			}
+			return node;
+		}
 
-        header("Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-	header('Content-Disposition: attachment; filename="print'.$aid.'.docx"');
-	header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-	header('Pragma: public');
+		function dataUrlToBlob(src) {
+			var m = src.match(/^data:([^;,]*)((?:;[^;,]*)*),([\s\S]*)$/);
+			if (!m) { throw new Error('bad data URI'); }
+			var bytes;
+			if (/;base64/i.test(m[2])) {
+				var bin = atob(m[3]);
+				bytes = new Uint8Array(bin.length);
+				for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+			} else {
+				bytes = new TextEncoder().encode(decodeURIComponent(m[3]));
+			}
+			return new Blob([bytes], {type: m[1] || 'application/octet-stream'});
+		}
 
-        fpassthru( $fp );
-     */
-	/*$filename = sys_get_temp_dir().'/print'.$aid;
+		// Identify the image type from its content (like the server's finfo check),
+		// so a non-image response (e.g. an html error page) isn't given to pandoc.
+		// Returns the file extension, or null if it's not an allowed image type.
+		async function sniffImage(blob) {
+			var b = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+			var ascii = String.fromCharCode.apply(null, b);
+			if (b[0] === 0x89 && ascii.substring(1, 4) === 'PNG') { return 'png'; }
+			if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) { return 'jpg'; }
+			if (ascii.substring(0, 4) === 'GIF8') { return 'gif'; }
+			if (ascii.substring(0, 2) === 'BM') { return 'bmp'; }
+			if (ascii.substring(0, 4) === 'RIFF' && ascii.substring(8, 12) === 'WEBP') { return 'webp'; }
+			var head = await blob.slice(0, 4096).text();
+			if (/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg\b/i.test(head)) {
+				return 'svg';
+			}
+			return null;
+		}
 
-	file_put_contents($filename.'.html', $out);
-	exec($CFG['pandocpath'].' '.$filename.'.html -f html+tex_math_double_backslash -o '.$filename.'.docx');
+		// Rasterize an SVG to PNG, for older versions of Word.
+		function svgToPng(blob, w, h) {
+			return new Promise(function(resolve, reject) {
+				var url = URL.createObjectURL(new Blob([blob], {type: 'image/svg+xml'}));
+				var im = new Image();
+				im.onload = function() {
+					var res = 2; // render at 2x for print quality
+					var c = document.createElement('canvas');
+					c.width = Math.round(w * res);
+					c.height = Math.round(h * res);
+					var ctx = c.getContext('2d');
+					ctx.fillStyle = '#fff';
+					ctx.fillRect(0, 0, c.width, c.height);
+					ctx.drawImage(im, 0, 0, c.width, c.height);
+					URL.revokeObjectURL(url);
+					c.toBlob(function(b) { b ? resolve(b) : reject(new Error('toBlob failed')); }, 'image/png');
+				};
+				im.onerror = function() { URL.revokeObjectURL(url); reject(new Error('SVG load failed')); };
+				im.src = url;
+			});
+		}
 
-	header("Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-	header('Content-Disposition: attachment; filename="print'.$aid.'.docx"');
-	header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-	header('Pragma: public');
-	header('Content-Length: '.filesize($filename));
-	readfile($filename.'.docx');
-	*/
-  $_SESSION['mathdisp'] = $origmathdisp;
-  $_SESSION['graphdisp'] = $origgraphdisp;
-  require_once "../footer.php";
+		async function getImageBlob(src) {
+			if (src.substring(0, 5) === 'data:') {
+				return dataUrlToBlob(src);
+			}
+			var resp = await fetch(new URL(src, location.href).href);
+			if (!resp.ok) { throw new Error('HTTP ' + resp.status); }
+			return await resp.blob();
+		}
+
+		// Replace each <img> with a reference to a media file in `files`.
+		// An image used more than once (at the same size) is stored once.
+		// Returns the list of images that could not be loaded.
+		async function collectImages(doc, files, rasterize, doubleimgs) {
+			var failed = [];
+			var cache = {};
+			var fnames = {};
+			var n = 0;
+			var imgs = Array.prototype.slice.call(doc.querySelectorAll('img'));
+			for (var i = 0; i < imgs.length; i++) {
+				var img = imgs[i];
+				var src = img.getAttribute('src') || '';
+				try {
+					if (!cache.hasOwnProperty(src)) {
+						cache[src] = getImageBlob(src);
+					}
+					var blob = await cache[src];
+					var ext = await sniffImage(blob);
+					if (ext === null) { throw new Error('not a supported image type'); }
+					var w = parseFloat(img.getAttribute('width')) || 0;
+					var h = parseFloat(img.getAttribute('height')) || 0;
+					var key = src;
+					if (rasterize && ext === 'svg') {
+						if (!w || !h) { w = w || 300; h = h || 300; }
+						var scale = doubleimgs ? 2 : 1;
+						w *= scale; h *= scale;
+						img.setAttribute('width', w);
+						img.setAttribute('height', h);
+						key = src + '#' + w + 'x' + h;
+					}
+					if (!fnames.hasOwnProperty(key)) {
+						if (rasterize && ext === 'svg') {
+							blob = await svgToPng(blob, w, h);
+							ext = 'png';
+						}
+						fnames[key] = 'img' + (n++) + '.' + ext;
+						files[fnames[key]] = new Uint8Array(await blob.arrayBuffer());
+					}
+					img.setAttribute('src', fnames[key]);
+				} catch (err) {
+					console.log('Image failed: ' + src, err);
+					var alt = img.getAttribute('alt') || '';
+					failed.push(alt || src);
+					img.replaceWith(doc.createTextNode(alt ? '[' + alt + ']' : '[image]'));
+				}
+			}
+			return failed;
+		}
+
+		function downloadBlob(blob, filename) {
+			var a = document.createElement('a');
+			a.href = URL.createObjectURL(blob);
+			a.download = filename;
+			document.body.appendChild(a);
+			a.click();
+			a.remove();
+			setTimeout(function() { URL.revokeObjectURL(a.href); }, 60000);
+		}
+
+		var btn = document.getElementById('convertwasm');
+		var status = document.getElementById('wasmstatus');
+		btn.addEventListener('click', async function() {
+			var form = document.getElementById('theform');
+			var usesvg = document.getElementById('usesvg').checked;
+			var failed = [];
+			btn.disabled = true;
+			try {
+				status.textContent = cfg.loading;
+				var weavonP = loadWeavon(); // start the download while preparing the html
+
+				// Graphs are always rendered in the browser here (to SVG, then
+				// optionally rasterized), since there is no server-side renderer.
+				var html = embedsToSVG(form.elements['html'].value, form.elements['darkgrid'].checked);
+				var doc = new DOMParser().parseFromString(html, 'text/html');
+
+				// mimetex images back to TeX, as the server does
+				doc.querySelectorAll('img[src*="mimetex"]').forEach(function(img) {
+					var q = img.getAttribute('src').split('?').slice(1).join('?');
+					img.replaceWith(doc.createTextNode('\\\\(' + decodeURIComponent(q) + '\\\\)'));
+				});
+
+				// Any remaining inline <svg> (not from asciisvg graphs) becomes an image;
+				// the server replaces these with [IMAGE - REPLACE].
+				doc.querySelectorAll('svg').forEach(function(svg) {
+					if (svg.parentNode && svg.parentNode.closest && svg.parentNode.closest('svg')) { return; }
+					if (!svg.getAttribute('xmlns')) { svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); }
+					var img = doc.createElement('img');
+					var xml = new XMLSerializer().serializeToString(svg);
+					img.setAttribute('src', 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(xml))));
+					['width', 'height'].forEach(function(a) {
+						var v = parseFloat(svg.getAttribute(a));
+						if (v) { img.setAttribute(a, v); }
+					});
+					img.setAttribute('alt', svg.getAttribute('aria-label') || 'Image');
+					svg.replaceWith(img);
+				});
+
+				var files = {};
+				status.textContent = cfg.images;
+				failed = await collectImages(doc, files, !usesvg, form.elements['doubleimgs'].checked);
+
+				html = '<!DOCTYPE html><html lang="en"><body>' + doc.body.innerHTML + '</body></html>';
+				html = html.replace(/&nbsp;/g, ' ');
+
+				status.textContent = cfg.loading;
+				var weavon = await weavonP;
+				status.textContent = cfg.converting;
+				// html -> pandoc JSON AST, add page breaks, then JSON -> docx
+				var ast = JSON.parse(weavon.convert({
+					input: html,
+					from: 'html+tex_math_double_backslash',
+					to: 'json'
+				}));
+				ast.blocks = pageBreaks(ast.blocks);
+				var res = weavon.convertBytesWithLog({
+					input: JSON.stringify(ast),
+					from: 'json',
+					to: 'docx',
+					media: files
+				});
+				if (res.log && res.log.length) { console.log('weavon log', res.log); }
+				downloadBlob(new Blob([res.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}), cfg.filename);
+				status.textContent = cfg.done + (failed.length ? ' ' + cfg.failedimgs + ' ' + failed.join(', ') : '');
+			} catch (err) {
+				console.log(err);
+				var msg = cfg.error + ' ' + (err && err.message ? err.message : err);
+				if (err instanceof WebAssembly.CompileError || err instanceof WebAssembly.LinkError || err instanceof SyntaxError) {
+					msg += ' ' + cfg.oldbrowser;
+				}
+				status.textContent = msg;
+			} finally {
+				btn.disabled = false;
+			}
+		});
+	})();
+	</script>
+	<?php
+	}
+
+	$_SESSION['mathdisp'] = $origmathdisp;
+	$_SESSION['graphdisp'] = $origgraphdisp;
+	require_once "../footer.php";
 	exit;
 }
 

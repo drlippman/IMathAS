@@ -21,13 +21,16 @@ export default {
     };
   },
   props: ['name'],
-  inject: ['addTab', 'activeTabHash'],
+  inject: ['addTab', 'removeTab', 'activeTabHash'],
   created () {
     this.hash = 'vuetab_' + this.name.toLowerCase().replace(/ /g, '-');
     this.addTab({
       name: this.name,
       hash: this.hash
     });
+  },
+  beforeUnmount () {
+    this.removeTab(this.hash);
   },
   watch: {
     activeTabHash () {

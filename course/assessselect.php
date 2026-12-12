@@ -7,8 +7,8 @@ if (!isset($teacherid)) {
     exit;
 }
 
-$aid = intval($_GET['aid'] ?? 0);
-if (!empty($_GET['curassess'])) {
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+if (!empty($_GET['curassess']) && is_string($_GET['curassess'])) {
     $cur = explode(',', $_GET['curassess']);
 } else {
     $cur = [];
@@ -182,7 +182,7 @@ $nologo = true;
 $pagetitle = _('Select Assessment');
 require_once "../header.php";
 
-echo '<p>'._('Check:') . ' <a href="#" onclick="checkall()">',_('All'),'</a> <a href="#" onclick="uncheckall(); return false">',_('None'),'</a> ';
+echo '<p>'._('Check:') . ' <button type="button" class="linkbutton" onclick="checkall()">',_('All'),'</button> <button type="button" class="linkbutton" onclick="uncheckall(); return false">',_('None'),'</button> ';
 echo '<button type="button" onclick="window.location.href=\'assessselect.php?' . $qs . '&pickcourse=1\'">',_('Select from another course'),'</button></p>';
 if ($srcname != '') {
     echo '<p><b>', sprintf(_('Assessments from course: %s'), Sanitize::encodeStringForDisplay($srcname)), '</b></p>';

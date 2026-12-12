@@ -500,7 +500,7 @@ function getorg($it,$parent,&$res,$ind,$mod_depth) {
 					}
 					$usedcats[$row[5]]++;
 					fwrite($fp,'<submission_types>external_tool</submission_types>'."\n");
-					fwrite($fp,'<external_tool_url>'. $GLOBALS['basesiteurl'] . '/bltilaunch.php?custom_place_aid='.$iteminfo[$item][1].'</external_tool_url>'."\n");
+					fwrite($fp,'<external_tool_url>'. $GLOBALS['basesiteurl'] . '/bltilaunch.php?custom_place_aid='.$iteminfo[$item][1].'&amp;refcid='.intval($cid).'</external_tool_url>'."\n");
 					if (isset($_POST['newtab'])) {
 						fwrite($fp, '<external_tool_new_tab>true</external_tool_new_tab>');
 					}
@@ -520,7 +520,7 @@ function getorg($it,$parent,&$res,$ind,$mod_depth) {
 					fwrite($fp,'<blti:title>'.htmlentities($row[0],ENT_XML1,'UTF-8',false).'</blti:title>');
 					fwrite($fp,'<blti:description>'.htmlentities(html_entity_decode($row[1]),ENT_XML1,'UTF-8',false).'</blti:description>');
 					if ($linktype=='url') {
-						$urladd = '?custom_place_aid='.$iteminfo[$item][1];
+						$urladd = '?custom_place_aid='.$iteminfo[$item][1].'&amp;refcid='.intval($cid);
 					} else {
 						fwrite($fp,'<blti:custom><lticm:property name="place_aid">'.$iteminfo[$item][1].'</lticm:property></blti:custom>');
 						$urladd = '';

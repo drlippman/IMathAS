@@ -4,8 +4,8 @@
 
 	require_once "../init.php";
 
-	$cid = Sanitize::courseId($_GET['cid']);
-	$aid = Sanitize::onlyInt($_GET['aid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 
 	require_once "../includes/exceptionfuncs.php";
 	require_once "../includes/sectiondates.php";
@@ -105,7 +105,7 @@
 			$startdate = $secv['startdate']; $enddate = $secv['enddate']; $LPcutoff = $secv['LPcutoff'];
 		}
 		if ($enddate === null || $enddate === false) {
-			echo 'Invalid aid';
+			echoSimplePage(_('Invalid assessment ID'), _('Error'));
 			exit;
 		}
 		if ($LPcutoff<$enddate) {
@@ -208,7 +208,7 @@
 			$startdate = $secv['startdate']; $enddate = $secv['enddate']; $LPcutoff = $secv['LPcutoff'];
 		}
 		if ($enddate === null || $enddate === false) {
-			echo 'Invalid aid';
+			echoSimplePage(_('Invalid assessment ID'), _('Error'));
 			exit;
 		}
 		if ($LPcutoff<$enddate) {

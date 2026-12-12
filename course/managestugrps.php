@@ -10,7 +10,7 @@ require_once "../includes/filehandler.php";
 require_once "../includes/checkdata.php";
 
 /*** pre-html data manipulation, including function code *******/
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 if ( isset($_GET['grpsetid'])) {
 	$grpsetid =  Sanitize::onlyInt($_GET['grpsetid']);
 }
@@ -19,7 +19,7 @@ if ( isset($_GET['grpsetid'])) {
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Manage Student Groups";
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 
 if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;

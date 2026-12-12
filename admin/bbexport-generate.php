@@ -409,7 +409,7 @@ function getorg($it,$parent,&$res,$ind, $parentid) {
 				$out .= $ind.'</item>'."\n";
 
 				$extended = '<ENTRY key="customParameters"/>';
-				$extended .= '<ENTRY key="alternateUrl">http://'.Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']) . $imasroot . '/bltilaunch.php?custom_place_aid='.$iteminfo[$item][1].'</ENTRY>';
+				$extended .= '<ENTRY key="alternateUrl">http://'.Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']) . $imasroot . '/bltilaunch.php?custom_place_aid='.$iteminfo[$item][1].'&amp;refcid='.intval($cid).'</ENTRY>';
 				$extended .= '<ENTRY key="vendorInfo">name='.$installname.'&amp;code=IMathAS</ENTRY>';
 
 				createbbitem($resid, $parentid, 'basicitem', $row[0], array(
@@ -419,7 +419,7 @@ function getorg($it,$parent,&$res,$ind, $parentid) {
 						'{{created}}' => $bbnow,
 						'{{avail}}' => $row[6]==0?'false':'true',
 						'{{newwindow}}' => "false",
-						'{{launchurl}}' => $urlmode.Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']) . $imasroot . '/bltilaunch.php?custom_place_aid='.$iteminfo[$item][1],
+						'{{launchurl}}' => $urlmode.Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']) . $imasroot . '/bltilaunch.php?custom_place_aid='.$iteminfo[$item][1].'&amp;refcid='.intval($cid),
 						'{{extendeddata}}' => $extended
 						), 'lti', $res);
 

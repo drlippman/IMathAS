@@ -17,10 +17,10 @@ $pagetitle = _("Add/Remove Questions");
 
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
-    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+    $curBreadcrumb .= " <a href=\"course.php?cid=" . Sanitize::courseId($_GET['cid'] ?? 0) . "\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
 if (isset($_GET['clearattempts']) || isset($_GET['clearqattempts']) || isset($_GET['withdraw'])) {
-	$curBreadcrumb .= " <a href=\"addquestions.php?cid=" . Sanitize::courseId($_GET['cid']) . "&aid=" . Sanitize::onlyInt($_GET['aid']) . "\">"._("Add/Remove Questions")."</a> &gt; Confirm\n";
+	$curBreadcrumb .= " <a href=\"addquestions.php?cid=" . Sanitize::courseId($_GET['cid'] ?? 0) . "&aid=" . Sanitize::onlyInt($_GET['aid'] ?? 0) . "\">"._("Add/Remove Questions")."</a> &gt; Confirm\n";
 	//$pagetitle = "Modify Inline Text";
 } else {
 	$curBreadcrumb .= _("Add/Remove Questions")."\n";
@@ -285,13 +285,13 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	*/
 	if (isset($_GET['withdraw'])) {
 		if (isset($_POST['withdrawtype'])) {
-			if (strpos($_GET['withdraw'],'-')!==false) {
+			if (is_string($_GET['withdraw']) && strpos($_GET['withdraw'],'-')!==false) {
 				$isingroup = true;
 				$loc = explode('-',$_GET['withdraw']);
-				$toremove = $loc[0];
+				$toremove = Sanitize::onlyInt($loc[0]);
 			} else {
 				$isingroup = false;
-				$toremove = $_GET['withdraw'];
+				$toremove = Sanitize::onlyInt($_GET['withdraw']);
 			}
 			$stm = $DBH->prepare("SELECT itemorder,defpoints FROM imas_assessments WHERE id=:id");
 			$stm->execute(array(':id'=>$aid));
@@ -460,7 +460,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		var assessver = '$aver';
 		</script>";
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addquestions.js?v=042220\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort.js?v=021326\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort.js?v=120926\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
 	$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions.css?v=080925\" type=\"text/css\" />";
@@ -1197,7 +1197,7 @@ if ($overwriteBody==1) {
 		var AHAHsaveurl = '<?php echo $GLOBALS['basesiteurl'] ?>/course/addquestionssave.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>';
 		var curlibs = '<?php echo Sanitize::encodeStringForJavascript($searchlibs ?? ''); ?>';
 	</script>
-	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=112426"></script>
+	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=120326"></script>
 
 	<div class="breadcrumb"><?php echo $curBreadcrumb ?></div>
 
@@ -1210,7 +1210,7 @@ if ($overwriteBody==1) {
     echo '<a href="'.$addassess.'?id='.$aid.'&amp;cid='.$cid.'">'._('Assessment Settings').'</a>';
     echo '<br><a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Categorize Questions').'</a>';
     echo '<br><a href="';
-    if (isset($CFG['GEN']['pandocserver'])) {
+    if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {
         echo 'printlayoutword.php?cid='.$cid.'&aid='.$aid;
     } else {
         echo 'printlayoutbare.php?cid='.$cid.'&aid='.$aid;
@@ -1242,8 +1242,8 @@ if ($overwriteBody==1) {
 	if ($itemorder == '') {
 		echo "<p>"._("No Questions currently in assessment")."</p>\n";
 
-		echo '<a href="#" onclick="this.style.display=\'none\';document.getElementById(\'helpwithadding\').style.display=\'block\';return false;">';
-		echo _('How do I find questions to add?'),'</a>';
+		echo '<button type="button" class="linkbutton" onclick="this.style.display=\'none\';document.getElementById(\'helpwithadding\').style.display=\'block\';return false;">';
+		echo _('How do I find questions to add?'),'</button>';
 		echo '<div id="helpwithadding" style="display:none">';
 		if ($_SESSION['selfrom'.$aid]=='lib') {
 			echo "<p>",_("You are currently set to select questions from the question libraries.  If you would like to select questions from assessments you've already created, click the <b>Select From Assessments</b> button below"),"</p>";
@@ -1282,7 +1282,7 @@ if ($overwriteBody==1) {
 		*/
 ?>
 
-		<?php echo _('Check:') ?> <a href="#" onclick="return chkAllNone('curqform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('curqform','checked[]',false)"><?php echo _('None') ?></a>
+		<?php echo _('Check:') ?> <button type="button" class="linkbutton" onclick="return chkAllNone('curqform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('curqform','checked[]',false)"><?php echo _('None') ?></button>
 
 		<?php echo _('With Selected:') ?> <button type="button" onclick="removeSelected()"><?php echo _('Remove'); ?></button>
 				<button type="button" onclick="groupSelected()" ><?php echo _('Group'); ?></button>
@@ -1366,7 +1366,7 @@ if ($overwriteBody==1) {
 ?>
 		<form id="selq" method=post action="addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&addset=true">
 
-		<?php echo _('Check:'); ?> <a href="#" onclick="return chkAllNone('selq','nchecked[]',true)"><?php echo _('All'); ?></a> <a href="#" onclick="return chkAllNone('selq','nchecked[]',false)"><?php echo _('None'); ?></a>
+		<?php echo _('Check:'); ?> <button type="button" class="linkbutton" onclick="return chkAllNone('selq','nchecked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('selq','nchecked[]',false)"><?php echo _('None'); ?></button>
 		<button name="add" type=submit ><?php echo _("Add") ?></button>
 		<button name="addquick" type=submit ><?php echo _("Add (using defaults)") ?></button>
 		<button type="button" onclick="previewsel('selq')" ><?php echo _("Preview Selected" ); ?></button>
@@ -1492,7 +1492,7 @@ if ($overwriteBody==1) {
 		<?php echo _("or") ?> <button type="button" onClick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&selfrom=lib'"><?php echo _("Select From Libraries"); ?></button>
 		<br/>
 
-		<?php echo _('Check'); ?>: <a href="#" onclick="return chkAllNone('selq','nchecked[]',true)"><?php echo _('All'); ?></a> <a href="#" onclick="return chkAllNone('selq','nchecked[]',false)"><?php echo _('None'); ?></a>
+		<?php echo _('Check'); ?>: <button type="button" class="linkbutton" onclick="return chkAllNone('selq','nchecked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('selq','nchecked[]',false)"><?php echo _('None'); ?></button>
 		<button name="add" type="submit" /><?php echo _("Add") ?></button>
 		<button name="addquick" type="submit" ><?php echo _("Add Selected (using defaults)"); ?></button>
 		<button type="button" onclick="previewsel('selq')" ><?php echo _("Preview Selected") ?></button>
@@ -1556,7 +1556,7 @@ if ($overwriteBody==1) {
 ?>
 		<h3><?php echo _('Choose assessments to take questions from'); ?></h3>
 		<form id="sela" method=post action="addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>">
-		<?php echo _('Check'); ?>: <a href="#" onclick="return chkAllNone('sela','achecked[]',true)"><?php echo _('All'); ?></a> <a href="#" onclick="return chkAllNone('sela','achecked[]',false)"><?php echo _('None'); ?></a>
+		<?php echo _('Check'); ?>: <button type="button" class="linkbutton" onclick="return chkAllNone('sela','achecked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('sela','achecked[]',false)"><?php echo _('None'); ?></button>
 		<input type=submit value="<?php echo _("Use these Assessments") ?>" /> <?php echo _('or'); ?>
 		<input type=button value="<?php echo _("Select From Libraries") ?>" onClick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&selfrom=lib'">
 

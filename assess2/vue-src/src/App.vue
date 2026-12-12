@@ -9,13 +9,22 @@
     <!-- unmounted entirely once the attempt is claimed elsewhere -->
     <router-view v-if="assessInfoLoaded && !claimLost"/>
 
+    <alert-dialog
+      v-if="isStatusMsg"
+      :msg="errorMsg"
+      :lastpos="lastPos"
+    />
     <error-dialog
-      v-if="hasError"
+      v-else-if="hasError"
       :errormsg="errorMsg"
       :lastpos="lastPos"
       @clearerror="clearError"
     />
-    <claim-overlay v-if="claimLost || claimOffline" :lost="claimLost"/>
+    <!-- teleported out of #app, which is inert while blocked; an inert
+      ancestor would hide the overlay from screenreaders too -->
+    <teleport to="body">
+      <claim-overlay v-if="claimLost || claimOffline" :lost="claimLost"/>
+    </teleport>
     <due-dialog v-if="showDueDialog"/>
     <confirm-dialog
       v-if="confirmObj !== null"
@@ -29,6 +38,7 @@
 <script>
 import { store, actions } from '@/basicstore';
 import ErrorDialog from '@/components/ErrorDialog.vue';
+import AlertDialog from '@/components/AlertDialog.vue';
 import DueDialog from '@/components/DueDialog.vue';
 import ClaimOverlay from '@/components/ClaimOverlay.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -37,6 +47,7 @@ import './assess2.css';
 export default {
   components: {
     ErrorDialog,
+    AlertDialog,
     DueDialog,
     ClaimOverlay,
     ConfirmDialog
@@ -64,6 +75,13 @@ export default {
     },
     errorMsg () {
       return store.errorMsg;
+    },
+    isStatusMsg () {
+      // messages for actions that proceed on their own, so nothing to dismiss.
+      // If the action then fails, handleError replaces errorMsg and the
+      // regular ErrorDialog takes over.
+      return (store.errorMsg === 'timesup_submitting' ||
+        store.errorMsg === 'workafter_submitting');
     },
     confirmObj () {
       return store.confirmObj;

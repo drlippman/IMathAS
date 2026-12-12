@@ -24,14 +24,14 @@
 	$cansendmsgs = false;
 	$threadsperpage = $listperpage;
 
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
-	if (isset($_POST['read']) && !empty($_POST['checked'])) {
+	if (isset($_POST['read']) && !empty($_POST['checked']) && is_array($_POST['checked'])) {
 		$checklist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("UPDATE imas_msgs SET viewed=1 WHERE id IN ($checklist) AND viewed=0 AND msgto=?");
 		$stm->execute(array($userid));
 	}
-	if (isset($_POST['remove']) && !empty($_POST['checked'])) {
+	if (isset($_POST['remove']) && !empty($_POST['checked']) && is_array($_POST['checked'])) {
 		$checklist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("DELETE FROM imas_msgs WHERE id IN ($checklist) AND deleted=1 AND msgto=?");
 		$stm->execute(array($userid));
@@ -53,7 +53,7 @@
 
 	<form id="qform" method="post" action="newmsglist.php?cid=<?php echo $cid;?>">
 
-	Check: <a href="#" onclick="return chkAllNone('qform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)">None</a>
+	Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
 	With Selected: <input type=submit name="read" value="Mark as Read">
 	<input type=submit name="remove" value="Delete">
 
@@ -75,7 +75,7 @@
 					echo '</tbody></table>';
 				}
 				echo '<h3>Course: '.Sanitize::encodeStringForDisplay($line['name']).'</h3>';
-				echo '<table class="gb"><thead><tr><th></th><th>Message</th><th>Replied</th><th>From</th><th>Course</th><th>Sent</th></tr></thead><tbody>';
+				echo '<table class="gb narrowcards"><thead><tr><th></th><th class="cardtitle">Message</th><th>Replied</th><th>From</th><th>Course</th><th>Sent</th></tr></thead><tbody>';
 				$lastcourse = $line['name'];
 			}
 			if (trim($line['title'])=='') {

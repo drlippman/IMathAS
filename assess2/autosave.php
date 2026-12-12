@@ -36,30 +36,35 @@ if ($isActualTeacher && isset($_GET['uid'])) {
   $uid = $userid;
 }
 $qns = null;
+$lastloaded = null;
+$timeactive = null;
+$verification = null;
 
 if (isset($_POST['autosave-tosaveqn'])) {
     check_for_required('POST', array('autosave-tosaveqn', 'autosave-lastloaded'));
-    $qns = json_decode($_POST['autosave-tosaveqn'], true);
-    $lastloaded = json_decode($_POST['autosave-lastloaded'], true);
-    $verification = json_decode($_POST['autosave-verification'], true);
-    if ($_POST['autosave-timeactive'] == '') {
+    $qns = json_decode(Sanitize::onlyString($_POST['autosave-tosaveqn']), true);
+    $lastloaded = json_decode(Sanitize::onlyString($_POST['autosave-lastloaded']), true);
+    $verification = json_decode(Sanitize::onlyString($_POST['autosave-verification'] ?? ''), true);
+    $taRaw = Sanitize::onlyString($_POST['autosave-timeactive'] ?? '');
+    if ($taRaw == '') {
         $timeactive = [];
     } else {
-        $timeactive = json_decode($_POST['autosave-timeactive'], true);
+        $timeactive = json_decode($taRaw, true);
     }
 } else if (isset($_POST['tosaveqn'])) { // deprecated
     check_for_required('POST', array('tosaveqn', 'lastloaded'));
-    $qns = json_decode($_POST['tosaveqn'], true);
-    $lastloaded = json_decode($_POST['lastloaded'], true);
-    $verification = json_decode($_POST['verification'], true);
-    if ($_POST['timeactive'] == '') {
+    $qns = json_decode(Sanitize::onlyString($_POST['tosaveqn']), true);
+    $lastloaded = json_decode(Sanitize::onlyString($_POST['lastloaded']), true);
+    $verification = json_decode(Sanitize::onlyString($_POST['verification'] ?? ''), true);
+    $taRaw = Sanitize::onlyString($_POST['timeactive'] ?? '');
+    if ($taRaw == '') {
         $timeactive = [];
     } else {
-        $timeactive = json_decode($_POST['timeactive'], true);
+        $timeactive = json_decode($taRaw, true);
     }
 }
 
-if ($qns === null || $lastloaded === null || $timeactive === null) {
+if (!is_array($qns) || !is_array($lastloaded) || !is_array($timeactive)) {
   echo '{"error": "invalid_params"}';
   exit;
 }

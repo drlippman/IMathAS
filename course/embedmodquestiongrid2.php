@@ -9,7 +9,7 @@
 		echo "You are not authorized to view this page";
 		exit;
     }
-    $aid = intval($_GET['aid']);
+    $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 
 	//get defaults
 	$query = "SELECT defpoints,defattempts,showhints,showwork,ver FROM imas_assessments ";

@@ -127,7 +127,7 @@ function mfa_verify($mfadata, $formaction, $uid = 0, $showtrust = true, $admin =
         echo _("Too many failed attempts.  Wait a minute and try again");
         exit;
     }
-    if (mfa_checkCode($mfadata, $_POST['mfatoken'], $uid, false)) {
+    if (mfa_checkCode($mfadata, Sanitize::onlyString($_POST['mfatoken'] ?? ''), $uid, false)) {
         if ($uid > 0) {
             require_once __DIR__.'/GoogleAuthenticator.php';
             $MFA = new GoogleAuthenticator();

@@ -11,6 +11,9 @@
         tabindex="-1"
         @click.stop
       >
+        <div class="sr-only" id="confirm_hdr">
+          {{ $t('confirm-confirm') }}
+        </div>
         <div class="pane-body" id="confirm_body">
           <p>
             {{ confirmBody }}

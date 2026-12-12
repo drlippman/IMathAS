@@ -572,8 +572,8 @@ if ($myrights<20) {
 	}
 }
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/accessibletree.js?v=072126\"></script>\n";
-$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=072126" type="text/css" />';
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/accessibletree.js?v=112926\"></script>\n";
+$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=112926" type="text/css" />';
 
 /******* begin html output ********/
 require_once "../header.php";
@@ -776,7 +776,7 @@ if ($overwriteBody==1) {
 
 	<form id="qform" method=post action="managelibs.php?cid=<?php echo $cid ?>">
 		<div style="margin: 10px 0">
-			Check: <a href="#" onclick="treeWidget.unselectAll();return false;">None</a>
+			Check: <button type="button" class="linkbutton" onclick="treeWidget.unselectAll();return false;">None</button>
 			<span class="dropdown">
 				<a role=button tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
 				<?php echo _('With Selected');?>

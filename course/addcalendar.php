@@ -17,24 +17,24 @@ if (isset($_GET['tb'])) {
 }
 
 if (!(isset($teacherid))) {
-	$overwriteBody = 1;
-	$body = "You need to log in as a teacher to access this page";
+	echo "You need to log in as a teacher to access this page";
+	exit;
 } elseif (!(isset($_GET['cid']))) {
-	$overwriteBody = 1;
-	$body = "You need to access this page from the link on the course page";
+	echo "You need to access this page from the link on the course page";
+	exit;
 } elseif (isset($_GET['remove'])) { // a valid delete request loaded the page
 	require_once "delitembyid.php";
 	$DBH->beginTransaction();
 	$cid = Sanitize::courseId($_GET['cid']);
-	$block = $_GET['block'];
+	$block = Sanitize::onlyString($_GET['block'] ?? '0');
 
-	$itemid = Sanitize::onlyInt($_GET['id']);
+	$itemid = Sanitize::onlyInt($_GET['id'] ?? 0);
 	delitembyid($itemid);
 	removeItemFromItemorder($cid,$itemid,$block);
 	$DBH->commit();
 } else {
 	$DBH->beginTransaction();
-	$block = $_GET['block'];
+	$block = Sanitize::onlyString($_GET['block'] ?? '0');
 	$cid = Sanitize::courseId($_GET['cid']);
 	$query = "INSERT INTO imas_items (courseid,itemtype) VALUES ";
 	$query .= "(:courseid, 'Calendar');";
@@ -49,7 +49,11 @@ if (!(isset($teacherid))) {
 	$blocktree = explode('-',$block);
 	$sub =& $items;
 	for ($i=1;$i<count($blocktree);$i++) {
-		$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+		$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+			break;
+		}
+		$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 	}
 	if ($totb=='b') {
 		$sub[] = $itemid;

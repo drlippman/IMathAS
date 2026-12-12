@@ -1,6 +1,10 @@
 <?php
 require_once "../init.php";
-$tohide = Sanitize::courseId($_GET['tohide']);
+$tohide = Sanitize::onlyInt($_GET['tohide'] ?? 0);
+if ($tohide <= 0) {
+	echo "FAIL";
+	exit;
+}
 if (!isset($_GET['type'])) {
 	$type = 'take';
 } else {

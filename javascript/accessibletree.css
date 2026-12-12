@@ -28,7 +28,10 @@
     width: 16px;
 }
 
-.tree-item-content:focus {
+.tree-item:focus {
+    outline: none;
+}
+.tree-item:focus > .tree-item-content {
     outline: 2px solid #0066cc;
     outline-offset: -2px;
 }
@@ -146,6 +149,6 @@ span.fedico {
 .tree-item-content .dropdown {
     display: none;
 }
-[tabindex="0"].tree-item-content .dropdown, .tree-item-content:hover .dropdown {
+.tree-item[tabindex="0"] > .tree-item-content .dropdown, .tree-item-content:hover .dropdown {
     display: inline;
 }

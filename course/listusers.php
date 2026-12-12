@@ -12,9 +12,9 @@ require_once "../includes/sectiondates.php";
 /*** pre-html data manipulation, including function code *******/
 
 //set some page specific variables and counters
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 if (isset($_GET['secfilter'])) {
-	$secfilter = $_GET['secfilter'];
+	$secfilter = Sanitize::onlyString($_GET['secfilter']);
 	$_SESSION[$cid.'secfilter'] = $secfilter;
 } else if (isset($_SESSION[$cid.'secfilter'])) {
 	$secfilter = $_SESSION[$cid.'secfilter'];
@@ -22,10 +22,10 @@ if (isset($_GET['secfilter'])) {
 	$secfilter = -1;
 }
 if (isset($_GET['rmode'])) {
-	$rmode = $_GET['rmode'];
+	$rmode = Sanitize::onlyInt($_GET['rmode']);
 	$_SESSION[$cid.'rmode'] = $rmode;
 } else if (isset($_SESSION[$cid.'rmode'])) {
-	$rmode = $_SESSION[$cid.'rmode'];
+	$rmode = Sanitize::onlyInt($_SESSION[$cid.'rmode']);
 } else {
 	$rmode = 0;
 }
@@ -47,7 +47,7 @@ if (!isset($CFG['GEN']['allowinstraddtutors'])) {
 }
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
-    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
 if (!isset($teacherid)) { // loaded by a NON-teacher
 	$overwriteBody=1;
@@ -62,7 +62,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 	}
 	if (isset($_POST['lockinstead'])) {
 		$_GET['action'] = "lock";
-		$_POST['tolock'] = $_POST['tounenroll'] ?? $_GET['uid'];
+		$_POST['tolock'] = $_POST['tounenroll'] ?? $_GET['uid'] ?? '';
 	}
 
 	if (isset($_GET['assigncode'])) {
@@ -832,7 +832,7 @@ if ($overwriteBody==1) {
 		window.location = "listusers.php?cid="+cid+"&rmode="+rmode;
 	}
 	</script>
-	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=112426"></script>
+	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=120326"></script>
 	<div class="cpmid">
 	<?php
 	echo '<span class="column" style="width:auto;">';
@@ -876,7 +876,7 @@ if ($overwriteBody==1) {
 	?>
 	<form id="qform" method=post action="listusers.php?cid=<?php echo $cid ?>">
 	<?php
-	echo _('Check:'), ' <a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('All'), '</a> <a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Non-locked'), '</a> <a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('None'), '</a> ';
+	echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('All'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Non-locked'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('None'), '</button> ';
 	echo '<span class="dropdown">';
 	echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
 	echo _('With Selected').'</a>';
@@ -938,12 +938,14 @@ if ($overwriteBody==1) {
 			$icons = '';
 			$numstu++;
 			if ($line['locked']>0) {
-				$icons .= '<img src="'.$staticroot.'/img/lock.png" alt="'._('Locked').'" title="'._('Locked').'"/>';
+				$t = _('Locked');
+				$icons .= '<img src="'.$staticroot.'/img/lock.svg" width="12" height="12" alt="'.$t.'" title="'.$t.'" class="mida"/>';
 			} else {
 				$numunlocked++;
 			}
 			if ($line['timelimitmult']!=1 || $line['latepassmult']!=1) {
-				$icons .= '<img src="'.$staticroot.'/img/time.png" alt="'._('Has a time limit or latepass multiplier set').'" title="'._('Has a time limit or latepass multiplier set').'"/> ';
+				$t = _('Has a time limit or latepass multiplier set');
+				$icons .= '<img src="'.$staticroot.'/img/time.svg" width="12" height="12" alt="'.$t.'" title="'.$t.'" class="mida"/> ';
 			}
 			if ($icons != '') {
 				$icons = '<a href="listusers.php?cid='.$cid.'&chgstuinfo=true&uid='.Sanitize::onlyInt($line['userid']).'">'.$icons.'</a>';

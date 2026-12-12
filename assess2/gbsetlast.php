@@ -97,6 +97,6 @@ if (!empty($changes)) {
 $assess_record->updateLTIscore(true, false);
 
 //prep date display
-prepDateDisp($assessInfoOut);
+prepDateDisp($out);
 
 echo json_encode($out, JSON_INVALID_UTF8_IGNORE);

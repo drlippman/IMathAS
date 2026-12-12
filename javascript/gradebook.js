@@ -44,7 +44,7 @@ function chglinktoggle() {
 }
 function setupGBpercents() {
   var colpts = [];
-  $("thead th").each(function(i,el) {
+  $("thead tr:first-child th").each(function(i,el) {
 	let col = el.cellIndex;
   	if (el.className.match(/nocolorize/)) {
   		colpts[col] = -1;
@@ -355,4 +355,16 @@ function unhighlightrow(el) {
 }
 function postGBform(val) {
 	$("#qform").append($("<input>", {name:"posted", value:val, type:"hidden"})).submit();
+}
+
+// two-row sticky header: offset the second row by the height of the first
+function gbSetHdrOffset() {
+	var t = document.getElementById("myTable");
+	if (!t || !t.tHead || t.tHead.rows.length < 2) { return; }
+	var set = function () {
+		t.style.setProperty("--hdr1h", t.tHead.rows[0].getBoundingClientRect().height + "px");
+	};
+	set();
+	window.addEventListener("resize", set);
+	if (window.ResizeObserver) { new ResizeObserver(set).observe(t.tHead.rows[0]); }
 }

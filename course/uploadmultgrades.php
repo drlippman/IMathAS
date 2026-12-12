@@ -27,9 +27,19 @@ if (!(isset($teacherid))) {
 } else {	//PERMISSIONS ARE OK, PERFORM DATA MANIPULATION
 	$cid = Sanitize::courseId($_GET['cid']);
 	if (isset($_POST['filekey'])) {
+		if (empty($_POST['addcol'])) {
+			echoSimplePage(_('No columns selected to add'), _('Error'));
+			exit;
+		}
+		if (!isset($_POST['sidcol']) || !is_numeric($_POST['sidcol']) || intval($_POST['sidcol']) < 1 ||
+			!isset($_POST['headerrows']) || !is_numeric($_POST['headerrows']) || intval($_POST['headerrows']) < 0
+		) {
+			echoSimplePage(_('Invalid column or header row setting'), _('Error'));
+			exit;
+		}
 		//already uploaded file, ready for official upload
-    $filekey = Sanitize::simpleASCII($_POST['filekey']);
-    $uploadfile = getimportfilepath($filekey);
+		$filekey = Sanitize::simpleASCII($_POST['filekey']);
+		$uploadfile = getimportfilepath($filekey);
 
 		$stm = $DBH->prepare("SELECT imas_users.id,imas_users.SID FROM imas_users JOIN imas_students ON imas_students.userid=imas_users.id WHERE imas_students.courseid=:courseid");
 		$stm->execute(array(':courseid'=>$cid));
@@ -75,10 +85,11 @@ if (!(isset($teacherid))) {
 		$addsvals = array();
 		if (count($gbitemid)>0) {
 			$handle = fopen_utf8($uploadfile,'r');
-			for ($i = 0; $i<$_POST['headerrows']; $i++) {
+			$headerrows = intval($_POST['headerrows']);
+			for ($i = 0; $i<$headerrows; $i++) {
 				$line = fgetcsv($handle,4096, ',', '"', '');
 			}
-			$sidcol = $_POST['sidcol'] - 1;
+			$sidcol = intval($_POST['sidcol']) - 1;
 			while ($line = fgetcsv($handle, 4096, ',', '"', '')) { //for each student
 				if ($line[$sidcol]=='' || !isset($useridarr[$line[$sidcol]])) {
 					//echo "breaking 1";
@@ -236,7 +247,7 @@ if ($overwriteBody==1) {
 			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="show after time"></span><BR class=form>
 
-		<p>Check: <a href="#" onclick="return chkAllNone('qform','addcol[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','addcol[]',false)">None</a></p>
+		<p>Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','addcol[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','addcol[]',false)">None</button></p>
 
 		<table class="gb">
         <caption class="sr-only">Grades to import</caption>

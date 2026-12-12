@@ -17,6 +17,7 @@ function showUserPrefsForm($limited = false) {
 		'0'=>_('Calculator-style linear display, like x^2/3'));
 	$prefs['graphdisp'] = array(
 		'1'=>_('SVG in browser - highest quality'),
+		'3'=>_('Text-explorable SVG, text alternatives otherwise'),
 		'2'=>_('Imaged-based - visual alternative'),
 		'0'=>_('Text alternatives - tables or charts in place of graphs'));
 	$prefs['drawentry'] = array(
@@ -138,11 +139,13 @@ function storeUserPrefs() {
 		'usertheme'=>0,
 		'livepreview'=>0);
 	foreach($prefdefaults as $k=>$v) {
-		$_SESSION['userprefs'][$k] = $_POST[$k];
+		if (!isset($_POST[$k])) { continue; }
+		$pval = Sanitize::onlyString($_POST[$k]);
+		$_SESSION['userprefs'][$k] = $pval;
 		if (isset($CFG['UP'][$k])) {
 			$prefdefaults[$k] = $CFG['UP'][$k];
 		}
-		if (strcmp($_POST[$k],$prefdefaults[$k])==0) { //selected default
+		if (strcmp($pval, (string)$prefdefaults[$k])==0) { //selected default
 			if (isset($currentuserprefs[$k])) {
 				$stm = $DBH->prepare("DELETE FROM imas_user_prefs WHERE id=:id");
 				$stm->execute(array(':id'=>$currentuserprefs[$k][0]));
@@ -153,25 +156,28 @@ function storeUserPrefs() {
 			}
 		} else {
 			if (isset($currentuserprefs[$k])) {
-				if (strcmp($currentuserprefs[$k][1],$_POST[$k])!=0) {
+				if (strcmp((string)$currentuserprefs[$k][1], $pval)!=0) {
 					//new value - update
 					$stm = $DBH->prepare("UPDATE imas_user_prefs SET value=:value WHERE id=:id");
-					$stm->execute(array(':value'=>$_POST[$k], ':id'=>$currentuserprefs[$k][0]));
+					$stm->execute(array(':value'=>$pval, ':id'=>$currentuserprefs[$k][0]));
 				}
 			} else { //no current value - create new pref entry
 				$stm = $DBH->prepare("INSERT INTO imas_user_prefs (item,value,userid) VALUES (:item,:value,:userid)");
-				$stm->execute(array(':item'=>$k, ':value'=>$_POST[$k], ':userid'=>$userid));
+				$stm->execute(array(':item'=>$k, ':value'=>$pval, ':userid'=>$userid));
 			}
 		}
 	}
 	//use timezone from form - either browser reported or set val
+	$tzname = '';
     if (isset($_POST['settimezone'])) {
         $tzname = Sanitize::stripHtmlTags($_POST['settimezone']);
-        if (date_default_timezone_set($_POST['settimezone'])) {
+        if ($tzname !== '' && @date_default_timezone_set($tzname)) {
             $_SESSION['tzname'] = $tzname;
+        } else {
+            $tzname = '';
         }
     }
-	if ($_POST['tztype']==2) { //using a permanant fixed timezone - record it
+	if (($_POST['tztype'] ?? 0) == 2 && $tzname !== '') { //using a permanant fixed timezone - record it
 		$_SESSION['userprefs']['tzname'] = $tzname;
 		if (isset($currentuserprefs['tzname'])) {
 			$stm = $DBH->prepare("UPDATE imas_user_prefs SET value=:value WHERE id=:id");

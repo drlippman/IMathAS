@@ -1548,11 +1548,11 @@ function generateTable() {
                         (curitems[j][0]=="text" ? 'aria-label="' + _('Text segment') + '"' : '') +
                         '/></td><td>';
                     html +=
-                        '<a href="#" onclick="return ungroupitem(\'' +
+                        '<button type="button" class="linkbutton" onclick="return ungroupitem(\'' +
                         i +
                         "-" +
                         j +
-                        "');\">Ungroup</a>"; //FIX
+                        "');\">Ungroup</button>"; //FIX
                 }
                 html += "</td>";
             }
@@ -1668,11 +1668,11 @@ function generateTable() {
                 //	html += "<td></td>";
                 //} else {
                 html +=
-                    '<td class=c><a href="#" onclick="return removeitem(\'' +
+                    '<td class=c><button type="button" class="linkbutton" onclick="return removeitem(\'' +
                     i +
                     "');\">" +
                     _("Remove") +
-                    "</a></td>";
+                    "</button></td>";
                 //}
             } else {
                 var tdtitle = '';

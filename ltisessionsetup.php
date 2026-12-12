@@ -10,14 +10,17 @@ if ($_SERVER['HTTP_HOST'] != 'localhost') {
 	}
 }
 session_start();
-$redir = Sanitize::url($_GET['redirect_url'] ?? '#');
+$redir = Sanitize::url($_GET['redirect_url'] ?? '');
+if ($redir !== '' && !preg_match('/^https?:\/\//i', $redir)) {
+	$redir = '';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <script type="text/javascript">
 function redirect() {
-	window.location = "<?php echo $redir; ?>";
+	window.location = "<?php echo Sanitize::encodeStringForJavascript($redir); ?>";
 }
 </script>
 </head>
@@ -27,7 +30,7 @@ if (empty($redir)) {
 } else {
 ?>
 <body onload="redirect()">
-<?php echo _("Redirecting you back to your LMS...<br/>If you aren't redirected in 5 seconds, %s click here %s."),"<a href=\"$redir\">","</a>" ?>
+<?php printf(_("Redirecting you back to your LMS...<br/>If you aren't redirected in 5 seconds, %s click here %s."), "<a href=\"" . Sanitize::encodeUrlForHref($redir) . "\">", "</a>"); ?>
 </body>
 <?php
 }

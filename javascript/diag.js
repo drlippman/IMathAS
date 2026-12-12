@@ -22,9 +22,9 @@ function additem(inloc,outloc) {
 	newtd.innerHTML = html;
 	newn.appendChild(newtd);
 
-	html = "  <a href='#' onclick=\"return removeitem('"+newid+"','"+outloc+"')\">Remove</a>";
-	html += " <a href='#' onclick=\"return moveitemup('"+newid+"','"+outloc+"')\">Move up</a>";
-	html += " <a href='#' onclick=\"return moveitemdown('"+newid+"','"+outloc+"')\">Move down</a>";
+	html = "  <button type='button' class='linkbutton' onclick=\"return removeitem('"+newid+"','"+outloc+"')\">Remove</button>";
+	html += " <button type='button' class='linkbutton' onclick=\"return moveitemup('"+newid+"','"+outloc+"')\">Move up</button>";
+	html += " <button type='button' class='linkbutton' onclick=\"return moveitemdown('"+newid+"','"+outloc+"')\">Move down</button>";
 	newtd = document.createElement("td");
 	newtd.innerHTML = html;
 	newn.appendChild(newtd);

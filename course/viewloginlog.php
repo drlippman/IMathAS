@@ -5,11 +5,11 @@
 require_once "../init.php";
 
 
-$cid = intval($_GET['cid']);
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
 if (isset($studentid)) {
 	$uid = $userid;
 } else if (isset($teacherid) || isset($tutorid)) {
-	$uid = intval($_GET['uid']);
+	$uid = Sanitize::onlyInt($_GET['uid'] ?? 0);
 } else {
 	exit;
 }

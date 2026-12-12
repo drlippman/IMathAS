@@ -365,10 +365,14 @@ if (!(isset($teacherid))) {
 				if ($_POST['addto']=="none") {
 					array_splice($items,$_POST['addwhere']=='top' ? 0 : count($items),0,$newitems);
 				} else {
-					$blocktree = explode('-',$_POST['addto']);
+					$blocktree = explode('-', Sanitize::onlyString($_POST['addto'] ?? ''));
 					$sub =& $items;
 					for ($i=1;$i<count($blocktree);$i++) {
-						$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+						$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+						if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+							break;
+						}
+						$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 					}
 					array_splice($sub,$_POST['addwhere']=='top' ? 0 : count($sub),0,$newitems);
 				}
@@ -479,8 +483,8 @@ if (!(isset($teacherid))) {
 
 if (!isset($_GET['loadothers']) && !isset($_GET['loadothergroup'])) {
 $placeinhead = '<script src="'.$staticroot.'/javascript/copyitemslist.js?v=081125" type="text/javascript"></script>';
-$placeinhead .= '<script src="'.$staticroot.'/javascript/accessibletree.js?v=072126"></script>';
-$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=072126" type="text/css" />';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/accessibletree.js?v=112926"></script>';
+$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=112926" type="text/css" />';
 
 require_once "../header.php";
 }
@@ -500,7 +504,7 @@ if ($overwriteBody==1) {
 	<input type=hidden name=ekey id=ekey value="<?php echo Sanitize::encodeStringForDisplay($_POST['ekey'] ?? ''); ?>">
 	<input type=hidden name=ctc id=ctc value="<?php echo Sanitize::encodeStringForDisplay($ctc); ?>">
 	<h2>Select Calendar Items to Copy</h2>
-	Check: <a href="#" onclick="return chkAllNone('qform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)">None</a>
+	Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
 
 	<table cellpadding=5 class=gb>
     <caption class="sr-only">Calendar Items</caption>
@@ -579,7 +583,7 @@ $excludeAssess = ($sourceUIver > $destUIver);
 	<div id="selectitemstocopy" <?php echo $excludeAssess?'':'style="display:none"';?>>
 	
 
-	<p><?php echo _('Check'); ?>: <a href="#" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All'); ?></a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None'); ?></a></p>
+	<p><?php echo _('Check'); ?>: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None'); ?></button></p>
 
 	<table cellpadding=5 class=gb>
     <caption class="sr-only">Course Items</caption>

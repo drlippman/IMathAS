@@ -5,12 +5,21 @@
 require_once "../init.php";
 
 
-$cid = intval($_GET['cid']);
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
 if (isset($studentid)) {
 	$uid = $userid;
 } else if (isset($teacherid) || isset($tutorid)) {
-	$uid = intval($_GET['uid']);
+	$uid = Sanitize::onlyInt($_GET['uid'] ?? 0);
 } else {
+	exit;
+}
+
+$stm = $DBH->prepare("SELECT iu.LastName,iu.FirstName FROM imas_users AS iu
+	JOIN imas_students AS istu ON istu.userid=iu.id WHERE iu.id=:id AND istu.courseid=:cid");
+$stm->execute(array(':id'=>$uid, ':cid'=>$cid));
+$userrow = $stm->fetch(PDO::FETCH_NUM);
+if ($userrow === false) {
+	echoSimplePage(_('Invalid user'), _('Error'));
 	exit;
 }
 
@@ -36,10 +45,7 @@ echo "<div class=\"breadcrumb\">$curBreadcrumb</div>";
 echo '<div id="headerloginlog" class="pagetitle"><h1>'.$pagetitle. '</h1></div>';
 
 echo '<div class="cpmid"><a href="viewloginlog.php?cid='.$cid.'&uid='.$uid.$from.'">View Login Log</a></div>';
-$stm = $DBH->prepare("SELECT LastName,FirstName FROM imas_users WHERE id=:id");
-$stm->execute(array(':id'=>$uid));
-$row = $stm->fetch(PDO::FETCH_NUM);
-echo '<h2>Activity Log for <span class="pii-full-name">'.Sanitize::encodeStringForDisplay($row[0]).', '.Sanitize::encodeStringForDisplay($row[1]).'</span></h2>';
+echo '<h2>Activity Log for <span class="pii-full-name">'.Sanitize::encodeStringForDisplay($userrow[0]).', '.Sanitize::encodeStringForDisplay($userrow[1]).'</span></h2>';
 
 
 $actions = array();
@@ -213,7 +219,13 @@ foreach ($actions as $r) {
 	case 'assess':
 		$actionmsg =  'Started/resumed assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
 		if ($r[3] !== '') {
-			$actionmsg .= ' <span class=small>(from ' . Sanitize::encodeStringForDisplay($r[3]) .')</span>';
+			// info is IP identifier, optionally followed by :attempt number
+			$infoparts = explode(':', $r[3]);
+			$actionmsg .= ' <span class=small>(from ' . Sanitize::encodeStringForDisplay($infoparts[0]);
+			if (isset($infoparts[1])) {
+				$actionmsg .= ', ' . sprintf(_('attempt %d'), $infoparts[1]);
+			}
+			$actionmsg .= ')</span>';
 		}
 		break;
     case 'assessreview':
