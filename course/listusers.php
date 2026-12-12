@@ -71,22 +71,26 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		$pagetitle = _('Assign Section/Code Numbers');
 
 		if (isset($_POST['submit'])) {
-			$keys = array_keys($_POST['sec'] ?? []);
+			$keys = (isset($_POST['sec']) && is_array($_POST['sec'])) ? array_keys($_POST['sec']) : [];
+			$secNewArr = is_array($_POST['sec_new'] ?? null) ? $_POST['sec_new'] : [];
+			$codeArr = is_array($_POST['code'] ?? null) ? $_POST['code'] : [];
+			$uidArr = is_array($_POST['uid'] ?? null) ? $_POST['uid'] : [];
 			$existingsections = getCourseSections($cid);
 			foreach ($keys as $stuid) {
-				$_POST['sec'][$stuid] = resolveSectionInput($cid, $_POST['sec'][$stuid], $_POST['sec_new'][$stuid] ?? '', $existingsections);
+				$_POST['sec'][$stuid] = resolveSectionInput($cid, $_POST['sec'][$stuid], $secNewArr[$stuid] ?? '', $existingsections);
 				if ($_POST['sec'][$stuid]=='') {
 					$_POST['sec'][$stuid] = null;
 			  }
-				if ($_POST['code'][$stuid]=='') {
-					$_POST['code'][$stuid] = null;
-				}
+				$codeVal = Sanitize::onlyString($codeArr[$stuid] ?? '');
+				$codeArr[$stuid] = ($codeVal === '') ? null : $codeVal;
             }
             require_once '../includes/setSectionGroups.php';
 			foreach ($keys as $stuid) {
 				$stm = $DBH->prepare("UPDATE imas_students SET section=:section,code=:code WHERE id=:id AND courseid=:courseid ");
-                $stm->execute(array(':section'=>$_POST['sec'][$stuid], ':code'=>$_POST['code'][$stuid], ':id'=>$stuid, ':courseid'=>$cid));
-                setSectionGroups($_POST['uid'][$stuid], $cid, $_POST['sec'][$stuid]);
+                $stm->execute(array(':section'=>$_POST['sec'][$stuid], ':code'=>$codeArr[$stuid], ':id'=>$stuid, ':courseid'=>$cid));
+                if (isset($uidArr[$stuid])) {
+                    setSectionGroups(Sanitize::onlyInt($uidArr[$stuid]), $cid, $_POST['sec'][$stuid]);
+                }
 			}
 			require_once '../includes/validatesections.php';
 			validateSections($cid);
@@ -309,7 +313,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 				$msgout = '<p>' . _('Username, name, email, and password left unchanged.') . '</p>';
 			}
 			$code = $_POST['code'];
-			$section = resolveSectionInput($cid, $_POST['section'], $_POST['section_new'] ?? '');
+			$section = resolveSectionInput($cid, $_POST['section'] ?? '', $_POST['section_new'] ?? '');
 			if (trim($_POST['code'])==='') {
 				$code = null;
 			}

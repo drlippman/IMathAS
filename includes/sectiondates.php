@@ -17,7 +17,7 @@ function sectionDateFields($itemtype) {
 
 // normalize a section name for comparison
 function sectionKey($section) {
-	return mb_strtolower(trim((string) $section));
+	return mb_strtolower(trim(Sanitize::onlyString($section)));
 }
 
 /**
@@ -58,7 +58,7 @@ function getCourseSections($cid) {
  * $existing may be passed (result of getCourseSections) to avoid a re-query.
  */
 function canonicalSectionName($cid, $name, $existing = null) {
-	$name = trim(Sanitize::simpleString(trim((string) $name)));
+	$name = trim(Sanitize::simpleString(trim(Sanitize::onlyString($name))));
 	$name = trim(mb_substr($name, 0, 40));
 	if ($name === '') { return ''; }
 	if ($existing === null) {
@@ -100,7 +100,7 @@ function clearSectionDatesCache() {
 function loadSectionDates($cid, $section) {
 	global $DBH;
 	$cache = &sectionDatesCache('dates');
-	$section = trim((string) $section);
+	$section = trim(Sanitize::onlyString($section));
 	$k = $cid . '|' . sectionKey($section);
 	if (isset($cache[$k])) {
 		return $cache[$k];
@@ -145,7 +145,7 @@ function loadAllSectionDates($cid) {
 function loadSectionItemDates($cid, $section) {
 	global $DBH;
 	$out = array();
-	$section = trim((string) $section);
+	$section = trim(Sanitize::onlyString($section));
 	if ($section === '') { return $out; }
 	$query = "SELECT items.id,se.itemtype,se.startdate,se.enddate,se.LPcutoff,se.postby,se.replyby
 		FROM imas_section_exceptions AS se JOIN imas_items AS items
@@ -285,7 +285,7 @@ function deleteSectionDates($itemtype, $itemid, $section = null) {
  */
 function saveSectionDatesFromForm($cid, $itemtype, $itemid, $json, $defaults, $allowed = null) {
 	global $DBH;
-	if ($json === null || $json === '') { return null; }
+	if (!is_string($json) || $json === '') { return null; }
 	$rows = json_decode($json, true);
 	if (!is_array($rows)) { return null; }
 	require_once __DIR__ . '/parsedatetime.php';
@@ -314,7 +314,8 @@ function saveSectionDatesFromForm($cid, $itemtype, $itemid, $json, $defaults, $a
 	$seen = array();
 	foreach ($rows as $r) {
 		if (!is_array($r)) { continue; }
-		$name = (($r['section'] ?? '') === '__new__') ? ($r['newsection'] ?? '') : ($r['section'] ?? '');
+		$sec = Sanitize::onlyString($r['section'] ?? '');
+		$name = ($sec === '__new__') ? Sanitize::onlyString($r['newsection'] ?? '') : $sec;
 		$name = canonicalSectionName($cid, $name, $existing);
 		if ($name === '') { continue; }
 		$k = sectionKey($name);
@@ -324,17 +325,18 @@ function saveSectionDatesFromForm($cid, $itemtype, $itemid, $json, $defaults, $a
 		$new = array();
 		foreach ($fields as $f) {
 			list($modeKey, $dateKey, $timeKey) = $keymap[$f];
-			$mode = (string) ($r[$modeKey] ?? 'inherit');
+			$mode = Sanitize::onlyString($r[$modeKey] ?? 'inherit', 'inherit');
 			if ($allowed !== null && !in_array($f, $allowed, true)) {
 				$mode = 'inherit';
 			}
 			$v = null;
 			if ($mode === 'date') {
-				$d = trim((string) ($r[$dateKey] ?? '')); $t = trim((string) ($r[$timeKey] ?? ''));
+				$d = trim(Sanitize::onlyString($r[$dateKey] ?? ''));
+				$t = trim(Sanitize::onlyString($r[$timeKey] ?? ''));
 				if ($d !== '' && $t !== '' && strtotime($d . ' ' . $t) !== false) {
 					$v = parsedatetime($d, $t, null);
 				}
-			} else if ($mode !== 'inherit' && is_numeric($mode)) {
+			} else if ($mode !== 'inherit' && is_numeric($mode) && (float) $mode >= 0 && (float) $mode <= 2000000000) {
 				$v = (int) $mode;
 			}
 			$new[$f] = $v;
@@ -387,10 +389,10 @@ function saveSectionDatesFromForm($cid, $itemtype, $itemid, $json, $defaults, $a
 function currentDateSection() {
 	global $studentid, $studentinfo, $teacherid, $tutorid, $tutorsection;
 	if (isset($studentid) && !isset($_SESSION['stuview'])) {
-		return trim((string) ($studentinfo['section'] ?? ''));
+		return trim(Sanitize::onlyString($studentinfo['section'] ?? ''));
 	}
 	if (isset($tutorid) && !isset($teacherid)) {
-		return trim((string) ($tutorsection ?? ''));
+		return trim(Sanitize::onlyString($tutorsection ?? ''));
 	}
 	return '';
 }
@@ -402,7 +404,7 @@ function currentDateSection() {
  */
 function applySectionAssessDates($cid, $aid, $section, $vals) {
 	global $DBH;
-	if (trim((string) $section) === '') { return $vals; }
+	if (trim(Sanitize::onlyString($section)) === '') { return $vals; }
 	$map = loadSectionDates($cid, $section);
 	if (!isset($map['A'][$aid])) { return $vals; }
 	$stm = $DBH->prepare('SELECT date_by_lti FROM imas_assessments WHERE id=?');
@@ -419,7 +421,7 @@ function applySectionAssessDates($cid, $aid, $section, $vals) {
  * enddate, postby, replyby, and should have avail; pass $fid if $row has no id.
  */
 function applySectionForumDates($cid, $fid, $section, $row) {
-	if (trim((string) $section) === '') { return $row; }
+	if (trim(Sanitize::onlyString($section)) === '') { return $row; }
 	return applySectionForum($row, loadSectionDates($cid, $section), $fid);
 }
 
@@ -635,9 +637,9 @@ function secNewEntered(inp) {
  * section, or the canonical form of a newly typed name. Returns null for none.
  */
 function resolveSectionInput($cid, $value, $newvalue, $existing = null) {
-	$value = (string) $value;
+	$value = Sanitize::onlyString($value);
 	if ($value === '__new__') {
-		$value = (string) $newvalue;
+		$value = Sanitize::onlyString($newvalue);
 	}
 	$name = canonicalSectionName($cid, $value, $existing);
 	return ($name === '') ? null : $name;

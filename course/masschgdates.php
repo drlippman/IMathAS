@@ -40,7 +40,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		// SECTION MODE SAVE: only fields changed from their prefilled (effective) values are written
 		require_once "../includes/parsedatetime.php";
 		$DBH->beginTransaction(); // all rows and the audit log are saved together
-		$cnt = intval($_POST['chgcnt']);
+		$cnt = is_numeric($_POST['chgcnt']) ? min(50000, max(0, intval($_POST['chgcnt']))) : 0;
 		$defs = array('A'=>array(), 'F'=>array());
 		$stm = $DBH->prepare("SELECT id,name,startdate,enddate,LPcutoff,date_by_lti FROM imas_assessments WHERE courseid=?");
 		$stm->execute(array($cid));
@@ -56,7 +56,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			return parsedatetime($pts[0], $pts[1] ?? '', 0);
 		};
 		for ($i = 0; $i < $cnt; $i++) {
-			$data = explode(',', $_POST['data'.$i] ?? '');
+			if (!isset($_POST['data'.$i]) || !is_string($_POST['data'.$i])) { continue; }
+			$data = explode(',', $_POST['data'.$i]);
 			if (count($data) < 9) { continue; }
 			$type = $data[6];
 			$id = intval($data[7]);

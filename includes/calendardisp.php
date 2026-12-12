@@ -866,7 +866,7 @@ echo '<div id="calwrap">';
 echo '<script type="text/javascript">';
 echo "cid = $cid;";
 if ($calsectionedit) {
-	echo 'calsection = '.json_encode($calsection).';';
+	echo 'calsection = '.json_encode($calsection, JSON_HEX_TAG|JSON_INVALID_UTF8_IGNORE).';';
 }
 echo "var curcalstart = $today;";
 echo "caleventsarr = ".json_encode($jsarr, JSON_HEX_TAG|JSON_INVALID_UTF8_IGNORE).";";

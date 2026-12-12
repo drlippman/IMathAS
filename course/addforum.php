@@ -253,12 +253,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 		}
 		$secchanges = array();
-		if ($_POST['avail']==1 || $_POST['avail']==2) {
+		if ($available==1 || $available==2) {
 			// shown always: only the post-by/reply-by dates can differ by section
 			require_once "../includes/sectiondates.php";
 			$secchanges = saveSectionDatesFromForm($cid, 'F', $newforumid, $_POST['sectiondates_json'] ?? null,
 				array('startdate'=>$startdate, 'enddate'=>$enddate),
-				($_POST['avail']==2) ? array('postby', 'replyby') : null);
+				($available==2) ? array('postby', 'replyby') : null);
 		}
 		if (!empty($_GET['id']) && !empty($oldforum)) {
 			// log only the settings that changed
@@ -638,10 +638,10 @@ if ($overwriteBody==1) {
 		</span><br class="form"/>
 <script type="text/javascript">
 (function() {
-	var options = <?php echo json_encode($sectionOptions, JSON_INVALID_UTF8_IGNORE);?>;
-	var initial = <?php echo json_encode($sectionDatesData, JSON_INVALID_UTF8_IGNORE);?>;
-	var defs = <?php echo json_encode($sectionFormDefaults, JSON_INVALID_UTF8_IGNORE);?>;
-	var staticroot = <?php echo json_encode($staticroot);?>;
+	var options = <?php echo json_encode($sectionOptions, JSON_HEX_TAG | JSON_INVALID_UTF8_IGNORE);?>;
+	var initial = <?php echo json_encode($sectionDatesData, JSON_HEX_TAG | JSON_INVALID_UTF8_IGNORE);?>;
+	var defs = <?php echo json_encode($sectionFormDefaults, JSON_HEX_TAG | JSON_INVALID_UTF8_IGNORE);?>;
+	var staticroot = <?php echo json_encode($staticroot, JSON_HEX_TAG | JSON_INVALID_UTF8_IGNORE);?>;
 	var L = <?php echo json_encode(array(
 		'section'=>_('Section'), 'select'=>_('Select...'), 'new'=>_('Add new section...'), 'nostu'=>_('(no students)'),
 		'remove'=>_('Remove'), 'same'=>_('Same as default'), 'at'=>_('at'),
