@@ -101,7 +101,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			if ($_POST['sdatetype'.$i]=='0') {
 				$startdate = 0;
 			} else {
-				$startdate = parsedatetime($_POST['sdate'.$i],$_POST['stime'.$i]);
+				$startdate = parsedatetime($_POST['sdate'.$i] ?? '',$_POST['stime'.$i] ?? '');
 			}
 			*/
 
@@ -115,7 +115,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			if ($_POST['edatetype'.$i]=='0') {
 				$enddate = 2000000000;
 			} else {
-				$enddate = parsedatetime($_POST['edate'.$i],$_POST['etime'.$i]);
+				$enddate = parsedatetime($_POST['edate'.$i] ?? '',$_POST['etime'.$i] ?? '');
 			}
 			*/
 
@@ -154,7 +154,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				if ($_POST['rdatetype'.$i]=='0') {
 					$reviewdate = $_POST['rdatean'.$i];
 				} else {
-					$reviewdate = parsedatetime($_POST['rdate'.$i],$_POST['rtime'.$i]);
+					$reviewdate = parsedatetime($_POST['rdate'.$i] ?? '',$_POST['rtime'.$i] ?? '');
 				}
 			}
 			*/

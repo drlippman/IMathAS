@@ -134,7 +134,7 @@
 		if ($_POST['sdatetype']=='0') {
 			$showdate = 0;
 		} else {
-			$showdate = parsedatetime($_POST['sdate'],$_POST['stime'],0);
+			$showdate = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '',0);
 		}
 		$tutoredit = intval($_POST['tutoredit'] ?? 0);
 		$rubric = intval($_POST['rubric'] ?? 0);

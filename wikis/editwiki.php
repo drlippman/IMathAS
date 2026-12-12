@@ -207,7 +207,7 @@ if ($cid==0) {
 //BEGIN DISPLAY BLOCK
 
  /******* begin html output ********/
- $pagetitle = _("Edit Wiki").': '.Sanitize::encodeStringForDisplay($wikiname);
+ $pagetitle = _("Edit Wiki").': '.Sanitize::encodeStringForDisplay($wikiname ?? '');
  require_once "../header.php";
 
 if ($overwriteBody==1) {

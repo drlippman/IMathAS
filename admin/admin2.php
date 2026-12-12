@@ -58,16 +58,17 @@ if ($myrights < 75) {
     require_once "../includes/userutils.php";
 
     //search for a user (teacher or regular)
-    if (trim($_GET['findteacher'])!=='') {
+    $findteacher = Sanitize::onlyString($_GET['findteacher'] ?? '');
+    if (trim($findteacher)!=='') {
       $limitToTeacher = true;
-      $searchterm = $_GET['findteacher'];
+      $searchterm = $findteacher;
       $pagetitle = _("Select Teacher");
-    } else if (trim($_GET['finduser'])!=='') {
+    } else {
       $limitToTeacher = false;
-      $searchterm = $_GET['finduser'];
+      $searchterm = Sanitize::onlyString($_GET['finduser'] ?? '');
       $pagetitle = _("Select User");
     }
-    $possible_users = searchForUser($searchterm, $limitToTeacher);
+    $possible_users = (trim($searchterm)==='') ? [] : searchForUser($searchterm, $limitToTeacher);
 
     //only one match - redirect to user details page
     if (count($possible_users)==1) {

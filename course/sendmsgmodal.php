@@ -20,20 +20,26 @@ if (isset($_POST['message'])) {
 
 	// stricter sanitizing for students
 	$origmessage = Sanitize::incomingHtml($_POST['message'], !isset($teacherid) && !isset($tutorid));
-	$subject = Sanitize::stripHtmlTags($_POST['subject']);
+	$subject = Sanitize::stripHtmlTags($_POST['subject'] ?? '');
 	if (trim($subject)=='') {
 		$subject = '('._('none').')';
 	}
 	if ($myrights>10 && isset($_POST['markbroken'])) {
 		$subject .= ' - '._('Marked Broken');
 	}
-	$sendlist = array(array('to'=>$_POST['sendto'], 'sendtype'=>$_POST['sendtype'], 'checkcourse'=>true));
+	$sendto = Sanitize::onlyInt($_POST['sendto'] ?? 0);
+	$sendtype = $_POST['sendtype'] ?? '';
+	if ($sendtype !== 'msg' && $sendtype !== 'email') {
+		echo _('Invalid message type');
+		exit;
+	}
+	$sendlist = array(array('to'=>$sendto, 'sendtype'=>$sendtype, 'checkcourse'=>true));
 
 	if (!isset($teacherid) && !isset($tutorid)) {
 		// students: messages only (no email), and only to recipients allowed by the course message settings
-		$stuTo = Sanitize::onlyInt($_POST['sendto']);
+		$stuTo = $sendto;
 		$allowed = false;
-		if ($_POST['sendtype'] === 'msg') {
+		if ($sendtype === 'msg') {
 			$stm = $DBH->prepare("SELECT msgset FROM imas_courses WHERE id=?");
 			$stm->execute([$cid]);
 			$msgset = $stm->fetchColumn(0) % 5;
@@ -64,6 +70,7 @@ if (isset($_POST['message'])) {
 		$sendlist[] = array('to'=>$CFG['GEN']['qerrorsendto'][0], 'sendtype'=>$CFG['GEN']['qerrorsendto'][1], 'checkcourse'=>false);
 	}
 	$error = '';
+	$success = '';
 	foreach ($sendlist as $sendcnt=>$sendinfo) {
 		$msgto = Sanitize::onlyInt($sendinfo['to']);
 
@@ -163,7 +170,11 @@ if (isset($_POST['message'])) {
 	if (isset($_GET['quoteq']) && $myrights>=20) {
 		$quoteq = Sanitize::stripHtmlTags($_GET['quoteq']);
 		$parts = explode('-',$quoteq);
-        $GLOBALS['assessver'] = $parts[4];
+		if (count($parts) < 3) {
+			echo 'Invalid quoteq';
+			exit;
+		}
+        $GLOBALS['assessver'] = $parts[4] ?? '';
         if ($courseUIver > 1) {
             require_once '../assess2/AssessStandalone.php';
             $a2 = new AssessStandalone($DBH);
@@ -213,6 +224,10 @@ if (isset($_POST['message'])) {
 				$stm = $DBH->prepare($query);
 				$stm->execute(array(':id'=>$parts[1]));
                 $r = $stm->fetch(PDO::FETCH_ASSOC);
+                if ($r === false) {
+					echo 'Invalid question ID';
+					exit;
+				}
                 $_GET['to'] = $r['ownerid'];
                 if (!empty($CFG['GEN']['qerroronold']) && $r['lastaccess'] < time() - 60*60*24*$CFG['GEN']['qerroronold'][0]) {
                     $_GET['to'] = $CFG['GEN']['qerroronold'][1];
@@ -223,7 +238,7 @@ if (isset($_POST['message'])) {
 			$stm = $DBH->prepare("SELECT name FROM imas_assessments WHERE id=:id");
 			$stm->execute(array(':id'=>Sanitize::onlyInt($parts[3])));
 			$title = 'Question about #'.($parts[0]+1).' in '.str_replace('"','&quot;',$stm->fetchColumn(0));
-			if ($_GET['to']=='instr') {
+			if (($_GET['to'] ?? '')=='instr') {
 				unset($_GET['to']);
 				$msgset = 1; //force instructor only list
 			}
@@ -240,18 +255,24 @@ if (isset($_POST['message'])) {
 		$courseid=$cid;
 	}
 
-	$msgto = Sanitize::onlyInt($_GET['to']);
+	$msgto = Sanitize::onlyInt($_GET['to'] ?? 0);
 	if (!check_user_in_course($msgto, $cid)) {
+		echo _('Invalid recipient');
 		exit;
+	}
+	// students can only send messages, so never show them the email form (or the email address)
+	$sendtype = 'msg';
+	if (($_GET['sendtype'] ?? '') === 'email' && (isset($teacherid) || isset($tutorid))) {
+		$sendtype = 'email';
 	}
 	$stm = $DBH->prepare("SELECT FirstName,LastName,email FROM imas_users WHERE id=:id");
 	$stm->execute(array(':id'=>$msgto));
 	list($firstname, $lastname, $email) = $stm->fetch(PDO::FETCH_NUM);
 
-	if ($_GET['sendtype']=='msg') {
+	if ($sendtype=='msg') {
 		echo '<h1>'._('New Message').'</h1>';
 		$to = Sanitize::stripHtmlTags("$lastname, $firstname");
-	} else if ($_GET['sendtype']=='email') {
+	} else {
 		echo '<h1>'._('New Email').'</h1>';
 		$to = Sanitize::stripHtmlTags("$lastname, $firstname ($email)");
 	}
@@ -261,7 +282,7 @@ if (isset($_POST['message'])) {
 	}
 	echo '<form method="post" action="sendmsgmodal.php?cid='.$cid.'">';
 	echo '<input type="hidden" name="sendto" value="'.$msgto.'"/>';
-	echo '<input type="hidden" name="sendtype" value="'.Sanitize::encodeStringForDisplay($_GET['sendtype']).'"/>';
+	echo '<input type="hidden" name="sendtype" value="'.$sendtype.'"/>';
 	echo _("To:")." <span class='pii-mixed'>$to</span><br/>\n";
 	echo _("Subject:")." <input type=text size=50 name=subject id=subject value=\"".Sanitize::encodeStringForDisplay($title)."\"><br/>\n";
 	echo _("Message:")." <div class=editor><textarea id=message name=message style=\"width: 100%;\" rows=20 cols=70>";
@@ -274,9 +295,9 @@ if (isset($_POST['message'])) {
 		echo _("If you are reporting a typo, suggestion for a change, or an issue that only rarely occurs, please leave this un-checked.");
 		echo '</label><br/>';
 	}
-	if ($_GET['sendtype']=='msg') {
+	if ($sendtype=='msg') {
 		echo '<div class="submit"><input type="submit" value="'._('Send Message').'"></div>';
-	} else if ($_GET['sendtype']=='email') {
+	} else {
 		echo '<div class="submit"><input type="submit" value="'._('Send Email').'"></div>';
 	}
 	echo '</form>';

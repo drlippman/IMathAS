@@ -118,7 +118,7 @@ if ($myrights<20) {
 $_SESSION['coursetheme'] = $coursetheme;
 $flexwidth = true; //tells header to use non _fw stylesheet
 
-$useeqnhelper = $eqnhelper;
+$useeqnhelper = $eqnhelper ?? 0;
 $useOldassessUI = true;
 
 require_once "../assessment/header.php";

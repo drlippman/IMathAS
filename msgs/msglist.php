@@ -457,8 +457,12 @@ if (isset($_GET['add'])) {
 				$message = '';
 			}
 		} else if (isset($_GET['quoteq'])) {
-			$parts = explode('-', $_GET['quoteq']);
-			$GLOBALS['assessver'] = Sanitize::onlyInt($parts[4]);
+			$parts = is_string($_GET['quoteq']) ? explode('-', $_GET['quoteq']) : [];
+			if (count($parts) < 3) {
+				echo 'Invalid quoteq';
+				exit;
+			}
+			$GLOBALS['assessver'] = Sanitize::onlyInt($parts[4] ?? 2);
 			if (!isset($courseUIver) || $courseUIver > 1) {
 				require_once '../assess2/AssessStandalone.php';
 				$a2 = new AssessStandalone($DBH);
@@ -485,7 +489,7 @@ if (isset($_GET['add'])) {
 			}
 			$message = preg_replace('/(`[^`]*`)/', "<span class=\"AM\">$1</span>", $message);
 			$qinfo = _('Question ID') . ' ' . Sanitize::onlyInt($parts[1]);
-			if ($parts[3] === 'reperr' || isset($teacherid) || isset($tutorid)) {
+			if (($parts[3] ?? '') === 'reperr' || isset($teacherid) || isset($tutorid)) {
 				$qinfo .= ', seed ' . Sanitize::onlyInt($parts[2]);
 			}
 			$message = '<br/><hr/><p class="small msgmarker"><em>' . _('Write your message above this line.') . '</em></p><p>' . $qinfo . '</p><br/>' . $message;
@@ -497,6 +501,10 @@ if (isset($_GET['add'])) {
 				$stm = $DBH->prepare($query);
 				$stm->execute(array(':id' => $parts[1]));
 				$r = $stm->fetch(PDO::FETCH_ASSOC);
+				if ($r === false) {
+					echo 'Invalid question ID';
+					exit;
+				}
 				$_GET['to'] = $r['ownerid'];
 				if (!empty($CFG['GEN']['qerroronold']) && $r['lastaccess'] < time() - 60 * 60 * 24 * $CFG['GEN']['qerroronold'][0]) {
 					$_GET['to'] = $CFG['GEN']['qerroronold'][1];
@@ -509,7 +517,7 @@ if (isset($_GET['add'])) {
 				} else {
 					$title = 'Question about #' . ($parts[0] + 1) . ' in ' . $stm->fetchColumn(0);
 				}
-				if ($_GET['to'] == 'instr') {
+				if (($_GET['to'] ?? '') == 'instr') {
 					unset($_GET['to']);
 					$msgset = 1; //force instructor only list
 					$ishelpmsg = true;

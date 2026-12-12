@@ -95,8 +95,8 @@ if (!(isset($teacherid) || (isset($tutorid) && $tutoredit == 3))) { // loaded by
 	}
 
 	if (isset($_POST['sdate'])) {
-		$startdate = parsedatetime($_POST['sdate'],$_POST['stime']);
-        $enddate = parsedatetime($_POST['edate'],$_POST['etime']);
+		$startdate = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '');
+        $enddate = parsedatetime($_POST['edate'] ?? '',$_POST['etime'] ?? '');
         $waivereqscore = (isset($_POST['waivereqscore']))?1:0;
 		if (isset($_POST['waiveworkcutoff'])) {
 			$waivereqscore += 2;

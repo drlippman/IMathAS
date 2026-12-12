@@ -27,7 +27,7 @@ if (isset($_POST['edatetype'])) {
         $ttype = '1w';
     } else {
         require_once "../includes/parsedatetime.php";
-        $old = parsedatetime($_POST['edate'],$_POST['etime'],time() - 24*60*60);
+        $old = parsedatetime($_POST['edate'] ?? '',$_POST['etime'] ?? '',time() - 24*60*60);
         $ttype = 'edate';
     }
 } else {
