@@ -53,7 +53,7 @@ if (!isset($editingon)) {
 	$editingon = false;
 }
 
-$today = $today + $pageshift*7*$callength*24*60*60;
+$today = intval(max(0, min(4102444800, $today + $pageshift*7*$callength*24*60*60)));
 
 
 $dayofweek = tzdate('w',$today);
@@ -61,7 +61,7 @@ $curmonum = tzdate('n',$today);
 $dayofmo = tzdate('j',$today);
 $curyr = tzdate('Y',$today);
 if ($tzname=='') {
-	$serveroffset = date('Z') + floor($tzoffset*60);
+	$serveroffset = date('Z') + intval(floor($tzoffset*60));
 } else {
 	$serveroffset = 0; //don't need this if user's timezone has been set
 }
@@ -913,7 +913,7 @@ echo "<div id=\"caleventslist\"></div><div class=\"clear\"></div></div>";
 if ($calview == -1) {
 	echo "<script>setcalview(document.documentElement.clientWidth < 760 ? 1 : 0, true, false);</script>";
 } else {
-	echo "<script>setcalview(".intval($calview).", true, false);</script>";
+	echo "<script>setcalview(".(empty($calview)?0:1).", true, false);</script>";
 }
 echo '</div>';
 
