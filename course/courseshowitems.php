@@ -4,6 +4,7 @@
 require_once '../includes/loaditemshowdata.php';
 require_once "../includes/exceptionfuncs.php";
 require_once '../includes/reqscorefuncs.php';
+require_once "../includes/coursecalendars.php";
 
 if (!isset($courseUIver) || $courseUIver > 1) {
     $addassess = 'addassessment2.php';
@@ -216,7 +217,13 @@ function getWikiDD($i, $typeid, $parent, $itemid, $name)
 }
 
 $itemshowdata = null;
-function showitems($items, $parent, $inpublic = false, $greyitems = 0)
+/**
+ * $startidx:  index in $items to start display at.  To keep pages with a huge
+ * number of items usable, at most $CFG['CPS']['maxitemsperlevel'] items are
+ * shown at one level, followed by a "show more" button that loads the next
+ * set via getblockitems.php with start=
+ */
+function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx = 0)
 {
     global $DBH, $teacherid, $tutorid, $studentid, $cid, $imasroot, $userid, $openblocks, $firstload, $myrights, $courseenddate;
     global $itemicons, $exceptions, $latepasses, $ispublic, $studentinfo, $newpostcnts, $CFG, $latepasshrs, $toolset;
@@ -237,8 +244,12 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
         $viewall = false;
     }
 
+    $maxperlevel = max(10, intval($CFG['CPS']['maxitemsperlevel'] ?? 200));
+    $startidx = max(0, intval($startidx));
+    $endidx = min(count($items), $startidx + $maxperlevel);
+
     if ($itemshowdata === null) {
-        $itemshowdata = loadItemShowData($items, true, $viewall, $inpublic, $ispublic);
+        $itemshowdata = loadItemShowData(array_slice($items, $startidx, $endidx - $startidx), true, $viewall, $inpublic, $ispublic);
     }
 
     // sanitize to prevent XSS
@@ -252,8 +263,8 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             $blocklist[] = $i + 1;
         }
     }
-    if ($canedit) {echo generateadditem($parent, 't');}
-    for ($i = 0; $i < count($items); $i++) {
+    if ($canedit && $startidx == 0) {echo generateadditem($parent, 't');}
+    for ($i = $startidx; $i < $endidx; $i++) {
         if (is_array($items[$i])) { //if is a block
             if (!isset($items[$i]['items'])) {
                 continue; // invalid block - no items
@@ -713,12 +724,30 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
 
         if ($line['itemtype'] == "Calendar") {
             if ($ispublic) {continue;}
+            // The calendar uses fixed element ids and global JS state, so only
+            // one can work on a page; rendering more is also very expensive.
+            static $calendarShown = false;
+            if ($calendarShown) {
+                if ($canedit) {
+                    beginitem($canedit);
+                    echo '<div class="itemhdr"><div class="title"><i>' . _('Additional calendar (only one calendar displays per page)') . '</i></div>';
+                    echo '<div class="dropdown"><a tabindex=0 class="dropdown-toggle" role="button" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                    echo ' <img src="' . $staticroot . '/img/gearsdd.svg" alt="Options" class="mida"/></a>';
+                    echo '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
+                    echo " <li><a href=\"addcalendar.php?id={$items[$i]}&block=$parent&cid=$cid&remove=ask\">" . _('Delete') . "</a></li>";
+                    echo " <li><a href=\"#\" onclick=\"return moveDialog('$parent','{$items[$i]}');\">" . _('Move') . '</a></li>';
+                    echo '</ul></div></div>';
+                    enditem($canedit);
+                }
+                continue;
+            }
+            $calendarShown = true;
             //echo "<div class=item>\n";
             beginitem($canedit);
             $calmenu = '';
             if ($canedit) {
                 /*echo '<span class="instronly">';
-                echo "<a href=\"addcalendar.php?id={$items[$i]}&block=$parent&cid=$cid&remove=true\">", _('Delete'), "</a>";
+                echo "<a href=\"addcalendar.php?id={$items[$i]}&block=$parent&cid=$cid&remove=ask\">", _('Delete'), "</a>";
                 echo " | <a id=\"mcelink\" href=\"managecalitems.php?cid=$cid\">", _('Manage Events'), "</a>";
                 echo '</span>';
                  */
@@ -727,7 +756,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 $calmenu .= ' <img src="' . $staticroot . '/img/gearsdd.svg" alt="Options" class="mida"/>';
                 $calmenu .= '</a>';
                 $calmenu .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
-                $calmenu .= " <li><a href=\"addcalendar.php?id={$items[$i]}&block=$parent&cid=$cid&remove=true\">". _('Delete'). "</a></li>";
+                $calmenu .= " <li><a href=\"addcalendar.php?id={$items[$i]}&block=$parent&cid=$cid&remove=ask\">". _('Delete'). "</a></li>";
                 $calmenu .= " <li><a href=\"#\" onclick=\"return moveDialog('$parent','{$items[$i]}');\">". _('Move'). '</a></li>';
                 $calmenu .= " <li><a id=\"mcelink\" href=\"managecalitems.php?cid=$cid\">". _('Manage Events'). "</a></li>";
                 $calmenu .= '</ul>';
@@ -1250,24 +1279,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 }
 
                 echo filter("<div class=itemsum>{$line['text']}\n");
-                $stm = $DBH->prepare("SELECT id,description,filename FROM imas_instr_files WHERE itemid=:itemid");
-                $stm->execute(array(':itemid' => $typeid));
-                $instrfilerows = $stm->fetchAll(PDO::FETCH_NUM);
-                if (count($instrfilerows) > 0) {
-                    echo '<ul class="fileattachlist">';
-                    $filenames = array();
-                    $filedescr = array();
-                    foreach ($instrfilerows as $row) {
-                        $filenames[$row[0]] = $row[2];
-                        $filedescr[$row[0]] = $row[1];
-                    }
-                    foreach (explode(',', $line['fileorder']) as $fid) {
-                        //echo "<li><a href=\"$imasroot/course/files/{$filenames[$fid]}\" target=\"_blank\">{$filedescr[$fid]}</a></li>";
-                        echo "<li><a href=\"" . getcoursefileurl($filenames[$fid]) . "\" target=\"_blank\">" . Sanitize::encodeStringForDisplay($filedescr[$fid]) . "</a></li>";
-                    }
-
-                    echo "</ul>";
-                }
+                showInlineFileList($line);
                 echo "</div>";
                 enditem($canedit); //echo "</div>\n";
             } else if ($viewall) {
@@ -1300,25 +1312,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 }
 
                 echo filter("<div class=itemsum>{$line['text']}\n");
-                $stm = $DBH->prepare("SELECT id,description,filename FROM imas_instr_files WHERE itemid=:itemid");
-                $stm->execute(array(':itemid' => $typeid));
-                $instrfilerows = $stm->fetchAll(PDO::FETCH_NUM);
-                if (count($instrfilerows) > 0) {
-                    echo '<ul class="fileattachlist">';
-                    $filenames = array();
-                    $filedescr = array();
-                    foreach ($instrfilerows as $row) {
-                        $filenames[$row[0]] = $row[2];
-                        $filedescr[$row[0]] = $row[1];
-                    }
-                    foreach (explode(',', $line['fileorder']) as $fid) {
-                        // echo "<li><a href=\"$imasroot/course/files/{$filenames[$fid]}\" target=\"_blank\">{$filedescr[$fid]}</a></li>";
-                        echo "<li><a href=\"" . getcoursefileurl($filenames[$fid]) . "\" target=\"_blank\">" . Sanitize::encodeStringForDisplay($filedescr[$fid]) . "</a></li>";
-
-                    }
-
-                    echo "</ul>";
-                }
+                showInlineFileList($line);
                 echo "</div>";
                 enditem($canedit); //echo "</div>\n";
             }
@@ -1877,14 +1871,41 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             }
         }
     }
-    if (count($items) > 0) {
+    if ($endidx < count($items)) {
+        $moreid = 'showmore' . str_replace('-', '_', $parent) . '_' . $endidx;
+        echo '<div id="' . $moreid . '">';
+        echo '<button type="button" onclick="ahah(getbiaddr+\'' . $parent . '&start=' . $endidx . '\',\'' . $moreid . '\')">';
+        echo sprintf(_('Show more items (%d remaining)'), count($items) - $endidx);
+        echo '</button></div>';
+    } else if (count($items) > 0) {
         if ($canedit) {echo generateadditem($parent, 'b');}
     }
+}
+
+// outputs file attachment list for an inline text item, using the
+// instrfiles preloaded by loadItemShowData
+function showInlineFileList($line)
+{
+    if (empty($line['instrfiles'])) {
+        return;
+    }
+    echo '<ul class="fileattachlist">';
+    foreach (explode(',', $line['fileorder']) as $fid) {
+        if (!isset($line['instrfiles'][$fid])) {
+            continue;
+        }
+        $file = $line['instrfiles'][$fid];
+        echo "<li><a href=\"" . getcoursefileurl($file['filename']) . "\" target=\"_blank\">" . Sanitize::encodeStringForDisplay($file['description']) . "</a></li>";
+    }
+    echo "</ul>";
 }
 
 function generateadditem($blk, $tb)
 {
     global $cid, $CFG, $imasroot, $addassess, $staticroot;
+
+    // only one calendar can display per page
+    $cancalendar = !displayPageHasCalendar($cid, $blk);
 
     if (isset($CFG['CPS']['additemtype']) && $CFG['CPS']['additemtype'][0] == 'links') {
         if ($tb == 'BB' || $tb == 'LB') {$tb = 'b';}
@@ -1946,13 +1967,16 @@ function generateadditem($blk, $tb)
         if (isset($CFG['CPS']['miniicons']['folder'])) {
             $html .= "<img width=16 alt=\"folder\" class=\"mida\" src=\"$staticroot/img/{$CFG['CPS']['miniicons']['folder']}\"/> ";
         }
-        $html .= _('Block') . "</a> | ";
+        $html .= _('Block') . "</a>";
 
-        $html .= "<a href=\"addcalendar.php?block=$blkUrlParam&tb=$tbUrlParam&cid=$cid\">";
-        if (isset($CFG['CPS']['miniicons']['calendar'])) {
-            $html .= "<img width=16 alt=\"calendar\" class=\"mida\" src=\"$staticroot/img/{$CFG['CPS']['miniicons']['calendar']}\"/> ";
+        if ($cancalendar) {
+            // adding a calendar requires a POST
+            $html .= " | <a href=\"addcalendar.php?block=$blkUrlParam&tb=$tbUrlParam&cid=$cid\" onclick=\"return postToAddr(this.href);\">";
+            if (isset($CFG['CPS']['miniicons']['calendar'])) {
+                $html .= "<img width=16 alt=\"calendar\" class=\"mida\" src=\"$staticroot/img/{$CFG['CPS']['miniicons']['calendar']}\"/> ";
+            }
+            $html .= _('Calendar') . "</a>";
         }
-        $html .= _('Calendar') . "</a>";
         $html .= '</span>';
         $html .= '</div>';
 
@@ -1978,7 +2002,9 @@ function generateadditem($blk, $tb)
         $html .= "<option value=\"wiki\">" . _('Add Wiki') . "</option>\n";
         $html .= "<option value=\"drillassess\">" . _('Add Drill') . "</option>\n";
         $html .= "<option value=\"block\">" . _('Add Block') . "</option>\n";
-        $html .= "<option value=\"calendar\">" . _('Add Calendar') . "</option>\n";
+        if ($cancalendar) {
+            $html .= "<option value=\"calendar\">" . _('Add Calendar') . "</option>\n";
+        }
         $html .= "</select><BR>\n";
 
     }

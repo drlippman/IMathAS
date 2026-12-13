@@ -186,6 +186,16 @@ function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=fa
 			$line['itemtype'] = 'InlineText';
 			$itemshowdata[$typelookups['InlineText'][$line['id']]] = $line;
 		}
+		if (!$limited) {
+			// batch load file attachments, keyed by imas_instr_files.id
+			$stm = $DBH->prepare("SELECT id,description,filename,itemid FROM imas_instr_files WHERE itemid IN ($placeholders)");
+			$stm->execute(array_keys($typelookups['InlineText']));
+			while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+				$showid = $typelookups['InlineText'][$row['itemid']];
+				if (!isset($itemshowdata[$showid])) { continue; }
+				$itemshowdata[$showid]['instrfiles'][$row['id']] = $row;
+			}
+		}
 	}
 	if (isset($typelookups['Drill']) && !$ispublic) {
 		$placeholders = Sanitize::generateQueryPlaceholders($typelookups['Drill']);

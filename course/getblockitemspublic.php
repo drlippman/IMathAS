@@ -70,7 +70,7 @@
 
    if (count($items)>0) {
 
-	   showitems($items,$_GET['folder'],$blockispublic);
+	   showitems($items,$_GET['folder'],$blockispublic,0,Sanitize::onlyInt($_GET['start'] ?? 0));
 
    }
    if ($firstload) {
