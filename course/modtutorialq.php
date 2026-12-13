@@ -55,8 +55,9 @@ $ansfmtlbl = array("none","any fraction","reduced fraction","fraction or decimal
 
 $isadmin = false;
 $isgrpadmin = false;
+$cid = Sanitize::courseId($_GET['cid'] ?? '0');
 if (!isset($_GET['aid'])) {
-	if (isset($_GET['cid']) && $_GET['cid']=="admin") {
+	if ($cid==="admin") {
 		if ($myrights == 100) {
 			$isadmin = true;
 			$cid = 'admin';
@@ -1099,7 +1100,7 @@ if (isset($_GET['aid'])) {
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 	echo "&gt; <a href=\"adddrillassess.php?daid=".Sanitize::encodeUrlParam($_GET['daid'])."&cid=$cid\">Add Drill Assessment</a> &gt; Modify Questions</div>";
 } else {
-	if (isset($_GET['cid']) && $_GET['cid']=="admin") {
+	if ($cid==="admin") {
 		echo "<div class=breadcrumb>$breadcrumbbase <a href=\"../admin/admin2.php\">Admin</a>";
 		echo "&gt; <a href=\"manageqset.php?cid=admin\">Manage Question Set</a> &gt; Modify Question</div>\n";
 	} else {
