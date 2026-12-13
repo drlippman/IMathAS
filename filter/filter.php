@@ -312,8 +312,9 @@
 		// editor but only runs in a question's sandbox iframe, never here
 		$str = preg_replace('/<div\b[^>]*\bjxgsandboxsrc\b[^>]*>.*?<\/div>/is', '', $str);
 		// strip jsxgraph boards (assessment/libs/jsxgraph.php jsx_setupboard): with the
-		// script gone, the sized wrapper is just a blank box
-		$str = preg_replace('/<div\b[^>]*\bjxgboardwrapper\b[^>]*>\s*(?:<div\b[^>]*\bsr-only\b[^>]*>.*?<\/div>\s*)?<div\b[^>]*\bjxgboard_\w+[^>]*>\s*<\/div>\s*<\/div>/is', '', $str);
+		// script gone, the sized wrapper is just a blank box. The editor may drop the
+		// board div's id and fill it with an &nbsp;
+		$str = preg_replace('/<div\b[^>]*\bjxgboardwrapper\b[^>]*>\s*(?:<div\b[^>]*\bsr-only\b[^>]*>.*?<\/div>\s*)?<div\b[^>]*>(?:\s|&nbsp;|&#160;|\xC2\xA0)*<\/div>\s*<\/div>/is', '', $str);
 		$str = preg_replace(
 			'/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i',
 			'',
