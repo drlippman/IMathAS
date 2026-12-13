@@ -594,10 +594,10 @@ class AssessRecord
     $triesExhausted = true;
     $timedOut = ($style === 'time_maxcorrect' && !empty($qdata['drillend']) && $this->now >= $qdata['drillend']);
 
-    foreach ($qobj['parts'] as $qpart) {
+    foreach ($qobj['parts'] as $pn => $qpart) {
       if (($qpart['rawscore'] ?? 0) < 1) {
         $isCorrect = false;
-        if ($qpart['try'] < $qobj['tries_max']) {
+        if ($qpart['try'] < ($qobj['tries_max_parts'][$pn] ?? $qobj['tries_max'])) {
           $triesExhausted = false;
         }
       }
@@ -2086,6 +2086,19 @@ class AssessRecord
       }
     }
 
+    // per-part try limits from the question writer's $trylimit. Once there
+    // are tries, use the ones recorded at scoring, which submissions are
+    // checked against; before that, the just-generated ones, if any.
+    if (count($curq['tries']) > 0 || !isset($out['trylimit'])) {
+      $trylimit = $curq['trylimit'] ?? [];
+    } else {
+      $trylimit = $out['trylimit'];
+    }
+    unset($out['trylimit']);
+    $partTriesMax = $this->getPartTriesMaxList($trylimit, $out['tries_max']);
+    if (!empty($partTriesMax)) {
+      $out['tries_max_parts'] = $partTriesMax;
+    }
 
     return $out;
   }
@@ -2163,6 +2176,81 @@ class AssessRecord
       $curq['answeights'] = $answeights;
       $this->need_to_record = true;
     }
+  }
+
+  /**
+   * Records the question writer's per-part try limits ($trylimit) for a
+   * question version. Only stored if there are any; removed if there no
+   * longer are.
+   * @param int  $qn          Question number
+   * @param array $trylimit   part number => try limit, as normalized by
+   *                          QuestionHtmlGenerator::normalizeTryLimit
+   * @param string  $ver      attempt number, or 'last'
+   */
+  private function setPartTryLimits($qn, $trylimit, $ver = 'last') {
+    $by_question = ($this->assess_info->getSetting('submitby') == 'by_question');
+    $this->parseData();
+    if ($this->is_practice) {
+      $assessver = &$this->data['assess_versions'][0];
+    } else if ($by_question || !is_numeric($ver)) {
+      $assessver = &$this->data['assess_versions'][count($this->data['assess_versions']) - 1];
+    } else {
+      $assessver = &$this->data['assess_versions'][$ver];
+    }
+
+    $question_versions = &$assessver['questions'][$qn]['question_versions'];
+    if (!$by_question || !is_numeric($ver)) {
+      $curq = &$question_versions[count($question_versions) - 1];
+    } else {
+      $curq = &$question_versions[$ver];
+    }
+    if (empty($trylimit) || !is_array($trylimit)) {
+      if (isset($curq['trylimit'])) {
+        unset($curq['trylimit']);
+        $this->need_to_record = true;
+      }
+    } else {
+      $trylimit = array_map('intval', $trylimit);
+      ksort($trylimit);
+      if (!isset($curq['trylimit']) || $trylimit !== $curq['trylimit']) {
+        $curq['trylimit'] = $trylimit;
+        $this->need_to_record = true;
+      }
+    }
+  }
+
+  /**
+   * Gets the try limit for a part of a question version: the question
+   * writer's $trylimit for the part, as recorded in the question version,
+   * capped at the question's tries_max. Not used in practice mode.
+   * @param array  $qver       The question version data
+   * @param int    $tries_max  The question's tries_max setting
+   * @param int    $pn         The part number
+   * @return int
+   */
+  private function getPartTriesMax($qver, $tries_max, $pn) {
+    if (!$this->is_practice && isset($qver['trylimit'][$pn])) {
+      return min(intval($qver['trylimit'][$pn]), $tries_max);
+    }
+    return $tries_max;
+  }
+
+  /**
+   * Gets the try limits for all parts of a question version that have one,
+   * capped at tries_max. See getPartTriesMax.
+   * @param array  $trylimit   part number => question writer try limit
+   * @param int    $tries_max  The question's tries_max setting
+   * @return array  part number => try limit; empty if none or in practice
+   */
+  private function getPartTriesMaxList($trylimit, $tries_max) {
+    $out = array();
+    if ($this->is_practice || empty($trylimit) || !is_array($trylimit)) {
+      return $out;
+    }
+    foreach ($trylimit as $pn => $v) {
+      $out[$pn] = min(intval($v), $tries_max);
+    }
+    return $out;
   }
 
   /**
@@ -2496,7 +2584,6 @@ class AssessRecord
     $showans = ($numParts > 0 || $force_answers ||
       (!empty($qsettings['jump_to_answer']) && !empty($qver['jumptoans'])));
 
-    $trylimit = $qsettings['tries_max'];
     $usedAutosave = array();
 
     if (isset($autosave['work'])) {
@@ -2533,7 +2620,8 @@ class AssessRecord
     for ($pn = 0; $pn < $numParts; $pn++) {
       // figure out try #
       $partattemptn[$pn] = isset($qver['tries'][$pn]) ? count($qver['tries'][$pn]) : 0;
-      
+      $trylimit = $this->getPartTriesMax($qver, $qsettings['tries_max'], $pn);
+
       /* These cases should already be handled in $stuanswers grab
       else if ($tryToShow === 'scored' && $qver['scored_try'][$pn] > -1) {
         $stuanswers[$qn+1][$pn] = $qver['tries'][$pn][$qver['scored_try'][$pn]]['stuans'];
@@ -2603,7 +2691,7 @@ class AssessRecord
         $seqPartDone[$pn] = true;
       } else if ($showscores) {
         // move on if correct or out of tries or manually graded
-        $seqPartDone[$pn] = (!empty($partattemptn[$pn]) && ($partattemptn[$pn] === $trylimit ||
+        $seqPartDone[$pn] = (!empty($partattemptn[$pn]) && ($partattemptn[$pn] >= $trylimit ||
           $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] > .98 ||
           $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] == -2
         ));
@@ -2679,6 +2767,7 @@ class AssessRecord
         'html' => $qout,
         'jsparams' => $jsparams,
         'answeights' => $answeights,
+        'trylimit' => $question->getPartTryLimits(),
         'useda11yalt' => $useda11yalt,
         'usedautosave' => $usedAutosave,
         'work' => $work,
@@ -2823,6 +2912,7 @@ class AssessRecord
       // answeights changed during scoring
       $this->setAnsweights($qn, $scoreResult['answeights']);
     }
+    $this->setPartTryLimits($qn, $scoreResult['trylimit'] ?? []);
 
     if (count($rawparts)===1 && count($partla) > 1) {
       // force recording of all parts for conditional
@@ -3454,6 +3544,7 @@ class AssessRecord
             // answeights changed during rescoring
             $this->setAnsweights($qn, $scoreResult['answeights'], $by_question ? $qv : $av);
           }
+          $this->setPartTryLimits($qn, $scoreResult['trylimit'] ?? [], $by_question ? $qv : $av);
 
           // overwrite scores and only keep newly rescored try
           foreach ($partla as $pn=>$v) {
@@ -3529,9 +3620,10 @@ class AssessRecord
     $by_question = ($this->assess_info->getSetting('submitby') === 'by_question');
     if ($by_question) {
       $qvers = $this->data['assess_versions'][0]['questions'][$qn]['question_versions'];
-      $tries = $qvers[count($qvers) - 1]['tries'];
-      $answeights = $qvers[count($qvers) - 1]['answeights'] ?? [];
-      if (!empty($qvers[count($qvers)-1]['jumptoans'])) {
+      $curqver = $qvers[count($qvers) - 1];
+      $tries = $curqver['tries'];
+      $answeights = $curqver['answeights'] ?? [];
+      if (!empty($curqver['jumptoans'])) {
         // jump to answer has been clicked - submission not allowed
         foreach ($partssubmitted as $pn) {
           if ($pn === 'sw') { continue; }
@@ -3541,8 +3633,9 @@ class AssessRecord
       }
     } else {
       $aver = $this->data['assess_versions'][count($this->data['assess_versions']) - 1];
-      $tries = $aver['questions'][$qn]['question_versions'][0]['tries'];
-      $answeights = $aver['questions'][$qn]['question_versions'][0]['answeights'] ?? [];
+      $curqver = $aver['questions'][$qn]['question_versions'][0];
+      $tries = $curqver['tries'];
+      $answeights = $curqver['answeights'] ?? [];
     }
     $tries_max = $this->assess_info->getQuestionSetting($qid, 'tries_max');
 
@@ -3551,7 +3644,8 @@ class AssessRecord
       if (!isset($tries[$pn])) {
         $out[$pn] = true;
       } else {
-        $out[$pn] = (count($tries[$pn]) < $tries_max || ($answeights[$pn] ?? 1) == 0);
+        $out[$pn] = (count($tries[$pn]) < $this->getPartTriesMax($curqver, $tries_max, $pn) ||
+          ($answeights[$pn] ?? 1) == 0);
       }
     }
 

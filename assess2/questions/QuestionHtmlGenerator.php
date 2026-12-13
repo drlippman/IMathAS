@@ -66,6 +66,9 @@ class QuestionHtmlGenerator
         'defaults'
     );
 
+    // Answer types for which a question writer's $trylimit is honored.
+    const TRYLIMIT_ANSTYPES = array('choices', 'multans', 'matching');
+
     // Variables that need to be packed up and passed to the answerbox generator.
     const VARS_FOR_ANSWERBOX_GENERATOR = array(
         'answeights',   // Overridden by question writer if exists.
@@ -1246,6 +1249,11 @@ class QuestionHtmlGenerator
 
         $externalReferences = $this->getExternalReferences();
 
+        // question writer per-part try limits; notices shown in question testing
+        $partTryLimits = self::normalizeTryLimit($trylimit ?? null,
+            $quesData['qtype'], $anstypes ?? null,
+            !empty($GLOBALS['inQuestionTesting']));
+
         /*
 		 * All done!
 		 */
@@ -1303,6 +1311,7 @@ class QuestionHtmlGenerator
         );
 
         $question->setQuestionLastMod($quesData['lastmoddate']);
+        $question->setPartTryLimits($partTryLimits);
 
         if (isset($onGetQuestion) && is_callable($onGetQuestion)) {
             $onGetQuestion();
@@ -1311,6 +1320,74 @@ class QuestionHtmlGenerator
         return $question;
     }
 
+    /**
+     * Normalize a question writer's $trylimit into per-part try limits.
+     * Only honored for choices, multans, and matching parts. A scalar
+     * (or a non-array in a multipart question) applies to all eligible
+     * parts. Not honored in conditional questions.
+     *
+     * @param mixed  $trylimit  The question writer's $trylimit, or null
+     * @param string $qtype     The question type
+     * @param mixed  $anstypes  The question writer's $anstypes (multipart)
+     * @param bool   $notify    True to echo a notice of the limits applied
+     *                          (for question testing). Default false.
+     * @return array  part number => try limit (int >= 1), only for parts
+     *                with a valid limit; empty if none.
+     */
+    public static function normalizeTryLimit($trylimit, string $qtype, $anstypes, bool $notify = false): array
+    {
+        if ($trylimit === null || $trylimit === '') {
+            return array();
+        }
+        if (is_string($trylimit) && strpos($trylimit, ',') !== false) {
+            $trylimit = explode(',', $trylimit);
+        }
+        $out = array();
+        if ($qtype === 'multipart') {
+            if (!is_array($anstypes)) {
+                return array();
+            }
+            if (!is_array($trylimit)) {
+                $trylimit = array_fill_keys(array_keys($anstypes), $trylimit);
+            }
+            foreach ($trylimit as $pn => $v) {
+                if (!is_int($pn) || !isset($anstypes[$pn]) ||
+                    !in_array($anstypes[$pn], self::TRYLIMIT_ANSTYPES, true)
+                ) {
+                    continue;
+                }
+                if (is_string($v)) {
+                    $v = trim($v);
+                }
+                if (!is_numeric($v) || intval($v) < 1) {
+                    continue;
+                }
+                $out[$pn] = intval($v);
+            }
+            ksort($out);
+        } else if (in_array($qtype, self::TRYLIMIT_ANSTYPES, true)) {
+            $v = is_array($trylimit) ? ($trylimit[0] ?? null) : $trylimit;
+            if (is_string($v)) {
+                $v = trim($v);
+            }
+            if (is_numeric($v) && intval($v) >= 1) {
+                $out[0] = intval($v);
+            }
+        }
+        if ($notify && count($out)>0) {
+            if ($qtype === 'multipart') {
+                echo _('Note: This question limits tries on some parts.'). ' ';
+            }
+            foreach ($out as $pn => $v) {
+                if ($qtype === 'multipart') {
+                    echo sprintf(_('Part index %d limits tries to %d.'), $pn, $v) . ' ';
+                } else {
+                    echo sprintf(_('Note: This question limits tries to %d.'), $v) . ' ';
+                }
+            }
+        }
+        return $out;
+    }
 
     /**
      * Determine if this question is a multi-part question.

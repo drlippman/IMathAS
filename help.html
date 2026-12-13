@@ -6113,6 +6113,14 @@ $answerboxsize = 3
     will only give full credit or no credit.  If you need to specify per-part indexed 
     scoremethod values as well, you can define this as the array value 
     $scoremethod['whole'] instead.</dd>
+<dt>$trylimit = an array or list of try limits for parts</dt>
+	<dd>Limits the number of tries a student gets on Multiple Choice, Multiple Answer, or Matching parts,
+	for example to prevent guessing.  Example: <code>$trylimit[1] = 1</code> allows only one try on part 1.
+	This can only lower the number of tries set in the assessment; it can't raise it. It is ignored for other
+	answer types, and in practice mode.  Set without an index, like <code>$trylimit = 1</code>, it applies to
+	all Multiple Choice, Multiple Answer, and Matching parts.  It can also be used in a stand-alone
+	Multiple Choice, Multiple Answer, or Matching question, like <code>$trylimit = 1</code>.  It is not
+	used in Conditional questions.</dd>
 <dt>Question part options</dt>
 	<dd>You can define any optional variable for each question part.  Like above, suffix the variable with the part designator.</dd>
 <dt>$defaults</dt>

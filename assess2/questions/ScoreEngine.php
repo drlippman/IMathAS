@@ -351,6 +351,10 @@ class ScoreEngine
             $scoreResult = onScoreQuestionResult($scoreResult, $varsForScorepart, $additionalVarsForScoring);
         }
 
+        // question writer per-part try limits; part number => limit, or empty
+        $scoreResult['trylimit'] = QuestionHtmlGenerator::normalizeTryLimit(
+            $trylimit ?? null, $quesData['qtype'], $anstypes ?? null);
+
         restore_error_handler();
         restore_exception_handler();
         unset($GLOBALS['curqsetid']);
