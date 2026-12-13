@@ -73,97 +73,101 @@ $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=".$cid.'">'.Sanitize:
 if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;
 	$body = "You need to log in as a teacher to access this page";
-} elseif (isset($_POST['checked']) && is_array($_POST['checked'])) { //form posted, update the blocks
+} else {
 	$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
 	$stm->execute(array(':id'=>$cid));
 	$items = unserialize($stm->fetchColumn(0));
-	$checked = array();
-	foreach ($_POST['checked'] as $id) {
-		$id = intval($id);
-		if ($id != 0) {
-			$checked[] = $id;
-		}
+	if (!is_array($items)) {
+		$items = array();
 	}
-
-	$sets = array();
-	if (isset($_POST['chgavail'])) {
-		$sets['avail'] = intval($_POST['avail']);
-	}
-	if (isset($_POST['chgshowhide']) || isset($_POST['chgavailbeh']) || isset($_POST['chggreyout'])) {
-		$sets['SH'] = array(null,null,null);
-	}
-	if (isset($_POST['chgshowhide'])) {
-		$sets['SH'][0] = $_POST['showhide'];
-	}
-	if (isset($_POST['chgavailbeh'])) {
-		$sets['SH'][1] = $_POST['availbeh'];
-	}
-	if (isset($_POST['chggreyout'])) {
-		$sets['SH'][2] = $_POST['contentbehavior'];
-	}
-    if (isset($_POST['chginnav'])) {
-		$sets['innav'] = !empty($_POST['innav']) ? 1 : 0;
-	}
-	if (isset($_POST['chggrouplimit'])) {
-		if (!empty($_POST['grouplimit']) && is_array($_POST['grouplimit'])) {
-			$grouplimit = $_POST['grouplimit'];
-		} else {
-			$grouplimit = array();
-		}
-		$sets['grouplimit'] = $grouplimit;
-	}
-	if (isset($_POST['chgcolors'])) {
-		if ($_POST['colors']=="def") {
-			$colors = '';
-		} else if ($_POST['colors']=="copy") {
-			$blocktreecol = explode('-', Sanitize::onlyString($_POST['copycolors'] ?? ''));
-			$sub2 = $items;
-			$colors = '';
-			for ($i=1;$i<count($blocktreecol);$i++) {
-				$bidx = Sanitize::onlyInt($blocktreecol[$i]) - 1;
-				if (!isset($sub2[$bidx]) || !is_array($sub2[$bidx]) || !isset($sub2[$bidx]['items']) || !is_array($sub2[$bidx]['items'])) { break; }
-				$colors = $sub2[$bidx]['colors'] ?? '';
-				$sub2 = $sub2[$bidx]['items']; //-1 to adjust for 1-indexing
+	if (isset($_POST['checked']) && is_array($_POST['checked'])) { //form posted, update the blocks
+		$checked = array();
+		foreach ($_POST['checked'] as $id) {
+			$id = intval($id);
+			if ($id != 0) {
+				$checked[] = $id;
 			}
-		} else {
-			$colors = $_POST['titlebg'].','.$_POST['titletxt'].','.$_POST['bi'];
 		}
-		$sets['colors'] = $colors;
+
+		$sets = array();
+		if (isset($_POST['chgavail'])) {
+			$sets['avail'] = intval($_POST['avail']);
+		}
+		if (isset($_POST['chgshowhide']) || isset($_POST['chgavailbeh']) || isset($_POST['chggreyout'])) {
+			$sets['SH'] = array(null,null,null);
+		}
+		if (isset($_POST['chgshowhide'])) {
+			$sets['SH'][0] = $_POST['showhide'];
+		}
+		if (isset($_POST['chgavailbeh'])) {
+			$sets['SH'][1] = $_POST['availbeh'];
+		}
+		if (isset($_POST['chggreyout'])) {
+			$sets['SH'][2] = $_POST['contentbehavior'];
+		}
+		if (isset($_POST['chginnav'])) {
+			$sets['innav'] = !empty($_POST['innav']) ? 1 : 0;
+		}
+		if (isset($_POST['chggrouplimit'])) {
+			if (!empty($_POST['grouplimit']) && is_array($_POST['grouplimit'])) {
+				$grouplimit = $_POST['grouplimit'];
+			} else {
+				$grouplimit = array();
+			}
+			$sets['grouplimit'] = $grouplimit;
+		}
+		if (isset($_POST['chgcolors'])) {
+			if ($_POST['colors']=="def") {
+				$colors = '';
+			} else if ($_POST['colors']=="copy") {
+				$blocktreecol = explode('-', Sanitize::onlyString($_POST['copycolors'] ?? ''));
+				$sub2 = $items;
+				$colors = '';
+				for ($i=1;$i<count($blocktreecol);$i++) {
+					$bidx = Sanitize::onlyInt($blocktreecol[$i]) - 1;
+					if (!isset($sub2[$bidx]) || !is_array($sub2[$bidx]) || !isset($sub2[$bidx]['items']) || !is_array($sub2[$bidx]['items'])) { break; }
+					$colors = $sub2[$bidx]['colors'] ?? '';
+					$sub2 = $sub2[$bidx]['items']; //-1 to adjust for 1-indexing
+				}
+			} else {
+				$colors = $_POST['titlebg'].','.$_POST['titletxt'].','.$_POST['bi'];
+			}
+			$sets['colors'] = $colors;
+		}
+
+		updateBlocksArray($items,$checked,$sets);
+		$itemorder = serialize($items);
+		$stm = $DBH->prepare("UPDATE imas_courses SET itemorder=:itemorder WHERE id=:id");
+		$stm->execute(array(':itemorder'=>$itemorder, ':id'=>$cid));
+		$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
+		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid$btf&r=" . Sanitize::randomQueryStringParam());
+
+		exit;
+
+	} else { //it is a teacher but the form has not been posted
+		$existblocks = array();
+		$existblockids = array();
+		$existBlocksVals = array();
+		$existBlocksLabels = array();
+		buildExistBlocksArray($items,'0');
+
+		$page_sectionlistval = [];//array("none");
+		$page_sectionlistlabel = [];//array("No restriction");
+		$stm = $DBH->prepare("SELECT DISTINCT section FROM imas_students WHERE courseid=:courseid ORDER BY section");
+		$stm->execute(array(':courseid'=>$cid));
+		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+			if ($row[0] === null || trim($row[0]) === '') { continue; }
+			$page_sectionlistval[] = 's-'.$row[0];
+			$page_sectionlistlabel[] = 'Section '.$row[0];
+		}
+
+		$titlebg = "#DDDDFF";
+		$titletxt = "#000000";
+		$bi = "#EEEEFF";
+		$usedef = 1;
+		$fixedheight = 0;
+		$grouplimit = array();
 	}
-
-	updateBlocksArray($items,$checked,$sets);
-	$itemorder = serialize($items);
-	$stm = $DBH->prepare("UPDATE imas_courses SET itemorder=:itemorder WHERE id=:id");
-	$stm->execute(array(':itemorder'=>$itemorder, ':id'=>$cid));
-	$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
-	header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid$btf&r=" . Sanitize::randomQueryStringParam());
-
-	exit;
-
-} else { //it is a teacher but the form has not been posted
-	$existblocks = array();
-	$existblockids = array();
-	$existBlocksVals = array();
-	$existBlocksLabels = array();
-	buildExistBlocksArray($items,'0');
-
-	$page_sectionlistval = [];//array("none");
-	$page_sectionlistlabel = [];//array("No restriction");
-	$stm = $DBH->prepare("SELECT DISTINCT section FROM imas_students WHERE courseid=:courseid ORDER BY section");
-	$stm->execute(array(':courseid'=>$cid));
-	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		if ($row[0] === null || trim($row[0]) === '') { continue; }
-		$page_sectionlistval[] = 's-'.$row[0];
-		$page_sectionlistlabel[] = 'Section '.$row[0];
-	}
-
-	$titlebg = "#DDDDFF";
-	$titletxt = "#000000";
-	$bi = "#EEEEFF";
-	$usedef = 1;
-	$fixedheight = 0;
-	$grouplimit = array();
-
 }
 
 //anything in the placeinhead variable is inserted in the html doc between the HEAD tags

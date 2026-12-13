@@ -44,7 +44,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
 	$block = $_GET['block'] ?? '';
 
-	if (isset($_REQUEST['clearattempts'])) {
+	if (isset($_REQUEST['clearattempts']) && isset($wikiid)) {
 		if (isset($_POST['clearattempts']) && $_POST['clearattempts']=="true") {
 			$stm = $DBH->prepare("DELETE FROM imas_wiki_revisions WHERE wikiid=:wikiid");
 			$stm->execute(array(':wikiid'=>$wikiid));

@@ -470,42 +470,42 @@ if (isset($_GET['modify'])) { //adding or modifying post
 							list($aname, $itemorder) = $assessrow;
 							// $result = mysql_query($query) or die("Query failed : $query " . mysql_error());
 							$line['subject'] = 'Question about #'.((int)$parts[0]+1).' in '.str_replace('"','&quot;', $aname);
-						}
-						$isgroupedq = false;
-						if (strpos($itemorder, '~')!==false) {
-							$itemorder = explode(',',$itemorder);
-							$icnt = 0;
-							foreach ($itemorder as $item) {
-								if (strpos($item,'~')===false) {
-									if ($icnt==$parts[0]) { break;}
-									$icnt++;
-								} else {
-									$pts = explode('|',$item);
-									if ($parts[0]<$icnt+$pts[0]) {
-										$isgroupedq = true; break;
+							$isgroupedq = false;
+							if (strpos($itemorder, '~')!==false) {
+								$itemorder = explode(',',$itemorder);
+								$icnt = 0;
+								foreach ($itemorder as $item) {
+									if (strpos($item,'~')===false) {
+										if ($icnt==$parts[0]) { break;}
+										$icnt++;
+									} else {
+										$pts = explode('|',$item);
+										if ($parts[0]<$icnt+$pts[0]) {
+											$isgroupedq = true; break;
+										}
+										$icnt += $pts[0];
 									}
-									$icnt += $pts[0];
 								}
 							}
-						}
 
-						if (!$isgroupedq) {
-							$query = "SELECT ift.id FROM imas_forum_posts AS ifp JOIN imas_forum_threads AS ift ON ifp.threadid=ift.id AND ifp.parent=0 ";
-							$query .= "WHERE ifp.subject=:subject AND ift.forumid=:forumid";
-							$array = array(':forumid'=>$forumid, ':subject'=>trim(strip_tags(htmlentities(html_entity_decode($line['subject'])))));
-							if ($groupsetid >0 && !$isteacher) {
-								$query .= " AND ift.stugroupid=:groupid";
-								$array[':groupid'] =$groupid;
-							}
-							$stm = $DBH->prepare($query);
-							$stm->execute($array);
-							// $result = mysql_query($query) or die("Query failed : $query " . mysql_error());
-							$row = $stm->fetch(PDO::FETCH_NUM);
-							if ($row !== false) {
-								$notice =  _('This question has already been posted about. Please read and participate in the existing discussion using the link below.');
-								do {
-									$notice .=  "<br/><a href=\"posts.php?cid=$cid&forum=$forumid&thread=" . Sanitize::encodeUrlParam($row[0]) . "\">".Sanitize::encodeStringForDisplay($line['subject'])."</a>";
-								} while ($row = $stm->fetch(PDO::FETCH_NUM));
+							if (!$isgroupedq) {
+								$query = "SELECT ift.id FROM imas_forum_posts AS ifp JOIN imas_forum_threads AS ift ON ifp.threadid=ift.id AND ifp.parent=0 ";
+								$query .= "WHERE ifp.subject=:subject AND ift.forumid=:forumid";
+								$array = array(':forumid'=>$forumid, ':subject'=>trim(strip_tags(htmlentities(html_entity_decode($line['subject'])))));
+								if ($groupsetid >0 && !$isteacher) {
+									$query .= " AND ift.stugroupid=:groupid";
+									$array[':groupid'] =$groupid;
+								}
+								$stm = $DBH->prepare($query);
+								$stm->execute($array);
+								// $result = mysql_query($query) or die("Query failed : $query " . mysql_error());
+								$row = $stm->fetch(PDO::FETCH_NUM);
+								if ($row !== false) {
+									$notice =  _('This question has already been posted about. Please read and participate in the existing discussion using the link below.');
+									do {
+										$notice .=  "<br/><a href=\"posts.php?cid=$cid&forum=$forumid&thread=" . Sanitize::encodeUrlParam($row[0]) . "\">".Sanitize::encodeStringForDisplay($line['subject'])."</a>";
+									} while ($row = $stm->fetch(PDO::FETCH_NUM));
+								}
 							}
 						}
 					}
