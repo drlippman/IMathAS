@@ -307,17 +307,23 @@
 	function printfilter($str, $stripbuttons = true) {
 		global $imasroot;
 		$str = preg_replace('/<canvas.*?\'(\w+\.png)\'.*?\/script>/','<div><img src="'.$imasroot.'/filter/graph/imgs/$1" alt="Graph"/></div>',$str);
-		$str = preg_replace('/<script.*?\/script>/','',$str);  //strip scripts
+		$str = preg_replace('/<script.*?\/script>/is','',$str);  //strip scripts
+		// strip sandboxed jsxgraph board sources: their base64 data-code survives the
+		// editor but only runs in a question's sandbox iframe, never here
+		$str = preg_replace('/<div\b[^>]*\bjxgsandboxsrc\b[^>]*>.*?<\/div>/is', '', $str);
+		// strip jsxgraph boards (assessment/libs/jsxgraph.php jsx_setupboard): with the
+		// script gone, the sized wrapper is just a blank box
+		$str = preg_replace('/<div\b[^>]*\bjxgboardwrapper\b[^>]*>\s*(?:<div\b[^>]*\bsr-only\b[^>]*>.*?<\/div>\s*)?<div\b[^>]*\bjxgboard_\w+[^>]*>\s*<\/div>\s*<\/div>/is', '', $str);
 		$str = preg_replace(
 			'/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i',
 			'',
 			$str
 		); // strip inline javascript
         $str = preg_replace('/<input[^>]*Preview[^>]*>/','',$str); //strip preview buttons
-        $str = preg_replace('/<button[^>]*>Preview.*?<\/button>/','',$str); //strip preview buttons
+        $str = preg_replace('/<button[^>]*>Preview.*?<\/button>/s','',$str); //strip preview buttons
 		if ($stripbuttons) {
 			$str = preg_replace('/<input[^>]*button[^>]*>/','',$str); //strip buttons
-			$str = preg_replace('/<button[^>]*>.*?<\/button>/','',$str); //strip buttons
+			$str = preg_replace('/<button[^>]*>.*?<\/button>/s','',$str); //strip buttons
 		}
 
 		if (isset($_POST['hidetxtboxes'])) {
