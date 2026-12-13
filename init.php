@@ -163,9 +163,10 @@ $staticroot = $imasroot;
 // set CORS headers if running on localhost
 if ($_SERVER['HTTP_HOST'] == 'localhost') {
   // to help with development, while vue runs on 8080
-  // be sure to disable csrfp for vue dev
   if (!empty($CFG['assess2-use-vue-dev'])) {
     header('Access-Control-Allow-Origin: '. $CFG['assess2-use-vue-dev-address']);
+	// need to disable csrfp for vue dev
+	$CFG['use_csrfp'] = false;
   }
   header("Access-Control-Allow-Credentials: true");
   header("Access-Control-Allow-Methods: POST, GET, OPTIONS");

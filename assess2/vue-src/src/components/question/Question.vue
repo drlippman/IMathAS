@@ -1,6 +1,6 @@
 <template>
   <div class = "questionwrap questionpane" ref="main" tabindex="-1">
-    <div v-if = "!questionContentLoaded">
+    <div v-if = "!questionContentLoaded && active" class="delayed-loading">
       {{ $t('loading') }}
     </div>
     <score-result
@@ -34,80 +34,81 @@
         </li>
       </ul>
     </div>
-    <div
-      v-if = "questionContentLoaded"
-      v-html="questionData.html"
-      class = "question"
-      :id="'questionwrap' + qn"
-      :key="questionData.seed"
-      ref = "thisqwrap"
-    />
-    <question-helps
-      v-if = "showHelps"
-      :qn = "qn"
-    />
+    <template v-if="questionContentLoaded">
+      <div
+        v-html="questionData.html"
+        class = "question"
+        :id="'questionwrap' + qn"
+        :key="questionData.seed"
+        ref = "thisqwrap"
+      />
+      <question-helps
+        v-if = "showHelps"
+        :qn = "qn"
+      />
 
-    <div v-if="showWork && questionContentLoaded">
-      <button
-        v-if = "getwork !== 2"
-        @click = "showWorkInput = !showWorkInput"
-      >
-        {{ showWorkInput ? $t('work-hide') : $t('work-add') }}
-      </button>
-      <div v-show="getwork === 2 || showWorkInput">
-        <showwork-input
-          :id="'sw' + qn"
-          :qn="qn"
-          :value = "questionData.work"
-          rows = "16"
-          :active = "getwork === 2 || showWorkInput"
-          @input = "updateWork"
-          @blur = "workChanged"
-          @focus = "workFocused"
-        />
-      </div>
-    </div>
-    <div v-if="showSubmit" class="submitbtnwrap">
-      <button
-        type = "button"
-        @click = "submitQuestion"
-        :class = "submitClass"
-        :disabled = "!canSubmit"
-      >
-        {{ submitLabel }}
-        <span class="sr-only">
-          {{ $t('question_n', {n: qn+1}) }}
-        </span>
-      </button>
-      <button
-        v-if = "canJumpToAnswer"
-        type = "button"
-        @click = "jumpToAnswer"
-        class = "secondary"
-        :disabled = "!canSubmit"
-      >
-        {{ $t('question-jump_to_answer') }}
-      </button>
-    </div>
-    <div v-else-if="showNext"  class="submitbtnwrap">
-      <router-link
-        :to="'/skip/'+ (this.qn + 2)"
-        custom
-        v-slot="{ navigate }"
-      >
+      <div v-if="showWork && questionContentLoaded">
         <button
-          type="button"
-          @click="navigate"
-          @keypress.enter="navigate"
-          role="link"
-          class="secondarybtn"
+          v-if = "getwork !== 2"
+          @click = "showWorkInput = !showWorkInput"
+        >
+          {{ showWorkInput ? $t('work-hide') : $t('work-add') }}
+        </button>
+        <div v-show="getwork === 2 || showWorkInput">
+          <showwork-input
+            :id="'sw' + qn"
+            :qn="qn"
+            :value = "questionData.work"
+            rows = "16"
+            :active = "getwork === 2 || showWorkInput"
+            @input = "updateWork"
+            @blur = "workChanged"
+            @focus = "workFocused"
+          />
+        </div>
+      </div>
+      <div v-if="showSubmit" class="submitbtnwrap">
+        <button
+          type = "button"
+          @click = "submitQuestion"
+          :class = "submitClass"
           :disabled = "!canSubmit"
         >
-          <icons name="right" />
-          {{ $t('question-next') }}
+          {{ submitLabel }}
+          <span class="sr-only">
+            {{ $t('question_n', {n: qn+1}) }}
+          </span>
         </button>
-      </router-link>
-    </div>
+        <button
+          v-if = "canJumpToAnswer"
+          type = "button"
+          @click = "jumpToAnswer"
+          class = "secondary"
+          :disabled = "!canSubmit"
+        >
+          {{ $t('question-jump_to_answer') }}
+        </button>
+      </div>
+      <div v-else-if="showNext"  class="submitbtnwrap">
+        <router-link
+          :to="'/skip/'+ (this.qn + 2)"
+          custom
+          v-slot="{ navigate }"
+        >
+          <button
+            type="button"
+            @click="navigate"
+            @keypress.enter="navigate"
+            role="link"
+            class="secondarybtn"
+            :disabled = "!canSubmit"
+          >
+            <icons name="right" />
+            {{ $t('question-next') }}
+          </button>
+        </router-link>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -564,5 +565,12 @@ export default {
   }
   .seqscoreresult.partial {
     background-color: #fff9dd;
+  }
+  .delayed-loading {
+    animation: delayed-fade-in 0.2s ease-in 0.4s both;
+  }
+  @keyframes delayed-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 </style>

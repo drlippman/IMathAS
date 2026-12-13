@@ -243,19 +243,27 @@ if ($overwriteBody==1) {
 
   echo '<p>'._('Group').': '.Sanitize::encodeStringForDisplay($userinfo['gname']).'</p>';
 
-  echo '<p><strong><a href="#" class="togglecontrol" aria-controls="instructions">'._('Instructions').'</a></strong></p>';
+  echo '<p><strong><a href="#" class="togglecontrol" aria-controls="instructions">'._('Instructions').'</a></strong>. ';
+  echo '<span class=noticetext>'._('Read these before you remove anything').'</span></p>';
   echo '<div id="instructions" style="display:none;">';
 ?>
 <p>At the top of the page you will see a section for <strong>LTI user connections</strong>.
 This is how <?php echo $installname;?> links your LMS account to your <?php echo $installname;?> account.
-Each connection is tied to the LTI key being used, so you may see multiple rows.
-Generally there should be no reason to need this section. The only time you'd need to remove a user connection is if you accidentally logged into someone else's <?php echo $installname;?> account, or you logged into your own <?php echo $installname;?> account from someone else's LMS account. 
-If you remove a user connection, it will require you to login again to your <?php echo $installname;?> account when you click a link from the LMS.</p>
+Each connection is tied to the LTI key being used, so you may see multiple rows. Generally there should be no 
+reason to need this section. The only time you'd need to remove a user connection is if you accidentally logged 
+into someone else's <?php echo $installname;?> account, or you logged into your own <?php echo $installname;?> 
+account from someone else's LMS account. 
+If you remove a user connection, it will require you to login again to your <?php echo $installname;?> account 
+when you click a link from the LMS.</p>
 <p>The second section for <strong>LTI course connections</strong> is the one you're more likely to need.&nbsp;</p>
 <ul>
 <li>The first two columns list your <?php echo $installname;?> course name and ID.&nbsp;</li>
-<li>The third column shows the LTI key the connection is using&nbsp;</li>
-<li>The fourth column labeled "contextid/label" shows a unique course identifier sent by the LMS (which will look like a random string), and below it will be the LMS course name, if the LMS sent it.</li>
+<li>The third column shows the LTI key the connection is using. If you see "LTI13-###" that means its 
+using a school-wide LTI 1.3 setup. If you see "12345:some.site.com", that means it's using the LTI key from course 12345, 
+probably "LTIkey_12345_1". Note that it <em>does not matter</em> whether the key ID matches the linked course ID, only 
+that the LTI secret used is the one from the key ID course's settings.</li>
+<li>The fourth column labeled "contextid/label" shows a unique course identifier sent by the LMS 
+  (which will look like a random string), and below it will be the LMS course name, if the LMS sent it.</li>
 </ul>
 <p>If you linked your LMS course to the wrong <?php echo $installname;?> course, here's where you'd handle that.&nbsp;</p>
 <ul>
@@ -267,7 +275,7 @@ If you remove a user connection, it will require you to login again to your <?ph
 <li>Scroll down and look for "This assessment is housed in course ID ____"</li>
 </ul>
 </li>
-<li>In the LTI course connection list, look for that course ID.&nbsp; I can help to sort the table by the Course ID column.&nbsp; The course may be linked to multiple LMS courses, so look at the "contextid/label" column to find the right LMS course, if possible.&nbsp;</li>
+<li>In the LTI course connection list, look for that course ID.&nbsp; It can help to sort the table by the Course ID column.&nbsp; The course may be linked to multiple LMS courses, so look at the "contextid/label" column to find the right LMS course, if possible.&nbsp;</li>
 <li>To break the connection, click Remove Connection</li>
 </ul>
 <p><span style="color: #ff0000;">WARNINGS: </span></p>

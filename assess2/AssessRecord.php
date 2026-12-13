@@ -1837,13 +1837,14 @@ class AssessRecord
    * @param  int  $qn            Question number (0 indexed)
    * @param  boolean $include_scores Whether to include scores (def: false)
    * @param  boolean $include_parts  True to include part scores and details, false for just total score (def false)
-   * @param  boolean|int $generate_html Whether to generate question HTML (def: false) 2 to also grab correct ans
+   * @param  boolean $generate_html Whether to generate question HTML (def: false)
    * @param int|string  $ver               Which version to grab data for, or 'last' for most recent, or 'scored' for scored
    * @param string   $try       Which try to show: 'last' (def) or 'scored'
    * @param boolean $record_answeights  True to record answeights into record (needed in GB loads in case not scored) def: false
+   * @param boolean $include_correct  True to add correct ans and stuans to jsparams; requires $generate_html (def: false)
    * @return array  The question object
    */
-  public function getQuestionObject($qn, $include_scores = false, $include_parts = false, $generate_html = false, $ver = 'last', $tryToShow = 'last', $record_answeights = false) {
+  public function getQuestionObject($qn, $include_scores = false, $include_parts = false, $generate_html = false, $ver = 'last', $tryToShow = 'last', $record_answeights = false, $include_correct = false) {
     $by_question = ($this->assess_info->getSetting('submitby') == 'by_question');
     $due_date = $this->assess_info->getSetting('original_enddate');
 
@@ -2051,8 +2052,7 @@ class AssessRecord
         ) ||
         $this->teacherInGb;
         
-      $out['info'] = $generate_html;
-      $out += $this->getQuestionHtml($qn, $ver, false, $force_scores, $force_answers, $tryToShow, $generate_html === 2);
+      $out += $this->getQuestionHtml($qn, $ver, false, $force_scores, $force_answers, $tryToShow, $include_correct);
       if ($out['usedautosave']) {
         $autosave = $this->getAutoSaves($qn);
         $out['autosave_timeactive'] = $autosave['timeactive'];
@@ -2198,17 +2198,23 @@ class AssessRecord
    * Generate the question API object for all questions
    * @param  boolean $include_scores Whether to include scores (def: false)
    * @param  boolean $include_parts  True to include part scores and details, false for just total score (def false)
-   * @param  boolean|int $generate_html Whether to generate question HTML (def: false)  2 to grab correct ans
+   * @param  boolean|int[] $generate_html Whether to generate question HTML (def: false),
+   *                                       or an array of question numbers (0 indexed) to generate HTML for
    * @param  int|string  $ver               Which version to grab data for, or 'last' for most recent, or 'scored'
    * @param  string  $tryToShow         Which try to show, 'last' (def) or 'scored'
+   * @param  boolean $include_correct   True to add correct ans and stuans to jsparams; requires $generate_html (def: false)
    * @return array  The question object
    */
-  public function getAllQuestionObjects($include_scores = false, $include_parts = false, $generate_html = false, $ver = 'last', $tryToShow = 'last') {
+  public function getAllQuestionObjects($include_scores = false, $include_parts = false, $generate_html = false, $ver = 'last', $tryToShow = 'last', $include_correct = false) {
     $out = array();
+    if (is_array($generate_html)) {
+      $generate_html_qns = array_flip(array_map('intval', $generate_html));
+    }
     // get data structure for current version
     $assessver = $this->getAssessVer($ver);
     for ($qn = 0; $qn < count($assessver['questions']); $qn++) {
-      $out[$qn] = $this->getQuestionObject($qn, $include_scores, $include_parts, $generate_html, $ver, $tryToShow);
+      $gen_this_html = is_array($generate_html) ? isset($generate_html_qns[$qn]) : (bool) $generate_html;
+      $out[$qn] = $this->getQuestionObject($qn, $include_scores, $include_parts, $gen_this_html, $ver, $tryToShow, false, $include_correct);
     }
     return $out;
   }

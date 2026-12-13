@@ -18,7 +18,6 @@
  *          may also return {error: message} if start fails
  */
 
-
 $no_session_handler = 'json_error';
 $init_csrfp_scope = 'question';
 require_once "../init.php";
@@ -383,7 +382,7 @@ if ($assessInfoOut['has_active_attempt'] && $assessInfoOut['timelimit'] > 0) {
 }
 
 // grab video cues if needed
-if ($assess_info->getSetting('displaymethod') === 'video_cued') {
+if ($assessInfoOut['displaymethod'] === 'video_cued') {
   $viddata = $assess_info->getVideoCues();
   if (isset($viddata['vidid'])) {
     $assessInfoOut['videoid'] = $viddata['vidid'];
@@ -393,7 +392,7 @@ if ($assess_info->getSetting('displaymethod') === 'video_cued') {
 }
 
 // grab livepoll status if needed.  If doesn't exist, create record
-if ($assess_info->getSetting('displaymethod') === 'livepoll') {
+if ($assessInfoOut['displaymethod'] === 'livepoll') {
   $stm = $DBH->prepare("SELECT curquestion,curstate,seed,startt FROM imas_livepoll_status WHERE assessmentid=:assessmentid");
   $stm->execute(array(':assessmentid'=>$aid));
   $row = $stm->fetch(PDO::FETCH_ASSOC);
@@ -418,7 +417,10 @@ if ($assess_info->getSetting('displaymethod') === 'livepoll') {
 
 // grab question settings data
 $showscores = $assess_info->showScoresDuring();
-$generate_html = ($assess_info->getSetting('displaymethod') == 'full' || !empty($_POST['in_print']));
+$generate_html = ($assessInfoOut['displaymethod'] == 'full' || !empty($_POST['in_print']));
+if (!$generate_html && $assessInfoOut['displaymethod'] == 'skip') {
+  $generate_html = [0];
+}
 $assessInfoOut['questions'] = $assess_record->getAllQuestionObjects($showscores, $generate_html, $generate_html);
 
 // get gen feedback if showing scores

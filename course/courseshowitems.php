@@ -1970,8 +1970,7 @@ function generateadditem($blk, $tb)
         $html .= _('Block') . "</a>";
 
         if ($cancalendar) {
-            // adding a calendar requires a POST
-            $html .= " | <a href=\"addcalendar.php?block=$blkUrlParam&tb=$tbUrlParam&cid=$cid\" onclick=\"return postToAddr(this.href);\">";
+            $html .= " | <a href=\"addcalendar.php?block=$blkUrlParam&tb=$tbUrlParam&cid=$cid\">";
             if (isset($CFG['CPS']['miniicons']['calendar'])) {
                 $html .= "<img width=16 alt=\"calendar\" class=\"mida\" src=\"$staticroot/img/{$CFG['CPS']['miniicons']['calendar']}\"/> ";
             }
