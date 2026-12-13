@@ -1033,12 +1033,15 @@ input[type=submit],input[type=button], button, a.abutton, span.fakebutton {
 	padding: 3px 12px;
 	margin: 2px 3px;
 }
-button[aria-selected=true], button[aria-selected=true]:hover, button[aria-selected=true]:focus {
+button[aria-selected=true], button[aria-selected=true]:hover, button[aria-selected=true]:focus-visible {
 	background-color: #ddd;
 }
 input[type=submit]:hover, button:hover,input[type=button]:hover, a.abutton:hover,
-input[type=submit]:focus, button:focus,input[type=button]:focus, a.abutton:focus {
+input[type=submit]:focus-visible, button:focus-visible,input[type=button]:focus-visible, a.abutton:focus-visible {
 	background-color: #e3e3ff;
+}
+input[type=submit]:enabled:active, button:enabled:active, input[type=button]:enabled:active, a.abutton:active {
+	background-color: #ddddf0;
 }
 input[type=submit]:disabled,input[type=button]:disabled, button:disabled {
   opacity: .5;
@@ -1051,17 +1054,24 @@ input[type=submit].primary,input[type=button].primary, button.primary, a.abutton
   background-color: #1E74D1;
 }
 input[type=submit].primary:enabled:hover, button.primary:enabled:hover,input[type=button].primary:enabled:hover, a.abutton.primary:hover,
-input[type=submit].primary:focus, button.primary:focus,input[type=button].primary:focus, a.abutton.primary:focus {
+input[type=submit].primary:focus-visible, button.primary:focus-visible,input[type=button].primary:focus-visible, a.abutton.primary:focus-visible {
   background-color: #175aa2;
 }
-
+input[type=submit].primary:enabled:active, button.primary:enabled:active, input[type=button].primary:enabled:active, a.abutton.primary:active {
+	background-color: #144D8A;
+}
+/* secondarybtn is used for "Nevermind" buttons, and a few places in vue 
+   button.secondary is used in vue but not styled outside norm */
 input[type=submit].secondarybtn,input[type=button].secondarybtn, button.secondarybtn {
 	color: #000;
 	background-color: #f9f9f9;
 }
 input[type=submit].secondarybtn:enabled:hover,input[type=button].secondarybtn:enabled:hover, button.secondarybtn:enabled:hover,
-input[type=submit].secondarybtn:focus,input[type=button].secondarybtn:focus, button.secondarybtn:focus {
-  background-color: #ddd;
+input[type=submit].secondarybtn:focus-visible,input[type=button].secondarybtn:focus-visible, button.secondarybtn:focus-visible {
+  background-color: #dfdfdf;
+}
+input[type=submit].secondarybtn:enabled:active, button.secondarybtn:enabled:active, input[type=button].secondarybtn:enabled:active, a.abutton.secondarybtn:active {
+	background-color: #d5d5d5;
 }
 
 button.slim {
@@ -1078,7 +1088,7 @@ button.plain:hover, button.plain:active {
 	background-color: #e3e3ff;
 }
 /* button that looks like a link, for actions that open dialogs */
-button.linkbutton, button.linkbutton:hover, button.linkbutton:focus, button.linkbutton:active {
+button.linkbutton, button.linkbutton:hover, button.linkbutton:focus-visible, button.linkbutton:active {
 	background: none;
 	border: 0;
 	border-radius: 0;
@@ -1368,14 +1378,14 @@ div.multiselitem {
 	color: #6d6d6d;
 	text-decoration: none;
 }
-.delx button.closebtn, .delx button.closebtn:hover, .delx button.closebtn:focus {
+.delx button.closebtn, .delx button.closebtn:hover, .delx button.closebtn:focus-visible {
 	color: #6d6d6d;
 }
 
 /* Close / delete icon button. Markup:
    <button type="button" class="closebtn" aria-label="Close"></button>
    The X is an SVG mask filled with currentColor, so set the icon colour with color. */
-button.closebtn, button.closebtn:hover, button.closebtn:focus, button.closebtn:active {
+button.closebtn, button.closebtn:hover, button.closebtn:focus-visible, button.closebtn:active {
 	display: inline-block;
 	vertical-align: middle;
 	box-sizing: border-box;
