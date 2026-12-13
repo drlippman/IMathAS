@@ -129,11 +129,24 @@
             $str = preg_replace('/<canvas[^>]*aria-label="([^"]*)"[^>]*>.*?<\/canvas>/'," $1 ", $str);
 		}
 		if ($_SESSION['mathdisp']==2) {
-			$str = str_replace('\\`','&grave;',$str);
-			if (strpos($str,'`')!==FALSE) {
-				$str = preg_replace_callback('/`(.*?)`/s', 'mathfiltercallback', $str);
+			// Not in scripts: math there, like jsxgraph labels, is put on the
+			// page by the script, and rendered then (javascript/mathimgshim.js).
+			// Odd parts are the scripts.
+			$parts = preg_split('/(<script\b.*?<\/script\s*>)/is', $str, -1, PREG_SPLIT_DELIM_CAPTURE);
+			if ($parts === false) {
+				$parts = array($str);
 			}
-			$str = str_replace('&grave;','`',$str);
+			foreach ($parts as $i=>$part) {
+				if ($i % 2 == 1) {
+					continue;
+				}
+				$part = str_replace('\\`','&grave;',$part);
+				if (strpos($part,'`')!==FALSE) {
+					$part = preg_replace_callback('/`(.*?)`/s', 'mathfiltercallback', $part);
+				}
+				$parts[$i] = str_replace('&grave;','`',$part);
+			}
+			$str = implode('', $parts);
 		}
 		if ($_SESSION['graphdisp']==2) {
 			if (strpos($str,'embed')!==FALSE) {

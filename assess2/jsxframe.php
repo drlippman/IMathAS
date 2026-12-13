@@ -19,7 +19,10 @@
 //   shim   the page renders it (mathjaxshim.js): MathJax with SVG output
 //   katex  the page renders it with KaTeX; the frame loads KaTeX's stylesheet
 //   mj     the frame loads MathJax
-//   none   the board has no math
+//   img    math display "Image": the frame shows math as images from
+//          $mathimgurl (ASCIIMathTeXImg.js, with mathimgshim.js for JSXGraph)
+//   none   the board has no math, or the math isn't rendered (math display
+//          "None"): labels show their AsciiMath
 //
 // With an opaque origin, the frame's requests are cross-origin, so loading
 // MathJax as a module, its rule files and the fonts from this server needs
@@ -47,12 +50,12 @@ if (!$onSandboxHost && qsandbox_origin() !== '') {
 }
 
 $math = $_GET['math'] ?? 'none';
-if (!in_array($math, ['shim', 'katex', 'mj', 'none'], true)) {
+if (!in_array($math, ['shim', 'katex', 'mj', 'img', 'none'], true)) {
     $math = 'none';
 }
 $uselocaljs = !empty($CFG['GEN']['uselocaljs']);
 $abs = function ($url) use ($urlmode) {
-    return preg_match('~^https?://~', $url) ? $url :
+    return preg_match('~^(https?:)?//~', $url) ? $url :
         $urlmode . Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']) . $url;
 };
 // as header.php picks it
@@ -92,6 +95,12 @@ if ($math === 'mj') {
     echo '<script nomodule id="MathJax-script-fb" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/startup.js"></script>';
 } else if ($math === 'katex') {
     echo jsxframe_css($staticroot . '/katex/katex.min.css');
+} else if ($math === 'img') {
+    // as header.php
+    echo '<script>var AMTcgiloc = ' . json_encode($abs($mathimgurl ?? ''), JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) .
+        ';</script>';
+    echo jsxframe_src($staticroot . '/javascript/ASCIIMathTeXImg_min.js?ver=061426');
+    echo jsxframe_src($staticroot . '/javascript/mathimgshim.js?v=121326');
 }
 if ($math === 'shim' || $math === 'katex') {
     echo jsxframe_src($staticroot . '/javascript/mathjaxshim.js?v=121326');

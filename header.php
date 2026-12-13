@@ -100,7 +100,7 @@ if (isset($ispublic) && $ispublic && !isset($_SESSION['mathdisp'])) {
 }
 
 if ((isset($useeditor) && $_SESSION['useed']==1) || // using editor
-	(isset($_SESSION['mathdisp']) && $_SESSION['mathdisp']==6) // katex
+	(isset($_SESSION['mathdisp']) && ($_SESSION['mathdisp']==6 || $_SESSION['mathdisp']==2)) // katex, image
 ) {
 	echo '<script>var AMTcgiloc = "'.$mathimgurl.'";';
 	if (!empty($CFG['GEN']['mathcgisvg'])) {
@@ -122,7 +122,9 @@ if (!isset($_SESSION['mathdisp'])) {
 	echo '<script>noMathRender = false; var usingASCIIMath = true; var AMnoMathML = true; var MathJaxCompatible = true; var mathRenderer = "Katex";</script>';
 	//echo '<style>span.AM { font-size: 105%;}</style>';
 } else if ($_SESSION['mathdisp']==2) {
-	echo "<script>var usingASCIIMath = false; var AMnoMathML=true; var MathJaxCompatible = false; var mathRenderer=\"Image\";function rendermathnode(el,callback) {AMprocessNode(el);} if(typeof callback=='function'){callback();}</script>";
+	echo "<script>var usingASCIIMath = false; var AMnoMathML=true; var MathJaxCompatible = false; var mathRenderer=\"Image\";function rendermathnode(el,callback) {AMprocessNode(el); if(typeof callback=='function'){callback();}}</script>";
+	// for scripts that typeset math with MathJax, like jsxgraph's
+	echo "<script src=\"$staticroot/javascript/mathimgshim.js?v=121326\"></script>\n";
 } else if (!empty($mathjaxshim) && $_SESSION['mathdisp'] > 0) {
 	// question sandbox frame (assess2/qframe.php) whose page renders its math
 	echo "<script src=\"$staticroot/javascript/mathjaxshim.js?v=121326\"></script>\n";

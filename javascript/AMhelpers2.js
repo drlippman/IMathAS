@@ -2726,7 +2726,8 @@ function jsxB64ToUtf8(s) {
 // frame's math, as for question frames (see "math for frames" below), and the
 // frame loads javascript/mathjaxshim.js. So too if this page uses KaTeX: it
 // sends KaTeX's HTML, and the frame loads KaTeX's stylesheet (jsxMathHost).
-// Otherwise the frame loads MathJax.
+// Otherwise the frame loads MathJax. With math display "Image" the frame shows
+// images, as this page does, and with "None" it renders nothing.
 // ASCIIMath labels are in backticks
 function jsxHasMath(code) {
   return code.indexOf('`') !== -1;
@@ -2857,19 +2858,23 @@ function initJsxSandboxes(paramarr, baseel) {
       init: { imasjsx: 1, type: 'init', label: label, code: code, boxes: boxes }
     };
     jsxFrames.push(entry);
-    function load(mathhost) {
-      iframe.src = cfg.url + (cfg.url.indexOf('?') === -1 ? '?' : '&') + 'math=' +
-        (!jsxHasMath(code) ? 'none' : mathhost === 'katex' ? 'katex' : mathhost ? 'shim' : 'mj');
+    function load(math) {
+      iframe.src = cfg.url + (cfg.url.indexOf('?') === -1 ? '?' : '&') + 'math=' + math;
     }
-    if (!jsxHasMath(code)) {
-      load(false);
+    var renderer = (typeof mathRenderer === 'string') ? mathRenderer : '';
+    if (!jsxHasMath(code) || renderer === 'none') {
+      load('none');
+      return;
+    }
+    if (renderer === 'Image' || renderer === 'img') {
+      load('img');
       return;
     }
     // a board with math is built once it's known whether this page can
     // render it; if not, the frame loads MathJax
     jsxMathHost().then(function (mathhost) {
       entry.mathhost = mathhost;
-      load(mathhost);
+      load(mathhost === 'katex' ? 'katex' : mathhost ? 'shim' : 'mj');
     });
   });
 }
