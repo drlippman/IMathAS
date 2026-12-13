@@ -1023,24 +1023,20 @@ function setupLivePreview(qn, skipinitial) {
 			  },
 			  RenderBuffer: function() {
 			      if (mathRenderer=="MathJax") {
-                      if (MathJax.typesetPromise && this.mjPromise) {
-                        this.mjPromise = this.mjPromise.then(function () {
-                            //MathJax.typesetClear([this.buffer]);
-                            MathJax.typesetPromise([this.buffer]).then(this.PreviewDone.bind(this));
-                        }.bind(this));
-                      } else if (parseInt(MathJax.version)===2) {
-                        MathJax.Hub.Queue(
-                            ["Typeset",MathJax.Hub,this.buffer],
-                            ["PreviewDone",this]
-                        );
-                      } 
+              if (MathJax.typesetPromise && this.mjPromise) {
+                this.mjPromise = this.mjPromise.then(function () {
+                    //MathJax.typesetClear([this.buffer]);
+                    MathJax.typesetPromise([this.buffer]).then(this.PreviewDone.bind(this));
+                }.bind(this));
+              } else if (parseInt(MathJax.version)===2) {
+                MathJax.Hub.Queue(
+                    ["Typeset",MathJax.Hub,this.buffer],
+                    ["PreviewDone",this]
+                );
+              } 
 			      } else if (mathRenderer=="Katex") {
-			      	  renderMathInElement(this.buffer);
-				      if (typeof MathJax != "undefined" && MathJax.Hub && !MathJax.typesetPromise && $(this.buffer).children(".mj").length>0) {//has MathJax elements
-					      MathJax.Hub.Queue(["PreviewDone",this]);
-				      } else {
-					      this.PreviewDone();
-				      }
+			      	renderMathInElement(this.buffer);
+				      this.PreviewDone();
 			      }
 			  },
 
@@ -1082,7 +1078,7 @@ function setupLivePreview(qn, skipinitial) {
 			  }
 
             };
-            if (typeof MathJax != "undefined" && !MathJax.typesetPromise) {
+            if (mathRenderer=="MathJax" && typeof MathJax != "undefined" && !MathJax.typesetPromise) {
                 LivePreviews[qn].callback = MathJax.Callback(["CreatePreview",LivePreviews[qn]]);
 				LivePreviews[qn].callback.autoReset = true;  // make sure it can run more than once
             } else {

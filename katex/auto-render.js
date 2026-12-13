@@ -175,10 +175,6 @@ var renderMathInText = function(text, delimiters) {
                 } else {
                 	span.innerHTML = "\\("+data[i].data+"\\)";
                 }
-                if (typeof MathJax != "undefined" && MathJax.version) {
-                	MathJax.Hub.Queue(["Typeset",MathJax.Hub,span]);
-                	usedMathJax = true;
-                }
             }
             fragment.appendChild(span);
         }
@@ -238,7 +234,6 @@ var extend = function(obj) {
     return obj;
 };
 
-var usedMathJax;
 var renderMathInElement = function(elem, options) {
     if (!elem) {
         throw new Error("No element provided to render");
@@ -250,15 +245,10 @@ var renderMathInElement = function(elem, options) {
     } else {
     	    options.ignoreClassRegex = null;
     }
-    usedMathJax = false;
 
     renderElem(elem, options.delimiters, options.ignoredTags, options.ignoreClassRegex);
     if (window.hasOwnProperty("katexDoneCallback")) {
-    	    if (usedMathJax && typeof MathJax != "undefined") {
-    	    	    MathJax.Hub.Queue(window.katexDoneCallback);
-    	    } else {
-    	    	    window.katexDoneCallback();
-    	    }
+    	    window.katexDoneCallback();
     }
 };
 
@@ -266,6 +256,34 @@ window.renderMathInElement = renderMathInElement;
 window.rendermathnode = function (node, callback) {
   renderMathInElement(node);
   if(typeof callback=='function'){callback();}
+}
+// Minimal MathJax 3+ shim so libraries like JSXGraph that call
+// MathJax.typeset([node]) get rendered with KaTeX instead.
+// Includes typesetPromise so code checking for it treats this as v3+, not v2.
+if (typeof window.MathJax === "undefined") {
+  var katexTypeset = function (nodes) {
+    if (!nodes) {
+      nodes = [document.body];
+    } else if (nodes.nodeType) {
+      nodes = [nodes];
+    }
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i]) {
+        renderMathInElement(nodes[i]);
+      }
+    }
+  };
+  window.MathJax = {
+    typeset: katexTypeset,
+    typesetPromise: function (nodes) {
+      try {
+        katexTypeset(nodes);
+        return Promise.resolve();
+      } catch (e) {
+        return Promise.reject(e);
+      }
+    }
+  };
 }
 $(function() {
 	renderMathInElement(document.body);
