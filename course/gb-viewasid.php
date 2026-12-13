@@ -5,6 +5,7 @@
 	require_once "../init.php";
 	require_once "../includes/filehandler.php";
   require_once "../includes/TeacherAuditLog.php";
+  require_once "../includes/ContentTrack.php";
 
 //Look to see if a hook file is defined, and include if it is
 if (isset($CFG['hooks']['course/gb-viewasid'])) {
@@ -626,10 +627,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		}
 
 		if (!$isteacher && !$istutor) {
-			$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-			$query .= "(:userid, :courseid, 'gbviewasid', :typeid, :viewtime)";
-			$stm = $DBH->prepare($query);
-			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':typeid'=>$line['assessmentid'], ':viewtime'=>$now));
+			ContentTrack::add($userid, $cid, 'gbviewasid', $line['assessmentid'], '', $now);
 		}
 
 		echo "<div class=breadcrumb>$breadcrumbbase ";
@@ -1284,10 +1282,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		}
 
 		if (!$isteacher && !$istutor) {
-			$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-			$query .= "(:userid, :courseid, 'gbviewasid', :typeid, :viewtime)";
-			$stm = $DBH->prepare($query);
-			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':typeid'=>$line['assessmentid'], ':viewtime'=>$now));
+			ContentTrack::add($userid, $cid, 'gbviewasid', $line['assessmentid'], '', $now);
 		}
 
 		$scores = array();

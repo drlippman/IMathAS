@@ -7,6 +7,8 @@
  * the owner has gone quiet (no heartbeat) for stale_after seconds.
  */
 
+require_once __DIR__ . '/../includes/ContentTrack.php';
+
 class AssessClaim
 {
     // seconds without a request before another session may take over
@@ -98,9 +100,7 @@ class AssessClaim
      * @param  int $attempt  1-based attempt number the event applies to
      */
     public static function log($uid, $cid, $aid, $type, $attempt) {
-        global $DBH;
-        $stm = $DBH->prepare('INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES (?,?,?,?,?,?)');
-        $stm->execute([$uid, $cid, $type, $aid, time(), self::trackInfo($attempt)]);
+        ContentTrack::add($uid, $cid, $type, $aid, self::trackInfo($attempt));
     }
 
     /**
@@ -118,13 +118,15 @@ class AssessClaim
      */
     public static function getMultiIPUsers($cid, $aid, $uid = 0) {
         global $DBH;
-        // info is "xxxxxx" (IP identifier) or "xxxxxx:N" (with attempt number)
+        // info is "xxxxxx" (IP identifier) or "xxxxxx:N" (with attempt number).
+        // Skip rows logged while an admin was emulating: that's the admin's IP
         $query = "SELECT userid,MAX(ipcnt),SUM(blocked) FROM (
             SELECT userid,SUBSTRING(info,8) AS att,COUNT(DISTINCT LEFT(info,6)) AS ipcnt,
               SUM(type='assessblocked') AS blocked
             FROM imas_content_track
-            WHERE courseid=? AND typeid=? AND type IN ('assess','assesstakeover','assessblocked')";
-        $qarr = [$cid, $aid];
+            WHERE courseid=? AND typeid=? AND type IN ('assess','assesstakeover','assessblocked')
+              AND info NOT LIKE ?";
+        $qarr = [$cid, $aid, '%' . ContentTrack::EMULATED_SEP . '%'];
         if ($uid > 0) {
             $query .= ' AND userid=?';
             $qarr[] = $uid;

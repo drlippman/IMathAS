@@ -1,6 +1,7 @@
 <?php
 
 require_once "../init.php";
+require_once "../includes/ContentTrack.php";
 $cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
 $isteacher = isset($teacherid);
@@ -69,10 +70,7 @@ if (!isset($gbt[1][0][0])) {
 	exit;
 }
 if (isset($studentid)) {
-	$query = "INSERT INTO imas_content_track (userid,courseid,type,viewtime) VALUES ";
-	$query .= "(:userid, :courseid, :type, :viewtime)";
-	$stm = $DBH->prepare($query);
-	$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'viewallfb', ':viewtime'=>$now));
+	ContentTrack::add($userid, $cid, 'viewallfb');
 }
 
 $flexwidth = true;

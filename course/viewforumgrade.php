@@ -3,6 +3,7 @@
 //(c) 2011 David Lippman
 
 	require_once "../init.php";
+	require_once "../includes/ContentTrack.php";
 
 
 	$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
@@ -38,10 +39,7 @@
 	}
 	$now = time();
 	if (isset($studentid)) {
-		$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-		$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'foviewfb', ':typeid'=>$forumid, ':viewtime'=>$now));
+		ContentTrack::add($userid, $cid, 'foviewfb', $forumid, '', $now);
 	}
 
 	if (($isteacher || $istutor) && (isset($_POST['score']) || isset($_POST['newscore']))) {

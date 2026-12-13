@@ -4,6 +4,7 @@
 
 $init_csrfp_scope = 'question';
 require_once "../init.php";
+require_once "../includes/ContentTrack.php";
 if ($courseUIver > 1) {
     require_once '../assess2/AssessStandalone.php';
     $a2 = new AssessStandalone($DBH);
@@ -62,10 +63,7 @@ $itemdescr = explode(',',$dadata['itemdescr']);
 if (isset($studentid) && !isset($_SESSION['stuview']) &&
 	!isset($_GET['start']) && !isset($_GET['score'])
 ) {
-	$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-	$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-	$stm = $DBH->prepare($query);
-	$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'drill', ':typeid'=>$daid, ':viewtime'=>$now));
+	ContentTrack::add($userid, $cid, 'drill', $daid, '', $now);
 }
 
 //declare some globals to make things work

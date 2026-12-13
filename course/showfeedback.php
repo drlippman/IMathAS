@@ -5,6 +5,7 @@
 $flexwidth = true;
 $nologo = true;
 require_once "../init.php";
+require_once "../includes/ContentTrack.php";
 require_once "../header.php";
 
 if (!isset($studentid) && !isset($tutorid) && !isset($teacherid)) {
@@ -37,10 +38,7 @@ if ($type=='A') {
 	}
 
 	if (isset($studentid)) {
-		$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-		$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'gbviewfb', ':typeid'=>$aid, ':viewtime'=>$now));
+		ContentTrack::add($userid, $cid, 'gbviewfb', $aid, '', $now);
 	}
 
 	echo '<h1>'.sprintf(_('Feedback on %s'), Sanitize::encodeStringForDisplay($aname)).'</h1>';
@@ -81,10 +79,7 @@ if ($type=='A') {
 	}
 
 	if (isset($studentid)) {
-		$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-		$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'gbviewfb', ':typeid'=>$id, ':viewtime'=>$now));
+		ContentTrack::add($userid, $cid, 'gbviewfb', $id, '', $now);
 	}
 
 	$scoreddata = json_decode(Sanitize::gzexpand($scoreddata), true);
@@ -165,10 +160,7 @@ if ($type=='A') {
 	}
 
 	if (isset($studentid)) {
-		$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-		$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>($type=='O'?'ogviewfb':'liviewfb'), ':typeid'=>$typeid, ':viewtime'=>$now));
+		ContentTrack::add($userid, $cid, ($type=='O'?'ogviewfb':'liviewfb'), $typeid, '', $now);
 	}
 	echo '<h1>'.sprintf(_('Feedback on %s'), Sanitize::encodeStringForDisplay($aname)).'</h1>';
 	echo '<div class="fbbox">'.filter(Sanitize::outgoingHtml($feedback)).'</div>';

@@ -20,6 +20,7 @@ require_once "./common_start.php";
 require_once "./AssessInfo.php";
 require_once "./AssessRecord.php";
 require_once './AssessUtils.php';
+require_once '../includes/ContentTrack.php';
 
 //validate inputs
 check_for_required('GET', array('aid', 'cid'));
@@ -209,11 +210,7 @@ if ($isstudent) {
     }
   }
   // log gradebook view
-  $query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-  $query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-  $stm = $DBH->prepare($query);
-  $stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':typeid'=>$aid,
-    ':type'=> $LPblockingView ? 'gbviewassess' : 'gbviewsafe', ':viewtime'=>$now));
+  ContentTrack::add($userid, $cid, $LPblockingView ? 'gbviewassess' : 'gbviewsafe', $aid, '', $now);
 
   if ($LPblockingView) {
       $assess_info->overrideSetting('can_use_latepass', 0);
