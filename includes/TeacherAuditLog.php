@@ -46,11 +46,18 @@ class TeacherAuditLog
         //always include calling file as source to metadata
         $metadata = ['source'=>parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)]+$metadata;
 
+        //when an admin is emulating a user, attribute the action to the admin
+        $loguserid = $GLOBALS['userid'] ?? 0;
+        if (isset($_SESSION['emulateuseroriginaluser'])) {
+            $metadata['emulating'] = $loguserid;
+            $loguserid = $_SESSION['emulateuseroriginaluser'];
+        }
+
         $query = "INSERT INTO imas_teacher_audit_log (userid,courseid,action,itemid,metadata) VALUES "
             . "(:userid, :courseid, :action, :itemid, :metadata)";
         $stm = $GLOBALS['DBH']->prepare($query);
         return $stm->execute(array(
-            ':userid'=> ($GLOBALS['userid'] ?? 0),
+            ':userid'=> $loguserid,
             ':courseid'=>$courseid,
             ':action'=>$action,
             ':itemid'=>$itemid,
