@@ -382,9 +382,19 @@
 				}
 			}
 
-			if (isset($_GET['makelocal'])) {
-				$stm = $DBH->prepare("UPDATE imas_questions SET questionsetid=:questionsetid WHERE id=:id");
-				$stm->execute(array(':questionsetid'=>$qsetid, ':id'=>$_GET['makelocal']));
+			$madelocal = false;
+			if (isset($_GET['makelocal']) && isset($teacherid)) {
+				//only allow repointing a question in an assessment in this course
+				$makelocalid = Sanitize::onlyInt($_GET['makelocal']);
+				$stm = $DBH->prepare("SELECT iq.id FROM imas_questions AS iq JOIN imas_assessments AS ia ON iq.assessmentid=ia.id WHERE iq.id=:id AND ia.courseid=:cid");
+				$stm->execute(array(':id'=>$makelocalid, ':cid'=>$cid));
+				if ($stm->fetchColumn(0) !== false) {
+					$stm = $DBH->prepare("UPDATE imas_questions SET questionsetid=:questionsetid WHERE id=:id");
+					$stm->execute(array(':questionsetid'=>$qsetid, ':id'=>$makelocalid));
+					$madelocal = true;
+				}
+			}
+			if ($madelocal) {
 				$outputmsg .= " "._("Local copy of Question Created")." ";
 				$frompot = 0;
 			} else {
