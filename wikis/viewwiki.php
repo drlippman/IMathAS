@@ -15,11 +15,12 @@ require_once "../includes/diff.php";
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
+$isgroup = false;
 
 $cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
 $id = Sanitize::onlyInt($_GET['id'] ?? 0);
 $groupid = Sanitize::onlyInt($_GET['grp'] ?? 0);
-$curBreadcrumb = "$breadcrumbbase <a href=\"$imasroot/course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a>";
+$curBreadcrumb = "$breadcrumbbase <a href=\"$imasroot/course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a>";
 
 if (isset($_GET['framed'])) {
 	$flexwidth = true;

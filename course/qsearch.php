@@ -15,29 +15,31 @@ if (isset($_GET['aid']) && isset($teacherid)) {
     $aid = intval($_GET['did']);
 } else {
     $searchcontext = 'c';
-    $aid = Sanitize::courseId($_GET['cid']);
+    $aid = Sanitize::courseId($_GET['cid'] ?? 0);
 }
 
 
-if (isset($_POST['libs']) && $_POST['libs'] !== '') {
+if (isset($_POST['libs']) && is_string($_POST['libs']) && $_POST['libs'] !== '') {
     $libs = explode(',', $_POST['libs']);
 } else {
     $libs = [];
 }
 $searchtype = $_POST['searchtype'] ?? 'libs';
 $searchstr = $_POST['search'] ?? '';
-$_SESSION['searchtype'.$searchcontext.$aid] = $searchtype;
-$_SESSION['searchin'.$searchcontext.$aid] = $libs;
-$_SESSION['lastsearch'.$searchcontext.$aid] = $searchstr;
-if ($searchtype == 'libs') {
-    $_SESSION['lastsearchlibs'.$searchcontext.$aid] = $_POST['libs'];
-} else {
-    unset($_SESSION['lastsearchlibs'.$searchcontext.$aid]);
+if (!isset($_GET['getassess'])) {
+    $_SESSION['searchtype'.$searchcontext.$aid] = $searchtype;
+    $_SESSION['searchin'.$searchcontext.$aid] = $libs;
+    $_SESSION['lastsearch'.$searchcontext.$aid] = $searchstr;
+    if ($searchtype == 'libs') {
+        $_SESSION['lastsearchlibs'.$searchcontext.$aid] = implode(',', $libs);
+    } else {
+        unset($_SESSION['lastsearchlibs'.$searchcontext.$aid]);
+    }
 }
 
 header('Content-Type: application/json; charset=utf-8');
 
-if (isset($_GET['getassess']) && $cid > 0) {
+if (isset($_GET['getassess']) && !empty($cid) && $cid !== 'admin') {
     // get assessment list 
     $stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
     $stm->execute(array(':id'=>$cid));
@@ -98,7 +100,7 @@ if (getQsearchColMask($searchcontext=='c' ? 'manageq' : 'addq') & 32) {
     $options['includelastmod'] = 1;
 }
 
-if ($_GET['cid'] === 'admin') {
+if (($_GET['cid'] ?? '') === 'admin') {
     if ($myrights == 100) {
         $options['isadmin'] = true;
     } else if ($myrights > 74) {

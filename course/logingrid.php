@@ -7,7 +7,7 @@ require_once "../init.php";
 
 $cid = Sanitize::courseId($_GET['cid'] ?? 0);
 if (isset($_GET['secfilter'])) {
-	$secfilter = Sanitize::onlyASCII($_GET['secfilter']);
+	$secfilter = Sanitize::onlyString($_GET['secfilter']);
 	$_SESSION[$cid.'secfilter'] = $secfilter;
 } else if (isset($_SESSION[$cid.'secfilter'])) {
 	$secfilter = $_SESSION[$cid.'secfilter'];
@@ -26,13 +26,17 @@ $curBreadcrumb .= "<a href=\"listusers.php?cid=$cid\">Roster</a> &gt; Login Grid
 
 $overwriteBody = 0;
 $body = "";
+$sections = array();
+$secqs = '';
 
 if (!isset($teacherid)) { // loaded by a NON-teacher
 	$overwriteBody=1;
 	$body = "You need to log in as a teacher to access this page";
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
 	$now = time();
-	if (isset($_REQUEST['daterange'])) {
+	if (isset($_REQUEST['daterange'], $_REQUEST['sdate'], $_REQUEST['edate']) &&
+		is_string($_REQUEST['sdate']) && is_string($_REQUEST['edate'])
+	) {
 		require_once "../includes/parsedatetime.php";
 		$start = parsedatetime($_REQUEST['sdate'],'12:00am');
 		$end = parsedatetime($_REQUEST['edate'],'11:59pm');
@@ -70,12 +74,32 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		$dates[] = tzdate("n/d",$time);
 	}
 
+	$stm = $DBH->prepare("SELECT DISTINCT section FROM imas_students WHERE courseid=:courseid AND section IS NOT NULL ORDER BY section");
+	$stm->execute(array(':courseid'=>$cid));
+	$sections = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+	// a saved filter may name a section that no longer exists
+	if (!in_array($secfilter, $sections)) {
+		$secfilter = -1;
+	}
+
+	// keep the displayed dates when changing sections
+	if (isset($_REQUEST['daterange'])) {
+		$secqs = "&daterange=go&sdate=".Sanitize::encodeUrlParam($sdate)."&edate=".Sanitize::encodeUrlParam($edate);
+	} else if (isset($_GET['start'])) {
+		$secqs = "&start=".intval($start);
+	}
+
 	$stus = array();
 	$query = "SELECT iu.LastName,iu.FirstName,iu.id,imas_students.locked FROM imas_users as iu JOIN imas_students ON iu.id=imas_students.userid ";
     $query .= "WHERE imas_students.courseid=:courseid ";
+    $qarr = array(':courseid'=>$cid);
+    if ($secfilter != -1) {
+        $query .= "AND imas_students.section=:section ";
+        $qarr[':section'] = $secfilter;
+    }
     $query .= "ORDER BY iu.LastName,iu.FirstName";
 	$stm = $DBH->prepare($query);
-    $stm->execute(array(':courseid'=>$cid));
+    $stm->execute($qarr);
     $haslocked = false;
 	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
         $stus[] = array($row[0].', '.$row[1], $row[2], $row[3]);
@@ -86,7 +110,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 } //END DATA MANIPULATION
 
 /******* begin html output ********/
-if (isset($_GET['download'])) {
+if (isset($_GET['download']) && $overwriteBody==0) {
 	header('Content-type: text/csv');
 	header("Content-Disposition: attachment; filename=\"logingrid-$cid.csv\"");
 	header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
@@ -114,6 +138,12 @@ if (isset($_GET['download'])) {
 }
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
 $placeinhead .= '<style type="text/css"> table.logingrid td {text-align: center; border-right:1px solid #ccc;} table.logingrid td.left {text-align: left;}</style>';
+if ($overwriteBody==0) {
+	$placeinhead .= '<script type="text/javascript">function chgsecfilter() {
+		var sec = document.getElementById("secfiltersel").value;
+		window.location = "logingrid.php?cid='.$cid.Sanitize::encodeStringForJavascript($secqs).'&secfilter=" + encodeURIComponent(sec);
+	}</script>';
+}
 require_once "../header.php";
 if ($overwriteBody==1) {
 	echo $body;
@@ -158,7 +188,20 @@ if ($haslocked) {
 	<table class="gb logingrid" id="myTable">
 	<thead>
 	<tr>
-	<th>Name<br><span class=small>View login log</span></th>
+	<th>Name<br><span class=small>View login log</span>
+<?php
+	if (count($sections)>0) {
+		echo '<br><label for="secfiltersel">'._('Section').'</label> ';
+		echo '<select id="secfiltersel" onchange="chgsecfilter()">';
+		echo '<option value="-1"'.($secfilter==-1 ? ' selected' : '').'>'._('All').'</option>';
+		foreach ($sections as $section) {
+			echo '<option value="'.Sanitize::encodeStringForDisplay($section).'"'.($section==$secfilter ? ' selected' : '').'>';
+			echo Sanitize::encodeStringForDisplay($section).'</option>';
+		}
+		echo '</select>';
+	}
+?>
+	</th>
 <?php
 	foreach ($dates as $date) {
 		echo '<th>'.$date.'</th>';

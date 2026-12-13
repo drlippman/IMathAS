@@ -8,6 +8,7 @@ import {
 } from "@codemirror/commands";
 import { bracketMatching, indentOnInput, indentUnit } from "@codemirror/language";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
+import { search, searchKeymap } from "@codemirror/search";
 import { imathas } from "./imathas-mode.js";
 import { qtext } from "./qtext.js";
 import { highlighting } from "./tags.js";
@@ -101,7 +102,11 @@ function fromTextArea(ta, opts) {
     indentUnit.of("  "),
     EditorState.readOnly.of(!!opts.readOnly),
     EditorView.contentAttributes.of({ spellcheck: "false", autocorrect: "off", autocapitalize: "off" }),
-    keymap.of([...tabKeys, ...defaultKeymap, ...historyKeymap])
+    // Find/replace panel at the top of the editor: Ctrl-F opens it, F3/Ctrl-G next match,
+    // Shift-F3/Shift-Ctrl-G previous, Ctrl-Alt-G go to line, Ctrl-D select next occurrence
+    // (the replace fields are hidden in read-only editors)
+    search({ top: true }),
+    keymap.of([...tabKeys, ...defaultKeymap, ...historyKeymap, ...searchKeymap])
   ];
   if (showNumbers) extensions.push(lineNumbers());
   if (isText) {

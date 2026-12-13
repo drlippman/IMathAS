@@ -2,8 +2,8 @@
 //IMathAS: LTI instructor home page
 //(c) 2011 David Lippman
 
-$init_skip_csrfp = true;
 require_once "init.php";
+require_once __DIR__ . "/lti/helpers.php";
 if (!isset($_SESSION['ltirole']) || $_SESSION['ltirole']!='instructor') {
 	echo _("Not authorized to view this page");
 	exit;
@@ -44,7 +44,7 @@ if ($_SESSION['ltiitemtype']==0) {
 	}
     $shortorg = explode(':', $_SESSION['ltiorg'])[0];
 	$stm = $DBH->prepare("SELECT courseid FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org");
-    $stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>"$shortorg:%"));
+    $stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>addcslashes($shortorg, "%_\\").":%"));
 	$cidcol = $stm->fetchColumn(0);
 	if ($cidcol === false) {
 		$hascourse = false;
@@ -65,7 +65,7 @@ if ($_SESSION['ltiitemtype']==0) {
 		$query = "SELECT id,placementtype,typeid FROM imas_lti_placements WHERE contextid=:contextid ";
 		$query .= "AND org LIKE :org AND linkid=:linkid";
 		$stm = $DBH->prepare($query);
-		$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>"$shortorg:%", ':linkid'=>$_SESSION['lti_resource_link_id']));
+		$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>addcslashes($shortorg, "%_\\").":%", ':linkid'=>$_SESSION['lti_resource_link_id']));
 		$placementrow = $stm->fetch(PDO::FETCH_NUM);
 		if ($placementrow === false) {
 			$hasplacement = false;
@@ -194,9 +194,9 @@ if (!empty($createcourse)) {
 
 		require_once 'includes/TeacherAuditLog.php';
 		TeacherAuditLog::addTracking(
-			$destcid,
+			$cid,
 			"Course Settings Change",
-			$destcid,
+			$cid,
 			[
 				'action'=>'Establish LTI course connection',
 				'type'=>'ltihome',
@@ -207,22 +207,35 @@ if (!empty($createcourse)) {
     }
     
     $shortorg = explode(':', $_SESSION['ltiorg'])[0];
+    $orglike = addcslashes($shortorg, "%_\\").":%";
     $stm = $DBH->prepare("SELECT courseid FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org");
-    $stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>"$shortorg:%"));
+    $stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>$orglike));
     $oldcourseid = $stm->fetchColumn(0);
     if ($oldcourseid === false) { // no existing course connection
 		$stm = $DBH->prepare("INSERT INTO imas_lti_courses (org,contextid,courseid) VALUES (:org, :contextid, :courseid)");
 		$stm->execute(array(':org'=>$_SESSION['ltiorg'], ':contextid'=>$_SESSION['lti_context_id'], ':courseid'=>$cid));
     } else if (!empty($cid) && $oldcourseid != $cid) {
         $stm = $DBH->prepare("UPDATE imas_lti_courses SET courseid=:courseid WHERE org LIKE :org AND contextid=:contextid");
-        $stm->execute(array(':courseid'=>$cid, ':org'=>"$shortorg:%", ':contextid'=>$_SESSION['lti_context_id']));
+        $stm->execute(array(':courseid'=>$cid, ':org'=>$orglike, ':contextid'=>$_SESSION['lti_context_id']));
         // if we're changing courses, we should delete any existing placements.
         $stm = $DBH->prepare("DELETE FROM imas_lti_placements WHERE contextid=:contextid AND org LIKE :org");
-        $stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>"$shortorg:%"));
+        $stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>$orglike));
 	} // otherwise, same course; do nothing
 	$hascourse = true;
 
 } else if (isset($_POST['setplacement'])) {
+	if (empty($hascourse) || empty($cid)) {
+		echo 'No course linked';
+		exit;
+	}
+	if ($myrights < 100) {
+		$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE courseid=:courseid AND userid=:userid");
+		$stm->execute(array(':courseid'=>$cid, ':userid'=>$userid));
+		if ($stm->fetchColumn(0) === false) {
+			echo 'Not authorized for this course';
+			exit;
+		}
+	}
 	if ($_POST['setplacement']=='course') {
 		$placementtype = 'course';
 		$typeid = $cid;
@@ -231,12 +244,16 @@ if (!empty($createcourse)) {
 		$typeid = $_POST['setplacement'];
 		$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=:id");
 		$stm->execute(array(':id'=>$typeid));
-		if ($stm->fetchColumn(0) !== $cid) {
+		if ($stm->fetchColumn(0) != $cid) {
 			echo 'Invalid aid';
 			exit;
 		}
 	}
 	if (isset($_SESSION['lti_selection_return']) && $_SESSION['lti_selection_return_format'] == "Canvas") {
+		if (!lti_is_safe_return_url($_SESSION['lti_selection_return'])) {
+			echo 'Invalid return URL';
+			exit;
+		}
 		//Canvas custom LTI selection return or IMS deeplink LTI selection return
 		if ($placementtype=='assess') {
 			$stm = $DBH->prepare("SELECT name FROM imas_assessments WHERE id=:id");
@@ -256,6 +273,10 @@ if (!empty($createcourse)) {
 			exit;
 		}
 	} else if (isset($_SESSION['lti_selection_return']) && $_SESSION['lti_selection_return_format'] == "IMSdeeplink") {
+		if (!lti_is_safe_return_url($_SESSION['lti_selection_return'])) {
+			echo 'Invalid return URL';
+			exit;
+		}
 		require_once 'includes/OAuth.php';
 		require_once 'includes/ltioauthstore.php';
 		if ($placementtype=='assess') {
@@ -317,6 +338,10 @@ if (!empty($createcourse)) {
 					'totalMaximum' => $ptsposs
 				)
 			);
+		}
+		// Discard CSRFP's output buffer so it doesn't inject csrfp-token into the OAuth-signed form sent to the LMS
+		if (!empty($CFG['use_csrfp']) && ob_get_level() > 0) {
+			ob_end_clean();
 		}
 		echo '<html lang="en"><head><script type="text/javascript">
 			window.onload = function() {

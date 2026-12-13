@@ -173,12 +173,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			if ($_POST['sdatetype']=='0') {
 				$toset['startdate'] = 0;
 			} else {
-				$toset['startdate'] = parsedatetime($_POST['sdate'],$_POST['stime'],0);
+				$toset['startdate'] = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '',0);
 			}
 			if ($_POST['edatetype']=='2000000000') {
 				$toset['enddate'] = 2000000000;
 			} else {
-				$toset['enddate'] = parsedatetime($_POST['edate'],$_POST['etime'],2000000000);
+				$toset['enddate'] = parsedatetime($_POST['edate'] ?? '',$_POST['etime'] ?? '',2000000000);
 			}
 		} else {
 			// set some default values which won't matter to prevent undefined errors
@@ -352,7 +352,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             }
 
             if (isset($_POST['dolpcutoff']) && trim($_POST['lpdate']) != '' && trim($_POST['lptime']) != '') {
-                $toset['LPcutoff'] = parsedatetime($_POST['lpdate'],$_POST['lptime'],0);
+                $toset['LPcutoff'] = parsedatetime($_POST['lpdate'] ?? '',$_POST['lptime'] ?? '',0);
                 if (tzdate("m/d/Y",$GLOBALS['courseenddate']) == tzdate("m/d/Y", $toset['LPcutoff']) ||
                         $toset['LPcutoff'] < $toset['enddate']
                     ) {

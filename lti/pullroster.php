@@ -35,15 +35,22 @@ try {
     echoSimplePage(_('Error opening link. Go back and open from the LMS again.'), _('Error'));
     exit;
 }
+$role = standardize_role($launch->get_roles());
 $contextid = $launch->get_platform_context_id();
 $platform_id = $launch->get_platform_id();
 $localcourse = $db->get_local_course($contextid, $launch);
+if ($role !== 'Instructor' || $localcourse === null ||
+    ($myrights < 100 && !$db->ok_to_associate($localcourse->get_courseid(), $userid))
+) {
+	echo _("Not authorized to view this page");
+	exit;
+}
 
 if (!empty($_POST['tolock']) && is_array($_POST['tolock'])) {
 	$db->lock_stus($_POST['tolock'], $localcourse->get_courseid());
-	header(sprintf('Location: %s/lti/ltihome.php?launchid=%s',
+	header(sprintf('Location: %s/lti/ltiassessinfo.php?launchid=%s',
 		$GLOBALS['basesiteurl'],
-		Sanitize::simpleString($launch->get_launch_id())
+		Sanitize::encodeUrlParam($launch->get_launch_id())
 	));
 	exit;
 }

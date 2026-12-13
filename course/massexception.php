@@ -21,8 +21,8 @@ require_once __DIR__."/../includes/checkdata.php";
 	if (isset($_POST['addexc']) || isset($_POST['addfexc'])) {
         $DBH->beginTransaction();
 		require_once "../includes/parsedatetime.php";
-		$startdate = parsedatetime($_POST['sdate'],$_POST['stime']);
-		$enddate = parsedatetime($_POST['edate'],$_POST['etime']);
+		$startdate = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '');
+		$enddate = parsedatetime($_POST['edate'] ?? '',$_POST['etime'] ?? '');
 		$epenalty = (isset($_POST['overridepenalty']))?intval($_POST['newpenalty']):null;
 		$epenaltyinterval = (isset($_POST['overridepenalty']))?(($_POST['newpenaltytype']==='increasing')?intval($_POST['newpenaltyinterval']):0):null;
 		$escope = (isset($_POST['overridepenalty']))?(isset($_POST['alsolatepass'])?'both':'exception_only'):null;
@@ -36,8 +36,8 @@ require_once __DIR__."/../includes/checkdata.php";
 
         if (isset($_POST['forumitemtype'])) {
             $forumitemtype = $_POST['forumitemtype'];
-            $postbydate = ($forumitemtype=='R')?0:parsedatetime($_POST['pbdate'],$_POST['pbtime']);
-            $replybydate = ($forumitemtype=='P')?0:parsedatetime($_POST['rbdate'],$_POST['rbtime']);
+            $postbydate = ($forumitemtype=='R')?0:parsedatetime($_POST['pbdate'] ?? '',$_POST['pbtime'] ?? '');
+            $replybydate = ($forumitemtype=='P')?0:parsedatetime($_POST['rbdate'] ?? '',$_POST['rbtime'] ?? '');
         }
 
 		if (!isset($_POST['addexc'])) { $_POST['addexc'] = array();}

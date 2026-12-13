@@ -58,6 +58,9 @@ while ($row = $stm->fetch(PDO::FETCH_NUM)) {
     if ($t == 'gb') {
         $t = 'as'; // gradebook view, need to look up assess
     }
+    if ($row[0] == 'foviewfb') {
+        $t = 'forums'; // typeid is a forum id, not a post id
+    }
 	$lookups[$t][] = intval($row[1]);
 	if ($t=='fo') {
 		$ip = explode(';',$row[3]);
@@ -112,10 +115,10 @@ $exnames = array();
 if (count($lookups['ex'])>0) {
 	$lookuplist = array_map('intval', array_unique($lookups['ex']));
 	$query_placeholders = Sanitize::generateQueryPlaceholders($lookuplist);
-	$stm = $DBH->prepare("SELECT id,assessmentid FROM imas_questions WHERE id IN ($query_placeholders)");
+	$stm = $DBH->prepare("SELECT iq.id,ia.name FROM imas_questions AS iq JOIN imas_assessments AS ia ON iq.assessmentid=ia.id WHERE iq.id IN ($query_placeholders)");
 	$stm->execute(array_values($lookuplist));
 	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		$exnames[$row[0]] = $asnames[$row[1]];
+		$exnames[$row[0]] = $row[1];
 	}
 }
 $fpnames = array();
@@ -171,14 +174,19 @@ if (count($lookups['ms'])>0) {
 
 echo '<table><thead><tr><th>Date</th><th>Action</th></tr></thead><tbody>';
 foreach ($actions as $r) {
-	if (isset($r[3]) && $r[0] !== 'assess') {
-		$r3pts = explode('::',$r[3]);
+	if ($r[0] !== 'assess') {
+		$info = $r[3] ?? '';
+		if ($r[0] == 'linkedlink') {
+			// rectrack.php appends ::timestamp when the student leaves the page
+			$info = preg_replace('/(::\d{10})+$/', '', $info);
+		}
+		$r3pts = explode('::', $info, 2); // link text may itself contain ::
 		if (count($r3pts)==2) {
 			$thelink = '<a href="'.Sanitize::url($r3pts[0]).'" target="_blank">'.Sanitize::encodeStringForDisplay($r3pts[1]).'</a>';
 			$href = Sanitize::url($r3pts[0]);
 		} else {
-			$thelink = Sanitize::url($r[3]);
-			$href = Sanitize::url($r[3]);
+			$thelink = Sanitize::url($info);
+			$href = Sanitize::url($info);
 		}
 	}
 	$actionmsg = '';
@@ -190,7 +198,7 @@ foreach ($actions as $r) {
 		$actionmsg =  'From linked item '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').' summary, clicked link to '.$thelink;
 		break;
 	case 'linkedlink':
-		if ($r[3]==$r[1] || (strpos($href,'showlinkedtext')!==false && strpos($href,'id='.$r[1])!==false)) {
+		if ($r3pts[0]==$r[1] ||(strpos($href,'showlinkedtext')!==false && strpos($href,'id='.$r[1])!==false)) {
 			$actionmsg =  'Opened linked text item '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)');
 		} else {
 			$actionmsg =  'Clicked linked item <a target="_blank" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').'</a>';
@@ -200,15 +208,22 @@ foreach ($actions as $r) {
 		$actionmsg =  'In linked text '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').', clicked link to '.$thelink;
 		break;
 	case 'linkedviacal':
-		if ($r[3]==$r[1] || (strpos($href,'showlinkedtext')!==false && strpos($href,'id='.$r[1])!==false)) {
+		if ($r3pts[0]==$r[1] ||(strpos($href,'showlinkedtext')!==false && strpos($href,'id='.$r[1])!==false)) {
 			$actionmsg =  'Via calendar, opened linked text item '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)');
 		} else {
 			$actionmsg =  'Via calendar, clicked linked item <a target="_blank" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').'</a>';
 		}
 		break;
 	case 'extref':
-		$p = explode(': ',$r[3]);
-		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($exnames[$r[1]] ?? '(deleted)').', clicked help for <a target="_blank" href="'.Sanitize::url($p[1]).'">'.Sanitize::encodeStringForDisplay($p[0]).'</a>';
+		$parts = explode('::', $r[3], 2); // info, button text
+		$p = explode(': ', $parts[0], 2);
+		$btntext = trim($parts[1] ?? '');
+		if ($btntext === '' || $btntext === 'undefined') { // recclick called without text
+			$btntext = 'link';
+		}
+		$label = isset($p[1]) ? $p[0] : $btntext;
+		$url = $p[1] ?? $p[0];
+		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($exnames[$r[1]] ?? '(deleted)').', clicked help for <a target="_blank" href="'.Sanitize::url($url).'">'.Sanitize::encodeStringForDisplay($label).'</a>';
 		break;
 	case 'assessintro':
 		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)').' intro, clicked link to '.$thelink;
@@ -245,7 +260,7 @@ foreach ($actions as $r) {
 		$actionmsg =  'Viewed feedback for offline grade '.Sanitize::encodeStringForDisplay($ognames[$r[1]] ?? '(deleted)');
 		break;
 	case 'foviewfb':
-		$actionmsg =  'Viewed feedback via gradebook for forum posts in '.Sanitize::encodeStringForDisplay($ognames[$r[1]] ?? '(deleted)');	
+		$actionmsg =  'Viewed feedback via gradebook for forum posts in '.Sanitize::encodeStringForDisplay($forumnames[$r[1]] ?? '(deleted)');	
 		break;
 	case 'gbviewassess':
 	case 'gbviewsafe':
@@ -265,14 +280,17 @@ foreach ($actions as $r) {
 		$actionmsg =  'In wiki '.Sanitize::encodeStringForDisplay($winames[$r[1]] ?? '(deleted)').', clicked link to '.$thelink;
 		break;
 	case 'forumpost':
+		if (!preg_match('/^\d+(;|$)/', $r[3] ?? '')) { break; } // skip malformed
 		$fp = explode(';',$r[3]);
 		$actionmsg =  'New post <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($fp[0]).'&thread='.Sanitize::encodeUrlParam($r[1]).'">'.Sanitize::encodeStringForDisplay($fpnames[$r[1]] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$fp[0]] ?? '(deleted)');
 		break;
 	case 'forumreply':
+		if (!preg_match('/^\d+;\d+$/', $r[3] ?? '')) { break; } // skip malformed
 		$fp = explode(';',$r[3]);
 		$actionmsg =  'New reply <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($fp[0]).'&thread='.Sanitize::encodeUrlParam($fp[1]).'">'.Sanitize::encodeStringForDisplay($fpnames[$r[1]] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$fp[0]] ?? '(deleted)');
 		break;
 	case 'forummod':
+		if (!preg_match('/^\d+;\d+$/', $r[3] ?? '')) { break; } // skip malformed
 		$fp = explode(';',$r[3]);
 		$actionmsg =  'Modified post/reply <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($fp[0]).'&thread='.Sanitize::encodeUrlParam($fp[1]).'">'.Sanitize::encodeStringForDisplay($fpnames[$r[1]] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$fp[0]] ?? '(deleted)');
 		break;

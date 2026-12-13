@@ -133,7 +133,7 @@
    if (count($items)>0) {
 	   //update block start/end dates to show blocks containing items with exceptions
 
-	   showitems($items,$_GET['folder'],false,$contentbehavior);
+	   showitems($items,$_GET['folder'],false,$contentbehavior,Sanitize::onlyInt($_GET['start'] ?? 0));
 	   if (isset($teacherid)) {
 		   //echo generateadditem($_GET['folder'],'b');
 	   }

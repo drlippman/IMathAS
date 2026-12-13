@@ -169,12 +169,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 if ($_POST['sdatetype']=='0') {
                     $startdate = 0;
                 } else {
-                    $startdate = parsedatetime($_POST['sdate'],$_POST['stime'],0);
+                    $startdate = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '',0);
                 }
                 if ($_POST['edatetype']=='2000000000') {
                     $enddate = 2000000000;
                 } else {
-                    $enddate = parsedatetime($_POST['edate'],$_POST['etime'],2000000000);
+                    $enddate = parsedatetime($_POST['edate'] ?? '',$_POST['etime'] ?? '',2000000000);
                 }
 
                 if (empty($_POST['doreview'])) {
@@ -188,7 +188,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 $reviewdate = 0;
             }
             if (isset($_POST['dolpcutoff']) && trim($_POST['lpdate']) != '' && trim($_POST['lptime']) != '') {
-            	$LPcutoff = parsedatetime($_POST['lpdate'],$_POST['lptime'],0);
+            	$LPcutoff = parsedatetime($_POST['lpdate'] ?? '',$_POST['lptime'] ?? '',0);
             	if (tzdate("m/d/Y",$GLOBALS['courseenddate']) == tzdate("m/d/Y", $LPcutoff) || $LPcutoff<$enddate) {
             		$LPcutoff = 0; //don't really set if it matches course end date or is before
             	}
@@ -294,25 +294,25 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 $copyrow = $stm->fetch(PDO::FETCH_NUM);
                 if ($copyrow !== false) {
                     list($timelimit,$_POST['minscore'],$displayMethod,$defpoints,$defattempts,$defpenalty,$deffeedback,$shuffle,$grdebkcat,$assmpassword,$cntingb_int,$tutoredit,$shwqcat,$cpintro,$cpsummary,$cpstartdate,$cpenddate,$cpreviewdate,$isgroup,$grpmax,$grpsetid,$showhints,$reqscorejson,$reqscoretype,$_POST['noprint'],$allowlate,$eqnhelper,$endmsg,$_POST['caltagact'],$_POST['caltagrev'],$deffb,$showtips,$exceptpenalty,$ltisecret,$msgtoinstr,$posttoforum,$istutorial,$defoutcome,$extrefencoded) = $copyrow;
-                }
-                if (isset($_POST['copyinstr'])) {
-                    if (($introjson=json_decode($cpintro))!==null) { //is json intro
-                        $_POST['intro'] = $introjson[0];
-                    } else {
-                        $_POST['intro'] = $cpintro;
+                    if (isset($_POST['copyinstr'])) {
+                        if (($introjson=json_decode($cpintro))!==null) { //is json intro
+                            $_POST['intro'] = $introjson[0];
+                        } else {
+                            $_POST['intro'] = $cpintro;
+                        }
                     }
-                }
-                if (isset($_POST['copysummary'])) {
-                    $_POST['summary'] = $cpsummary;
-                }
-                if (isset($_POST['copydates'])) {
-                    $startdate = $cpstartdate;
-                    $enddate = $cpenddate;
-                    $reviewdate = $cpreviewdate;
-                }
-                if (isset($_POST['removeperq'])) {
-                    $stm = $DBH->prepare("UPDATE imas_questions SET points=9999,attempts=9999,penalty=9999,regen=0,showans=0 WHERE assessmentid=:assessmentid");
-                    $stm->execute(array(':assessmentid'=>$assessmentId));
+                    if (isset($_POST['copysummary'])) {
+                        $_POST['summary'] = $cpsummary;
+                    }
+                    if (isset($_POST['copydates'])) {
+                        $startdate = $cpstartdate;
+                        $enddate = $cpenddate;
+                        $reviewdate = $cpreviewdate;
+                    }
+                    if (isset($_POST['removeperq'])) {
+                        $stm = $DBH->prepare("UPDATE imas_questions SET points=9999,attempts=9999,penalty=9999,regen=0,showans=0 WHERE assessmentid=:assessmentid");
+                        $stm->execute(array(':assessmentid'=>$assessmentId));
+                    }
                 }
             }
             if ($deffeedback=="Practice") {

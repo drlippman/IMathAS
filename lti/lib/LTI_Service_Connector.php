@@ -63,13 +63,23 @@ class LTI_Service_Connector {
         ];
 
         // Make request to get auth token
+        $token_url = $this->registration->get_auth_token_url();
+        if (!\lti_is_safe_url($token_url)) {
+          return false;
+        }
         $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, $this->registration->get_auth_token_url());
+        curl_setopt($ch, CURLOPT_URL, $token_url);
         curl_setopt($ch, CURLOPT_USERAGENT, \Sanitize::simpleASCII($GLOBALS['installname'] ?? 'IMathAS'));
         curl_setopt($ch, CURLOPT_POST, 1);
         curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($auth_request));
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        $allowedProtos = (($_SERVER['HTTP_HOST'] ?? '') === 'localhost') ? (CURLPROTO_HTTPS | CURLPROTO_HTTP) : CURLPROTO_HTTPS;
+        if (defined('CURLOPT_PROTOCOLS')) {
+          curl_setopt($ch, CURLOPT_PROTOCOLS, $allowedProtos);
+        }
         if (!empty($GLOBALS['CFG']['LTI']['skipsslverify'])) {
           curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
           curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
@@ -110,6 +120,9 @@ class LTI_Service_Connector {
         if ($token === false) {
           return false;
         }
+        if (!\lti_is_safe_url($url)) {
+          return false;
+        }
         $ch = curl_init();
         $headers = [
             'Authorization: Bearer ' . $token,
@@ -119,7 +132,13 @@ class LTI_Service_Connector {
         curl_setopt($ch, CURLOPT_USERAGENT, \Sanitize::simpleASCII($GLOBALS['installname'] ?? 'IMathAS'));
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_HEADER, 1);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        $allowedProtos = (($_SERVER['HTTP_HOST'] ?? '') === 'localhost') ? (CURLPROTO_HTTPS | CURLPROTO_HTTP) : CURLPROTO_HTTPS;
+        if (defined('CURLOPT_PROTOCOLS')) {
+          curl_setopt($ch, CURLOPT_PROTOCOLS, $allowedProtos);
+        }
         if ($method === 'POST' || $method === 'PUT') {
             curl_setopt($ch, CURLOPT_POSTFIELDS, strval($body));
             $headers[] = 'Content-Type: ' . $content_type;

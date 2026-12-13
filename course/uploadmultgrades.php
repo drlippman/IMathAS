@@ -19,6 +19,7 @@ function fopen_utf8 ($filename, $mode) {
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Upload Multiple Grades";
+$curBreadcrumb = $breadcrumbbase;
 
 	//CHECK PERMISSIONS AND SET FLAGS
 if (!(isset($teacherid))) {
@@ -51,7 +52,7 @@ if (!(isset($teacherid))) {
 		if ($_POST['sdatetype']=='0') {
 			$showdate = 0;
 		} else {
-			$showdate = parsedatetime($_POST['sdate'],$_POST['stime'],0);
+			$showdate = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '',0);
 		}
 		$gradestodel = array();
         $gbitemid = array();

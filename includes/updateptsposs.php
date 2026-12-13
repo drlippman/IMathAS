@@ -8,7 +8,11 @@ function updatePointsPossible($aid, $itemorder = null, $defpoints = null) {
 	if ($itemorder === null || $defpoints === null) {
 		$stm = $DBH->prepare("SELECT itemorder,defpoints FROM imas_assessments WHERE id=?");
 		$stm->execute(array($aid));
-		list($itemorder,$defpoints) = $stm->fetch(PDO::FETCH_NUM);
+		$row = $stm->fetch(PDO::FETCH_NUM);
+		if ($row === false) {
+			return 0;
+		}
+		list($itemorder,$defpoints) = $row;
 	}
 	
 	$stm = $DBH->prepare("SELECT id,points,extracredit FROM imas_questions WHERE assessmentid=? AND (points < 9999 OR extracredit > 0)");

@@ -13,7 +13,7 @@ if (($myspecialrights&4)!=4 && $myrights < 100) {
  	$overwriteBody = 1;
 	$body = "You don't have authority to view this page.";
   $from = '';
-  $list = 'self';
+  $list = '';
 }  else {
   $showparam = Sanitize::onlyString($_GET['show'] ?? '');
   if ($myrights<75 || ($showparam !== '' && $showparam[0]=='u')) {  //only show own

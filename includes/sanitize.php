@@ -305,6 +305,8 @@ class Sanitize
 	 * Sanitize a URL string. At minimum, this must contain a path.
 	 * Optional URL components: protocol (http/https), hostname authentication, port, query parameters, fragments.
 	 *
+	 * Only http, https, and relative URLs are allowed; any other protocol returns ''.
+	 *
 	 * Warning: This method is NOT secure if any part of the URL was generated with data obtained from user input!
 	 *
 	 * For a more secure result, use generateQueryStringFromMap() with a combination of one of the following:
@@ -322,8 +324,10 @@ class Sanitize
 		if (!is_scalar($url)) { return ''; }
 		// Sanitize url parts
 		$parsed_url = parse_url(trim((string)$url));
-		$scheme = isset($parsed_url['scheme'])
-			? preg_replace('/[^a-z]/i', '', $parsed_url['scheme']) : '';
+		$scheme = $parsed_url['scheme'] ?? '';
+		if ($scheme !== '' && !in_array(strtolower($scheme), ['http', 'https'], true)) {
+			return '';
+		}
 		$user = isset($parsed_url['user']) ? rawurlencode(rawurldecode($parsed_url['user'])) : '';
 		$pass = isset($parsed_url['pass']) ? rawurlencode(rawurldecode($parsed_url['pass'])) : '';
 		$host = isset($parsed_url['host'])

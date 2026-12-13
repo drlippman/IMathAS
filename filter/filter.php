@@ -202,13 +202,10 @@
 						}
 					}
                     $url = trim(str_replace(array('"','&nbsp;'),'',$url));
-					// these go into the iframe's attributes: only sizes, and a web
-					// address (not javascript: or the like). Otherwise the tag is left as text.
-					$w = Sanitize::sizeStyle($w);
-					$h = Sanitize::sizeStyle($h);
-					if ($w === false || $h === false || !preg_match('~^(https?:)?//~i', $url)) {
-						continue;
-					}
+                    $w = preg_replace('/[^\d%]/', '', (string)$w);
+                    $h = preg_replace('/[^\d%]/', '', (string)$h);
+                    if ($w === '') { $w = 600; }
+                    if ($h === '') { $h = 400; }
                     if (substr($url,0,18)=='https://tegr.it/y/') {
 						$url = preg_replace('/[^\w:\/\.]/','',$url);
 						//$tag = '<script type="text/javascript" src="'.$url.'"></script>';
@@ -216,8 +213,13 @@
 						$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" frameborder=\"0\"></iframe>";
 
 					} else {
-						// the address is from HTML, so its entities (&amp;) are kept as they are
-						$url = htmlspecialchars($url, ENT_QUOTES, 'UTF-8', false);
+						// only http(s) or site-relative; a literal prefix check can't be
+						// fooled by browser URL parsing (e.g. stripped tabs/control chars)
+						if (!preg_match('~^(https?://|/)~i', $url)) {
+							continue;
+						}
+						// $url comes from stored HTML, so keep existing entities like &amp;
+						$url = Sanitize::encodeStringForDisplay($url);
 						$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" ";
 						if ($nobord) {
 							$tag .= 'frameborder="0" ';
@@ -254,13 +256,9 @@
 					} else {
 						list ($junk,$url,$w,$h) = $resval;
 					}
-					// these go into the iframe's attributes: only sizes
-					$w = Sanitize::sizeStyle($w);
-					$h = Sanitize::sizeStyle($h);
-					if ($w === false || $h === false) {
-						continue;
-					}
-					$url = "$imasroot/course/embedhelper.php?w=".Sanitize::encodeUrlParam($w)."&amp;h=".Sanitize::encodeUrlParam($h)."&amp;type=cdf&amp;url=".Sanitize::encodeUrlParam(trim($url));
+					$w = preg_replace('/[^\d%]/', '', $w);
+					$h = preg_replace('/[^\d%]/', '', $h);
+					$url = "$imasroot/course/embedhelper.php?w=$w&amp;h=$h&amp;type=cdf&amp;url=".Sanitize::encodeUrlParam($url);
 					$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" frameborder=\"0\"></iframe>";
 					$str = str_replace($resval[0], $tag, $str);
 				}

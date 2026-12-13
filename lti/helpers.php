@@ -1,7 +1,7 @@
 <?php
 
 if (isset($GLOBALS['CFG']['hooks']['lti'])) {
-    require_once $CFG['hooks']['lti'];
+    require_once $GLOBALS['CFG']['hooks']['lti'];
     /**
      * see ltihooks.php.dist for details
      */
@@ -78,16 +78,14 @@ function parse_target_link(string $targetlink, \IMSGlobal\LTI\Database $db): arr
   if (!empty($param['refaid'])) {
     $sourcecid = $db->get_course_from_aid($param['refaid']);
     // if sourcecid is null, then original assess was deleted;
-    // we'll try to work around it.  If sourcecid is defined but
-    // doesn't match, then link is invalid
-    if ($sourcecid !== null && $sourcecid != $param['refcid']) {
-      // triggering when shouldn't; log for now to investigate
+    // we'll try to work around it. If sourcecid is defined but
+    // doesn't match, log it and use the authoritative DB courseid.
+    if ($sourcecid !== null && isset($param['refcid']) && $sourcecid != $param['refcid']) {
       $stm = $GLOBALS['DBH']->prepare("INSERT INTO imas_log (time,log) VALUES (?,?)");
       $stm->execute([time(), "Inconsistent refcid on $targetlink"]);
-      //echo 'Invalid resource link; inconsistent refcid';
-      //exit;
     }
-    $out = ['type'=>'aid', 'refaid'=>$param['refaid'], 'refcid'=>$param['refcid']];
+    $refcid = ($sourcecid !== null) ? $sourcecid : ($param['refcid'] ?? null);
+    $out = ['type'=>'aid', 'refaid'=>$param['refaid'], 'refcid'=>$refcid];
   } else if (!empty($param['refblock'])) {
     $out = ['type'=>'block', 'refblock'=>$param['refblock'], 'refcid'=>$param['refcid']];
   } else if (!empty($param['custom_place_aid']) || !empty($param['place_aid'])) {
@@ -108,4 +106,75 @@ function parse_target_link(string $targetlink, \IMSGlobal\LTI\Database $db): arr
     $out = array();
   }
   return $out;
+}
+
+/**
+ * Validate a browser-facing return URL (redirect or form action).
+ * Requires https:// (or http://localhost only when running on localhost).
+ */
+function lti_is_safe_return_url($url): bool {
+  if (!is_string($url) || trim($url) === '') {
+    return false;
+  }
+  $parts = parse_url(trim($url));
+  if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+    return false;
+  }
+  if (isset($parts['user']) || isset($parts['pass'])) {
+    return false;
+  }
+  $scheme = strtolower($parts['scheme']);
+  if ($scheme === 'https') {
+    return true;
+  }
+  if ($scheme === 'http' && strtolower($parts['host']) === 'localhost' && ($_SERVER['HTTP_HOST'] ?? '') === 'localhost') {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Validate a server-side outbound URL against SSRF.
+ * Requires https:// (or http://localhost only when running on localhost),
+ * no embedded credentials, and all resolved DNS A/AAAA IPs must be public.
+ */
+function lti_is_safe_url($url): bool {
+  if (!lti_is_safe_return_url($url)) {
+    return false;
+  }
+  $parts = parse_url(trim($url));
+  $host = trim($parts['host'], '[]');
+  if (strtolower($host) === 'localhost' && ($_SERVER['HTTP_HOST'] ?? '') === 'localhost') {
+    return true;
+  }
+  $ips = [];
+  if (filter_var($host, FILTER_VALIDATE_IP)) {
+    $ips[] = $host;
+  } else {
+    $records = @dns_get_record($host, DNS_A | DNS_AAAA);
+    if (is_array($records)) {
+      foreach ($records as $rec) {
+        if (!empty($rec['ip'])) {
+          $ips[] = $rec['ip'];
+        } else if (!empty($rec['ipv6'])) {
+          $ips[] = $rec['ipv6'];
+        }
+      }
+    }
+    if (empty($ips)) {
+      $resolved = @gethostbynamel($host);
+      if (is_array($resolved)) {
+        $ips = $resolved;
+      }
+    }
+  }
+  if (empty($ips)) {
+    return false;
+  }
+  foreach ($ips as $ip) {
+    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+      return false;
+    }
+  }
+  return true;
 }

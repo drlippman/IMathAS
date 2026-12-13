@@ -71,5 +71,7 @@ styling comes from `codemirror6.css`.
 ## Notes
 
 * Tab inserts a tab (or indents a selection), Shift-Tab dedents, as in the CM5 editor.
+* Search (`@codemirror/search`): Ctrl-F opens a find/replace panel at the top of the editor;
+  F3 / Shift-F3 (or Ctrl-G / Shift-Ctrl-G) step through matches, Ctrl-Alt-G goes to a line.
 * IMathAS indentation is bracket-depth based; statement continuations aren't indented.
 * Don't call `view.dispatch` from inside an update listener (CM6 forbids it).

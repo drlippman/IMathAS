@@ -490,8 +490,21 @@ if ($overwriteBody==1) {
 			if (tb=='BB' || tb=='LB') { tb = 'b';}
 			if (type!='') {
 				var toopen = '<?php echo $jsAddress2 ?>add' + type + '.php?block='+blk+'&tb='+tb+'&cid=<?php echo $cid; ?>';
-				window.location = toopen;
+				if (type == 'calendar') {
+					postToAddr(toopen);
+				} else {
+					window.location = toopen;
+				}
 			}
+		}
+		// submits a POST (with CSRF token) to the url, for actions with no form
+		function postToAddr(url) {
+			var form = document.createElement('form');
+			form.method = 'POST';
+			form.action = url;
+			document.body.appendChild(form);
+			form.submit();
+			return false;
 		}
 		function copyToDialog(item) {
 			GB_show(_("Copy to..."), imasroot+"/course/copytocourse.php?cid="+cid+"&item="+item, 600, "auto", true);

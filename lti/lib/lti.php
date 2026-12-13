@@ -6,6 +6,7 @@ foreach (glob(__DIR__ . "/../php-jwt/*.php") as $filename) {
 foreach (glob(__DIR__ . "/*.php") as $filename) {
     require_once $filename;
 }
+require_once __DIR__ . "/../helpers.php";
 
 Firebase\JWT\JWT::$leeway = 5;
 

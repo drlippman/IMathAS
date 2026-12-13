@@ -66,8 +66,8 @@ function show_postback_form($launch, $db, $err='') {
   $deflast = '';
   $defemail = '';
   if (!empty($name)) {
-    $deffirst = $name['first'] ?? '';
-    $deflast = $name['last'] ?? '';
+    $deffirst = $name[0] ?? '';
+    $deflast = $name[1] ?? '';
     if (!empty($launch->get_launch_data()['email'])) {
       $defemail = $launch->get_launch_data()['email'];
     }
@@ -108,7 +108,7 @@ function show_postback_form($launch, $db, $err='') {
         echo '<span class=form><label for="groupid">'._('Group').':</label></span>';
         echo '<select class=form id=groupid name=groupid>';
         foreach ($groups as $group) {
-          echo '<option value="'.Sanitize::onlyInt($group['id']).'">'.$group['name'].'</option>';
+          echo '<option value="'.Sanitize::onlyInt($group['id']).'">'.Sanitize::encodeStringForDisplay($group['name']).'</option>';
         }
         echo '</select><br class=form>';
       }

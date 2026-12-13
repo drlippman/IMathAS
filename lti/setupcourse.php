@@ -29,6 +29,10 @@ try {
 }
 
 $role = standardize_role($launch->get_roles());
+if ($role !== 'Instructor') {
+  echo 'Not authorized';
+  exit;
+}
 $contextid = $launch->get_platform_context_id();
 $contexttitle = $launch->get_platform_context_title();
 $platform_id = $launch->get_platform_id();
@@ -88,6 +92,9 @@ if (($_POST['linktype'] ?? '') == 'assoc') {
     ->set_copiedfrom($tocopycourse)
     ->set_UIver($newUIver ? 2 : 1)
     ->set_id($newlticourseid);
+} else {
+  echo 'Invalid link type';
+  exit;
 }
 
 if ($launch->is_resource_launch()) {

@@ -462,14 +462,12 @@ if ($overwriteBody==1) {
 			$pandocurl = 'http://'.$CFG['GEN']['pandocserver'];
 		}
 	}
-	// In-browser conversion using pandoc compiled to WebAssembly.
-	// Enabled unless $CFG['GEN']['pandocwasm'] = false. By default pandoc.wasm loads from unpkg;
-	// set $CFG['GEN']['pandocwasm'] to a URL to use a self-hosted copy (from the pandoc-wasm npm package).
-	// jsDelivr won't serve pandoc.wasm (too large), but does serve the small JS wrapper.
+	// In-browser conversion using Weavon (a pandoc-compatible converter) compiled to
+	// WebAssembly, self-hosted in javascript/weavon/. See javascript/weavon/README.md.
+	// Enabled unless $CFG['GEN']['pandocwasm'] = false (name kept for existing configs).
 	$usewasm = (($CFG['GEN']['pandocwasm'] ?? true) !== false);
-	$pandocwasmurl = is_string($CFG['GEN']['pandocwasm'] ?? null) ? $CFG['GEN']['pandocwasm'] :
-		'https://unpkg.com/pandoc-wasm@1.2.0/src/pandoc.wasm';
-	$pandocwasmjs = $CFG['GEN']['pandocwasmjs'] ?? 'https://cdn.jsdelivr.net/npm/pandoc-wasm@1.2.0/core/+esm';
+	$weavonjs = $staticroot . '/javascript/weavon/weavon.js?v=20261211';
+	$weavonwasm = $staticroot . '/javascript/weavon/weavon_wasm.wasm?v=20261211';
 
 	require_once "../header.php";
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
@@ -571,43 +569,17 @@ if ($overwriteBody==1) {
 	</script>
 	<?php
 	if ($usewasm) {
-		// Same as pagebreak.lua in the IMathAS-Extras pandoc server
-		$pagebreaklua = <<<'LUA'
--- Converts page break markers to Word page breaks.
--- Supports:
---   * the literal text PAGEBREAK (legacy; same as pagebreak.php)
---   * <div class="pagebreak"></div>
---   * <div style="page-break-after: always"></div> (or break-after: page)
-
-local page_break = '<w:r><w:br w:type="page" /></w:r>'
-
-function Str(el)
-  if el.text == 'PAGEBREAK' then
-    return pandoc.RawInline('openxml', page_break)
-  end
-end
-
-function Div(el)
-  local style = el.attributes['style'] or ''
-  if el.classes:includes('pagebreak')
-      or style:match('page%-break%-after%s*:%s*always')
-      or style:match('break%-after%s*:%s*page') then
-    return pandoc.RawBlock('openxml', '<w:p>' .. page_break .. '</w:p>')
-  end
-end
-LUA;
 	?>
 	<script>
-	// In-browser conversion with pandoc compiled to WebAssembly.
-	// pandoc.wasm has no network access, so every image is fetched here and
-	// handed to pandoc as a local file.
+	// In-browser conversion with Weavon compiled to WebAssembly.
+	// The converter has no network access, so every image is fetched here and
+	// handed to it as a media file.
 	(function() {
 		var cfg = <?php echo json_encode([
-			'js' => $pandocwasmjs,
-			'wasm' => $pandocwasmurl,
+			'js' => $weavonjs,
+			'wasm' => $weavonwasm,
 			'filename' => 'print'.$aid.'.docx',
-			'lua' => $pagebreaklua,
-			'loading' => _('Loading converter (about 17 MB the first time; it is cached after that)...'),
+			'loading' => _('Loading converter (about 3 MB the first time; it is cached after that)...'),
 			'images' => _('Collecting images...'),
 			'converting' => _('Converting...'),
 			'done' => _('Done. The Word file has been downloaded.'),
@@ -617,18 +589,48 @@ LUA;
 		]); ?>;
 
 
-		var pandocPromise = null;
-		function loadPandoc() {
-			if (pandocPromise === null) {
-				pandocPromise = (async function() {
+		var weavonPromise = null;
+		function loadWeavon() {
+			if (weavonPromise === null) {
+				weavonPromise = (async function() {
 					var mod = await import(cfg.js);
-					var resp = await fetch(cfg.wasm);
-					if (!resp.ok) { throw new Error('pandoc.wasm: HTTP ' + resp.status); }
-					return await mod.createPandocInstance(await resp.arrayBuffer());
+					return await mod.createWeavon(fetch(cfg.wasm));
 				})();
-				pandocPromise.catch(function() { pandocPromise = null; });
+				weavonPromise.catch(function() { weavonPromise = null; });
 			}
-			return pandocPromise;
+			return weavonPromise;
+		}
+
+		// Converts page break markers to Word page breaks, in the pandoc JSON AST.
+		// Same as pagebreak.lua in the IMathAS-Extras pandoc server. Supports:
+		//   * the literal text PAGEBREAK (legacy; same as pagebreak.php)
+		//   * <div class="pagebreak"></div>
+		//   * <div style="page-break-after: always"></div> (or break-after: page)
+		var PAGE_BREAK = '<w:r><w:br w:type="page" /></w:r>';
+		function pageBreaks(node) {
+			if (Array.isArray(node)) {
+				return node.map(pageBreaks);
+			}
+			if (node === null || typeof node !== 'object') {
+				return node;
+			}
+			if (node.t === 'Str' && node.c === 'PAGEBREAK') {
+				return {t: 'RawInline', c: ['openxml', PAGE_BREAK]};
+			}
+			if (node.t === 'Div') {
+				var attr = node.c[0]; // [id, classes, [[key, value], ...]]
+				var style = '';
+				attr[2].forEach(function(kv) { if (kv[0] === 'style') { style = kv[1]; } });
+				if (attr[1].indexOf('pagebreak') !== -1 ||
+					/page-break-after\s*:\s*always/.test(style) ||
+					/break-after\s*:\s*page/.test(style)) {
+					return {t: 'RawBlock', c: ['openxml', '<w:p>' + PAGE_BREAK + '</w:p>']};
+				}
+			}
+			if ('c' in node) {
+				node.c = pageBreaks(node.c);
+			}
+			return node;
 		}
 
 		function dataUrlToBlob(src) {
@@ -694,11 +696,13 @@ LUA;
 			return await resp.blob();
 		}
 
-		// Replace each <img> with a reference to a local file in `files`.
+		// Replace each <img> with a reference to a media file in `files`.
+		// An image used more than once (at the same size) is stored once.
 		// Returns the list of images that could not be loaded.
 		async function collectImages(doc, files, rasterize, doubleimgs) {
 			var failed = [];
 			var cache = {};
+			var fnames = {};
 			var n = 0;
 			var imgs = Array.prototype.slice.call(doc.querySelectorAll('img'));
 			for (var i = 0; i < imgs.length; i++) {
@@ -713,18 +717,24 @@ LUA;
 					if (ext === null) { throw new Error('not a supported image type'); }
 					var w = parseFloat(img.getAttribute('width')) || 0;
 					var h = parseFloat(img.getAttribute('height')) || 0;
+					var key = src;
 					if (rasterize && ext === 'svg') {
 						if (!w || !h) { w = w || 300; h = h || 300; }
 						var scale = doubleimgs ? 2 : 1;
 						w *= scale; h *= scale;
 						img.setAttribute('width', w);
 						img.setAttribute('height', h);
-						blob = await svgToPng(blob, w, h);
-						ext = 'png';
+						key = src + '#' + w + 'x' + h;
 					}
-					var fname = 'img' + (n++) + '.' + ext;
-					files[fname] = blob;
-					img.setAttribute('src', fname);
+					if (!fnames.hasOwnProperty(key)) {
+						if (rasterize && ext === 'svg') {
+							blob = await svgToPng(blob, w, h);
+							ext = 'png';
+						}
+						fnames[key] = 'img' + (n++) + '.' + ext;
+						files[fnames[key]] = new Uint8Array(await blob.arrayBuffer());
+					}
+					img.setAttribute('src', fnames[key]);
 				} catch (err) {
 					console.log('Image failed: ' + src, err);
 					var alt = img.getAttribute('alt') || '';
@@ -754,7 +764,7 @@ LUA;
 			btn.disabled = true;
 			try {
 				status.textContent = cfg.loading;
-				var pandocP = loadPandoc(); // start the download while preparing the html
+				var weavonP = loadWeavon(); // start the download while preparing the html
 
 				// Graphs are always rendered in the browser here (to SVG, then
 				// optionally rasterized), since there is no server-side renderer.
@@ -783,7 +793,7 @@ LUA;
 					svg.replaceWith(img);
 				});
 
-				var files = {'pagebreak.lua': cfg.lua};
+				var files = {};
 				status.textContent = cfg.images;
 				failed = await collectImages(doc, files, !usesvg, form.elements['doubleimgs'].checked);
 
@@ -791,18 +801,23 @@ LUA;
 				html = html.replace(/&nbsp;/g, ' ');
 
 				status.textContent = cfg.loading;
-				var pandoc = await pandocP;
+				var weavon = await weavonP;
 				status.textContent = cfg.converting;
-				var res = await pandoc.convert({
+				// html -> pandoc JSON AST, add page breaks, then JSON -> docx
+				var ast = JSON.parse(weavon.convert({
+					input: html,
 					from: 'html+tex_math_double_backslash',
+					to: 'json'
+				}));
+				ast.blocks = pageBreaks(ast.blocks);
+				var res = weavon.convertBytesWithLog({
+					input: JSON.stringify(ast),
+					from: 'json',
 					to: 'docx',
-					'output-file': 'output.docx',
-					filters: ['pagebreak.lua']
-				}, html, files);
-				if (res.warnings && res.warnings.length) { console.log('pandoc warnings', res.warnings); }
-				var out = res.files && res.files['output.docx'];
-				if (!out) { throw new Error(res.stderr || 'no output'); }
-				downloadBlob(new Blob([out], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}), cfg.filename);
+					media: files
+				});
+				if (res.log && res.log.length) { console.log('weavon log', res.log); }
+				downloadBlob(new Blob([res.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}), cfg.filename);
 				status.textContent = cfg.done + (failed.length ? ' ' + cfg.failedimgs + ' ' + failed.join(', ') : '');
 			} catch (err) {
 				console.log(err);
@@ -820,44 +835,9 @@ LUA;
 	<?php
 	}
 
-	/*
-
-	$data = 'html='.Sanitize::encodeUrlParam($out);
-
-	$params = array (
-            'http' => array (
-                    'method' => 'POST',
-                    'content' => $data,
-                    'timeout' => 4.0,
-                    'header' => "Content-type: application/x-www-form-urlencoded\r\n" .
-                    "Content-Length: " . strlen ( $data ) . "\r\n"
-            )
-        );
-        $ctx = stream_context_create ( $params );
-        $fp = fopen ( 'http://'.$CFG['GEN']['pandocserver'].'/html2docx.php', 'rb', false, $ctx );
-
-        header("Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-	header('Content-Disposition: attachment; filename="print'.$aid.'.docx"');
-	header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-	header('Pragma: public');
-
-        fpassthru( $fp );
-     */
-	/*$filename = sys_get_temp_dir().'/print'.$aid;
-
-	file_put_contents($filename.'.html', $out);
-	exec($CFG['pandocpath'].' '.$filename.'.html -f html+tex_math_double_backslash -o '.$filename.'.docx');
-
-	header("Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-	header('Content-Disposition: attachment; filename="print'.$aid.'.docx"');
-	header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-	header('Pragma: public');
-	header('Content-Length: '.filesize($filename));
-	readfile($filename.'.docx');
-	*/
-  $_SESSION['mathdisp'] = $origmathdisp;
-  $_SESSION['graphdisp'] = $origgraphdisp;
-  require_once "../footer.php";
+	$_SESSION['mathdisp'] = $origmathdisp;
+	$_SESSION['graphdisp'] = $origgraphdisp;
+	require_once "../footer.php";
 	exit;
 }
 

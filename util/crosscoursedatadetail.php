@@ -52,7 +52,11 @@ $baseassess = Sanitize::onlyInt($_REQUEST['baseassess']);
 //get assessment course
 $stm = $DBH->prepare('SELECT name,courseid,itemorder,ptsposs,defpoints FROM imas_assessments WHERE id=?');
 $stm->execute(array($baseassess));
-list($assessname,$basecourse,$itemorder,$ptsposs,$defpoints) = $stm->fetch(PDO::FETCH_NUM);
+$row = $stm->fetch(PDO::FETCH_NUM);
+if ($row === false) {
+	reporterror(_('Invalid assessment ID'));
+}
+list($assessname,$basecourse,$itemorder,$ptsposs,$defpoints) = $row;
 if ($ptsposs==-1) {
 	require_once "../includes/updateptsposs.php";
 	$ptsposs = updatePointsPossible($baseassess);
