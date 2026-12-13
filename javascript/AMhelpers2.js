@@ -2702,6 +2702,10 @@ function escapeRegExp(string) {
 // <iframe sandbox="allow-scripts"> (opaque origin: no access to this page,
 // its cookies or storage), and javascript/jsxframe.js inside it stands in
 // for the jQuery calls the board code makes on answer boxes.
+// With $CFG['sandbox-domain'] set, the frame is assess2/jsxframe.php there,
+// with allow-same-origin, as question frames are: browsers don't cache what
+// an opaque-origin frame loads. It asks for its board by postMessage.
+// Otherwise the frame is a srcdoc (jsxFrameDoc).
 //
 // The board code is author-written JS, so nothing from the frame is trusted:
 // a message is only accepted from a known frame, may only touch the answer
@@ -2730,7 +2734,9 @@ function jsxAttr(s) {
 
 // Math in labels: if this page has MathJax with SVG output it renders the
 // frame's math, as for question frames (see "math for frames" below), and the
-// frame loads javascript/mathjaxshim.js. Otherwise the frame loads MathJax:
+// frame loads javascript/mathjaxshim.js. So too if this page uses KaTeX: it
+// sends KaTeX's HTML, and the frame loads KaTeX's stylesheet (jsxMathHost).
+// Otherwise the frame loads MathJax:
 //
 // MathJax for the frame, set up as header.php does for MathJax 4 (with the
 // MathJax 3 fallback for browsers without modules). Its startup typesets the
@@ -2771,12 +2777,22 @@ function jsxMathJaxHead(root, mjBase) {
     '<script nomodule id="MathJax-script-fb" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/startup.js"><\/script>';
 }
 
+// KaTeX's stylesheet, for a frame whose math this page renders with KaTeX.
+// The fonts it names are fetched with CORS, which a server without CORS
+// headers refuses for the frame's opaque origin, so unless uselocaljs it
+// comes from jsdelivr, in the version this page has.
+function jsxKatexCss(root) {
+  var ver = (window.katex && typeof window.katex.version === 'string') ? window.katex.version : '';
+  return (jsxUseLocalJs() || !/^\d+\.\d+\.\d+$/.test(ver)) ? root + '/katex/katex.min.css' :
+    'https://cdn.jsdelivr.net/npm/katex@' + ver + '/dist/katex.min.css';
+}
+
 // ASCIIMath labels are in backticks
 function jsxHasMath(code) {
   return code.indexOf('`') !== -1;
 }
 
-// mathhost: this page renders the frame's math (qsbMathHost)
+// mathhost: this page renders the frame's math (jsxMathHost)
 function jsxFrameDoc(label, code, boxes, mathhost) {
   var root = (typeof staticroot !== 'undefined') ? staticroot : imasroot;
   var lib = root + '/assessment/libs/';
@@ -2788,18 +2804,37 @@ function jsxFrameDoc(label, code, boxes, mathhost) {
       jsxAttr(jsxConnectSrc(mjBase)) + '; ' +
       'form-action \'none\'; base-uri \'none\'; object-src \'none\'">' +
     (mjBase ? jsxMathJaxHead(root, mjBase) : '') +
-    (shim ? '<script src="' + jsxAttr(root + '/javascript/mathjaxshim.js?v=120626b') + '"><\/script>' : '') +
+    (shim && mathhost === 'katex' ? '<link rel="stylesheet" href="' + jsxAttr(jsxKatexCss(root)) + '">' : '') +
+    (shim ? '<script src="' + jsxAttr(root + '/javascript/mathjaxshim.js?v=121326') + '"><\/script>' : '') +
     '<link rel="stylesheet" href="' + jsxAttr(lib + 'jsxgraph.min.css') + '">' +
     '<style>html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#fff}' +
       '#jxgboard_' + label + '{width:100%;height:100%}</style>' +
     '<script>window.imasJsxBoxes=' + jsxJsonForScript(boxes) +
       ';window.imasJsxHostOrigin=' + jsxJsonForScript(window.location.origin) + ';<\/script>' +
-    '<script src="' + jsxAttr(root + '/javascript/jsxframe.js?v=120626') + '"><\/script>' +
+    '<script src="' + jsxAttr(root + '/javascript/jsxframe.js?v=121326') + '"><\/script>' +
     '<script src="' + jsxAttr(lib + 'jsxgraphcore.js?v=' + jsxLibVer) + '"><\/script>' +
     '<script src="' + jsxAttr(root + '/javascript/mathparser_min.js?v=120526') + '"><\/script>' +
     '</head><body><div id="jxgboard_' + label + '"></div>' +
     '<script>' + code.replace(/<\/script/gi, '<\\/script') + '\n<\/script>' +
     '<script>imasJsxRun();<\/script></body></html>';
+}
+
+// The frame page on the sandbox domain (assess2/jsxframe.php), from the
+// page's config (header.php), never from the placeholder; null if there's no
+// sandbox domain, and frames are built from a srcdoc.
+function jsxConfig() {
+  var cfg = (typeof qsandboxcfg === 'object' && qsandboxcfg) ? qsandboxcfg : {};
+  if (typeof cfg.jsxurl !== 'string' || typeof cfg.jsxorigin !== 'string' ||
+    !/^https?:\/\/[^\/]+$/.test(cfg.jsxorigin) || cfg.jsxorigin === window.location.origin
+  ) {
+    return null;
+  }
+  return { url: cfg.jsxurl, origin: cfg.jsxorigin };
+}
+
+function jsxPost(entry, msg) {
+  // an opaque origin can't be named as a target
+  entry.iframe.contentWindow.postMessage(msg, entry.origin === 'null' ? '*' : entry.origin);
 }
 
 function jsxOnMessage(e) {
@@ -2812,7 +2847,12 @@ function jsxOnMessage(e) {
       break;
     }
   }
-  if (!entry) { return; }
+  if (!entry || e.origin !== entry.origin) { return; }
+  if (d.type === 'ready') {
+    // the frame page (on the sandbox domain) is ready for its board
+    if (entry.init) { jsxPost(entry, entry.init); }
+    return;
+  }
   if (d.type === 'boardclass') {
     var want = String(d.classes || '').split(/\s+/);
     ['ansgrn', 'ansred', 'ansyel', 'ansorg', 'ansnoans'].forEach(function (c) {
@@ -2823,7 +2863,7 @@ function jsxOnMessage(e) {
   if (d.type === 'math') {
     qsbMath(entry, d, function (msg) {
       msg.imasjsx = 1;
-      entry.iframe.contentWindow.postMessage(msg, '*'); // its origin is opaque
+      jsxPost(entry, msg);
     });
     return;
   }
@@ -2850,6 +2890,7 @@ function initJsxSandboxes(paramarr, baseel) {
   }
   // forget frames that were removed from the page
   jsxFrames = jsxFrames.filter(function (f) { return f.iframe.isConnected; });
+  var cfg = jsxConfig();
 
   // this question's answer boxes, and their state now
   var boxIds = {}, boxes = {};
@@ -2889,21 +2930,35 @@ function initJsxSandboxes(paramarr, baseel) {
     var iframe = document.createElement('iframe');
     // the class has general.js's message handlers ignore the frame
     iframe.className = 'jsxsandbox-frame';
-    iframe.setAttribute('sandbox', 'allow-scripts');
+    iframe.setAttribute('sandbox', 'allow-scripts' + (cfg ? ' allow-same-origin' : ''));
     iframe.setAttribute('title', _('Interactive graph'));
     iframe.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;border:0;';
     boardEl.appendChild(iframe);
-    var entry = { iframe: iframe, boardEl: boardEl, boxIds: boxIds, mathhost: false, mathPending: 0 };
+    var entry = {
+      iframe: iframe, boardEl: boardEl, boxIds: boxIds, mathhost: false, mathPending: 0,
+      // messages from the frame come from, and go to, this origin
+      origin: cfg ? cfg.origin : 'null',
+      // for the frame page, which asks for them (jsxOnMessage)
+      init: cfg ? { imasjsx: 1, type: 'init', label: label, code: code, boxes: boxes } : null
+    };
     jsxFrames.push(entry);
+    function load(mathhost) {
+      if (cfg) {
+        iframe.src = cfg.url + '&math=' + (!jsxHasMath(code) ? 'none' :
+          mathhost === 'katex' ? 'katex' : mathhost ? 'shim' : 'mj');
+      } else {
+        iframe.srcdoc = jsxFrameDoc(label, code, boxes, mathhost);
+      }
+    }
     if (!jsxHasMath(code)) {
-      iframe.srcdoc = jsxFrameDoc(label, code, boxes, false);
+      load(false);
       return;
     }
     // a board with math is built once it's known whether this page can
     // render it; if not, the frame loads MathJax
-    qsbMathHost().then(function (mathhost) {
+    jsxMathHost().then(function (mathhost) {
       entry.mathhost = mathhost;
-      iframe.srcdoc = jsxFrameDoc(label, code, boxes, mathhost);
+      load(mathhost);
     });
   });
 }
@@ -3036,6 +3091,17 @@ function qsbMathHost() {
   return qsbMathHostPromise;
 }
 
+// For jsxgraph boards: as qsbMathHost, or 'katex' if this page renders math
+// with KaTeX (katex/auto-render.js). Not for question frames, which load
+// KaTeX themselves. Unlike for MathJax, display preferences don't matter:
+// the frame shows what the page would, KaTeX's MathML included.
+function jsxMathHost() {
+  if (typeof mathRenderer !== 'undefined' && mathRenderer === 'Katex') {
+    return Promise.resolve(typeof window.katexAsciiMathToString === 'function' ? 'katex' : false);
+  }
+  return qsbMathHost();
+}
+
 // MathJax's stylesheet for SVG output, for the frame
 function qsbMathCss() {
   var el = document.getElementById('MJX-SVG-styles');
@@ -3054,11 +3120,29 @@ function qsbMathLabel(container) {
   return String(label || '').substring(0, 5000);
 }
 
-// Renders one AsciiMath string. Resolves to {svg, label}, or null if it
-// can't be rendered; never rejects.
-function qsbMathConvert(str) {
+function qsbMathCacheSet(str, res) {
+  if (qsbMathCache.size >= qsbMathCacheMax) {
+    qsbMathCache.delete(qsbMathCache.keys().next().value);
+  }
+  qsbMathCache.set(str, res);
+}
+
+// Renders one AsciiMath string. Resolves to {svg, label}, or with KaTeX
+// (kind 'katex', see jsxMathHost) {html}, or null if it can't be rendered;
+// never rejects. The page has one renderer, so they share the cache.
+function qsbMathConvert(str, kind) {
   if (typeof str !== 'string' || str.length > qsbMathMaxLen) { return Promise.resolve(null); }
   if (qsbMathCache.has(str)) { return Promise.resolve(qsbMathCache.get(str)); }
+  if (kind === 'katex') {
+    // a string, never put in this page: KaTeX's output of what the frame sent
+    try {
+      var kres = { html: window.katexAsciiMathToString(str) };
+      qsbMathCacheSet(str, kres);
+      return Promise.resolve(kres);
+    } catch (e) {
+      return Promise.resolve(null);
+    }
+  }
   function conv(opts) {
     return window.MathJax.asciimath2svgPromise ? window.MathJax.asciimath2svgPromise(str, opts) :
       Promise.resolve(window.MathJax.asciimath2svg(str, opts));
@@ -3086,10 +3170,7 @@ function qsbMathConvert(str) {
       }
     }
     var res = { svg: svg.outerHTML, label: label };
-    if (qsbMathCache.size >= qsbMathCacheMax) {
-      qsbMathCache.delete(qsbMathCache.keys().next().value);
-    }
-    qsbMathCache.set(str, res);
+    qsbMathCacheSet(str, res);
     return res;
   }).catch(function () {
     return null;
@@ -3108,7 +3189,8 @@ function qsbMath(entry, d, post) {
   function reply() {
     if (!entry.iframe.isConnected) { return; }
     var msg = { type: 'mathdone', id: id, res: res };
-    if (d.css) { msg.css = qsbMathCss(); }
+    // with KaTeX the frame loads the stylesheet itself
+    if (d.css) { msg.css = (entry.mathhost === 'katex') ? '' : qsbMathCss(); }
     post(msg);
   }
   if (!entry.mathhost || entry.mathPending + eqs.length > qsbMathMaxPending) {
@@ -3119,7 +3201,7 @@ function qsbMath(entry, d, post) {
   qsbMathQueue = qsbMathQueue.then(function () {
     return eqs.reduce(function (prev, str, i) {
       return prev.then(function () {
-        return entry.iframe.isConnected ? qsbMathConvert(str) : null;
+        return entry.iframe.isConnected ? qsbMathConvert(str, entry.mathhost) : null;
       }).then(function (r) {
         res[i] = r;
         entry.mathPending--;

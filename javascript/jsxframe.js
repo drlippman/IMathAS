@@ -1,6 +1,7 @@
 // IMathAS: frame side of a sandboxed jsxgraph board, for questions whose
 // scripts are disabled. Runs inside an <iframe sandbox="allow-scripts"> whose
-// srcdoc the host page builds; load it before the board code.
+// srcdoc the host page builds, or in assess2/jsxframe.php on the sandbox
+// domain; load it before the board code.
 //
 // jQuery isn't loaded in the frame. Instead this defines a minimal $ covering
 // the calls assessment/libs/jsxgraph.php generates, so board code runs as is:
@@ -23,7 +24,7 @@
 // The frame is untrusted: the host must check event.source is this frame, that
 // each id is one of its own question's boxes, and allowlist the event names.
 //
-// Math in labels: if the host has MathJax with SVG output, it loads
+// Math in labels: if the host has MathJax with SVG output, or KaTeX, it loads
 // mathjaxshim.js here (before this file) instead of MathJax, and renders the
 // labels' math itself:
 //   frame -> host   {imasjsx: 1, type: 'math', id, eqs, css}
@@ -212,8 +213,8 @@
   }
   window.$ = $;
 
-  // board code pushes its construction function here; the host's srcdoc
-  // calls imasJsxRun() after the board code
+  // board code pushes its construction function here; the frame calls
+  // imasJsxRun() after the board code
   window.initstack = [];
   window.imasJsxRun = function () {
     var fns = window.initstack.splice(0);

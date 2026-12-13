@@ -120,10 +120,18 @@ $_SESSION['graphdisp'] = 0;
 t_eq('sandbox on, domain, bad theme', $headcfg('../x.css'), [
     'mathshim' => false,
     'url' => 'https://sb.test.localhost/imas/assess2/qframe.php?mathdisp=1&graphdisp=0&useed=1&v=v9',
-    'origin' => 'https://sb.test.localhost'
+    'origin' => 'https://sb.test.localhost',
+    'jsxurl' => 'https://sb.test.localhost/imas/assess2/jsxframe.php?v=v9',
+    'jsxorigin' => 'https://sb.test.localhost'
 ]);
 $CFG = ['allow-question-script' => false];
 t_eq('sandbox off', $headcfg('modern.css'), ['mathshim' => false]);
+$CFG = ['allow-question-script' => false, 'sandbox-domain' => 'https://sb.test.localhost'];
+t_eq('sandbox off, domain: jsxgraph frames still use it', $headcfg('modern.css'), [
+    'mathshim' => false,
+    'jsxurl' => 'https://sb.test.localhost/imas/assess2/jsxframe.php?v=v9',
+    'jsxorigin' => 'https://sb.test.localhost'
+]);
 $lastvueupdate = '</script><script>';
 $CFG = [];
 t_ok('no tag breakout', strpos(qsandbox_head_config(null), '</script><script>') === false);

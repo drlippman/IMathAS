@@ -1859,14 +1859,14 @@ class QuestionHtmlGenerator
      * @param mixed $val A string, or an array of them (nested arrays are
      *                   checked a few levels deep). Other values are ignored.
      */
-    private function usesScripts($val, int $depth = 0): bool
+    private function usesScripts($val, int $depth = 0, int &$jsxcnt = 0): bool
     {
         if (is_array($val)) {
             if ($depth > 4) {
                 return false;
             }
             foreach ($val as $v) {
-                if ($this->usesScripts($v, $depth + 1)) {
+                if ($this->usesScripts($v, $depth + 1, $jsxcnt)) {
                     return true;
                 }
             }
@@ -1876,6 +1876,12 @@ class QuestionHtmlGenerator
             (strpos($val, '<') === false && stripos($val, 'javascript') === false)
         ) {
             return false;
+        }
+        if (strpos($val,'data-jsxboard')!==false) {
+            $jsxcnt += substr_count($val,'data-jsxboard');
+            if ($jsxcnt > 1) {
+                return true;
+            }
         }
         $val = preg_replace('/<script\b[^>]*\bdata-jsx(board|lib)\b[^>]*>.*?<\/script>/is', '', $val) ?? $val;
         return preg_match('/<script\b|<[a-z][^>]*\son[a-z]+\s*=|javascript\s*:|<iframe\b[^>]*\bsrcdoc\b/i', $val) === 1;

@@ -48,7 +48,8 @@ $allowedmacros[] = "jsxSuspendUpdate";
 $allowedmacros[] = "jsxUnsuspendUpdate";
 $allowedmacros[] = "jsxSetChild";
 
-// keep the version in step with jsxLibVer in javascript/AMhelpers2.js
+// keep the version in step with jsxLibVer in javascript/AMhelpers2.js, and
+// assess2/jsxframe.php
 function jsx_getlibrarylink() {
 	return $GLOBALS['staticroot'] . '/assessment/libs/jsxgraphcore.js?v=100626';
 	//return "https://cdn.jsdelivr.net/npm/jsxgraph@1.12.2/distrib/jsxgraphcore.js";

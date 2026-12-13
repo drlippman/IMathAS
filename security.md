@@ -40,7 +40,9 @@ an array of the owner user ids it's true for.
   inputs, question wrappers, page layout); other ids are kept, so the
   question's CSS can use them. The reserved ids are listed in
   `imas_question_id_allowed` in `includes/htmLawed.php`. jsxgraph boards
-  still work: each runs in its own sandboxed iframe.
+  still work: each runs in its own sandboxed iframe, which gets the same
+  origin as question frames (below): `assess2/jsxframe.php` on the
+  sandbox domain, if one is set, or else an opaque origin.
 
 - `$CFG['allow-question-script-unsandboxed']` (default `false`): the
   question's scripts run directly on the page, unsanitized and not
@@ -146,9 +148,15 @@ The frame's origin:
 - If `$CFG['sandbox-domain']` is set (like `https://sb.site.com`;
   protocol and domain only, `$imasroot` is added), the frame is served
   from that domain with `allow-same-origin`, so questions can use
-  `localStorage` (shared by all questions on that domain). Point the
+  `localStorage` (shared by all questions on that domain). Since every
+  frame there has the same origin, script in one can reach the others on
+  the same page (sandboxed questions and jsxgraph boards alike), and so
+  change another sandboxed question's answers. Browsers also don't cache
+  what an opaque-origin frame loads, so this domain makes frames load
+  faster. Point the
   domain at this same install. `init.php` refuses every page on that
-  domain except the frame page, since question script there can make
+  domain except the frame pages (`assess2/qframe.php`,
+  `assess2/jsxframe.php`), since question script there can make
   same-origin requests to it, with any cookies the browser sends. It
   must be a different host than the one users reach the site on: that
   host would only serve the frame page.

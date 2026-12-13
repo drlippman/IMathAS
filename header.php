@@ -117,7 +117,7 @@ if (!isset($_SESSION['mathdisp'])) {
 } else if ($_SESSION['mathdisp']==6) { // Katex
 	echo '<script src="'.$staticroot.'/katex/katex.min.js"></script>';
 	echo '<link rel="stylesheet" href="'.$staticroot.'/katex/katex.min.css">';
-	echo '<script src="'.$staticroot.'/katex/auto-render.js?v=121326"></script>';
+	echo '<script src="'.$staticroot.'/katex/auto-render.js?v=121326b"></script>';
 	echo '<script>setupKatexAutoRender();</script>';
 	echo '<script>noMathRender = false; var usingASCIIMath = true; var AMnoMathML = true; var MathJaxCompatible = true; var mathRenderer = "Katex";</script>';
 	//echo '<style>span.AM { font-size: 105%;}</style>';
@@ -125,7 +125,7 @@ if (!isset($_SESSION['mathdisp'])) {
 	echo "<script>var usingASCIIMath = false; var AMnoMathML=true; var MathJaxCompatible = false; var mathRenderer=\"Image\";function rendermathnode(el,callback) {AMprocessNode(el);} if(typeof callback=='function'){callback();}</script>";
 } else if (!empty($mathjaxshim) && $_SESSION['mathdisp'] > 0) {
 	// question sandbox frame (assess2/qframe.php) whose page renders its math
-	echo "<script src=\"$staticroot/javascript/mathjaxshim.js?v=120626b\"></script>\n";
+	echo "<script src=\"$staticroot/javascript/mathjaxshim.js?v=121326\"></script>\n";
 	echo '<style>span.AM { font-size: 105%;} </style>';
 } else if ($_SESSION['mathdisp'] == 8) { // mathjax 3
 	echo '<script>var mathjaxdisp = 8;</script>'; 

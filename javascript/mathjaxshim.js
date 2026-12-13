@@ -19,10 +19,13 @@
 // rendered as until the new rendering arrives, not the AsciiMath source.
 //
 // Also used in sandboxed jsxgraph boards (jsxFrameDoc in AMhelpers2.js).
+// There, the page may use KaTeX instead: it sends back KaTeX's HTML, {html},
+// in place of {svg, label}, and the frame loads KaTeX's stylesheet itself.
+// KaTeX's HTML carries its own MathML for screenreaders, so it's left as is.
 // The frame's own script (qsandboxframe.js, jsxframe.js) carries the messages:
 //   imasMathShim.connect(send)   send({id, eqs: [str], css}) posts a request;
 //                                css: also wants MathJax's stylesheet
-//   imasMathShim.receive(msg)    msg: {id, res: [{svg, label} or null], css}
+//   imasMathShim.receive(msg)    msg: {id, res: [{svg, label}, {html} or null], css}
 //   imasMathShim.onrender        if set, called with a typeset node once its
 //                                math is in place (its size may have changed)
 (function () {
@@ -123,18 +126,29 @@
     var res = Array.isArray(d.res) ? d.res : [];
     req.eqs.forEach(function (str, i) {
       var r = res[i];
-      settle(str, (r && typeof r.svg === 'string') ?
-        { svg: r.svg, label: (typeof r.label === 'string') ? r.label : '' } : null);
+      var got = null;
+      if (r && typeof r.svg === 'string') {
+        got = { svg: r.svg, label: (typeof r.label === 'string') ? r.label : '' };
+      } else if (r && typeof r.html === 'string') {
+        got = { html: r.html };
+      }
+      settle(str, got);
     });
   }
 
-  function makeSvg(res) {
+  // the rendered math as an element: MathJax's svg, hidden from screenreaders
+  // (the container gets the label), or KaTeX's span, which has its MathML
+  function makeMath(res) {
     var tmpl = document.createElement('template');
-    tmpl.innerHTML = res.svg;
-    var svg = tmpl.content.firstElementChild;
-    if (!svg || svg.nodeName.toLowerCase() !== 'svg') { return null; }
-    svg.setAttribute('aria-hidden', 'true');
-    return svg;
+    tmpl.innerHTML = (res.html != null) ? res.html : res.svg;
+    var el = tmpl.content.firstElementChild;
+    if (!el) { return null; }
+    if (res.html != null) {
+      return (el.nodeName.toLowerCase() === 'span' && el.classList.contains('katex')) ? el : null;
+    }
+    if (el.nodeName.toLowerCase() !== 'svg') { return null; }
+    el.setAttribute('aria-hidden', 'true');
+    return el;
   }
 
   function makeContainer(str) {
@@ -149,16 +163,18 @@
   // stays showing
   function fill(el, str, res) {
     el.removeAttribute('data-mjxpending');
-    var svg = res ? makeSvg(res) : null;
-    if (!svg) {
+    var math = res ? makeMath(res) : null;
+    if (!math) {
       // not left showing an earlier rendering (see showKept)
       if (el.firstElementChild) { el.textContent = '`' + str + '`'; }
       return;
     }
     el.textContent = '';
-    el.appendChild(svg);
-    el.setAttribute('role', 'img');
-    el.setAttribute('aria-label', res.label || str);
+    el.appendChild(math);
+    if (res.html == null) {
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', res.label || str);
+    }
   }
 
   // text nodes under root that may hold math
@@ -225,10 +241,10 @@
 
   // show an earlier rendering in a container that's waiting for its own
   function showKept(el, res) {
-    var svg = res ? makeSvg(res) : null;
-    if (svg) {
+    var math = res ? makeMath(res) : null;
+    if (math) {
       el.textContent = '';
-      el.appendChild(svg);
+      el.appendChild(math);
     }
   }
 
@@ -292,7 +308,8 @@
   function asciimath2svgPromise(str) {
     str = String(str);
     return request(str).then(function (res) {
-      var svg = res ? makeSvg(res) : null;
+      // only MathJax's: a caller of this wants an svg
+      var svg = (res && res.html == null) ? makeMath(res) : null;
       if (!svg) { throw new Error('math not rendered'); }
       var el = makeContainer(str);
       el.appendChild(svg);

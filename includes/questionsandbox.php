@@ -105,7 +105,8 @@ function qsandbox_math_shim_ok($mathdisp, $graphdisp): bool {
  * out if the sandbox is off; the frame doesn't see the session, so the
  * display preferences it needs go in its URL. mathshim is for those and for
  * sandboxed jsxgraph boards, which are used when a question's scripts are
- * stripped, sandbox or not.
+ * stripped, sandbox or not. jsxurl and jsxorigin are those boards' frame on
+ * the sandbox domain, left out if there is none.
  */
 function qsandbox_head_config(?string $coursetheme): string {
 	global $imasroot, $lastvueupdate;
@@ -125,6 +126,14 @@ function qsandbox_head_config(?string $coursetheme): string {
 		$params['v'] = $lastvueupdate ?? '';
 		$cfg['url'] = $origin . $imasroot . '/assess2/qframe.php?' . http_build_query($params);
 		$cfg['origin'] = ($origin === '') ? null : $origin;
+	}
+	// sandboxed jsxgraph boards are framed from the sandbox domain, if there
+	// is one (assess2/jsxframe.php), whether or not questions use the sandbox
+	$jsxorigin = qsandbox_origin();
+	if ($jsxorigin !== '') {
+		$cfg['jsxurl'] = $jsxorigin . $imasroot . '/assess2/jsxframe.php?' .
+			http_build_query(['v' => $lastvueupdate ?? '']);
+		$cfg['jsxorigin'] = $jsxorigin;
 	}
 	return '<script>var qsandboxcfg = ' .
 		json_encode($cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) . ';</script>';

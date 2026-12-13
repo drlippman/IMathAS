@@ -169,7 +169,7 @@ if (!isset($_SESSION['mathdisp'])) {
 		echo '<script src="https://cdn.jsdelivr.net/npm/katex@0.11.1/dist/katex.min.js" integrity="sha384-y23I5Q6l+B6vatafAwxRu/0oK/79VlbSz7Q9aiSZUvyWYIYsd+qj+o24G5ZU2zJz" crossorigin="anonymous"></script>';
 		//echo '<script type="text/javascript" async src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=AM_CHTML-full"></script>';
 	}
-	echo '<script type="text/javascript" src="'.$staticroot.'/katex/auto-render.js?v=121326"></script>';
+	echo '<script type="text/javascript" src="'.$staticroot.'/katex/auto-render.js?v=121326b"></script>';
 	echo '<script type="text/javascript">setupKatexAutoRender();</script>';
 	// re-route MathJax render requests to katex. Allows jsxgraph to work.
 	echo '<script type="text/javascript">
