@@ -108,7 +108,7 @@ var myMQeditor = (function($) {
 
     // Calculus
     integral: { l: '\\int', a: _('Integral'), pr: '<span>∫</span>' },
-    defint:   { l: '\\defint', a: _('Definite Integral'), pr: '<span class="mq-int">∫</span><span class="mq-supsub mq-non-leaf mq-int-limits" style="vertical-align:4px;margin-left:1px;"><span class="mq-sup mq-empty" style="height:9px;width:5px;"></span><span class="mq-sub mq-empty" style="margin-top:2px;height:9px;width:5px;margin-left:-.25em"></span></span>' },
+    defint:   { l: '\\defint', a: _('Definite Integral'), pr: '<span class="mq-int">∫</span><span class="mq-supsub mq-non-leaf mq-int-limits" style="vertical-align:4px;margin-left:1px;"><span class="mq-sup mq-empty" style="height:9px;width:5px;"></span><span class="mq-sub mq-empty" style="margin-top:4px;height:9px;width:5px;margin-left:-.25em"></span></span>' },
     sum:      { l: '\\sum', a: _('Summation'), pr: '<span>∑</span>' },
     partial:  { l: '\\partial', a: _('Partial'), pr: '<span>∂</span>' },
     nabla:    { l: '\\nabla', a: _('Nabla'), pr: '<span>∇</span>' },
