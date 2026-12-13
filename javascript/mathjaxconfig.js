@@ -54,8 +54,19 @@ window.MathJax = {
                     }
                 }
             });
+            const proto = MathJax._.ui.menu.Menu.Menu.prototype;
+            const merge = proto.mergeUserSettings;
+            proto.mergeUserSettings = function () {
+                const renderer = this.settings.renderer;  // page's choice
+                merge.call(this);
+                this.settings.renderer = renderer;
+            };
         }
         MathJax.startup.defaultReady();
+        if (mathjaxdisp > 8) {
+            const doc = MathJax.startup.document;
+            doc.menu.menu.findID('Settings', 'Renderer').disable();
+        }
         MathJax.startup.promise.then(sendLTIresizemsg);
         }
     }
