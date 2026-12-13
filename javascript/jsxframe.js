@@ -1,7 +1,6 @@
 // IMathAS: frame side of a sandboxed jsxgraph board, for questions whose
-// scripts are disabled. Runs inside an <iframe sandbox="allow-scripts"> whose
-// srcdoc the host page builds, or in assess2/jsxframe.php on the sandbox
-// domain; load it before the board code.
+// scripts are disabled. Runs in assess2/jsxframe.php, in a sandboxed iframe
+// on the host page; load it before the board code.
 //
 // jQuery isn't loaded in the frame. Instead this defines a minimal $ covering
 // the calls assessment/libs/jsxgraph.php generates, so board code runs as is:
@@ -12,7 +11,7 @@
 // Anything else gets an empty set (and a console warning), not an exception.
 //
 // The answer boxes are in the host page, so #qnN / #tcN ids resolve to a
-// snapshot the host sets before loading this file:
+// snapshot the host sends, which jsxframe.php sets before loading this file:
 //   window.imasJsxBoxes = {"qn5": {value: "(1,2)", classes: "ansgrn"}, ...}
 //   window.imasJsxHostOrigin = "https://host"   (postMessage target)
 // Only ids in the snapshot exist. Writes go to the host by postMessage, once

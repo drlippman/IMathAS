@@ -113,7 +113,9 @@ $CFG = [];
 t_eq('sandbox on, no domain', $headcfg('modern.css'), [
     'mathshim' => true,
     'url' => '/imas/assess2/qframe.php?mathdisp=1&graphdisp=1&useed=1&theme=modern.css&v=v9',
-    'origin' => null
+    'origin' => null,
+    'jsxurl' => '/imas/assess2/jsxframe.php?v=v9',
+    'jsxorigin' => null
 ]);
 $CFG = ['sandbox-domain' => 'https://sb.test.localhost'];
 $_SESSION['graphdisp'] = 0;
@@ -125,7 +127,11 @@ t_eq('sandbox on, domain, bad theme', $headcfg('../x.css'), [
     'jsxorigin' => 'https://sb.test.localhost'
 ]);
 $CFG = ['allow-question-script' => false];
-t_eq('sandbox off', $headcfg('modern.css'), ['mathshim' => false]);
+t_eq('sandbox off', $headcfg('modern.css'), [
+    'mathshim' => false,
+    'jsxurl' => '/imas/assess2/jsxframe.php?v=v9',
+    'jsxorigin' => null
+]);
 $CFG = ['allow-question-script' => false, 'sandbox-domain' => 'https://sb.test.localhost'];
 t_eq('sandbox off, domain: jsxgraph frames still use it', $headcfg('modern.css'), [
     'mathshim' => false,

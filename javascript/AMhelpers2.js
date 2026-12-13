@@ -2698,14 +2698,13 @@ function escapeRegExp(string) {
 // Sandboxed jsxgraph boards, for questions whose scripts are disabled.
 // QuestionHtmlGenerator turns each board's script into a hidden
 // div.jxgsandboxsrc (data-board, data-code = base64 script) right after the
-// board's div.jxgboardwrapper. Here each one becomes an
-// <iframe sandbox="allow-scripts"> (opaque origin: no access to this page,
-// its cookies or storage), and javascript/jsxframe.js inside it stands in
-// for the jQuery calls the board code makes on answer boxes.
-// With $CFG['sandbox-domain'] set, the frame is assess2/jsxframe.php there,
-// with allow-same-origin, as question frames are: browsers don't cache what
-// an opaque-origin frame loads. It asks for its board by postMessage.
-// Otherwise the frame is a srcdoc (jsxFrameDoc).
+// board's div.jxgboardwrapper. Here each one becomes an iframe of
+// assess2/jsxframe.php, which asks for its board by postMessage, and
+// javascript/jsxframe.js inside it stands in for the jQuery calls the board
+// code makes on answer boxes. As question frames are, the frame is served
+// from $CFG['sandbox-domain'] with allow-same-origin if that's set (browsers
+// don't cache what an opaque-origin frame loads), or else from this site with
+// an opaque origin: no access to this page, its cookies or storage.
 //
 // The board code is author-written JS, so nothing from the frame is trusted:
 // a message is only accepted from a known frame, may only touch the answer
@@ -2713,8 +2712,6 @@ function escapeRegExp(string) {
 // init call's paramarr), and may only trigger allowlisted events.
 var jsxFrames = [];  // {iframe, boardEl, boxIds: {id: true}}
 var jsxListening = false;
-// keep in step with assessment/libs/jsxgraph.php jsx_getlibrarylink/getcsslink
-var jsxLibVer = '100626';
 
 function jsxB64ToUtf8(s) {
   var bin = atob(s);
@@ -2724,112 +2721,30 @@ function jsxB64ToUtf8(s) {
   }
   return new TextDecoder('utf-8').decode(bytes);
 }
-// JSON safe to put inside an inline <script>
-function jsxJsonForScript(v) {
-  return JSON.stringify(v).replace(/</g, '\\u003c');
-}
-function jsxAttr(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-}
 
 // Math in labels: if this page has MathJax with SVG output it renders the
 // frame's math, as for question frames (see "math for frames" below), and the
 // frame loads javascript/mathjaxshim.js. So too if this page uses KaTeX: it
 // sends KaTeX's HTML, and the frame loads KaTeX's stylesheet (jsxMathHost).
-// Otherwise the frame loads MathJax:
-//
-// MathJax for the frame, set up as header.php does for MathJax 4 (with the
-// MathJax 3 fallback for browsers without modules). Its startup typesets the
-// document after the board is built, catching labels JSXGraph made before
-// MathJax was there; later label changes JSXGraph typesets itself.
-// header.php loads MathJax 4 with <script type="module" src> only to skip it
-// in old browsers. Here that would fail: module scripts are fetched with
-// CORS, and this frame's origin is opaque, so the local copy (no CORS
-// headers) is refused. So an inline module script (no fetch) adds it as a
-// classic script instead; it isn't an ES module.
-function jsxUseLocalJs() {
-  return (typeof uselocaljs !== 'undefined' && !!uselocaljs);
-}
-// absolute URL of the MathJax 4 directory, as header.php picks it
-function jsxMathJaxBase(root) {
-  return jsxUseLocalJs() ? new URL(root + '/javascript/mathjax4/', window.location.href).href :
-    'https://cdn.jsdelivr.net/npm/mathjax@4/';
-}
-// The speech worker (a blob: worker, so it inherits the frame's CSP) fetches
-// its rule files from sre/mathmaps/ under the MathJax directory: the only
-// place the frame may connect to, and only when MathJax is loaded. Those
-// fetches are cross-origin (the frame's origin is opaque), so the server must
-// send Access-Control-Allow-Origin for them; jsdelivr does.
-function jsxConnectSrc(mjBase) {
-  if (!mjBase) { return "'none'"; }
-  var src = mjBase + 'sre/mathmaps/';
-  return /^https?:\/\/[^\s;,'"]+$/.test(src) ? src : "'none'";
-}
-function jsxMathJaxHead(root, mjBase) {
-  var local = jsxUseLocalJs();
-  var mj4 = mjBase + 'startup.js' + (local ? '?ver=020426' : '');
-  return '<script>var mathjaxdisp = 9; var uselocaljs = ' + (local ? 'true' : 'false') +
-      '; var staticroot = ' + jsxJsonForScript(root) + '; function sendLTIresizemsg() {}<\/script>' +
-    '<script nomodule>mathjaxdisp = 8;<\/script>' +
-    '<script src="' + jsxAttr(root + '/javascript/mathjaxconfig.js?ver=061426') + '"><\/script>' +
-    '<script type="module">var s = document.createElement("script"); s.id = "MathJax-script"; ' +
-      's.src = ' + jsxJsonForScript(mj4) + '; document.head.appendChild(s);<\/script>' +
-    '<script nomodule id="MathJax-script-fb" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/startup.js"><\/script>';
-}
-
-// KaTeX's stylesheet, for a frame whose math this page renders with KaTeX.
-// The fonts it names are fetched with CORS, which a server without CORS
-// headers refuses for the frame's opaque origin, so unless uselocaljs it
-// comes from jsdelivr, in the version this page has.
-function jsxKatexCss(root) {
-  var ver = (window.katex && typeof window.katex.version === 'string') ? window.katex.version : '';
-  return (jsxUseLocalJs() || !/^\d+\.\d+\.\d+$/.test(ver)) ? root + '/katex/katex.min.css' :
-    'https://cdn.jsdelivr.net/npm/katex@' + ver + '/dist/katex.min.css';
-}
-
+// Otherwise the frame loads MathJax.
 // ASCIIMath labels are in backticks
 function jsxHasMath(code) {
   return code.indexOf('`') !== -1;
 }
 
-// mathhost: this page renders the frame's math (jsxMathHost)
-function jsxFrameDoc(label, code, boxes, mathhost) {
-  var root = (typeof staticroot !== 'undefined') ? staticroot : imasroot;
-  var lib = root + '/assessment/libs/';
-  var shim = jsxHasMath(code) && mathhost;
-  var mjBase = (jsxHasMath(code) && !mathhost) ? jsxMathJaxBase(root) : null;
-  // the CSP comes first, so nothing after it in the document can loosen it
-  return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
-    '<meta http-equiv="Content-Security-Policy" content="connect-src ' +
-      jsxAttr(jsxConnectSrc(mjBase)) + '; ' +
-      'form-action \'none\'; base-uri \'none\'; object-src \'none\'">' +
-    (mjBase ? jsxMathJaxHead(root, mjBase) : '') +
-    (shim && mathhost === 'katex' ? '<link rel="stylesheet" href="' + jsxAttr(jsxKatexCss(root)) + '">' : '') +
-    (shim ? '<script src="' + jsxAttr(root + '/javascript/mathjaxshim.js?v=121326') + '"><\/script>' : '') +
-    '<link rel="stylesheet" href="' + jsxAttr(lib + 'jsxgraph.min.css') + '">' +
-    '<style>html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#fff}' +
-      '#jxgboard_' + label + '{width:100%;height:100%}</style>' +
-    '<script>window.imasJsxBoxes=' + jsxJsonForScript(boxes) +
-      ';window.imasJsxHostOrigin=' + jsxJsonForScript(window.location.origin) + ';<\/script>' +
-    '<script src="' + jsxAttr(root + '/javascript/jsxframe.js?v=121326') + '"><\/script>' +
-    '<script src="' + jsxAttr(lib + 'jsxgraphcore.js?v=' + jsxLibVer) + '"><\/script>' +
-    '<script src="' + jsxAttr(root + '/javascript/mathparser_min.js?v=120526') + '"><\/script>' +
-    '</head><body><div id="jxgboard_' + label + '"></div>' +
-    '<script>' + code.replace(/<\/script/gi, '<\\/script') + '\n<\/script>' +
-    '<script>imasJsxRun();<\/script></body></html>';
-}
-
-// The frame page on the sandbox domain (assess2/jsxframe.php), from the
-// page's config (header.php), never from the placeholder; null if there's no
-// sandbox domain, and frames are built from a srcdoc.
+// The frame's URL and origin ('null' if opaque), from the page's config
+// (header.php), never from the placeholder.
 function jsxConfig() {
   var cfg = (typeof qsandboxcfg === 'object' && qsandboxcfg) ? qsandboxcfg : {};
-  if (typeof cfg.jsxurl !== 'string' || typeof cfg.jsxorigin !== 'string' ||
-    !/^https?:\/\/[^\/]+$/.test(cfg.jsxorigin) || cfg.jsxorigin === window.location.origin
+  if (typeof cfg.jsxorigin === 'string' && typeof cfg.jsxurl === 'string' &&
+    /^https?:\/\/[^\/]+$/.test(cfg.jsxorigin) && cfg.jsxorigin !== window.location.origin
   ) {
-    return null;
+    return { url: cfg.jsxurl, origin: cfg.jsxorigin };
   }
-  return { url: cfg.jsxurl, origin: cfg.jsxorigin };
+  return {
+    url: (typeof cfg.jsxurl === 'string') ? cfg.jsxurl : imasroot + '/assess2/jsxframe.php',
+    origin: 'null'
+  };
 }
 
 function jsxPost(entry, msg) {
@@ -2849,8 +2764,8 @@ function jsxOnMessage(e) {
   }
   if (!entry || e.origin !== entry.origin) { return; }
   if (d.type === 'ready') {
-    // the frame page (on the sandbox domain) is ready for its board
-    if (entry.init) { jsxPost(entry, entry.init); }
+    // the frame page is ready for its board
+    jsxPost(entry, entry.init);
     return;
   }
   if (d.type === 'boardclass') {
@@ -2930,25 +2845,21 @@ function initJsxSandboxes(paramarr, baseel) {
     var iframe = document.createElement('iframe');
     // the class has general.js's message handlers ignore the frame
     iframe.className = 'jsxsandbox-frame';
-    iframe.setAttribute('sandbox', 'allow-scripts' + (cfg ? ' allow-same-origin' : ''));
+    iframe.setAttribute('sandbox', 'allow-scripts' + (cfg.origin !== 'null' ? ' allow-same-origin' : ''));
     iframe.setAttribute('title', _('Interactive graph'));
     iframe.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;border:0;';
     boardEl.appendChild(iframe);
     var entry = {
       iframe: iframe, boardEl: boardEl, boxIds: boxIds, mathhost: false, mathPending: 0,
       // messages from the frame come from, and go to, this origin
-      origin: cfg ? cfg.origin : 'null',
+      origin: cfg.origin,
       // for the frame page, which asks for them (jsxOnMessage)
-      init: cfg ? { imasjsx: 1, type: 'init', label: label, code: code, boxes: boxes } : null
+      init: { imasjsx: 1, type: 'init', label: label, code: code, boxes: boxes }
     };
     jsxFrames.push(entry);
     function load(mathhost) {
-      if (cfg) {
-        iframe.src = cfg.url + '&math=' + (!jsxHasMath(code) ? 'none' :
-          mathhost === 'katex' ? 'katex' : mathhost ? 'shim' : 'mj');
-      } else {
-        iframe.srcdoc = jsxFrameDoc(label, code, boxes, mathhost);
-      }
+      iframe.src = cfg.url + (cfg.url.indexOf('?') === -1 ? '?' : '&') + 'math=' +
+        (!jsxHasMath(code) ? 'none' : mathhost === 'katex' ? 'katex' : mathhost ? 'shim' : 'mj');
     }
     if (!jsxHasMath(code)) {
       load(false);

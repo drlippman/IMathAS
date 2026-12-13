@@ -40,9 +40,10 @@ an array of the owner user ids it's true for.
   inputs, question wrappers, page layout); other ids are kept, so the
   question's CSS can use them. The reserved ids are listed in
   `imas_question_id_allowed` in `includes/htmLawed.php`. jsxgraph boards
-  still work: each runs in its own sandboxed iframe, which gets the same
-  origin as question frames (below): `assess2/jsxframe.php` on the
-  sandbox domain, if one is set, or else an opaque origin.
+  still work: each runs in its own sandboxed iframe
+  (`assess2/jsxframe.php`), which gets the same origin as question
+  frames (below): the sandbox domain's, if one is set, or else an
+  opaque origin.
 
 - `$CFG['allow-question-script-unsandboxed']` (default `false`): the
   question's scripts run directly on the page, unsanitized and not

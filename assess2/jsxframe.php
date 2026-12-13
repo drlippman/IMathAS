@@ -1,19 +1,19 @@
 <?php
-// IMathAS: sandboxed jsxgraph board frame, on the sandbox domain.
+// IMathAS: sandboxed jsxgraph board frame.
 //
 // For questions whose scripts are disabled, each jsxgraph board runs in its
-// own sandboxed iframe (initJsxSandboxes in javascript/AMhelpers2.js). With
-// $CFG['sandbox-domain'] set, the frame is this page, served from there with
-// allow-same-origin, as question frames (qframe.php) are, so what it loads is
-// cached. Without one, the page builds the frame from a srcdoc instead, with
-// an opaque origin, which browsers don't cache for.
+// own sandboxed iframe (initJsxSandboxes in javascript/AMhelpers2.js): this
+// page. Like question frames (qframe.php), it's served from
+// $CFG['sandbox-domain'] if that's set, with allow-same-origin, so what it
+// loads is cached; otherwise from this site, with an opaque origin.
 //
 // This page loads the libraries, then waits for its parent to send the board:
 //   frame -> page   {imasjsx: 1, type: 'ready'}
 //   page -> frame   {imasjsx: 1, type: 'init', label, code, boxes}
-// and runs it as the srcdoc would. javascript/jsxframe.js has the rest of the
-// protocol. No login, and nothing of its own to protect: it only knows what
-// the page sends it.
+// javascript/jsxframe.js has the rest of the protocol. No login, and nothing
+// of its own to protect: it only knows what the page sends it. What it
+// outputs depends only on its URL and the site's config, so browsers may
+// cache it.
 //
 // math (in the URL) is how the frame's math is rendered:
 //   shim   the page renders it (mathjaxshim.js): MathJax with SVG output
@@ -21,16 +21,26 @@
 //   mj     the frame loads MathJax
 //   none   the board has no math
 //
+// With an opaque origin, the frame's requests are cross-origin, so loading
+// MathJax as a module, its rule files and the fonts from this server needs
+// Access-Control-Allow-Origin on them, as question frames do (see
+// security.md; the included .htaccess sets it).
+//
 // (c) 2026 David Lippman
 
 $isQuestionFrame = true; // allowed on the sandbox domain; see init.php
 $init_skip_csrfp = true;
 require_once '../init_without_validate.php';
 require_once __DIR__ . '/../includes/questionsandbox.php';
+require_once __DIR__ . '/../assessment/libs/jsxgraph.php';
 
-// Only on the sandbox domain: anywhere else allow-same-origin would give the
-// board code the main site's origin.
-if (!qsandbox_is_sandbox_host()) {
+// The board code runs here, so the browser must sandbox this page however
+// it's loaded, not just when the page frames it with a sandbox attribute.
+// Only on the sandbox domain does it keep its (real) origin, and with a
+// sandbox domain set it isn't served from this site at all, where that
+// origin would be the main site's.
+$onSandboxHost = qsandbox_is_sandbox_host();
+if (!$onSandboxHost && qsandbox_origin() !== '') {
     http_response_code(403);
     echo 'Not available on this domain';
     exit;
@@ -45,21 +55,21 @@ $abs = function ($url) use ($urlmode) {
     return preg_match('~^https?://~', $url) ? $url :
         $urlmode . Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']) . $url;
 };
-// as jsxMathJaxBase in AMhelpers2.js
+// as header.php picks it
 $mjbase = $uselocaljs ? $abs($staticroot . '/javascript/mathjax4/') : 'https://cdn.jsdelivr.net/npm/mathjax@4/';
 
-// As the srcdoc's CSP (jsxFrameDoc). The browser sandboxes this page however
-// it's loaded, not just when framed with a sandbox attribute. The only place
-// it may connect to is where MathJax's speech worker gets its rule files,
-// when it loads MathJax.
+// The only place the frame may connect to is where MathJax's speech worker
+// gets its rule files, when it loads MathJax.
 $connect = "'none'";
 if ($math === 'mj' && preg_match('~^https?://[^\s;,\'"]+$~', $mjbase)) {
     $connect = $mjbase . 'sre/mathmaps/';
 }
-header('Content-Security-Policy: sandbox allow-scripts allow-same-origin; ' .
-    "connect-src $connect; form-action 'none'; base-uri 'none'; object-src 'none'");
+header('Content-Security-Policy: sandbox allow-scripts' . ($onSandboxHost ? ' allow-same-origin' : '') .
+    "; connect-src $connect; form-action 'none'; base-uri 'none'; object-src 'none'");
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
+// the page's URL has the version in it (qsandbox_head_config)
+header('Cache-Control: public, max-age=14400');
 
 function jsxframe_src(string $url): string {
     return '<script src="' . Sanitize::encodeStringForDisplay($url) . '"></script>';
@@ -68,11 +78,10 @@ function jsxframe_css(string $url): string {
     return '<link rel="stylesheet" href="' . Sanitize::encodeStringForDisplay($url) . '">';
 }
 
-$lib = $staticroot . '/assessment/libs/';
 echo '<!DOCTYPE html><html><head><meta charset="utf-8">';
 echo '<title>' . Sanitize::encodeStringForDisplay(_('Interactive graph')) . '</title>';
 if ($math === 'mj') {
-    // as jsxMathJaxHead in AMhelpers2.js, and header.php
+    // as header.php
     $mj4 = $mjbase . 'startup.js' . ($uselocaljs ? '?ver=020426' : '');
     echo '<script>var mathjaxdisp = 9; var uselocaljs = ' . ($uselocaljs ? 'true' : 'false') .
         '; var staticroot = ' . json_encode($staticroot, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) .
@@ -87,10 +96,9 @@ if ($math === 'mj') {
 if ($math === 'shim' || $math === 'katex') {
     echo jsxframe_src($staticroot . '/javascript/mathjaxshim.js?v=121326');
 }
-// keep the versions in step with jsxFrameDoc in AMhelpers2.js
-echo jsxframe_css($lib . 'jsxgraph.min.css');
+echo jsxframe_css(jsx_getcsslink());
 echo '<style>html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#fff}</style>';
-echo jsxframe_src($lib . 'jsxgraphcore.js?v=100626');
+echo jsxframe_src(jsx_getlibrarylink());
 echo jsxframe_src($staticroot . '/javascript/mathparser_min.js?v=120526');
 echo '</head><body>';
 // jsxframe.js reads the box snapshot and the page's origin when it loads, so

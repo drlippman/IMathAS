@@ -105,8 +105,8 @@ function qsandbox_math_shim_ok($mathdisp, $graphdisp): bool {
  * out if the sandbox is off; the frame doesn't see the session, so the
  * display preferences it needs go in its URL. mathshim is for those and for
  * sandboxed jsxgraph boards, which are used when a question's scripts are
- * stripped, sandbox or not. jsxurl and jsxorigin are those boards' frame on
- * the sandbox domain, left out if there is none.
+ * stripped, sandbox or not. jsxurl and jsxorigin are those boards' frame
+ * (assess2/jsxframe.php); jsxorigin is null if it has an opaque origin.
  */
 function qsandbox_head_config(?string $coursetheme): string {
 	global $imasroot, $lastvueupdate;
@@ -128,13 +128,11 @@ function qsandbox_head_config(?string $coursetheme): string {
 		$cfg['origin'] = ($origin === '') ? null : $origin;
 	}
 	// sandboxed jsxgraph boards are framed from the sandbox domain, if there
-	// is one (assess2/jsxframe.php), whether or not questions use the sandbox
+	// is one, whether or not questions use the sandbox
 	$jsxorigin = qsandbox_origin();
-	if ($jsxorigin !== '') {
-		$cfg['jsxurl'] = $jsxorigin . $imasroot . '/assess2/jsxframe.php?' .
-			http_build_query(['v' => $lastvueupdate ?? '']);
-		$cfg['jsxorigin'] = $jsxorigin;
-	}
+	$cfg['jsxurl'] = $jsxorigin . $imasroot . '/assess2/jsxframe.php?' .
+		http_build_query(['v' => $lastvueupdate ?? '']);
+	$cfg['jsxorigin'] = ($jsxorigin === '') ? null : $jsxorigin;
 	return '<script>var qsandboxcfg = ' .
 		json_encode($cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) . ';</script>';
 }
