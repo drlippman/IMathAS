@@ -335,6 +335,9 @@ function myhtmLawed($t, $NC=1, $NS='') {
 		// style/link: page-wide or remote CSS; meta: refresh redirects
 		'elements'=>'*-script-form-style-link-meta',
 		'direct_list_nest'=>1,
+		// keep block elements inside inline ones (a table in a span), as
+		// browsers do; an IMathAS addition to htmLawed
+		'block_in_inline'=>1,
 		'deny_attribute'=>'id,on*',
 		'cdata'=>0,
 		'comment'=>1,
@@ -359,6 +362,15 @@ function myhtmLawed($t, $NC=1, $NS='') {
 	return unsignfileurls(htmLawed($t, $C, $S));
 }
 
+
+/*
+ * IMathAS modifications to htmLawed (redo these when updating it):
+ * - hl_balance(): added the block_in_inline config option, just after the
+ *   direct_list_nest check. When set (block_in_inline => 1), every element in
+ *   $inlineKidEleAr except p moves to $flowKidEleAr, so block elements inside
+ *   inline ones (a table in a span) are kept rather than having their tags
+ *   stripped. Unset or 0 gives htmLawed's own behavior.
+ */
 
 /**
  * htmLawed.php – Filter/sanitize HTML text.
@@ -701,6 +713,14 @@ function hl_balance($t, $act=1, $parentEle='div')
   $validMomKidAr = array('colgroup'=>array('col'=>1, 'template'=>1), 'datalist'=>array('option'=>1, 'script'=>1), 'dir'=>array('li'=>1), 'dl'=>array('dd'=>1, 'div'=>1, 'dt'=>1), 'hgroup'=>array('h1'=>1, 'h2'=>1, 'h3'=>1, 'h4'=>1, 'h5'=>1, 'h6'=>1), 'menu'=>array('li'=>1, 'script'=>1, 'template'=>1), 'ol'=>array('li'=>1, 'script'=>1, 'template'=>1), 'optgroup'=>array('option'=>1, 'script'=>1, 'template'=>1), 'option'=>array('#pcdata'=>1), 'picture'=>array('img'=>1, 'script'=>1, 'source'=>1, 'template'=>1), 'rbc'=>array('rb'=>1), 'rp'=>array('#pcdata'=>1), 'rtc'=>array('rp'=>1, 'rt'=>1), 'select'=>array('optgroup'=>1, 'option'=>1), 'script'=>array('#pcdata'=>1), 'table'=>array('caption'=>1, 'col'=>1, 'colgroup'=>1, 'script'=>1, 'tbody'=>1, 'tfoot'=>1, 'thead'=>1, 'tr'=>1, 'template'=>1), 'tbody'=>array('script'=>1, 'template'=>1, 'tr'=>1), 'tfoot'=>array('tr'=>1), 'textarea'=>array('#pcdata'=>1), 'thead'=>array('script'=>1, 'template'=>1, 'tr'=>1), 'tr'=>array('script'=>1, 'td'=>1, 'template'=>1, 'th'=>1), 'ul'=>array('li'=>1, 'script'=>1, 'template'=>1)); // Immediate parent-child relation
   if ($GLOBALS['C']['direct_list_nest']) {
     $validMomKidAr['ol'] = $validMomKidAr['ul'] = $validMomKidAr['menu'] += array('menu'=>1, 'ol'=>1, 'ul'=>1);
+  }
+  // IMathAS modification: block_in_inline option. Let elements that normally
+  // take only inline content (span, b, em, sub, h1, ...) hold block content
+  // too, as browsers do, instead of dropping the block elements' tags. p is
+  // left alone, since browsers close a p before a block element.
+  if (!empty($GLOBALS['C']['block_in_inline'])) {
+    $flowKidEleAr += array_diff_key($inlineKidEleAr, array('p'=>1));
+    $inlineKidEleAr = array('p'=>1);
   }
   $otherValidMomKidAr = array('address'=>array('p'=>1), 'applet'=>array('param'=>1), 'audio'=>array('source'=>1, 'track'=>1), 'blockquote'=>array('script'=>1), 'fieldset'=>array('legend'=>1, '#pcdata'=>1),  'figure'=>array('figcaption'=>1),'form'=>array('script'=>1), 'map'=>array('area'=>1), 'legend'=>array('h1'=>1, 'h2'=>1, 'h3'=>1, 'h4'=>1, 'h5'=>1, 'h6'=>1), 'object'=>array('param'=>1, 'embed'=>1), 'ruby'=>array('rb'=>1, 'rbc'=>1, 'rp'=>1, 'rt'=>1, 'rtc'=>1), 'summary'=>array('h1'=>1, 'h2'=>1, 'h3'=>1, 'h4'=>1, 'h5'=>1, 'h6'=>1, 'hgroup'=>1), 'video'=>array('source'=>1, 'track'=>1));
 

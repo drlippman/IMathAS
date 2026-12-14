@@ -751,6 +751,48 @@ foreach (['pre-signed' => $pre, 'signed' => signfileurls($pre)] as $form => $img
     }
 }
 
+t_section('block_in_inline option');
+// [input, output by default, output with block_in_inline set]
+foreach ([
+    ['<span>abc <table><tr><td>bcd</td></tr></table> efg</span>',
+        '<span>abc bcd efg</span>',
+        '<span>abc <table><tr><td>bcd</td></tr></table> efg</span>'],
+    ['<b>abc <div>bcd</div> efg</b>', '<b>abc bcd efg</b>', '<b>abc <div>bcd</div> efg</b>'],
+    ['<span><ul><li>a</li></ul></span>', '<span>a</span>', '<span><ul><li>a</li></ul></span>'],
+    ['<h2>a <div>b</div></h2>', '<h2>a b</h2>', '<h2>a <div>b</div></h2>'],
+    ['<span><del><div>x</div></del></span>', '<span><del>x</del></span>', '<span><del><div>x</div></del></span>'],
+    // still balanced
+    ['<span>a <div>b</span> c</div>', '<span>a b</span> c', '<span>a <div>b</div></span> c'],
+    ['<span><div>unclosed', '<span>unclosed</span>', '<span><div>unclosed</div></span>'],
+    // p is still closed before a block, as browsers do
+    ['<p>a <table><tr><td>b</td></tr></table> c</p>',
+        '<p>a </p><table><tr><td>b</td></tr></table> c',
+        '<p>a </p><table><tr><td>b</td></tr></table> c'],
+    // other parent-child rules still hold
+    ['<span><tr><td>x</td></tr></span>', '<span>x</span>', '<span>x</span>'],
+    ['<a href="x"><span><a href="y">z</a></span></a>',
+        '<a href="x"><span></span></a><a href="y">z</a>',
+        '<a href="x"><span></span></a><a href="y">z</a>'],
+] as $i => [$in, $def, $on]) {
+    t_eq("default #$i", htmLawed($in), $def);
+    t_eq("off #$i", htmLawed($in, ['block_in_inline' => 0]), $def);
+    t_eq("on #$i", htmLawed($in, ['block_in_inline' => 1]), $on);
+    t_eq("myhtmLawed on #$i", myhtmLawed($in, ['block_in_inline' => 1]), $on);
+}
+// the option doesn't stick to later calls
+htmLawed('<span><div>x</div></span>', ['block_in_inline' => 1]);
+t_eq('not kept for the next call', htmLawed('<span><div>x</div></span>'), '<span>x</span>');
+// on by default in myhtmLawed, so in every Sanitize mode
+$in = '<span>abc <table><tr><td>bcd</td></tr></table> efg</span>';
+t_eq('myhtmLawed default', myhtmLawed($in), $in);
+t_eq('myhtmLawed with other config', myhtmLawed($in, ['comment' => 0]), $in);
+t_eq('incomingHtml', Sanitize::incomingHtml($in), $in);
+t_eq('incomingHtml stricter', Sanitize::incomingHtml($in, true), $in);
+t_eq('incomingHtml trimmed', Sanitize::incomingHtml('<span>a <div>bcdefgh</div></span>', false, 15),
+    '<span>a <div>bc (remainder truncated due to length)</div></span>');
+t_eq('outgoingHtml', Sanitize::outgoingHtml($in), $in);
+t_eq('outgoingQuestionHtml', Sanitize::outgoingQuestionHtml($in), $in);
+
 t_section('strict iframe hosts');
 foreach ([
     'https://www.youtube.com/embed/x' => true,

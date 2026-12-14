@@ -116,7 +116,7 @@ function forminlinebutton($label, $content, $style = 'button', $outstyle = 'bloc
         $out = '<button type="button" ' . $common . '>' . $label . '</button>';
     }
     if ($outstyle == 'inline') {
-        $out .= ' <span id="inlinebtnc' . $r . '" style="display:none;">' . $content . '</span>';
+        $out .= ' <span class="inlinediv" id="inlinebtnc' . $r . '" style="display:none;">' . $content . '</span>';
     } else {
         $out .= '<div id="inlinebtnc' . $r . '" style="display:none;">' . $content . '</div>';
     }
