@@ -54,7 +54,12 @@ export default {
       var out = [];
       var settings = store.assessInfo;
 
-      if (settings.in_practice) {
+      if (settings.standalone) {
+        out.push({
+          icon: 'alert',
+          str: this.$t('setlist-standalone')
+        });
+      } else if (settings.in_practice) {
         out.push({
           icon: 'alert',
           str: this.$t('setlist-practice')

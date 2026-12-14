@@ -101,6 +101,7 @@ duedialog-submitnow = Submit for grading
 
 # Set list
 setlist-practice = This assessment is in un-graded practice mode.
+setlist-standalone = This assessment is in unrecorded practice mode. Your work will not be recorded into any gradebook, and will only be retained in your browser on this device.
 setlist-points_possible = {$pts} points possible.
 setlist-due_at = Due {$date}.
 setlist-originally_due = Originally due {$date}.
