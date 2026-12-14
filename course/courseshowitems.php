@@ -30,6 +30,25 @@ function beginitem($canedit, $aname = '', $greyed = false)
         echo "<div class=\"$class\">\n";
     }
 }
+/**
+ * For instructors: a note, shown after an item's default dates, listing the sections
+ * that have different dates for this assessment or forum. $itemid is imas_items.id.
+ * $br: start on a new line (use when no default date was printed before it).
+ */
+function sectionDatesNote($itemid, $canedit, $br = false)
+{
+    global $cid;
+    if (!$canedit || empty($cid)) {return '';}
+    require_once __DIR__ . "/../includes/sectiondates.php";
+    $marks = getSectionDateMarks($cid);
+    if (!isset($marks[$itemid])) {return '';}
+    $names = implode(', ', $marks[$itemid]);
+    $label = (count($marks[$itemid]) > 2) ? sprintf(_('%d sections'), count($marks[$itemid])) : $names;
+    return ($br ? '<br/>' : ' ') . '<span class="small sectiondatemark"' .
+        (count($marks[$itemid]) > 2 ? ' data-tip="' . Sanitize::encodeStringForDisplay(sprintf(_('Different dates for sections: %s'), $names)) . '"' : '')
+        .'>(' .
+        sprintf(_('Section dates: %s'), Sanitize::encodeStringForDisplay($label)) . ')</span>';
+}
 function enditem($canedit)
 {
     echo '<div class="clear"></div>';
@@ -963,6 +982,9 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
 
                 if ($line['enddate'] != 2000000000) {
                     echo "<BR> $endname $enddate \n";
+                    echo sectionDatesNote($items[$i], $canedit);
+                } else {
+                    echo sectionDatesNote($items[$i], $canedit, true);
                 }
                 if ($canedit) {
 
@@ -1001,9 +1023,9 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                 echo "<div class=title><b><a href=\"$assessUrl\"";
 
                 if ($line['ver'] > 1) {
-                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Practice'), $enddate) . '.';
+                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Practice'), $enddate) . '.', sectionDatesNote($items[$i], $canedit);
                 } else {
-                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Review'), $enddate) . '.';
+                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Review'), $enddate) . '.', sectionDatesNote($items[$i], $canedit);
                 }
                 if ($line['reviewdate'] != 2000000000) {
                     echo " ", _('until'), " $reviewdate \n";
@@ -1133,7 +1155,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                     echo $preReqNote;
                 }
                 echo '<span class="instrdates">';
-                echo "<br/><i>$show</i>\n";
+                echo "<br/><i>$show</i>" . sectionDatesNote($items[$i], $canedit) . "\n";
                 echo '</span>';
                 if ($canedit) {
 
@@ -1614,6 +1636,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                 if ($viewall) {
                     echo '<span class="instrdates">';
                     echo "<br/>$show ";
+                    echo sectionDatesNote($items[$i], $canedit);
                     echo '</span>';
                 }
                 if ($canedit) {
@@ -1623,7 +1646,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                     }
                     echo '</span>';
                 }
-                if ($duedates != '') {echo "<br/>$duedates";}
+                if ($duedates != '') {echo "<br/>$duedates"; }
                 if ($line['allowlate'] > 0 && isset($_SESSION['stuview'])) {
                     echo _(' LatePass Allowed');
                 } else if (!$canedit) {
@@ -1671,7 +1694,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                 echo '<div class="itemhdr">';
                 echo getItemIcon('forum', 'forum', true);
                 echo "<div class=\"title grey\"><i>" . Sanitize::encodeStringForDisplay($line['name']) . "</i>";
-                echo "<br/><i>$show</i>\n";
+                echo "<br/><i>$show</i>" . sectionDatesNote($items[$i], $canedit) . "\n";
                 echo "<br/><i>$duedates</i>\n";
                 if (!$canedit) {
                     if ($canuselatepassP || $canuselatepassR) {
@@ -1722,10 +1745,10 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                     echo " <a href=\"../forums/thread.php?cid=$cid&forum={$line['id']}&type=new\" class=noticetext>", sprintf(_('New Posts (%s)'), $newpostcnts[$line['id']]), "</a>";
                 }
                 echo '<span class="instrdates">';
-                echo "<br/><i>$show </i>";
+                echo "<br/><i>$show </i>" . sectionDatesNote($items[$i], $canedit);
                 if ($duedates != '') {
                     echo "<br/><i>$duedates </i>";
-                }
+                } 
                 echo '</span>';
 
                 if ($canedit) {

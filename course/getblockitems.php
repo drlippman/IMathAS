@@ -50,11 +50,13 @@
     //get exceptions
    $now = time();
    $exceptions = array();
+   $sectionExceptions = array(); // section dates, widen block windows like exceptions do
    if (!isset($teacherid) && !isset($tutorid)) {
     $exceptions = loadExceptions($cid, $userid);
+    $sectionExceptions = loadSectionItemDates($cid, currentDateSection());
     $excused = loadExcusals($cid, $userid);
    }
-    if (count($exceptions)>0) {
+    if (count($exceptions)>0 || !empty($sectionExceptions)) {
 	   upsendexceptions($items);
     }
 

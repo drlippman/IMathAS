@@ -268,12 +268,14 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	//get exceptions
 	$now = time();
 	$exceptions = array();
+	$sectionExceptions = array(); // section dates, widen block windows like exceptions do
 	if (!isset($teacherid) && !isset($tutorid)) {
 		$exceptions = loadExceptions($cid, $userid);
+		$sectionExceptions = loadSectionItemDates($cid, currentDateSection());
         $excused = loadExcusals($cid, $userid);
 	}
 	//update block start/end dates to show blocks containing items with exceptions
-	if (count($exceptions)>0) {
+	if (count($exceptions)>0 || !empty($sectionExceptions)) {
 		upsendexceptions($items);
 	}
 
@@ -416,7 +418,8 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	$query = "SELECT imas_forums.id, COUNT(imas_forum_threads.id) FROM imas_forum_threads ";
 	$query .= "JOIN imas_forums ON imas_forum_threads.forumid=imas_forums.id AND imas_forums.courseid=:courseid ";
 	if (!isset($teacherid)) {
-		$query .= "AND (imas_forums.avail=2 OR (imas_forums.avail=1 AND imas_forums.startdate<$now && imas_forums.enddate>$now)) ";
+		require_once "../includes/sectiondates.php";
+		$query .= "AND " . forumOpenCondition($userid, [$cid], $now) . " ";
 	}
 	$query .= "LEFT JOIN imas_forum_views as mfv ON mfv.threadid=imas_forum_threads.id AND mfv.userid=:userid ";
 	$query .= "WHERE imas_forum_threads.lastposttime<:now AND imas_forum_threads.lastposttime>:old ";

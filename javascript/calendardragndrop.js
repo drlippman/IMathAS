@@ -44,7 +44,7 @@ function initcaldragreorder() {
     $("span.calitem[id^=FR]").attr("title", _("Forum Reply By"));
 
     // Make calitems draggable with Pointer Events
-    $("span.calitem").each(function() {
+    $("span.calitem:not(.calitemlocked)").each(function() {
         this.style.touchAction = 'none'; // Prevent scroll hijacking
         this.style.userSelect = 'none';
         this.style.cursor = 'grab';
@@ -139,7 +139,8 @@ function handleDrop(droppedOn, droppedEl, draggedId, originalParent) {
             data: {
                 cid: cid,
                 item: draggedId,
-                dest: droppedOn.attr("id")
+                dest: droppedOn.attr("id"),
+                section: (typeof calsection !== 'undefined') ? calsection : ''
             }
         }).done(function(msg) {
             if (msg.res == "error") {

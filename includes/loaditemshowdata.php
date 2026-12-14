@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/sectiondates.php';
+
 //the loadItemShowData function loads item data based on a course itemarray
 
 /***
@@ -72,7 +74,13 @@ function getitemstolookup($items,$inpublic,$viewall,&$tolookup,$onlyopen,$ispubl
 *	$limited:	True to only return ids and names/summaries
 ***/
 function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=false,$limittype=false,$limited=false) {
-	global $DBH,$userid,$reqScoreData;
+	global $DBH,$userid,$reqScoreData,$cid;
+	// section dates overlay for students, and for section-limited tutors
+	$sectionMap = array('A'=>array(),'F'=>array());
+	$dateSection = currentDateSection();
+	if ($dateSection !== '' && !$ispublic && !$limited && !empty($cid)) {
+		$sectionMap = loadSectionDates($cid, $dateSection);
+	}
 	$itemshowdata = array();
 	if ($onlyopen===true) {$onlyopen = 1;} else if ($onlyopen===false) {$onlyopen = 0;}
 	$itemstolookup = array();
@@ -113,6 +121,7 @@ function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=fa
 		$newAssesses = array();
 		while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
 			$line['itemtype'] = 'Assessment';
+			$line = applySectionAssess($line, $sectionMap);
 			$itemshowdata[$typelookups['Assessment'][$line['id']]] = $line;
 			
 			if (!$limited && $line['reqscorejson'] !== '') {
@@ -236,6 +245,7 @@ function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=fa
 		$stm->execute(array_keys($typelookups['Forum']));
 		while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
 			$line['itemtype'] = 'Forum';
+			$line = applySectionForum($line, $sectionMap);
 			$itemshowdata[$typelookups['Forum'][$line['id']]] = $line;
 		}
 	}
@@ -291,7 +301,7 @@ function loadExceptions($cid, $userid) {
 }
 
 function upsendexceptions(&$items) {
-	   global $exceptions;
+	   global $exceptions, $sectionExceptions;
 	   $minsdate = 9999999999;
 	   $maxedate = 0;
 	   foreach ($items as $k=>$item) {
@@ -318,6 +328,17 @@ function upsendexceptions(&$items) {
 			   	   //extend due date if replyby or postby bigger than enddate
 			   	   if ($exceptions[$item]['startdate']>$maxedate) { $maxedate = $exceptions[$item]['startdate'];}
 			   	   if ($exceptions[$item]['enddate']>$maxedate) { $maxedate = $exceptions[$item]['enddate'];}
+			   }
+			   if (!empty($sectionExceptions[$item])) {
+				   $se = $sectionExceptions[$item];
+				   if ($se['itemtype']=='A') {
+					   if ($se['startdate']!==null && $se['startdate']<$minsdate) { $minsdate = $se['startdate'];}
+					   if ($se['enddate']!==null && $se['enddate']>$maxedate) { $maxedate = $se['enddate'];}
+				   } else {
+					   foreach (array('startdate','enddate','postby','replyby') as $f) {
+						   if ($se[$f]!==null && $se[$f]<2000000000 && $se[$f]>$maxedate) { $maxedate = $se[$f];}
+					   }
+				   }
 			   }
 		   }
 	   }

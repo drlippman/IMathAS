@@ -1869,7 +1869,7 @@ function gbinstrdisp() {
 			} else if ($hidenc==2 && ($gbt[0][1][$i][4]==0 || $gbt[0][1][$i][4]==3)) {//skip all NC
 				continue;
 			}
-			if ($gbt[0][1][$i][3]>$equivavailshow) {
+			if (($gbt[0][1][$i][18] ?? $gbt[0][1][$i][3])>$equivavailshow) {
 				continue;
 			}
 			if ($hidepast && $gbt[0][1][$i][3]==0) {
@@ -1994,7 +1994,7 @@ function gbinstrdisp() {
 				} else if ($hidenc==2 && ($gbt[0][1][$j][4]==0 || $gbt[0][1][$j][4]==3)) {//skip all NC
 					continue;
 				}
-				if ($gbt[0][1][$j][3]>$equivavailshow) {
+				if (($gbt[0][1][$j][18] ?? $gbt[0][1][$j][3])>$equivavailshow) {
 					continue;
 				}
 				if ($hidepast && $gbt[0][1][$j][3]==0) {

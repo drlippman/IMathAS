@@ -758,6 +758,11 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			}
 			echo '</p>';
 		}
+		// section dates are the base dates for this student
+		require_once "../includes/sectiondates.php";
+		$secv = applySectionAssessDates($cid, $line['assessmentid'], getStudentSection($cid, $get_uid),
+			array('startdate'=>$line['startdate'], 'enddate'=>$line['enddate'], 'LPcutoff'=>$line['LPcutoff']));
+		$line['startdate'] = $secv['startdate']; $line['enddate'] = $secv['enddate']; $line['LPcutoff'] = $secv['LPcutoff'];
 		$saenddate = $line['enddate'];
 		unset($exped);
 

@@ -135,6 +135,19 @@ if (!(isset($teacherid))) {
 			$upd->execute(array($row['startdate'], $row['enddate'], $row['postby'], $row['replyby'], $row['id']));
 		}
 
+		// section dates: shift actual dates; NULL (inherit), 0 and 2000000000 are not dates
+		$upd = $DBH->prepare("UPDATE imas_section_exceptions SET startdate=?,enddate=?,LPcutoff=?,postby=?,replyby=? WHERE id=?");
+		$stm = $DBH->prepare("SELECT id,startdate,enddate,LPcutoff,postby,replyby FROM imas_section_exceptions WHERE courseid=?");
+		$stm->execute(array($cid));
+		while ($row=$stm->fetch(PDO::FETCH_ASSOC)) {
+			foreach (array('startdate','enddate','LPcutoff','postby','replyby') as $f) {
+				if ($row[$f] !== null && $row[$f]>0 && $row[$f]<2000000000) {
+					$row[$f] = strtotime($shiftstring, $row[$f]);
+				}
+			}
+			$upd->execute(array($row['startdate'], $row['enddate'], $row['LPcutoff'], $row['postby'], $row['replyby'], $row['id']));
+		}
+
 		$upd = $DBH->prepare("UPDATE imas_forum_posts SET postdate=?,replyby=? WHERE id=?");
 		$upd2 = $DBH->prepare("UPDATE imas_forum_threads SET lastposttime=? WHERE id=?");
 		$stm = $DBH->prepare("SELECT ifp.id,ifp.postdate,ifp.replyby,ifp.threadid FROM imas_forum_posts AS ifp JOIN imas_forums AS ifs ON ifs.id=ifp.forumid WHERE ifp.posttype>0 AND ifs.courseid=?");

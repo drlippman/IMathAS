@@ -64,7 +64,13 @@
 	//get general forum info and page order
 	$now = time();
 	$query = "SELECT * FROM imas_forums WHERE imas_forums.courseid=:courseid";
-	if (!$isteacher) {
+	require_once "../includes/sectiondates.php";
+	$datesection = currentDateSection(); // student's or section-limited tutor's section
+	$hassectiondates = (!$isteacher && isset($studentid) && $datesection !== '');
+	if ($hassectiondates) {
+		//start date check has to wait until section dates are applied
+		$query .= " AND (imas_forums.avail=2 OR imas_forums.avail=1)";
+	} else if (!$isteacher) {
 		//check for avail or past startdate; we'll do an enddate check later
 		$query .= " AND (imas_forums.avail=2 OR (imas_forums.avail=1 AND imas_forums.startdate<$now))";
 	}
@@ -81,6 +87,17 @@
 		}
 	}
 
+	// section dates; for students, also do the start date check skipped in the query.
+	// (Section-limited tutors just see their section's dates; they still see all forums.)
+	if ($datesection !== '') {
+		$secmap = loadSectionDates($cid, $datesection);
+		foreach ($forumdata as $fid=>$fd) {
+			$forumdata[$fid] = applySectionForum($fd, $secmap);
+			if ($hassectiondates && $forumdata[$fid]['avail']==1 && $forumdata[$fid]['startdate']>=$now) {
+				unset($forumdata[$fid]);
+			}
+		}
+	}
 	//pull exceptions, as they may extend the enddate
 	$exceptions = array();
 	if (isset($studentid) && !$inInstrStuView && count($forumdata)>0) {
@@ -222,7 +239,8 @@ if ($searchtype == 'thread') {
 		$arr[] = $searchtag;
 	}
 	if (!$isteacher) {
-		$query .= "AND (imas_forums.avail=2 OR (imas_forums.avail=1 AND imas_forums.startdate<$now AND imas_forums.enddate>$now)) ";
+		require_once "../includes/sectiondates.php";
+		$query .= "AND " . forumOpenCondition($userid, [$cid], $now) . " ";
 	}
 	if ($anyforumsgroup && !$isteacher) {
 		$query .= "AND (imas_forum_threads.stugroupid=0 OR imas_forum_threads.stugroupid IN (SELECT stugroupid FROM imas_stugroupmembers WHERE userid=?)) ";
@@ -364,7 +382,8 @@ if ($searchtype == 'thread') {
 		$array[]= $searchtag;
 	}
 	if (!$isteacher) {
-		$query .= "AND (imas_forums.avail=2 OR (imas_forums.avail=1 AND imas_forums.startdate<$now AND imas_forums.enddate>$now)) AND (imas_forums.settings&16)=0 ";
+		require_once "../includes/sectiondates.php";
+		$query .= "AND " . forumOpenCondition($userid, [$cid], $now) . " AND (imas_forums.settings&16)=0 ";
 	}
 	if ($anyforumsgroup && !$isteacher) {
 		$query .= "AND (imas_forum_threads.stugroupid=0 OR imas_forum_threads.stugroupid IN (SELECT stugroupid FROM imas_stugroupmembers WHERE userid=?)) ";

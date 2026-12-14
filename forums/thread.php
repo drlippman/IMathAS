@@ -60,6 +60,11 @@ if ($forumcourseid != $cid) {
 	exit;
 }
 
+// apply section dates for students
+require_once "../includes/sectiondates.php";
+$secrow = applySectionForumDates($cid, $forumid, currentDateSection(), ['startdate'=>$startdate, 'enddate'=>$enddate, 'postby'=>$postby, 'replyby'=>$replyby, 'avail'=>$avail]);
+list($startdate, $enddate, $postby, $replyby) = [$secrow['startdate'], $secrow['enddate'], $secrow['postby'], $secrow['replyby']];
+
 if (($isteacher || isset($tutorid)) && isset($_POST['score']) && is_array($_POST['score']) && count($_POST['score']) > 0) {
 	if (isset($tutorid)) {
 		$stm = $DBH->prepare("SELECT tutoredit FROM imas_forums WHERE id=:id");
@@ -364,7 +369,7 @@ if (isset($_GET['search']) && trim($_GET['search'])!='') {
 		$query .= "WHERE imas_forum_posts.forumid=imas_forums.id ";
 		$array = array();
 		if (!$canviewall) {
-			$query .= "AND (imas_forums.avail=2 OR (imas_forums.avail=1 AND imas_forums.startdate<$now AND imas_forums.enddate>$now)) AND (imas_forums.settings&16)=0 ";
+			$query .= "AND " . forumOpenCondition($userid, [$cid], $now) . " AND (imas_forums.settings&16)=0 ";
 		}
 		$query .= "AND imas_users.id=imas_forum_posts.userid AND imas_forums.courseid=? ";
 		$array[] = $cid;

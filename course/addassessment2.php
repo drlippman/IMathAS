@@ -547,12 +547,23 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm = $DBH->prepare($query);
 			$stm->execute($qarr);
 
-			if ($taken && $stm->rowCount()>0) {
+			// section dates
+			$secchanges = array();
+			if ($dates_by_lti == 0 && $toset['avail'] == 1) {
+				require_once "../includes/sectiondates.php";
+				$secchanges = saveSectionDatesFromForm($cid, 'A', $assessmentId, $_POST['sectiondates_json'] ?? null,
+					array('startdate' => $toset['startdate'] ?? $curassess['startdate'], 'enddate' => $toset['enddate'] ?? $curassess['enddate']));
+			}
+
+			if ($taken && ($stm->rowCount()>0 || !empty($secchanges))) {
 				$metadata = array();
 				foreach ($curassess as $k=>$v) {
 					if (isset($toset[$k]) && $toset[$k] != $v) {
 						$metadata[$k] = ['old'=>$v, 'new'=>$toset[$k]];
 					}
+				}
+				if (!empty($secchanges)) {
+					$metadata['section_dates'] = $secchanges;
 				}
 				$result = TeacherAuditLog::addTracking(
 				    $cid,
@@ -662,6 +673,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm = $DBH->prepare($query);
 			$stm->execute($qarr);
 			$newaid = $DBH->lastInsertId();
+			if ($dates_by_lti == 0 && $toset['avail'] == 1) {
+				require_once "../includes/sectiondates.php";
+				saveSectionDatesFromForm($cid, 'A', $newaid, $_POST['sectiondates_json'] ?? null,
+					array('startdate' => $toset['startdate'], 'enddate' => $toset['enddate']));
+			}
       $query = "INSERT INTO imas_items (courseid,itemtype,typeid) VALUES ";
       $query .= "(:courseid, :itemtype, :typeid);";
       $stm = $DBH->prepare($query);
@@ -832,6 +848,29 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
       } else {
       	$lpdate = tzdate("m/d/Y", $line['LPcutoff']);
         $lptime = tzdate("g:i a", $line['LPcutoff']);
+      }
+
+      // section dates data for the form
+      require_once "../includes/sectiondates.php";
+      $sectionOptions = getCourseSections($cid);
+      $sectionDatesData = array();
+      if (isset($_GET['id'])) {
+          $stm = $DBH->prepare("SELECT section,startdate,enddate,LPcutoff FROM imas_section_exceptions WHERE itemtype='A' AND itemid=? ORDER BY section");
+          $stm->execute(array($assessmentId));
+          while ($r = $stm->fetch(PDO::FETCH_ASSOC)) {
+              $sectionDatesData[] = array(
+                  'section' => $r['section'], 'newsection' => '',
+                  'smode' => $r['startdate'] === null ? 'inherit' : ($r['startdate'] == 0 ? '0' : 'date'),
+                  'sdate' => ($r['startdate'] > 0) ? tzdate("m/d/Y", $r['startdate']) : $sdate,
+                  'stime' => ($r['startdate'] > 0) ? tzdate("g:i a", $r['startdate']) : $stime,
+                  'emode' => $r['enddate'] === null ? 'inherit' : ($r['enddate'] == 2000000000 ? '2000000000' : 'date'),
+                  'edate' => ($r['enddate'] > 0 && $r['enddate'] < 2000000000) ? tzdate("m/d/Y", $r['enddate']) : $edate,
+                  'etime' => ($r['enddate'] > 0 && $r['enddate'] < 2000000000) ? tzdate("g:i a", $r['enddate']) : $etime,
+                  'lpmode' => $r['LPcutoff'] === null ? 'inherit' : 'date',
+                  'lpdate' => ($r['LPcutoff'] > 0) ? tzdate("m/d/Y", $r['LPcutoff']) : $lpdate,
+                  'lptime' => ($r['LPcutoff'] > 0) ? tzdate("g:i a", $r['LPcutoff']) : $lptime,
+              );
+          }
       }
 
       if (!isset($_GET['id'])) {

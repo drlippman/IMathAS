@@ -290,17 +290,21 @@
 	}
 	$lines = array();
 	$hasUA = 0;
+	require_once "../includes/sectiondates.php";
+	$secDates = new CourseSectionDates($cid);
 	while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
+		// section dates are the base dates for this student
+		$sd = $secDates->assessDates($aid, $line['section'] ?? '', array('startdate'=>$startdate, 'enddate'=>$enddate, 'LPcutoff'=>$LPcutoff));
 		$line['useexception'] = false;
 		if (isset($exceptions[$line['userid']])) {
-			$line['useexception'] = $exceptionfuncs->getCanUseAssessException($exceptions[$line['userid']], array('startdate'=>$startdate, 'enddate'=>$enddate, 'allowlate'=>$allowlate, 'LPcutoff'=>$LPcutoff), true);
+			$line['useexception'] = $exceptionfuncs->getCanUseAssessException($exceptions[$line['userid']], array('startdate'=>$sd['startdate'], 'enddate'=>$sd['enddate'], 'allowlate'=>$allowlate, 'LPcutoff'=>$sd['LPcutoff']), true);
 			if ($line['useexception']) {
 				$line['thisenddate'] = $exceptions[$line['userid']]['enddate'];
 			} else {
-                $line['thisenddate'] = $enddate;
+                $line['thisenddate'] = $sd['enddate'];
             }
 		} else {
-			$line['thisenddate'] = $enddate;
+			$line['thisenddate'] = $sd['enddate'];
 		}
 		$lines[] = $line;
 		if ($aver > 1 && ($line['status']&1)>0) {

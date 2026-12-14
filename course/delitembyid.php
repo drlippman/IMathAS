@@ -119,6 +119,8 @@ function delitembyid($itemid) {
 		$stm = $DBH->prepare("DELETE FROM imas_forum_subscriptions WHERE forumid=:forumid");
 		$stm->execute(array(':forumid'=>$typeid));
 
+		$stm = $DBH->prepare("DELETE FROM imas_section_exceptions WHERE itemtype='F' AND itemid=:forumid");
+		$stm->execute(array(':forumid'=>$typeid));
 		$stm = $DBH->prepare("DELETE FROM imas_exceptions WHERE assessmentid=:forumid AND (itemtype='F' OR itemtype='P' OR itemtype='R')");
 		$stm->execute(array(':forumid'=>$typeid));
 
@@ -175,6 +177,8 @@ function delitembyid($itemid) {
 		$stm = $DBH->prepare("DELETE c FROM imas_assess_claims AS c JOIN imas_students AS s ON s.userid=c.userid WHERE s.courseid=? AND c.assessmentid=?");
 		$stm->execute(array($cid, $typeid));
 
+		$stm = $DBH->prepare("DELETE FROM imas_section_exceptions WHERE itemtype='A' AND itemid=:assessmentid");
+		$stm->execute(array(':assessmentid'=>$typeid));
 		$stm = $DBH->prepare("DELETE FROM imas_exceptions WHERE assessmentid=:assessmentid AND itemtype='A'");
 		$stm->execute(array(':assessmentid'=>$typeid));
 		$stm = $DBH->prepare("DELETE FROM imas_questions WHERE assessmentid=:assessmentid");

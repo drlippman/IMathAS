@@ -623,7 +623,7 @@
 
 	// load assessment data
 	$qarr = array(':courseid'=>$cid, ':assessmentid'=>$aid);
-	$query = "SELECT imas_users.LastName,imas_users.FirstName,imas_assessment_records.* FROM imas_users,imas_assessment_records,imas_students ";
+	$query = "SELECT imas_users.LastName,imas_users.FirstName,imas_students.section AS stusection,imas_assessment_records.* FROM imas_users,imas_assessment_records,imas_students ";
 	$query .= "WHERE imas_assessment_records.userid=imas_users.id AND imas_students.userid=imas_users.id AND imas_students.courseid=:courseid AND imas_assessment_records.assessmentid=:assessmentid ";
 	if ($hidelocked) {
 		$query .= "AND imas_students.locked=0 ";
@@ -651,6 +651,7 @@
     echo '<div id="qlistwrap">';
 	if ($stm->rowCount()>0) {
 	while($line=$stm->fetch(PDO::FETCH_ASSOC)) {
+		$assess_info->setSection($line['stusection'] ?? '');
 		if (isset($exceptionarr[$line['userid']])) {
 			$assess_info->setException($line['userid'], $exceptionarr[$line['userid']], true);
 		} else {

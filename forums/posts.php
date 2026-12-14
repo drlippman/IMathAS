@@ -158,6 +158,11 @@ if ($forumcourseid != $cid) {
 	exit;
 }
 
+// apply section dates for students
+require_once "../includes/sectiondates.php";
+$secrow = applySectionForumDates($cid, $forumid, currentDateSection(), ['enddate'=>$enddate, 'postby'=>$postby, 'replyby'=>$replyby, 'avail'=>$avail]);
+list($enddate, $postby, $replyby) = [$secrow['enddate'], $secrow['postby'], $secrow['replyby']];
+
 if (isset($_GET['markunread'])) {
 	$stm = $DBH->prepare("DELETE FROM imas_forum_views WHERE userid=:userid AND threadid=:threadid AND tagged=0");
 	$stm->execute(array(':userid'=>$userid, ':threadid'=>$threadid));

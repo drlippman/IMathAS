@@ -576,6 +576,7 @@ require_once __DIR__."/../includes/checkdata.php";
 		echo "<p>" . _('No exceptions currently exist for the selected students.') . "</p>";
 	}
 	echo '</fieldset>';
+	
     //start new form for new exceptions
     echo '</form>';
     echo str_replace('qform','qform2',$formtag);

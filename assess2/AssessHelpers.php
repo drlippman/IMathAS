@@ -28,11 +28,13 @@ class AssessHelpers
     if ($transaction) {
           $DBH->beginTransaction();
     }
-    $stm = $DBH->prepare("SELECT userid,timelimitmult FROM imas_students WHERE courseid=?");
+    $stm = $DBH->prepare("SELECT userid,timelimitmult,section FROM imas_students WHERE courseid=?");
     $stm->execute(array($cid));
     $timelimitmults = [];
+    $stusections = [];
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
         $timelimitmults[$row['userid']] = $row['timelimitmult'];
+        $stusections[$row['userid']] = $row['section'];
     }
     $stm = $DBH->prepare("SELECT imas_exceptions.* FROM imas_exceptions JOIN imas_assessment_records AS iar 
         ON imas_exceptions.userid=iar.userid AND imas_exceptions.assessmentid=iar.assessmentid 
@@ -53,6 +55,7 @@ class AssessHelpers
             if (!isset($timelimitmults[$row['userid']])) {
                 continue; // skip instructor records or other lingering ones
             }
+            $assess_info->setSection($stusections[$row['userid']] ?? '');
             $assess_info->setException(
                 $row['userid'],
                 isset($exceptions[$row['userid']]) ? $exceptions[$row['userid']] : false,
