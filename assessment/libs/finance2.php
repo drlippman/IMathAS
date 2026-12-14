@@ -154,16 +154,20 @@ function fin_PMT(float $IY, float $Nper, float $PV, int $PY, int $CY, float $FV=
     $c=$CY/$PY;
     $i2 = ((1+$i)**$c)-1;
     
-    if ($i == 0 ) {
+    if ($i == 0 || $i2 == 0) {
             $PMT = -($FV + $PV)/$Nper;
     }   
         else {
             $ex=(1+$i2)**-$Nper;
             $den_pv0 = (1-$ex)*(1+$i2*$type);
-            $pv0 = $PV*$i2/$den_pv0;
             $den_fv0 =(((1+$i2)**$Nper)-1)*(1+$i2*$type);
-            $fv0 = $FV*$i2/$den_fv0;
-            $PMT = -($pv0+$fv0);
+            if ($den_pv0 == 0 || $den_fv0 == 0) {
+                $PMT = -($FV + $PV)/$Nper;
+            } else {
+                $pv0 = $PV*$i2/$den_pv0;
+                $fv0 = $FV*$i2/$den_fv0;
+                $PMT = -($pv0+$fv0);
+            }
     }
     
     $PMT = round($PMT,9);
@@ -201,28 +205,44 @@ function fin_Nper(float $IY, float $PMT, float $PV, int $PY, int $CY, float $FV=
     if ($IY<0) { echo 'error: IY cannot be negative'; return '';}
         
     $i = $IY/($CY*100);
-    if ($PMT===0){
+    if ($PMT==0){
         $c=1;
     }   else{
         $c = $CY/$PY;
     }
     $i2 = ((1+$i)**$c)-1;
     
-    if ($i == 0 ) {
+    if ($i == 0 || ($i2 == 0 && $PMT != 0)) {
+            if ($PMT == 0) {
+                echo 'error: Nper cannot be calculated when IY=0 and PMT=0';
+                return '';
+            }
             $Nper = -($FV + $PV)/$PMT;
     }
         elseif($PMT==0){
+            if ($PV == 0 || $FV == 0 || (1+$i2) <= 0 || log(1+$i2) == 0) {
+                echo 'error: Nper cannot be calculated';
+                return '';
+            }
             $Nper=(log(abs($FV/$PV)))/(log(1+$i2));
         }
      
         else {
-            
+            $pmtDen = $PMT*(1+$i2*$type);
             $den_pv0 = log(1+$i2);
-            $s_pv=($i2*$PV)/($PMT*(1+$i2*$type));
+            if ($pmtDen == 0 || $den_pv0 == 0) {
+                echo 'error: Nper cannot be calculated';
+                return '';
+            }
+            $s_pv=($i2*$PV)/$pmtDen;
+            if (1-abs($s_pv) <= 0) {
+                echo 'error: Nper cannot be calculated';
+                return '';
+            }
             $num_pv0 = log(1-abs($s_pv));
 
             $den_fv0 = log(1+$i2);
-            $s_fv=($i2*$FV)/($PMT*(1+$i2*$type));
+            $s_fv=($i2*$FV)/$pmtDen;
             $num_fv0 = log(1+abs($s_fv));
             
             $Nper = -$num_pv0/$den_pv0 +$num_fv0/ $den_fv0;
@@ -246,10 +266,16 @@ function fin_Nper(float $IY, float $PMT, float $PV, int $PY, int $CY, float $FV=
 function gDiv($r, $n, $p, $x,$y, $w){
     // Evaluate g(i_n)/g'(r_n), where 
     // g= FV + PV*(1+r)**Nper + PMT*(1+r*type)/r * ((1+r)**Nper - 1)
+    if (!is_finite($r) || $r == 0 || ($r + 1) <= 0) {
+        return NAN;
+    }
     $t1 = ($r+1)**$n;
     $t2 = ($r+1)**($n-1);
     $g = $y + $t1*$x + $p*($t1 - 1) * ($r*$w + 1) / $r;
     $gp = ($n*$t2*$x - $p*($t1 - 1) * ($r*$w + 1) / ($r**2) + $n*$p*$t2 * ($r*$w + 1) / $r + $p*($t1 - 1) * $w/$r);
+    if (!is_finite($g) || !is_finite($gp) || $gp == 0) {
+        return NAN;
+    }
     
     return ($g / $gp);
 
@@ -288,13 +314,17 @@ function fin_IY(float $Nper, float $PMT, float $PV, int $PY, int $CY, float $FV=
     $close = False;
     $maxiter=100;
     while (($iterator < $maxiter) && ($close==False)){
-        $rnp1 = $rn - gDiv($rn, $Nper, $PMT, $PV, $FV, $type);
+        $step = gDiv($rn, $Nper, $PMT, $PV, $FV, $type);
+        if (!is_finite($step)) {
+            break;
+        }
+        $rnp1 = $rn - $step;
         $diff = abs($rnp1-$rn);
         if ($diff<$tol){$close=True;}
         $iterator += 1;
         $rn = $rnp1;
     }
-    if ($close==False){ echo 'error: IY cannot be found'; return $rn;}
+    if ($close==False || !is_finite($rn) || ($rn+1)<=0){ echo 'error: IY cannot be found'; return '';}
         
        else {
             $I=((($rn+1)**($PY/$CY)) -1)*$CY*100;
@@ -331,10 +361,13 @@ function fin_IY(float $Nper, float $PMT, float $PV, int $PY, int $CY, float $FV=
 
 function fin_iPMT(array $per,float $IY,float $Nper, float $PV, int $PY, int $CY, float $FV=0, int $type=0){
     if (count($per)!=2) {echo 'array size must be 2: cannot compute'; return '';}
+    if (!is_numeric($per[0]) || !is_finite($per[0]) || !is_numeric($per[1]) || !is_finite($per[1]) || $per[0] < 1 || $per[1] < $per[0] || $per[1] > 10000) {echo 'error: invalid period range'; return '';}
     if ($CY<=0 or $PY<=0) { echo 'error: CY and PY must be positive'; return '';}
     if ($type!=0 && $type!=1) { echo 'error: type gets either 1 for annuity due (beginning) or 0 for general annuity (end)'; return '';}
     if ($IY<0) { echo 'error: IY cannot be negative'; return '';}
-    $pmt=round(fin_PMT($IY,$Nper,$PV,$PY,$CY,$FV=0,$type=0),3);
+    $pmt_raw = fin_PMT($IY,$Nper,$PV,$PY,$CY,$FV,$type);
+    if ($pmt_raw === '') { return ''; }
+    $pmt=round($pmt_raw,3);
     $i=$IY/($CY*100);
     $i2=((1+$i)**($CY/$PY))-1;
 
@@ -392,10 +425,13 @@ function fin_iPMT(array $per,float $IY,float $Nper, float $PV, int $PY, int $CY,
 
 function fin_pPMT(array $per,float $IY,float $Nper, float $PV, int $PY, int $CY, float $FV=0, int $type=0){
     if (count($per)!=2) {echo 'array size must be 2: cannot compute'; return '';}
+    if (!is_numeric($per[0]) || !is_finite($per[0]) || !is_numeric($per[1]) || !is_finite($per[1]) || $per[0] < 1 || $per[1] < $per[0] || $per[1] > 10000) {echo 'error: invalid period range'; return '';}
     if ($CY<=0 or $PY<=0) { echo 'error: CY and PY must be positive'; return '';}
     if ($type!=0 && $type!=1) { echo 'error: type gets either 1 for annuity due (beginning) or 0 for general annuity (end)'; return '';}
     if ($IY<0) { echo 'error: IY cannot be negative'; return '';}
-    $pmt=round(fin_PMT($IY,$Nper,$PV,$PY,$CY,$FV=0,$type=0),3);
+    $pmt_raw = fin_PMT($IY,$Nper,$PV,$PY,$CY,$FV,$type);
+    if ($pmt_raw === '') { return ''; }
+    $pmt=round($pmt_raw,3);
     $i=$IY/($CY*100);
     $i2=((1+$i)**($CY/$PY))-1;
 
@@ -448,7 +484,11 @@ function fin_IRR(array $CF, array $FR){
     $co=count($FR);
     $counter=0;
     //for ($x = 0; $x <= 10; $x++)
-    for ($i=0;$i<=$co;$i++){
+    for ($i=0;$i<$co;$i++){
+        if (!is_numeric($FR[$i]) || !is_finite($FR[$i]) || $FR[$i] < 0 || $FR[$i] > 1000 || ($counter + $FR[$i]) > 10000) {
+            echo 'error: invalid frequency in fin_IRR';
+            return '';
+        }
         $b=$FR[$i]+$counter-1;
         for($j=$counter;$j<=$b;$j++){
             $f="$f + $CF[$i] (1+x)^-$j";
@@ -486,7 +526,11 @@ function fin_NPV(array $CF, array $FR, float $IY){
     $co=count($FR);
     $counter=0;
     //for ($x = 0; $x <= 10; $x++)
-    for ($i=0;$i<=$co;$i++){
+    for ($i=0;$i<$co;$i++){
+        if (!is_numeric($FR[$i]) || !is_finite($FR[$i]) || $FR[$i] < 0 || $FR[$i] > 1000 || ($counter + $FR[$i]) > 10000) {
+            echo 'error: invalid frequency in fin_NPV';
+            return '';
+        }
         $b=$FR[$i]+$counter-1;
         for($j=$counter;$j<=$b;$j++){
             $f="$f + $CF[$i] (1+x)^-$j";

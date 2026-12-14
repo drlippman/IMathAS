@@ -47,12 +47,16 @@ $now = time();
 
 // load settings
 $assess_info = new AssessInfo($DBH, $aid, $cid, false);
-$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate);
+$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate, $studentinfo['section']);
 
 // load user's assessment record - always operating on scored attempt here
 $assess_record = new AssessRecord($DBH, $assess_info, false);
 $assess_record->loadRecord($uid);
 
+if (!$assess_record->hasRecord() || !$assess_record->hasActiveAttempt()) {
+  echo '{"error": "not_ready"}';
+  exit;
+}
 
 // grab any assessment info fields that may have updated:
 $include_from_assess_info = array(
@@ -65,7 +69,12 @@ $assessInfoOut = $assess_info->extractSettings($include_from_assess_info);
 // get current livepoll status
 $stm = $DBH->prepare("SELECT curquestion,curstate,seed,startt FROM imas_livepoll_status WHERE assessmentid=:assessmentid");
 $stm->execute(array(':assessmentid'=>$aid));
-$livepollStatus = array_map('intval', $stm->fetch(PDO::FETCH_ASSOC));
+$livepollRow = $stm->fetch(PDO::FETCH_ASSOC);
+if ($livepollRow === false) {
+  echo '{"error": "not_ready"}';
+  exit;
+}
+$livepollStatus = array_map('intval', $livepollRow);
 
 if ($newState > 0) {
 

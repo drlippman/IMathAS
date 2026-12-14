@@ -3,6 +3,7 @@
 //(c) 2013 David Lippman for Lumen Learning
 
 require_once "../init.php";
+require_once "../includes/ContentTrack.php";
 
 
 $overwritebody = false;
@@ -10,14 +11,14 @@ $overwritebody = false;
 if (!isset($teacherid) && !isset($tutorid)) {
 	$overwritebody = true;
 	$body = 'You do not have authorization to view this page';
-}
-$stype = $_GET['type'];
-$typeid = Sanitize::onlyInt($_GET['id']);
-
-if ($typeid==0 || !in_array($stype,array('I','L','A','W','F','D'))) {
-	$overwritebody = true;
-	$body = 'Invalid request';
 } else {
+	$stype = Sanitize::onlyString($_GET['type'] ?? '');
+	$typeid = Sanitize::onlyInt($_GET['id'] ?? 0);
+
+	if ($typeid==0 || !in_array($stype,array('I','L','A','W','F','D'), true)) {
+		$overwritebody = true;
+		$body = 'Invalid request';
+	} else {
 	$data = array();
 	$descrips = array();
 	$qarr = array(':courseid'=>$cid, ':typeid'=>$typeid);
@@ -34,8 +35,9 @@ if ($typeid==0 || !in_array($stype,array('I','L','A','W','F','D'))) {
 		$stm = $DBH->prepare("SELECT userid,type,info FROM imas_content_track WHERE courseid=:courseid AND type IN ('wiki','wikiintext') AND typeid=:typeid");
 		$stm2 = $DBH->prepare("SELECT name FROM imas_wikis WHERE id=:id");
 	} else if ($stype=='F') {
-		$stm = $DBH->prepare("SELECT userid,type,info FROM imas_content_track WHERE courseid=:courseid AND ((type='forumpost' AND info=:typeid) OR (type='forumreply' AND info LIKE :likeid))");
+		$stm = $DBH->prepare("SELECT userid,type,info FROM imas_content_track WHERE courseid=:courseid AND ((type='forumpost' AND (info=:typeid OR info LIKE :emuid)) OR (type='forumreply' AND info LIKE :likeid))");
 		$qarr[':likeid'] = "$typeid;%";
+		$qarr[':emuid'] = $typeid . ContentTrack::EMULATED_SEP . '%';
 		$stm2 = $DBH->prepare("SELECT name FROM imas_forums WHERE id=:id");
 	} else if ($stype=='D') {
 		$stm = $DBH->prepare("SELECT userid,type,info FROM imas_content_track WHERE courseid=:courseid AND type='drill' AND typeid=:typeid");
@@ -43,6 +45,7 @@ if ($typeid==0 || !in_array($stype,array('I','L','A','W','F','D'))) {
 	}
 	$stm->execute($qarr);
 	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+		$row['info'] = ContentTrack::parseInfo($row['info'])[0];
 		$type = $row['type'];
 		if ($type=='linkedviacal') {
 			$type = 'linkedlink';
@@ -96,6 +99,7 @@ if ($typeid==0 || !in_array($stype,array('I','L','A','W','F','D'))) {
 	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 		$stus[$row['id']] = $row['LastName'].', '.$row['FirstName'];
 	}
+	}
 }
 
 //*** begin HTML output***/
@@ -109,7 +113,7 @@ require_once "../header.php";
 if ($overwritebody) {
 	echo $body;
 } else {
-	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=".Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=".Sanitize::courseId($cid)."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 	echo " &gt; Content Stats</div>";
 
 	echo '<div id="headermoddataset" class="pagetitle">';
@@ -146,8 +150,8 @@ if ($overwritebody) {
 				$notviewIDs[] = $stu;
 			}
 		}
-		$viewedBtn = '<a class=small href="#" onclick="sendMsg(\''.implode('-', $didviewIDs).'\');return false;">'._('Send Message').'</a>';
-		$notviewedBtn = '<a class=small href="#" onclick="sendMsg(\''.implode('-', $notviewIDs).'\');return false;">'._('Send Message').'</a>';
+		$viewedBtn = '<button type="button" class="linkbutton small" onclick="sendMsg(\''.implode('-', $didviewIDs).'\');return false;">'._('Send Message').'</button>';
+		$notviewedBtn = '<button type="button" class="linkbutton small" onclick="sendMsg(\''.implode('-', $notviewIDs).'\');return false;">'._('Send Message').'</button>';
 
 		echo '<h3>'.$descrips[$ident].'</h3>';
 		echo '<table class="gb"><thead>';

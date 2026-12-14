@@ -27,7 +27,7 @@ if (isset($_POST['edatetype'])) {
         $ttype = '1w';
     } else {
         require_once "../includes/parsedatetime.php";
-        $old = parsedatetime($_POST['edate'],$_POST['etime'],time() - 24*60*60);
+        $old = parsedatetime($_POST['edate'] ?? '',$_POST['etime'] ?? '',time() - 24*60*60);
         $ttype = 'edate';
     }
 } else {
@@ -81,7 +81,7 @@ $placeinhead .= '<script>
         return false;
     }
 </script>';
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=051820\"></script>\n";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 
 require_once "../header.php";
 echo '<div class="breadcrumb">'. $curBreadcrumb . '&gt; '.$pagetitle.'</div>';
@@ -97,10 +97,9 @@ echo  _('In the last 24 hours').'</label></li>';
 echo '<li><label><input type=radio name=edatetype value="1w" '.($ttype=='1w'?'checked':'').' />';
 echo  _('In the last week').'</label></li>';
 echo '<li><label><input type=radio name=edatetype value="edate" '.($ttype=='edate'?'checked':'').' />';
-echo  _('Since:').'</label> <input type=text size=10 name=edate value="'.$edate.'" aria-label="start date">
-    <a href="#" onClick="displayDatePicker(\'edate\', this); return false">
-    <img src="'.$staticroot.'/img/cal.svg" alt="Calendar"/></a>
-    at <input type=text size=10 name=etime value="'.$etime.'" aria-label="start time"></li>';
+echo  _('Since:').'</label> <input type=text class=dateinput name=edate value="'.$edate.'" aria-label="start date">
+    <button type="button" class="linkbutton" onClick="displayDatePicker(\'edate\', this); return false"><img src="'.$staticroot.'/img/cal.svg" alt="Calendar"/></button>
+    at <input type=text class=timeinput name=etime value="'.$etime.'" aria-label="start time"></li>';
 echo '</ul>';
 echo '<p><label for=catfilter>'._('In Category').'</label>: <select id=catfilter name=catfilter>';
 foreach ($gbcats as $k=>$v) {
@@ -155,9 +154,9 @@ if ($stm->rowCount()==0) {
         echo '<td>'.tzdate('n/j/y g:ia', $row['lastchange']).'</td>';
         echo '<td>';
         if (($row['status']&8) == 8) {
-            echo '<a href="#" class="small feedbacksh pointer" ';
+            echo '<button type="button" class="linkbutton small feedbacksh pointer" ';
             echo 'onclick="return showfb2('.Sanitize::onlyInt($row['assessmentid']).','.Sanitize::onlyInt($row['userid']).',\'A2\')">';
-            echo _('[Show Feedback]'), '</a>';
+            echo _('[Show Feedback]'), '</button>';
         }
         echo '</td>';
         echo '</tr>';

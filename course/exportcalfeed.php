@@ -13,17 +13,21 @@ $key = $stm->fetchColumn(0);
 if (isset($_POST['textitemstype'])) {
 	//this is the AJAX callback to update the feed link
 	$payload = array('uid'=>$userid, 'cid'=>$cid);
-	if ($_POST['textitemstype']!='no') {
-		$payload['T'] = strtoupper($_POST['textitemstype'][0]).intval($_POST['textitems']);
+	$tType = Sanitize::simpleString($_POST['textitemstype'] ?? 'no');
+	if ($tType !== 'no' && $tType !== '') {
+		$payload['T'] = strtoupper($tType[0]).Sanitize::onlyInt($_POST['textitems'] ?? 0);
 	}
-	if ($_POST['assesstype']!='no') {
-		$payload['A'] = strtoupper($_POST['assesstype'][0]).intval($_POST['assess']);
+	$aType = Sanitize::simpleString($_POST['assesstype'] ?? 'no');
+	if ($aType !== 'no' && $aType !== '') {
+		$payload['A'] = strtoupper($aType[0]).Sanitize::onlyInt($_POST['assess'] ?? 0);
 	}
-	if ($_POST['forumtype']!='no') {
-		$payload['F'] = strtoupper($_POST['forumtype'][0]).intval($_POST['forum']);
+	$fType = Sanitize::simpleString($_POST['forumtype'] ?? 'no');
+	if ($fType !== 'no' && $fType !== '') {
+		$payload['F'] = strtoupper($fType[0]).Sanitize::onlyInt($_POST['forum'] ?? 0);
 	}
-	if ($_POST['caltype']!='no') {
-		$payload['C'] = strtoupper($_POST['caltype'][0]).intval($_POST['cal']);
+	$cType = Sanitize::simpleString($_POST['caltype'] ?? 'no');
+	if ($cType !== 'no' && $cType !== '') {
+		$payload['C'] = strtoupper($cType[0]).Sanitize::onlyInt($_POST['cal'] ?? 0);
 	}
 	$token = JWT::encode($payload, $key); //token is URL safe from JWT
 	$url = $GLOBALS['basesiteurl'] . '/admin/calendarfeed.php?t='.$token;

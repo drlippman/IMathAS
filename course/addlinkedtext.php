@@ -11,6 +11,22 @@ require_once "../includes/parsedatetime.php";
 
 ini_set("max_execution_time", "120");
 
+/**
+ * Check that a stored course file path ("courseid/filename") belongs to a
+ * course the given user teaches, so it is OK for them to overwrite it.
+ */
+function canOverwriteCourseFile($filepath, $uid) {
+	global $DBH;
+	$parts = explode('/', $filepath);
+	if (count($parts) != 2 || !ctype_digit($parts[0]) || $parts[1] === '') {
+		return false;
+	}
+	$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE userid=? AND courseid=?");
+	$stm->execute(array($uid, intval($parts[0])));
+	return ($stm->fetchColumn(0) !== false);
+}
+
+
 
 
 
@@ -20,10 +36,11 @@ ini_set("max_execution_time", "120");
 $overwriteBody = 0;
 $body = "";
 $useeditor = "text,summary";
+$editorpublicids = "text,summary"; //editors for course-page text: uploads stored publicly (instructors only)
 
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 if (!empty($_GET['id'])) {
     $linkid = Sanitize::onlyInt($_GET['id']);
 	$curBreadcrumb .= "&gt; "._("Modify Link")."\n";
@@ -73,12 +90,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			} else if ($_POST['sdatetype']=='now') {
 				$startdate = time();
 			} else {
-				$startdate = parsedatetime($_POST['sdate'],$_POST['stime'],0);
+				$startdate = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '',0);
 			}
 			if ($_POST['edatetype']=='2000000000') {
 				$enddate = 2000000000;
 			} else {
-				$enddate = parsedatetime($_POST['edate'],$_POST['etime'],2000000000);
+				$enddate = parsedatetime($_POST['edate'] ?? '',$_POST['etime'] ?? '',2000000000);
 			}
 			$oncal = Sanitize::onlyInt($_POST['oncal']);
 		} else if ($_POST['avail']==2) {
@@ -86,7 +103,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$startdate = 0;
 				$oncal = 0;
 			} else {
-				$startdate = parsedatetime($_POST['cdate'],"12:00 pm",0);
+				$startdate = parsedatetime($_POST['cdate'] ?? '',"12:00 pm",0);
 				$oncal = ($startdate>0)?1:0;
 				$caltag = Sanitize::stripHtmlTags($_POST['altcaltag']);
 			}
@@ -119,15 +136,38 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 						$_POST['text'] = _("File upload error")." - $errormsg";
 						$uploaderror = true;
 					} else {
-						if (($filename=storeuploadedcoursefile('userfile',$cid.'/'.$filename))===false) {
+						$overwriteKey = '';
+						if (!empty($_POST['overwritefile']) && !empty($_POST['curfile'])) {
+							// verify rights to overwrite, and that filename matches
+							$chkfile = Sanitize::sanitizeFilePathAndCheckBlacklist($_POST['curfile']);
+							if (canOverwriteCourseFile($chkfile, $userid) && basename($chkfile) === $filename) {
+								$overwriteKey = $chkfile;
+							}
+						}
+						if ($overwriteKey !== '') {
+							$filename = storeuploadedcoursefile('userfile',$overwriteKey,"public-read",true);
+						} else {
+							$filename = storeuploadedcoursefile('userfile',$cid.'/'.$filename);
+						}
+						if ($filename===false) {
 							$errormsg = _("Try again");
 							$_POST['text'] = _("File upload error")." - $errormsg";
 							$uploaderror = true;
 						} else {
 							$_POST['text'] = "file:$filename";
-							$stm = $DBH->prepare("INSERT INTO imas_linked_files (filename) VALUES (?) ");
+							$stm = $DBH->prepare("SELECT id FROM imas_linked_files WHERE filename=?");
 							$stm->execute(array($filename));
-							$newfileid = $DBH->lastInsertId();
+							$newfileid = $stm->fetchColumn(0);
+							if ($newfileid === false) {
+								$stm = $DBH->prepare("INSERT INTO imas_linked_files (filename) VALUES (?) ");
+								$stm->execute(array($filename));
+								$newfileid = $DBH->lastInsertId();
+							}
+							if ($overwriteKey !== '') {
+								// bump version so cached copies of the old file get bypassed
+								$stm = $DBH->prepare("UPDATE imas_linked_files SET ver=ver+1 WHERE id=?");
+								$stm->execute(array($newfileid));
+							}
 						}
 
 					}
@@ -163,7 +203,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			} else if (!empty($_POST['curfile'])) {
 				//$uploaddir = rtrim(dirname(__FILE__), '/\\') .'/files/';
 				///if (!file_exists($uploaddir . $_POST['curfile'])) {
-				$curfile = Sanitize::sanitizeFilePathAndCheckBlacklist($_POST['curfile']);
+				$curfile = Sanitize::sanitizeFilePathAndCheckBlacklist($_POST['curfile'], true);
 				if (!doesfileexist('cfile', $curfile)) {
 					$processingerror = true;
 				} else {
@@ -279,7 +319,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$blocktree = explode('-',$block);
 			$sub =& $items;
 			for ($i=1;$i<count($blocktree);$i++) {
-				$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+				$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+				if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+					break;
+				}
+				$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 			}
 			if ($totb=='b') {
 				$sub[] = $itemid;
@@ -295,6 +339,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		if ($uploaderror == true || $processingerror == true) {
 			if ($uploaderror == true) {
 				$body = "<p>"._("Error uploading file!")." $errormsg</p>\n";
+			} else if (!empty($_POST['curfile'])) {
+				$body = "<p>"._("Error with your submission"). '. '._('The previously uploaded file may no longer be allowed. You may need to replace it, or download and reupload it.') . "</p>";			
 			} else {
 				$body = "<p>"._("Error with your submission")."</p>";
 			}
@@ -305,7 +351,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$body .= "&id=$newtextid";
 			}
 			$body .= "\">Try Again</a></p>\n";
-			echo "<html><body>$body</body></html>";
+			echoSimplePage($body, _('Error'));
 		} else {
 			$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=".$cid.$btf ."&r=" .Sanitize::randomQueryStringParam());
@@ -321,6 +367,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm = $DBH->prepare("SELECT * FROM imas_linkedtext WHERE id=:id");
 			$stm->execute(array(':id'=>$linkid));
 			$line = $stm->fetch(PDO::FETCH_ASSOC);
+			if ($line === false) {
+				echo _("Invalid ID");
+				exit;
+			}
 			$startdate = $line['startdate'];
 			$enddate = $line['enddate'];
 			$gbcat = 0;
@@ -340,6 +390,22 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$type = 'file';
 				$filename = substr($line['text'],5);
 				$line['text'] = "";
+				$filever = 0;
+				if ($line['fileid'] > 0) {
+					$stm = $DBH->prepare("SELECT ver FROM imas_linked_files WHERE id=?");
+					$stm->execute(array($line['fileid']));
+					$filever = $stm->fetchColumn(0) ?: 0;
+				}
+				$canOverwrite = false;
+				$fileUsedElsewhere = false;
+				if ($line['fileid'] > 0) { // older files without a fileid can't be checked cheaply
+					$canOverwrite = canOverwriteCourseFile($filename, $userid);
+					if ($canOverwrite) {
+						$stm = $DBH->prepare("SELECT COUNT(id) FROM imas_linkedtext WHERE id<>? AND fileid=?");
+						$stm->execute(array($linkid, $line['fileid']));
+						$fileUsedElsewhere = ($stm->fetchColumn(0) > 0);
+					}
+				}
 			} else if (substr($line['text'],0,8)=='exttool:') {
 				$type = 'tool';
 				$points= $line['points'];
@@ -552,13 +618,35 @@ if ($overwriteBody==1) {
 			<?php if ($filename != '') {
 				require_once "../includes/filehandler.php";
 				echo '<input type="hidden" name="curfile" value="'.Sanitize::encodeStringForDisplay($filename).'"/>';
-				$alink = getcoursefileurl($filename);
+				$alink = getcoursefileurl($filename, false, $filever ?? 0);
 				echo _('Current file:').' <a target="_blank" href="' . Sanitize::url($alink) . '">'.Sanitize::encodeStringForDisplay(basename($filename)).'</a><br/>'._('Replace').' ';
 			} else {
 				echo _('Attach ');
 			}
 			?>
 			file (Max 15MB): <input name="userfile" id=userfile type="file" />
+			<?php if (!empty($canOverwrite)) { ?>
+				<div id="overwriteopt" style="display:none;margin-top:5px">
+					<?php echo _('This file has the same filename as the current file.'); ?><br/>
+					<?php if ($fileUsedElsewhere) { ?>
+						<span class="noticetext"><?php echo _('Warning: this file is used in other places. Overwriting it will change the file everywhere it is used.'); ?></span><br/>
+					<?php } ?>
+					<label><input type="checkbox" name="overwritefile" value="1" />
+						<?php echo _('Overwrite the existing file. If you do not, the new file will be assigned a different filename.'); ?></label>
+				</div>
+				<script type="text/javascript">
+				$(function() {
+					var curname = <?php echo json_encode(basename($filename)); ?>;
+					var usedElsewhere = <?php echo $fileUsedElsewhere ? 'true' : 'false'; ?>;
+					$("#userfile").on("change", function() {
+						var f = this.files && this.files.length ? this.files[0].name : '';
+						var same = (f !== '' && f === curname);
+						$("#overwriteopt").toggle(same);
+						$("#overwriteopt input").prop("checked", same && !usedElsewhere);
+					});
+				});
+				</script>
+			<?php } ?>
 			</span><br class="form">
 		</div>
 		<div id="toolinput" <?php if ($type != 'tool') {echo 'style="display:none;"';}?>>
@@ -631,19 +719,17 @@ if ($overwriteBody==1) {
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
 			<?php echo _("Always until end date"); ?></label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php writeHtmlChecked($startdate,'0',1) ?> aria-label="<?php echo _('show after a date'); ?>"/>
-			<input type=text size=10 name=sdate value="<?php echo $sdate;?>" aria-label="<?php echo _('show after date'); ?>">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=10 name=stime value="<?php echo $stime;?>" aria-label="<?php echo _('show after time'); ?>">
+			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="<?php echo _('show after date'); ?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="<?php echo _('show after time'); ?>">
 		</span><BR class=form>
 
 		<span class=form><?php echo _("Available Until:"); ?></span><span class=formright>
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/> <?php echo _("Always after start date"); ?></label><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="<?php echo _('show until a date'); ?>"/>
-			<input type=text size=10 name=edate value="<?php echo $edate;?>" aria-label="<?php echo _('show until date'); ?>">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=10 name=etime value="<?php echo $etime;?>" aria-label="<?php echo _('show until time'); ?>">
+			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="<?php echo _('show until date'); ?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>" aria-label="<?php echo _('show until time'); ?>">
 		</span><BR class=form>
 
 		<span class=form><?php echo _("Place on Calendar?"); ?></span>
@@ -659,9 +745,8 @@ if ($overwriteBody==1) {
 		<span class=formright>
 			<label><input type=radio name="altoncal" value="0" <?php writeHtmlChecked($altoncal,0); ?> /> No</label><br/>
 			<label><input type=radio name="altoncal" value="1" <?php writeHtmlChecked($altoncal,1); ?> /> Yes, on</label>
-			<input type=text size=10 name="cdate" value="<?php echo $sdate;?>" aria-label="Show on calendar date">
-			<a href="#" onClick="displayDatePicker('cdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a> <br/>
+			<input type=text class=dateinput name="cdate" value="<?php echo $sdate;?>" aria-label="Show on calendar date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('cdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button> <br/>
 			<label><?php echo _("With tag:"); ?> <input name="altcaltag" type=text size=8 value="<?php echo Sanitize::encodeStringForDisplay($line['caltag']);?>"/>
 		</span><BR class=form>
 		</div>

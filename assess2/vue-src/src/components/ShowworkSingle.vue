@@ -8,7 +8,7 @@
       id="swgen"
       qn="gen"
       :value = "genwork"
-      rows = "20"
+      rows = "26"
       @input = "updateWork"
       @blur = "workChanged"
       @focus = "workFocused"

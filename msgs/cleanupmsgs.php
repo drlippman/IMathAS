@@ -2,7 +2,7 @@
 
 require_once "../init.php";
 
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $errmsg = '';
 $pagetitle = _('Cleanup messages');
 require '../header.php';
@@ -16,7 +16,7 @@ echo _('Cleanup messages') . '</div>';
 
 echo '<h1>' . _('Cleanup messages') . '</h1>';
 
-if (isset($_POST['deltype']) && is_numeric($_POST['delold']) && 
+if (isset($_POST['deltype']) && isset($_POST['delold']) && is_numeric($_POST['delold']) && 
     ((isset($_POST['onlynotenrolled']) && floatval($_POST['delold']) >= 0) || 
         floatval($_POST['delold']) > 0
     )
@@ -85,7 +85,7 @@ if (isset($_POST['deltype']) && is_numeric($_POST['delold']) &&
         if (empty($_POST['deltype'])) {
             $errmsg .= _('Select what kind of message to delete.').' ';
         }
-        if (!is_numeric($_POST['delold']) || $_POST['delold'] < 0) {
+        if (!isset($_POST['delold']) || !is_numeric($_POST['delold']) || $_POST['delold'] < 0) {
             $errmsg .= _('Enter a positive number for number of years old.').' ';
         }
     }

@@ -25,7 +25,7 @@
 
       <question-details-table
         v-if="hasParts"
-        :caption = "$t('qdetails-lasttry')"
+        :caption = "hasTries ? $t('qdetails-lasttry') : $t('qdetails-question_details')"
         :qinfo="qinfo"
         :submitby="submitby"
       />
@@ -56,6 +56,7 @@
 import { store } from '@/basicstore';
 import QuestionDetailsTable from '@/components/QuestionDetailsTable.vue';
 import PenaltiesApplied from '@/components/PenaltiesApplied.vue';
+import { detailParts } from '@/partTries';
 
 export default {
   name: 'QuestionDetailPane',
@@ -69,10 +70,11 @@ export default {
       return store.assessInfo.questions[this.qn];
     },
     hasParts () {
-      return (this.qinfo.hasOwnProperty('parts') &&
-        this.qinfo.parts.length > 1 &&
+      // detailParts includes untried parts if there are per-part try limits
+      const parts = detailParts(this.qinfo);
+      return (parts.length > 1 &&
         this.qinfo.withdrawn === 0 &&
-        this.qinfo.parts[0].hasOwnProperty('points_possible') &&
+        parts[0].hasOwnProperty('points_possible') &&
         !this.qinfo.singlescore
       );
     },
@@ -83,8 +85,11 @@ export default {
         this.qinfo.parts[0].penalties.length > 0
       );
     },
+    hasTries () {
+      return (this.qinfo.try > 0 || !!this.qinfo.some_parts_tried);
+    },
     showScore () {
-      return this.qinfo.hasOwnProperty('score');
+      return this.qinfo.hasOwnProperty('score') && this.hasTries;
     },
     showGBScore () {
       return this.qinfo.hasOwnProperty('gbscore');

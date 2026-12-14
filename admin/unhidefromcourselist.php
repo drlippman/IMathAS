@@ -45,7 +45,7 @@ if (isset($_GET['tohide'])) {
 }
 if (!empty($_GET['toundel'])) {
     $stm = $DBH->prepare('UPDATE imas_courses SET available=0 WHERE id=? AND ownerid=?');
-    $stm->execute([$_GET['toundel'], $actionuserid]);
+    $stm->execute([Sanitize::onlyInt($_GET['toundel']), $actionuserid]);
     if (isset($_GET['ajax'])) {
         if ($stm->rowCount()>0) {
             echo "OK";

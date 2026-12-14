@@ -13,8 +13,10 @@ require_once "../includes/htmlutil.php";
 $overwriteBody = 0;
 $body = "";
 $useeditor = "description";
+$editorpublicids = "description"; //editors for course-page text: uploads stored publicly (instructors only)
 
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=". Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 
 if (isset($_GET['tb'])) {
 	$totb = Sanitize::encodeStringForDisplay($_GET['tb']);
@@ -23,10 +25,11 @@ if (isset($_GET['tb'])) {
 }
 
 if (isset($_GET['id'])) {
+	$wikiid = Sanitize::onlyInt($_GET['id']);
 	$stm = $DBH->prepare("SELECT courseid FROM imas_wikis WHERE id=?");
-	$stm->execute(array(intval($_GET['id'])));
+	$stm->execute(array($wikiid));
 	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row === false || $row[0] != $_GET['cid']) {
+	if ($row === false || $row[0] != $cid) {
 		echo "Invalid ID";
 		exit;
 	}
@@ -39,18 +42,16 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;
 	$body = "You need to access this page from the course page menu";
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
-	$cid = Sanitize::courseId($_GET['cid']);
 	$block = $_GET['block'] ?? '';
 
-	if (isset($_REQUEST['clearattempts'])) {
-		$id = Sanitize::onlyInt($_GET['id']);
+	if (isset($_REQUEST['clearattempts']) && isset($wikiid)) {
 		if (isset($_POST['clearattempts']) && $_POST['clearattempts']=="true") {
 			$stm = $DBH->prepare("DELETE FROM imas_wiki_revisions WHERE wikiid=:wikiid");
-			$stm->execute(array(':wikiid'=>$id));
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/addwiki.php?cid=$cid&id=$id&r=" .Sanitize::randomQueryStringParam());
+			$stm->execute(array(':wikiid'=>$wikiid));
+			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/addwiki.php?cid=$cid&id=$wikiid&r=" .Sanitize::randomQueryStringParam());
 			exit;
 		} else {
-			$curBreadcrumb .= " &gt; <a href=\"addwiki.php?cid=$cid&id=$id\">Modify Wiki</a>";
+			$curBreadcrumb .= " &gt; <a href=\"addwiki.php?cid=$cid&id=$wikiid\">Modify Wiki</a>";
 			$curBreadcrumb .= " &gt; Clear all Wiki Revisions\n";
 			$pagetitle = "Confirm Page Contents Delete";
 		}
@@ -60,12 +61,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			if ($_POST['sdatetype']=='0') {
 				$startdate = 0;
 			} else {
-				$startdate = parsedatetime($_POST['sdate'],$_POST['stime'],0);
+				$startdate = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '',0);
 			}
 			if ($_POST['edatetype']=='2000000000') {
 				$enddate = 2000000000;
 			} else {
-				$enddate = parsedatetime($_POST['edate'],$_POST['etime'],2000000000);
+				$enddate = parsedatetime($_POST['edate'] ?? '',$_POST['etime'] ?? '',2000000000);
 			}
 		} else {
 			$startdate = 0;
@@ -76,7 +77,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		} else if ($_POST['rdatetype']=='Never') {
 			$revisedate = 0;
 		} else {
-			$revisedate = parsedatetime($_POST['rdate'],$_POST['rtime'],2000000000);
+			$revisedate = parsedatetime($_POST['rdate'] ?? '',$_POST['rtime'] ?? '',2000000000);
 		}
 
 		$settings = intval($_POST['settings'] ?? 0);
@@ -99,8 +100,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$query .= "WHERE id=:id";
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':name'=>$_POST['name'], ':description'=>$_POST['description'], ':startdate'=>$startdate, ':enddate'=>$enddate,
-				':editbydate'=>$revisedate, ':avail'=>$_POST['avail'], ':groupsetid'=>$_POST['groupsetid'], ':settings'=>$settings, ':id'=>$_GET['id']));
-			$newwikiid = $_GET['id'];
+				':editbydate'=>$revisedate, ':avail'=>$_POST['avail'], ':groupsetid'=>$_POST['groupsetid'], ':settings'=>$settings, ':id'=>$wikiid));
+			$newwikiid = $wikiid;
 		} else { //add new
 			$query = "INSERT INTO imas_wikis (courseid,name,description,startdate,enddate,editbydate,avail,settings,groupsetid) VALUES ";
 			$query .= "(:courseid, :name, :description, :startdate, :enddate, :editbydate, :avail, :settings, :groupsetid);";
@@ -121,7 +122,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$blocktree = explode('-',$block);
 			$sub =& $items;
 			for ($i=1;$i<count($blocktree);$i++) {
-				$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+				$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+				if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+					break;
+				}
+				$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 			}
 			if ($totb=='b') {
 				$sub[] = $itemid;
@@ -151,14 +156,18 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 		if (isset($_GET['id'])) { //MODIFY MODE
 			$stm = $DBH->prepare("SELECT * FROM imas_wikis WHERE id=:id");
-			$stm->execute(array(':id'=>$_GET['id']));
+			$stm->execute(array(':id'=>$wikiid));
 			$line = $stm->fetch(PDO::FETCH_ASSOC);
+			if ($line === false) {
+				echo "Invalid ID";
+				exit;
+			}
 			$startdate = $line['startdate'];
 			$enddate = $line['enddate'];
 			$revisedate = $line['editbydate'];
 			$settings = $line['settings'];
 			$stm = $DBH->prepare("SELECT id FROM imas_wiki_revisions WHERE wikiid=:wikiid");
-			$stm->execute(array(':wikiid'=>$_GET['id']));
+			$stm->execute(array(':wikiid'=>$wikiid));
 			if ($stm->fetch(PDO::FETCH_NUM) !== false) {
 				$started = true;
 			} else {
@@ -181,7 +190,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		}
 
 		$page_formActionTag = "?block=".Sanitize::encodeUrlParam($block)."&cid=$cid&folder=" . Sanitize::encodeUrlParam($_GET['folder'] ?? '0');
-		$page_formActionTag .= (isset($_GET['id'])) ? "&id=" . Sanitize::encodeUrlParam($_GET['id']) : "";
+		$page_formActionTag .= (isset($_GET['id'])) ? "&id=" . $wikiid : "";
 		$page_formActionTag .= "&tb=".Sanitize::encodeUrlParam($totb);
 
 		$hr = floor($coursedeftime/60)%12;
@@ -297,10 +306,9 @@ if ($started) {
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
 			Always until end date</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php  writeHtmlChecked($startdate,'0',1) ?> aria-label="show after a date"/>
-			<input type=text size=10 name=sdate value="<?php echo $sdate;?>" aria-label="show after date">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=10 name=stime value="<?php echo $stime;?>" aria-label="show after time">
+			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="show after date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="show after time">
 		</span><BR class=form>
 
 		<span class=form>Available Until:</span>
@@ -308,10 +316,9 @@ if ($started) {
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/>
 			 Always after start date</label><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="show until a date"/>
-			<input type=text size=10 name=edate value="<?php echo $edate;?>" aria-label="show until date">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=10 name=etime value="<?php echo $etime;?>" aria-label="show until time">
+			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="show until date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>" aria-label="show until time">
 		</span><BR class=form>
 		</div>
 		<label for=groupsetid class=form>Group wiki?</label><span class=formright>
@@ -330,10 +337,9 @@ if ($started) {
 			<label><input type=radio name="rdatetype" value="Always" <?php if ($revisedate==2000000000) { echo "checked=1";}?>/>Always</label><br/>
 			<label><input type=radio name="rdatetype" value="Never" <?php if ($revisedate==0) { echo "checked=1";}?>/>Never</label><br/>
 			<label><input type=radio name="rdatetype" value="Date" <?php if ($revisedate<2000000000 && $revisedate>0) { echo "checked=1";}?>/>Before</label>:
-			<input type=text size=10 name="rdate" value="<?php echo $rdate;?>" aria-label="edit before date">
-			<a href="#" onClick="displayDatePicker('rdate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=10 name=rtime value="<?php echo $rtime;?>" aria-label="edit before time">
+			<input type=text class=dateinput name="rdate" value="<?php echo $rdate;?>" aria-label="edit before date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('rdate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=rtime value="<?php echo $rtime;?>" aria-label="edit before time">
 		</span><br class="form" />
 
 		<div class=submit><input type=submit value="<?php echo $savetitle;?>"></div>

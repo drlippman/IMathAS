@@ -62,12 +62,27 @@ function tipshow(el,tip, e) {
 		document.getElementsByTagName("body")[0].appendChild(tipobj);
 	}
 	curtipel = el;
+	// data-tip is plain text (it may come from user-authored content); newlines are kept.
+	// data-tiptemplate shows a copy of the element's child <template>.  That
+	// content is already in the page (and went through whatever sanitizing the
+	// page did), so copying it can't add anything new; scripts are dropped to
+	// match innerHTML behavior.
+	// HTML is otherwise only allowed via the tip argument, which must come from trusted code.
+	tipobj.style.whiteSpace = "pre-line";
+	var tiptpl = el.hasAttribute("data-tiptemplate") ? el.querySelector(":scope > template") : null;
 	if (el.hasAttribute("data-tip")) {
-		tipobj.innerHTML = el.getAttribute("data-tip");
+		tipobj.textContent = el.getAttribute("data-tip");
+	} else if (tiptpl) {
+		var tipfrag = document.importNode(tiptpl.content, true);
+		var tipscripts = tipfrag.querySelectorAll("script");
+		for (var i = 0; i < tipscripts.length; i++) {
+			tipscripts[i].parentNode.removeChild(tipscripts[i]);
+		}
+		tipobj.textContent = '';
+		tipobj.appendChild(tipfrag);
 	} else {
 		tipobj.innerHTML = tip;
 	}
-	tipobj.style.left = "5px";
 	//tipobj.style.display = "block";
 	$(tipobj).stop(true,true).fadeIn(100);
 	tipobj.setAttribute("aria-hidden","false");
@@ -75,40 +90,55 @@ function tipshow(el,tip, e) {
 
 	if (typeof usingASCIIMath!='undefined' && typeof noMathRender != 'undefined') {
 		if (usingASCIIMath && !noMathRender && tipobj.innerHTML.indexOf('`')!=-1) {
-			rendermathnode(tipobj);
+			// rendered math changes the tip's size, so position again once it's done
+			rendermathnode(tipobj, function() {
+				if (curtipel === el) {
+					positiontip(el);
+				}
+			});
 		}
 	}
+	positiontip(el);
+}
+
+function positiontip(el) {
+	// reset first so the width is measured with the full available space
+	tipobj.style.left = "5px";
 	var p = findPos(el);
+	var x;
 
 	if (self.innerHeight) {
-                x = self.innerWidth;
-        } else if (document.documentElement && document.documentElement.clientHeight) {
-                x = document.documentElement.clientWidth;
-        } else if (document.body) {
-                x = document.body.clientWidth;
-        }
-        var scrOfX = 0;
-        if( typeof( window.pageYOffset ) == 'number' ) {
+		x = self.innerWidth;
+	} else if (document.documentElement && document.documentElement.clientHeight) {
+		x = document.documentElement.clientWidth;
+	} else if (document.body) {
+		x = document.body.clientWidth;
+	}
+	var scrOfX = 0;
+	if( typeof( window.pageYOffset ) == 'number' ) {
 	    scrOfX = window.pageXOffset;
-	  } else if( document.body && ( document.body.scrollLeft || document.body.scrollTop ) ) {
-	    scrOfX = document.body.scrollLeft;
-	  } else if( document.documentElement && ( document.documentElement.scrollLeft || document.documentElement.scrollTop ) ) {
-	    scrOfX = document.documentElement.scrollLeft;
-	  }
+	} else if( document.body && ( document.body.scrollLeft || document.body.scrollTop ) ) {
+		scrOfX = document.body.scrollLeft;
+	} else if( document.documentElement && ( document.documentElement.scrollLeft || document.documentElement.scrollTop ) ) {
+		scrOfX = document.documentElement.scrollLeft;
+	}
 
-        x += scrOfX;
-        if ((p[0] + tipobj.offsetWidth)>x-10) {
-        	p[0] = x - tipobj.offsetWidth - 30;
-        	$(tipobj).addClass("tipright");
-        } else {
-        	$(tipobj).removeClass("tipright");
-        }
-
-	tipobj.style.left = (p[0]+15) + "px";
-	if (p[1] < 30) {
+    x += scrOfX;
+	if ((p[0] + 15 + tipobj.offsetWidth)>x-10) {
+		p[0] = x - tipobj.offsetWidth - 30;
+		$(tipobj).addClass("tipright");
+	} else {
+		$(tipobj).removeClass("tipright");
+	}
+	tipobj.style.left = Math.max(5, p[0]+15) + "px";
+	// measure height only after final horizontal placement, since the
+	// available width (and so line wrapping) depends on left position
+	var tiptop = p[1] - tipobj.offsetHeight;
+	var scrY = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
+	if (tiptop - scrY < 5) { // not enough room above in the visible viewport
 		tipobj.style.top = (p[1]+20) + "px";
 	} else {
-		tipobj.style.top = (p[1]-tipobj.offsetHeight) + "px";
+		tipobj.style.top = tiptop + "px";
 	}
 }
 
@@ -121,6 +151,15 @@ function tipout(e) {
 		curtipel.removeAttribute("aria-describedby");
 	}
 	curtipel = null;
+}
+// set up tip show/hide listeners on elements with data-tip or data-tiptemplate within base.
+// Skips form fields (data-tip there is used by the question entry tips)
+function setupTooltips(base) {
+	jQuery(base || 'body').find('[data-tip], [data-tiptemplate]')
+		.not('input, textarea, select, .tipready')
+		.addClass('tipready')
+		.on('mouseenter focus', function() { tipshow(this); })
+		.on('mouseleave blur', function() { tipout(); });
 }
 jQuery(function() {
 	jQuery(document).on('keyup', function(e) {
@@ -139,24 +178,133 @@ function popupwindow(id,content,width,height,scroll) {
 	if (scroll!=null && scroll==true) {
 		attr += ",scrollbars=1";
 	}
-
-	if (typeof(popupwins[id])!="undefined" && !popupwins[id].closed) {
-		popupwins[id].focus();
-        if (popupwins[id].location.href == content) {
-            return;
-        }
-	}
-	if (content.match(/^http/)) {
-		popupwins[id] = window.open(content,id,attr);
+	if (/^https?:\/\//i.test(content)) {
+		openPopupUrl(id, content, attr);
 	} else {
-		var win1 = window.open('',id,attr);
-		win1.document.write('<html><head><title>Popup</title></head><body>');
-		win1.document.write(content);
-		win1.document.write('</body></html>');
-		win1.document.close();
-		popupwins[id] = win1;
+		openPopupHtml(id, content, attr);
 	}
 }
+function openPopupUrl(id, url, attr) {
+	var existing = popupwins[id];
+	if (typeof existing != "undefined" && existing && !existing.closed) {
+		existing.focus();
+		try {
+			if (existing.location.href == url) {
+				return;
+			}
+		} catch (e) { } // cross-origin; just navigate it
+	}
+	popupwins[id] = window.open(url, id, attr);
+}
+/*
+ * Shows an HTML string in a popup window.  The HTML is placed in a sandboxed
+ * iframe (no allow-scripts, no allow-same-origin), so any script, event
+ * handler, or javascript: URL in it will not run, and it gets an opaque
+ * origin with no access to this page, cookies, or storage.
+ */
+function openPopupHtml(id, html, attr) {
+	var win = window.open('', id, attr);
+	if (!win) { return; } // popup blocked
+	try {
+		win.document.body;
+	} catch (e) {
+		// existing window with this name is showing a cross-origin page
+		win.close();
+		win = window.open('', id, attr);
+		if (!win) { return; }
+	}
+	var doc = win.document;
+	doc.open();
+	doc.write('<!DOCTYPE html><html lang="en"><head><title>Popup</title></head><body></body></html>');
+	doc.close();
+	doc.documentElement.style.height = '100%';
+	doc.body.style.cssText = 'margin:0;height:100%;';
+	var frame = doc.createElement('iframe');
+	frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+	frame.setAttribute('title', 'Popup');
+	frame.style.cssText = 'border:0;width:100%;height:100%;display:block;';
+	frame.srcdoc = html;
+	doc.body.appendChild(frame);
+	win.focus();
+	popupwins[id] = win;
+}
+function popupFeatures(spec) {
+	var allowedprops = ['popup','width','innerWidth','height','innerHeight','left','screenX','top','screenY','scrollbars'];
+	var parts = (spec || '').split(/,/);
+	var out = [];
+	for (var i=0; i<parts.length; i++) {
+		var pts = parts[i].split(/=/);
+		if (pts.length != 2) { continue; }
+		var key = pts[0].trim();
+		if (allowedprops.indexOf(key) === -1) { continue; }
+		var val = ((key == 'height' || key == 'innerHeight') && pts[1].trim() == 'fit') ?
+			window.innerHeight - 80 : parseInt(pts[1]);
+		if (!isNaN(val)) {
+			out.push(key + '=' + val);
+		}
+	}
+	return out.join(',');
+}
+function safePopupUrl(url) {
+	if (!url) { return null; }
+	try {
+		var u = new URL(url, document.baseURI);
+	} catch (e) {
+		return null;
+	}
+	return (u.protocol == 'http:' || u.protocol == 'https:') ? u.href : null;
+}
+/*
+ * Delegated handler for popups.  Any element with data-popup="width=..,height=.."
+ * opens a popup when clicked:
+ *   - <a href>: opens the href
+ *   - other elements: opens data-href
+ *   - data-popuphtml: HTML string to show instead, sandboxed (see openPopupHtml)
+ *   - data-popupname: optional window name, so the same popup can be reused
+ *   - data-popuprec="type-typeid", data-popuprecinfo: optional click tracking
+ * These attributes may come from user content, so URLs are limited to
+ * http(s) and window names are prefixed so they can't target _self/_top.
+ */
+jQuery(document).on('click.popup', '[data-popup]', function(e) {
+	var el = this;
+	if (jQuery(el).closest('.mce-content-body').length > 0) {
+		return; // in an inline editor
+	}
+	e.preventDefault();
+	var name = el.getAttribute('data-popupname');
+	if (name) {
+		name = name.replace(/[^\w\-]/g, '');
+	}
+	if (!name) {
+		if (!el.id) { el.id = 'link' + Math.random().toString(16).slice(2); }
+		name = el.id;
+	}
+	name = 'popup_' + name;
+	var features = popupFeatures(el.getAttribute('data-popup'));
+	var html = el.getAttribute('data-popuphtml');
+	var url = null;
+	if (html === null) {
+		url = safePopupUrl(el.tagName == 'A' ? el.getAttribute('href') : el.getAttribute('data-href'));
+		if (url === null) {
+			return false;
+		}
+	}
+	var rec = el.getAttribute('data-popuprec');
+	if (rec && typeof recclick == 'function') {
+		var dash = rec.indexOf('-');
+		if (dash > 0) {
+			recclick(rec.substring(0, dash), rec.substring(dash + 1),
+				el.getAttribute('data-popuprecinfo') || url || '',
+				jQuery(el).clone().find(".sr-only").remove().end().text());
+		}
+	}
+	if (html !== null) {
+		openPopupHtml(name, html, features);
+	} else {
+		openPopupUrl(name, url, features);
+	}
+	return false;
+});
 
 var inIframe = function() {
 	try {
@@ -320,8 +468,7 @@ function GB_show(caption,url,width,height,overlay,posstyle,showbelow,callback) {
 		document.getElementsByTagName("body")[0].appendChild(gb_window);
 		GB_loaded  = true;
 		jQuery("#GB_caption").on('mousedown touchstart', function(e) {
-			if (e.target.nodeName.toLowerCase()=='input' || e.target.nodeName.toLowerCase()=='button'
-				|| e.target.nodeName.toLowerCase()=='a') {
+			if (jQuery(e.target).closest('input,button,a').length > 0) {
 				return;
 			}
 			var gbwin = document.getElementById("GB_window");
@@ -390,7 +537,7 @@ function GB_show(caption,url,width,height,overlay,posstyle,showbelow,callback) {
         document.getElementById("GB_loading").style.display = 'none';
 	}
     jQuery("#GB_frameholder").isolatedScroll();
-    document.getElementById("GB_caption").innerHTML = '<span class="floatright"><a href="#" class="pointer" onclick="GB_hide();return false;" aria-label="Close">[X]</a></span><span id="GB_title">'+caption+'</span>';
+    document.getElementById("GB_caption").innerHTML = '<span class="floatright"><button type="button" class="closebtn" onclick="GB_hide()" aria-label="Close"></button></span><span id="GB_title">'+caption+'</span>';
 	if (url.match(/libtree/)) {
         document.getElementById("GB_footer").innerHTML = '<button type="button" class="primary" onclick="document.getElementById(\'GB_frame\').contentWindow.setlib()">Use Libraries</button> <button type=button onclick="GB_hide()">Close</button>';
 		var h = (self.innerHeight || (de&&de.clientHeight) || document.body.clientHeight) - 30;
@@ -415,6 +562,7 @@ function GB_show(caption,url,width,height,overlay,posstyle,showbelow,callback) {
         document.getElementById("GB_overlay").style.display = "block";
         document.getElementById("GB_footer").style.display = "block";
         document.getElementsByTagName("body")[0].style.overflow = "hidden";
+        GB_setinert(true);
     } else {
         document.getElementById("GB_overlay").style.display = "none";
         document.getElementById("GB_footer").style.display = "none";
@@ -482,10 +630,55 @@ function GB_show(caption,url,width,height,overlay,posstyle,showbelow,callback) {
             GB_retainfocus(evt);
         }
     });
+    $(document).off('focusin.GB');
+    if (overlay !== false) {
+        // backstop for focus moves that don't come from a Tab keydown
+        // (screen reader virtual cursor, programmatic focus, etc.)
+        $(document).on('focusin.GB', function(evt) {
+            var gbwin = document.getElementById("GB_window");
+            if (gbwin.style.display != "none" && !gbwin.contains(evt.target)) {
+                gbwin.focus();
+            }
+        });
+    }
     document.getElementById("GB_window").focus();
+}
+// Make everything outside the GB window inert (and hidden from AT) while a modal GB is open
+function GB_setinert(on) {
+    if (on) {
+        if (document.querySelector('[data-gbinert]')) { return; }
+        $("body").children().each(function() {
+            if (this.id == 'GB_window' || this.id == 'GB_overlay' || /^(SCRIPT|STYLE|LINK)$/.test(this.tagName)) {
+                return;
+            }
+            var $el = $(this);
+            $el.attr('data-gbinert', $el.attr('aria-hidden') === undefined ? '' : $el.attr('aria-hidden'))
+                .attr('aria-hidden', 'true').prop('inert', true);
+        });
+    } else {
+        $('[data-gbinert]').each(function() {
+            var prev = this.getAttribute('data-gbinert');
+            this.removeAttribute('data-gbinert');
+            this.inert = false;
+            if (prev === '') { this.removeAttribute('aria-hidden'); } else { this.setAttribute('aria-hidden', prev); }
+        });
+    }
 }
 function GB_doneload() {
 	document.getElementById("GB_loading").style.display = "none";
+	// keydown inside the iframe doesn't bubble to the parent document,
+	// so close on Escape from within the frame too (same-origin only)
+	try {
+		var gbframe = document.getElementById("GB_frame");
+		var gbdoc = gbframe && gbframe.contentDocument;
+		if (gbdoc) {
+			$(gbdoc).off('keydown.GB').on('keydown.GB', function(evt) {
+				if (evt.keyCode == 27 && document.getElementById("GB_window").style.display != "none") {
+					GB_hide();
+				}
+			});
+		}
+	} catch (e) {}
 }
 function GB_hide() {
     document.getElementById("GB_window").style.display = "none";
@@ -493,7 +686,8 @@ function GB_hide() {
         document.getElementById("GB_overlay").style.display = "none";
         document.getElementsByTagName("body")[0].style.overflow = "";
 	}
-    $(document).off('keydown.GB');
+    $(document).off('keydown.GB focusin.GB');
+    GB_setinert(false);
     if (GB_sourceel) {
         GB_sourceel.focus();
     }
@@ -501,14 +695,19 @@ function GB_hide() {
 }
 
 function GB_retainfocus(evt) {
+    var $tabbable = $("#GB_window").find("a[href],button,input,select,textarea,iframe,[tabindex]")
+        .filter(function() {
+            return !this.disabled && this.type != 'hidden' && this.tabIndex >= 0 && $(this).is(":visible");
+        });
+    if ($tabbable.length == 0) { return; }
     if (!document.getElementById("GB_window").contains(document.activeElement)) {
-        $("#GB_window").find("a,button,input").first().focus();
+        $tabbable.first().focus();
     } else {
-        if (evt.shiftKey && $("#GB_window").find("a,button,input").first()[0] == document.activeElement) {
-            $("#GB_window").find("a,button,input").last().focus();
+        if (evt.shiftKey && $tabbable.first()[0] == document.activeElement) {
+            $tabbable.last().focus();
             evt.preventDefault();
-        } else if (!evt.shiftKey && $("#GB_window").find("a,button,input").last()[0] == document.activeElement) {
-            $("#GB_window").find("a,button,input").first().focus();
+        } else if (!evt.shiftKey && $tabbable.last()[0] == document.activeElement) {
+            $tabbable.first().focus();
             evt.preventDefault();
         }
     }
@@ -570,21 +769,22 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		selector: selectorstr,
 		inline: inlinemode,
 		license_key: 'gpl',
-		cache_suffix: '?v=071126b',
+		cache_suffix: '?v=120926',
 		plugins: "lists advlist autolink image charmap anchor searchreplace code link media table rollups asciimath asciisvg attach snippet emoticons accordion ableplayer drawing mathquill" + (usertype>0?" courselink":""),
 		menubar: false,
 		toolbar1: "myEdit myInsert styles | bold italic underline subscript superscript | forecolor backcolor | snippet code",
 		toolbar2: " alignleft aligncenter alignright | bullist numlist outdent indent  | attach link unlink image | table | asciimath mathquill asciisvg | saveclose",
-		extended_valid_elements : 'iframe[src|width|height|name|align|allowfullscreen|frameborder|style|class],param[name|value],@[sscr],asvg[sscr|src|type|style|alt]',
+		extended_valid_elements : 'iframe[src|width|height|name|align|allowfullscreen|frameborder|style|clas|title|aria-label],param[name|value],@[sscr],asvg[sscr|src|type|style|alt]',
 		custom_elements: 'asvg',
-        content_css : staticroot+(cssmode==1?'/assessment/mathtest.css,':'/imascore.css,')+staticroot+'/themes/'+coursetheme,
+        content_css : inline ? '' : (staticroot+(cssmode==1?'/assessment/mathtest.css,':'/imascore.css,')+staticroot+'/themes/'+coursetheme),
 		AScgiloc : imasroot+'/filter/graph/svgimg.php',
 		mathquill_latex_endpoint : AMTcgiloc,
 		convert_urls: false,
 		file_picker_callback: filePickerCallBackFunc,
 		file_picker_types: 'file image',
 		a11y_advanced_options: true,
-		images_upload_handler: image_upload_handler,
+		// a question sandbox frame has no session, and proxies uploads through the page
+		images_upload_handler: (typeof window.editorUploadHandler === 'function') ? window.editorUploadHandler : image_upload_handler,
 		paste_data_images: true,
 		paste_postprocess: function (editor, args) {
 			const images = args.node.querySelectorAll('img');
@@ -605,6 +805,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		branding: false,
 		promotion: false,
 		sandbox_iframes: false,
+		draggable_modal: true,
 		resize: !inline ? "both" : false,
 		width: '100%',
 		height: 150,
@@ -616,6 +817,10 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		snippet_list: (tinymceUseSnippets==1)?imasroot+'/tinymce8/getsnippets.php':false,
         autolink_pattern: /^(https?:\/\/|www\.)(.+)$/i,
 		text_patterns: false,
+		iframe_template_callback: function (data) {
+			const title = data.title || _('Embedded media'); // Fallback title for accessibility
+			return `<iframe title="${title}" width="${data.width}" height="${data.height}" src="${data.source}" allowfullscreen="allowfullscreen"></iframe>`;
+		},
 		mobile: {
 			toolbar_mode: 'wrap'
 		},
@@ -635,10 +840,18 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 					dialogel.focus();
 				});
 			}
-			if (!inline) {
+			if (!editor.inline) {
 				var baseel = editor.getElement();
 				var textareaHeight = baseel.rows ? (baseel.rows-5)*16+108 : 400;
 				var desiredMinHeight = 150;
+				if (baseel.dataset.contentheight && editor.editorContainer) {
+					// size the content area to the requested height; add toolbar/statusbar chrome
+					var iframeel = editor.editorContainer.querySelector('.tox-edit-area__iframe');
+					if (iframeel) {
+						textareaHeight = parseInt(baseel.dataset.contentheight) +
+							editor.editorContainer.offsetHeight - iframeel.offsetHeight;
+					}
+				}
 				
 				if (textareaHeight > desiredMinHeight && editor.editorContainer) {
 					editor.editorContainer.style.height = textareaHeight + 'px';
@@ -707,6 +920,33 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 				e.preventDefault();
 			}
 		});
+		// The image plugin's upload tab has no hook for extra content, so add the
+		// "uploads are public" notice below its dropzone when this editor uploads publicly.
+		editor.on('OpenWindow', function() {
+			var uctx = getEditorUploadCtx();
+			// assessment uploads are private, so no "public" notice
+			if (!uctx || uctx.indexOf('assess.') === 0 || !window.editorPublicNotice) {
+				return;
+			}
+			var dialog = document.querySelector('.tox-dialog');
+			if (!dialog) { return; }
+			var addNotice = function() {
+				// image plugin dropzone, or the attach plugin's file input
+				var dz = dialog.querySelector('.tox-dropzone-container') ||
+					dialog.querySelector('#attach-upload');
+				if (dz && !dialog.querySelector('.editor-public-notice')) {
+					var n = document.createElement('div');
+					n.className = 'notice editor-public-notice';
+					n.textContent = window.editorPublicNotice;
+					dz.parentNode.insertBefore(n, dz.nextSibling);
+				}
+			};
+			addNotice();
+			// dropzone is rendered when the Upload tab is selected
+			var obs = new MutationObserver(addNotice);
+			obs.observe(dialog, {childList: true, subtree: true});
+			editor.once('CloseWindow', function() { obs.disconnect(); });
+		});
 		if (setupfunction) {
 			setupfunction.call(this, editor);
 		}
@@ -733,6 +973,10 @@ function filePickerCallBack(callback, value, meta) {
 			connector += "?type=files";
 			break;
 	}
+	var uploadctx = getEditorUploadCtx();
+	if (uploadctx) {
+		connector += "&ctx=" + encodeURIComponent(uploadctx);
+	}
 	tinyMCE.activeEditor.windowManager.openUrl({
 		url : connector,
 		title : 'File Manager',
@@ -748,7 +992,27 @@ function filePickerCallBack(callback, value, meta) {
         }
 	});
 }
-const image_upload_handler = (blobInfo, progress, isattach) => new Promise((resolve, reject) => {
+// Server-issued token (see header.php) letting course-page text editors store
+// uploads publicly.  Map of editor id -> token; absent means uploads are private.
+function getEditorUploadCtx() {
+	try {
+		if (window.editorUploadCtx && window.tinymce && tinymce.activeEditor) {
+			// '*' applies to editors whose ids aren't known in advance (assessments)
+			return window.editorUploadCtx[tinymce.activeEditor.id] || window.editorUploadCtx['*'] || '';
+		}
+	} catch (e) {}
+	return '';
+}
+// opts (for uploads proxied from a question sandbox frame, see AMhelpers2.js):
+//   ctx: upload context to use, in place of the active editor's
+//   sbx: ask for a URL the frame can load without a session
+const image_upload_handler = (blobInfo, progress, isattach, opts) => new Promise((resolve, reject) => {
+  // Inline SVGs (e.g. asciimath plugin's rendered equations) must stay as data: URIs.
+  // Resolving with the same data URI leaves the img src unchanged.
+  if (!isattach && blobInfo.blob().type === 'image/svg+xml') {
+	resolve('data:image/svg+xml;base64,' + blobInfo.base64());
+	return;
+  }
   const xhr = new XMLHttpRequest();
 
   xhr.withCredentials = false;
@@ -764,7 +1028,7 @@ const image_upload_handler = (blobInfo, progress, isattach) => new Promise((reso
 
   xhr.onload = () => {
     if (xhr.status === 403) {
-      reject({ message: 'HTTP Error: ' + xhr.statusText, remove: true });
+      reject({ message: _('Upload not permitted. If this page has been open for a long time, reload it and try again.'), remove: true });
       return;
     }
 
@@ -802,6 +1066,13 @@ const image_upload_handler = (blobInfo, progress, isattach) => new Promise((reso
 	formData.append('file', res, filename);
 	if (isattach === true) {
 		formData.append('type', 'attach');
+	}
+	var uploadctx = (opts && typeof opts.ctx === 'string') ? opts.ctx : getEditorUploadCtx();
+	if (uploadctx) {
+		formData.append('ctx', uploadctx);
+	}
+	if (opts && opts.sbx) {
+		formData.append('sbx', '1');
 	}
   	xhr.send(formData);
   });
@@ -946,13 +1217,15 @@ function togglevideoembed() {
 			jQuery(this).attr('aria-label',_("Embed video") + ' ' + jQuery(this).prev().text());
 		}
 	} else {
-		var href = jQuery(this).prev().attr('href');
+		var alink = jQuery(this).prev();
+		var href = alink.attr('href');
 		href = rewriteVideoUrl(href);
         var viframe = jQuery('<iframe/>', {
 			id: 'videoiframe'+id,
 			width: 640,
 			height: href.match(/ableplayer/)?530:400,
 			src: href,
+			title: _('Video') + ' ' + alink.text(),
 			frameborder: 0,
 			allowfullscreen: 1
         });
@@ -1082,6 +1355,20 @@ function supportsPdf() {
 	return false;
 }
 
+// External viewers fetch files from their own servers, without our session, so
+// user-signed getfile.php URLs need swapping for a short-lived session-less one.
+function getexternalviewurl(href, callback) {
+	var u = new URL(href);
+	if (!u.pathname.match(/\/getfile\.php$/) || !u.searchParams.has('u')) {
+		callback(href);
+		return;
+	}
+	u.searchParams.set('preview', 1);
+	jQuery.getJSON(u.href)
+		.done(function (data) { callback(data && data.url ? data.url : href); })
+		.fail(function () { callback(href); });
+}
+
 function togglefileembed(id, newstate) {
 	var els = jQuery('#fileiframe'+id);
     var toggleel = jQuery('#'+id);
@@ -1103,23 +1390,29 @@ function togglefileembed(id, newstate) {
       return; // want closed; already is  
     } else {
 		var href = toggleel.prev().attr('href');
+		// make abs
+		href = new URL(href, document.baseURI).href;
 		if (href.match(/\.(doc|docx|pdf|xls|xlsx|ppt|pptx)($|\?)/i)) {
-			var src;
-			if (href.match(/\.pdf/) && supportsPdf()) {
-				src = href;
-			} else if (href.match(/\.(doc|docx|xls|xlsx|ppt|pptx)($|\?)/i)) {
-				src = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(href);
-			} else {
-				src = 'https://docs.google.com/gview?embedded=true&url=' + encodeURIComponent(href);
-			}
-			jQuery('<iframe/>', {
+			var iframe = jQuery('<iframe/>', {
 				id: 'fileiframe'+id,
 				width: "90%",
 				height: 600,
-				src: src,
 				frameborder: 0,
 				allowfullscreen: 1
 			}).insertAfter(toggleel);
+			if (href.match(/\.pdf/) && supportsPdf()) {
+				iframe.attr('src', href);
+			} else {
+				var viewer;
+				if (href.match(/\.(doc|docx|xls|xlsx|ppt|pptx)($|\?)/i)) {
+					viewer = 'https://view.officeapps.live.com/op/embed.aspx?src=';
+				} else {
+					viewer = 'https://docs.google.com/gview?embedded=true&url=';
+				}
+				getexternalviewurl(href, function (url) {
+					iframe.attr('src', viewer + encodeURIComponent(url));
+				});
+			}
 		} else if (href.match(/\.(heic)($|\?)/i)) {
 			jQuery('<div>', {
 				id: 'fileiframe' + id,
@@ -1240,7 +1533,7 @@ function addmultiselect(el,n) {
 	var val = jQuery('#'+n).val();
 	var txt = jQuery('#'+n+' option[value='+val+']').prop('disabled',true).html();
 	if (val != 'null') {
-		p.append('<div class="multiselitem"><span class="right"><a href="#" onclick="removemultiselect(this);return false;">Remove</a></span><input type="hidden" name="'+n+'[]" value="'+val+'"/>'+txt+'</div>');
+		p.append('<div class="multiselitem"><span class="right"><button type="button" class="linkbutton" onclick="removemultiselect(this);return false;">Remove</button></span><input type="hidden" name="'+n+'[]" value="'+val+'"/>'+txt+'</div>');
 	}
 	jQuery('#'+n).val('null');
 }
@@ -1330,17 +1623,90 @@ function sendLTIresizemsg() {
 	}
 }
 
+// The element of this document whose frame holds the message sender src,
+// either as its own window or nested at any depth inside it. Returns null if
+// src is not inside this page (this window, an ancestor, an opener, a frame
+// of another page), and false if it is, or may be, but the holder can't be
+// found - callers must treat false as untrusted.
+// Walks up from the sender with no depth cap: parent is readable across
+// origins, and the chain always ends at top, whose parent is itself.
+function frameHoldingSource(src) {
+	try {
+		while (src && src !== window) {
+			var p = src.parent;
+			if (!p) { return false; } // discarded frame: can't tell where it was
+			if (p === window) {
+				// src is a child of this window; find the element holding it
+				var els = document.querySelectorAll('iframe,frame,object');
+				for (var i = 0; i < els.length; i++) {
+					if (els[i].contentWindow === src) { return els[i]; }
+				}
+				return false; // e.g. an <embed>, which has no contentWindow
+			}
+			if (p === src) { return null; } // reached top: not in this page
+			src = p;
+		}
+	} catch (e) {
+		return false;
+	}
+	return null;
+}
+
+// True if a message came from a question sandbox frame or a sandboxed
+// jsxgraph board's frame (see both in AMhelpers2.js), or a frame inside one.
+// Those run untrusted question script, and talk to the page only through
+// their own protocol, so the generic handlers - which resize frames,
+// or set answer box values - must ignore them.
+function isQuestionSandboxSource(src) {
+	var holder = frameHoldingSource(src);
+	if (holder === false) { return true; } // can't tell; treat as untrusted
+	return !!holder && jQuery(holder).is('.qsandbox-frame,.jsxsandbox-frame');
+}
+
+// May a message from src set the value of el (imathas.update)? A frame that
+// is in a question may only set inputs of that same question: what it shows
+// is up to the question's writer, who has no say over other questions.
+// Messages that aren't from a frame in a question (this page, the page
+// embedding it, frames in other content) may set any.
+function messageMaySetInput(src, el) {
+	var frame = frameHoldingSource(src);
+	if (frame === false) { return false; }
+	var qwrap = frame ? jQuery(frame).closest('[id^="questionwrap"]')[0] : null;
+	return !qwrap || jQuery.contains(qwrap, el);
+}
+
+// The element with this id, if it is the frame src itself is the window of.
+// Resize messages name the frame to resize by id; a sender may only resize
+// its own frame, not any element it can name.
+function senderFrameById(id, src) {
+	var el = document.getElementById(String(id));
+	return (el && src && el.contentWindow === src) ? el : null;
+}
+
 jQuery(document).ready(function($) {
 	$(window).on("message", function(e) {
+		if (isQuestionSandboxSource(e.originalEvent.source)) {
+			return;
+		}
 		if (typeof e.originalEvent.data=='string' && e.originalEvent.data.match(/lti\.frameResize/)) {
 			var edata = JSON.parse(e.originalEvent.data);
 			if ("frame_id" in edata) {
-                $("#"+edata["frame_id"]).height(edata.height);
-                if (edata.wrapheight) {
-                    $("#"+edata["frame_id"]+"wrap").height(edata.wrapheight);
-                }
+				var frame = senderFrameById(edata["frame_id"], e.originalEvent.source);
+				if (frame) {
+					$(frame).height(edata.height);
+					if (edata.wrapheight) {
+						// the wrapper div around an embedded question (see filter.php)
+						var wrap = frame.parentNode;
+						if (wrap && wrap.id === String(edata["frame_id"]) + "wrap") {
+							$(wrap).height(edata.wrapheight);
+						}
+					}
+				}
 			} else if ("iframe_resize_id" in edata) {
-				$("#"+edata["iframe_resize_id"]).height(edata.height);
+				var frame = senderFrameById(edata["iframe_resize_id"], e.originalEvent.source);
+				if (frame) {
+					$(frame).height(edata.height);
+				}
 			} else {
 				var frames = document.getElementsByTagName('iframe');
 				for (var i = 0; i < frames.length; i++) {
@@ -1354,24 +1720,83 @@ jQuery(document).ready(function($) {
 			}
 		} else if (typeof e.originalEvent.data=='string' && e.originalEvent.data.match(/\[iFrameSizer\]/)) {
 			var edata = e.originalEvent.data.substr("[iFrameSizer]".length).split(":");
-			$("#"+edata[0]).height(edata[1]);
+			var frame = senderFrameById(edata[0], e.originalEvent.source);
+			if (frame) {
+				$(frame).height(edata[1]);
+			}
 		} else if (typeof e.originalEvent.data=='string' && e.originalEvent.data.match(/imathas\.update/)) {
 			var edata = JSON.parse(e.originalEvent.data);
+			var target = null;
 			if ("qn" in edata) {
-				var qn = edata['qn'].replace(/[^\d]/, "");
+				var qn = String(edata['qn']).replace(/[^\d]/, "");
 				if (qn != "") {
-					$("#qn"+qn).val(edata['value']).trigger('change');
+					target = document.getElementById("qn"+qn);
 				}
 			} else {
-				var id = edata['id'].replace(/[^\w\-]/, "");
-				if ($("#"+id).hasClass("allowupdate")) {
-					$("#"+id).val(edata['value']).trigger('change');;
+				var id = String(edata['id']).replace(/[^\w\-]/, "");
+				target = document.getElementById(id);
+				if (target && !$(target).hasClass("allowupdate")) {
+					target = null;
 				}
+			}
+			if (target && messageMaySetInput(e.originalEvent.source, target)) {
+				$(target).val(edata['value']).trigger('change');
 			}
 		}
 	});
 });
 
+
+function setupCopyTableButtons(base) {
+	$(base).find('button.copytablebtn').not('.prepped').each(function(i,btn) {
+		$(btn).addClass('prepped').on('click', function() {
+			var wrap = $(btn).closest('div.copytablewrap');
+			var tb = wrap.find('table').get(0);
+			var rows = [];
+			if (tb) {
+				for (var i = 0; i < tb.rows.length; i++) {
+					var row = [];
+					for (var j = 0; j < tb.rows[i].cells.length; j++) {
+						var c = tb.rows[i].cells[j];
+						row.push(c.textContent.replace(/\s+/g, ' ').trim());
+						for (var k = 1; k < (parseInt(c.colSpan) || 1); k++) {
+							row.push('');
+						}
+					}
+					rows.push(row.join('\t'));
+				}
+			} else {
+				// showdataarray list: one value per line, regardless of visual columns
+				var items = wrap.find('ul.dataarray > li');
+				if (items.length == 0) { return; }
+				items.each(function() {
+					rows.push(this.textContent.replace(/\s+/g, ' ').trim());
+				});
+			}
+			var t = rows.join('\n');
+			var orig = btn.textContent;
+			var done = function() {
+				btn.textContent = btn.getAttribute('data-copied') || _('Copied!');
+				setTimeout(function() { btn.textContent = orig; }, 1500);
+			};
+			var fallback = function() {
+				var a = document.createElement('textarea');
+				a.value = t;
+				a.style.position = 'fixed';
+				a.style.opacity = 0;
+				document.body.appendChild(a);
+				a.select();
+				try { document.execCommand('copy'); done(); } catch (e) {}
+				document.body.removeChild(a);
+			};
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(t).then(done, fallback);
+			} else {
+				fallback();
+			}
+		});
+	});
+}
 
 function initlinkmarkup(base) {
 	if (typeof isImathasAssessment != 'undefined') {
@@ -1386,7 +1811,8 @@ function initlinkmarkup(base) {
 	setIframeSpinner(base);
     setupToggler(base);
 	setupToggler2(base);
-    setupPopuplinks(base);
+	setupCopyTableButtons(base);
+	setupTooltips(base);
     //setupToggleResize(base);
 	$(base).fitVids();
     resizeResponsiveIframes(base, true);
@@ -1415,6 +1841,9 @@ function setIframeSpinner(base) {
         $(el).on("load", function() {
             this.style.backgroundImage = 'none';
         });
+		if (!el.title) {
+			el.title = _('Embedded content');
+		}
     });
 }
 
@@ -1507,7 +1936,11 @@ jQuery(document).ready(function($) {
 		var $ancestor = $el.parent();
 		while (parentBg === 'rgba(0, 0, 0, 0)' || parentBg === 'transparent') {
 			$ancestor = $ancestor.parent();
-			if (!$ancestor.length) break;
+			// stop at the document node (parent of <html>), which has no styles
+			if (!$ancestor.length || $ancestor[0].nodeType !== 1) {
+				parentBg = 'Canvas'; // everything was transparent; use page background
+				break;
+			}
 			parentBg = $ancestor.css('background-color');
 		}
 		$el.css('background-color', parentBg);
@@ -1584,45 +2017,45 @@ function setupToggler(base) {
 	});
 }
 
+// .togglecontrol: clicking shows/hides the element named in aria-controls.
+// Behavior is a delegated handler (below), so it works on content added later;
+// this just fills in aria-expanded where the markup didn't set it.
 function setupToggler2(base) {
-	$(base).find(".togglecontrol:not(.togglerinit)").each(function() {
-		$(this).addClass("togglerinit").attr("aria-expanded", false)
-		.on("click keydown", function(e) {
-			if (e.type=="click" || e.which==13) {
-				var targ = $("#"+$(this).attr("aria-controls"));
-				if ($(this).attr("aria-expanded") == "true") {
-					$(this).attr("aria-expanded", false);
-					targ.hide();
-				} else {
-					$(this).attr("aria-expanded", true);
-					targ.show();
-				}
-                sendLTIresizemsg();
-				return false;
-			}
-		});
-	});
+	$(base).find(".togglecontrol:not([aria-expanded])").attr("aria-expanded", false);
 }
-function setupPopuplinks(base) {
-    var allowedprops = ['popup','width','innerWidth','height','innerHeight','left','screenX','top','screenY'];
-	$(base).find("a[data-popup]").each(function(i,el) {
-		if (!el.id) { el.id = 'link' + Math.random().toString(16).slice(2); }
-        $(el).off("click.popup").on("click.popup", function(e) {
-            e.preventDefault();
-            var attr = el.getAttribute('data-popup').split(/,/);
-            var attrout = [];
-            for (let i=0;i < attr.length; i++) {
-                let pts = attr[i].split(/=/);
-                if (pts.length == 2 && allowedprops.includes(pts[0])) {
-                    attrout.push(pts[0] + '=' + parseInt(pts[1]));
-                }
-            }
-            console.log(attrout.join(','));
-            window.open(el.href, 'popup_'+el.id, attrout.join(','));
-            return false;
-        });
-    });
+// swap a [+] / [-] marker in the control's text, if it has one
+function toggleControlMarker(el, expanded) {
+	var from = expanded ? '[+]' : '[-]';
+	var to = expanded ? '[-]' : '[+]';
+	var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+	var node;
+	while ((node = walker.nextNode())) {
+		if (node.nodeValue.indexOf(from) !== -1) {
+			node.nodeValue = node.nodeValue.replace(from, to);
+			return;
+		}
+	}
 }
+jQuery(document).on('click.togglecontrol keydown.togglecontrol', '.togglecontrol', function(e) {
+	if (e.type == 'keydown') {
+		// buttons and links already turn Enter/Space into a click
+		if (this.tagName == 'BUTTON' || this.tagName == 'A' || (e.which != 13 && e.which != 32)) {
+			return;
+		}
+	}
+	e.preventDefault();
+	var expand = (this.getAttribute('aria-expanded') != 'true');
+	this.setAttribute('aria-expanded', expand ? 'true' : 'false');
+	var targ = document.getElementById(this.getAttribute('aria-controls'));
+	if (targ) {
+		jQuery(targ).toggle(expand);
+	}
+	toggleControlMarker(this, expand);
+	if (typeof sendLTIresizemsg == 'function') {
+		sendLTIresizemsg();
+	}
+	return false;
+});
 
 //generic grouping block toggle
 function groupToggleAll(dir) {
@@ -1705,7 +2138,7 @@ jQuery('input.filealt').each(function(i,el) { initFileAlt(el);});
         "iframe[src*='youtube.com']",
         "iframe[src*='youtube-nocookie.com']",
         "iframe[src*='loom.com']",
-		"iframe[src*='ableplayer.php'"
+        "iframe[src*='ableplayer.php']"
       ];
 
       var $allVideos = $(this).find(selectors.join(','));
@@ -1798,8 +2231,7 @@ jQuery(document).ready(function($) {
 		}
 		e.preventDefault();
 	}
-	$("#topnavmenu").on("click", toggleHeaderMobileMenuList)
-	   .on("keydown", function(e) { if (e.which===13 || e.which==32) { toggleHeaderMobileMenuList(e);}});
+	$("#topnavmenu").on("click", toggleHeaderMobileMenuList);
 });
 var sagecellcounter = 0;
 function initSageCell(base) {
@@ -2193,6 +2625,57 @@ $(function() {
 			$("div.scrollpane[tabindex=-1]").first().focus();
 		} else if ($("div.pagetitle").length > 0) {
 			$("div.pagetitle").attr("tabindex","-1").focus();
+		} else if ($("#header").length > 0) {
+			$("#header").attr("tabindex","-1").focus();
+		} else if ($("h1").length > 0) {
+			$("h1").attr("tabindex","-1").focus();
 		}
 	});
+});
+
+// Label each body cell of a table with its column header text, as data-label,
+// for layouts that reflow a table into cards on narrow screens (table.narrowcards
+// in imascore.css). The label is the header text up to the first <br>, ignoring
+// .sr-only text; th.nolabel gives no label. If a header has class cardtitle, that
+// column's cells get class cardtitle (and no label) and cells in earlier columns
+// get cardlead.
+function labelTableCells(tbl) {
+	var hdrrow = tbl.querySelector("thead tr");
+	if (!hdrrow) { return; }
+	var labels = [], titlecol = -1, col = 0, tmp = document.createElement("template");
+	Array.prototype.forEach.call(hdrrow.cells, function(th) {
+		var label = "";
+		if (!th.classList.contains("nolabel")) {
+			tmp.innerHTML = th.innerHTML.split(/<br\s*\/?>/i)[0];
+			tmp.content.querySelectorAll(".sr-only").forEach(function(el) { el.remove(); });
+			label = tmp.content.textContent.replace(/\s+/g, " ").trim();
+		}
+		if (titlecol < 0 && th.classList.contains("cardtitle")) {
+			titlecol = col;
+		}
+		for (var i = 0; i < th.colSpan; i++) {
+			labels[col++] = label;
+		}
+	});
+	tbl.querySelectorAll("tbody tr").forEach(function(tr) {
+		col = 0;
+		Array.prototype.forEach.call(tr.cells, function(cell) {
+			if (cell.tagName === "TD" && cell.colSpan === 1) {
+				if (col === titlecol) {
+					cell.classList.add("cardtitle");
+				} else {
+					if (labels[col]) {
+						cell.setAttribute("data-label", labels[col]);
+					}
+					if (col < titlecol) {
+						cell.classList.add("cardlead");
+					}
+				}
+			}
+			col += cell.colSpan;
+		});
+	});
+}
+document.addEventListener("DOMContentLoaded", function() {
+	document.querySelectorAll("table.narrowcards").forEach(labelTableCells);
 });

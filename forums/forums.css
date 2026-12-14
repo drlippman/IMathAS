@@ -86,6 +86,10 @@ span.leftbtns img {
 	border-radius: 4px 4px 0 0;
 	box-shadow: 0 0 4px 0px rgba(255,0,0,0.75);
 }
+.postwrap.curactive {
+	border-radius: 4px 4px 0 0;
+	box-shadow: 0 0 0 2px #1E74D1;
+}
 .newglow.curactive {
-	box-shadow: 0 0 6px 0px #F00;
+	box-shadow: 0 0 6px 1px #F00;
 }

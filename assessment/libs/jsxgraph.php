@@ -48,6 +48,7 @@ $allowedmacros[] = "jsxSuspendUpdate";
 $allowedmacros[] = "jsxUnsuspendUpdate";
 $allowedmacros[] = "jsxSetChild";
 
+// also used by assess2/jsxframe.php
 function jsx_getlibrarylink() {
 	return $GLOBALS['staticroot'] . '/assessment/libs/jsxgraphcore.js?v=100626';
 	//return "https://cdn.jsdelivr.net/npm/jsxgraph@1.12.2/distrib/jsxgraphcore.js";
@@ -277,7 +278,7 @@ function jsxPoint(&$board, $param, $ops=array()) {
 		$size = isset($ops['size']) ? $ops['size'] : 2;
 		$face = isset($ops['face']) ? $ops['face'] : 'circle';
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 		$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
@@ -385,7 +386,7 @@ function jsxGlider (&$board, $param, $ops=array()) {
 	$inputerror = false;
 
 	// Validate input values
-	if (!is_array($param) && count($param) != 2) {
+	if (!is_array($param) || count($param) != 2) {
 		$inputerror = true;
 	} else if(!is_jsxpoint($param[0]) || !is_jsxobjectref($param[1])) {
 		$inputerror = true;
@@ -399,7 +400,7 @@ function jsxGlider (&$board, $param, $ops=array()) {
 		$size = isset($ops['size']) ? $ops['size'] : 2;
 		$face = isset($ops['face']) ? $ops['face'] : 'circle';
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 		$snapSizeX = isset($ops['xsnapsize']) ? $ops['xsnapsize'] : 1;
@@ -461,7 +462,7 @@ function jsxGlider (&$board, $param, $ops=array()) {
 		} 
 		
 		// If answerbox option provided, link the point to the answerbox
-		if (isset($ops['answerbox'])) {
+		if (isset($ops['answerbox']) && is_array($ops['answerbox']) && count($ops['answerbox']) > 0) {
 			
 			if (count($ops['answerbox']) == 1) {
 				$box = $ops['answerbox'][0] - 1;
@@ -505,7 +506,7 @@ function jsxIntersection(&$board, $param, $ops=array()) {
 		$size = isset($ops['size']) ? $ops['size'] : 2;
 		$face = isset($ops['face']) ? $ops['face'] : 'circle';
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 		$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
@@ -587,20 +588,20 @@ function jsxCircle(&$board, $param, $ops=array()) {
 	$fillopacity = isset($ops['fillopacity']) ? $ops['fillopacity'] : 0.3;
 	$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
 
-	if (count($param) == 3 && is_jsxpoint($param[0]) && is_jsxpoint($param[1]) && is_jsxpoint($param[2])) {
+	if (is_array($param) && count($param) == 3 && is_jsxpoint($param[0]) && is_jsxpoint($param[1]) && is_jsxpoint($param[2])) {
 		// Circle through three points
 		$out .= "board_{$boardID}.create('circle', [";
 		$out .= jsx_pointToJS($param[0]).", ";
 		$out .= jsx_pointToJS($param[1]).", ";
 		$out .= jsx_pointToJS($param[2])."], ";
 		
-	} else if (count($param) == 2 && is_jsxpoint($param[0]) && is_jsxpoint($param[1])) {
+	} else if (is_array($param) && count($param) == 2 && is_jsxpoint($param[0]) && is_jsxpoint($param[1])) {
 		
 		// Circle with center and point
 		$out .= "board_{$boardID}.create('circle', [";
 		$out .= jsx_pointToJS($param[0]).", ".jsx_pointToJS($param[1])."], ";
 
-	} else if (count($param) == 2 && is_jsxpoint($param[0]) && is_jsxvalue($param[1])) {
+	} else if (is_array($param) && count($param) == 2 && is_jsxpoint($param[0]) && is_jsxvalue($param[1])) {
 		// Circle with center and radius
 		$out .= "board_{$boardID}.create('circle', [";
 		$out .= jsx_pointToJS($param[0]).", ".jsx_valueToJS($param[1])."], ";
@@ -678,7 +679,7 @@ function jsxPolygon (&$board, $param, $ops=array()) {
 		$fillopacity = isset($ops['fillopacity']) ? $ops['fillopacity'] : 0.4;
 		$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
@@ -775,7 +776,7 @@ function jsxLine (&$board, $param, $ops=array()) {
 		$dash = isset($ops['dash']) ? $ops['dash'] : 0;
 		$width = isset($ops['width']) ? $ops['width'] : 2;
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 		$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
@@ -835,12 +836,13 @@ function jsxImage (&$board, $param, $ops=array()) {
 	} else {
 		if (!is_string($param[0]) || !is_jsxpoint($param[1]) || !is_jsxpoint($param[2])) {
             $inputerror = true;
-        }
-        if (substr($param[0],0,4) === '<img') {
-            $param[0] = preg_replace('/^.*src="(.*?)".*$/', '$1', $param[0]);
-        }
-        if (substr($param[0],0,4) !== 'http') {
-            $inputerror = true;
+        } else {
+            if (substr($param[0],0,4) === '<img') {
+                $param[0] = preg_replace('/^.*src="(.*?)".*$/', '$1', $param[0]);
+            }
+            if (substr($param[0],0,4) !== 'http') {
+                $inputerror = true;
+            }
         }
 	}
 
@@ -850,7 +852,7 @@ function jsxImage (&$board, $param, $ops=array()) {
 		$highlight = isset($ops['highlight']) ? jsx_getbool($ops['highlight']) : 'false';
 		$fixed = isset($ops['fixed']) ? jsx_getbool($ops['fixed']) : 'true';
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
         $fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : 'black';
 		$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
@@ -921,7 +923,7 @@ function jsxSegment (&$board, $param, $ops=array()) {
 		$dash = isset($ops['dash']) ? $ops['dash'] : 0;
 		$width = isset($ops['width']) ? $ops['width'] : 2;
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 		$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
@@ -997,7 +999,7 @@ function jsxRay (&$board, $param, $ops=array()) {
 		$dash = isset($ops['dash']) ? $ops['dash'] : 0;
 		$width = isset($ops['width']) ? $ops['width'] : 2;
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 		$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
@@ -1080,7 +1082,7 @@ function jsxVector (&$board, $param, $ops=array()) {
 		$dash = isset($ops['dash']) ? $ops['dash'] : 0;
 		$width = isset($ops['width']) ? $ops['width'] : 2;
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 
@@ -1136,7 +1138,7 @@ function jsxTangent(&$board, $param, $ops=array()) {
 		$dash = isset($ops['dash']) ? $ops['dash'] : 0;
 		$width = isset($ops['width']) ? $ops['width'] : 2;
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = !empty($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 		$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
@@ -1199,7 +1201,7 @@ function jsxIntegral (&$board, $param, $ops=array()) {
 		$color = isset($ops['color']) ? $ops['color'] : 'blue';
 		$fillopacity = isset($ops['fillopacity']) ? $ops['fillopacity'] : 0.4;
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 
@@ -1272,7 +1274,7 @@ function jsxRiemannSum (&$board, $param, $ops=array()) {
 		$fillcolor = isset($ops['fillcolor']) ? $ops['fillcolor'] : $color;
 		$fillopacity = isset($ops['fillopacity']) ? $ops['fillopacity'] : 0.4;
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 
@@ -1505,7 +1507,7 @@ function jsxAngle (&$board, $param, $ops=array()) {
 		$fillcolor = isset($ops['fillcolor']) ? $ops['fillcolor'] : 'orange';
 		$fillopacity = isset($ops['fillopacity']) ? $ops['fillopacity'] : 0.5;
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 
@@ -1563,12 +1565,12 @@ function jsxFunction(&$board, $f, $ops=array()) {
 	$width = isset($ops['width']) ? $ops['width'] : 2;
 	$dash = isset($ops['dash']) ? $ops['dash'] : 0;
 	$haslabel = isset($ops['label']) ? 'true' : 'false';
-	$label = isset($ops['label']) ? $ops['label'] : '';
+	$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 	$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 	$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : '16';
-	$isBounds = (isset($ops['domain']) && count($ops['domain']) == 2) ? true : false;
+	$isBounds = (isset($ops['domain']) && is_array($ops['domain']) && count($ops['domain']) == 2) ? true : false;
 	$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
-	$arialabel = isset($ops['arialabel']) ? $ops['arialabel'] : $label;
+	$arialabel = (isset($ops['arialabel']) && (is_string($ops['arialabel']) || is_numeric($ops['arialabel']))) ? (string)$ops['arialabel'] : $label;
 
 	if ($arialabel !== '') {
 		if (count(jsx_getobjectreferences($arialabel)) > 0) {
@@ -1655,7 +1657,7 @@ function jsxParametric (&$board, $param, $ops=array()) {
 		$width = isset($ops['width']) ? $ops['width'] : 2; // width of graph
 		$dash = isset($ops['dash']) ? $ops['dash'] : 0;
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : $color;
 		$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
@@ -1721,7 +1723,7 @@ function jsxPolar (&$board, $rule, $ops = array()) {
 		$tStart = isset($ops['domain'][0]) ? $ops['domain'][0] : 0; // start value of t
 		$tEnd = isset($ops['domain'][1]) ? $ops['domain'][1] : 6.283185307; // end value of t
 		$haslabel = isset($ops['label']) ? 'true' : 'false';
-		$label = isset($ops['label']) ? $ops['label'] : '';
+		$label = (isset($ops['label']) && (is_string($ops['label']) || is_numeric($ops['label']))) ? (string)$ops['label'] : '';
 		$fontsize = isset($ops['fontsize']) ? $ops['fontsize'] : 16;
 		$fontcolor = isset($ops['fontcolor']) ? $ops['fontcolor'] : 'black';
 		$visible = isset($ops['visible']) ? jsx_getbool($ops['visible']) : 'true';
@@ -1848,15 +1850,15 @@ function jsxBoard($type, $ops=array()) {
 function jsx_getscript () {
 	
 	if (isset($GLOBALS['assessUIver']) && $GLOBALS['assessUIver'] > 1) {
-		return '<script type="text/javascript" src="'.jsx_getlibrarylink().'"></script>' .
-            '<script type="text/javascript">
+		return '<script type="text/javascript" data-jsxlib="1" src="'.jsx_getlibrarylink().'"></script>' .
+            '<script type="text/javascript" data-jsxlib="1">
             if ($("head").find("link[href*=jsxgraph]").length == 0) {
                 $("<link/>", {rel: "stylesheet", href: "'.jsx_getcsslink().'"}).appendTo("head");
             }
             </script>';	
 	} else {
 		return 
-			'<script type="text/javascript">if (typeof JXG === "undefined" && typeof JXGscriptloaded === "undefined") {
+			'<script type="text/javascript" data-jsxlib="1">if (typeof JXG === "undefined" && typeof JXGscriptloaded === "undefined") {
 			var jsxgloadscript = document.createElement("script");
 			jsxgloadscript.src = "'.jsx_getlibrarylink().'";
 			document.getElementsByTagName("head")[0].appendChild(jsxgloadscript);
@@ -1904,6 +1906,8 @@ function jsx_getscript () {
 // Set up a board. Auxillary functions
 function jsx_setupboard ($label, $width, $height, $centered, $description = '') {
 	
+	$width = (is_numeric($width) && $width > 0) ? $width : 350;
+	$height = (is_numeric($height) && $height > 0) ? $height : 350;
 	$cntrd = $centered === 'true' ? "margin:auto;" : "";
 	$ratio = 100 * ($height / $width);
   
@@ -1919,8 +1923,9 @@ function jsx_setupboard ($label, $width, $height, $centered, $description = '') 
 	$out .= "<div id='jxgboard_{$label}' style='background-color:#FFF; width:100%; height:0px; padding-bottom:{$ratio}%;'></div>";
 	$out .= "</div>";
   
-	// Start script
-	$out .= "<script type='text/javascript'>";
+	// Start script. data-jsxboard marks it for QuestionHtmlGenerator, which runs
+	// it in a sandboxed iframe when question scripts are disabled
+	$out .= "<script type='text/javascript' data-jsxboard='{$label}'>";
   
 	// We build construction function inline, push function to initstack to load async
 	$out .= "function makeBoard{$label}() {";
@@ -2137,6 +2142,16 @@ function jsx_createpolarboard ($label, $ops=array()) {
 	$rInc = isset($ops['r'][1]) ? (float) $ops['r'][1] : 1;
 	$thetaType = isset($ops['theta'][0]) ? $ops['theta'][0] : 'radian';
 	$thetaInc = isset($ops['theta'][1]) ? (float) $ops['theta'][1] : 1;
+	if (!is_finite($rmax) || $rmax <= 0) { $rmax = 5; }
+	if (!is_finite($rInc) || $rInc <= 0 || ($rmax / $rInc) > 500) { $rInc = max(1, $rmax / 5); }
+	if (!is_finite($thetaInc) || $thetaInc == 0) { $thetaInc = 1; }
+	if ($thetaType == 'pi' || $thetaType == 'custom') {
+		if ($thetaInc < 0 || $thetaInc > 360) { $thetaInc = 1; }
+	} else if ($thetaType == 'degrees') {
+		if (360 / abs($thetaInc) > 500) { $thetaInc = 15; }
+	} else {
+		if (6.283185307 / abs($thetaInc) > 500) { $thetaInc = 1; }
+	}
 
 	$rMaxBoard = 1.2 * $rmax;
 	$rMaxLabel = 1.1 * $rmax;

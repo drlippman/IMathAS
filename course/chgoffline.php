@@ -94,7 +94,7 @@ if (isset($_POST['checked'])) { //form submitted
 			if ($_POST['sdatetype']=='0') {
 				$showdate = 0;
 			} else {
-				$showdate = parsedatetime($_POST['sdate'],$_POST['stime'],0);
+				$showdate = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '',0);
 			}
 			$sets[] = "showdate=?";
 			$qarr[] = $showdate;
@@ -176,7 +176,7 @@ if (count($gbitems)==0) {
 	echo '<div class="cpmid"><a href="uploadmultgrades.php?cid='.$cid.'">Upload multiple offline grades</a></div>';
 }
 ?>
-Check: <a href="#" onclick="return chkAllNone('mainform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('mainform','checked[]',false)">None</a>
+Check: <button type="button" class="linkbutton" onclick="return chkAllNone('mainform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('mainform','checked[]',false)">None</button>
 
 <ul class=nomark>
 
@@ -203,10 +203,9 @@ foreach($gbitems as $id=>$name) {
 	<td role=group aria-labelledby="opshowafter">
 		<label><input type=radio name="sdatetype" value="0"/> Always</label><br/>
 		<input type=radio name="sdatetype" value="sdate" checked="checked" aria-label="Date"/>
-		<input type=text size=10 name=sdate value="<?php echo $sdate;?>" aria-label="show after date">
-		<a href="#" onClick="displayDatePicker('sdate', this); return false">
-		<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-		at <input type=text size=10 name=stime value="<?php echo $stime;?>" aria-label="show after time">
+		<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="show after date">
+		<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+		at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="show after time">
 	</td>
 </tr>
 <tr>

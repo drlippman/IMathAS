@@ -27,8 +27,10 @@ $vueData = array(
 	'edate' => $edate,
 	'etime' => $etime,
 	'datesbylti' => intval($line['date_by_lti']),
+	'sectionDates' => $sectionDatesData,
+	'sectionOptions' => $sectionOptions,
 	'allowpractice' => $line['reviewdate']>0,
-	'displaymethod' => $line['displaymethod'],
+	'displaymethod' => ($line['displaymethod'] === 'drill') ? 'skip' : $line['displaymethod'],
 	'subtype' => ($line['displaymethod'] === 'drill') ? 'drill' : $line['submitby'],
 	'drillstyle' => $line['drilljson']['style'],
 	'drilln' => $line['drilljson']['n'],
@@ -156,10 +158,9 @@ $vueData = array(
 				<input type=radio name="sdatetype" value="sdate" v-model="sdatetype"/>
 				<?php echo _('Available after');?>
 			</label>
-			<input type=text size=10 name="sdate" v-model="sdate" aria-label="<?php echo _('show after date');?>">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=8 name=stime v-model="stime" aria-label="<?php echo _('show after time');?>">
+			<input type=text class=dateinput name="sdate" v-model="sdate" aria-label="<?php echo _('show after date');?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime v-model="stime" aria-label="<?php echo _('show after time');?>">
 		</span><br class="form"/>
 
 		<span class=form id=untillabel><?php echo _('Available Until');?>:</span>
@@ -172,10 +173,65 @@ $vueData = array(
 				<input type=radio name="edatetype" value="edate" v-model="edatetype"/>
 				<?php echo _('Due');?>
 			</label>
-			<input type=text size=10 name="edate" v-model="edate" aria-label="<?php echo _('show until date');?>">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', '<?php echo _('Start date');?>'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			<?php echo _('at') ?> <input type=text size=8 name=etime v-model="etime" aria-label="<?php echo _('show until time');?>">
+			<input type=text class=dateinput name="edate" v-model="edate" aria-label="<?php echo _('show until date');?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', '<?php echo _('Start date');?>'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			<?php echo _('at') ?> <input type=text class=timeinput name=etime v-model="etime" aria-label="<?php echo _('show until time');?>">
+		</span><br class="form"/>
+
+		<span class=form><?php echo _('Section dates');?>:</span>
+		<span class=formright>
+			<div v-for="(sd, i) in sectionDates" :key="i" class="sectiondatebox" style="border:1px solid #999; padding:6px; margin-bottom:6px">
+				<label :for="'sd_section'+i"><?php echo _('Section');?>: </label>
+				<select :id="'sd_section'+i" v-model="sd.section">
+					<option value="" disabled><?php echo _('Select...');?></option>
+					<option v-for="opt in sectionOptions" :value="opt.name">{{ opt.name }}{{ opt.nostudents ? ' <?php echo _('(no students)');?>' : '' }}</option>
+					<option v-if="sd.section !== '' && sd.section !== '__new__' && !sectionOptions.some(function(o) {return o.name.toLowerCase() === sd.section.toLowerCase()})" :value="sd.section">{{ sd.section }}</option>
+					<option value="__new__"><?php echo _('Add new section...');?></option>
+				</select>
+				<input type=text size=20 maxlength=40 v-if="sd.section=='__new__'" v-model="sd.newsection" aria-label="<?php echo _('new section name');?>">
+				<button type=button class="secondarybtn" @click="removeSectionDates(i)"><?php echo _('Remove');?></button>
+				<!-- date fields stay hidden until a section is chosen (or a new section name is typed) -->
+				<div v-show="sd.section !== '' && (sd.section !== '__new__' || sd.newsection.trim() !== '')">
+				<label :for="'sd_smode'+i"><?php echo _('Available After');?>: </label>
+				<select v-model="sd.smode" :id="'sd_smode'+i" style="field-sizing:content">
+					<option value="inherit"><?php echo _('Same as default');?></option>
+					<option value="0"><?php echo _('Available always until end date');?></option>
+					<option value="date"><?php echo _('Available after');?></option>
+				</select> <span v-show="sd.smode=='date'">
+					<input type=text size=10 :name="'sd_sdate'+i" v-model="sd.sdate" aria-label="<?php echo _('show after date');?>">
+					<a href="#" @click.prevent="displayDatePicker('sd_sdate'+i, $event.currentTarget)"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
+					<?php echo _('at');?> <input type=text size=8 v-model="sd.stime" aria-label="<?php echo _('show after time');?>">
+				</span>
+				<br/>
+				<label :for="'sd_emode'+i"><?php echo _('Available Until');?>: </label>
+				<select v-model="sd.emode" :id="'sd_emode'+i" style="field-sizing:content">
+					<option value="inherit"><?php echo _('Same as default');?></option>
+					<option value="2000000000"><?php echo _('Available always after start date');?></option>
+					<option value="date"><?php echo _('Due');?></option>
+				</select> <span v-show="sd.emode=='date'">
+					<input type=text size=10 :name="'sd_edate'+i" v-model="sd.edate" aria-label="<?php echo _('show until date');?>">
+					<a href="#" @click.prevent="displayDatePicker('sd_edate'+i, $event.currentTarget)"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
+					<?php echo _('at');?> <input type=text size=8 v-model="sd.etime" aria-label="<?php echo _('show until time');?>">
+				</span>
+				<span v-show="allowlate > 0">
+					<br/>
+					<label :for="'sd_lpmode'+i"><?php echo _('LatePass cutoff');?>: </label>
+					<select v-model="sd.lpmode" :id="'sd_lpmode'+i">
+						<option value="inherit"><?php echo _('Same as default');?></option>
+						<option value="date"><?php echo _('No extensions past');?></option>
+					</select>
+					<span v-show="sd.lpmode=='date'">
+						<input type=text size=10 :name="'sd_lpdate'+i" v-model="sd.lpdate" aria-label="<?php echo _('latepass cutoff date');?>">
+						<a href="#" @click.prevent="displayDatePicker('sd_lpdate'+i, $event.currentTarget)"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
+						<?php echo _('at');?> <input type=text size=8 v-model="sd.lptime" aria-label="<?php echo _('latepass cutoff time');?>">
+					</span>
+				</span>
+				</div>
+				<div v-if="sectionHasNoStudents(sd.section)" class="noticetext"><?php echo _('This section currently has no students.');?></div>
+			</div>
+			<button type=button class="secondarybtn" @click="addSectionDates"><?php echo _('Add section dates');?></button>
+			<input type=hidden name="sectiondates_json" :value="JSON.stringify(sectionDates)">
+			<br/><span class="small"><?php echo _('Section dates override the default dates for students in that section.');?></span>
 		</span><br class="form"/>
 	</div>
 	<div v-show="avail==1 && datesbylti>0">
@@ -236,8 +292,8 @@ $vueData = array(
 		<div v-show="copyfrom == 0">
 			<hr v-if="reqscoreOptions.length > 0" />
 		<div>
-			<a href="#" onclick="groupToggleAll(1);return false;"><?php echo _('Expand All');?></a>&nbsp;
-	 		<a href="#" onclick="groupToggleAll(0);return false;"><?php echo _('Collapse All');?></a>
+			<button type="button" class="linkbutton" onclick="groupToggleAll(1);return false;"><?php echo _('Expand All');?></button>&nbsp;
+	 		<button type="button" class="linkbutton" onclick="groupToggleAll(0);return false;"><?php echo _('Collapse All');?></button>
 		</div>
 		<div class="block grouptoggle">
 			<img class="mida" src="<?php echo $staticroot;?>/img/collapse.svg" alt="Collapse" />
@@ -570,10 +626,9 @@ $vueData = array(
 					</label>
 					<span v-show="dolpcutoff">
 						<?php echo _('No extensions past');?>
-						<input type=text size=10 name="lpdate" v-model="lpdate" aria-label="<?php echo _('latepass cutoff date');?>">
-						<a href="#" onClick="displayDatePicker('lpdate', this); return false">
-						<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-						at <input type=text size=8 name=lptime v-model="lptime" aria-label="<?php echo _('latepass cutoff time');?>">
+						<input type=text class=dateinput name="lpdate" v-model="lpdate" aria-label="<?php echo _('latepass cutoff date');?>">
+						<button type="button" class="linkbutton" onClick="displayDatePicker('lpdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+						at <input type=text class=timeinput name=lptime v-model="lptime" aria-label="<?php echo _('latepass cutoff time');?>">
 					</span>
 				</span>
 			</span><br class=form />
@@ -1144,6 +1199,28 @@ createApp({
 		},
 	},
 	methods: {
+		displayDatePicker: function(name, el) {
+			window.displayDatePicker(name, el);
+		},
+		addSectionDates: function() {
+			this.sectionDates.push({
+				section: '', newsection: '',
+				smode: 'inherit', sdate: this.sdate, stime: this.stime,
+				emode: 'inherit', edate: this.edate, etime: this.etime,
+				lpmode: 'inherit', lpdate: this.lpdate, lptime: this.lptime
+			});
+		},
+		removeSectionDates: function(i) {
+			this.sectionDates.splice(i, 1);
+		},
+		sectionHasNoStudents: function(name) {
+			for (var i = 0; i < this.sectionOptions.length; i++) {
+				if (this.sectionOptions[i].name.toLowerCase() === String(name).toLowerCase()) {
+					return this.sectionOptions[i].nostudents;
+				}
+			}
+			return false;
+		},
 		valueInOptions: function(optArr, value) {
 			var i;
 			for (i in optArr) {

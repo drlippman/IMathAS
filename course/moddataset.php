@@ -21,6 +21,9 @@
 		exit;
 	}
 
+	// variable names question code and image variables may not use (keep in sync with interpret5.php)
+	$disallowedvar = array('link','qidx','qnidx','seed','qdata','toevalqtxt','la','laarr','shanspt','GLOBALS','laparts','anstype','kidx','iidx','tips','optionsPack','partla','partnum','score','disallowedvar','allowedmacros','allowedConstants','wherecount','whilecount','forloopcnt','_forends','countcnt','myrights','myspecialrights','this','quesData','toevalsoln','doShowAnswer','doShowAnswerParts','teacherInGb','_SERVER','_POST','_GET','_FILES','_REQUEST','_SESSION','_COOKIE','_ENV','DBH','stm');
+
 	// Determine if this is an AJAX quicksave call
 	$quicksave = isset($_GET['quick']) ? true : false;
 
@@ -106,6 +109,13 @@
 			$newextref = array();
 			for ($i=0;$i<count($extref);$i++) {
 				if (!isset($_POST["delhelp-$i"])) {
+					if (!empty($_POST["forcecaptioned-$i"])) {
+						$extrefpt = explode('!!', $extref[$i]);
+						if ($extrefpt[0] == 'video' && count($extrefpt) > 2 && $extrefpt[2] == 0) {
+							$extrefpt[2] = 1;
+							$extref[$i] = implode('!!', $extrefpt);
+						}
+					}
 					$newextref[] = $extref[$i];
 				}
 			}
@@ -125,7 +135,7 @@
 					$captioned = 0;
 				}
 			} else if (isset($CFG['YouTubeAPIKey'])) {
-                $captioned = getCaptionDataByVidId($vidid);
+                $captioned = getCaptionDataByVidId($vidid, true);
 				if ($captioned === false || $captioned === '404') {
 					$captioned = 0;
 				}
@@ -290,7 +300,6 @@
 					} else if ($row[2]!=$_POST['imgvar-'.$row[0]] || $row[3]!=$_POST['imgalt-'.$row[0]]) {
 						$newvar = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[0]]);
 						$newalt = Sanitize::stripHtmlTags($_POST['imgalt-'.$row[0]]);
-						$disallowedvar = array('link','qidx','qnidx','seed','qdata','toevalqtxt','la','laarr','shanspt','GLOBALS','laparts','anstype','kidx','iidx','tips','optionsPack','partla','partnum','score','disallowedvar','allowedmacros','wherecount','countcnt','myrights','myspecialrights');
 						if (in_array($newvar,$disallowedvar)) {
 							$errmsg .= "<p>".Sanitize::encodeStringForDisplay($newvar)." is not an allowed variable name</p>";
 						} else {
@@ -324,19 +333,22 @@
 			if (isset($_GET['templateid'])) {
 				$stm = $DBH->prepare("SELECT ancestors,author,ancestorauthors FROM imas_questionset WHERE id=:id");
 				$stm->execute(array(':id'=>$_GET['templateid']));
-				list($ancestors,$lastauthor,$ancestorauthors) = $stm->fetch(PDO::FETCH_NUM);
-				if ($ancestors!='') {
-					$ancestors = intval($_GET['templateid']) . ','. $ancestors;
-				} else {
-					$ancestors = intval($_GET['templateid']);
-				}
-				if ($ancestorauthors!='') {
-					$aaarr = explode('; ',$ancestorauthors);
-					if (!in_array($lastauthor,$aaarr)) {
-						$ancestorauthors = $lastauthor.'; '.$ancestorauthors;
+				$row = $stm->fetch(PDO::FETCH_NUM);
+				if ($row !== false) {
+					list($ancestors,$lastauthor,$ancestorauthors) = $row;
+					if ($ancestors!='') {
+						$ancestors = intval($_GET['templateid']) . ','. $ancestors;
+					} else {
+						$ancestors = intval($_GET['templateid']);
 					}
-				} else if ($lastauthor != $_POST['author']) {
-					$ancestorauthors = $lastauthor;
+					if ($ancestorauthors!='') {
+						$aaarr = explode('; ',$ancestorauthors);
+						if (!in_array($lastauthor,$aaarr)) {
+							$ancestorauthors = $lastauthor.'; '.$ancestorauthors;
+						}
+					} else if ($lastauthor != $_POST['author']) {
+						$ancestorauthors = $lastauthor;
+					}
 				}
 			}
 			$query = "INSERT INTO imas_questionset (uniqueid,adddate,lastmoddate,description,ownerid,author,userights,license,otherattribution,qtype,control,qcontrol,qtext,answer,hasimg,ancestors,ancestorauthors,extref,replaceby,solution,solutionopts,isrand,a11yalttype,a11yalt) VALUES ";
@@ -359,7 +371,6 @@
 						if ($row[0]!=$_POST['imgvar-'.$row[3]] || $row[2]!=$_POST['imgalt-'.$row[3]]) {
 							$newvar = $_POST['imgvar-'.$row[3]]; // sanitized above
 							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-'.$row[3]]);
-							$disallowedvar = array('link','qidx','qnidx','seed','qdata','toevalqtxt','la','laarr','shanspt','GLOBALS','laparts','anstype','kidx','iidx','tips','optionsPack','partla','partnum','score','disallowedvar','allowedmacros','wherecount','countcnt','myrights','myspecialrights');
 							if (!in_array($newvar,$disallowedvar)) {
 								$row[0] = $newvar;
 							}
@@ -371,9 +382,19 @@
 				}
 			}
 
-			if (isset($_GET['makelocal'])) {
-				$stm = $DBH->prepare("UPDATE imas_questions SET questionsetid=:questionsetid WHERE id=:id");
-				$stm->execute(array(':questionsetid'=>$qsetid, ':id'=>$_GET['makelocal']));
+			$madelocal = false;
+			if (isset($_GET['makelocal']) && isset($teacherid)) {
+				//only allow repointing a question in an assessment in this course
+				$makelocalid = Sanitize::onlyInt($_GET['makelocal']);
+				$stm = $DBH->prepare("SELECT iq.id FROM imas_questions AS iq JOIN imas_assessments AS ia ON iq.assessmentid=ia.id WHERE iq.id=:id AND ia.courseid=:cid");
+				$stm->execute(array(':id'=>$makelocalid, ':cid'=>$cid));
+				if ($stm->fetchColumn(0) !== false) {
+					$stm = $DBH->prepare("UPDATE imas_questions SET questionsetid=:questionsetid WHERE id=:id");
+					$stm->execute(array(':questionsetid'=>$qsetid, ':id'=>$makelocalid));
+					$madelocal = true;
+				}
+			}
+			if ($madelocal) {
 				$outputmsg .= " "._("Local copy of Question Created")." ";
 				$frompot = 0;
 			} else {
@@ -386,7 +407,6 @@
 		if ($isok) {
 			//upload image files if attached
 			if (!empty($_FILES['imgfile']['name'])) {
-				$disallowedvar = array('link','qidx','qnidx','seed','qdata','toevalqtxt','la','GLOBALS','laparts','anstype','kidx','iidx','tips','options','partla','partnum','score');
 				$newvar = preg_replace('/[^\w\[\]]/','', $_POST['newimgvar']);
 				if (!is_uploaded_file($_FILES['imgfile']['tmp_name'])) {
 					switch($_FILES['imgfile']['error']){
@@ -751,14 +771,19 @@
 			$line['replaceby'] = 0;
 			$line['a11yalttype'] = 0;
 			$line['a11yalt'] = '';
-			if (isset($_GET['aid']) && isset($_SESSION['lastsearchlibs'.$_GET['aid']])) {
-				$inlibs = $_SESSION['lastsearchlibs'.Sanitize::onlyInt($_GET['aid'])];
+			$searchaid = isset($_GET['aid']) ? Sanitize::onlyInt($_GET['aid']) : 0;
+			if (isset($_GET['aid']) && isset($_SESSION['lastsearchlibs'.$searchaid])) {
+				$inlibs = $_SESSION['lastsearchlibs'.$searchaid];
 			} else if (isset($_SESSION['lastsearchlibs'.$cid])) {
 				//$searchlibs = explode(",",$_SESSION['lastsearchlibs']);
 				$inlibs = $_SESSION['lastsearchlibs'.$cid];
 			} else {
 				$inlibs = $userdeflib;
 			}
+			if (is_array($inlibs)) {
+				$inlibs = implode(',', $inlibs);
+			}
+			$inlibs = (string) ($inlibs ?? '0');
 			$locklibs='';
 			$images = array();
 			$extref = array();
@@ -886,9 +911,9 @@
 	$placeinhead = '';
 
 	$useeditor = "noinit";
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/codemirror-compressed.js?v=091522"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/imathas.js?v=091526"></script>';
-	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/codemirror/codemirror_min.css?v=091522">';
+	$editorquestionids = "qtext,solution"; //question editors: uploads stored publicly
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.js?v=121226"></script>';
+	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.css?v=121226">';
 
 	//$placeinhead .= '<script src="//sagecell.sagemath.org/embedded_sagecell.js"></script>'.PHP_EOL;
 	$placeinhead .= '<script type="text/javascript">
@@ -910,19 +935,22 @@
 	$placeinhead .= 'var canedit = ' . ($canedit ? "true" : "false") . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=060926"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=112926"></script>';
 
-	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=110621\" type=\"text/javascript\"></script>\n";
-	$placeinhead .= '<style type="text/css">.CodeMirror {font-size: medium;border: 1px solid #ccc;}
-		#ccbox .CodeMirror, #qtbox .CodeMirror {height: auto; clip-path: inset(0px);}
-		#ccbox .CodeMirror-scroll {min-height:220px; max-height:600px;}
-		#qtbox .CodeMirror-scroll {min-height:150px; max-height:600px;}
-		.CodeMirror-selectedtext {color: #ffffff !important;background-color: #3366AA;}
-		.CodeMirror-focused .CodeMirror-selected {background: #3366AA;}
-		.CodeMirror-selected {background: #666666;}
+	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=112226\" type=\"text/javascript\"></script>\n";
+	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
+		#ccbox .cm-editor, #qtbox .cm-editor, #solutionwrapper .cm-editor {max-height:70vh;}
+		#ccbox .cm-scroller, #qtbox .cm-scroller, #solutionwrapper .cm-scroller {min-height:150px;}
+			.boxexpanded .cm-editor {max-height:none !important; min-height: 90vh;}
+			.sizetoggle svg {width:1em; height:1em; vertical-align:-0.125em; fill:none; stroke:currentColor; stroke-width:1.5;}
+			.sizetoggle .icon-collapse, .sizetoggle[aria-pressed=true] .icon-expand {display:none;}
+			.sizetoggle[aria-pressed=true] .icon-collapse {display:inline;}
+		
+		.cm-editor { -webkit-text-size-adjust: 100%; }
         .dd-active {background-color: #eef;}
+		#description { width: 98% }
 		</style>';
-	$placeinhead .= "<link href=\"$staticroot/course/solver.css?ver=230616\" rel=\"stylesheet\">";
+	$placeinhead .= "<link href=\"$staticroot/course/solver.css?ver=111826\" rel=\"stylesheet\">";
 	$placeinhead .= "<style>.quickSaveButton {display:none;}</style>";
 
 	require_once "../header.php";
@@ -1023,13 +1051,13 @@ if (!isset($line['ownerid']) || isset($_GET['template']) || $line['ownerid']==$u
 	echo '</select><br>';
 	echo '<label for=license>' . _('License:').'</label> <select name="license" id="license" onchange="checklicense()">';
 	echo '<option value="0" '.($line['license']==0?'selected':'').'>Copyrighted</option>';
-	echo '<option value="1" '.($line['license']==1?'selected':'').'>IMathAS / WAMAP / MyOpenMath Community License (GPL + CC-BY)</option>';
+	echo '<option value="1" '.($line['license']==1?'selected':'').'>IMathAS / WAMAP / MyOpenMath Community License</option>';
 	echo '<option value="2" '.($line['license']==2?'selected':'').'>Public Domain</option>';
 	echo '<option value="3" '.($line['license']==3?'selected':'').'>Creative Commons Attribution-NonCommercial-ShareAlike</option>';
 	echo '<option value="4" '.($line['license']==4?'selected':'').'>Creative Commons Attribution-ShareAlike</option>';
 	echo '</select><span id="licensewarn" class=noticetext style="font-size:80%;"></span>';
 	if ($line['otherattribution']=='') {
-		echo '<br><a href="#" onclick="$(\'#addattrspan\').show();$(this).hide();return false;">'._('Add additional attribution').'</a>';
+		echo '<br><button type="button" class="linkbutton" onclick="$(\'#addattrspan\').show();$(this).hide();return false;">'._('Add additional attribution').'</button>';
 		echo '<span id="addattrspan" style="display:none;">';
 	} else {
 		echo '<br><span id="addattrspan">';
@@ -1131,14 +1159,22 @@ if ($olnames !== '') {
 <input type=hidden name=qtype id=qtype value="<?php echo Sanitize::encodeStringForDisplay($line['qtype']);?>" />
 </div>
 <p>
-<a href="#" onclick="window.open('<?php echo $imasroot;?>/help.php?section=writingquestions','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6));return false;"><?php echo _('Writing Questions Help'); ?></a> |
-<a href="#" onclick="window.open('<?php echo $imasroot;?>/assessment/libs/libhelp.php','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6));return false;"><?php echo _('Macro Library Help'); ?></a>
+<button type="button" class="linkbutton" onclick="window.open('<?php echo $imasroot;?>/help.php?section=writingquestions','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6));return false;"><?php echo _('Writing Questions Help'); ?></button> |
+<button type="button" class="linkbutton" onclick="window.open('<?php echo $imasroot;?>/assessment/libs/libhelp.php','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6));return false;"><?php echo _('Macro Library Help'); ?></button>
 <?php if (!isset($_GET['id'])) {
 	echo ' | <a href="modtutorialq.php?'.Sanitize::encodeStringForDisplay($_SERVER['QUERY_STRING']).'">'._('Tutorial Style editor').'</a>';
 }?>
 </p>
-<div id=ccbox>
-<label for=control><?php echo _('Common Control'); ?></label>: <span class="noselect"><span class=pointer onclick="incctrlboxsize('control')">[+]</span><span class=pointer onclick="decctrlboxsize('control')">[-]</span></span>
+<div id=ccbox class="skipmathrender">
+<?php
+function sizeToggleButton($id) {
+	return '<button type="button" class="sizetoggle" aria-pressed="false" aria-label="'._('Expand to fit content').'" title="'._('Expand to fit content').'" onclick="toggleboxsize(\''.$id.'\')">'
+	. '<svg class="icon-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4-4 4 4M4 10l4 4 4-4"/></svg>'
+	. '<svg class="icon-collapse" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l4 4 4-4M4 14l4-4 4 4"/></svg>'
+	. '</button> ';
+}
+?>
+<label for=control><?php echo _('Common Control'); ?></label>: <?php echo sizeToggleButton('control'); ?>
 <input type=button id="solveropenbutton" value="Solver">
 <button type="submit"><?php echo _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
@@ -1149,8 +1185,8 @@ if ($olnames !== '') {
 </div>
 
 
-<div id=qtbox>
-<label for=qtext><?php echo _('Question Text'); ?></label>: <span class="noselect"><span class=pointer onclick="incqtboxsize('qtext')">[+]</span><span class=pointer onclick="decqtboxsize('qtext')">[-]</span></span>
+<div id=qtbox class="skipmathrender">
+<label for=qtext><?php echo _('Question Text'); ?></label>: <?php echo sizeToggleButton('qtext'); ?>
 <button type="button" onclick="toggleeditor('qtext')" ><?php echo _("Toggle Editor"); ?></button>
 <button type="submit"><?php echo _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
@@ -1162,14 +1198,14 @@ if ($olnames !== '') {
 
 <?php
 if ($line['solution']=='') {
-	echo '<p><a href="#" onclick="$(this).parent().hide();$(\'#solutionwrapper\').show();initsolneditor();return false;">'._('Add a detailed solution').'</a></p>';
-	echo '<div id="solutionwrapper" style="display:none;">';
+	echo '<p><button type="button" class="linkbutton" onclick="$(this).parent().hide();$(\'#solutionwrapper\').show();initsolneditor();return false;">'._('Add a detailed solution').'</button></p>';
+	echo '<div id="solutionwrapper" class="skipmathrender" style="display:none;">';
 } else {
-	echo '<div id="solutionwrapper">';
+	echo '<div id="solutionwrapper" class="skipmathrender">';
 }
 ?>
 <label for="solution"><?php echo _('Detailed Solution:'); ?></label>
-<span class="noselect"><span class=pointer onclick="incqtboxsize('solution')">[+]</span><span class=pointer onclick="decqtboxsize('solution')">[-]</span></span>
+<?php echo sizeToggleButton('solution'); ?>
 <button type="button" onclick="toggleeditor('solution')" ><?php echo _("Toggle Editor"); ?></button>
 <button type="submit"><?php echo _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
@@ -1239,11 +1275,15 @@ if (count($extref)>0) {
 		if ($extrefpt[0]=='video' && count($extrefpt)>2 && $extrefpt[2]==1) {
 			echo ' (cc)';
 		}
-    echo ', URL: <a href="'.Sanitize::url($extrefpt[1]).'">'.Sanitize::encodeStringForDisplay($extrefpt[1])."</a>. ";
-    if (!empty($extrefpt[3])) {
-        echo _('Description') . ': ' . Sanitize::encodeStringForDisplay($extrefpt[3]) . '. ';
-    }
-    echo "<label><input type=\"checkbox\" name=\"delhelp-$i\" ".($canedit?'':'disabled').'/> '._('Delete?').'</label></li>';
+		echo ', URL: <a href="'.Sanitize::url($extrefpt[1]).'">'.Sanitize::encodeStringForDisplay($extrefpt[1])."</a>. ";
+		if (!empty($extrefpt[3])) {
+			echo _('Description') . ': ' . Sanitize::encodeStringForDisplay($extrefpt[3]) . '. ';
+		}
+		echo "<label><input type=\"checkbox\" name=\"delhelp-$i\" ".($canedit?'':'disabled').'/> '._('Delete?').'</label>';
+		if ($extrefpt[0]=='video' && count($extrefpt)>2 && $extrefpt[2]==0) {
+			echo "<input type=\"hidden\" name=\"forcecaptioned-$i\" id=\"forcecaptioned-$i\" value=\"0\" />";
+		}
+		echo '</li>';
 	}
 }
 echo '</ul></div>'; //helpbtnlist, helpbtnwrap
@@ -1291,7 +1331,7 @@ if ($line['deleted']==1 && ($myrights==100 || $line['ownerid']==$userid)) {
 $placeinfooter='
 <div id="solverpopup" style="display: none" class="solverpopup">
 	<div id="solvertopbar">
-		<div id="solverclosebutton">X</div>
+		<button type="button" id="solverclosebutton" class="closebtn" aria-label="Close"></button>
 		<span>Solver</span>
 	</div>
 	<div id="solverinsides">

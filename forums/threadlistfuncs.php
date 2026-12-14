@@ -55,8 +55,10 @@ function forumThreadIdsForPage($DBH, $forumid, $pageNum, $threadsperpage, $sortb
 	} else {
 		$query .= "ORDER BY ifp.posttype DESC,imas_forum_threads.lastposttime DESC ";
 	}
-	$offset = max(0, $pageNum-1) * intval($threadsperpage);
-	$query .= "LIMIT $offset," . intval($threadsperpage);
+	$safePage = min(100000, max(1, intval($pageNum)));
+	$perPage = min(10000, max(1, intval($threadsperpage)));
+	$offset = ($safePage - 1) * $perPage;
+	$query .= "LIMIT $offset,$perPage";
 	$stm = $DBH->prepare($query);
 	$stm->execute($qarr);
 	$ids = [];
@@ -78,7 +80,8 @@ function courseThreadWhereClause($cid, $filterMode, $isteacher, $userid, $now) {
 	$fromwhere = "FROM imas_forum_threads ";
 	$fromwhere .= "JOIN imas_forums ON imas_forum_threads.forumid=imas_forums.id AND imas_forum_threads.lastposttime<:now ";
 	if (!$isteacher) {
-		$fromwhere .= "AND (imas_forums.avail=2 OR (imas_forums.avail=1 AND imas_forums.startdate<$now && imas_forums.enddate>$now)) ";
+		require_once __DIR__ . "/../includes/sectiondates.php";
+		$fromwhere .= "AND " . forumOpenCondition($userid, [$cid], $now) . " ";
 	}
 	$fromwhere .= "LEFT JOIN imas_forum_views AS mfv ON mfv.threadid=imas_forum_threads.id AND mfv.userid=:userid ";
 	$fromwhere .= "WHERE imas_forums.courseid=:courseid ";
@@ -101,8 +104,10 @@ function courseThreadIdsForPage($DBH, $cid, $pageNum, $threadsperpage, $filterMo
 	list($fromwhere, $qarr) = courseThreadWhereClause($cid, $filterMode, $isteacher, $userid, $now);
 	$query = "SELECT imas_forum_threads.id, imas_forums.id " . $fromwhere;
 	$query .= "ORDER BY imas_forum_threads.lastposttime DESC ";
-	$offset = max(0, $pageNum-1) * intval($threadsperpage);
-	$query .= "LIMIT $offset," . intval($threadsperpage);
+	$safePage = min(100000, max(1, intval($pageNum)));
+	$perPage = min(10000, max(1, intval($threadsperpage)));
+	$offset = ($safePage - 1) * $perPage;
+	$query .= "LIMIT $offset,$perPage";
 	$stm = $DBH->prepare($query);
 	$stm->execute($qarr);
 	$ids = [];

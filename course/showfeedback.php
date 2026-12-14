@@ -5,6 +5,7 @@
 $flexwidth = true;
 $nologo = true;
 require_once "../init.php";
+require_once "../includes/ContentTrack.php";
 require_once "../header.php";
 
 if (!isset($studentid) && !isset($tutorid) && !isset($teacherid)) {
@@ -12,8 +13,8 @@ if (!isset($studentid) && !isset($tutorid) && !isset($teacherid)) {
 	exit;
 }
 
-$id = Sanitize::onlyInt($_GET['id']);
-$type = Sanitize::simpleString($_GET['type']);
+$id = Sanitize::onlyInt($_GET['id'] ?? 0);
+$type = Sanitize::simpleString($_GET['type'] ?? '');
 $showlink = Sanitize::onlyInt($_GET['link'] ?? 0);
 
 $now = time();
@@ -37,10 +38,7 @@ if ($type=='A') {
 	}
 
 	if (isset($studentid)) {
-		$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-		$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'gbviewfb', ':typeid'=>$aid, ':viewtime'=>$now));
+		ContentTrack::add($userid, $cid, 'gbviewfb', $aid, '', $now);
 	}
 
 	echo '<h1>'.sprintf(_('Feedback on %s'), Sanitize::encodeStringForDisplay($aname)).'</h1>';
@@ -61,10 +59,10 @@ if ($type=='A') {
 			$qn = substr($key,1);
 			echo '<p>'.sprintf(_('Feedback on Question %d:'), Sanitize::onlyInt($qn+1)).'</p>';
 		}
-		echo '<div class="fbbox">'.Sanitize::outgoingHtml($feedback[$key]).'</div>';
+		echo '<div class="fbbox">'.filter(Sanitize::outgoingHtml($feedback[$key])).'</div>';
 	}
 } else if ($type=='A2') {
-	$uid = Sanitize::simpleString($_GET['uid']);
+	$uid = Sanitize::onlyInt($_GET['uid'] ?? 0);
 	if (isset($studentid)) {
 		$uid = $userid;
 	}
@@ -81,10 +79,7 @@ if ($type=='A') {
 	}
 
 	if (isset($studentid)) {
-		$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-		$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'gbviewfb', ':typeid'=>$id, ':viewtime'=>$now));
+		ContentTrack::add($userid, $cid, 'gbviewfb', $id, '', $now);
 	}
 
 	$scoreddata = json_decode(Sanitize::gzexpand($scoreddata), true);
@@ -102,7 +97,7 @@ if ($type=='A') {
 			}
 		}
 		</script>';
-		echo '<p><a href="#" onclick="showwork()">'._('View feedback in context with your work').'</a></p>';
+		echo '<p><button type="button" class="linkbutton" onclick="showwork()">'._('View feedback in context with your work').'</button></p>';
 	}
 	$hasFb = false;
 	foreach ($scoreddata['assess_versions'] as $av => $aver) {
@@ -114,7 +109,7 @@ if ($type=='A') {
 					if ($by_question && count($qdata['question_versions']) > 1) {
 						$qfb .= '<p>'.sprintf(_('Feedback on Version %d:'), $qv+1).'</p>';
 					}
-					$qfb .= '<div class="fbbox">'.Sanitize::outgoingHtml($qver['feedback']).'</div>';
+					$qfb .= '<div class="fbbox">'.filter(Sanitize::outgoingHtml($qver['feedback'])).'</div>';
 				}
 			}
 			if ($qfb != '') {
@@ -128,7 +123,7 @@ if ($type=='A') {
 			} else {
 				$fbdisp .= '<p>'._('Overall feedback on this attempt:').'</p>';
 			}
-			$fbdisp .= '<div class="fbbox">'.Sanitize::outgoingHtml($aver['feedback']).'</div>';
+			$fbdisp .= '<div class="fbbox">'.filter(Sanitize::outgoingHtml($aver['feedback'])).'</div>';
 		}
 		if ($fbdisp != '') {
 			if (!$by_question) {
@@ -165,13 +160,10 @@ if ($type=='A') {
 	}
 
 	if (isset($studentid)) {
-		$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-		$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>($type=='O'?'ogviewfb':'liviewfb'), ':typeid'=>$typeid, ':viewtime'=>$now));
+		ContentTrack::add($userid, $cid, ($type=='O'?'ogviewfb':'liviewfb'), $typeid, '', $now);
 	}
 	echo '<h1>'.sprintf(_('Feedback on %s'), Sanitize::encodeStringForDisplay($aname)).'</h1>';
-	echo '<div class="fbbox">'.Sanitize::outgoingHtml($feedback).'</div>';
+	echo '<div class="fbbox">'.filter(Sanitize::outgoingHtml($feedback)).'</div>';
 }
 
 require_once "../footer.php";

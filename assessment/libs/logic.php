@@ -60,6 +60,9 @@ function logicGetOperands($exp){
         echo "Error in logicGetOperands: expects an array of tokens";
         return false;
     }
+    if(count($exp) == 0){
+        return false;
+    }
     if(count($exp) == 1){
         return $exp[0];
     }
@@ -83,6 +86,9 @@ function logicGetOperands($exp){
             $i = -1;
         }
     }
+    if($balance != 0 || $Rindex <= 0){
+        return false;
+    }
     return array(array_slice($exp,0,$Rindex),array_slice($exp,$Rindex,count($exp)-$Rindex-1));
 }
 
@@ -95,11 +101,16 @@ function logicPostfixSteps($exp){
         echo "Error in logicPostfixSteps: Input is not an array";
         return false;
     }
+    if(count($exp) == 0){
+        return array();
+    }
     if(count($exp) == 1){           // Input is just a single symbol, and thus has no steps
         return array();
     }
     $operands = logicGetOperands($exp);
-    
+    if(!is_array($operands)){
+        return array();
+    }
     if(count($operands) == 1){      // Last operation as a negation
         return array_merge(logicPostfixSteps($operands[0]),array($exp));
     }
@@ -192,6 +203,10 @@ function logicPostfixEvaluateAll($exp,$vars){
         echo "Error in logicPostfixEvaluateAll: An input is not an array.";
         return false;
     }
+    if(count($vars) > 16){
+        echo "Error in logicPostfixEvaluateAll: Too many variables.";
+        return false;
+    }
     $result = array();
     for($i = 0; $i < pow(2,count($vars)); $i++){
         $truths = str_split(str_pad(decbin($i),count($vars),"0",STR_PAD_LEFT));     // Create truths array
@@ -248,7 +263,7 @@ function logicToPostfix($exp){
             return FALSE;
         }
     }
-    if($balance < 0){
+    if($balance != 0){
         echo "Error in logicToPostfix: Parentheses aren't balanced.";
         return FALSE;
     }
@@ -316,17 +331,23 @@ function logicToPostfix($exp){
 // Output: An infix expression STRING, for answers array etc. (but not for display, since for some reason 'and,or,etc.' doesn't autoconvert to \wedge,\vee,etc. in question syntax...)
 // Reason: Converts postfix to infix for use by user and also standardizes the format
 function logicToInfix($exp){
+    if(!is_array($exp) || count($exp) == 0){
+        return false;
+    }
+    $rStk = array();
 	foreach($exp as $token){
         switch(TRUE){
            case (preg_match('/[A-Za-z]/u',$token)):         // VARIABLE CASE
                 $rStk[] = $token;
                 break;
            case (preg_match('/[0-9]/u',$token)):                         // BINARY
+                if (count($rStk) < 2) { return false; }
                 $R = array_pop($rStk);
 				$L = array_pop($rStk);
 				$rStk[] = "(".$L." ".BINARIES_LOGIC[$token]." ".$R.")";
                 break;
            case ($token == "-"):                               // UNARY
+                if (count($rStk) < 1) { return false; }
                 $R = array_pop($rStk);						
 				$rStk[] = "neg ".$R;	
                 break;
@@ -336,6 +357,7 @@ function logicToInfix($exp){
                 break;
         }
     }
+    if (count($rStk) == 0) { return false; }
     $retval = $rStk[0];
     $retval = ($retval[0] == "(") ? substr($retval,1,strlen($retval)-2) : $retval;    // Remove outer parens if they exist
 	return $retval;
@@ -346,6 +368,7 @@ function logicToInfix($exp){
 // Output: A string that can be displayed
 function logicPostfixMakePretty($exp){
     $exp = logicToInfix($exp);
+    if ($exp === false) { return ''; }
     foreach(BINARIES_LOGIC as $v){
         $exp = str_replace($v,"\\".$v,$exp);
     }
@@ -367,6 +390,7 @@ function logicPostfixMakePretty($exp){
 function logicallyequivalent($exp1,$exp2,$vars){
     $exp1 = logicToPostfix($exp1);
     $exp2 = logicToPostfix($exp2);
+    if ($exp1 === false || $exp2 === false) { return 0; }
     $vars = (is_array($vars) ? $vars : explode(',',$vars));
     $retval = (logicPostfixEvaluateAll($exp1,$vars) == logicPostfixEvaluateAll($exp2,$vars)) ? 1 : 0;
     return $retval;
@@ -379,9 +403,11 @@ function logicallyequivalent($exp1,$exp2,$vars){
 function logicallyimplies($exp1,$exp2,$vars){
     $exp1 = logicToPostfix($exp1);
     $exp2 = logicToPostfix($exp2);
+    if ($exp1 === false || $exp2 === false) { return 0; }
     $vars = (is_array($vars) ? $vars : explode(',',$vars));
     $eval1 = logicPostfixEvaluateAll($exp1,$vars);
     $eval2 = logicPostfixEvaluateAll($exp2,$vars);
+    if ($eval1 === false || $eval2 === false) { return 0; }
     for($i = 0; $i < count($eval1); $i++){
         if($eval1[$i] == 1 && $eval2[$i] == 0){
             return 0;
@@ -395,7 +421,9 @@ function logicallyimplies($exp1,$exp2,$vars){
 // Input: An infix expression (usually user-defined)
 // Output: A cleaner version of the same expression, standardized and suitable for display purposes.
 function logicmakepretty($exp){
-    return logicPostfixMakePretty(logicToPostfix($exp));
+    $pf = logicToPostfix($exp);
+    if ($pf === false) { return ''; }
+    return logicPostfixMakePretty($pf);
 }
 
 // STEPS FUNCTION
@@ -405,6 +433,7 @@ function logicmakepretty($exp){
 // Reason: Useful for building truth tables and showing the steps in the solution
 function logicsteps($exp){
     $exp = logicToPostfix($exp);
+    if ($exp === false) { return array(); }
     $retArray = logicPostfixSteps($exp);
     foreach($retArray as $k => $v){
         $retArray[$k] = logicPostfixMakePretty($retArray[$k]);
@@ -427,6 +456,7 @@ function truthtable($exp, $showresult=FALSE,$showsteps=TRUE,$offset=0){
     $stylesheet = '<style type="text/css">.logictable th, .logictable td {border:2px solid; padding: 10px; text-align: center; vertical-align: center;} table.logictable {border: 0px solid; margin: 3px; border-collapse:collapse; border-style: hidden;} </style>';
     // Convert to postfix
     $exp = logicToPostfix($exp);
+    if ($exp === false) { return ''; }
     // ID variables
     $vars = array();
     // Find variables
@@ -507,6 +537,7 @@ function truthtable($exp, $showresult=FALSE,$showsteps=TRUE,$offset=0){
 // Reason: Allows the user to 'easily' generate solutions to truth table questions
 function truthtableanswers($exp,$showsteps=TRUE){
     $exp = logicToPostfix($exp);
+    if ($exp === false) { return array(); }
     // Find variables
     $vars = array();
     foreach($exp as $token){
@@ -546,6 +577,7 @@ function truthtableanswers($exp,$showsteps=TRUE){
 // Reason: Quesiton writing scenarios
 function logicevaluate($exp,$vars,$truths){
 	$exp = logicToPostfix($exp);
+    if ($exp === false) { return false; }
     $vars = (is_array($vars) ? $vars : explode(',',$vars));
     $truths = (is_array($truths) ? $truths : explode(',',$truths));
     foreach($vars as $var){
@@ -569,6 +601,7 @@ function logicevaluate($exp,$vars,$truths){
 // Output: An ARRAY of size 2^|var| bits. The entry in position i is the result of evaluate when the truth values of vars is the binary representation of i. For example, if $vars = [p,q] then the 2rd position of the output would be evaluate exp when p=1 and q=0 (since 2=10 in binary)
 function logicevaluateall($exp,$vars){
 	$exp = logicToPostfix($exp);
+    if ($exp === false) { return false; }
     $vars = (is_array($vars) ? $vars : explode(',',$vars));
     foreach($vars as $var){
         if(strlen($var) != 1 || !preg_match('/[A-Za-z]{1}/u',$var)){
@@ -601,7 +634,7 @@ function logicrand($vars,$ops,$bnum,$unum){
 
 	// INPUT CHECK //
 	// $var check
-	$vars = (is_array($vars) ? $vars : explode(',',$vars));
+	$vars = array_values(array_unique((is_array($vars) ? $vars : explode(',',$vars))));
 	if(count($vars) < 2 || count($vars) > 4){
 		echo "Error in logicrand: vars array must be of size 2, 3 or 4";
         return false;
@@ -697,18 +730,30 @@ function logicrand($vars,$ops,$bnum,$unum){
 // Input: A skeleton expression ARRAY (postfix expression with *,#,- to denote blank symbols), variables to replace *s, op CODES to replace #s
 // Output: Each * is replaced by var, Each # is replaced by an op. Prevents both sides of any binary operation being equivalent (no A OR A for example)
 // Reason: Used in logicrand
-function logicFillRandSkeleton($skeleton,$vars,$ops){
+function logicFillRandSkeleton($skeleton,$vars,$ops,$depth=0){
     global $RND;
     // Input check
     if(!is_array($skeleton) || !is_array($vars) || !is_array($ops)){
         echo "Error in logicFillRandSkeleton: Each input must be an array";
+        return false;
+    }
+    if(count($skeleton) == 0 || $depth > 20){
+        return array();
+    }
+    $vars = array_values(array_unique($vars));
+    $ops = array_values(array_unique($ops));
+    if(count($vars) == 0 || count($ops) == 0){
+        return false;
     }
 
-
-
+    $counts = array_count_values($skeleton);
+    $starCount = $counts["*"] ?? 0;
+    if($starCount == 0){
+        return $skeleton;
+    }
 
     // If skeleton has only one * it cannot contain any binaries. Base case.
-    if(array_count_values($skeleton)["*"]==1){
+    if($starCount == 1){
         foreach($skeleton as $k=>$v){
             if($v=="*"){                                    // Replace * with variable
                 $skeleton[$k] =$RND->array_rand(array_flip($vars));               
@@ -718,7 +763,7 @@ function logicFillRandSkeleton($skeleton,$vars,$ops){
     }
 
     // Second base case: Two *'s only. This avoids the 'random brute force' approach used for longer expressions, so it runs faster.
-    if(array_count_values($skeleton)["*"]==2){
+    if($starCount == 2 && count($vars) >= 2){
         $var = $RND->array_rand(array_flip($vars),2);             // Choose two different variables
         $RND->shuffle($var);
         foreach($skeleton as $k=>$v){
@@ -733,7 +778,7 @@ function logicFillRandSkeleton($skeleton,$vars,$ops){
     }
 
     // Third base case: Three *'s and at least 3 vars. This forces all three vars to be used to allow for better expressions.
-    if(array_count_values($skeleton)["*"]==3 && count($vars)>2){
+    if($starCount == 3 && count($vars) > 2 && count($ops) > 1){
         $var = $RND->array_rand(array_flip($vars),3);             // Choose two different variables
         $op = $RND->array_rand(array_flip($ops),2);               // Choose two different operations
         $RND->shuffle($var);
@@ -750,20 +795,24 @@ function logicFillRandSkeleton($skeleton,$vars,$ops){
     }
     // More than two *s operates recursively
     $operands = logicGetOperands($skeleton);
+    if(!is_array($operands)){
+        return $skeleton;
+    }
     // If operands is size 1 then last operation was unary
     if(count($operands)==1){
-        return array_merge(logicFillRandSkeleton($operands[0],$vars,$ops),array("-"));
+        return array_merge(logicFillRandSkeleton($operands[0],$vars,$ops,$depth+1),array("-"));
     }
     // If operands is size 2, then last operation was binary
     $L = $operands[0];
-    $L = logicFillRandSkeleton($L,$vars,$ops);
+    $L = logicFillRandSkeleton($L,$vars,$ops,$depth+1);
     $evalL = logicPostfixEvaluateAll($L,$vars);
 
-    // Redo $L if it is a tautology or contradition. Try 10,000 times only to avoid infinite loops (although this shouldn't occur)
-    // Pretty lazy, but honestly probably more elegant than trying to create a more sophisticated process
-    for($i = 0; $i<10000; $i++){
-        if($evalL==0 || $evalL == pow(2,$vars)-1){              // If the left operand is a tautology or contradiction, redo constructing it
-            $L = logicFillRandSkeleton($operands[0],$vars,$ops);
+    $maxTries = ($depth == 0) ? 10000 : 100;
+    $allTrue = pow(2, count($vars));
+    // Redo $L if it is a tautology or contradition. Try up to maxTries times to avoid infinite loops
+    for($i = 0; $i<$maxTries; $i++){
+        if(!is_array($evalL) || array_sum($evalL)==0 || array_sum($evalL)==$allTrue){
+            $L = logicFillRandSkeleton($operands[0],$vars,$ops,$depth+1);
 			$evalL = logicPostfixEvaluateAll($L,$vars);
         }
         else{
@@ -771,28 +820,21 @@ function logicFillRandSkeleton($skeleton,$vars,$ops){
         }
     }
 	$R = $operands[1];
-    $R = logicFillRandSkeleton($R,$vars,$ops);
+    $R = logicFillRandSkeleton($R,$vars,$ops,$depth+1);
     $evalR = logicPostfixEvaluateAll($R,$vars);
-    // Redo $R (up to 10,000 times) if the following conditions occur
-    
+    // Redo $R (up to maxTries times) if the following conditions occur
     // a. $R is a tautology or contradiction
     // b. $L and $R are equivalent. (creates uninteresting expressions)
     // c. $L and $R are negations. (also creates uninteresting expressions)
-    for($i = 0; $i<10000; $i++){
-        if($evalR==0 || $evalR==pow(2,$vars)-1){                        // right operand is a tautology or contradiction, redo.
-            $R = logicFillRandSkeleton($operands[1],$vars,$ops);
-			$evalR = logicPostfixEvaluateAll($R,$vars);
+    for($i = 0; $i<$maxTries; $i++){
+        $evalNR = array();
+        if (is_array($evalR)) {
+            foreach($evalR as $v){
+                $evalNR[] = 1-$v;
+            }
         }
-        elseif($evalL==$evalR){                                         // the left and right operands ended up being logically equivalent, redo.
-            $R = logicFillRandSkeleton($operands[1],$vars,$ops);
-			$evalR = logicPostfixEvaluateAll($R,$vars);
-        }
-        $evalNR = array();                                              // Create the negation evaluation of right operand
-        foreach($evalR as $v){
-            $NR[] = 1-$v;
-        }                                                               
-        if($evalL== $evalNR){                                          // the left and right operands ended up being negations, redo.
-            $R = logicFillRandSkeleton($operands[1],$vars,$ops);
+        if(!is_array($evalR) || array_sum($evalR)==0 || array_sum($evalR)==$allTrue || $evalL==$evalR || $evalL==$evalNR){
+            $R = logicFillRandSkeleton($operands[1],$vars,$ops,$depth+1);
 			$evalR = logicPostfixEvaluateAll($R,$vars);
         }
         else{
@@ -802,15 +844,15 @@ function logicFillRandSkeleton($skeleton,$vars,$ops){
 	// Now select an operation to join the operands together. 
     // If L and R both have operations, and the 'last' ones of each are the same then the joining operation can't be the same as those two, unless it's an ifthen. 
     // THis avoids boring things like (p and q) and (q and r)
-    if(count($L)>1 && count($R)>1 && end($L)==end($R) && BINARIES_LOGIC[end($L)]!="ifthen"){
+    if(count($ops) > 1 && count($L)>1 && count($R)>1 && end($L)==end($R) && BINARIES_LOGIC[end($L)]!="ifthen"){
         $allowedops = array_diff($ops,array(end($L)));
         $O = $allowedops[$RND->array_rand($allowedops)];
     }
-    elseif(count($L)>1 && count($R)<3 && BINARIES_LOGIC[end($L)]!="ifthen"){
+    elseif(count($ops) > 1 && count($L)>1 && count($R)<3 && BINARIES_LOGIC[end($L)]!="ifthen"){
         $allowedops = array_diff($ops,array(end($L)));
         $O = $allowedops[$RND->array_rand($allowedops)];
     }
-    elseif(count($R)>1 && count($L)<3 && BINARIES_LOGIC[end($R)]!="ifthen"){
+    elseif(count($ops) > 1 && count($R)>1 && count($L)<3 && BINARIES_LOGIC[end($R)]!="ifthen"){
         $allowedops = array_diff($ops,array(end($R)));
         $O = $allowedops[$RND->array_rand($allowedops)];
     }

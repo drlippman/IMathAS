@@ -9,7 +9,7 @@ if ($myrights<40) {
 	echo "Not authorized to view this page";
 	exit;
 }
-$cid = Sanitize::onlyInt($_GET['id']);
+$cid = Sanitize::onlyInt($_GET['id'] ?? 0);
 
 if ($cid==0) {
 	echo "Invalid course ID";
@@ -26,19 +26,21 @@ if (!($myrights==100 || ($myrights>=75 && $coursegroupid==$groupid) || $courseow
 }
 
 $from = 'admin2';
-if (!empty($_GET['from'])) {
-	if ($_GET['from']=='home') {
+$backloc = '/admin/admin2.php?r=' . Sanitize::randomQueryStringParam();
+$rawfrom = Sanitize::onlyString($_GET['from'] ?? '');
+if ($rawfrom !== '') {
+	if ($rawfrom=='home') {
 		$from = 'home';
 		$backloc = '/index.php?r=' . Sanitize::randomQueryStringParam();
-	} else if ($_GET['from']=='admin2') {
+	} else if ($rawfrom=='admin2') {
 		$from = 'admin2';
 		$backloc = '/admin/admin2.php?r=' . Sanitize::randomQueryStringParam();
-	} else if (substr($_GET['from'],0,2)=='ud') {
-		$userdetailsuid = Sanitize::onlyInt(substr($_GET['from'],2));
+	} else if (substr($rawfrom,0,2)=='ud') {
+		$userdetailsuid = Sanitize::onlyInt(substr($rawfrom,2));
 		$from = 'ud'.$userdetailsuid;
 		$backloc = '/admin/userdetails.php?id='.Sanitize::encodeUrlParam($userdetailsuid) .'&r=' . Sanitize::randomQueryStringParam();
-	} else if (substr($_GET['from'],0,2)=='gd') {
-		$groupdetailsgid = Sanitize::onlyInt(substr($_GET['from'],2));
+	} else if (substr($rawfrom,0,2)=='gd') {
+		$groupdetailsgid = Sanitize::onlyInt(substr($rawfrom,2));
 		$from = 'gd'.$groupdetailsgid;
 		$backloc = '/admin/admin2.php?groupdetails='.Sanitize::encodeUrlParam($groupdetailsgid).'&r=' . Sanitize::randomQueryStringParam();
 	}

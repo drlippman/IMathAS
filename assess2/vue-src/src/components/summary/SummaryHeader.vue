@@ -1,7 +1,7 @@
 <template>
   <div class="assess-header headerpane">
     <div style="flex-grow: 1">
-      <h1>{{ ainfo.name }}</h1>
+      <h1 ref="heading" tabindex="-1">{{ ainfo.name }}</h1>
     </div>
     <div>
       <button

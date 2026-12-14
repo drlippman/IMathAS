@@ -17,8 +17,8 @@
 		$isteacher = false;
 	}
 
-	$forumid = Sanitize::onlyInt($_GET['forum']);
-    $cid = Sanitize::courseId($_GET['cid']);
+	$forumid = Sanitize::onlyInt($_GET['forum'] ?? 0);
+    $cid = Sanitize::courseId($_GET['cid'] ?? 0);
     $page = Sanitize::onlyInt($_GET['page'] ?? 0);
 
 	$stm = $DBH->prepare("SELECT settings,replyby,defdisplay,name,points,rubric,tutoredit, groupsetid,autoscore FROM imas_forums WHERE id=:id AND courseid=:cid");
@@ -29,6 +29,10 @@
 		exit;
 	}
 	list($forumsettings, $replyby, $defdisplay, $forumname, $pointspos, $rubric, $tutoredit, $groupsetid,$autoscore) = $row;
+	// section reply-by date for students
+	require_once "../includes/sectiondates.php";
+	$secrow = applySectionForumDates($cid, $forumid, currentDateSection(), ['replyby'=>$replyby]);
+	$replyby = $secrow['replyby'];
 	
 
 	if (isset($_GET['markallread'])) {
@@ -69,7 +73,7 @@
 
 	$placeinhead = '<link rel="stylesheet" href="'.$staticroot.'/forums/forums.css?ver=082911" type="text/css" />';
 	if ($haspoints && $caneditscore && $rubric != 0) {
-		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=090725"></script>';
+		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=120926"></script>';
 		require_once "../includes/rubric.php";
 	}
 	if ($caneditscore && $_SESSION['useed']!=0) {
@@ -145,6 +149,15 @@
 		} else {
 			$(el).text(_("Show Posts"));
 			$(".initialpost").addClass("pseudohidden");
+		}
+	}
+	function togglelocked(el) {
+		if ($(el).text()==_("Hide Locked Students")) {
+			$(el).text(_("Show Locked Students"));
+			$(".lockedstu").hide();
+		} else {
+			$(el).text(_("Hide Locked Students"));
+			$(".lockedstu").show();
 		}
 	}
 	function togglereplies(el) {
@@ -233,7 +246,7 @@
 			$blockreplythreads[] = $row[0];
 		}
 	}
-	$query = "SELECT imas_forum_posts.*,imas_users.FirstName,imas_users.LastName,imas_users.email,imas_users.hasuserimg,ifv.lastview,imas_students.id AS stuid FROM imas_forum_posts JOIN ";
+	$query = "SELECT imas_forum_posts.*,imas_users.FirstName,imas_users.LastName,imas_users.email,imas_users.hasuserimg,ifv.lastview,imas_students.id AS stuid,imas_students.locked FROM imas_forum_posts JOIN ";
 	$query .= "imas_forum_threads AS ift ON ift.id=imas_forum_posts.threadid AND ift.lastposttime<:now JOIN imas_users ";
 	$query .= "ON imas_forum_posts.userid=imas_users.id LEFT JOIN (SELECT DISTINCT threadid,lastview FROM imas_forum_views WHERE userid=:userid) AS ifv ON ";
 	$query .= "ifv.threadid=imas_forum_posts.threadid ";
@@ -251,19 +264,21 @@
 	$stm = $DBH->prepare($query);
 	$stm->execute($arr);
 
-	$laststu = -1;
-	$cnt = 0;
 	echo "<button type=\"button\" onclick=\"toggleshowall()\" id=\"toggleall\">"._('Expand All')."</button> ";
 	echo '<button type="button" onclick="toggleposts(this)">'._("Hide Posts").'</button> ';
 	echo '<button type="button" onclick="togglereplies(this)">'._("Hide Replies").'</button> ';
+	if ($canviewall) {
+		echo '<button type="button" onclick="togglelocked(this)">'._("Hide Locked Students").'</button> ';
+	}
 	echo "<button type=\"button\" onclick=\"window.location.href='postsbyname.php?cid=$cid&forum=$forumid&markallread=true'\">"._('Mark all Read')."</button><br/>";
 
 	if ($caneditscore && $haspoints) {
 		echo "<form method=post action=\"thread.php?cid=$cid&forum=$forumid&page=".Sanitize::onlyInt($page)."&score=true\" onsubmit=\"onsubmittoggle()\">";
 	}
 	$curdir = rtrim(dirname(__FILE__), '/\\');
-	function printuserposts($name, $uid, $content, $postcnt, $replycnt, $hasuserimg) {
-        global $imasroot, $urlmode;
+	function printuserposts($name, $uid, $content, $postcnt, $replycnt, $hasuserimg, $locked = 0) {
+        global $imasroot, $urlmode, $canviewall;
+		echo '<div class="stublock'.(($locked > 0 && $canviewall) ? ' lockedstu' : '').'">';
 		printf("<b><pii class='pii-full-name'>%s</span></b> (", Sanitize::encodeStringForDisplay($name));
 		echo $postcnt.($postcnt==1?' post':' posts').', '.$replycnt. ($replycnt==1?' reply':' replies').')';
 		if ($hasuserimg==1) {
@@ -276,26 +291,15 @@
 			echo '</button>';
 		}
 		echo '<div class="forumgrp">'.$content.'</div>';
+		echo '</div>';
 	}
-	$content = ''; $postcnt = 0; $replycnt = 0; $lastname = ''; $lasthasuserimg = 0;
-	while ($line =  $stm->fetch(PDO::FETCH_ASSOC)) {
-		if ($line['userid']!=$laststu) {
-			if ($laststu!=-1) {
-				printuserposts($lastname, $laststu, $content, $postcnt, $replycnt, $lasthasuserimg);
-				$content = '';  $postcnt = 0; $replycnt = 0;
-			}
-            $laststu = $line['userid'];
-            $lasthasuserimg = $line['hasuserimg'];
-			$lastname = Sanitize::encodeStringForDisplay($line['LastName']).", " . Sanitize::encodeStringForDisplay($line['FirstName']);
-		}
-
+	function renderpost($line, $cnt) {
+		global $haspoints, $caneditscore, $canviewscore, $rubric, $pointspos, $scores, $feedback, $userid, $myrights, $allowreply;
+		$content = '';
 		if ($line['parent']!=0) {
-			if ($line['userid']!=$userid && in_array($line['threadid'], $blockreplythreads)) { continue;}
 			$content .= '<div class="reply"><div class="block flexgroup">';
-			$replycnt++;
 		} else {
 			$content .= '<div class="initialpost"><div class="block flexgroup">';
-			$postcnt++;
 		}
 
 		$content .= "<button type=\"button\" onclick=\"toggleshow($cnt)\" id=\"butn$cnt\" aria-controls=\"m$cnt\" aria-expanded=\"false\">+</button>";
@@ -338,7 +342,7 @@
 			}
 		}
 		//$content .= "<a href=\"posts.php?cid=$cid&forum=$forumid&thread=".Sanitize::onlyInt($line['threadid'])."\">Thread</a> ";
-		$content .= "<a href=\"#\" onclick=\"return GBviewThread(".Sanitize::onlyInt($line['threadid']).")\">Thread</a> ";
+		$content .= "<button type=\"button\" class=\"linkbutton\" onclick=\"return GBviewThread(".Sanitize::onlyInt($line['threadid']).")\">Thread</button> ";
 
 		/* don't really need these links on this page
 		if ($isteacher || ($line['userid']==$userid && $allowmod)) {
@@ -349,13 +353,13 @@
 		}
 		*/
 		if ($line['posttype']!=2 && $myrights > 5 && $allowreply) {
-			$content .= "<a href=\"#\" onclick=\"return GBdoReply(".Sanitize::onlyInt($line['threadid']).",".Sanitize::onlyInt($line['id']).")\">Reply</a> ";
+			$content .= "<button type=\"button\" class=\"linkbutton\" onclick=\"return GBdoReply(".Sanitize::onlyInt($line['threadid']).",".Sanitize::onlyInt($line['id']).")\">Reply</button> ";
 			//$content .= "<a href=\"postsbyname.php?cid=$cid&forum=$forumid&thread=".Sanitize::onlyInt($line['threadid'])."&modify=reply&replyto=".Sanitize::onlyInt($line['id'])."\">Reply</a>";
 		}
 		$content .= '</span>';
 
 		$content .= '</div>';
-		$content .= "<div id=\"m$cnt\" class=\"hidden\">".Sanitize::outgoingHtml(filter($line['message']));
+		$content .= "<div id=\"m$cnt\" class=\"hidden\"><div class=\"usercontent\">".Sanitize::outgoingHtml(filter($line['message'])).'</div>';
 		if ($haspoints) {
 			if ($caneditscore && $line['stuid']!==null) {
 				$content .= '<hr/>';
@@ -386,9 +390,26 @@
 			}
 		}
 		$content .= '</div></div>';
-		$cnt++;
+		return $content;
 	}
-	printuserposts($lastname, $laststu, $content, $postcnt, $replycnt, $lasthasuserimg);
+
+	//group posts by user; SQL ordering is preserved by insertion order
+	$students = array();
+	while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
+		if ($line['parent']!=0 && $line['userid']!=$userid && in_array($line['threadid'], $blockreplythreads)) { continue; }
+		$students[$line['userid']][] = $line;
+	}
+	$cnt = 0;
+	foreach ($students as $uid => $posts) {
+		$first = $posts[0];
+		$content = ''; $postcnt = 0; $replycnt = 0;
+		foreach ($posts as $line) {
+			if ($line['parent']!=0) { $replycnt++; } else { $postcnt++; }
+			$content .= renderpost($line, $cnt++);
+		}
+		$name = Sanitize::encodeStringForDisplay($first['LastName']).", ".Sanitize::encodeStringForDisplay($first['FirstName']);
+		printuserposts($name, $uid, $content, $postcnt, $replycnt, $first['hasuserimg'], intval($first['locked'] ?? 0));
+	}
 	echo "<script>var bcnt = $cnt;</script>";
 	if ($caneditscore && $haspoints) {
 		echo "<div><button type=\"submit\">"._('Save Grades')."</button></div>";

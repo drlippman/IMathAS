@@ -32,8 +32,8 @@ if (isset($_GET['libtree']) && $_GET['libtree']=="popup") {
     } else if ($myrights<20) {
         exit;
     }
-    $placeinhead = '<script src="'.$staticroot.'/javascript/accessibletree.js?v=072126"></script>';
-    $placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=072126" type="text/css" />';
+    $placeinhead = '<script src="'.$staticroot.'/javascript/accessibletree.js?v=112926"></script>';
+    $placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=112926" type="text/css" />';
     $noskipnavlink = true;
     $hideAllHeaderNav = true;
     $flexwidth = true;
@@ -53,7 +53,8 @@ else if (isset($_GET['getsubs']) && isset($_GET['cid']) && $_GET['cid']=="admin"
     $showmanagelibslinks = !empty($_GET['links']);
     
     $parent = Sanitize::onlyInt($_GET['getsubs']);
-    if ($parent > 0 || $_GET['type'] == 'grouproot' || $_GET['type'] == 'privateroot') {
+    $reqtype = Sanitize::onlyString($_GET['type'] ?? '');
+    if ($parent > 0 || $reqtype == 'grouproot' || $reqtype == 'privateroot') {
         $qarr = [$parent];
         $query = "SELECT imas_libraries.id,imas_libraries.name,imas_libraries.parent,imas_libraries.ownerid,imas_libraries.userights,imas_libraries.sortorder,imas_libraries.groupid,imas_libraries.federationlevel,COUNT(imas_library_items.id) AS count ";
         $query .= "FROM imas_libraries LEFT JOIN imas_library_items ON imas_library_items.libid=imas_libraries.id AND imas_library_items.deleted=0 WHERE imas_libraries.deleted=0 AND imas_libraries.parent=? ";
@@ -103,7 +104,7 @@ else if (isset($_GET['getsubs']) && isset($_GET['cid']) && $_GET['cid']=="admin"
         echo json_encode($out, JSON_INVALID_UTF8_IGNORE);
     }
     exit;
-} else if ($myrights<20) {
+} else if (!isset($myrights) || $myrights<20) {
     exit;
 }
 
@@ -133,12 +134,12 @@ if (!empty($_GET['counts'])) {
 }
 
 // get checked/locked
-if (isset($_GET['libs']) && $_GET['libs']!='') {
+if (isset($_GET['libs']) && is_string($_GET['libs']) && $_GET['libs']!='') {
     $checked = explode(",",$_GET['libs']);
 } else if (!isset($checked)) {
     $checked = [];
 }
-if (isset($_GET['locklibs']) && $_GET['locklibs']!='') {
+if (isset($_GET['locklibs']) && is_string($_GET['locklibs']) && $_GET['locklibs']!='') {
     $locked = explode(",",$_GET['locklibs']);
 } else if (!isset($locked)) {
     $locked = [];

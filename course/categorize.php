@@ -5,8 +5,13 @@
 	require_once "../init.php";
 
 
-	$aid = Sanitize::onlyInt($_GET['aid']);
-	$cid = Sanitize::courseId($_GET['cid']);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+
+	if (!isset($teacherid)) {
+		echo _('No access');
+		exit;
+	}
     if (!empty($_GET['from']) && $_GET['from'] == 'addq2') {
         $addq = 'addquestions2';
         $from = 'addq2';
@@ -16,11 +21,12 @@
     }
 	$stm = $DBH->prepare("SELECT itemorder,courseid FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-	list($assessitemorder, $sourcecid) = $stm->fetch(PDO::FETCH_NUM);
-	if ($sourcecid !== $cid) {
-		echo "Invalid aid";
+	$row = $stm->fetch(PDO::FETCH_NUM);
+	if ($row === false || $row[1] !== $cid) {
+		echoSimplePage(_('Invalid assessment ID'), _('Error'));
 		exit;
 	}
+	list($assessitemorder, $sourcecid) = $row;
 
 	if (isset($_GET['record'])) {
 
@@ -28,6 +34,7 @@
 		$stm = $DBH->prepare("SELECT id,category FROM imas_questions WHERE assessmentid=:assessmentid");
 		$stm->execute(array(':assessmentid'=>$aid));
 		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+			if (!isset($_POST[$row[0]])) { continue; }
 			$upd_category = Sanitize::stripHtmlTags($_POST[$row[0]]);
 			if ($row[1] != $_POST[$row[0]]) {
 				$upd_stm->execute(array(':category'=>$upd_category, ':id'=>$row[0]));
@@ -217,8 +224,8 @@ END;
 	}
 
 	echo "<form id=\"selform\" method=post action=\"categorize.php?aid=$aid&cid=$cid&from=$from&record=true\">";
-	echo _('Check').': <a href="#" onclick="$(\'input[type=checkbox]\').prop(\'checked\',true);return false;">'._('All').'</a> ';
-	echo '<a href="#" onclick="$(\'input[type=checkbox]\').prop(\'checked\',false);return false;">'._('None').'</a>';
+	echo _('Check').': <button type="button" class="linkbutton" onclick="$(\'input[type=checkbox]\').prop(\'checked\',true);return false;">'._('All').'</button> ';
+	echo '<button type="button" class="linkbutton" onclick="$(\'input[type=checkbox]\').prop(\'checked\',false);return false;">'._('None').'</button>';
 	echo '<table class="gb"><thead><tr><th></th><th>Q#</th><th>'._('Description').'</th><th class="sr-only">'._('Preview').'</th><th>'._('Category').'</th></tr></thead><tbody>';
 
 	foreach($itemarr as $qid) {

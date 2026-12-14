@@ -3,6 +3,7 @@
 foreach (glob(__DIR__ . "/php-jwt/*.php") as $filename) {
     require_once $filename;
 }
+require_once __DIR__ . "/helpers.php";
 Firebase\JWT\JWT::$leeway = 5;
 use Firebase\JWT\JWT;
 
@@ -118,11 +119,16 @@ class LTI_Grade_Update {
    * @param  int    $isstu            default 1
    * @param  ?int    $addedon         default null
    * @param  string $comment          default ''
-   * @return false|array  false on failure, or array with body and headers
+   * @param  bool   $detailed         default false. If true, always return an
+   *                                  array with the raw response details, even on failure
+   * @return false|array  false on failure, or array with body and headers.
+   *                      If $detailed, array with success, http_code, error,
+   *                      headers, body (raw string), url
    */
   public function send_update(string $token, string $score_url, float $score, int $ptsposs,
     string $ltiuserid, string $hash, string $activityProgress='Submitted',
-    string $gradingProgress='FullyGraded', $isstu = 1, ?int $addedon = null, string $comment = ''
+    string $gradingProgress='FullyGraded', $isstu = 1, ?int $addedon = null, string $comment = '',
+    bool $detailed = false
   ) {
     $pos = strpos($score_url, '?');
     $score_url = $pos === false ? $score_url . '/scores' : substr_replace($score_url, '/scores', $pos, 0);
@@ -150,16 +156,35 @@ class LTI_Grade_Update {
   	  }
     }
     */
+    if (!lti_is_safe_url($score_url)) {
+      if ($detailed) {
+        return [
+          'success' => false,
+          'http_code' => 0,
+          'error' => 'Invalid score URL',
+          'headers' => [],
+          'body' => '',
+          'url' => $score_url
+        ];
+      }
+      return false;
+    }
     // do it the usual way, waiting for a response
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_URL, $score_url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_HEADER, 1);
-    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
     curl_setopt($ch, CURLOPT_POST, 1);
     curl_setopt($ch, CURLOPT_POSTFIELDS, strval($content['body']));
     curl_setopt($ch, CURLOPT_HTTPHEADER, $content['header']);
     curl_setopt($ch, CURLOPT_USERAGENT, \Sanitize::simpleASCII($GLOBALS['installname'] ?? 'IMathAS'));
+    $allowedProtos = (($_SERVER['HTTP_HOST'] ?? '') === 'localhost') ? (CURLPROTO_HTTPS | CURLPROTO_HTTP) : CURLPROTO_HTTPS;
+    if (defined('CURLOPT_PROTOCOLS')) {
+      curl_setopt($ch, CURLOPT_PROTOCOLS, $allowedProtos);
+    }
 
     if (!empty($GLOBALS['CFG']['LTI']['skipsslverify'])) {
       curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
@@ -168,10 +193,8 @@ class LTI_Grade_Update {
 
     $response = curl_exec($ch);
     $request_info = curl_getinfo($ch);
-    if (curl_errno($ch) || round(intval($request_info['http_code'])/100) != 2) {
-        $this->debuglog('Grade update Error:' . curl_error($ch));
-        return false;
-    }
+    $curl_errno = curl_errno($ch);
+    $curl_error = curl_error($ch);
     $header_size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
     if (PHP_VERSION_ID >= 80000) {
 			unset($ch);
@@ -179,8 +202,23 @@ class LTI_Grade_Update {
 			curl_close($ch);
 		};
 
-    $resp_headers = substr($response, 0, $header_size);
-    $resp_body = substr($response, $header_size);
+    $resp_headers = ($response === false) ? '' : substr($response, 0, $header_size);
+    $resp_body = ($response === false) ? '' : substr($response, $header_size);
+    $is_success = !$curl_errno && round(intval($request_info['http_code'])/100) == 2;
+    if ($detailed) {
+      return [
+        'success' => $is_success,
+        'http_code' => intval($request_info['http_code']),
+        'error' => $curl_error,
+        'headers' => array_filter(explode("\r\n", $resp_headers)),
+        'body' => $resp_body,
+        'url' => $score_url
+      ];
+    }
+    if (!$is_success) {
+        $this->debuglog('Grade update Error:' . $curl_error);
+        return false;
+    }
     $this->debuglog('Grade update success:' . $resp_body);
     return [
         'headers' => array_filter(explode("\r\n", $resp_headers)),
@@ -280,7 +318,11 @@ class LTI_Grade_Update {
     if (empty($client_id)) {
       $stm = $this->dbh->prepare('SELECT client_id,auth_token_url,auth_server FROM imas_lti_platforms WHERE id=?');
       $stm->execute(array($platform_id));
-      list($client_id, $token_server, $auth_server) = $stm->fetch(PDO::FETCH_NUM);
+      list($client_id, $token_server, $auth_server) = $stm->fetch(PDO::FETCH_NUM) ?: ['', '', ''];
+    }
+    if (!lti_is_safe_url($token_server)) {
+      $this->token_request_failure($platform_id, '', 'Invalid token server URL');
+      return false;
     }
     $this->debuglog('requesting a token from '.$platform_id);
     $request_post = $this->get_token_request_post($platform_id, $client_id, $token_server, $auth_server);
@@ -290,8 +332,14 @@ class LTI_Grade_Update {
     curl_setopt($ch, CURLOPT_POST, 1);
     curl_setopt($ch, CURLOPT_POSTFIELDS, $request_post);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
     curl_setopt($ch, CURLOPT_USERAGENT, \Sanitize::simpleASCII($GLOBALS['installname'] ?? 'IMathAS'));
+    $allowedProtos = (($_SERVER['HTTP_HOST'] ?? '') === 'localhost') ? (CURLPROTO_HTTPS | CURLPROTO_HTTP) : CURLPROTO_HTTPS;
+    if (defined('CURLOPT_PROTOCOLS')) {
+      curl_setopt($ch, CURLOPT_PROTOCOLS, $allowedProtos);
+    }
 
     if (!empty($GLOBALS['CFG']['LTI']['skipsslverify'])) {
       curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);

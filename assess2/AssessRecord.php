@@ -126,6 +126,24 @@ class AssessRecord
   }
 
   /**
+   * Get multiple-IP access info for the current user on this assessment.
+   * Only applies to timed or passworded assessments.
+   * @return array|null  ['ips'=>count, 'blocked'=>count], or null if not applicable
+   */
+  public function getMultiIPInfo() {
+    if (abs($this->assess_info->getSetting('timelimit')) == 0 &&
+      !$this->assess_info->hasPassword()
+    ) {
+      return null;
+    }
+    require_once __DIR__ . '/AssessClaim.php';
+    $res = AssessClaim::getMultiIPUsers(
+      $this->assess_info->getSetting('courseid'), $this->curAid, $this->curUid
+    );
+    return $res[$this->curUid] ?? null;
+  }
+
+  /**
    * Set if teacher in GB, for scores/answers
    * @param bool $val true if teacher/tutor
    */
@@ -576,10 +594,10 @@ class AssessRecord
     $triesExhausted = true;
     $timedOut = ($style === 'time_maxcorrect' && !empty($qdata['drillend']) && $this->now >= $qdata['drillend']);
 
-    foreach ($qobj['parts'] as $qpart) {
+    foreach ($qobj['parts'] as $pn => $qpart) {
       if (($qpart['rawscore'] ?? 0) < 1) {
         $isCorrect = false;
-        if ($qpart['try'] < $qobj['tries_max']) {
+        if ($qpart['try'] < ($qobj['tries_max_parts'][$pn] ?? $qobj['tries_max'])) {
           $triesExhausted = false;
         }
       }
@@ -790,7 +808,7 @@ class AssessRecord
    * @return [type] [description]
    */
   public function getStatus() {
-    return $this->assessRecord['status'];
+    return $this->assessRecord['status'] ?? 0;
   }
 
   /**
@@ -798,7 +816,7 @@ class AssessRecord
    * @return [type] [description]
    */
   public function getStatus2() {
-    return $this->assessRecord['status2'];
+    return $this->assessRecord['status2'] ?? 0;
   }
 
   /**
@@ -868,6 +886,9 @@ class AssessRecord
    */
   public function getLastChange() {
     $this->parseData();
+    if (empty($this->assessRecord['lastchange'])) { 
+      return 0;
+    }
     return $this->assessRecord['lastchange'];
   }
 
@@ -1447,6 +1468,30 @@ class AssessRecord
   }
 
   /**
+   * Get the 1-based number of the attempt a student opening the assessment
+   * now is working on: the last attempt if it's unsubmitted, or the
+   * one about to be created otherwise.
+   * @return int
+   */
+  public function getCurrentAttemptNum() {
+    if (empty($this->assessRecord)) {
+      return 1;
+    }
+    $this->parseData();
+    $cnt = count($this->data['assess_versions'] ?? []);
+    if ($cnt == 0) {
+      return 1;
+    }
+    $status = $this->data['assess_versions'][$cnt - 1]['status'];
+    if ($status === 0 || $status === -1 ||
+      $this->assess_info->getSetting('submitby') == 'by_question'
+    ) {
+      return $cnt;
+    }
+    return $cnt + 1;
+  }
+
+  /**
    * Determine if there is an unstarted assessment attempt
    * Typically only happens if first opened in review mode then later
    * in scored mode
@@ -1792,13 +1837,14 @@ class AssessRecord
    * @param  int  $qn            Question number (0 indexed)
    * @param  boolean $include_scores Whether to include scores (def: false)
    * @param  boolean $include_parts  True to include part scores and details, false for just total score (def false)
-   * @param  boolean|int $generate_html Whether to generate question HTML (def: false) 2 to also grab correct ans
+   * @param  boolean $generate_html Whether to generate question HTML (def: false)
    * @param int|string  $ver               Which version to grab data for, or 'last' for most recent, or 'scored' for scored
    * @param string   $try       Which try to show: 'last' (def) or 'scored'
    * @param boolean $record_answeights  True to record answeights into record (needed in GB loads in case not scored) def: false
+   * @param boolean $include_correct  True to add correct ans and stuans to jsparams; requires $generate_html (def: false)
    * @return array  The question object
    */
-  public function getQuestionObject($qn, $include_scores = false, $include_parts = false, $generate_html = false, $ver = 'last', $tryToShow = 'last', $record_answeights = false) {
+  public function getQuestionObject($qn, $include_scores = false, $include_parts = false, $generate_html = false, $ver = 'last', $tryToShow = 'last', $record_answeights = false, $include_correct = false) {
     $by_question = ($this->assess_info->getSetting('submitby') == 'by_question');
     $due_date = $this->assess_info->getSetting('original_enddate');
 
@@ -1864,7 +1910,7 @@ class AssessRecord
     if ($include_scores) {
       $out['gbscore'] = $aver['questions'][$qn]['score'];
       $out['gbrawscore'] = $aver['questions'][$qn]['rawscore'];
-      $out['feedback'] = $curq['feedback'] ?? '';
+      $out['feedback'] = $this->prepFeedbackOut($curq['feedback'] ?? '');
     }
 
     // set tries
@@ -1911,6 +1957,9 @@ class AssessRecord
       $answeights = isset($curq['answeights']) ? $curq['answeights'] : array(1);
 
       $answeightTot = array_sum($answeights);
+      if ($answeightTot == 0) {
+        $answeightTot = 1; // avoid division by zero
+      }
 
       for ($pn = 0; $pn < count($answeights); $pn++) {
         // get part details
@@ -2003,8 +2052,7 @@ class AssessRecord
         ) ||
         $this->teacherInGb;
         
-      $out['info'] = $generate_html;
-      $out += $this->getQuestionHtml($qn, $ver, false, $force_scores, $force_answers, $tryToShow, $generate_html === 2);
+      $out += $this->getQuestionHtml($qn, $ver, false, $force_scores, $force_answers, $tryToShow, $include_correct);
       if ($out['usedautosave']) {
         $autosave = $this->getAutoSaves($qn);
         $out['autosave_timeactive'] = $autosave['timeactive'];
@@ -2034,10 +2082,23 @@ class AssessRecord
       }
       if ($ver == 'last' && ($this->assess_info->getQuestionSetting($curq['qid'],'showwork') & 2) == 2) {
         $qver = $this->getQuestionVer($qn, $ver);
-        $out['work'] = isset($qver['work']) ? $qver['work'] : '';
+        $out['work'] = isset($qver['work']) ? signfileurls($qver['work']) : '';
       }
     }
 
+    // per-part try limits from the question writer's $trylimit. Once there
+    // are tries, use the ones recorded at scoring, which submissions are
+    // checked against; before that, the just-generated ones, if any.
+    if (count($curq['tries']) > 0 || !isset($out['trylimit'])) {
+      $trylimit = $curq['trylimit'] ?? [];
+    } else {
+      $trylimit = $out['trylimit'];
+    }
+    unset($out['trylimit']);
+    $partTriesMax = $this->getPartTriesMaxList($trylimit, $out['tries_max']);
+    if (!empty($partTriesMax)) {
+      $out['tries_max_parts'] = $partTriesMax;
+    }
 
     return $out;
   }
@@ -2048,7 +2109,7 @@ class AssessRecord
    */
   public function getGenShowwork($ver = 'last') {
     $aver = $this->getAssessVer($ver);
-    return [$aver['swgen'] ?? '', isset($aver['swgentime']) ? tzdate("n/j/y, g:i a", $aver['starttime'] + $aver['swgentime']) : ''];
+    return [signfileurls($aver['swgen'] ?? ''), isset($aver['swgentime']) ? tzdate("n/j/y, g:i a", $aver['starttime'] + $aver['swgentime']) : ''];
   }
 
   /**
@@ -2118,6 +2179,81 @@ class AssessRecord
   }
 
   /**
+   * Records the question writer's per-part try limits ($trylimit) for a
+   * question version. Only stored if there are any; removed if there no
+   * longer are.
+   * @param int  $qn          Question number
+   * @param array $trylimit   part number => try limit, as normalized by
+   *                          QuestionHtmlGenerator::normalizeTryLimit
+   * @param string  $ver      attempt number, or 'last'
+   */
+  private function setPartTryLimits($qn, $trylimit, $ver = 'last') {
+    $by_question = ($this->assess_info->getSetting('submitby') == 'by_question');
+    $this->parseData();
+    if ($this->is_practice) {
+      $assessver = &$this->data['assess_versions'][0];
+    } else if ($by_question || !is_numeric($ver)) {
+      $assessver = &$this->data['assess_versions'][count($this->data['assess_versions']) - 1];
+    } else {
+      $assessver = &$this->data['assess_versions'][$ver];
+    }
+
+    $question_versions = &$assessver['questions'][$qn]['question_versions'];
+    if (!$by_question || !is_numeric($ver)) {
+      $curq = &$question_versions[count($question_versions) - 1];
+    } else {
+      $curq = &$question_versions[$ver];
+    }
+    if (empty($trylimit) || !is_array($trylimit)) {
+      if (isset($curq['trylimit'])) {
+        unset($curq['trylimit']);
+        $this->need_to_record = true;
+      }
+    } else {
+      $trylimit = array_map('intval', $trylimit);
+      ksort($trylimit);
+      if (!isset($curq['trylimit']) || $trylimit !== $curq['trylimit']) {
+        $curq['trylimit'] = $trylimit;
+        $this->need_to_record = true;
+      }
+    }
+  }
+
+  /**
+   * Gets the try limit for a part of a question version: the question
+   * writer's $trylimit for the part, as recorded in the question version,
+   * capped at the question's tries_max. Not used in practice mode.
+   * @param array  $qver       The question version data
+   * @param int    $tries_max  The question's tries_max setting
+   * @param int    $pn         The part number
+   * @return int
+   */
+  private function getPartTriesMax($qver, $tries_max, $pn) {
+    if (!$this->is_practice && isset($qver['trylimit'][$pn])) {
+      return min(intval($qver['trylimit'][$pn]), $tries_max);
+    }
+    return $tries_max;
+  }
+
+  /**
+   * Gets the try limits for all parts of a question version that have one,
+   * capped at tries_max. See getPartTriesMax.
+   * @param array  $trylimit   part number => question writer try limit
+   * @param int    $tries_max  The question's tries_max setting
+   * @return array  part number => try limit; empty if none or in practice
+   */
+  private function getPartTriesMaxList($trylimit, $tries_max) {
+    $out = array();
+    if ($this->is_practice || empty($trylimit) || !is_array($trylimit)) {
+      return $out;
+    }
+    foreach ($trylimit as $pn => $v) {
+      $out[$pn] = min(intval($v), $tries_max);
+    }
+    return $out;
+  }
+
+  /**
    * Sets the useda11yalt for a question if needed
    * @param int  $qn          Question number
    * @param array $useda11yalt   value (true/false)
@@ -2150,17 +2286,23 @@ class AssessRecord
    * Generate the question API object for all questions
    * @param  boolean $include_scores Whether to include scores (def: false)
    * @param  boolean $include_parts  True to include part scores and details, false for just total score (def false)
-   * @param  boolean|int $generate_html Whether to generate question HTML (def: false)  2 to grab correct ans
+   * @param  boolean|int[] $generate_html Whether to generate question HTML (def: false),
+   *                                       or an array of question numbers (0 indexed) to generate HTML for
    * @param  int|string  $ver               Which version to grab data for, or 'last' for most recent, or 'scored'
    * @param  string  $tryToShow         Which try to show, 'last' (def) or 'scored'
+   * @param  boolean $include_correct   True to add correct ans and stuans to jsparams; requires $generate_html (def: false)
    * @return array  The question object
    */
-  public function getAllQuestionObjects($include_scores = false, $include_parts = false, $generate_html = false, $ver = 'last', $tryToShow = 'last') {
+  public function getAllQuestionObjects($include_scores = false, $include_parts = false, $generate_html = false, $ver = 'last', $tryToShow = 'last', $include_correct = false) {
     $out = array();
+    if (is_array($generate_html)) {
+      $generate_html_qns = array_flip(array_map('intval', $generate_html));
+    }
     // get data structure for current version
     $assessver = $this->getAssessVer($ver);
     for ($qn = 0; $qn < count($assessver['questions']); $qn++) {
-      $out[$qn] = $this->getQuestionObject($qn, $include_scores, $include_parts, $generate_html, $ver, $tryToShow);
+      $gen_this_html = is_array($generate_html) ? isset($generate_html_qns[$qn]) : (bool) $generate_html;
+      $out[$qn] = $this->getQuestionObject($qn, $include_scores, $include_parts, $gen_this_html, $ver, $tryToShow, false, $include_correct);
     }
     return $out;
   }
@@ -2172,7 +2314,25 @@ class AssessRecord
    */
   public function getGenFeedback($ver = 'last') {
     $assessver = $this->getAssessVer($ver);
-    return ($assessver['feedback'] ?? '');
+    return $this->prepFeedbackOut($assessver['feedback'] ?? '');
+  }
+
+  /**
+   * Prepare stored feedback HTML for output.
+   * Teachers in the gradebook get it loaded into an editor, so only sign file
+   * URLs (saving reverses that). Everyone else gets it displayed, so run filter().
+   * @param  string $html
+   * @return string
+   */
+  private function prepFeedbackOut($html) {
+    if ($html === null || $html === '') {
+      return '';
+    }
+    if ($this->teacherInGb) {
+      require_once __DIR__ . '/../includes/filehandler.php';
+      return signfileurls($html);
+    }
+    return filter($html);
   }
 
   /**
@@ -2263,6 +2423,9 @@ class AssessRecord
           $answeights[$pn] = 0;
         }
       }
+    }
+    if ($answeightTot == 0) {
+      $answeightTot = 1; // avoid division by zero
     }
     // loop over each part
     for ($pn = 0; $pn < count($answeights); $pn++) {
@@ -2371,7 +2534,7 @@ class AssessRecord
   public function getQuestionHtml($qn, $ver = 'last', $clearans = false, $force_scores = false, $force_answers = false, $tryToShow = 'last', $includeCorrect = false) {
     // get assessment attempt data for given version
     $qver = $this->getQuestionVer($qn, $ver);
-    $work = isset($qver['work']) ? $qver['work'] : '';
+    $work = isset($qver['work']) ? signfileurls($qver['work']) : '';
     $worktime = '0';
     if (!empty($qver['worktime'])) {
         $worktime = tzdate("n/j/y, g:i a", intval($qver['worktime']) + intval($this->assessRecord['starttime']));
@@ -2421,11 +2584,10 @@ class AssessRecord
     $showans = ($numParts > 0 || $force_answers ||
       (!empty($qsettings['jump_to_answer']) && !empty($qver['jumptoans'])));
 
-    $trylimit = $qsettings['tries_max'];
     $usedAutosave = array();
 
     if (isset($autosave['work'])) {
-      $work = $autosave['work'];
+      $work = signfileurls($autosave['work']);
       $usedAutosave[] = 'work';
     }
 
@@ -2458,7 +2620,8 @@ class AssessRecord
     for ($pn = 0; $pn < $numParts; $pn++) {
       // figure out try #
       $partattemptn[$pn] = isset($qver['tries'][$pn]) ? count($qver['tries'][$pn]) : 0;
-      
+      $trylimit = $this->getPartTriesMax($qver, $qsettings['tries_max'], $pn);
+
       /* These cases should already be handled in $stuanswers grab
       else if ($tryToShow === 'scored' && $qver['scored_try'][$pn] > -1) {
         $stuanswers[$qn+1][$pn] = $qver['tries'][$pn][$qver['scored_try'][$pn]]['stuans'];
@@ -2528,7 +2691,7 @@ class AssessRecord
         $seqPartDone[$pn] = true;
       } else if ($showscores) {
         // move on if correct or out of tries or manually graded
-        $seqPartDone[$pn] = (!empty($partattemptn[$pn]) && ($partattemptn[$pn] === $trylimit ||
+        $seqPartDone[$pn] = (!empty($partattemptn[$pn]) && ($partattemptn[$pn] >= $trylimit ||
           $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] > .98 ||
           $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] == -2
         ));
@@ -2544,12 +2707,15 @@ class AssessRecord
     if (($numParts == 0 || !empty($qver['useda11yalt'])) && $this->assess_info->getSetting('displaymethod') !== 'livepoll') {
       $qsdata = $this->assess_info->getQuestionSetData($qsettings['questionsetid']);
       if (!empty($qver['useda11yalt']) ||
-        (($qsdata['a11yalttype']&1)==1 && ($_SESSION['userprefs']['graphdisp'] ?? 1)==0) ||
+        (($qsdata['a11yalttype']&1)==1 && in_array($_SESSION['userprefs']['graphdisp'] ?? 1, [0, 3])) ||
         (($qsdata['a11yalttype']&2)==2 && ($_SESSION['userprefs']['drawentry'] ?? 1)==0)
       ) {
         // sub out for accessible alt
-        $qsettings['questionsetid'] = $qsdata['a11yalt'];
-        $useda11yalt = true;
+        // only sub if the alt question still exists; otherwise show the original
+        if (!empty($qsdata['a11yalt']) && $this->assess_info->getQuestionSetData($qsdata['a11yalt']) !== null) {
+          $qsettings['questionsetid'] = $qsdata['a11yalt'];
+          $useda11yalt = true;
+        }
       }
     }
 
@@ -2601,6 +2767,7 @@ class AssessRecord
         'html' => $qout,
         'jsparams' => $jsparams,
         'answeights' => $answeights,
+        'trylimit' => $question->getPartTryLimits(),
         'useda11yalt' => $useda11yalt,
         'usedautosave' => $usedAutosave,
         'work' => $work,
@@ -2711,7 +2878,9 @@ class AssessRecord
 
     if (!empty($qver['useda11yalt'])) {
       $qsdata = $this->assess_info->getQuestionSetData($qsettings['questionsetid']);
-      $qsettings['questionsetid'] = $qsdata['a11yalt'];
+      if (!empty($qsdata['a11yalt']) && $this->assess_info->getQuestionSetData($qsdata['a11yalt']) !== null) {
+        $qsettings['questionsetid'] = $qsdata['a11yalt'];
+      }
     }
 
     $scoreQuestionParams = new ScoreQuestionParams();
@@ -2743,6 +2912,7 @@ class AssessRecord
       // answeights changed during scoring
       $this->setAnsweights($qn, $scoreResult['answeights']);
     }
+    $this->setPartTryLimits($qn, $scoreResult['trylimit'] ?? []);
 
     if (count($rawparts)===1 && count($partla) > 1) {
       // force recording of all parts for conditional
@@ -2943,7 +3113,7 @@ class AssessRecord
     foreach ($question_versions as $qver) {
       $outall[] = $qver['qid'];
     }
-    return array($out, $outall);
+    return array($out, array_values(array_unique($outall)));
   }
 
   /**
@@ -2978,7 +3148,7 @@ class AssessRecord
         $outall[] = $qver['qid'];
       }
     }
-    return array($out, array_unique($outall));
+    return array($out, array_values(array_unique($outall)));
   }
 
   /**
@@ -3374,6 +3544,7 @@ class AssessRecord
             // answeights changed during rescoring
             $this->setAnsweights($qn, $scoreResult['answeights'], $by_question ? $qv : $av);
           }
+          $this->setPartTryLimits($qn, $scoreResult['trylimit'] ?? [], $by_question ? $qv : $av);
 
           // overwrite scores and only keep newly rescored try
           foreach ($partla as $pn=>$v) {
@@ -3449,9 +3620,10 @@ class AssessRecord
     $by_question = ($this->assess_info->getSetting('submitby') === 'by_question');
     if ($by_question) {
       $qvers = $this->data['assess_versions'][0]['questions'][$qn]['question_versions'];
-      $tries = $qvers[count($qvers) - 1]['tries'];
-      $answeights = $qvers[count($qvers) - 1]['answeights'] ?? [];
-      if (!empty($qvers[count($qvers)-1]['jumptoans'])) {
+      $curqver = $qvers[count($qvers) - 1];
+      $tries = $curqver['tries'];
+      $answeights = $curqver['answeights'] ?? [];
+      if (!empty($curqver['jumptoans'])) {
         // jump to answer has been clicked - submission not allowed
         foreach ($partssubmitted as $pn) {
           if ($pn === 'sw') { continue; }
@@ -3461,8 +3633,9 @@ class AssessRecord
       }
     } else {
       $aver = $this->data['assess_versions'][count($this->data['assess_versions']) - 1];
-      $tries = $aver['questions'][$qn]['question_versions'][0]['tries'];
-      $answeights = $aver['questions'][$qn]['question_versions'][0]['answeights'] ?? [];
+      $curqver = $aver['questions'][$qn]['question_versions'][0];
+      $tries = $curqver['tries'];
+      $answeights = $curqver['answeights'] ?? [];
     }
     $tries_max = $this->assess_info->getQuestionSetting($qid, 'tries_max');
 
@@ -3471,7 +3644,8 @@ class AssessRecord
       if (!isset($tries[$pn])) {
         $out[$pn] = true;
       } else {
-        $out[$pn] = (count($tries[$pn]) < $tries_max || ($answeights[$pn] ?? 1) == 0);
+        $out[$pn] = (count($tries[$pn]) < $this->getPartTriesMax($curqver, $tries_max, $pn) ||
+          ($answeights[$pn] ?? 1) == 0);
       }
     }
 
@@ -3727,6 +3901,7 @@ class AssessRecord
         if ($out['feedback'] == '') {
             $out['feedback'] = $this->assess_info->getSetting('deffeedbacktext');
         }
+        $out['feedback'] = $this->prepFeedbackOut($out['feedback']);
       }
       $out['starttime'] = $aver['starttime'];
       $out['questions'] = $this->getGbQuestionsData($qVerToGet);
@@ -3898,9 +4073,22 @@ class AssessRecord
       $out['timeactive'] = $this->calcTimeActive($qdata);
       $out['ver'] = $by_question ? $qver : $aver;
       if ($showScores) {
-        $out['feedback'] = $qdata['feedback'] ?? '';
+        $out['feedback'] = $this->prepFeedbackOut($qdata['feedback'] ?? '');
       }
       $out['other_tries'] = $this->getPreviousTries($qdata['tries'], $dispqn !== null ? $dispqn : $qn, $out);
+      // formatted date/time that each try was submitted
+      $out['other_tries_time'] = array();
+      $recStart = intval($this->assessRecord['starttime']);
+      if (is_array($qdata['tries'])) {
+        foreach ($qdata['tries'] as $pn=>$parttrydata) {
+          $out['other_tries_time'][$pn] = array();
+          foreach ($parttrydata as $tn=>$parttry) {
+            $subsecs = isset($parttry['sub']) ? ($this->data['submissions'][$parttry['sub']] ?? null) : null;
+            $out['other_tries_time'][$pn][$tn] = ($subsecs === null) ? null :
+              tzdate("n/j/y, g:i a", $recStart + $subsecs);
+          }
+        }
+      }
       // include autosaves if teacher and last asssess & question version
       if ($this->teacherInGb &&
         $aver == count($this->data['assess_versions'])-1 &&
@@ -3914,6 +4102,9 @@ class AssessRecord
             $autosavereformatted[$pn] = array(array('stuans'=>$val));
           }
           $out['autosaves'] = $this->getPreviousTries($autosavereformatted, $dispqn !== null ? $dispqn : $qn, $out);
+          // formatted date/time of last autosave
+          $out['autosave_time'] = isset($autosaves['time']) ?
+            tzdate("n/j/y, g:i a", intval($this->assessRecord['starttime']) + $autosaves['time']) : null;
         }
       }
     }
@@ -3964,6 +4155,9 @@ class AssessRecord
         $adjscore = round($score/$ptsposs + 1e-8, 5);
       } else {
         $answeightTot = array_sum($qdata['answeights']);
+        if ($answeightTot == 0) {
+          $answeightTot = 1; // avoid division by zero
+        }
         if ($qdata['answeights'][$pn] > 0) {
           $adjscore = round($score/($ptsposs * $qdata['answeights'][$pn]/$answeightTot) + 1e-8, 5);
         } else {
@@ -4489,19 +4683,21 @@ class AssessRecord
             $parttrydata[$tn]['stuans'] ?? '',
             $GLOBALS['drawinitdata'][$partref]
           );
-        } else if ($qtype == 'file' && strpos($parttrydata[$tn]['stuans'], '@FILE')!==false) {
+        } else if ($qtype == 'file' && strpos($parttrydata[$tn]['stuans'] ?? '', '@FILE')!==false) {
           $file = preg_replace('/@FILE:(.+?)@/',"$1",$parttrydata[$tn]['stuans'] ?? '');
           $url = getasidfileurl($file);
           $extension = substr($url,strrpos($url,'.')+1,3);
           $filename = basename($file);
           $outstr = "<a href=\"$url\" target=\"_blank\" class=\"attach\">$filename</a>";
           /*if (in_array(strtolower($extension),array('jpg','gif','png','bmp','jpe'))) {
-            $outstr .= " <span aria-expanded=\"false\" aria-controls=\"img$qn-$pn-$tn\" class=\"pointer clickable\" id=\"filetog$qn-$pn-$tn\" onclick=\"toggleinlinebtn('img$qn-$pn-$tn','filetog$qn-$pn-$tn');\">[+]</span>";
-            $outstr .= " <br/><div><img id=\"img$qn-$pn-$tn\" style=\"display:none;max-width:80%;\" aria-hidden=\"true\" onclick=\"rotateimg(this)\" src=\"$url\" alt=\"Student uploaded image\"/></div>";
+            $outstr .= " <span aria-expanded=\"false\" aria-controls=\"img$qn-$pn-$tn\" class=\"pointer clickable togglecontrol\" role=\"button\" tabindex=\"0\" id=\"filetog$qn-$pn-$tn\">[+]</span>";
+            $outstr .= " <br/><div><img id=\"img$qn-$pn-$tn\" style=\"display:none;max-width:80%;\" onclick=\"rotateimg(this)\" src=\"$url\" alt=\"Student uploaded image\"/></div>";
           }*/
           $out[$pn][] = $outstr;
         } else if ($qtype == 'essay') {
-          $out[$pn][] = $parttrydata[$tn]['stuans'] ?? '';
+          // text-editor uploads in answers are private; sign for this viewer
+          require_once __DIR__ . "/../includes/filehandler.php";
+          $out[$pn][] = signfileurls($parttrydata[$tn]['stuans'] ?? '');
         } else if (($qtype == 'matrix' || $qtype == 'calcmatrix') && isset($GLOBALS['answersize'][$partref])) {
           $chunks = array_chunk(explode('|', $parttrydata[$tn]['stuans'] ?? ''), $GLOBALS['answersize'][$partref][1]);
           foreach ($chunks as $k=>$v) {
@@ -4751,6 +4947,9 @@ class AssessRecord
         }
         continue;
       }
+      if (!isset($assessver['questions'][$qn])) {
+        continue;
+      }
       $question_versions = &$assessver['questions'][$qn]['question_versions'];
       $curq = &$question_versions[count($question_versions) - 1];
       if ($during || 
@@ -4877,6 +5076,9 @@ class AssessRecord
     $scoreonfirst = 0;
     $subsUsed = array();
     $answeightTot = array_sum($qdata['answeights']);
+    if ($answeightTot == 0) {
+      $answeightTot = 1; // avoid division by zero
+    }
 
     foreach ($qdata['tries'] as $pn=>$parttries) {
       if (!isset($parttries[0]['raw'])) { // no scored try on this part; don't record

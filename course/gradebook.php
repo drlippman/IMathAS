@@ -22,7 +22,7 @@ $isteacher = isset($teacherid);
 $istutor = isset($tutorid);
 
 if (!$isteacher && !$istutor && !isset($studentid)) {
-	echo _('Error - you are not a student, teacher, or tutor for this course');
+	echoSimplePage(_('Error - you are not a student, teacher, or tutor for this course'), _('Error'));
 	exit;
 }
 if ($isteacher || $istutor) {
@@ -31,21 +31,12 @@ if ($isteacher || $istutor) {
 	$canviewall = false;
 }
 
+require_once "../includes/gbmode.php";
 if ($canviewall) {
-	if (isset($_GET['gbmode']) && $_GET['gbmode']!='') {
-		$gbmode = $_GET['gbmode'];
-		$_SESSION[$cid.'gbmode'] = $gbmode;
-		if (isset($_GET['setgbmodeonly'])) {
-			echo "DONE";
-			exit;
-		}
-	} else if (isset($_SESSION[$cid.'gbmode']) && !isset($_GET['refreshdef'])) {
-		$gbmode =  $_SESSION[$cid.'gbmode'];
-	} else {
-		$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-		$stm->execute(array(':courseid'=>$cid));
-		$gbmode = $stm->fetchColumn(0);
-		$_SESSION[$cid.'gbmode'] = $gbmode;
+	$gbmode = loadGbMode($cid, true, true);
+	if (isset($_GET['gbmode']) && $_GET['gbmode']!='' && isset($_GET['setgbmodeonly'])) {
+		echo "DONE";
+		exit;
 	}
 	if (isset($_COOKIE["colorize-$cid"]) && !isset($_GET['refreshdef'])) {
 		$colorize = $_COOKIE["colorize-$cid"];
@@ -83,44 +74,27 @@ if ($canviewall) {
 	} else {
 		$overridecollapse = array();
 	}
-	if (isset($_GET['catcollapse'])) {
-		$overridecollapse[$_GET['cat']] = $_GET['catcollapse'];
+	if (isset($_GET['catcollapse']) && isset($_GET['cat'])) {
+		$overridecollapse[Sanitize::onlyString($_GET['cat'])] = Sanitize::onlyInt($_GET['catcollapse']);
 		$_SESSION[$cid.'catcollapse'] = $overridecollapse;
 	}
 
-	//Gbmode : Links NC Dates
-	/*gbmode is GFEDCBA where
-		G & 1 is  Try to shorten header names
-		F & 1 is  Show Section Column	
-		F & 2 is  Show Code Column
-		F & 4 is  Show Points (0), Percents (4)
-		E & 3 is  Show pics: none (0), small(1), big (2)
-		E & 4 is  Lock headers: 0 locked, 1 unlocked
-		D & 1 is  Total on right (0), left (1)
-		D & 2 is  Average on bottom (0), top (2)
-		D & 4 is  Last login column: hide (0), show (4)
-		C & 1 is  Links show: full (0), summary (1)
-		C & 2 is  Locked: show (0), hide (2)
-		*C & 4 is  Due date column: hide (0), show (4)  * changed to default
-		B % 3 is  NC assignments: show (0), student visible (cntingb not 0) (1), hide all (2)
-		*B & 4 is  Last change column: hide (0), show (4) * changed to default
-		A     is  Show by availability: Past due (0), Past & Available (1), All (2), Past & Attempted (3), Available only (4)
-	*/
-	$shortenheaders = (((floor($gbmode/1000000)%10)&1)==1);
-	$hidesection = (((floor($gbmode/100000)%10)&1)==1);
-	$hidecode = (((floor($gbmode/100000)%10)&2)==2);
-	$showpercents = (((floor($gbmode/100000)%10)&4)==4)?1:0; //show percents instead of points
-	$showpics = ((floor($gbmode/10000)%10)&3) ; //0 none, 1 small, 2 big
-	$headerlockdef = (((floor($gbmode/10000)%10)&4)==0)?0:1 ; //0 locked, 1 unlocked (inverted from $headerslocked)
-	$totonleft = ((floor($gbmode/1000)%10)&1) ; //0 right, 1 left
-	$avgontop = ((floor($gbmode/1000)%10)&2) ; //0 bottom, 2 top
-	$lastlogin = (((floor($gbmode/1000)%10)&4)==4) ; //0 hide, 2 show last login column
-	$links = ((floor($gbmode/100)%10)&1); //0: view/edit, 1 q breakdown
-	$hidelocked = ((floor($gbmode/100)%10&2)); //0: show locked, 1: hide locked
-	$includeduedate = true; // (((floor($gbmode/100)%10)&4)==4); //0: hide due date, 4: show due date
-	$hidenc = (floor($gbmode/10)%10)%4; //0: show all, 1 stu visisble (cntingb not 0), 2 hide all (cntingb 1 or 2)
-	$includelastchange = true; //(((floor($gbmode/10)%10)&4)==4);  //: hide last change, 4: show last change
-	$availshow = $gbmode%10; //0: past, 1 past&cur, 2 all, 3 past and attempted, 4=current only
+	//Gbmode is a bitfield; see includes/gbmode.php for the layout
+	$shortenheaders = (gbmodeGet($gbmode, 'shortenheaders')==1);
+	$hidesection = (gbmodeGet($gbmode, 'hidesection')==1);
+	$hidecode = (gbmodeGet($gbmode, 'hidecode')==1);
+	$showpercents = gbmodeGet($gbmode, 'showpercents'); //show percents instead of points
+	$showpics = gbmodeGet($gbmode, 'showpics'); //0 none, 1 small, 2 big
+	$headerlockdef = gbmodeGet($gbmode, 'headerunlocked'); //0 locked, 1 unlocked (inverted from $headerslocked)
+	$totonleft = gbmodeGet($gbmode, 'totonleft'); //0 right, 1 left
+	$avgontop = gbmodeGet($gbmode, 'avgontop'); //0 bottom, 1 top
+	$lastlogin = (gbmodeGet($gbmode, 'lastlogin')==1); //show last login column
+	$links = gbmodeGet($gbmode, 'links'); //0: view/edit, 1 q breakdown
+	$hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
+	$includeduedate = true;
+	$hidenc = gbmodeGet($gbmode, 'hidenc'); //0: show all, 1 stu visisble (cntingb not 0), 2 hide all (cntingb 1 or 2)
+	$includelastchange = true;
+	$availshow = gbmodeGet($gbmode, 'availshow'); //0: past, 1 past&cur, 2 all, 3 past and attempted, 4=current only
 
 	$usefullwidth = false;
 	$headerslocked = false;
@@ -244,7 +218,7 @@ if ($isteacher) {
 		$flexwidth = true;
 		require_once "../header.php";
 
-		echo '<div class="noPrint"><a href="#" onclick="window.print(); return false;">Print Reports</a> ';
+		echo '<div class="noPrint"><button type="button" class="linkbutton" onclick="window.print(); return false;">Print Reports</button> ';
 		echo '<a href="gradebook.php?'.Sanitize::encodeStringForDisplay($_SERVER['QUERY_STRING']).'">', _('Back to Gradebook'), '</a></div>';
 		if( isset($_POST['checked']) ) {
 			echo "<div id=\"tbl-container\">";
@@ -318,6 +292,7 @@ var cid = '.Sanitize::onlyInt($cid).';
 var stu = '.Sanitize::onlyInt($stu).';
 var basesite = "'.$GLOBALS['basesiteurl'] . '/course/gradebook.php";
 var gbmodebase = '.Sanitize::onlyInt($gbmode).';
+var gbfields = '.json_encode(gbmodeJsFields()).';
 var gbmod = {
 	"hidenc": '.Sanitize::onlyInt($hidenc).',
 	"availshow": '.Sanitize::onlyInt($availshow).',
@@ -343,9 +318,10 @@ $placeinhead .= '<style>
  }
  ul.inlineul li::after { content: ", "; }
  ul.inlineul li:last-child::after { content: ""; }
+ button.prevnext { margin: 0; padding: 2px 6px;}
  </style>';	
 if ($canviewall) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=071225"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=120326"></script>';
 }
 
 if (isset($studentid) || $stu!=0) { //show student view
@@ -355,7 +331,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 		$includeduedate = true;
 	}
 	$pagetitle = _('Gradebook');
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=051820\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 	$placeinhead .= '<script type="text/javascript">
 		function showfb(id,type,uid,link) {
 			if (type=="all") {
@@ -369,6 +345,65 @@ if (isset($studentid) || $stu!=0) { //show student view
 			}
 			return false;
 		}
+	</script>';
+	// reflow the student detail table into one card per item on narrow screens
+	$placeinhead .= '<style>
+	@media screen and (max-width: 600px) {
+		table.gbstu, table.gbstu tbody, table.gbstu thead, table.gbstu thead tr {
+			display: block;
+		}
+		table.gbstu thead th {
+			display: none;
+		}
+		table.gbstu thead th.fbhdr {
+			display: block;
+			text-align: left;
+		}
+		table.gbstu thead th.fbhdr br {
+			display: none;
+		}
+		table.gbstu tbody tr {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: baseline;
+			column-gap: .75em;
+			margin-top: 4px;
+			padding-bottom: 2px;
+			border: 1px solid currentColor;
+		}
+		table.gbstu tbody tr > * {
+			border: 0;
+		}
+		table.gbstu tbody th[scope=row] {
+			flex: 1 1 calc(100% - 3em);
+			box-sizing: border-box;
+			font-weight: bold;
+		}
+		/* instructor view: checkbox cell sits on the same line as the item name */
+		table.gbstu:not(.gbtot) tbody td:first-child {
+			flex: 0 0 2em;
+			box-sizing: border-box;
+			padding: 0;
+			text-align: center;
+		}
+		table.gbstu tbody th[scope=row]:first-child, table.gbtot tbody tr > :first-child {
+			flex-basis: 100%;
+			font-weight: bold;
+		}
+		table.gbstu tbody td:empty {
+			display: none;
+		}
+		table.gbstu td[data-label]::before {
+			content: attr(data-label) ": ";
+			font-weight: bold;
+		}
+	}
+	</style>
+	<script>
+	// label each cell with its column header text, for the narrow-screen layout
+	document.addEventListener("DOMContentLoaded", function() {
+		document.querySelectorAll("table.gbstu").forEach(labelTableCells);
+	});
 	</script>';
 
 	require_once "../header.php";
@@ -452,12 +487,15 @@ if (isset($studentid) || $stu!=0) { //show student view
 	require_once "../footer.php";
 
 } else { //show instructor view
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=012811\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 	
 	$showwidthtoggle = (strpos($coursetheme, '_fw')!==false);
 
-	$placeinhead .= "<style type=\"text/css\"> table.gb { margin: 0px; } div.trld {display:table-cell;vertical-align:middle;white-space: nowrap;} </style>";
-	$placeinhead .= '<style type="text/css"> .dropdown-header, .dropdown-group {  font-size: inherit;  padding: 3px 10px;}</style>';
+	$placeinhead .= '<style type="text/css">table.gb { margin: 0px; } 
+		div.trld {display:table-cell;vertical-align:middle;white-space: nowrap;} 
+		.dropdown-header, .dropdown-group {  font-size: inherit;  padding: 3px 10px;}
+		.cpmid .flexgroup {gap:2px 12px;}
+		</style>';
 
 	require_once "../header.php";
     echo "<div class=breadcrumb>";
@@ -473,7 +511,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	if ($isdiag) {
 		echo "<a href=\"gb-testing.php?cid=$cid\">", _('View diagnostic gradebook'), "</a>";
 	}
-	echo "<div class=cpmid>";
+	echo '<div class="cpmid"><div class="flexgroup">';
 	$i = 0;
 
 	$togglehtml = '<span class="dropdown">';
@@ -521,8 +559,8 @@ if (isset($studentid) || $stu!=0) { //show student view
 		$togglehtml .= '<label><input type=radio name="newflag" value=1>'._('On').'</label>';
 		$togglehtml .= '</div></div>';
 	}
-	$togglehtml .= '</div>';
-	$togglehtml .= '<script>$(function() { $(".dropdown-menu").on("click", function(ev) { ev.stopPropagation();}); });</script>';
+	$togglehtml .= '</div></span>';
+	$togglehtml .= '<script>$(function() { $(".gbtoggle").on("click", function(ev) { ev.stopPropagation();}); });</script>';
 /*
 	$togglehtml = '<span class="dropdown">';
 	$togglehtml .= ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenu'.$i.'" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
@@ -570,13 +608,13 @@ if (isset($studentid) || $stu!=0) { //show student view
 		echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenu'.$i.'">';
 		echo " <li><a href=\"addgrades.php?cid=$cid&gbitem=new&grades=all\">", _('Add'), "</a></li>";
 		echo " <li><a href=\"chgoffline.php?cid=$cid\">", _('Manage'), "</a></li>";
-		echo '</ul></span> &nbsp; ';
+		echo '</ul></span> ';
 		$i++;
 
-		echo '<a href="gb-export.php?cid='.$cid.'&export=true">'._('Export').'</a> &nbsp; ';
-		echo "<a href=\"gbsettings.php?cid=$cid\">", _('Settings'), "</a> &nbsp; ";
-		echo "<a href=\"gbcomments.php?cid=$cid&stu=0\">", _('Comments'), "</a> &nbsp; ";
-		echo '<label>', _('Color:'), ' <select id="colorsel" onchange="updateColors(this)">';
+		echo '<a href="gb-export.php?cid='.$cid.'&export=true">'._('Export').'</a> ';
+		echo "<a href=\"gbsettings.php?cid=$cid\">", _('Settings'), "</a> ";
+		echo "<a href=\"gbcomments.php?cid=$cid&stu=0\">", _('Comments'), "</a> ";
+		echo '<label class=nowrap>', _('Color:'), ' <select id="colorsel" onchange="updateColors(this)">';
 		echo '<option value="0">', _('None'), '</option>';
 		for ($j=50;$j<90;$j+=($j<70?10:5)) {
 			for ($k=$j+($j<70?10:5);$k<100;$k+=($k<70?10:5)) {
@@ -593,15 +631,15 @@ if (isset($studentid) || $stu!=0) { //show student view
         echo '<option value="-2:-2" ';
 		if ($colorize == "-2:-2") { echo 'selected="selected" ';}
 		echo '>', _('NC'), '</option>';
-		echo '</select></label> &nbsp; ';
+		echo '</select></label> ';
 		//echo ' | <a href="#" onclick="chgnewflag(); return false;">', _('NewFlag'), '</a>';
 		//echo '<input type="button" value="Pics" onclick="rotatepics()" />';
 		echo $togglehtml;
-		echo "<br/>\n";
+		echo '</div><div class="flexgroup">';
 
 	}
 	echo '<span class="sr-only">Note changing these filters will reload the page</span>';
-	echo '<label>', _('Category:'), ' <select id="filtersel" onchange="chgfilter()">';
+	echo '<label class=nowrap>', _('Category:'), ' <select id="filtersel" onchange="chgfilter()">';
 	echo '<option value="-1" ';
 	if ($catfilter==-1) {echo "selected=1";}
 	echo '>', _('All'), '</option>';
@@ -618,24 +656,24 @@ if (isset($studentid) || $stu!=0) { //show student view
 	echo '<option value="-2" ';
 	if ($catfilter==-2) {echo "selected=1";}
 	echo '>', ('Category Totals'), '</option>';
-	echo '</select></label> &nbsp; ';
-	echo '<label>', _('Not Counted:'), " <select id=\"hidenc\" onchange=\"chggbfilters()\">";
+	echo '</select></label> ';
+	echo '<label class=nowrap>', _('Not Counted:'), " <select id=\"hidenc\" onchange=\"chggbfilters()\">";
 	echo "<option value=0 "; writeHtmlSelected($hidenc,0); echo ">", _('Show all'), "</option>";
 	echo "<option value=1 "; writeHtmlSelected($hidenc,1); echo ">", _('Show stu view'), "</option>";
 	echo "<option value=2 "; writeHtmlSelected($hidenc,2); echo ">", _('Hide all'), "</option>";
-	echo "</select></label> &nbsp; ";
-	echo '<label>', _('Show:'), " <select id=\"availshow\" onchange=\"chggbfilters()\">";
+	echo "</select></label> ";
+	echo '<label class=nowrap>', _('Show:'), " <select id=\"availshow\" onchange=\"chggbfilters()\">";
 	echo "<option value=0 "; writeHtmlSelected($availshow,0); echo ">", _('Past due'), "</option>";
 	echo "<option value=3 "; writeHtmlSelected($availshow,3); echo ">", _('Past &amp; Attempted'), "</option>";
 	echo "<option value=4 "; writeHtmlSelected($availshow,4); echo ">", _('Available Only'), "</option>";
 	echo "<option value=1 "; writeHtmlSelected($availshow,1); echo ">", _('Past &amp; Available'), "</option>";
-	echo "<option value=2 "; writeHtmlSelected($availshow,2); echo ">", _('All'), "</option></select></label> &nbsp; ";
+	echo "<option value=2 "; writeHtmlSelected($availshow,2); echo ">", _('All'), "</option></select></label> ";
 
 	if (!$isteacher) {
 		echo $togglehtml;
 	}
 
-	echo "</div>";
+	echo "</div></div>";
 	echo '<script type="text/javascript">
 	$(function() {
 		$("input[name=hdrs][value='.($headerslocked?1:0).']").prop("checked", true);
@@ -655,7 +693,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	</script>';
 
 	if ($isteacher) {
-		echo _('Check:'), ' <a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('All'), '</a> <a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('None'), '</a> ';
+		echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('All'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('None'), '</button> ';
 		echo '<span class="dropdown">';
 		echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
 		echo _('With Selected').'</a>';
@@ -783,6 +821,7 @@ function gbstudisp($stu) {
 			} else {
 				$query .= "ORDER BY iu.LastName,iu.FirstName";
 			}
+			$query .= " LIMIT 200";
 			$stm = $DBH->prepare($query);
 			if ($hidelocked) {
 				$stm->execute(array(':courseid'=>$cid, ':uid'=>$stu));
@@ -790,9 +829,16 @@ function gbstudisp($stu) {
 				$stm->execute(array(':courseid'=>$cid));
 			}
 
+			$stulist = $stm->fetchAll(PDO::FETCH_NUM);
+			if (count($stulist) >= 200) {
+				// too many students for a select; just show the name
+				echo '<span class="pii-full-name">'.Sanitize::encodeStringForDisplay($gbt[1][0][0]).'</span>';
+			} else {
+			$stuidx = array_search($stu, array_column($stulist, 0));
+			echo '<button type="button" class="plain prevnext" id="prevstu"'.($stuidx===0?' disabled':'').' onclick="stepstu(-1)" title="'._('Previous student').'" aria-label="'._('Previous student').'">&lt;</button> ';
 			echo '<select id="userselect" class="pii-full-name" style="border:0;font-size:1.1em;font-weight:bold" onchange="chgstu(this)" aria-label="'._('Student to display. Will reload the page.') .'">';
 			$lastsec = '';
-			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+			foreach ($stulist as $row) {
 				if ($row[3]!='' && $row[3]!=$lastsec && $usersort==0) {
 					if ($lastsec=='') {echo '</optgroup>';}
 					echo '<optgroup label="Section '.Sanitize::encodeStringForDisplay($row[3]).'">';
@@ -806,6 +852,8 @@ function gbstudisp($stu) {
 			}
 			if ($lastsec!='') {echo '</optgroup>';}
 			echo '</select>';
+			echo ' <button type="button" class="plain prevnext" id="nextstu"'.($stuidx===count($stulist)-1?' disabled':'').' onclick="stepstu(1)" title="'._('Next student').'" aria-label="'._('Next student').'">&gt;</button>';
+			}
 			echo '<img id="updatingicon" style="display:none" src="'.$staticroot.'/img/updating.gif" alt="Updating..."/>';
 			echo ' <span class="small">('.Sanitize::encodeStringForDisplay($gbt[1][0][1]).')</span>';
 		} else {
@@ -824,7 +872,7 @@ function gbstudisp($stu) {
 			echo '<div style="clear:both;display:inline-block" class="cpmid secondary">';
 			//echo '<a href="mailto:'.$stuemail.'">', _('Email'), '</a> | ';
 			if (!isset($CFG['GEN']['noEmailButton'])) {
-				echo "<a href=\"#\" onclick=\"GB_show('Send Email','$imasroot/course/sendmsgmodal.php?to=" . Sanitize::onlyInt($stu) . "&sendtype=email&cid=" . Sanitize::courseId($cid) . "',800,'auto')\" title=\"Send Email\">", _('Email'), "</a> | ";
+				echo "<button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('Send Email','$imasroot/course/sendmsgmodal.php?to=" . Sanitize::onlyInt($stu) . "&sendtype=email&cid=" . Sanitize::courseId($cid) . "',800,'auto')\" title=\"Send Email\">", _('Email'), "</button> | ";
 			} else if ($stuemail != '' && $stuemail != 'none@none.com' &&
 				substr($stuemail,0,7) !== 'BOUNCED' && filter_var($stuemail, FILTER_VALIDATE_EMAIL)
 			) {
@@ -832,13 +880,13 @@ function gbstudisp($stu) {
 			}
 
 			//echo "<a href=\"$imasroot/msgs/msglist.php?cid={$_GET['cid']}&add=new&to=$stu\">", _('Message'), "</a> | ";
-			echo "<a href=\"#\" onclick=\"GB_show('Send Message','$imasroot/course/sendmsgmodal.php?to=" . Sanitize::onlyInt($stu) . "&sendtype=msg&cid=" . Sanitize::courseId($cid) . "',800,'auto',true,'',null,{label:'"._('Send Message')."',func:'sendmsg'})\" title=\"Send Message\">", _('Message'), "</a> | ";
+			echo "<button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('Send Message','$imasroot/course/sendmsgmodal.php?to=" . Sanitize::onlyInt($stu) . "&sendtype=msg&cid=" . Sanitize::courseId($cid) . "',800,'auto',true,'',null,{label:'"._('Send Message')."',func:'sendmsg'})\" title=\"Send Message\">", _('Message'), "</button> | ";
 			//remove since redundant with Make Exception button "with selected"
 			//echo "<a href=\"gradebook.php?cid={$_GET['cid']}&uid=$stu&massexception=1\">", _('Make Exception'), "</a> | ";
 			echo "<a href=\"listusers.php?cid=" . Sanitize::courseId($cid) . "&chgstuinfo=true&uid=" . Sanitize::onlyInt($stu) . "\">", _('Change Info'), "</a> | ";
 			echo "<a href=\"viewloginlog.php?cid=" . Sanitize::courseId($cid) . "&uid=" . Sanitize::onlyInt($stu) . "&from=gb\">", _('Login Log'), "</a> | ";
 			echo "<a href=\"viewactionlog.php?cid=" . Sanitize::courseId($cid) . "&uid=" . Sanitize::onlyInt($stu) . "&from=gb\">", _('Activity Log'), "</a> | ";
-			echo "<a href=\"#\" onclick=\"makeofflineeditable(this); return false;\">", _('Edit Offline Scores'), "</a>";
+			echo "<button type=\"button\" class=\"linkbutton\" onclick=\"makeofflineeditable(this); return false;\">", _('Edit Offline Scores'), "</button>";
 			echo '</div>';
 		} else if ($istutor) {
 			echo '<div style="clear:both;display:inline-block" class="cpmid">';
@@ -887,17 +935,17 @@ function gbstudisp($stu) {
 	//echo "<input type='button' onclick='conditionalColor(\"myTable\",1,50,80);' value='Color'/>";
 	if ($isteacher && $stu>0) {
 		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
-		echo _('Check:'), ' <a href="#" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">All</a> <a href="#" onclick="return chkAllNone(\'qform\',\'assesschk[]\',false)">', _('None'), '</a> ';
+		echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',false)">', _('None'), '</button> ';
 		echo _('With selected:');
 		echo ' <button type="submit" value="Make Exception" name="posted">',_('Make Exception'),'</button> ';
 		echo ' <button type="submit" value="Excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to excuse these grades?\')">',_('Excuse Grade'),'</button> ';
 		echo ' <button type="submit" value="Un-excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to un-excuse these grades?\')">',_('Un-excuse Grade'),'</button> '.Sanitize::encodeStringForDisplay($lpmsg).'';
 	}
-	echo '<table id="myTable" class="gb" style="position:relative;">';
+	echo '<table id="myTable" class="gb gbstu" style="position:relative;">';
 	echo '<thead><tr>';
 	$sarr = array();
 	if ($stu>0 && $isteacher) {
-		echo '<th><span class="sr-only">'._('Pictures'). '</span></th>';
+		echo '<th class="nolabel"><span class="sr-only">'._('Pictures'). '</span></th>';
 	}
 	echo '<th>', _('Item'), '</th><th>', _('Percent'), '</th><th>', _('Grade'), '</th><th>', _('Possible'), '</th>';
 	if ($stu>0 && $isteacher) {
@@ -918,9 +966,9 @@ function gbstudisp($stu) {
 			echo '<th>'._('Due Date').'</th>';
 			$sarr .= ",'D'";
 		}
-		echo '<th>', _('Feedback');
+		echo '<th class="fbhdr nolabel">', _('Feedback');
 		echo '<br/>';
-		echo '<a href="#" class="small feedbacksh pointer" onclick="return showfb('.Sanitize::onlyInt($stu).',\'all\')">', _('View All'), '</a>';
+		echo '<button type="button" class="linkbutton small feedbacksh pointer" onclick="return showfb('.Sanitize::onlyInt($stu).',\'all\')">', _('View All'), '</button>';
 		echo '</th>';
 		$sarr .= ",'N'";
 	}
@@ -1264,16 +1312,16 @@ function gbstudisp($stu) {
 					echo '<td></td>';
 				} else if ($gbt[0][1][$i][6]==0) { //online
 					if ($gbt[0][1][$i][15]>1) { //assess2
-						echo '<td><a href="#" onclick="return showfb('.Sanitize::onlyInt($gbt[0][1][$i][7]).',\'A2\','.Sanitize::onlyInt($gbt[1][4][0]).','.($haslink?1:0).')">', _('View Feedback'), '</a></td>';
+						echo '<td><button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[0][1][$i][7]).',\'A2\','.Sanitize::onlyInt($gbt[1][4][0]).','.($haslink?1:0).')">', _('View Feedback'), '</button></td>';
 					} else {
-						echo '<td><a href="#" onclick="return showfb('.Sanitize::onlyInt($gbt[1][1][$i][4]).',\'A\')">', _('View Feedback'), '</a></td>';
+						echo '<td><button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[1][1][$i][4]).',\'A\')">', _('View Feedback'), '</button></td>';
 					}
 				} else if ($gbt[0][1][$i][6]==1) { //offline
-					echo '<td><a href="#" onclick="return showfb('.Sanitize::onlyInt($gbt[1][1][$i][2]).',\'O\')">', _('View Feedback'), '</a></td>';
+					echo '<td><button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[1][1][$i][2]).',\'O\')">', _('View Feedback'), '</button></td>';
 				} else if ($gbt[0][1][$i][6]==3) { //exttool
-					echo '<td><a href="#" onclick="return showfb('.Sanitize::onlyInt($gbt[1][1][$i][2]).',\'E\')">', _('View Feedback'), '</a></td>';
+					echo '<td><button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[1][1][$i][2]).',\'E\')">', _('View Feedback'), '</button></td>';
 				} else if ($gbt[0][1][$i][6]==2) { //forum
-					echo '<td><a href="#" onclick="return showfb('.Sanitize::onlyInt($gbt[0][1][$i][7]).',\'F\','.Sanitize::onlyInt($gbt[1][4][0]).')">', _('View Feedback'), '</a></td>';
+					echo '<td><button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[0][1][$i][7]).',\'F\','.Sanitize::onlyInt($gbt[1][4][0]).')">', _('View Feedback'), '</button></td>';
 				}
 			}
 			echo '</tr>';
@@ -1285,10 +1333,10 @@ function gbstudisp($stu) {
 		$stm->execute(array(':courseid'=>Sanitize::courseId($cid)));
 		$show = $stm->fetchColumn(0);
 		//echo '</tbody></table><br/>';
-
-		echo '<table class="gb"><thead>';
+		if (($show&15)>0 || $canviewall) { // at least one
+		echo '<table class="gb gbstu gbtot"><thead>';
 		echo '<tr>';
-		echo '<th >', _('Totals'), '</th>';
+		echo '<th class="nolabel">', _('Totals'), '</th>';
 		$instronlynote = '<br><span class=small><i>'._('Not shown to students').'</i></span>';
 		if (($show&1)==1 || ($canviewall && $availshow == 0)) {
 			echo '<th>', _('Past Due');
@@ -1320,6 +1368,7 @@ function gbstudisp($stu) {
 		}
 		echo '</tr>';
 		echo '</thead><tbody>';
+		
         
 		if (count($gbt[0][2])>1 || $catfilter!=-1) { //want to show cat headers?
 			//$donedbltop = false;
@@ -1425,7 +1474,7 @@ function gbstudisp($stu) {
 			}
 		}
 		//Totals
-		if ($catfilter<0 && isset($gbt[1][3])) {
+		if ($catfilter<0 && isset($gbt[1][3]) && (($show&16)==0 || $canviewall)) {
 			echo '<tr class="grid">';
 			if ($gbt[0][4][0]==0) { //using points based
 				echo '<td>', _('Total'), '</td>';
@@ -1482,10 +1531,11 @@ function gbstudisp($stu) {
 			echo _('<dt>All:</dt> <dd> total includes all items: past, current, and future to-be-done items.'), '<br/></dd>';
 		}
 		echo '</dl>';
+		}
 		if ($hasoutcomes) {
 			echo '<p>';
 			echo '<a href="outcomereport.php?' . Sanitize::generateQueryStringFromMap(array('stu' => $stu,
-					'report' => 'outstu', 'cid' => $cid, 'type' => $outcometype)) . '">';
+					'report' => 'outstu', 'cid' => $cid, 'type' => $outcometype ?? 0)) . '">';
 			echo _('View Outcome Report');
 			echo '</a>';
 			echo '</p>';
@@ -1503,27 +1553,32 @@ function gbstudisp($stu) {
 
 }
 
-function gbInstrCatHdrs(&$gbt, &$collapsegbcat) {
+function gbInstrCatHdrs(&$gbt, &$collapsegbcat, &$row1, &$row2) {
 	global $catfilter, $availshow, $totonleft, $cid;
 
 	$n = 0;
-	$tots = '';
+	$tots1 = '';
+	$tots2 = '';
 	if ($catfilter<0) {
 		if ($gbt[0][4][0]==0) { //using points based
+			$tots1 .= '<th><div><span class="cattothdr">'. _('Total'). '</span></div></th>';
 			if ($availshow<3) {
-				$tots .= '<th><div><span class="cattothdr">'. _('Total'). '<br/>'.$gbt[0][3][$availshow].'&nbsp;'. _('pts'). '</span></div></th>';
+				$tots2 .= '<td><div><span class="cattothdr">'.$gbt[0][3][$availshow].'&nbsp;'. _('pts'). '</span></div></td>';
 			} else {
-				$tots .= '<th><div><span class="cattothdr">'. _('Total').'</span></div></th>';
+				$tots2 .= '<td><div></div></td>';
 			}
-			$tots .= '<th><div>%</div></th>';
+			$tots1 .= '<th><div>%</div></th>';
+			$tots2 .= '<td><div></div></td>';
 			$n+=2;
 		} else {
-			$tots .= '<th><div><span class="cattothdr">'. _('Weighted Total %'). '</span></div></th>';
+			$tots1 .= '<th><div><span class="cattothdr">'. _('Weighted Total %'). '</span></div></th>';
+			$tots2 .= '<td><div></div></td>';
 			$n++;
 		}
 	}
 	if ($totonleft) {
-		echo $tots;
+		$row1 .= $tots1;
+		$row2 .= $tots2;
 	}
 	if (count($gbt[0][2])>1 || $catfilter!=-1) { //want to show cat headers?
 		for ($i=0;$i<count($gbt[0][2]);$i++) { //category headers
@@ -1534,35 +1589,37 @@ function gbInstrCatHdrs(&$gbt, &$collapsegbcat) {
 			} else if ($availshow==0 && $gbt[0][2][$i][2]==1) { //don't show cur in past view
 				continue;
 			}
-			echo '<th class="cat'.($gbt[0][2][$i][1]%10).'"';
+			$th = '<th class="cat'.($gbt[0][2][$i][1]%10).'"';
 			if ($gbt[0][4][0]==0) { //using points based
-				echo ' data-pts="'.$gbt[0][2][$i][3+$availshow].'"';
+				$th .= ' data-pts="'.$gbt[0][2][$i][3+$availshow].'"';
 			}
-			echo '><div><span class="cattothdr">';
+			$th .= '><div><span class="cattothdr">';
+			$row1 .= $th . formatHeaderText($gbt[0][2][$i][0]) . '</span></div></th>';
+			$d2 = '';
 			if ($availshow<3) {
-				echo formatHeaderText($gbt[0][2][$i][0]).'<br/>';
 				if ($gbt[0][4][0]==0) { //using points based
-					echo $gbt[0][2][$i][3+$availshow].'&nbsp;', _('pts');
+					$d2 .= $gbt[0][2][$i][3+$availshow].'&nbsp;'. _('pts');
 				} else {
-					echo $gbt[0][2][$i][11].'%';
+					$d2 .= $gbt[0][2][$i][11].'%';
 				}
 			} else if ($availshow==3) { //past and attempted
-				echo formatHeaderText($gbt[0][2][$i][0]);
 				if (isset($gbt[0][2][$i][11])) {
-					echo '<br/>'.$gbt[0][2][$i][11].'%';
+					$d2 .= $gbt[0][2][$i][11].'%';
 				}
 			}
+			if ($d2 != '') { $d2 .= '<br/>'; }
 			if (isset($collapsegbcat[$gbt[0][2][$i][1]]) && $collapsegbcat[$gbt[0][2][$i][1]]==0) {
-				echo "<br/><a class=small href=\"gradebook.php?cid=$cid&amp;cat={$gbt[0][2][$i][10]}&amp;catcollapse=2\">", _('[Collapse]'), "</a>";
+				$d2 .= "<a class=small href=\"gradebook.php?cid=$cid&amp;cat={$gbt[0][2][$i][10]}&amp;catcollapse=2\">". _('[Collapse]'). "</a>";
 			} else {
-				echo "<br/><a class=small href=\"gradebook.php?cid=$cid&amp;cat={$gbt[0][2][$i][10]}&amp;catcollapse=0\">", _('[Expand]'), "</a>";
+				$d2 .= "<a class=small href=\"gradebook.php?cid=$cid&amp;cat={$gbt[0][2][$i][10]}&amp;catcollapse=0\">". _('[Expand]'). "</a>";
 			}
-			echo '</span></div></th>';
+			$row2 .= '<td class="cat'.($gbt[0][2][$i][1]%10).'"><div><span class="cattothdr">'.$d2.'</span></div></td>';
 			$n++;
 		}
 	}
 	if (!$totonleft) {
-		echo $tots;
+		$row1 .= $tots1;
+		$row2 .= $tots2;
 	}
 	return $n;
 }
@@ -1573,7 +1630,7 @@ function gbInstrCatCols(&$gbt, $i, $insdiv, $enddiv) {
 	$tot = '';
 	if ($catfilter<0) {
         if (isset($gbt[0][3][3+$availshow])) {
-            $fivenum = "<span onmouseover=\"tipshow(this,'". _('5-number summary:'). " {$gbt[0][3][3+$availshow]}')\" onmouseout=\"tipout()\" >";
+            $fivenum = "<span data-tip=\"". _('5-number summary:'). " {$gbt[0][3][3+$availshow]}\">";
         } else {
             $fivenum = '<span>';
         }
@@ -1634,7 +1691,7 @@ function gbInstrCatCols(&$gbt, $i, $insdiv, $enddiv) {
 			}
 			echo '<td class="c">'.$insdiv;
 			if ($gbt[$i][0][0]=='Averages' && $gbt[0][2][$j][6+$availshow]!='') {
-				echo "<span onmouseover=\"tipshow(this,'", _('5-number summary:'), " {$gbt[0][2][$j][6+$availshow]}')\" onmouseout=\"tipout()\" >";
+				echo "<span data-tip=\"", _('5-number summary:'), " {$gbt[0][2][$j][6+$availshow]}\">";
 			}
 			if ($catfilter!=-1) { //single category view
 
@@ -1725,7 +1782,7 @@ function gbinstrdisp() {
 		array_splice($gbt,1,0,array($avgrow));
 	}
 	//print_r($gbt);
-	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js\"></script>\n"; in placeinhead
+	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js?v=120326\"></script>\n"; in placeinhead
 	echo "<div id=\"tbl-container\">";
 	echo '<div id="bigcontmyTable">';
 	if ($headerslocked) {
@@ -1735,42 +1792,48 @@ function gbinstrdisp() {
 	}
 
 	//echo '<div id="gbloading">'._('Loading...').'</div>';
-	echo '<table class="gb" id="myTable"><thead><tr>';
+	echo '<table class="gb" id="myTable"><thead>';
 
+	$row1 = '';
+	$row2 = '';
 	$sortarr = array();
 	for ($i=0;$i<count($gbt[0][0]);$i++) { //biographical headers
-		if ($i==1) {echo '<th><div>&nbsp;<span class="sr-only">'. _('Pictures'). '</span></div></th>'; $sortarr[] = 'false';} //for pics
+		if ($i==1) {
+			$row1 .= '<th><div>&nbsp;<span class="sr-only">'. _('Pictures'). '</span></div></th>';
+			$row2 .= '<td><div></div></td>';
+			$sortarr[] = 'false';
+		} //for pics
 		if ($i==1 && $gbt[0][0][1]!='ID') { continue;}
 		if ($gbt[0][0][$i]=='Section' || $gbt[0][0][$i]=='Code' || $gbt[0][0][$i]=='Last Login') {
-			echo '<th class="nocolorize"><div>';
+			$th = '<th class="nocolorize"><div>';
 		} else {
-			echo '<th><div>';
+			$th = '<th><div>';
 		}
-		echo $gbt[0][0][$i];
+		$row1 .= $th . $gbt[0][0][$i] . '</div></th>';
+		$d2 = '';
 		if (($gbt[0][0][$i]=='Section' || ($isdiag && $i==4)) && (!$istutor || $tutorsection=='')) {
-			echo "<br/><select id=\"secfiltersel\" onchange=\"chgsecfilter()\" aria-label=\"Section\"><option value=\"-1\" ";
-			if ($secfilter==-1) {echo  'selected=1';}
-			echo  '>', _('All'), '</option>';
+			$d2 .= "<select id=\"secfiltersel\" onchange=\"chgsecfilter()\" aria-label=\"Section\"><option value=\"-1\" ";
+			if ($secfilter==-1) {$d2 .= 'selected=1';}
+			$d2 .= '>'. _('All'). '</option>';
 			$stm = $DBH->prepare("SELECT DISTINCT section FROM imas_students WHERE courseid=:courseid ORDER BY section");
 			$stm->execute(array(':courseid'=>$cid));
 			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 				if ($row[0]=='') { continue;}
-				echo  "<option value=\"" . Sanitize::encodeStringForDisplay($row[0]) . "\" ";
+				$d2 .= "<option value=\"" . Sanitize::encodeStringForDisplay($row[0]) . "\" ";
 				if ($row[0]==$secfilter) {
-					echo  'selected=1';
+					$d2 .= 'selected=1';
 				}
-				echo  ">" . Sanitize::encodeStringForDisplay($row[0]) . "</option>";
+				$d2 .= ">" . Sanitize::encodeStringForDisplay($row[0]) . "</option>";
 			}
-			echo  "</select>";
-
+			$d2 .= "</select>";
 		} else if ($gbt[0][0][$i]=='Name') {
-			echo '<br/><span class="small">N='.(count($gbt)-2).'</span><br/>';
-			echo "<select id=\"lockedtoggle\" onchange=\"chglockedtoggle()\" aria-label=\""._('Display locked students') ."\">";
-			echo "<option value=0 "; writeHtmlSelected($hidelocked,0); echo ">", _('Show Locked'), "</option>";
-			echo "<option value=2 "; writeHtmlSelected($hidelocked,2); echo ">", _('Hide Locked'), "</option>";
-			echo "</select>";
+			$d2 .= '<span class="small">N='.(count($gbt)-2).'</span><br/>';
+			$d2 .= "<select id=\"lockedtoggle\" onchange=\"chglockedtoggle()\" aria-label=\"". _('Display locked students') ."\">";
+			$d2 .= "<option value=0 ". ($hidelocked==0?'selected':'') .">". _('Show Locked'). "</option>";
+			$d2 .= "<option value=1 ". ($hidelocked==1?'selected':'') .">". _('Hide Locked'). "</option>";
+			$d2 .= "</select>";
 		}
-		echo '</div></th>';
+		$row2 .= str_replace(array('<th'),array('<td'),$th) . $d2 . '</div></td>';
 		if ($gbt[0][0][$i]=='Last Login') {
 			$sortarr[] = "'D'";
 		} else if ($i != 1) {
@@ -1794,7 +1857,7 @@ function gbinstrdisp() {
 	}
 
 	if ($totonleft && !$hidepast) {
-		$n += gbInstrCatHdrs($gbt, $collapsegbcat);
+		$n += gbInstrCatHdrs($gbt, $collapsegbcat, $row1, $row2);
 	}
 	if ($catfilter>-2) {
 		for ($i=0;$i<count($gbt[0][1]);$i++) { //assessment headers
@@ -1806,7 +1869,7 @@ function gbinstrdisp() {
 			} else if ($hidenc==2 && ($gbt[0][1][$i][4]==0 || $gbt[0][1][$i][4]==3)) {//skip all NC
 				continue;
 			}
-			if ($gbt[0][1][$i][3]>$equivavailshow) {
+			if (($gbt[0][1][$i][18] ?? $gbt[0][1][$i][3])>$equivavailshow) {
 				continue;
 			}
 			if ($hidepast && $gbt[0][1][$i][3]==0) {
@@ -1815,22 +1878,25 @@ function gbinstrdisp() {
 			if (isset($collapsegbcat[$gbt[0][1][$i][1]]) && $collapsegbcat[$gbt[0][1][$i][1]]==2) {
 				continue;
 			}
-			//name and points
-			echo '<th class="cat'.($gbt[0][1][$i][1]%10).'" data-pts="'.$gbt[0][1][$i][2].'">';
-			echo '<div>'.formatHeaderText($gbt[0][1][$i][0]).'<br/>';
+			//name
+			$thc = 'cat'.($gbt[0][1][$i][1]%10);
+			$row1 .= '<th class="'.$thc.'" data-pts="'.$gbt[0][1][$i][2].'">';
+			$row1 .= '<div>'.formatHeaderText($gbt[0][1][$i][0]).'</div></th>';
+			//points, due date, links
+			$d2 = '';
 			if ($gbt[0][1][$i][4]==0 || $gbt[0][1][$i][4]==3) {
-				echo $gbt[0][1][$i][2].'&nbsp;', _('pts'), ' ', _('(Not Counted)');
+				$d2 .= $gbt[0][1][$i][2].'&nbsp;'. _('pts'). ' '. _('(Not Counted)');
 			} else {
-				echo $gbt[0][1][$i][2].'&nbsp;', _('pts');
+				$d2 .= $gbt[0][1][$i][2].'&nbsp;'. _('pts');
 				if ($gbt[0][1][$i][4]==2) {
-					echo ' (EC)';
+					$d2 .= ' (EC)';
 				}
 			}
 			if ($gbt[0][1][$i][5]==1 && $gbt[0][1][$i][6]==0) {
-				echo ' (PT)';
+				$d2 .= ' (PT)';
 			}
 			if ($includeduedate && $gbt[0][1][$i][11]<2000000000 && $gbt[0][1][$i][11]>0) {
-				echo '<br/><span class="small">'.tzdate('n/j/y&\n\b\s\p;g:ia', $gbt[0][1][$i][11]).'</span>';
+				$d2 .= '<br/><span class="small">'.tzdate('n/j/y&\n\b\s\p;g:ia', $gbt[0][1][$i][11]).'</span>';
 			}
 			//links
 			if ($gbt[0][1][$i][6]==0 ) { //online
@@ -1840,36 +1906,35 @@ function gbinstrdisp() {
 					} else {
 						$addassess = 'addassessment.php';
 					}
-					echo "<br/><a class=small href=\"$addassess?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">", _('[Settings]'), "</a>";
-					echo "<br/><a class=small href=\"isolateassessgrade.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">", _('[Isolate]'), "</a>";
+					$d2 .= "<br/><a class=small href=\"$addassess?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">". _('[Settings]'). "</a>";
+					$d2 .= "<br/><a class=small href=\"isolateassessgrade.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">". _('[Isolate]'). "</a>";
 					if ($gbt[0][1][$i][10]==true) {
-						echo "<br/><a class=small href=\"isolateassessbygroup.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">", _('[By Group]'), "</a>";
+						$d2 .= "<br/><a class=small href=\"isolateassessbygroup.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">". _('[By Group]'). "</a>";
 					}
 				} else {
-					echo "<br/><a class=small href=\"isolateassessgrade.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">", _('[Isolate]'), "</a>";
+					$d2 .= "<br/><a class=small href=\"isolateassessgrade.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">". _('[Isolate]'). "</a>";
 				}
 			} else if ($gbt[0][1][$i][6]==1  && ($isteacher || ($istutor && $gbt[0][1][$i][8]==1))) { //offline
 				if ($isteacher) {
-					echo "<br/><a class=small href=\"addgrades.php?stu=$stu&amp;cid=$cid&amp;grades=all&amp;gbitem={$gbt[0][1][$i][7]}\">", _('[Settings]'), "</a>";
-					echo "<br/><a class=small href=\"addgrades.php?stu=$stu&amp;cid=$cid&amp;grades=all&amp;gbitem={$gbt[0][1][$i][7]}&amp;isolate=true\">", _('[Isolate]'), "</a>";
+					$d2 .= "<br/><a class=small href=\"addgrades.php?stu=$stu&amp;cid=$cid&amp;grades=all&amp;gbitem={$gbt[0][1][$i][7]}\">". _('[Settings]'). "</a>";
+					$d2 .= "<br/><a class=small href=\"addgrades.php?stu=$stu&amp;cid=$cid&amp;grades=all&amp;gbitem={$gbt[0][1][$i][7]}&amp;isolate=true\">". _('[Isolate]'). "</a>";
 				} else {
-					echo "<br/><a class=small href=\"addgrades.php?stu=$stu&amp;cid=$cid&amp;grades=all&amp;gbitem={$gbt[0][1][$i][7]}&amp;isolate=true\">", _('[Scores]'), "</a>";
+					$d2 .= "<br/><a class=small href=\"addgrades.php?stu=$stu&amp;cid=$cid&amp;grades=all&amp;gbitem={$gbt[0][1][$i][7]}&amp;isolate=true\">". _('[Scores]'). "</a>";
 				}
 			} else if ($gbt[0][1][$i][6]==2  && $isteacher) { //discussion
-				echo "<br/><a class=small href=\"addforum.php?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">", _('[Settings]'), "</a>";
+				$d2 .= "<br/><a class=small href=\"addforum.php?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">". _('[Settings]'). "</a>";
 			} else if ($gbt[0][1][$i][6]==3  && $isteacher) { //exttool
-				echo "<br/><a class=small href=\"addlinkedtext.php?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">", _('[Settings]'), "</a>";
-				echo "<br/><a class=small href=\"edittoolscores.php?stu=$stu&amp;cid=$cid&amp;uid=all&amp;lid={$gbt[0][1][$i][7]}&amp;isolate=true\">", _('[Isolate]'), "</a>";
+				$d2 .= "<br/><a class=small href=\"addlinkedtext.php?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">". _('[Settings]'). "</a>";
+				$d2 .= "<br/><a class=small href=\"edittoolscores.php?stu=$stu&amp;cid=$cid&amp;uid=all&amp;lid={$gbt[0][1][$i][7]}&amp;isolate=true\">". _('[Isolate]'). "</a>";
 			}
-
-			echo '</div></th>';
+			$row2 .= '<td class="'.$thc.'"><div>'.$d2.'</div></td>';
 			$n++;
 		}
 	}
 	if (!$totonleft && !$hidepast) {
-		$n += gbInstrCatHdrs($gbt, $collapsegbcat);
+		$n += gbInstrCatHdrs($gbt, $collapsegbcat, $row1, $row2);
 	}
-	echo '</tr></thead><tbody>';
+	echo '<tr>'.$row1.'</tr><tr class="hdr2">'.$row2.'</tr></thead><tbody>';
 	//create student rows
 	if(isset($GLOBALS['CFG']['GEN']['AWSforcoursefiles']) && $GLOBALS['CFG']['GEN']['AWSforcoursefiles'] == true) {
 		$userimgbase = $urlmode."{$GLOBALS['AWSbucket']}.s3.amazonaws.com/cfiles";
@@ -1929,7 +1994,7 @@ function gbinstrdisp() {
 				} else if ($hidenc==2 && ($gbt[0][1][$j][4]==0 || $gbt[0][1][$j][4]==3)) {//skip all NC
 					continue;
 				}
-				if ($gbt[0][1][$j][3]>$equivavailshow) {
+				if (($gbt[0][1][$j][18] ?? $gbt[0][1][$j][3])>$equivavailshow) {
 					continue;
 				}
 				if ($hidepast && $gbt[0][1][$j][3]==0) {
@@ -1955,7 +2020,7 @@ function gbinstrdisp() {
 					if (isset($gbt[$i][1][$j][0])) {
 						if ($gbt[$i][1][$j][4]=='average') {
 							if ($gbt[0][1][$j][2]>0) {
-								$avgtip = _('Mean:').' '.round(100*$gbt[$i][1][$j][0]/$gbt[0][1][$j][2],1).'%<br/>';
+								$avgtip = _('Mean:').' '.round(100*$gbt[$i][1][$j][0]/$gbt[0][1][$j][2],1)."%\n";
 							} else {
 								$avgtip = '';
 							}
@@ -1965,7 +2030,7 @@ function gbinstrdisp() {
 							} else {
 								echo "<a href=\"gb-itemanalysis.php?stu=$stu&amp;cid=$cid&amp;asid={$gbt[$i][1][$j][4]}&amp;aid={$gbt[0][1][$j][7]}\" ";
 							}
-							echo "onmouseover=\"tipshow(this,'$avgtip')\" onmouseout=\"tipout()\" ";
+							echo 'data-tip="'.Sanitize::encodeStringForDisplay($avgtip).'" ';
 							echo ">";
 						} else {
 							if ($gbt[0][1][$j][15] > 1) { // assess2
@@ -2031,14 +2096,14 @@ function gbinstrdisp() {
 					if ($isteacher) {
 						if ($gbt[$i][0][0]=='Averages') {
 							if (!empty($gbt[0][1][$j][2]) && $gbt[0][1][$j][2]>0 && isset($gbt[$i][1][$j][0])) {
-								$avgtip = _('Mean:').' '.round(100*$gbt[$i][1][$j][0]/$gbt[0][1][$j][2],1).'%<br/>';
+								$avgtip = _('Mean:').' '.round(100*$gbt[$i][1][$j][0]/$gbt[0][1][$j][2],1)."%\n";
 							} else {
 								$avgtip = '';
 							}
 							$avgtip .= _('5-number summary:').' '.$gbt[0][1][$j][9];
 
 							echo "<a href=\"addgrades.php?stu=$stu&amp;cid=$cid&amp;grades=all&amp;gbitem={$gbt[0][1][$j][7]}\" ";
-							echo "onmouseover=\"tipshow(this,'$avgtip')\" onmouseout=\"tipout()\" ";
+							echo 'data-tip="'.Sanitize::encodeStringForDisplay($avgtip).'" ';
 							echo ">";
 						} else {
 							echo "<a href=\"addgrades.php?stu=$stu&amp;cid=$cid&amp;grades={$gbt[$i][4][0]}&amp;gbitem={$gbt[0][1][$j][7]}\">";
@@ -2073,12 +2138,12 @@ function gbinstrdisp() {
 							echo '</a>';
 						} else {
 							if ($gbt[0][1][$j][2]>0) {
-								$avgtip = _('Mean:').' '.round(100*$gbt[$i][1][$j][0]/$gbt[0][1][$j][2],1).'%<br/>';
+								$avgtip = _('Mean:').' '.round(100*$gbt[$i][1][$j][0]/$gbt[0][1][$j][2],1)."%\n";
 							} else {
 								$avgtip = '';
 							}
 							$avgtip .= _('5-number summary:').' '.$gbt[0][1][$j][9];
-							echo "<span onmouseover=\"tipshow(this,'$avgtip')\" onmouseout=\"tipout()\"> ";
+							echo "<span data-tip=\"".Sanitize::encodeStringForDisplay($avgtip)."\"> ";
 							echo $gbt[$i][1][$j][0];
 
 							echo '</span>';
@@ -2098,13 +2163,13 @@ function gbinstrdisp() {
 					if ($isteacher) {
 						if ($gbt[$i][0][0]=='Averages') {
 							if (isset($gbt[$i][1][$j][0]) && $gbt[0][1][$j][2]>0) {
-								$avgtip = _('Mean:').' '.round(100*$gbt[$i][1][$j][0]/$gbt[0][1][$j][2],1).'%<br/>';
+								$avgtip = _('Mean:').' '.round(100*$gbt[$i][1][$j][0]/$gbt[0][1][$j][2],1)."%\n";
 							} else {
 								$avgtip = '';
 							}
 							$avgtip .= _('5-number summary:').' '.$gbt[0][1][$j][9];
 							echo "<a href=\"edittoolscores.php?stu=$stu&amp;cid=$cid&amp;uid=all&amp;lid={$gbt[0][1][$j][7]}\" ";
-							echo "onmouseover=\"tipshow(this,'$avgtip')\" onmouseout=\"tipout()\" ";
+							echo 'data-tip="'.Sanitize::encodeStringForDisplay($avgtip).'" ';
 							echo ">";
 						} else {
 							echo "<a href=\"edittoolscores.php?stu=$stu&amp;cid=$cid&amp;uid={$gbt[$i][4][0]}&amp;lid={$gbt[0][1][$j][7]}\">";
@@ -2161,6 +2226,7 @@ function gbinstrdisp() {
 			echo "<script>initSortTable('myTable',Array($sarr),true,false);</script>\n";
 		}
 	}
+	echo "<script>gbSetHdrOffset();</script>\n";
 
 }
 

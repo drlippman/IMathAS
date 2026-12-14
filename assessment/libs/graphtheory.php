@@ -21,7 +21,7 @@
 //    position of vertex labels.
 
 global $allowedmacros;
-array_push($allowedmacros,"graphspringlayout","graphcirclelayout","graphgridlayout","graphpathlayout","graphcircleladder","graphcircle","graphbipartite","graphgrid","graphrandom","graphrandomgridschedule","graphemptygraph","graphdijkstra","graphbackflow","graphkruskal","graphadjacencytoincidence","graphincidencetoadjacency","graphdrawit","graphdecreasingtimelist","graphcriticaltimelist","graphcircledstar","graphcircledstarlayout","graphmaketable","graphsortededges","graphcircuittoarray","graphcircuittostringans","graphnearestneighbor","graphrepeatednearestneighbor","graphgetedges","graphgettotalcost","graphnestedpolygons","graphmakesymmetric","graphisconnected","graphgetedgesarray","graphsequenceeuleredgedups","graphsequenceishamiltonian","graphshortestpath","graphgetpathlength","graphcomparecircuits","graphlistprocessing","graphscheduletaskinfo","graphschedulecompletion","graphscheduleidle","graphdrawschedule","graphschedulelayout","graphscheduleproctasks","graphschedulemultchoice","graphprereqtable","graphgetcriticalpath","graphgetvalence");
+array_push($allowedmacros,"graphspringlayout","graphcirclelayout","graphgridlayout","graphpathlayout","graphcircleladder","graphcircle","graphbipartite","graphgrid","graphrandom","graphrandomgridschedule","graphemptygraph","graphfillmatrix","graphdijkstra","graphbackflow","graphkruskal","graphadjacencytoincidence","graphincidencetoadjacency","graphdrawit","graphdecreasingtimelist","graphcriticaltimelist","graphcircledstar","graphcircledstarlayout","graphmaketable","graphsortededges","graphcircuittoarray","graphcircuittostringans","graphnearestneighbor","graphrepeatednearestneighbor","graphgetedges","graphgettotalcost","graphnestedpolygons","graphmakesymmetric","graphisconnected","graphgetedgesarray","graphsequenceeuleredgedups","graphsequenceishamiltonian","graphshortestpath","graphgetpathlength","graphcomparecircuits","graphlistprocessing","graphscheduletaskinfo","graphschedulecompletion","graphscheduleidle","graphdrawschedule","graphschedulelayout","graphscheduleproctasks","graphschedulemultchoice","graphprereqtable","graphgetcriticalpath","graphgetvalence");
 
 ///graphcircleladder(n,m,[options])
 //draws a circular ladder graph
@@ -30,6 +30,12 @@ array_push($allowedmacros,"graphspringlayout","graphcirclelayout","graphgridlayo
 //connected around circle and between circles
 //returns array(pic,g)
 function graphcircleladder($n,$m,$op=array()) {
+	if (!is_numeric($n) || !is_finite($n) || !is_numeric($m) || !is_finite($m) || $n < 1 || $m < 1 || $n * $m > 100) {
+		echo 'graphcircleladder: invalid size (max 100 vertices)';
+		return array('', array());
+	}
+	$n = (int)$n;
+	$m = (int)$m;
 	$tot = $n*$m;
 	$dtheta = 2*M_PI/$n;
 	$dr = 10/$m;
@@ -66,6 +72,12 @@ function graphcircleladder($n,$m,$op=array()) {
 //vertices of inner polygon touches midpoint of outer polygon
 //returns array(pic,g)
 function graphnestedpolygons($n,$m,$op=array()) {
+	if (!is_numeric($n) || !is_finite($n) || !is_numeric($m) || !is_finite($m) || $n < 3 || $m < 1 || $n * $m > 100) {
+		echo 'graphnestedpolygons: invalid size (max 100 vertices)';
+		return array('', array());
+	}
+	$n = (int)$n;
+	$m = (int)$m;
 	$tot = $n*$m;
 	$dtheta = M_PI/$n;
 	$g = graphemptygraph($tot);
@@ -125,6 +137,11 @@ function graphnestedpolygons($n,$m,$op=array()) {
 //with n vertices
 //returns array(pic,g)
 function graphcircle($n,$op=array()) {
+	if (!is_numeric($n) || !is_finite($n) || $n < 1 || $n > 100) {
+		echo 'graphcircle: invalid size (max 100 vertices)';
+		return array('', array());
+	}
+	$n = (int)$n;
 	$g = graphemptygraph($n);
 	for ($i = 0; $i<$n; $i++) {
 		for ($j=$i+1;$j<$n; $j++) {
@@ -141,6 +158,11 @@ function graphcircle($n,$op=array()) {
 //connected to the center vertex
 //returns array(pic,g)
 function graphcircledstar($n,$op=array()) {
+	if (!is_numeric($n) || !is_finite($n) || $n < 1 || $n > 99) {
+		echo 'graphcircledstar: invalid size (max 99 outer vertices)';
+		return array('', array());
+	}
+	$n = (int)$n;
 	$g = graphemptygraph($n+1);
 	for ($i = 1; $i<=$n; $i++) {
 		$g[0][$i] = 1;
@@ -160,6 +182,12 @@ function graphcircledstar($n,$op=array()) {
 //with n vertices in the first column, m in the second
 //returns array(pic,g)
 function graphbipartite($n,$m,$op=array()) {
+	if (!is_numeric($n) || !is_finite($n) || !is_numeric($m) || !is_finite($m) || $n < 1 || $m < 1 || ($n + $m) > 100) {
+		echo 'graphbipartite: invalid size (max 100 vertices)';
+		return array('', array());
+	}
+	$n = (int)$n;
+	$m = (int)$m;
 	$tot = $n+$m;
 	$g = graphemptygraph($tot);
 	$dv = 10/($n+1);
@@ -186,6 +214,12 @@ function graphbipartite($n,$m,$op=array()) {
 //draws a n by m grid of vertices.
 //returns array(pic,g)
 function graphgrid($n,$m,$op=array()) {
+	if (!is_numeric($n) || !is_finite($n) || !is_numeric($m) || !is_finite($m) || $n < 1 || $m < 1 || $n * $m > 100) {
+		echo 'graphgrid: invalid size (max 100 vertices)';
+		return array('', array());
+	}
+	$n = (int)$n;
+	$m = (int)$m;
 	$tot = $n*$m;
 	$g = graphemptygraph($tot);
 	for ($i = 0; $i<$tot; $i++) {
@@ -205,6 +239,11 @@ function graphgrid($n,$m,$op=array()) {
 //graphrandom(n,[options])
 //draws a randomly spring laid out graph with n vertices.
 function graphrandom($n,$op=array()) {
+	if (!is_numeric($n) || !is_finite($n) || $n < 1 || $n > 100) {
+		echo 'graphrandom: invalid size (max 100 vertices)';
+		return array('', array());
+	}
+	$n = (int)$n;
 	$g = graphemptygraph($n);
 	for ($i = 0; $i<$n; $i++) {
 		for ($j=$i+1;$j<$n; $j++) {
@@ -219,11 +258,52 @@ function graphrandom($n,$op=array()) {
 //graphemptygraph(n)
 //creates an empty graph matrix, nxn
 function graphemptygraph($n) {
+	if (!is_numeric($n) || !is_finite($n) || $n < 0 || $n > 100) {
+		echo 'graphemptygraph: size must be between 0 and 100';
+		return array();
+	}
+	$n = (int)$n;
 	$g = array();
 	for ($i = 0; $i<$n; $i++) {
 		$g[$i] = array_fill(0,$n,0);
 	}
 	return $g;
+}
+
+//graphfillmatrix(g)
+//converts a sparse adjacency matrix (missing rows/entries) into a full
+//n x n matrix, with missing entries set to 0. n is determined by the largest
+//row or column index used.
+function graphfillmatrix($g) {
+	if (!is_array($g)) {
+		return array();
+	}
+	$n = 0;
+	foreach ($g as $i=>$row) {
+		if (!is_int($i) || $i < 0 || $i >= 100) {
+			echo 'graphfillmatrix: invalid row index';
+			return array();
+		}
+		$n = max($n, $i+1);
+		if (is_array($row)) {
+			foreach ($row as $j=>$v) {
+				if (!is_int($j) || $j < 0 || $j >= 100) {
+					echo 'graphfillmatrix: invalid column index';
+					return array();
+				}
+				$n = max($n, $j+1);
+			}
+		}
+	}
+	$out = graphemptygraph($n);
+	foreach ($g as $i=>$row) {
+		if (is_array($row)) {
+			foreach ($row as $j=>$v) {
+				$out[$i][$j] = $v;
+			}
+		}
+	}
+	return $out;
 }
 
 //graphdijkstra(g,[dest])
@@ -236,7 +316,8 @@ function graphemptygraph($n) {
 //dist[i] is the shortest dist to end, and
 //next[i] is the vertex next closest to the end
 function graphdijkstra($g,$dest=-1,$op=[]) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$dist = array();
 	$next = array();
 	$eaten = array();
@@ -286,7 +367,8 @@ function graphdijkstra($g,$dest=-1,$op=[]) {
 //graphkruskal(g)
 //return a minimum cost spanning tree graph from graph g
 function graphkruskal($g) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$edgelist = array();
 	$addededges = array();
 	$clusters = array();
@@ -334,7 +416,8 @@ function graphkruskal($g) {
 //returns a hamiltonian circuit graph using repeated nearest neighbor
 //set multi to true to return an array of graphs if found
 function graphrepeatednearestneighbor($g, $multi=false) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$minval = 1e16;
 	for ($i=0; $i<$n; $i++) {
 		list($ng,$v) = graphnearestneighbor($g,$i,true);
@@ -359,7 +442,8 @@ function graphrepeatednearestneighbor($g, $multi=false) {
 //returns a hamiltonian circuit graph using nearest neighbor
 //starting at vertex start
 function graphnearestneighbor($g,$start,$returnweight=false) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$visited = array();
 	$cur = $start;
 	$ng = graphemptygraph($n);
@@ -396,7 +480,8 @@ function graphnearestneighbor($g,$start,$returnweight=false) {
 //graphsortededges(g)
 //returns a hamiltonian circuit graph using sorted edges
 function graphsortededges($g) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$edgelist = array();
 	$addededges = array();
 	$clusters = array();
@@ -451,7 +536,8 @@ function graphsortededges($g) {
 //returns 0 if all edges covered with no dup
 //returns # of dups if covers all edges with duplications
 function graphsequenceeuleredgedups($g,$op,$seq) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
     $seq = trim($seq);
 	if (isset($op['labels']) && $op['labels'] != 'letters') {
 		$lbl = $op['labels'];
@@ -506,7 +592,8 @@ function graphsequenceeuleredgedups($g,$op,$seq) {
 //a hamiltonian circuit on graph g.  options op is needed
 //for labels
 function graphsequenceishamiltonian($g,$op,$seq) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	if ($op['labels'] != 'letters') {
 		$lbl = $op['labels'];
 	} else {
@@ -555,7 +642,8 @@ function graphsequenceishamiltonian($g,$op,$seq) {
 //options needed for vertex labels
 function graphgetpathlength($g,$op,$seq) {
 	$seq = explode(' or ', $seq)[0];
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	if ($op['labels'] != 'letters') {
 		$lbl = $op['labels'];
 	} else {
@@ -602,6 +690,10 @@ function graphshortestpath($g,$op,$start,$end,$type=0) {
 		return array("",1e16);
 	}
 	while ($cur != $end) {
+		if (!isset($next[$cur])) {
+			echo "Error in graphshortestpath: invalid start or end vertex. Use vertex indices, not labels.";
+			return array("",1e16);
+		}
 		$cur = $next[$cur];
 		$vertarr[] = $cur;
 	}
@@ -628,7 +720,8 @@ function graphcircuittostringans($gs, $lbl='', $start=0) {
 	}
 	$out = array();
 	foreach ($gs as $g) {
-		$n = count($g[0]);
+		$g = graphfillmatrix($g);
+		$n = count($g);
         if (!isset($lbl[$start])) {
             echo "insufficient labels for all vertices";
             continue;
@@ -667,7 +760,8 @@ function graphcircuittostringans($gs, $lbl='', $start=0) {
 //converts graph containing a circuit to an array
 //of vertices in circuit order
 function graphcircuittoarray($g,$start=0) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$order = array($start);
 	$cur = $start;
 	$last = -1;
@@ -697,7 +791,8 @@ function graphgetedges($g,$op) {
 	} else {
 		$lbl = array('A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z');
 	}
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$good = array();
 	$bad = array();
 	for ($i=0; $i<$n; $i++) {
@@ -729,7 +824,8 @@ function graphgetedges($g,$op) {
 //gets array of edges in a graph
 //returns array of edges; each edge is array(startvert,endvert)
 function graphgetedgesarray($g,$op=[]) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$good = array();
 	for ($i=0; $i<$n; $i++) {
 		for ($j=$i+1;$j<$n;$j++) {
@@ -753,7 +849,8 @@ function graphgetedgesarray($g,$op=[]) {
 //graphgettotalcost(g)
 //gets total cost of all edges in a graph
 function graphgettotalcost($g) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$totalcost = 0;
 	for ($i=0; $i<$n; $i++) {
 		for ($j=$i+1;$j<$n;$j++) {
@@ -769,7 +866,8 @@ function graphgettotalcost($g) {
 //outputs list where list[i] is array of vertices
 //  that lead to i.  Only intended for digraphs.
 function graphadjacencytoprereqs($g,$op) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$list = array();
 	for ($i=0; $i<$n; $i++) {
 		$list[$i] = array();
@@ -818,7 +916,8 @@ function graphprereqtable($g,$w,$op=array()) {
 //outputs list where list[i] is array of vertices
 //  that i leads to
 function graphadjacencytoincidence($g,$op) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$list = array();
 	for ($i=0; $i<$n; $i++) {
 		$list[$i] = array();
@@ -849,11 +948,18 @@ function graphadjacencytoincidence($g,$op) {
 //  that i leads to
 //outputs matrix g[i][j]=1 if edge from i to j
 function graphincidencetoadjacency($list,$op=array()) {
+	if (!is_array($list) || count($list) > 100) {
+		echo 'graphincidencetoadjacency: invalid list (max 100 vertices)';
+		return array();
+	}
 	$n = count($list);
 	$g = graphemptygraph($n);
 	for ($i=0; $i<$n; $i++) {
+		if (!is_array($list[$i])) { continue; }
 		foreach ($list[$i] as $j) {
-			$g[$i][$j] = 1;
+			if (is_int($j) && $j >= 0 && $j < $n) {
+				$g[$i][$j] = 1;
+			}
 		}
 	}
 	return $g;
@@ -864,7 +970,8 @@ function graphincidencetoadjacency($list,$op=array()) {
 //if digraph, can use dir:
 //   0: indegree, 1: outdegree, 2: both (default)
 function graphgetvalence($g,$vert,$dir=2) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$cnt = 0;
 	for ($i=0; $i<$n; $i++) {
 		if ($dir==2 && ((isset($g[$i][$vert]) && $g[$i][$vert]>0) || (isset($g[$vert][$i]) && $g[$vert][$i]>0))) {
@@ -881,7 +988,8 @@ function graphgetvalence($g,$vert,$dir=2) {
 //graphmakesymmetric(g)
 //ensures that all edges are bidirectional.
 function graphmakesymmetric($g) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	for ($i=0; $i<$n; $i++) {
 		for ($j=$i+1; $j<$n; $j++) {
 			$m = max($g[$i][$j] ?? 0,$g[$j][$i] ?? 0);
@@ -897,7 +1005,8 @@ function graphmakesymmetric($g) {
 //graphisconnected
 //checks if graph is connected
 function graphisconnected($g) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$ng = graphmakesymmetric($g);
 	$inf = 1e16;
 	list($dist,$next) = graphdijkstra($ng);
@@ -912,7 +1021,8 @@ function graphisconnected($g) {
 //graphmaketable(g,[op])
 //makes a weights table based on a given graph
 function graphmaketable($g,$op=array()) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$lettersarray = array('A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z');
 	if (!isset($op['labels']) || !is_array($op['labels'])) {
 		$op['labels'] = array_slice($lettersarray,0,$n);
@@ -923,12 +1033,12 @@ function graphmaketable($g,$op=array()) {
 		if (!empty($op['colors'][$i])) {
 			$op['labels'][$i] .= ' ('._('color').' '.$op['colors'][$i].')';
 		}
-		$table .= '<th>'.$op['labels'][$i].'</th>';
+		$table .= '<th scope="col">'.$op['labels'][$i].'</th>';
 	}
 	$table .= '</tr></thead><tbody>';
 	for ($i=0; $i<$n; $i++) {
 		$table .= '<tr>';
-		$table .= '<th>'.$op['labels'][$i].'</th>';
+		$table .= '<th scope="row">'.$op['labels'][$i].'</th>';
 		for ($j=0; $j<$n; $j++) {
 			if ($g[$i][$j]==0 && $g[$j][$i]==0) {
 				$table .= '<td>--</td>';
@@ -954,7 +1064,9 @@ function graphspringlayout($g,$op=array()) {
 	$iterations = 40;
 	$t = 2;
 	$dim = 2;
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
+	if ($n <= 0) { return ''; }
 	$k = sqrt(1/$n);
 	$dt = $t/$iterations;
 	$pos = array();
@@ -1018,7 +1130,9 @@ function graphspringlayout($g,$op=array()) {
 //g is a 2-dimensional upper triangular matrix
 //g[i][j] &gt; 0 if vertexes i and j are connected
 function graphcirclelayout($g,$op=array()) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
+	if ($n <= 0) { return ''; }
 	$dtheta = 2*M_PI/$n;
 	for ($i = 0; $i<$n; $i++) {
 		$pos[$i][0] = 10*cos($dtheta*$i);
@@ -1037,7 +1151,9 @@ function graphcirclelayout($g,$op=array()) {
 //g is a 2-dimensional upper triangular matrix
 //g[i][j] &gt; 0 if vertexes i and j are connected
 function graphcircledstarlayout($g,$op=array()) {
-	$n = count($g[0])-1;
+	$g = graphfillmatrix($g);
+	$n = count($g)-1;
+	if ($n <= 0) { return ''; }
 	$dtheta = 2*M_PI/$n;
 	$pos[0][0] = 0;
 	$pos[0][1] = 0;
@@ -1060,8 +1176,10 @@ function graphcircledstarlayout($g,$op=array()) {
 //g is a 2-dimensional matrix
 //g[i][j] &gt; 0 if vertexes i and j are connected
 function graphgridlayout($g,$op=array()) {
-	$n = count($g[0]);
-	if (isset($op['gridv'])) {
+	$g = graphfillmatrix($g);
+	$n = count($g);
+	if ($n <= 0) { return ''; }
+	if (isset($op['gridv']) && is_numeric($op['gridv']) && $op['gridv'] >= 1) {
 		$sn = $op['gridv'];
 	} else {
 		$sn = ceil(sqrt($n));
@@ -1083,10 +1201,14 @@ function graphgridlayout($g,$op=array()) {
 //g is a 2-dimensional matrix
 //g[i][j] &gt; 0 if vertexes i and j are connected
 function graphpathlayout($g,$op=array()) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
+	if ($n <= 0) { return ''; }
 	list($dist,$next) = graphbackflow($g);
 	$maxh = max($dist);
+	if ($maxh <= 0) { $maxh = 1; }
 	$maxv = ceil($n/$maxh);
+	if ($maxv <= 0) { $maxv = 1; }
 	$dh = 10/$maxh;
 	$dv = 10/$maxv;
 	$odv = $dv/$maxh;
@@ -1107,7 +1229,8 @@ function graphpathlayout($g,$op=array()) {
 //internal function, not to be used directly
 function graphprocessoptions($g,$op) {
 	global $RND;
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 
 	if (!isset($op['connected'])) {
 		if (!empty($op['tree'])) {
@@ -1202,8 +1325,9 @@ function graphprocessoptions($g,$op) {
 //can get called with graph matrix g, g[i][j] if vertex i has edge to j
 //pos is array where pos[i] = array(x,y) positions for vertices
 function graphdrawit($pos,$g,$op) {
+	$alt = _('Graph with this adjacency table:') . graphmaketable($g, $op);
 	if ($_SESSION['graphdisp'] == 0) {
-		return _('Graph with this adjacency table:') . graphmaketable($g, $op);
+		return $alt;
 	}
 	if (!isset($op['width'])) {$op['width'] = 360;}
 	if (!isset($op['height'])) {$op['height'] = 300;}
@@ -1282,7 +1406,7 @@ function graphdrawit($pos,$g,$op) {
 			}
 		}
 	}
-	return showasciisvg($com,$op['width'],$op['height']);
+	return showasciisvg($com,$op['width'],$op['height'],$alt,false);
 }
 
 //graphcomparecircuits(A,B)
@@ -1325,6 +1449,12 @@ function graphcomparecircuits($a,$b) {
 //if options['labels'] are used, "start" and "end" will be added automatically
 function graphrandomgridschedule($n,$m,$p,$op=array()) {
 	global $RND;
+	if (!is_numeric($n) || !is_finite($n) || !is_numeric($m) || !is_finite($m) || $n < 1 || $m < 1 || ($n * $m + 1) > 100) {
+		echo 'graphrandomgridschedule: invalid size (max 99 grid tasks)';
+		return array('', array());
+	}
+	$n = (int)$n;
+	$m = (int)$m;
 	$op['digraph'] = true;
 	$lettersarray = array('A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z');
 	$tot = $n*$m+1;
@@ -1411,6 +1541,11 @@ function graphrandomgridschedule($n,$m,$p,$op=array()) {
 		}
 
 	}
+	// the loop above can add edges from the last column to nonexistent
+	// vertex $tot; remove them (done after the loop to keep RNG sequence unchanged)
+	for ($i = 0; $i < $tot; $i++) {
+		unset($g[$i][$tot]);
+	}
 
 	if (isset($op['labels'])) {
 		if ($op['labels']=="letters") {
@@ -1438,7 +1573,7 @@ function graphrandomgridschedule($n,$m,$p,$op=array()) {
 //w is the array of task times
 function graphdecreasingtimelist($g,$w) {
 	$k = graphgetkeysweights($w); //$k = array_keys($w);  //array_reverse(array_keys($w));
-	while ($w[$k[count($k)-1]]==0) {
+	while (count($k)>0 && $w[$k[count($k)-1]]==0) {
 		array_pop($k);
 	}
 	return $k;
@@ -1465,14 +1600,20 @@ function graphcriticaltimelist($g,$w) {
 //w is the array of task times
 function graphgetcriticalpath($g,$w) {
 	list($dist,$next) = graphbackflow($g,$w);
+	if (count($dist) <= 1) {
+		return array(array(), 0, true);
+	}
 	unset($dist[count($dist)-1]);
 	$maxs = array_keys($dist, max($dist));
 	$isunique = (count($maxs)==1);
 	$path = array();
 	$cur = $maxs[0];
 	$time = $dist[$cur];
-	while (isset($dist[$cur]) && $dist[$cur]>0) {
+	$visited = array();
+	while (isset($dist[$cur]) && $dist[$cur]>0 && !isset($visited[$cur])) {
+		$visited[$cur] = true;
 		$path[] = $cur;
+		if (!isset($next[$cur])) { break; }
 		$cur = $next[$cur];
 	}
 	return array($path,$time,$isunique);
@@ -1500,7 +1641,11 @@ function graphgetkeysweights($w) {
 //dist[i] is the longest dist to end, and
 //next[i] is the vertex next closest to the end
 function graphbackflow($g,$w=array()) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
+	if ($n <= 0) {
+		return array(array(), array());
+	}
 	$dist = array();
 	$next = array();
 	$eaten = array();
@@ -1563,25 +1708,33 @@ function graphbackflow($g,$w=array()) {
 function graphlistprocessing($g,$t,$L,$p,$op=array()) {
 	//print_r($L);
 	//print_r($t);
+	if (!is_numeric($p) || $p < 1) {
+		echo "Error in graphlistprocessing: processor count must be at least 1.";
+		return array();
+	}
+	$p = (int)$p;
 	$out = array();
 	for ($i=0;$i<$p;$i++) {
 		$out[$i] = array();
 	}
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
+	if ($n <= 0) { return $out; }
 	$done = array();
 	$started = array();
 	$curtime = 0;
 	$proc = array_fill(0,$p,0); //holds time when each processor is done w current task
 	$prereqs = graphadjacencytoprereqs($g,$op);
+	if (count(array_unique($L)) < count($L)) {
+		echo "Warning in graphlistprocessing: the priority list contains duplicate tasks.";
+	}
 	$cnt = 0;
 	while (count($done)<$n-1) { //we don't worry about the last task.
 		//mark done tasks
-		if ($curtime > 0) {
-			for ($i=0;$i<$p;$i++) {
-				if ($proc[$i]<=$curtime && count($out[$i])>0) { //if processor is done
-					$done[$out[$i][count($out[$i])-1][0]] = 1; //mark this proc's last task as done
-					//echo "marking".$out[$i][count($out[$i])-1][0]." done<br/>";
-				}
+		for ($i=0;$i<$p;$i++) {
+			if ($proc[$i]<=$curtime && count($out[$i])>0) { //if processor is done
+				$done[$out[$i][count($out[$i])-1][0]] = 1; //mark this proc's last task as done
+				//echo "marking".$out[$i][count($out[$i])-1][0]." done<br/>";
 			}
 		}
 		//get ready tasks
@@ -1622,6 +1775,11 @@ function graphlistprocessing($g,$t,$L,$p,$op=array()) {
 				if ($j>$curtime && $j<$nexttime) {
 					$nexttime = $j;
 				}
+			}
+			if ($nexttime == 1000000000 && count($done)<$n-1) {
+				// nothing running and nothing ready: remaining tasks can never start
+				echo "Error in graphlistprocessing: invalid input; the schedule cannot be completed. Check that the priority list includes every task.";
+				break;
 			}
 			$curtime = $nexttime;
 		}
@@ -1694,13 +1852,18 @@ function graphdrawschedule($sc,$w=600,$h=-1,$names=array()) {
 	if ($h==-1) {
 		$h = 70*$p;
 	}
+	if ($w <= 0) { $w = 600; }
 	//text label is around 40 px, so can do w/40 labels.  Divide ct / (w/40)
 	$colors = array('red','blue','green','orange','cyan','yellow','purple');
 	$ct = graphschedulecompletion($sc);
-	$sp = ceil($ct/($w/25));
+	if (!is_numeric($ct) || !is_finite($ct) || $ct < 0) {
+		return '';
+	}
+	$sp = max(1, ceil($ct/($w/25)));
+	$gridstep = ($ct > 1000) ? $sp : 1;
 	//penacto - video thing
 	$com = "setBorder(12,8,12,20);initPicture(0,$ct,0,$p);stroke='gray';";
-	for ($i=0;$i<=$ct;$i++) {
+	for ($i=0;$i<=$ct;$i+=$gridstep) {
 		$com .= "line([$i,-.1],[$i,$p+.1]);";
 	}
 	$com .= "stroke='black';";
@@ -1714,7 +1877,12 @@ function graphdrawschedule($sc,$w=600,$h=-1,$names=array()) {
 	}
 	$com .= "fontbackground='white';";
 	$cnt = 0;
+	$alt = sprintf(_('Schedule for %d processors, completing at time %s.'), $p, $ct);
+	$alt .= '<table class="stats"><thead><tr><th scope="col">' . _('Processor') . '</th><th scope="col">' . _('Task') . '</th><th scope="col">' . _('Start time') . '</th><th scope="col">' . _('End time') . '</th></tr></thead><tbody>';
 	foreach ($sc as $n=>$tl) {
+		if (count($tl)==0) {
+			$alt .= '<tr><th scope="row">' . ($n+1) . '</th><td colspan="3">' . _('No tasks') . '</td></tr>';
+		}
 		foreach ($tl as $ti) {
 			$col = $colors[$cnt%7]; $cnt++;
 			if (count($names)==0) {
@@ -1722,12 +1890,14 @@ function graphdrawschedule($sc,$w=600,$h=-1,$names=array()) {
 			} else {
 				$tn = $names[$ti[0]];
 			}
+			$alt .= '<tr><th scope="row">' . ($n+1) . '</th><td>' . $tn . '</td><td>' . $ti[1] . '</td><td>' . ($ti[1]+$ti[2]) . '</td></tr>';
 			$com .= "fill='$col';rect([".$ti[1].",".($p-$n-1)."],[".($ti[1]+$ti[2]).",".($p-$n)."]);";
 			$com .= "text([".($ti[1]+.5*$ti[2]).",".($p-$n-.5)."],'$tn');";
 		}
 	}
 
-	return showasciisvg($com,$w,$h);
+	$alt .= '</tbody></table>';
+	return showasciisvg($com,$w,$h,$alt,false);
 }
 
 //graphschedulelayout(g,w,pos,[op])
@@ -1736,7 +1906,8 @@ function graphdrawschedule($sc,$w=600,$h=-1,$names=array()) {
 //pos is array where L[task number] = array(column,row (counting up from bottom))
 //use $options['labels'] to specify labels, or T1 - TN will be used
 function graphschedulelayout($g,$w,$pos,$op=array()) {
-	$n = count($g[0]);
+	$g = graphfillmatrix($g);
+	$n = count($g);
 	$op['digraph'] = true;
 	if (!isset($op['width'])) {
 		$op['width'] = 600;

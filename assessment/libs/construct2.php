@@ -33,18 +33,25 @@ function addConstruct2($url,$width=400,$height=200,$params=array(),$qn=null,$par
 		if ($part !== null) {$qn = 1000*($qn)+$part;} else {$qn--;}
 		$params['imathasqn'] = $qn;
 	}
+	$url = trim((string)$url);
+	if (!preg_match('~^(https?://|/)~i', $url)) {
+		return '';
+	}
+	$width = preg_replace('/[^\d%]/', '', (string)$width);
+	$height = preg_replace('/[^\d%]/', '', (string)$height);
 	$qs = http_build_query($params);
 	if (strpos($url,'?')===false) {
-		$url .= '?'.$qs;	
+		$url .= '?'.$qs;
 	} else {
 		$url .= '&'.$qs;
 	}
-	
-	$out = '<iframe width="'.$width.'" height="'.$height.'" id="constructiframe'.$GLOBALS['construct2count'].'" src="'.$url.'"></iframe>';
+
+	$out = '<iframe width="'.$width.'" height="'.$height.'" id="constructiframe'.$GLOBALS['construct2count'].'" src="'.Sanitize::encodeStringForDisplay($url).'"></iframe>';
 	
 	if ($qn !== null) {
 		$out .= '<script type="text/javascript">';
-		$out .= '$(function() { $(window).on("message", function(e) { 
+		$out .= '$(function() { $(window).on("message", function(e) {
+			if (typeof e.originalEvent.data != "string") { return; }
 			var data = e.originalEvent.data.split("::");
 			if (data[0] == '.$qn.') {
 				$("#qn'.$qn.'").val(data[1]);

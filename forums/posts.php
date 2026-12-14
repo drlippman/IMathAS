@@ -31,6 +31,9 @@ if ($page < 1) {
 	else if ($page == -5) { $_GET['type'] = 'courseflagged';}
 	else if ($page == -6) { $_GET['type'] = 'postsearch';}
 	$page = 1;
+} else if ($page > 100000) {
+	// prevent (page-1)*perpage overflowing to a float in LIMIT
+	$page = 100000;
 }
 if (!empty($_GET['embed'])) {
 	$flexwidth = true;
@@ -155,6 +158,11 @@ if ($forumcourseid != $cid) {
 	exit;
 }
 
+// apply section dates for students
+require_once "../includes/sectiondates.php";
+$secrow = applySectionForumDates($cid, $forumid, currentDateSection(), ['enddate'=>$enddate, 'postby'=>$postby, 'replyby'=>$replyby, 'avail'=>$avail]);
+list($enddate, $postby, $replyby) = [$secrow['enddate'], $secrow['postby'], $secrow['replyby']];
+
 if (isset($_GET['markunread'])) {
 	$stm = $DBH->prepare("DELETE FROM imas_forum_views WHERE userid=:userid AND threadid=:threadid AND tagged=0");
 	$stm->execute(array(':userid'=>$userid, ':threadid'=>$threadid));
@@ -247,7 +255,7 @@ if ($groupsetid>0) {
 }
 $placeinhead = '';
 if ($haspoints && $caneditscore && $rubric != 0) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=101025"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=120926"></script>';
 	require_once "../includes/rubric.php";
 }
 
@@ -262,8 +270,8 @@ $caller = "posts";
 require_once "posthandler.php";
 
 $pagetitle = "Posts";
-$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/forums/forums.css?ver=011825" type="text/css" />';
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/posts.js?v=021326"></script>';
+$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/forums/forums.css?ver=121326" type="text/css" />';
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/posts.js?v=121326c"></script>';
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/forumthreadcache.js?v=090226"></script>';
 //$placeinhead = "<style type=\"text/css\">\n@import url(\"$imasroot/forums/forums.css\");\n</style>\n";
 if ($caneditscore && $_SESSION['useed']!=0) {
@@ -582,7 +590,7 @@ function printchildren($base,$restricttoowner=false) {
 		if (!empty($userrole[$child])) {
 			echo ' postrole-'.$userrole[$child];
 		}
-		echo '" tabindex=-1>';
+		echo '" id="post'.$child.'" tabindex=-1>';
 		echo '<div class="block flexgroup">';
 		//echo '<span class=nowrap>';
 		if (isset($children[$child])) {
@@ -607,7 +615,11 @@ function printchildren($base,$restricttoowner=false) {
 		}
 		//echo '</span>';
 		echo '<span style="flex-grow:1">';
-		echo "<b>".$re[$child]. Sanitize::encodeStringForDisplay($subject[$child]) . "</b><br/>"._('Posted by').": ";
+		$rehtml = $re[$child];
+		if ($base > 0 && $rehtml !== '') {
+			$rehtml = '<a href="#post'.$base.'" onclick="return jumptopost('.$base.')" title="'._('Jump to parent post').'">'.rtrim($rehtml).'</a> ';
+		}
+		echo "<b>".$rehtml. Sanitize::encodeStringForDisplay($subject[$child]) . "</b><br/>"._('Posted by').": ";
 		//if ($isteacher && $ownerid[$child]!=0) {
 		//	echo "<a href=\"mailto:{$email[$child]}\">";
 		//} else if ($allowmsg && $ownerid[$child]!=0) {
@@ -699,13 +711,16 @@ function printchildren($base,$restricttoowner=false) {
 			echo '<button type=button id="likeicon'.$child.'" class="plain nopad" role="switch" aria-checked="' . ($icon=='liked'?'true':'false').'" onclick="savelike(this)">';
 			echo "<img class=\"likeicon$likeclass\" src=\"$staticroot/img/$icon.png\" title=\"$likemsg\" alt=\"Like\">";
 			echo '</button>';
-			echo "<a href=\"#\" id=\"likecnt$child\" onclick=\"GB_show('"._('Post Likes')."','listlikes.php?cid=$cid&amp;post=$child',500,500);return false;\" aria-label=\"View likes\">".($likecnt>0?$likecnt:'').' </a> ';
+			echo "<button type=\"button\" class=\"linkbutton\" id=\"likecnt$child\" onclick=\"GB_show('"._('Post Likes')."','listlikes.php?cid=$cid&amp;post=$child',500,500);return false;\" aria-label=\"View likes\">".($likecnt>0?$likecnt:'').' </button> ';
 			//echo '</div>';
 		}
 		if ($view==2) {
 			echo "<button type=button class=\"shbtn\" onClick=\"toggleitem(this)\" aria-controls=\"pb$child\" aria-expanded=\"false\">"._('Show')."</button>\n";
 		} else {
 			echo "<button type=button class=\"shbtn\" onClick=\"toggleitem(this)\" aria-controls=\"pb$child\" aria-expanded=\"true\">"._('Hide')."</button>\n";
+		}
+		if ($base > 0) {
+			echo "<button type=button class=\"ctxbtn\" onClick=\"focuschain(this,$child)\" aria-pressed=\"false\" title=\""._('Collapse and hide all posts except this post, its ancestors, and its descendants')."\">"._('Context')."</button>\n";
 		}
 		if ($posttype[$child]!=2 && $myrights > 5 && $allowreply) {
 			$embedstr = isset($_GET['embed'])?'&embed=true':'';
@@ -750,12 +765,12 @@ function printchildren($base,$restricttoowner=false) {
 			}
 			for ($i=0;$i<count($fl)/2;$i++) {
 				//if (count($fl)>2) {echo '<li>';}
-				echo '<a href="'.getuserfileurl('ffiles/'.$child.'/'.$fl[2*$i+1]).'" target="_blank">';
+				echo '<a href="'.getprivfileurl('ffiles/'.$child.'/'.$fl[2*$i+1]).'" target="_blank">';
 				$extension = ltrim(strtolower(strrchr($fl[2*$i+1],".")),'.');
 				if (isset($itemicons[$extension])) {
-					echo "<img alt=\"$extension\" src=\"$staticroot/img/{$itemicons[$extension]}\" class=\"mida\"/> ";
+					echo "<img alt=\"$extension\" src=\"$staticroot/img/{$itemicons[$extension]}\" class=\"mida\" style=\"width:24px\"/> ";
 				} else {
-					echo "<img alt=\"doc\" src=\"$staticroot/img/doc.png\" class=\"mida\"/> ";
+					echo "<img alt=\"doc\" src=\"$staticroot/img/doc.png\" class=\"mida\" style=\"width:24px\"/> ";
 				}
 				echo $fl[2*$i].'</a> ';
 				//if (count($fl)>2) {echo '</li>';}
@@ -763,7 +778,7 @@ function printchildren($base,$restricttoowner=false) {
 			//if (count($fl)>2) {echo '</ul>';}
 			echo '</p>';
 		}
-		echo filter($message[$child]);
+		echo '<div class="usercontent">'.filter($message[$child]).'</div>';
 		if ($haspoints) {
 			if ($caneditscore && $isstu[$child]) {
 				echo '<hr/>';

@@ -18,14 +18,15 @@
  *          may also return {error: message} if start fails
  */
 
-
 $no_session_handler = 'json_error';
 $init_csrfp_scope = 'question';
 require_once "../init.php";
+$skipClaimCheck = true;
 require_once "./common_start.php";
 require_once "./AssessInfo.php";
 require_once "./AssessRecord.php";
 require_once './AssessUtils.php';
+require_once './AssessClaim.php';
 
 // validate inputs
 check_for_required('GET', array('aid', 'cid'));
@@ -43,7 +44,7 @@ $preview_all = ($canViewAll && !empty($_POST['preview_all']));
 
 // load settings including question info
 $assess_info = new AssessInfo($DBH, $aid, $cid, 'all', $preview_all || !empty($_POST['in_print']));
-$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate);
+$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate, $studentinfo['section']);
 if ($isstudent) {
   $assess_info->applyTimelimitMultiplier($studentinfo['timelimitmult']);
 }
@@ -82,12 +83,6 @@ if (!$in_practice && !empty($_POST['has_ltisourcedid']) &&
   exit;
 }
 
-// load user's assessment record
-$assess_record = new AssessRecord($DBH, $assess_info, $in_practice);
-$assess_record->loadRecord($uid);
-if ($canViewAll) {
-    $assess_record->setIncludeErrors(true); //only show errors to teachers/tutors
-}
 // check password, if needed
 $doCheckPassword = true;
 if ($in_practice || $canViewAll) {
@@ -100,10 +95,34 @@ if ($in_practice || $canViewAll) {
 ) {
     $doCheckPassword = false;
 }
-if ($doCheckPassword && !$assess_info->checkPassword($_POST['password'] ?? '')) {
+if ($doCheckPassword && !$assess_info->checkPassword(Sanitize::onlyString($_POST['password'] ?? ''))) {
   echo '{"error": "invalid_password"}';
   exit;
-} 
+}
+
+// only one session at a time may work on a timed or passworded assessment.
+// Claim before loadRecord opens its transaction, so the claim commits on its
+// own; inside the transaction, its row lock would block other requests'
+// claim checks (heartbeats) until the end of this script.
+$use_claim = (!$in_practice && $isRealStudent && AssessClaim::applies($assess_info));
+$claimResult = $use_claim ? AssessClaim::claim($uid, $aid, true) : 'ok';
+
+// load user's assessment record
+$assess_record = new AssessRecord($DBH, $assess_info, $in_practice);
+if ($claimResult === 'in_use') {
+  // read without locking, just for the attempt number, so the log commits
+  $assess_record->loadRecord($uid, false);
+  AssessClaim::log($uid, $cid, $aid, 'assessblocked', $assess_record->getCurrentAttemptNum());
+  echo '{"error": "attempt_in_use"}';
+  exit;
+}
+$assess_record->loadRecord($uid);
+if ($canViewAll) {
+    $assess_record->setIncludeErrors(true); //only show errors to teachers/tutors
+}
+if ($claimResult === 'takeover') {
+  AssessClaim::log($uid, $cid, $aid, 'assesstakeover', $assess_record->getCurrentAttemptNum());
+}
 
 if (!$in_practice && $assess_info->getSetting('timelimit') > 0 && 
     $assess_info->getSetting('timeext') > 0
@@ -264,21 +283,10 @@ if (!$assess_record->hasUnsubmittedAttempt()) {
   }
 }
 
-// log access
+// log access, with the attempt number so multiple IPs can be checked per attempt
 if ($isRealStudent) {
-  $userIP = $_SERVER['HTTP_CF_CONNECTING_IP']
-        ?? $_SERVER['HTTP_X_FORWARDED_FOR']
-        ?? $_SERVER['REMOTE_ADDR']
-        ?? $_SERVER['HTTP_CLIENT_IP']
-        ?? '';
-  $query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES ";
-  $query .= "(:userid, :courseid, :type, :typeid, :viewtime, :info)";
-  $stm = $DBH->prepare($query);
-  $stm->execute(array(':userid'=>$uid, ':courseid'=>$cid,
-    ':type'=>$in_practice?'assessreview':'assess',
-    ':typeid'=>$aid, ':viewtime'=>time(), 
-    ':info'=>substr(base64_encode(hex2bin(md5($userIP))),-8,6)
-  ));
+  ContentTrack::add($uid, $cid, $in_practice ? 'assessreview' : 'assess', $aid,
+    AssessClaim::trackInfo($in_practice ? 0 : $assess_record->getCurrentAttemptNum()));
 }
 
 // update lti_sourcedid if needed
@@ -291,6 +299,12 @@ if (!$set_lti_sourcedid) {
 
 $assessInfoOut = array();
 
+// tell the client to send heartbeats
+if ($use_claim) {
+  $assessInfoOut['claim_heartbeat'] = AssessClaim::HEARTBEAT_INTERVAL;
+  $assessInfoOut['claim_overlay'] = AssessClaim::OVERLAY_AFTER;
+}
+
 //get prev attempt info before switching to practice mode
 $assessInfoOut['prev_attempts'] = $assess_record->getSubmittedAttempts();
 $assessInfoOut['scored_attempt'] = $assess_record->getScoredAttempt();
@@ -298,6 +312,7 @@ $assessInfoOut['scored_attempt'] = $assess_record->getScoredAttempt();
 // If in practice, now we overwrite settings
 if ($in_practice) {
   $assess_info->overridePracticeSettings();
+  $assessInfoOut['isgroup'] = $assess_info->getSetting('isgroup');
 }
 
 // See if we need to do anything to the intro, since we're sending it
@@ -361,7 +376,7 @@ if ($assessInfoOut['has_active_attempt'] && $assessInfoOut['timelimit'] > 0) {
 }
 
 // grab video cues if needed
-if ($assess_info->getSetting('displaymethod') === 'video_cued') {
+if ($assessInfoOut['displaymethod'] === 'video_cued') {
   $viddata = $assess_info->getVideoCues();
   if (isset($viddata['vidid'])) {
     $assessInfoOut['videoid'] = $viddata['vidid'];
@@ -371,7 +386,7 @@ if ($assess_info->getSetting('displaymethod') === 'video_cued') {
 }
 
 // grab livepoll status if needed.  If doesn't exist, create record
-if ($assess_info->getSetting('displaymethod') === 'livepoll') {
+if ($assessInfoOut['displaymethod'] === 'livepoll') {
   $stm = $DBH->prepare("SELECT curquestion,curstate,seed,startt FROM imas_livepoll_status WHERE assessmentid=:assessmentid");
   $stm->execute(array(':assessmentid'=>$aid));
   $row = $stm->fetch(PDO::FETCH_ASSOC);
@@ -396,7 +411,10 @@ if ($assess_info->getSetting('displaymethod') === 'livepoll') {
 
 // grab question settings data
 $showscores = $assess_info->showScoresDuring();
-$generate_html = ($assess_info->getSetting('displaymethod') == 'full' || !empty($_POST['in_print']));
+$generate_html = ($assessInfoOut['displaymethod'] == 'full' || !empty($_POST['in_print']));
+if (!$generate_html && $assessInfoOut['displaymethod'] == 'skip') {
+  $generate_html = [0];
+}
 $assessInfoOut['questions'] = $assess_record->getAllQuestionObjects($showscores, $generate_html, $generate_html);
 
 // get gen feedback if showing scores

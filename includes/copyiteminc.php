@@ -4,6 +4,7 @@ require_once __DIR__ . "/updateptsposs.php";
 require_once __DIR__ . "/migratesettings.php";
 require_once __DIR__ . "/reqscorefuncs.php";
 require_once __DIR__ . "/courselinkinc.php";
+require_once __DIR__ . "/sectiondates.php";
 
 //boost operation time
 
@@ -177,6 +178,8 @@ function copyitem($itemid, $gbcats = false, $sethidden = false)
         $newtypeid = $DBH->lastInsertId();
         if ($sourcecid != $cid) {
             $forumtrack[$typeid] = $newtypeid;
+        } else {
+            copySectionDates('F', $typeid, $newtypeid, $cid); // same course: keep section dates
         }
         if ($rubric != 0) {
             $frubrictrack[$newtypeid] = $rubric;
@@ -337,6 +340,9 @@ function copyitem($itemid, $gbcats = false, $sethidden = false)
         }
         $stm->execute($queryarr);
         $newtypeid = $DBH->lastInsertId();
+        if (intval($sourcecid) == intval($cid) && empty($row['date_by_lti'])) {
+            copySectionDates('A', $typeid, $newtypeid, $cid); // same course: keep section dates
+        }
         if ($reqscorejson != '') {
             $reqscoretrack[$newtypeid] = $reqscorejson;
         }
@@ -508,12 +514,12 @@ function copysub($items, $parent, &$addtoarr, $gbcats = false, $sethidden = fals
                 $newblock['grouplimit'] = $samecourse ? ($item['grouplimit'] ?? []) : [];
                 $newblock['innav'] = $item['innav'] ?? 0;
                 $newblock['items'] = array();
-                if (count($item['items']) > 0) {
+                if (!empty($item['items']) && is_array($item['items'])) {
                     copysub($item['items'], $parent . '-' . ($k + 1), $newblock['items'], $gbcats, $sethidden);
                 }
                 $addtoarr[] = $newblock;
             } else {
-                if (count($item['items']) > 0) {
+                if (!empty($item['items']) && is_array($item['items'])) {
                     copysub($item['items'], $parent . '-' . ($k + 1), $addtoarr, $gbcats, $sethidden);
                 }
             }
@@ -751,8 +757,10 @@ function removeGrouplimits(&$items)
 {
     foreach ($items as $k => $item) {
         if (is_array($item)) {
-            $item['grouplimit'] = array();
-            removeGrouplimits($items[$k]['items']);
+            $items[$k]['grouplimit'] = array();
+            if (!empty($item['items']) && is_array($item['items'])) {
+                removeGrouplimits($items[$k]['items']);
+            }
         }
     }
 }
@@ -782,8 +790,9 @@ function copyallsub($items, $parent, &$addtoarr, $gbcats = false, $sethidden = f
             $newblock['public'] = $item['public'] ?? 0;
             $newblock['fixedheight'] = $item['fixedheight'] ?? 0;
             $newblock['grouplimit'] = $item['grouplimit'] ?? [];
+            $newblock['innav'] = $item['innav'] ?? 0;
             $newblock['items'] = array();
-            if (isset($item['items']) && count($item['items']) > 0) {
+            if (!empty($item['items']) && is_array($item['items'])) {
                 copyallsub($item['items'], $parent . '-' . ($k + 1), $newblock['items'], $gbcats, $sethidden);
             }
             $addtoarr[] = $newblock;
@@ -834,7 +843,11 @@ function getiteminfo($itemid)
             break;
     }
     $stm->execute(array(':id' => $typeid));
-    list($name, $summary) = $stm->fetch(PDO::FETCH_NUM);
+    $row = $stm->fetch(PDO::FETCH_NUM);
+    if ($row === false) {
+        return array(false, false, false, false);
+    }
+    list($name, $summary) = $row;
     return array($itemtype, $name, $summary, $typeid);
 }
 
@@ -854,7 +867,7 @@ function getsubinfo($items, $parent, $pre, $itemtypelimit = false, $spacer = '|&
             $parents[] = $parent;
             $gitypeids[] = '';
             $sums[] = '';
-            if (count($item['items']) > 0) {
+            if (!empty($item['items']) && is_array($item['items'])) {
                 getsubinfo($item['items'], $parent . '-' . ($k + 1), $pre . $spacer, $itemtypelimit, $spacer);
             }
         } else {
@@ -904,7 +917,7 @@ function buildexistblocks($items, $parent, $pre = '')
     foreach ($items as $k => $item) {
         if (is_array($item)) {
             $existblocks[$parent . '-' . ($k + 1)] = $pre . $item['name'];
-            if (count($item['items']) > 0) {
+            if (!empty($item['items']) && is_array($item['items'])) {
                 buildexistblocks($item['items'], $parent . '-' . ($k + 1), $pre . '&nbsp;&nbsp;');
             }
         }

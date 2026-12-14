@@ -65,8 +65,8 @@ if (isset($_POST['order'])) {
 
 	 //this call parses the item array, adds any new outcomes, and updates names of any existing ones
 	 //$itemarray = additems($_POST['order']);
-	 $order = json_decode($_POST['order'], true);
-	 if ($order === null) {
+	 $order = json_decode(Sanitize::onlyString($_POST['order']), true);
+	 if (!is_array($order)) {
 		 echo '0:'._('Error: Unable to process. Refresh the page to load changes and try again.');
 	 	 exit;
 	 }
@@ -137,7 +137,7 @@ function printoutcome($arr) {
 		if (is_array($item)) { //is outcome group
 			echo '<li class="blockli" id="grp'.$cnt.'"><span class=icon style="background-color:#66f">G</span> ';
 			echo '<span id="g'.$cnt.'">'.Sanitize::encodeStringForDisplay($item['name']).'</span> ';
-			echo '<a class="links" href="#" onclick="removeoutcomegrp(this);return false">'._("Delete").'</a>';
+			echo '<button type="button" class="linkbutton links" onclick="removeoutcomegrp(this);return false">'._("Delete").'</button>';
 			$cnt++;
 			echo '<ul class="qview">';
 			if (count($item['outcomes'])>0) {
@@ -148,7 +148,7 @@ function printoutcome($arr) {
 		} else if (isset($outcomeinfo[$item])) { //individual outcome
 			echo '<li id="' . Sanitize::encodeStringForDisplay($item) . '"><span class=icon style="background-color:#0f0">O</span> ';
 			echo '<span id="o' . Sanitize::encodeStringForDisplay($item) . '">' .Sanitize::encodeStringForDisplay($outcomeinfo[$item]) .'</span> ';
-			echo '<a class="links" href="#" onclick="removeoutcome(this);return false">'._("Delete").'</a></li>';
+			echo '<button type="button" class="linkbutton links" onclick="removeoutcome(this);return false">'._("Delete").'</button></li>';
 		}
 	}
 }
@@ -164,7 +164,7 @@ $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\"> ".Sanitize::e
 
 $placeinhead = '<style type="text/css">.drag {color:red; background-color:#fcc;} .icon {cursor: pointer;} ul.qview li {padding: 3px}</style>';
 $placeinhead .=  "<script>var AHAHsaveurl = '$imasroot/course/addoutcomes.php?cid=$cid&save=save'; </script>";
-$placeinhead .= "<script src=\"$staticroot/javascript/nestedjq.js?v=112525\"></script>";
+$placeinhead .= "<script src=\"$staticroot/javascript/nestedjq.js?v=112926\"></script>";
 $placeinhead .= '<script type="text/javascript">
  	var noblockcookie=true;
 	var caneditallnames = true;
@@ -181,10 +181,10 @@ $placeinhead .= '<script type="text/javascript">
 	function addoutcome() {
 		var html = \'<li id="new\'+ocnt+\'"><span class=icon style="background-color:#0f0">O</span> \';
 		html += \'<span id="newo\'+ocnt+\'">Outcome</span> \';
-		html += \'<a class=links href="#" onclick="removeoutcome(this);return false\">'._("Delete").'</a></li>\';
+		html += \'<button type="button" class="linkbutton links" onclick="removeoutcome(this);return false\">'._("Delete").'</button></li>\';
 		$("#qviewtree").append(html);
 		addsortmarkup("qviewtree");
-		$("#qviewtree").attr("aria-activedescendant", "").find("li").attr("tabindex","-1");
+		$("#qviewtree").find("li").attr("tabindex","-1");
 		$("#new"+ocnt).attr("tabindex","0").focus();
 		ocnt++;
 		if (!sortIt.haschanged) {
@@ -196,10 +196,10 @@ $placeinhead .= '<script type="text/javascript">
 	function addoutcomegrp() {
 		var html = \'<li class="blockli" id="newgrp\'+ocnt+\'"><span class=icon style="background-color:#66f">G</span> \';
 		html += \'<span id="newg\'+ocnt+\'">Outcome Group</span> \';
-		html += \'<a class=links href="#" onclick="removeoutcomegrp(this);return false\">'._("Delete").'</a><ul class=qview></ul></li>\';
+		html += \'<button type="button" class="linkbutton links" onclick="removeoutcomegrp(this);return false\">'._("Delete").'</button><ul class=qview></ul></li>\';
 		$("#qviewtree").append(html);
 		addsortmarkup("qviewtree");
-		$("#qviewtree").attr("aria-activedescendant", "").find("li").attr("tabindex","-1");
+		$("#qviewtree").find("li").attr("tabindex","-1");
 		$("#newgrp"+ocnt).attr("tabindex","0").focus();
 		ocnt++;
 		if (!sortIt.haschanged) {
@@ -276,7 +276,7 @@ echo '<div class="breadcrumb">'._('Use colored boxes to drag-and-drop order and 
 echo '<input type="button" onclick="addoutcomegrp()" value="'._('Add Outcome Group').'"/> ';
 echo '<input type="button" onclick="addoutcome()" value="'._('Add Outcome').'"/> ';
 
-echo '<div class="sr-only" tabindex=0 onfocus="this.className=\'\'">'._('Keyboard instructions: In the tree, use arrow keys to move within the tree. On an item, press Tab to edit the title and access links. To rearrange, press Space to select the item, then use the arrow keys to rearrange the item up or down, left to move out of a branch, right to move into a branch when positioned below it. Press Space again to deselect.').'</div>';
+echo '<div id="qviewtree-kbhelp" class="sr-only" tabindex=0 onfocus="this.className=\'\'">'._('Keyboard instructions: In the tree, use the Up and Down arrow keys to move between items, Right to expand a group or move into it, Left to collapse a group or move to its parent, and Home or End to jump to the first or last item. Type a letter to jump to an item starting with that letter. On an item, press Tab to reach the title edit box and the item links, or press Enter or F2 to edit the title. While editing, press Enter to finish or Escape to cancel. Press Escape in the links to return to the item. To rearrange, press Space to pick up the item, then use Up and Down to move it, Left to move it out of a group, and Right to move it into the group just above it. Press Space again to drop it, or Escape to cancel the move.').'</div>';
 
 echo '<ul id="qviewtree" class="qview">';
 printoutcome($outcomes);

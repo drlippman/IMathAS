@@ -7,6 +7,12 @@
 require_once "./init.php";
 $now = time();
 
+if (isset($_GET['unsetbackupdb']) && $myrights == 100) {
+	unset($_SESSION['usebackupserver']);
+	header('Location: ' . $imasroot . '/index.php');
+	exit;
+}
+
 //0: classes you're teaching
 //1: classes you're tutoring
 //2: classes you're taking
@@ -59,7 +65,7 @@ $placeinhead = '
    }
    #homefullwidth { clear: both;}
   </style>';
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js\"></script>\n";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 if ($showpostsgadget) {
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=090226\"></script>\n";
 }
@@ -74,7 +80,8 @@ if ($myrights>15) {
   		thishtml += \' <li><a href="#" onclick="hidefromcourselist(this,\'+cid+\',\\\'teach\\\');return false;">'._('Hide from course list').'</a></li>\';
   		thishtml += \' <li><a href="admin/addremoveteachers.php?from=home&id=\'+cid+\'">'._('Add/remove teachers').'</a></li>\';
   		thishtml += \' <li><a href="admin/transfercourse.php?from=home&id=\'+cid+\'">'._('Transfer ownership').'</a></li>\';
-  		thishtml += \' <li><a href="admin/teacherauditlog.php?from=home&cid=\'+cid+\'">'._('Teacher Activity Log').'</a></li>\';		
+  		thishtml += \' <li><a href="admin/teacherauditlog.php?from=home&cid=\'+cid+\'">'._('Teacher Activity Log').'</a></li>\';	
+		thishtml += \' <li><a href="admin/forms.php?from=home&action=addcourse&ctc=\'+cid+\'">'._('Copy Course').'</a></li>\';	
   		thishtml += \' <li><a href="admin/forms.php?from=home&action=delete&id=\'+cid+\'">'._('Delete').'</a></li>\';
   		thishtml += \'</ul></div>\';
   		$(el).append(thishtml);
@@ -284,11 +291,12 @@ if ($showpostsgadget && count($postcheckcids)>0) {
 }
 //check for new posts in courses being taken
 $poststucidlist = implode(',',$postcheckstucids);
+require_once "./includes/sectiondates.php";
 if ($showpostsgadget && count($postcheckstucids)>0) {
 	$now = time();
 	$query = "SELECT imas_forums.name,imas_forums.id,imas_forum_threads.id as threadid,imas_forum_threads.lastposttime,imas_forums.courseid FROM imas_forum_threads ";
 	$query .= "JOIN imas_forums ON imas_forum_threads.forumid=imas_forums.id ";
-	$query .= "AND (imas_forums.avail=2 OR (imas_forums.avail=1 AND imas_forums.startdate<$now && imas_forums.enddate>$now)) ";
+	$query .= "AND " . forumOpenCondition($userid, $postcheckstucids, $now) . " ";
 	$query .= "AND imas_forums.courseid IN ($poststucidlist) "; //is int's from DB - safe
 	$query .= "LEFT JOIN imas_forum_views as mfv ON mfv.threadid=imas_forum_threads.id AND mfv.userid=:userid ";
 	$query .= "WHERE (imas_forum_threads.lastposttime>mfv.lastview OR (mfv.lastview IS NULL)) ";
@@ -312,7 +320,7 @@ if ($showpostsgadget && count($postcheckstucids)>0) {
 	$now = time();
 	$query = "SELECT imas_forums.courseid, COUNT(imas_forum_threads.id) FROM imas_forum_threads ";
 	$query .= "JOIN imas_forums ON imas_forum_threads.forumid=imas_forums.id ";
-	$query .= "AND (imas_forums.avail=2 OR (imas_forums.avail=1 AND imas_forums.startdate<$now && imas_forums.enddate>$now)) ";
+	$query .= "AND " . forumOpenCondition($userid, $postcheckstucids, $now) . " ";
 	$query .= "AND imas_forums.courseid IN ($poststucidlist) "; //int's from DB - safe
 	$query .= "LEFT JOIN imas_forum_views as mfv ON mfv.threadid=imas_forum_threads.id AND mfv.userid=:userid ";
 	$query .= "WHERE (imas_forum_threads.lastposttime>mfv.lastview OR (mfv.lastview IS NULL)) ";
@@ -397,7 +405,8 @@ if (isset($CFG['GEN']['hometitle'])) {
 echo '</h1>';
 echo '</div>';
 if (isset($_SESSION['emulateuseroriginaluser'])) {
-	echo '<p>Currenting emulating this user.  <a href="util/utils.php?unemulateuser=true">Stop emulating user</a></p>';
+	echo '<form method="post" action="util/utils.php"><p>Currenting emulating this user. ';
+	echo '<button type="submit" class="linkbutton" name="unemulateuser" value="1">Stop emulating user</button></p></form>';
 }
 
 if ($myrights==100 && count($brokencnt)>0) {
@@ -427,6 +436,11 @@ if ($myrights==100 || ($myspecialrights&64)!=0) {
 		}
 		echo '. <a href="admin/approvepending2.php?from=home">'._('Approve Pending Instructor Accounts').'</a>';
 	}
+}
+if ($myrights == 100 && !empty($_SESSION['usebackupserver'])) {
+	echo '<div class="sysnotice"><b>Using backup database:</b> ';
+	echo Sanitize::encodeStringForDisplay($_SESSION['usebackupserver']) . '. ';
+	echo '<a href="index.php?unsetbackupdb=1">Switch back to the normal database</a></div>';
 }
 if (isset($tzname) && isset($_SESSION['logintzname']) && $tzname!=$_SESSION['logintzname']) {
 	echo '<div class="sysnotice">'.sprintf(_('Notice: You have requested that times be displayed based on the <b>%s</b> time zone, and your computer is reporting you are currently in a different time zone. Be aware that times will display based on the %s timezone as requested, not your local time'),$tzname,$tzname).'</div>';
@@ -609,7 +623,7 @@ function printCourseLine($data, $type=null) {
 		// echo ' <a class="noticetext" href="forums/newthreads.php?from=home&cid='.Sanitize::encodeUrlParam($data['id']).'">', sprintf(_('Posts (%d)'), $newpostcnt[$data['id']]), '</a>';
 	}
 	if ($type != 'teach' || ($data['ownerid']==$userid && $myrights<40) || $myrights<20) {
-		echo '<div class="delx"><a href="#" onclick="return hidefromcourselist(this,'.$data['id'].',\''.$type.'\');" title="'._("Hide from course list").'" aria-label="'._("Hide from course list").'">x</a></div>';
+		echo '<div class="delx"><button type="button" class="closebtn" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');" title="'._("Hide from course list").'" aria-label="'._("Hide from course list").'"></button></div>';
 	}
 	echo '</li>';
 
@@ -625,7 +639,7 @@ function printMessagesGadget() {
 		echo '</div></div>';
 		return;
 	}
-	echo '<table class="gb" id="newmsglist"><thead><tr><th>', _('Message'), '</th><th>', _('From'), '</th><th>', _('Course'), '</th><th>' ,_('Sent'), '</th></tr></thead>';
+	echo '<table class="gb narrowcards" id="newmsglist"><thead><tr><th class="cardtitle">', _('Message'), '</th><th>', _('From'), '</th><th>', _('Course'), '</th><th>' ,_('Sent'), '</th></tr></thead>';
 	echo '<tbody>';
 	foreach ($page_newmessagelist as $line) {
 		echo '<tr>';
@@ -688,7 +702,7 @@ function printPostsGadget() {
 		$threaddata[$tline['id']] = $tline;
 	}
 
-	echo '<table class="gb" id="newpostlist"><thead><tr><th>', _('Thread'), '</th><th>', _('Started By'), '</th><th>', _('Course'), '</th><th>', _('Last Post'), '</th></tr></thead>';
+	echo '<table class="gb narrowcards" id="newpostlist"><thead><tr><th class="cardtitle">', _('Thread'), '</th><th>', _('Started By'), '</th><th>', _('Course'), '</th><th>', _('Last Post'), '</th></tr></thead>';
 	echo '<tbody>';
 	foreach ($page_newpostlist as $line) {
 		if (!isset($threaddata[$line['threadid']])) { 

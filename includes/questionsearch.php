@@ -84,7 +84,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
 
     $searchand = [];
     $searchvals = [];
-    $stopwords = ['about','are','com','for','from','how','that','the','this','was','what','when','where','will','with','und','www'];
+    $stopwords = ['about','are','com','for','from','how','that','the','this','was','what','when','where','who','will','with','und','www'];
 
     if ($searchtype != 'all' && !is_array($libs)) {
         $libs = explode(',', $libs);
@@ -117,10 +117,10 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
                 $searchvals[] = $names[2] . ',' . $names[0] . '%';
             }
             $authorbool = [];
-            if (isset($names[0]) && strlen($names[0])>2 && !in_array($names[0], $stopwords)) {
+            if (isset($names[0]) && strlen($names[0])>2 && !in_array(strtolower($names[0]), $stopwords)) {
                 $authorbool[] = '+'.$names[0];
             }
-            if (isset($names[2]) && strlen($names[2])>2 && !in_array($names[2], $stopwords)) {
+            if (isset($names[2]) && strlen($names[2])>2 && !in_array(strtolower($names[2]), $stopwords)) {
                 $authorbool[] = '+'.$names[2];
             }
             if (count($authorbool)>0) {
@@ -165,7 +165,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
                     $sgn = '-';
                     $v = substr($v, 1);
                 }
-                if (ctype_alnum($v) && strlen($v) > 2 && !in_array($v, $stopwords)) {
+                if (ctype_alnum($v) && strlen($v) > 2 && !in_array(strtolower($v), $stopwords)) {
                     $wholewords[] = $sgn . $v . '*';
                     unset($search['terms'][$k]);
                 }
@@ -349,7 +349,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
             $query .= "AND (imas_users.groupid=? OR il.userights>2 OR il.groupid=?)";
             $libqarr = [$groupid,$groupid];
         } else {
-            $query .= "AND ((ownerid=? OR userights>2) OR (userights>0 AND groupid=?))";
+            $query .= "AND ((il.ownerid=? OR il.userights>2) OR (il.userights>0 AND il.groupid=?))";
             $libqarr = [$userid, $groupid];
         }
         $stm = $DBH->prepare($query);
@@ -376,7 +376,11 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         } else if (!$libsIncludesUnassigned) {
             return 'No accessible libraries selected';
         }
-    } else if ($searchtype == 'assess' && count($libs) > 0) {
+    } else if ($searchtype == 'libs') {
+        return 'No accessible libraries selected';
+    } else if ($searchtype == 'assess' && count($libs) == 0) {
+        return 'No assessments selected';
+    } else if ($searchtype == 'assess') {
         $llist = implode(',', array_map('intval', $libs));
         $stm = $DBH->prepare("SELECT id,name,itemorder FROM imas_assessments WHERE id IN ($llist) AND (courseid=? OR courseid IN (SELECT courseid FROM imas_teachers WHERE userid=?))");
         $stm->execute([$cid, $userid]);
@@ -399,6 +403,15 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
     $rightsand = []; // for libid>0
     $rightsand2 = []; // for libid=0
     $searchvals2 = $searchvals;
+    $noprivate = isset($search['private']) && $search['private'] == 0;
+    if ($noprivate) {
+        $rightsand[] = 'iq.userights>0';
+        $rightsand2[] = 'iq.userights>0';
+    }
+    if (isset($search['public']) && $search['public'] == 0) { // no public
+        $rightsand[] = 'iq.userights=0';
+        $rightsand2[] = 'iq.userights=0';
+    }
     if (!empty($search['mine'])) {
         $rightsand[] = '(iq.ownerid=?)';
         $searchvals[] = $userid;
@@ -406,20 +419,10 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $searchvals2[] = $userid;
     } else {
         if (!empty($options['isadmin'])) {
-            if (isset($search['private']) && $search['private'] == 0) {
-                $rightsand[] = 'iq.userights>0';
-                $rightsand2[] = 'iq.userights>0';
-            }
-            if (isset($search['public']) && $search['public'] == 0) {
-                $rightsand[] = 'iq.userights=0';
-                $rightsand2[] = 'iq.userights=0';
-            }
+            // no additional restrictions
         } else if (!empty($options['isgroupadmin'])) {
             $admingroupid = $options['isgroupadmin'];
-            if (isset($search['private']) && $search['private'] == 0) {
-                $rightsand[] = 'iq.userights>0';
-                $rightsand2[] = 'iq.userights>0';
-            } else if ($searchtype != 'assess') {
+            if (!$noprivate && $searchtype != 'assess') {
                 $rightsand[] = '(imas_users.groupid=? OR iq.userights>0)';
                 $searchvals[] = $admingroupid;
                 // groupid limit for unassigned is handled by separate query; only need here if no libquery
@@ -427,10 +430,6 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
                     $rightsand2[] = '(imas_users.groupid=? OR iq.userights>0)';
                     $searchvals2[] = $admingroupid;
                 }
-            }
-            if (isset($search['public']) && $search['public'] == 0) {
-                $rightsand[] = 'iq.userights=0';
-                $rightsand2[] = 'iq.userights=0';
             }
             if ($searchtype != 'assess' && isset($search['id'])) {
                 // no unassigned is handled by libquery; only need here if no libquery
@@ -452,18 +451,11 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
                 $searchvals2[] = $admingroupid;
             }
         } else {
-            if (isset($search['private']) && $search['private'] == 0) {
-                $rightsand[] = 'iq.userights>0';
-                $rightsand2[] = 'iq.userights>0';
-            } else if ($searchtype != 'assess') {
+            if (!$noprivate && $searchtype != 'assess') {
                 $rightsand[] = '(iq.ownerid=? OR iq.userights>0)';
                 $searchvals[] = $userid;
                 $rightsand2[] = '(iq.ownerid=? OR iq.userights>0)';
                 $searchvals2[] = $userid;
-            }
-            if (isset($search['public']) && $search['public'] == 0) {
-                $rightsand[] = 'iq.userights=0';
-                $rightsand2[] = 'iq.userights=0';
             }
             if ($searchtype != 'assess' && isset($search['id'])) {
                 // no unassigned is handled by libquery; only need here if no libquery
@@ -497,7 +489,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $rightsquery2 = '';
     }
 
-    if ($searchtype == 'all' && empty($wholewords) && !$searchintext && !empty($search['terms'])) {
+    if ($searchtype == 'all' && empty($wholewords) && !$searchintext && !empty($search['terms']) && empty($search['mine'])) {
         return _('Cannot search all libraries without at least one 3+ letter word in the search terms');
     }
     if ($searchtype == 'all' && $searchquery === '') {
@@ -511,7 +503,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
     // unassigned is never in another library
     if ($searchtype == 'assess' || $searchtype == 'all' || ($searchtype == 'libs' && $libquery != '')) {
         $query .= 'SELECT iq.id, iq.description, iq.userights, iq.qtype, iq.extref,';
-        $query .= 'iq.ownerid, iq.meantime, iq.meanscore,iq.meantimen,iq.isrand,
+        $query .= 'iq.ownerid, iq.meantime, iq.vartime, iq.meanscore,iq.meantimen,iq.isrand,
         imas_users.LastName, imas_users.FirstName, imas_users.groupid,
         LENGTH(iq.solution) AS hassolution,iq.solutionopts,iq.broken';
         if ($searchtype == 'assess') {
@@ -573,7 +565,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
     if ($libsIncludesUnassigned) {
         // libs search - search separately for unassigned
         $query .= 'SELECT iq.id, iq.description, iq.userights, iq.qtype, iq.extref,';
-        $query .= 'iq.ownerid, iq.meantime, iq.meanscore,iq.meantimen,iq.isrand,
+        $query .= 'iq.ownerid, iq.meantime,iq.vartime, iq.meanscore,iq.meantimen,iq.isrand,
         imas_users.LastName, imas_users.FirstName, imas_users.groupid,
         LENGTH(iq.solution) AS hassolution,iq.solutionopts,iq.broken';
         $query .= ',ili.libid, ili.junkflag, ili.id AS libitemid ';
@@ -648,9 +640,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         if (!empty($options['getowner'])) {
             $row['ownername'] = Sanitize::encodeStringForDisplay($row['LastName'].', '.$row['FirstName']);
         }
-        if (!empty($options['includeowner'])) {
-            $row['ownershort'] = Sanitize::encodeStringForDisplay($row['LastName'].','.substr($row['FirstName'],0,1));
-        }
+        $row['ownershort'] = Sanitize::encodeStringForDisplay($row['LastName'].','.substr($row['FirstName'],0,1));
         unset($row['LastName']);
         unset($row['FirstName']);
         $row['extrefval'] = 0;
@@ -677,6 +667,8 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         unset($row['hassolution']);
         $row['meantime'] = round($row['meantime']/60,1);
         $row['meanscore'] = round($row['meanscore']);
+        $row['sdtime'] = round(sqrt($row['vartime']) / 60, 2);
+        unset($row['vartime']);
         $row['mine'] = ($row['ownerid'] == $userid) ? 1 : 0;
         $row['canedit'] = ($row['ownerid'] == $userid || 
             !empty($options['isadmin']) ||
@@ -704,8 +696,14 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         }
     }
 
+    $rawcount = count($res); // before filtering, for paging
+
     // do sorting if needed
     if ($searchtype == 'assess') {
+        // skip questions not in the assessment's itemorder (orphaned rows)
+        $res = array_values(array_filter($res, function ($v) use ($qidmap) {
+            return isset($qidmap[$v['qid']]);
+        }));
         foreach ($res as $k => $v) {
             $res[$k]['grp'] = $qidmap[$v['qid']][0];
             $res[$k]['qn'] = $qidmap[$v['qid']][1];
@@ -743,7 +741,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $out = ['qs' => $res, 'type'=>'all', 'names' => []];
     }
     $out['offset'] = $offset;
-    if (count($res) == $max) {
+    if ($rawcount == $max) {
         $out['next'] = $offset + $max;
     }
     if ($offset > 0) {
@@ -868,22 +866,18 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
                         <input size=2 id="search-avgscore-max" aria-label="<?php echo _('Average score Maximum');?>">%
                     </div></div>
                     <div><?php echo _('Last Modified');?>: <div>
-                        <input size=8 id="search-lastmod-min" name="search-lastmod-min" aria-label="<?php echo _('last modified minimum date');?>">
-                        <a href="#" onClick="displayDatePicker('search-lastmod-min', this); return false">
-			            <img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
+                        <input class=dateinput id="search-lastmod-min" name="search-lastmod-min" aria-label="<?php echo _('last modified minimum date');?>">
+                        <button type="button" class="linkbutton" onClick="displayDatePicker('search-lastmod-min', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
                         to 
-                        <input size=8 id="search-lastmod-max" name="search-lastmod-max" aria-label="<?php echo _('last modified maximum date');?>">
-                        <a href="#" onClick="displayDatePicker('search-lastmod-max', this); return false">
-			            <img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
+                        <input class=dateinput id="search-lastmod-max" name="search-lastmod-max" aria-label="<?php echo _('last modified maximum date');?>">
+                        <button type="button" class="linkbutton" onClick="displayDatePicker('search-lastmod-max', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
                     </div></div>
                     <div><?php echo _('Created');?>: <div>
-                        <input size=8 id="search-created-min" name="search-created-min" aria-label="<?php echo _('created minimum date');?>">
-                        <a href="#" onClick="displayDatePicker('search-created-min', this); return false">
-			            <img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
+                        <input class=dateinput id="search-created-min" name="search-created-min" aria-label="<?php echo _('created minimum date');?>">
+                        <button type="button" class="linkbutton" onClick="displayDatePicker('search-created-min', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
                         to 
-                        <input size=8 id="search-created-max" name="search-created-max" aria-label="<?php echo _('created maximum date');?>">
-                        <a href="#" onClick="displayDatePicker('search-created-max', this); return false">
-			            <img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
+                        <input class=dateinput id="search-created-max" name="search-created-max" aria-label="<?php echo _('created maximum date');?>">
+                        <button type="button" class="linkbutton" onClick="displayDatePicker('search-created-max', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
                     </div></div>
                     <p><label><input type=checkbox id="search-mine" onclick="$('#search-intext-wrap').toggle(this.checked)"><?php echo _('Mine Only');?></label> 
 <?php

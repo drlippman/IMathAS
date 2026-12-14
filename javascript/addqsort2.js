@@ -114,6 +114,7 @@ var curqlastfocus = [];
 function refreshTable() {
     tinymce.remove();
     document.getElementById("curqtbl").innerHTML = generateTable();
+    setupTooltips("#curqtbl");
     updateqgrpcookie();
     initeditor("selector", "div.textsegment", null, true /*inline*/, editorSetup);
     tinymce.init({
@@ -161,11 +162,21 @@ function refreshTable() {
             var col = $(this).closest("td,th").index();
             var row = $(this).closest("tr").index();
             var rtype = $(this).closest("tbody,thead")[0].nodeName;
-            curqlastfocus = [rtype, row, col];
+            curqlastfocus = [rtype, row, col, (this.id || "").substring(0, 4)];
         });
     if (curqlastfocus.length > 0) {
-        $("#curqtbl "+curqlastfocus[0]+ " tr").eq(curqlastfocus[1])
-            .find("td,th").eq(curqlastfocus[2]).find("input,button,a").focus();
+        var focuscands = $("#curqtbl "+curqlastfocus[0]+ " tr").eq(curqlastfocus[1])
+            .find("td,th").eq(curqlastfocus[2]).find("input,button,a,select");
+        if (curqlastfocus[3] !== "") {
+            // multiple inputs can share a cell (e.g. groups); match on id prefix
+            var idmatch = focuscands.filter(function () {
+                return this.id.substring(0, 4) === curqlastfocus[3];
+            });
+            if (idmatch.length > 0) {
+                focuscands = idmatch;
+            }
+        }
+        focuscands.first().focus();
     }
     $("#noqs").toggle(itemarray.length == 0);
     $("#curqform").toggle(itemarray.length != 0);
@@ -1254,7 +1265,7 @@ function generateTable() {
     var badthisgrppoints = false;
     var grppoints = -1;
     var grpextracredit = -1;
-    var ECmark = ' <span onmouseover="tipshow(this,\'' + _('Extra Credit') + '\')" onmouseout="tipout()">' + _('EC') + '</span>';
+    var ECmark = ' <span data-tip="' + _('Extra Credit') + '">' + _('EC') + '</span>';
     for (var i = 0; i < itemcount; i++) {
         curistext = 0;
         curisgroup = 0;
@@ -1537,11 +1548,11 @@ function generateTable() {
                         (curitems[j][0]=="text" ? 'aria-label="' + _('Text segment') + '"' : '') +
                         '/></td><td>';
                     html +=
-                        '<a href="#" onclick="return ungroupitem(\'' +
+                        '<button type="button" class="linkbutton" onclick="return ungroupitem(\'' +
                         i +
                         "-" +
                         j +
-                        "');\">Ungroup</a>"; //FIX
+                        "');\">Ungroup</button>"; //FIX
                 }
                 html += "</td>";
             }
@@ -1657,11 +1668,11 @@ function generateTable() {
                 //	html += "<td></td>";
                 //} else {
                 html +=
-                    '<td class=c><a href="#" onclick="return removeitem(\'' +
+                    '<td class=c><button type="button" class="linkbutton" onclick="return removeitem(\'' +
                     i +
                     "');\">" +
                     _("Remove") +
-                    "</a></td>";
+                    "</button></td>";
                 //}
             } else {
                 var tdtitle = '';
@@ -1800,17 +1811,17 @@ function generateTable() {
                 html += "<td class=c>";
                 if (curitems[j][8][3] > 4) {   
                     html +=
-                        "<span onmouseover=\"tipshow(this,'"+('Avg score on first try: ') +
+                        "<span data-tip=\""+_('Avg score on first try: ') +
                         curitems[j][8][1] +
                         "%";
                     html +=
-                        "<br/>"+_("Avg time on first try: ") +
+                        "&#10;"+_("Avg time on first try: ") +
                         curitems[j][8][2] +
-                        _(" min")+"<br/>&sigma;="+
+                        _(" min")+"&#10;&sigma;="+
                         curitems[j][8][4] +
-                        "<br/>N=" +
+                        "&#10;N=" +
                         curitems[j][8][3] +
-                        '\')" onmouseout="tipout()">';
+                        '\">';
                     
                     html += curitems[j][8][0];
                     html += "</span>";
@@ -1997,7 +2008,7 @@ function generateTable() {
                 }
                 html += '</ul>';
                 if (curitems[j][11] != '') {
-                    html += ' <span style="width:1em" onmouseover="tipshow(this,\'' + _('Settings override: ') + curitems[j][11] + '\')" onmouseout="tipout()" aria-label="has settings override">*</span>';
+                    html += ' <span style="width:1em" data-tip="' + _('Settings override: ') + curitems[j][11].replace(/"/g, '&quot;') + '" aria-label="has settings override">*</span>';
                 } 
                 html += '</div>';
             }

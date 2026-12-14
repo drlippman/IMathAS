@@ -41,7 +41,7 @@ $_SESSION['drill']['cid'] = 0;
 $_SESSION['drill']['sa'] = 0;
 $_SESSION['secsalt'] = "12345";
 $cid = "mbx";
-if (empty($_GET['id'])) {
+if (empty($_GET['id']) || !is_string($_GET['id'])) {
 	echo 'Need to supply an id';
 	exit;
 }
@@ -52,6 +52,7 @@ if (isset($_GET['seed'])) {
 } else {
 	$seed = rand(1,9999);
 }
+$seed = ($seed%10000) + 10000;
 
 foreach ($qsetlist as $qn=>$qsetid) {
 	if (!empty($qsetid)) {
@@ -66,6 +67,7 @@ function mbxproc($qn,$qsetid,$seed) {
   $stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id=:id");
   $stm->execute(array(':id'=>$qsetid));
   $qdata = $stm->fetch(PDO::FETCH_ASSOC);
+  if ($qdata['userights'] == 0) { return;}
   if ($qdata['hasimg']>0) {
 		$stm = $DBH->prepare("SELECT var,filename,alttext FROM imas_qimages WHERE qsetid=:qsetid");
 		$stm->execute(array(':qsetid'=>$qsetid));
@@ -142,7 +144,7 @@ function mbxproc($qn,$qsetid,$seed) {
 	} else {
 		list($answerbox,$tips[0],$shans[0]) = makeanswerbox($qdata['qtype'],$qn,$la,$options,0);
 	}
-  eval("\$evaledqtext = \"$toevalqtxt\";");
+  eval(qtextEvalCode('evaledqtext', $toevalqtxt));
   $statement = mbxfilter($evaledqtext);
 
   if (strpos($toevalqtxt,'$answerbox')===false) {

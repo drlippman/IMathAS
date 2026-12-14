@@ -78,6 +78,9 @@ function setexpGetOperands($exp){
         echo "Error in setexpGetOperands: expects an array of tokens";
         return false;
     }
+    if(count($exp) == 0){
+        return false;
+    }
     if(count($exp) == 1){
         return $exp[0];
     }
@@ -103,6 +106,9 @@ function setexpGetOperands($exp){
             $i = -1;
         }
     }
+    if($balance != 0 || $Rindex <= 0){
+        return false;
+    }
     $retval = array(array_slice($exp,0,$Rindex),array_slice($exp,$Rindex,count($exp)-$Rindex-1));
     return $retval;
 }
@@ -116,11 +122,16 @@ function setexpPostfixSteps($exp){
         echo "Error in setexpPostfixSteps: Input is not an array";
         return false;
     }
+    if(count($exp) == 0){
+        return array();
+    }
     if(count($exp) == 1){           // Input is just a single symbol, and thus has no steps
         return array();
     }
     $operands = setexpGetOperands($exp);
-    
+    if(!is_array($operands)){
+        return array();
+    }
     if(count($operands) == 1){      // Last operation as a negation
         return array_merge(setexpPostfixSteps($operands[0]),array($exp));
     }
@@ -136,6 +147,9 @@ function setexpPostfixEvaluate($exp,$vars,$universe){
         echo "Error in setexpPostfixEvaluate: An input is not an array.";
         return FALSE;
     }
+    if(count($exp) == 0){
+        return array();
+    }
 	foreach($exp as $token){
 		if(ctype_alpha($token) && !in_array($token,array_keys($vars))){
 			echo "Error in setexpPostfixEvaluate: expression contains variables not listed in vars array";
@@ -150,6 +164,9 @@ function setexpPostfixEvaluate($exp,$vars,$universe){
     }
     // Error check complete. We perform the evaluate function recursively.
     $operands = setexpGetOperands($exp);
+    if($operands === false){
+        return false;
+    }
     // Base case: exp is a single variable. Return the contents
     if(!is_array($operands)){
         foreach($vars as $key=>$value){
@@ -162,16 +179,22 @@ function setexpPostfixEvaluate($exp,$vars,$universe){
     }
     // Recursive case: the last operation is a complement.
     elseif(count($operands)==1){
-        $retval = array_diff($universe,setexpPostfixEvaluate($operands[0],$vars,$universe));
+        $sub = setexpPostfixEvaluate($operands[0],$vars,$universe);
+        if ($sub === false) { return false; }
+        $retval = array_diff($universe,$sub);
         sort($retval);
         return $retval;
     }
     // Recursive case: the last operation is a binary operation.
     else{
         $lastop = $exp[count($exp)-1];
-        $B = BINARIES_SETEXP[$lastop];
+        if (!isset(BINARIES_SETEXP[$lastop])) {
+            echo "Error in setexpPostfixEvaluate: invalid operator.";
+            return false;
+        }
         $A = setexpPostfixEvaluate($operands[0],$vars,$universe);
         $B = setexpPostfixEvaluate($operands[1],$vars,$universe);
+        if ($A === false || $B === false) { return false; }
         if(BINARIES_SETEXP[$lastop] == "nn"){                  // AND
             $retval= array_unique(array_intersect($A,$B));
         }
@@ -240,7 +263,7 @@ function setexpToPostfix($exp){
             return FALSE;
         }
     }
-    if($balance < 0){
+    if($balance != 0){
         echo "Error in setexpToPostfix: Parentheses aren't balanced.";
         return FALSE;
     }
@@ -300,17 +323,23 @@ function setexpToPostfix($exp){
 // Output: An infix expression STRING, for answers array etc. (but not for display)
 // Reason: Converts postfix to infix for use by user and also standardizes the format
 function setexpToInfix($exp){
+    if(!is_array($exp) || count($exp) == 0){
+        return false;
+    }
+    $rStk = array();
 	foreach($exp as $token){
         switch(TRUE){
            case (preg_match('/[A-Za-z]/',$token)):         // VARIABLE CASE
                 $rStk[] = $token;
                 break;
            case (preg_match('/[0-9]/u',$token)):                         // BINARY
+                if (count($rStk) < 2) { return false; }
                 $R = array_pop($rStk);
 				$L = array_pop($rStk);
 				$rStk[] = "(".$L." ".BINARIES_SETEXP[$token]." ".$R.")";
                 break;
            case ($token === '!'):                               // UNARY
+                if (count($rStk) < 1) { return false; }
                 $R = array_pop($rStk);						
 				$rStk[] = $R."^c";	
                 break;
@@ -320,6 +349,7 @@ function setexpToInfix($exp){
                 break;
         }
     }
+    if (count($rStk) == 0) { return false; }
     $retval = $rStk[0];
     $retval = ($retval[-1] == ")") ? substr($retval,1,strlen($retval)-2) : $retval;    // Remove outer parens if they exist
 	return $retval;
@@ -330,6 +360,7 @@ function setexpToInfix($exp){
 // Output: A string that can be displayed
 function setexpPostfixMakePretty($exp){
     $exp = setexpToInfix($exp);
+    if ($exp === false) { return ''; }
     $exp = str_replace("ominus","⊖",$exp);
 
     
@@ -368,9 +399,16 @@ function setexpequals($exp1,$exp2,$vars,$contents=[],$universe=[]){
     }
     $exp1 = setexpToPostfix($exp1);
     $exp2 = setexpToPostfix($exp2);
+    if($exp1 === false || $exp2 === false){
+        return FALSE;
+    }
     // If contents is empty (not provided), we work in full generality. This means we populate the universe with 2^|vars| elements (0 to pow(2,|vars|-1)), and populate the contents of the ith variable with values that have a 1 in the ith position of the binary representation the elements in universe.
     if($contents == []){
         $numvars = count($vars);
+        if($numvars > 16){
+            echo 'Error in setexpequals: too many variables.';
+            return FALSE;
+        }
         $universe = range(0,pow(2,$numvars)-1);
         for($i = 0; $i < $numvars; $i++){
             $contents[$i] = array();
@@ -388,6 +426,9 @@ function setexpequals($exp1,$exp2,$vars,$contents=[],$universe=[]){
     }
     $eval1 = setexpPostfixEvaluate($exp1,$vardict,$universe);
     $eval2 = setexpPostfixEvaluate($exp2,$vardict,$universe);
+    if($eval1 === false || $eval2 === false){
+        return FALSE;
+    }
     if(count(array_diff($eval1,$eval2))>0){
         return FALSE;
     }
@@ -425,9 +466,16 @@ function setexpsubset($exp1,$exp2,$vars,$contents=[],$universe=[]){
     }
     $exp1 = setexpToPostfix($exp1);
     $exp2 = setexpToPostfix($exp2);
+    if($exp1 === false || $exp2 === false){
+        return FALSE;
+    }
     // If contents is empty (not provided), we work in full generality. This means we populate the universe with 2^|vars| elements (0 to pow(2,|vars|-1)), and populate the contents of the ith variable with values that have a 1 in the ith position of the binary representation the elements in universe.
     if($contents == []){
         $numvars = count($vars);
+        if($numvars > 16){
+            echo 'Error in setexpsubset: too many variables.';
+            return FALSE;
+        }
         $universe = range(0,pow(2,$numvars)-1);
         for($i = 0; $i < $numvars; $i++){
             $contents[$i] = array();
@@ -445,6 +493,9 @@ function setexpsubset($exp1,$exp2,$vars,$contents=[],$universe=[]){
     }
     $eval1 = setexpPostfixEvaluate($exp1,$vardict,$universe);
     $eval2 = setexpPostfixEvaluate($exp2,$vardict,$universe);
+    if($eval1 === false || $eval2 === false){
+        return FALSE;
+    }
     if(count(array_diff($eval1,$eval2))>0){
         return FALSE;
     }
@@ -456,7 +507,9 @@ function setexpsubset($exp1,$exp2,$vars,$contents=[],$universe=[]){
 // Input: An infix expression (usually user-defined)
 // Output: A cleaner version of the same expression, standardized and suitable for display purposes.
 function setexpmakepretty($exp){
-    return setexpPostfixMakePretty(setexpToPostfix($exp));
+    $pf = setexpToPostfix($exp);
+    if($pf === false){ return ''; }
+    return setexpPostfixMakePretty($pf);
 }
 
 // EVALUATE FUNCTION
@@ -484,6 +537,9 @@ function setexpevaluate($exp,$vars,$contents,$universe){
         return false;
     }
     $exp = setexpToPostfix($exp);
+    if($exp === false){
+        return false;
+    }
     $vardict = array();
     for($i = 0; $i < count($vars); $i++){
         $vardict[$vars[$i]] = $contents[$i];
@@ -499,6 +555,9 @@ function setexpevaluate($exp,$vars,$contents,$universe){
 // Reason: Useful for building truth tables and showing the steps in the solution
 function setexpsteps($exp){
     $exp = setexpToPostfix($exp);
+    if($exp === false){
+        return array();
+    }
     $retArray = setexpPostfixSteps($exp);
     foreach($retArray as $k => $v){
         $retArray[$k] = setexpPostfixMakePretty($retArray[$k]);
@@ -529,7 +588,7 @@ function setexprand($vars,$ops,$bnum,$unum){
 
 	// INPUT CHECK //
 	// $var check
-	$vars = (is_array($vars) ? $vars : explode(',',$vars));
+	$vars = array_values(array_unique((is_array($vars) ? $vars : explode(',',$vars))));
 	if(count($vars) < 2 || count($vars) > 4){
 		echo "Error in setexprandexp: vars array must be of size 2, 3 or 4";
         return false;
@@ -556,8 +615,17 @@ function setexprand($vars,$ops,$bnum,$unum){
             $ops[$i] = array_search($ops[$i],BINARIES_SETEXP);
         }
     }
+    $ops = array_values(array_unique($ops));
+    if(count($ops) < 2){
+        echo "Error in setexprandexp: ops array/list must have at least two distinct operations.";
+        return FALSE;
+    }
 	// $bnum check
 	$bnum = (is_array($bnum) ? $bnum : explode(',',$bnum));
+	if(count($bnum) == 0){
+		echo "Error in setexprandexp: bnum cannot be empty";
+		return false;
+	}
 	foreach($bnum as $entry){
 		if(!in_array($entry,array(1,2,3,4))){
 			echo "Error in setexprandexp: Every entry in bnum must be an integer between 1 and 4";
@@ -620,14 +688,28 @@ function setexprand($vars,$ops,$bnum,$unum){
 // Input: A skeleton expression ARRAY (postfix expression with *,#,- to denote blank symbols), variables to replace *s, op CODES to replace #s
 // Output: Each * is replaced by var, Each # is replaced by an op. Prevents both sides of any binary operation being equivalent (no A OR A for example)
 // Reason: Used in setexprandexp
-function setexpFillRandSkeleton($skeleton,$vars,$ops){
+function setexpFillRandSkeleton($skeleton,$vars,$ops,$depth=0){
     global $RND;
     // Input check
     if(!is_array($skeleton) || !is_array($vars) || !is_array($ops)){
         echo "Error in setexpFillRandSkeleton: Each input must be an array";
+        return false;
+    }
+    if(count($skeleton) == 0 || $depth > 20){
+        return array();
+    }
+    $vars = array_values(array_unique($vars));
+    $ops = array_values(array_unique($ops));
+    if(count($vars) == 0 || count($ops) == 0){
+        return false;
+    }
+    $counts = array_count_values($skeleton);
+    $starCount = $counts["*"] ?? 0;
+    if($starCount == 0){
+        return $skeleton;
     }
     // If skeleton has only one * it cannot contain any binaries. Base case.
-    if(array_count_values($skeleton)["*"]==1){
+    if($starCount == 1){
         foreach($skeleton as $k=>$v){
             if($v=="*"){                                    // Replace * with variable
                 $skeleton[$k] =$RND->array_rand(array_flip($vars));               
@@ -637,7 +719,7 @@ function setexpFillRandSkeleton($skeleton,$vars,$ops){
     }
 
     // Second base case: Two *'s only. This avoids the 'random brute force' approach used for longer expressions, so it runs faster.
-    if(array_count_values($skeleton)["*"]==2){
+    if($starCount == 2 && count($vars) >= 2){
         $var = $RND->array_rand(array_flip($vars),2);             // Choose two different variables
         $RND->shuffle($var);
         foreach($skeleton as $k=>$v){
@@ -651,7 +733,7 @@ function setexpFillRandSkeleton($skeleton,$vars,$ops){
         return $skeleton;
     }
     // Third base case: Three *'s and |vars|>=3. This forces three sets to be used if three exist, creating better expressions.
-    if(array_count_values($skeleton)["*"]==3 && count($vars)>2 && count($ops)>1){
+    if($starCount == 3 && count($vars)>2 && count($ops)>1){
         $var = $RND->array_rand(array_flip($vars),3);             // Choose three different variables
         
         $op = $RND->array_rand(array_flip($ops),2);               // Choose two different operations
@@ -669,14 +751,21 @@ function setexpFillRandSkeleton($skeleton,$vars,$ops){
     }
     // More than two *s operates recursively
     $operands = setexpGetOperands($skeleton);
+    if(!is_array($operands)){
+        return $skeleton;
+    }
     // If operands is size 1 then last operation was unary
     if(count($operands)==1){
-        return array_merge(setexpFillRandSkeleton($operands[0],$vars,$ops),array('!'));
+        return array_merge(setexpFillRandSkeleton($operands[0],$vars,$ops,$depth+1),array('!'));
     }
     // If operands is size 2, then last operation was binary.
     // Build general sets for each variable, so we can determine if our expression will be too easy later
     $numvars = count($vars);
+    if($numvars > 16){
+        return false;
+    }
     $universe = range(0,pow(2,$numvars)-1);
+    $contents = array();
     for($i = 0; $i < $numvars; $i++){
         $contents[$vars[$i]] = array();
         foreach($universe as $number){
@@ -687,14 +776,14 @@ function setexpFillRandSkeleton($skeleton,$vars,$ops){
         }
     }
     $L = $operands[0];
-    $L = setexpFillRandSkeleton($L,$vars,$ops);
+    $L = setexpFillRandSkeleton($L,$vars,$ops,$depth+1);
     $evalL = setexpPostfixEvaluate($L,$contents,$universe);
 
-    // Redo $L if it is a empty or the full universe. Try 10,000 times only to avoid infinite loops (although this shouldn't occur)
-    // Pretty lazy, but honestly probably more elegant than trying to create a more sophisticated process
-    for($i = 0; $i<10000; $i++){
-        if(count($evalL)==0 || count($evalL)==count($universe)){              // If the left operand is empty or the full universe, redo constructing it
-            $L = setexpFillRandSkeleton($operands[0],$vars,$ops);
+    $maxTries = ($depth == 0) ? 10000 : 100;
+    // Redo $L if it is a empty or the full universe. Try up to maxTries times to avoid infinite loops
+    for($i = 0; $i<$maxTries; $i++){
+        if(!is_array($evalL) || count($evalL)==0 || count($evalL)==count($universe)){              // If the left operand is empty or the full universe, redo constructing it
+            $L = setexpFillRandSkeleton($operands[0],$vars,$ops,$depth+1);
 			$evalL = setexpPostfixEvaluate($L,$contents,$universe);
         }
         else{
@@ -702,25 +791,26 @@ function setexpFillRandSkeleton($skeleton,$vars,$ops){
         }
     }
 	$R = $operands[1];
-    $R = setexpFillRandSkeleton($R,$vars,$ops);
+    $R = setexpFillRandSkeleton($R,$vars,$ops,$depth+1);
     $evalR = setexpPostfixEvaluate($R,$contents,$universe);
-    // Redo $R (up to 10,000 times) if the following conditions occur
-    
+    // Redo $R (up to maxTries times) if the following conditions occur
     // a. $R is a empty or universe
     // b. $L and $R are equivalent. (creates uninteresting expressions)
     // c. $L and $R are complements. (also creates uninteresting expressions)
-    for($i = 0; $i<10000; $i++){
-        if(count($evalR)==0 || count($evalR)==count($universe)){                        // right operand is a tautology or contradiction, redo.
-            $R = setexpFillRandSkeleton($operands[1],$vars,$ops);
+    for($i = 0; $i<$maxTries; $i++){
+        if(!is_array($evalR) || count($evalR)==0 || count($evalR)==count($universe)){                        // right operand is a tautology or contradiction, redo.
+            $R = setexpFillRandSkeleton($operands[1],$vars,$ops,$depth+1);
 			$evalR = setexpPostfixEvaluate($R,$contents,$universe);
+            continue;
         }
-        elseif(count($evalL)==count($evalR) && !array_diff($evalL,$evalR)){                                         // the left and right operands ended up being setexpally equivalent, redo.
-            $R = setexpFillRandSkeleton($operands[1],$vars,$ops);
+        if(is_array($evalL) && count($evalL)==count($evalR) && !array_diff($evalL,$evalR)){                                         // the left and right operands ended up being setexpally equivalent, redo.
+            $R = setexpFillRandSkeleton($operands[1],$vars,$ops,$depth+1);
 			$evalR = setexpPostfixEvaluate($R,$contents,$universe);
+            continue;
         }
         $evalNR = array_diff($universe,$evalR);                                                         
-        if(count($evalL)== count($evalNR) && !array_diff($evalL,$evalNR)){                                          // the left and right operands ended up being negations, redo.
-            $R = setexpFillRandSkeleton($operands[1],$vars,$ops);
+        if(is_array($evalL) && count($evalL)== count($evalNR) && !array_diff($evalL,$evalNR)){                                          // the left and right operands ended up being negations, redo.
+            $R = setexpFillRandSkeleton($operands[1],$vars,$ops,$depth+1);
 			$evalR = setexpPostfixEvaluate($R,$contents,$universe);
         }
         else{
@@ -730,15 +820,15 @@ function setexpFillRandSkeleton($skeleton,$vars,$ops){
 	// Now select an operation to join the operands together. 
     // If L and R both have operations, and the 'last' ones of each are the same then the joining operation can't be the same as those two, unless it's a minus. 
     // THis avoids boring things like (p and q) and (q and r)
-    if(count($L)>1 && count($R)>1 && end($L)==end($R) && BINARIES_SETEXP[end($L)]!="-"){
+    if(count($ops) > 1 && count($L)>1 && count($R)>1 && end($L)==end($R) && BINARIES_SETEXP[end($L)]!="-"){
         $allowedops = array_diff($ops,array(end($L)));
         $O = $allowedops[$RND->array_rand($allowedops)];
     }
-    elseif(count($L)>1 && count($R)<3 && BINARIES_SETEXP[end($L)]!="-"){
+    elseif(count($ops) > 1 && count($L)>1 && count($R)<3 && BINARIES_SETEXP[end($L)]!="-"){
         $allowedops = array_diff($ops,array(end($L)));
         $O = $allowedops[$RND->array_rand($allowedops)];
     }
-    elseif(count($R)>1 && count($L)<3 && BINARIES_SETEXP[end($R)]!="-"){
+    elseif(count($ops) > 1 && count($R)>1 && count($L)<3 && BINARIES_SETEXP[end($R)]!="-"){
         $allowedops = array_diff($ops,array(end($R)));
         $O = $allowedops[$RND->array_rand($allowedops)];
     }
@@ -803,7 +893,7 @@ function venn2diagram($vars,$shade="",$labels="",$size=200){
     // If nothing to shade, done
     if($shade == ""){
         $script = $HEADER.$LABELS;
-        return showasciisvg($script,$size,$size,$alt);
+        return showasciisvg($script,$size,$size,$alt,false);
     }
     // Else let A = {1,2}, B = {2,3} and U={0,1,2,3} and compute the members of $shade, the members correspond to the regions of VENN2_SETEXP constant to shade
     $shade = setexpToPostfix($shade);
@@ -816,7 +906,7 @@ function venn2diagram($vars,$shade="",$labels="",$size=200){
         $alt .= ' ' . $alts[$region] . '.';
     }
     $script = $HEADER.$DRAW.$LABELS;
-    return showasciisvg($script,$size,$size,$alt);
+    return showasciisvg($script,$size,$size,$alt,false);
 }
 
 // VENN3_SETEXPDIAGRAM
@@ -864,7 +954,7 @@ function venn3diagram($vars,$shade="",$labels="",$size=250){
     // If nothing to shade, done
     if($shade == ""){
         $script = $HEADER.$LABELS;
-        return showasciisvg($script,$size,$size, $alt);
+        return showasciisvg($script,$size,$size,$alt,false);
     }
     $shade = setexpToPostfix($shade);
     $vars = array($A => array(1,2,4,5), $B=>array(2,3,5,6), $C=>array(4,5,6,7));
@@ -877,7 +967,7 @@ function venn3diagram($vars,$shade="",$labels="",$size=250){
         $alt .= ' ' . $alts[$region] . '.';
     }
     $script = $HEADER.$DRAW.$LABELS;
-    return showasciisvg($script,$size,$size, $alt);
+    return showasciisvg($script,$size,$size,$alt,false);
     
 }
 ?>

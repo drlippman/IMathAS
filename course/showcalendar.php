@@ -9,7 +9,7 @@
 	   exit;
 	}
 
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	if (isset($_GET['editing']) && isset($teacherid)) {
 		$editingon = $_GET['editing']=='on';
 		$_SESSION[$cid.'caledit'] = $editingon;
@@ -24,9 +24,34 @@
 		$stm->execute(array(':id'=>$cid));
 		$stunames = [];
 		$stulatepasses = [];
+		$stusections = [];
 		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 			$stunames[$row['id']] = $row['LastName'].', '.$row['FirstName'].($row['section'] != '' ? ' ('.$row['section'].')':'');
 			$stulatepasses[$row['id']] = $row['latepass'];
+			$stusections[$row['id']] = trim($row['section'] ?? '');
+		}
+	}
+
+	require_once "../includes/sectiondates.php";
+	// instructor "show dates for section" view; mutually exclusive with view-as-student
+	$calsection = '';
+	$calsectionedit = false;
+	$calsectionlist = [];
+	if (isset($teacherid)) {
+		$calsectionlist = getCourseSections($cid);
+		if (isset($_GET['viewcalsec'])) {
+			unset($_SESSION[$cid.'viewcalsec']);
+			if ($_GET['viewcalsec'] !== '') {
+				foreach ($calsectionlist as $sec) {
+					if ($sec['name'] === $_GET['viewcalsec']) {
+						$_SESSION[$cid.'viewcalsec'] = $sec['name'];
+						unset($_SESSION[$cid.'viewcalas']);
+						break;
+					}
+				}
+			}
+		} else if (isset($_GET['viewcalas']) && $_GET['viewcalas'] != 0) {
+			unset($_SESSION[$cid.'viewcalsec']);
 		}
 	}
 
@@ -36,9 +61,9 @@
 			if ($_GET['viewcalas'] == 0) {
 				unset($_SESSION[$cid.'viewcalas']);
 			} else {
-				$userid = intval($_GET['viewcalas']);
+				$userid = Sanitize::onlyInt($_GET['viewcalas']);
 				if (!isset($stunames[$userid])) {
-					echo 'Error - invalid user';
+					echoSimplePage(_('Error - invalid user'), _('Error'));
 					exit;
 				}
 				$viewcalasstu = true;
@@ -51,7 +76,16 @@
 		if ($viewcalasstu) {
 			$studentid = $userid;
 			unset($teacherid);
+			$calsection = $stusections[$userid] ?? '';
 		}
+	}
+	if (isset($teacherid) && !empty($_SESSION[$cid.'viewcalsec'])) {
+		$calsection = $_SESSION[$cid.'viewcalsec'];
+		$calsectionedit = $editingon;
+	}
+	if (!isset($teacherid) && !$viewcalasstu) {
+		// real student or section-limited tutor: their own section
+		$calsection = currentDateSection();
 	}
 
 	require_once "../includes/exceptionfuncs.php";
@@ -75,7 +109,7 @@
 		showcalendar("showcalendar");
 		exit;
 	}
-	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=021326\"></script>";
+	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121326\"></script>";
 	if ($editingon) {
 		$loadiconfont = true;
 	}
@@ -89,6 +123,10 @@
 		display: inline-block;
 		padding: 2px 5px;
 		cursor: move;
+	}
+	span.calitemlocked {
+		opacity: 0.45;
+		cursor: default;
 	}
 	span.calitemhighlight {
 		background-color: #6cf;
@@ -115,6 +153,9 @@
 	} //end $editingon block
 	echo '<script>function changeviewcalas(el) {
 		window.location.href = "showcalendar.php?cid='.$cid.'&viewcalas="+el.value;
+		}
+		function changeviewcalsec(el) {
+		window.location.href = "showcalendar.php?cid='.$cid.'&viewcalsec="+encodeURIComponent(el.value);
 		}</script>';
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 	echo "&gt; Calendar</div>";
@@ -143,6 +184,21 @@
 			echo '</select>';
 		}
 		echo "</div>";
+	 }
+	 if (isset($teacherid)) {
+		 // section dates selector (not shown when viewing as a student: that student's own section is used)
+		 if (count($calsectionlist) > 0) {
+			 echo '<div class="cpmid"><label>'._('Show dates for:').' <select onchange="changeviewcalsec(this)">';
+			 echo '<option value=""'.($calsection === '' ? ' selected' : '').'>'._('Default dates').'</option>';
+			 foreach ($calsectionlist as $sec) {
+				 echo '<option value="'.Sanitize::encodeStringForDisplay($sec['name']).'"'.($sec['name'] === $calsection ? ' selected' : '').'>';
+				 echo Sanitize::encodeStringForDisplay($sec['name'].($sec['nostudents'] ? ' '._('(no students)') : '')).'</option>';
+			 }
+			 echo '</select></label></div>';
+		 }
+	 }
+	 if ($calsectionedit) {
+		 echo '<p>'.sprintf(_('Editing dates for section %s. Dragging changes only that section\'s dates. Faded items apply to all sections and cannot be moved here.'), '<b>'.Sanitize::encodeStringForDisplay($calsection).'</b>').'</p>';
 	 }
 	 if ($editingon) {
 		 echo '<p>'._('Drag-and-drop events to change dates. Note that time of day is not changed - use Mass Change Dates for that.').'</p>';

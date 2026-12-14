@@ -19,10 +19,11 @@ forummod	modify form post/reply		imas_forum_posts.id,  info has imas_forums.id ;
 
 $init_skip_csrfp = true;
 require_once "../init.php";
+require_once "../includes/ContentTrack.php";
 if (isset($studentid) && !$inInstrStuView) {
 	$now = time();
 	if (isset($_POST['unloadinglinked'])) {
-		$typeid = intval($_POST['unloadinglinked']);
+		$typeid = Sanitize::onlyInt($_POST['unloadinglinked']);
 		$stm = $DBH->prepare("SELECT id FROM imas_content_track WHERE courseid=:courseid AND userid=:userid AND type='linkedlink' AND typeid=:typeid ORDER BY viewtime DESC LIMIT 1");
 		$stm->execute(array(':courseid'=>$cid, ':userid'=>$userid, ':typeid'=>$typeid));
 		$row = $stm->fetch(PDO::FETCH_NUM);
@@ -32,10 +33,7 @@ if (isset($studentid) && !$inInstrStuView) {
 		}
 	}
 	if (isset($_POST['type'])) {
-		$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES ";
-		$query .= "(:userid, :courseid, :type, :typeid, :viewtime, :info)";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>$_POST['type'], ':typeid'=>$_POST['typeid'], ':viewtime'=>$now, ':info'=>$_POST['info']));
+		ContentTrack::add($userid, $cid, Sanitize::simpleString($_POST['type']), Sanitize::onlyInt($_POST['typeid'] ?? 0), Sanitize::onlyString($_POST['info'] ?? ''), $now);
 	}
 }
 

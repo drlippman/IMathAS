@@ -25,6 +25,7 @@ require_once "./common_start.php";
 require_once "./AssessInfo.php";
 require_once "./AssessRecord.php";
 require_once './AssessUtils.php';
+require_once './AssessClaim.php';
 
 // validate inputs
 check_for_required('GET', array('aid', 'cid'));
@@ -44,15 +45,19 @@ $isTeacherPreview = ($canViewAll && $uid == $userid);
 // if toscoreqn is not an array, make it into one
 if (!isset($_POST['toscoreqn']) || $_POST['toscoreqn'] == -1 || $_POST['toscoreqn'] === '') {
   $qns = array();
-  $lastloaded = array(Sanitize::onlyInt($_POST['lastloaded']));
+  $lastloaded = array(Sanitize::onlyInt($_POST['lastloaded'] ?? 0));
   $timeactive = array();
   $verification = array();
 } else {
-  $qnstoscore = json_decode($_POST['toscoreqn'], true);
+  $qnstoscore = json_decode(Sanitize::onlyString($_POST['toscoreqn']), true);
+  if (!is_array($qnstoscore)) {
+    echo '{"error": "invalid_params"}';
+    exit;
+  }
   $qns = array_map('Sanitize::onlyInt',array_keys($qnstoscore));
-  $lastloaded = array_map('Sanitize::onlyInt', explode(',', $_POST['lastloaded']));
-  $timeactive = array_map('Sanitize::onlyInt', explode(',', $_POST['timeactive']));
-  $verification = json_decode($_POST['verification'], true);
+  $lastloaded = array_map('Sanitize::onlyInt', explode(',', Sanitize::onlyString($_POST['lastloaded'] ?? '')));
+  $timeactive = array_map('Sanitize::onlyInt', explode(',', Sanitize::onlyString($_POST['timeactive'] ?? '')));
+  $verification = json_decode(Sanitize::onlyString($_POST['verification'] ?? ''), true);
 }
 $end_attempt = !empty($_POST['endattempt']);
 
@@ -60,7 +65,7 @@ $now = time();
 
 // load settings
 $assess_info = new AssessInfo($DBH, $aid, $cid, false);
-$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate);
+$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate, $studentinfo['section']);
 if ($isstudent) {
   $assess_info->applyTimelimitMultiplier($studentinfo['timelimitmult']);
 }
@@ -87,12 +92,15 @@ if ($assess_info->getSetting('available') === 'practice' && !empty($_POST['pract
 // load user's assessment record
 $assess_record = new AssessRecord($DBH, $assess_info, $in_practice);
 $assess_record->loadRecord($uid);
-
 // make sure a record exists
 if (!$assess_record->hasRecord() || !$assess_record->hasActiveAttempt()) {
   echo '{"error": "not_ready"}';
   exit;
 }
+
+// used to skip LTI update if score is unchanged
+$origGbScore = $assess_record->getGbScore()['gbscore'];
+$isFirstChange = ($assess_record->getLastChange() == 0);
 
 // reject start if has current attempt, time limit expired, and is kick out
 if (!$in_practice &&
@@ -124,7 +132,10 @@ if (!$isteacher && $assess_info->getSetting('displaymethod') === 'livepoll') {
   $stm = $DBH->prepare("SELECT * FROM imas_livepoll_status WHERE assessmentid=:assessmentid");
   $stm->execute(array(':assessmentid'=>$aid));
   $livepollStatus = $stm->fetch(PDO::FETCH_ASSOC);
-  if ($livepollStatus['curquestion'] - 1 !== $qns[0]) {
+  if ($livepollStatus === false) {
+    echo '{"error": "not_ready"}';
+    exit;
+  } else if ($livepollStatus['curquestion'] - 1 !== $qns[0]) {
     echo '{"error": "livepoll_wrongquestion"}';
     exit;
   } else if ($livepollStatus['curstate'] != 2) {
@@ -265,8 +276,9 @@ if ($assess_info->getSetting('displaymethod') === 'drill') {
   $activeDrillQn = $assess_record->getActiveDrillQuestion();
   if ($activeDrillQn > -1) {
     if (!in_array($activeDrillQn, $qns)) {
-      list($activeDrillQid, ) = $assess_record->getQuestionId($activeDrillQn);
-      $assess_info->loadQuestionSettings(array($activeDrillQid), true, false);
+      // load all question versions' qids, since reTotalAssess scores them all
+      list($activeDrillQid, $activeDrillQidsToload) = $assess_record->getQuestionId($activeDrillQn);
+      $assess_info->loadQuestionSettings($activeDrillQidsToload, true, false);
     }
     $assess_record->finishDrillTimeout($activeDrillQn);
     $assess_record->reTotalAssess(array($activeDrillQn));
@@ -365,6 +377,13 @@ if ($end_attempt) {
       $assess_info->getSetting('points_possible')
   );
 
+  if (isset($_SESSION['isdiag']) && $assessInfoOut['submitby'] == 'by_assessment' && !$canViewAll) {
+    AssessUtils::sendDiagResultsEmail(
+      Sanitize::onlyInt($_SESSION['isdiag']), $uid, $aid, $totalScore,
+      $assess_info->getSetting('points_possible'), $assessInfoOut['endmsg']
+    );
+  }
+
   $assessInfoOut['newexcused'] = $assess_record->get_new_excused();
 
 } else {
@@ -422,7 +441,13 @@ if ($end_attempt) {
 // Record record
 $assess_record->saveRecord();
 
-if (($assessInfoOut['submitby'] == 'by_question' && !$in_practice) || $end_attempt) {
+if ($end_attempt && $isRealStudent && !$in_practice) {
+  AssessClaim::release($aid);
+}
+
+if ($end_attempt || ($assessInfoOut['submitby'] == 'by_question' && !$in_practice &&
+    ($isFirstChange || abs($assess_record->getGbScore()['gbscore'] - $origGbScore) > 1e-9))
+) {
     $assess_record->updateLTIscore($end_attempt, true);
 }
 

@@ -8,9 +8,13 @@ class AccessibleTreeWidget {
             showCounts: options.showCounts || false,
             onSelectionChange: options.onSelectionChange || (() => {}),
             onLoadError: options.onLoadError || ((error, item) => console.error('Failed to load children for', item.label, error)),
+            autoFocus: options.autoFocus || false, // move DOM focus into the tree on init
             ...options
         };
-        
+
+        AccessibleTreeWidget.instanceCount = (AccessibleTreeWidget.instanceCount || 0) + 1;
+        this.idPrefix = 'atw' + AccessibleTreeWidget.instanceCount;
+
         this.selectedItems = new Set();
         this.expandedItems = new Set();
         this.renderedItems = new Map();
@@ -58,7 +62,10 @@ class AccessibleTreeWidget {
         li.setAttribute('role', 'treeitem');
         li.setAttribute('aria-level', level);
         li.setAttribute('data-id', item.id);
-        
+        li.tabIndex = -1; // roving tabindex lives on the treeitem itself
+        const labelId = this.idPrefix + '-lbl-' + item.id;
+        li.setAttribute('aria-labelledby', labelId);
+
         const hasChildren = item.children && item.children.length > 0;
         const hasChildrenUrl = item.childrenUrl && !this.loadedItems.has(item.id);
         const canHaveChildren = hasChildren || hasChildrenUrl;
@@ -66,10 +73,12 @@ class AccessibleTreeWidget {
         const isSelected = this.selectedItems.has(item.id);
         const isLoading = this.loadingItems.has(item.id);
         
+        // Leaf items must not have aria-expanded, or they're announced as "collapsed"
         if (canHaveChildren) {
             li.setAttribute('aria-expanded', isExpanded);
-        } else {
-            li.setAttribute('aria-expanded', 'false');
+        }
+        if (isLoading) {
+            li.setAttribute('aria-busy', 'true');
         }
 
         // Set selection attributes based on whether item can be selected
@@ -83,8 +92,7 @@ class AccessibleTreeWidget {
 
         const content = document.createElement('div');
         content.className = 'tree-item-content';
-        content.tabIndex = -1;
-        
+
         if (item.disabled) content.classList.add('disabled');
         if (item.locked) content.classList.add('locked');
         if (isLoading) content.classList.add('loading');
@@ -136,6 +144,7 @@ class AccessibleTreeWidget {
         // Label
         const label = document.createElement('span');
         label.className = 'tree-label';
+        label.id = labelId;
         if (item.hasOwnProperty('userights')) {
             label.classList.add('r' + item.userights);
         }
@@ -358,11 +367,23 @@ class AccessibleTreeWidget {
         if (!focusedElement) return;
 
         if (event.target.closest('.dropdown')) {
+            // The Actions toggle is an <a role=button> with no href, so Enter
+            // doesn't activate it natively, and the Bootstrap dropdown handler
+            // doesn't handle Enter either.
+            if (event.key === 'Enter' && event.target.classList.contains('dropdown-toggle')) {
+                event.preventDefault();
+                event.target.click();
+            }
             return;
         }
 
         const itemId = focusedElement.getAttribute('data-id');
         const itemData = this.renderedItems.get(itemId)?.data;
+        if (!itemData) return;
+        // Like a click, disabled/locked items can't be expanded, collapsed, or
+        // selected from the keyboard; navigation still works.
+        const isInert = itemData.disabled || itemData.locked;
+        const canHaveChildren = (itemData.children && itemData.children.length > 0) || (itemData.childrenUrl && !this.loadedItems.has(itemId));
 
         switch (event.key) {
             case 'ArrowDown':
@@ -375,9 +396,11 @@ class AccessibleTreeWidget {
                 break;
             case 'ArrowRight':
                 event.preventDefault();
-                if ((itemData.children && itemData.children.length > 0) || (itemData.childrenUrl && !this.loadedItems.has(itemId))) {
+                if (canHaveChildren && !this.loadingItems.has(itemId)) {
                     if (!this.expandedItems.has(itemId)) {
-                        this.toggleExpanded(itemId);
+                        if (!isInert) {
+                            this.toggleExpanded(itemId);
+                        }
                     } else {
                         this.focusNext();
                     }
@@ -385,7 +408,7 @@ class AccessibleTreeWidget {
                 break;
             case 'ArrowLeft':
                 event.preventDefault();
-                if (this.expandedItems.has(itemId)) {
+                if (this.expandedItems.has(itemId) && !isInert) {
                     this.toggleExpanded(itemId);
                 } else {
                     this.focusParent(focusedElement);
@@ -394,9 +417,12 @@ class AccessibleTreeWidget {
             case ' ':
             case 'Enter':
                 event.preventDefault();
-                if (this.canSelectItem(itemData) && !itemData.disabled && !itemData.locked) {
+                if (isInert) {
+                    break;
+                }
+                if (this.canSelectItem(itemData)) {
                     this.toggleSelection(itemId);
-                } else if ((itemData.children && itemData.children.length > 0) || (itemData.childrenUrl && !this.loadedItems.has(itemId))) {
+                } else if (canHaveChildren) {
                     this.toggleExpanded(itemId);
                 }
                 break;
@@ -497,14 +523,26 @@ class AccessibleTreeWidget {
         // Re-render the item to show updated state
         const parentElement = item.element.parentNode;
         const level = parseInt(item.element.getAttribute('aria-level'));
+        // If the focused item is this item or one of its descendants, it's
+        // about to be removed from the DOM; remember it so the roving tabindex
+        // (and DOM focus, if the user was in the tree) can be restored.
+        const focusAffected = this.focusedItem && item.element.contains(this.focusedItem);
+        const focusedId = focusAffected ? this.focusedItem.getAttribute('data-id') : null;
+        const hadDomFocus = this.container.contains(document.activeElement);
+
         const newElement = this.createTreeItem(item.data, level);
-        
+
         parentElement.replaceChild(newElement, item.element);
         this.renderedItems.set(itemId, { element: newElement, data: item.data });
-        
-        // Update focus if this was the focused item
-        if (this.focusedItem && this.focusedItem.getAttribute('data-id') === itemId) {
-            this.setFocus(newElement);
+
+        if (focusAffected) {
+            // Prefer the same item in the new subtree; fall back to the
+            // re-rendered item if the old focused descendant is no longer shown.
+            let target = this.renderedItems.get(focusedId)?.element;
+            if (!target || !newElement.contains(target)) {
+                target = newElement;
+            }
+            this.setFocus(target, hadDomFocus);
         }
         this.updateSelectionUI();
     }
@@ -631,21 +669,25 @@ class AccessibleTreeWidget {
         });
     }
 
-    setFocus(element) {
+    // Makes element the tree's single tab stop. moveDomFocus=false only
+    // updates the roving tabindex without pulling focus from elsewhere on the page.
+    setFocus(element, moveDomFocus = true) {
+        if (!element) return;
         if (this.focusedItem) {
-            this.focusedItem.querySelector('.tree-item-content').tabIndex = -1;
+            this.focusedItem.tabIndex = -1;
         }
-        
+
         this.focusedItem = element;
-        const content = element.querySelector('.tree-item-content');
-        content.tabIndex = 0;
-        content.focus();
+        element.tabIndex = 0;
+        if (moveDomFocus) {
+            element.focus();
+        }
     }
 
     setInitialFocus() {
         const firstItem = this.container.querySelector('.tree-item');
         if (firstItem) {
-            this.setFocus(firstItem);
+            this.setFocus(firstItem, this.options.autoFocus);
         }
     }
 

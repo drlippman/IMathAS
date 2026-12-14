@@ -12,6 +12,10 @@ array_push($allowedmacros,"randfiveletterword","shiftcipher","transcipher","rand
 //chunktext(text, size)
 //adds spaces between chunks of text of the given size
 function chunktext($m, $s=4) {
+	$s = is_numeric($s) ? (int)$s : 4;
+	if ($s < 1) {
+		$s = 4;
+	}
 	return chunk_split($m, $s, ' ');
 }
 
@@ -38,6 +42,11 @@ function randmilphrase($removespaces=false,$pad=false) {
 	$n = strlen(str_replace(' ','',$phrase));
 	$charset = 'BCDFGHJKLMNPQRSTVWXYZ';
 	if ($pad!==false) {
+		if (!is_numeric($pad) || !is_finite($pad) || $pad < 1 || $pad > 1000) {
+			echo 'Invalid pad value';
+			return '';
+		}
+		$pad = (int)$pad;
 		if ($n%$pad != 0) {
 			$phrase .= ' ';
 			for ($i=$n%$pad;$i<$pad;$i++) {
@@ -74,12 +83,15 @@ function shiftcipher($m, $s, $alpha='alpha', $rotate=false) {
 			$s = $c-48+26;
 		} else {
 			echo 'Invalid shift';
+			return '';
 		}
 	}
 	if ($rotate===false) {
 		$rotate = 0;
 	} else if ($rotate===true) {
 		$rotate = 1;
+	} else if (!is_numeric($rotate)) {
+		$rotate = 0;
 	}
 
 
@@ -128,11 +140,17 @@ function subcipher($m, $map, $alpha='alpha', $rotate=false) {
 		$m = preg_replace('/[^A-Z]/','',$m);
 	}
 	$L = strlen($map);
+	if ($L <= 0) {
+		echo 'Invalid substitution map';
+		return '';
+	}
 
 	if ($rotate===false) {
 		$rotate = 0;
 	} else if ($rotate===true) {
 		$rotate = 1;
+	} else if (!is_numeric($rotate)) {
+		$rotate = 0;
 	}
 
 	$s = 0;
@@ -163,6 +181,11 @@ function subcipher($m, $map, $alpha='alpha', $rotate=false) {
 //since a is the first of the letters in the alphabet, d is 2nd, etc)
 //
 function transcipher($m, $cols, $order=false) {
+	if (!is_numeric($cols) || !is_finite($cols) || $cols < 1 || $cols > 1000) {
+		echo 'Invalid number of columns';
+		return '';
+	}
+	$cols = (int)$cols;
 	$m = strtoupper($m);
 	$m = preg_replace('/[^A-Z0-9]/','',$m);
 	$n = strlen($m);
@@ -198,6 +221,20 @@ function transcipher($m, $cols, $order=false) {
 //modularexponent(base, exponent, modulus)
 //calculates base^exponent mod modulus
 function modularexponent($base,$exponent,$modulus) {
+	if (!is_numeric($base) || !is_numeric($exponent) || !is_numeric($modulus) || (int)$modulus == 0) {
+		echo 'Invalid modulus';
+		return 0;
+	}
+	$base = (int)$base;
+	$exponent = (int)$exponent;
+	$modulus = (int)$modulus;
+	if ($modulus == 1 || $modulus == -1) {
+		return 0;
+	}
+	if ($exponent < 0) {
+		echo 'Invalid exponent';
+		return 0;
+	}
 	$result = 1;
 	while ($exponent > 0 ) {
     	    if ($exponent % 2 == 1) {
@@ -213,11 +250,20 @@ function modularexponent($base,$exponent,$modulus) {
 //given two primes, p and q, returns array(n, e, d)
 //where n and e form the public key, and d is the private key
 function cryptorsakeys($p,$q) {
+	if (!is_numeric($p) || !is_finite($p) || !is_numeric($q) || !is_finite($q)) {
+		echo 'invalid primes';
+		return;
+	}
 	$n = $p*$q;
 	$phi = ($p-1)*($q-1);
+	if (!is_finite($phi) || $phi <= 3) {
+		echo 'e bigger than phi - fail';
+		return;
+	}
 	$e = 3;  //this is obviously an insecure value for e, but makes the numbers more reasonable for learning
-	while (gcd($e,$phi)!=1 && $e<$phi) {$e++;}
-	if ($e>=$phi) {echo 'e bigger than phi - fail'; return;}
+	$tries = 0;
+	while (gcd($e,$phi)!=1 && $e<$phi && $tries < 10000) {$e++; $tries++;}
+	if ($e>=$phi || $tries >= 10000) {echo 'e bigger than phi - fail'; return;}
 
 	list($d,$j,$k) = extended_gcd($e,$phi);
 	if ($d<0) {
@@ -231,17 +277,24 @@ function cryptorsakeys($p,$q) {
 function extended_gcd($u, $v) {
 	//solve ux + vy = gcd(u,v)
 	//returns (x, y, gcd(u,v))
+	if (!is_numeric($u) || !is_finite($u) || !is_numeric($v) || !is_finite($v)) {
+		return array(0, 0, 0);
+	}
     	$u1 = 1;
 	$u2 = 0;
 	$u3 = $u;
 	$v1 = 0;
 	$v2 = 1;
 	$v3 = $v;
-	while ($v3 != 0) {
+	$iter = 0;
+	while ($v3 != 0 && $iter < 1000) {
+		$iter++;
 		$q = floor($u3 / $v3);
+		if (!is_finite($q)) { break; }
 		$t1 = $u1 - $q * $v1;
 		$t2 = $u2 - $q * $v2;
 		$t3 = $u3 - $q * $v3;
+		if (is_nan($t3)) { break; }
 		$u1 = $v1;
 		$u2 = $v2;
 		$u3 = $v3;

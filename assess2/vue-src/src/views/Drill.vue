@@ -140,7 +140,7 @@ export default {
         this.questionData.drillstatus === 1 &&
         this.questionData.try > 0 &&
         this.questionData.status !== 'correct' &&
-        this.questionData.try < this.questionData.tries_max;
+        this.questionData.canretry;
     },
     statusBoxClass () {
       if (!this.questionData) {

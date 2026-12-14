@@ -11,7 +11,7 @@ if (!isset($_GET['cid']) || $_GET['cid']==="embedq") {
 	$_SESSION['mathdisp'] = 1;
     $_SESSION['useed'] = 0;
 	if (isset($_GET['theme'])) {
-		$coursetheme = 	$_GET['theme'];
+		$coursetheme = str_replace('..', '', preg_replace('/[^\w.-]/', '', Sanitize::onlyString($_GET['theme'])));
 	}
     $myrights = 5;
 } else {
@@ -23,7 +23,7 @@ if (!isset($_GET['id'])) {
 	exit;
 }
 $id = Sanitize::onlyInt($_GET['id']);
-$sig = $_GET['sig'] ?? '';
+$sig = Sanitize::onlyString($_GET['sig'] ?? '');
 //$t = Sanitize::onlyInt($_GET['t']);
 $_SESSION['coursetheme'] = $coursetheme;
 
@@ -52,6 +52,23 @@ function toggleinlinebtn(n,p){
 	btn.innerHTML = k.match(/\[\+\]/)?k.replace(/\[\+\]/,"[-]"):k.replace(/\[\-\]/,"[+]");
 }
 </script>';
+// the question scripts, so a shown question can be set up (initq), which
+// loads it if it runs in the question sandbox
+if (!empty($CFG['assess2-use-vue-dev'])) {
+	$placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
+	$placeinhead .= '<script src="'.$staticroot.'/javascript/drawing.js?v=041920" type="text/javascript"></script>';
+	$placeinhead .= '<script src="'.$staticroot.'/javascript/AMhelpers2.js?v=071122" type="text/javascript"></script>';
+	$placeinhead .= '<script src="'.$staticroot.'/javascript/eqntips.js?v=041920" type="text/javascript"></script>';
+	$placeinhead .= '<script src="'.$staticroot.'/mathquill/AMtoMQ.js?v=071122" type="text/javascript"></script>';
+	$placeinhead .= '<script src="'.$staticroot.'/mathquill/mqeditor.js?v=021121" type="text/javascript"></script>';
+	$placeinhead .= '<script src="'.$staticroot.'/mathquill/mqedlayout.js?v=071122" type="text/javascript"></script>';
+} else {
+	$placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
+	$placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
+}
+$placeinhead .= '<script src="'.$staticroot.'/javascript/assess2supp.js?v=120626" type="text/javascript"></script>';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=112226">
+  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 $pagetitle = _('Written Example');
 require_once "../header.php";
 echo '<p><b style="font-size:110%">'._('Written Example').'</b> '._('of a similar problem').'</p>';
@@ -73,6 +90,11 @@ $qn = 5; //question number to use
 $stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id=:id");
 $stm->execute(array(':id' => $id));
 $line = $stm->fetch(PDO::FETCH_ASSOC);
+if ($line === false) {
+	echo "Question not found";
+	require_once "../footer.php";
+	exit;
+}
 $showq = ($line['solutionopts']&1);
 
 $line['solutionopts'] = ($line['solutionopts']|1); // hide "this soln is for a similar problem"
@@ -99,7 +121,12 @@ $disp = $a2->displayQuestion($qn, [
 ]);
 
 if ($showq) {
+    echo '<div class="questionpane skipmathrender"><div class="question" id="questionwrap'.$qn.'">';
     echo printfilter(filter($disp['html']), false);
+    echo '</div></div>';
+    echo '<script>$(function() {
+        initq('.$qn.','.json_encode($disp['jsparams'], JSON_INVALID_UTF8_IGNORE | JSON_HEX_TAG).');
+    });</script>';
 }
 echo printfilter(filter($disp['soln']), false);
 

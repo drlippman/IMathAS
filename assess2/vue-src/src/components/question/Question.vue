@@ -1,6 +1,6 @@
 <template>
   <div class = "questionwrap questionpane" ref="main" tabindex="-1">
-    <div v-if = "!questionContentLoaded">
+    <div v-if = "!questionContentLoaded && active" class="delayed-loading">
       {{ $t('loading') }}
     </div>
     <score-result
@@ -34,80 +34,81 @@
         </li>
       </ul>
     </div>
-    <div
-      v-if = "questionContentLoaded"
-      v-html="questionData.html"
-      class = "question"
-      :id="'questionwrap' + qn"
-      :key="questionData.seed"
-      ref = "thisqwrap"
-    />
-    <question-helps
-      v-if = "showHelps"
-      :qn = "qn"
-    />
+    <template v-if="questionContentLoaded">
+      <div
+        v-html="questionData.html"
+        class = "question"
+        :id="'questionwrap' + qn"
+        :key="questionData.seed"
+        ref = "thisqwrap"
+      />
+      <question-helps
+        v-if = "showHelps"
+        :qn = "qn"
+      />
 
-    <div v-if="showWork && questionContentLoaded">
-      <button
-        v-if = "getwork !== 2"
-        @click = "showWorkInput = !showWorkInput"
-      >
-        {{ showWorkInput ? $t('work-hide') : $t('work-add') }}
-      </button>
-      <div v-show="getwork === 2 || showWorkInput">
-        <showwork-input
-          :id="'sw' + qn"
-          :qn="qn"
-          :value = "questionData.work"
-          rows = "3"
-          :active = "getwork === 2 || showWorkInput"
-          @input = "updateWork"
-          @blur = "workChanged"
-          @focus = "workFocused"
-        />
-      </div>
-    </div>
-    <div v-if="showSubmit" class="submitbtnwrap">
-      <button
-        type = "button"
-        @click = "submitQuestion"
-        :class = "submitClass"
-        :disabled = "!canSubmit"
-      >
-        {{ submitLabel }}
-        <span class="sr-only">
-          {{ $t('question_n', {n: qn+1}) }}
-        </span>
-      </button>
-      <button
-        v-if = "canJumpToAnswer"
-        type = "button"
-        @click = "jumpToAnswer"
-        class = "secondary"
-        :disabled = "!canSubmit"
-      >
-        {{ $t('question-jump_to_answer') }}
-      </button>
-    </div>
-    <div v-else-if="showNext"  class="submitbtnwrap">
-      <router-link
-        :to="'/skip/'+ (this.qn + 2)"
-        custom
-        v-slot="{ navigate }"
-      >
+      <div v-if="showWork && questionContentLoaded">
         <button
-          type="button"
-          @click="navigate"
-          @keypress.enter="navigate"
-          role="link"
-          class="secondarybtn"
+          v-if = "getwork !== 2"
+          @click = "showWorkInput = !showWorkInput"
+        >
+          {{ showWorkInput ? $t('work-hide') : $t('work-add') }}
+        </button>
+        <div v-show="getwork === 2 || showWorkInput">
+          <showwork-input
+            :id="'sw' + qn"
+            :qn="qn"
+            :value = "questionData.work"
+            rows = "16"
+            :active = "getwork === 2 || showWorkInput"
+            @input = "updateWork"
+            @blur = "workChanged"
+            @focus = "workFocused"
+          />
+        </div>
+      </div>
+      <div v-if="showSubmit" class="submitbtnwrap">
+        <button
+          type = "button"
+          @click = "submitQuestion"
+          :class = "submitClass"
           :disabled = "!canSubmit"
         >
-          <icons name="right" />
-          {{ $t('question-next') }}
+          {{ submitLabel }}
+          <span class="sr-only">
+            {{ $t('question_n', {n: qn+1}) }}
+          </span>
         </button>
-      </router-link>
-    </div>
+        <button
+          v-if = "canJumpToAnswer"
+          type = "button"
+          @click = "jumpToAnswer"
+          class = "secondary"
+          :disabled = "!canSubmit"
+        >
+          {{ $t('question-jump_to_answer') }}
+        </button>
+      </div>
+      <div v-else-if="showNext"  class="submitbtnwrap">
+        <router-link
+          :to="'/skip/'+ (this.qn + 2)"
+          custom
+          v-slot="{ navigate }"
+        >
+          <button
+            type="button"
+            @click="navigate"
+            @keypress.enter="navigate"
+            role="link"
+            class="secondarybtn"
+            :disabled = "!canSubmit"
+          >
+            <icons name="right" />
+            {{ $t('question-next') }}
+          </button>
+        </router-link>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -118,6 +119,7 @@ import Icons from '@/components/widgets/Icons.vue';
 import QuestionHelps from '@/components/question/QuestionHelps.vue';
 import ShowworkInput from '@/components/ShowworkInput.vue';
 import { pauseVideos } from '@/components/pauseVideos';
+import { partTriesMax } from '@/partTries';
 
 export default {
   name: 'Question',
@@ -198,7 +200,7 @@ export default {
          this.questionData.status === 'attempted'
         ) &&
         (this.questionData.try > 0 ||
-          this.questionData.hasOwnProperty('tries_remaining_range')) &&
+          this.questionData.some_parts_tried) &&
         this.questionData.withdrawn === 0
       );
     },
@@ -285,7 +287,7 @@ export default {
       }
     },
     addDirtyTrackers () {
-      window.$('#questionwrap' + this.qn).find('input[name],select[name],textarea[name]')
+      window.$(this.$refs.thisqwrap).find('input[name],select[name],textarea[name]')
         .off('focus.dirtytrack').off('change.dirtytrack').off('input.dirtytrack')
         .on('focus.dirtytrack', function () {
           if (this.type === 'radio' || this.type === 'checkbox') {
@@ -329,7 +331,6 @@ export default {
         });
     },
     disableOutOfTries () {
-      const trymax = this.questionData.tries_max;
       let qpartcount = 0;
       for (const pkey in this.questionData.jsparams) {
         if (pkey.match(/^\d+$/)) {
@@ -338,7 +339,7 @@ export default {
       }
       for (const pn in this.questionData.parts) {
         var regex;
-        if (this.questionData.parts[pn].try >= trymax && this.questionData.answeights[pn] > 0) {
+        if (this.questionData.parts[pn].try >= partTriesMax(this.questionData, pn) && this.questionData.answeights[pn] > 0) {
           // out of tries - disable inputs
           if (Object.keys(this.questionData.parts).length === 1 && qpartcount > 1) {
             // Only one "part" listed, but multiple input boxes.
@@ -349,7 +350,7 @@ export default {
           } else {
             regex = new RegExp('^(qn|tc|qs)' + ((this.qn + 1) * 1000 + pn * 1) + '\\b');
           }
-          window.$('#questionwrap' + this.qn).find('input,select,textarea').each(function (i, el) {
+          window.$(this.$refs.thisqwrap).find('input,select,textarea').each(function (i, el) {
             if (el.name.match(regex)) {
               el.disabled = true;
             }
@@ -374,10 +375,10 @@ export default {
       this.addDirtyTrackers();
       // set work
       this.work = this.questionData.work;
-      window.$('#questionwrap' + this.qn).find('.seqsep')
+      window.$(this.$refs.thisqwrap).find('.seqsep')
         .attr('aria-level', store.assessInfo.displaymethod === 'full' ? 3 : 2);
       if (this.disabled) {
-        window.$('#questionwrap' + this.qn).find('input,select,textarea').each(function (i, el) {
+        window.$(this.$refs.thisqwrap).find('input,select,textarea').each(function (i, el) {
           if (el.name.match(/^(qn|tc|qs)\d/)) {
             el.disabled = true;
           }
@@ -421,17 +422,17 @@ export default {
         let hasincorrect = false;
         let hasok = false;
         let qData = this.questionData;
-        let seqStep = window.$('#questionwrap' + this.qn).find('.seqsep').length;
+        let seqStep = window.$(this.$refs.thisqwrap).find('.seqsep').length;
 
         // look in div following last seqsep for current question part
-        window.$('#questionwrap' + this.qn).find('.seqsep').last().next().find('input,select,textarea')
+        window.$(this.$refs.thisqwrap).find('.seqsep').last().next().find('input,select,textarea')
           .each(function (index, el) {
             let match;
             if ((match = el.name.match(regex))) {
               const pn = match[2] % 1000;
               if (!qData.parts.hasOwnProperty(pn) || qData.parts[pn].try === 0) {
                 hasuntried = true;
-              } else if (qData.parts[pn].try < qData.tries_max &&
+              } else if (qData.parts[pn].try < partTriesMax(qData, pn) &&
                 qData.parts[pn].hasOwnProperty('rawscore') &&
                 qData.parts[pn].rawscore < 1
               ) {
@@ -452,7 +453,7 @@ export default {
           seqresult += this.$t('seqresult-next') + '. ';
         }
         if (seqresult !== '') {
-          const target = window.$('#questionwrap' + this.qn).find('.seqscoreresult').last();
+          const target = window.$(this.$refs.thisqwrap).find('.seqscoreresult').last();
           if (hasincorrect) {
             target.addClass('partial');
           }
@@ -463,7 +464,7 @@ export default {
     setInitValues () {
       var regex = /^(qn|tc|qs)\d/;
       var thisqn = this.qn;
-      window.$('#questionwrap' + this.qn).find('input,select,textarea')
+      window.$(this.$refs.thisqwrap).find('input,select,textarea')
         .each(function (index, el) {
           if (el.name.match(regex)) {
             if (el.type === 'radio' || el.type === 'checkbox') {
@@ -564,5 +565,12 @@ export default {
   }
   .seqscoreresult.partial {
     background-color: #fff9dd;
+  }
+  .delayed-loading {
+    animation: delayed-fade-in 0.2s ease-in 0.4s both;
+  }
+  @keyframes delayed-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 </style>

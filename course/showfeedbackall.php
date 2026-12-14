@@ -1,7 +1,8 @@
 <?php
 
 require_once "../init.php";
-$cid = Sanitize::courseId($_GET['cid']);
+require_once "../includes/ContentTrack.php";
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
 $isteacher = isset($teacherid);
 $istutor = isset($tutorid);
@@ -17,14 +18,8 @@ if ($isteacher || $istutor) {
 }
 
 if ($canviewall) {
-	if (isset($_SESSION[$cid.'gbmode']) && !isset($_GET['refreshdef'])) {
-		$gbmode =  $_SESSION[$cid.'gbmode'];
-	} else {
-		$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-		$stm->execute(array(':courseid'=>$cid));
-		$gbmode = $stm->fetchColumn(0);
-		$_SESSION[$cid.'gbmode'] = $gbmode;
-	}
+	require_once "../includes/gbmode.php";
+	$gbmode = loadGbMode($cid, false, true);
 	if (isset($_SESSION[$cid.'catfilter'])) {
 		$catfilter = $_SESSION[$cid.'catfilter'];
 	} else {
@@ -40,8 +35,8 @@ if ($canviewall) {
 		}
 	}
 
-	$hidenc = (floor($gbmode/10)%10)%4; //0: show all, 1 stu visisble (cntingb not 0), 2 hide all (cntingb 1 or 2)
-	$availshow = $gbmode%10; //0: past, 1 past&cur, 2 all, 3 past and attempted, 4=current only
+	$hidenc = gbmodeGet($gbmode, 'hidenc'); //0: show all, 1 stu visible (cntingb not 0), 2 hide all
+	$availshow = gbmodeGet($gbmode, 'availshow'); //0: past, 1 past&cur, 2 all, 3 past&attempted, 4 current only
 } else {
 	$secfilter = -1;
 	$catfilter = -1;
@@ -71,14 +66,11 @@ $includecomments = true;
 
 $gbt = gbtable($stu);
 if (!isset($gbt[1][0][0])) {
-	echo 'Invalid student';
+	echoSimplePage(_('Invalid student'), _('Error'));
 	exit;
 }
 if (isset($studentid)) {
-	$query = "INSERT INTO imas_content_track (userid,courseid,type,viewtime) VALUES ";
-	$query .= "(:userid, :courseid, :type, :viewtime)";
-	$stm = $DBH->prepare($query);
-	$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'viewallfb', ':viewtime'=>$now));
+	ContentTrack::add($userid, $cid, 'viewallfb');
 }
 
 $flexwidth = true;

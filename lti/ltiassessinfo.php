@@ -21,12 +21,24 @@ require_once __DIR__ . '/Database.php';
 require_once __DIR__ . '/helpers.php';
 
 $db = new Imathas_LTI_Database($DBH);
-$launch = LTI\LTI_Message_Launch::from_cache($_GET['launchid'], $db);
+try {
+    $launch = LTI\LTI_Message_Launch::from_cache(Sanitize::simpleASCII($_GET['launchid']), $db);
+} catch (\IMSGlobal\LTI\LTI_Exception $e) {
+    echoSimplePage(_('Error opening link. Go back and open from the LMS again.'), _('Error'));
+    exit;
+}
+$role = standardize_role($launch->get_roles());
 $contextid = $launch->get_platform_context_id();
 $platform_id = $launch->get_platform_id();
 $resource_link = $launch->get_resource_link();
 $link = $db->get_link_assoc($resource_link['id'], $contextid, $platform_id);
 $localcourse = $db->get_local_course($contextid, $launch);
+if ($role !== 'Instructor' || $link === null || $localcourse === null ||
+    ($myrights < 100 && !$db->ok_to_associate($localcourse->get_courseid(), $userid))
+) {
+    echo _("Not authorized to view this page");
+    exit;
+}
 
 //Handle Postbacks
 if (!empty($_POST['makelineitem'])) {
@@ -143,6 +155,13 @@ if ($line['avail']==0) {
 } else if ($line['avail']==1 && $line['startdate']<$now && $line['enddate']>$now) { //regular show
     echo _("Currently available to students.")."  ";
     echo sprintf(_("Available until %s"), formatdate($line['enddate']));
+    require_once "../includes/sectiondates.php";
+    $stm = $DBH->prepare("SELECT section FROM imas_section_exceptions WHERE itemtype='A' AND itemid=? ORDER BY section");
+    $stm->execute(array($typeid));
+    $secnames = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+    if (count($secnames) > 0) {
+        echo '</p><p>'.sprintf(_('Students in these sections have different dates: %s.'), Sanitize::encodeStringForDisplay(implode(', ', $secnames)));
+    }
 } else {
     echo sprintf(_('Currently unavailable to students. Available %s until %s'),formatdate($line['startdate']),formatdate($line['enddate']));
 }

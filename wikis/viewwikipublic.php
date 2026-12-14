@@ -21,10 +21,10 @@ require_once __DIR__ . "/../includes/sanitize.php";
 		require_once "../init_without_validate.php";
 	}
 	if (!isset($_GET['id'])) {
-		echo "<html><body>No item specified.</body></html>\n";
+		echoSimplePage("No item specified.", _('Error'));
 		exit;
 	}
-	$id = intval($_GET['id']);
+	$id = Sanitize::onlyInt($_GET['id']);
 
 	require_once "../includes/publicaccess.php";
 	$stm = $DBH->prepare("SELECT id FROM imas_items WHERE itemtype='Wiki' AND typeid=:typeid");
@@ -56,6 +56,10 @@ require_once __DIR__ . "/../includes/sanitize.php";
 	$stm = $DBH->prepare("SELECT name,startdate,enddate,editbydate,avail,groupsetid FROM imas_wikis WHERE id=:id");
 	$stm->execute(array(':id'=>$id));
 	$row = $stm->fetch(PDO::FETCH_NUM);
+	if ($row === false) {
+		echoSimplePage("Invalid wiki.", _('Error'));
+		exit;
+	}
 	$wikiname = $row[0];
 	$now = time();
 	if ($row[5]>0 || $row[4]==0 || ($row[4]==1 && ($now<$row[1] || $now>$row[2]))) {

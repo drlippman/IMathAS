@@ -4,6 +4,7 @@
 
 	$init_csrfp_scope = 'question';
 	require_once "../init.php";
+	require_once "../includes/ContentTrack.php";
 
 	//Look to see if a hook file is defined, and include if it is
 	if (isset($CFG['hooks']['assessment/showtest'])) {
@@ -25,9 +26,9 @@
 		$teacherid=$instrPreviewId;
 	}
 	if (!isset($_SESSION['sessiontestid']) && !isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
-		echo "<html><body>";
+		echoSimplePageStart(_('Error'));
 		echo _("You are not authorized to view this page.  If you are trying to reaccess an assessment you've already started, access it from the course page");
-		echo "</body></html>\n";
+		echoSimplePageEnd();
 		exit;
 	}
 
@@ -35,6 +36,13 @@
 	$isreview = false;
 	if (isset($teacherid) && isset($_GET['actas'])) {
 		$userid = Sanitize::onlyInt($_GET['actas']);
+		// make sure the user being acted as is a student in this course
+		$stm = $DBH->prepare("SELECT 1 FROM imas_students WHERE userid=:userid AND courseid=:courseid");
+		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
+		if ($stm->fetchColumn() === false) {
+			echoSimplePage(_('Error. Invalid user for this course.'), _('Error'));
+			exit;
+		}
 		unset($teacherid);
 		$actas = true;
 	}
@@ -67,6 +75,10 @@
 		$stm = $DBH->prepare("SELECT deffeedback,startdate,enddate,reviewdate,LPcutoff,shuffle,itemorder,password,avail,isgroup,groupsetid,deffeedbacktext,timelimit,courseid,istutorial,name,allowlate,displaymethod,id,reqscorejson FROM imas_assessments WHERE id=:id");
 		$stm->execute(array(':id'=>$aid));
 		$adata = $stm->fetch(PDO::FETCH_ASSOC);
+		if ($adata === false || $adata['courseid'] != $cid) {
+			echoSimplePage(_('Error. Assessment not found in this course.'), _('Error'));
+			exit;
+		}
 		$now = time();
 		$assessmentclosed = false;
 		if ($adata['enddate']==2000000000 && $courseenddate<2000000000) {
@@ -309,10 +321,7 @@
 
 		//log assessment access
 		if ($isRealStudent) {
-			$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-			$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-			$stm = $DBH->prepare($query);
-			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>$isreview?'assessreview':'assess', ':typeid'=>$aid, ':viewtime'=>$now));
+			ContentTrack::add($userid, $cid, $isreview?'assessreview':'assess', $aid, '', $now);
 		}
 
 		//get latepass info
@@ -345,8 +354,8 @@
 			list($qlist,$seedlist,$reviewseedlist,$scorelist,$attemptslist,$lalist) = generateAssessmentData($adata['itemorder'],$adata['shuffle'],$aid);
 
 			if ($qlist=='') {  //assessment has no questions!
-				echo '<html><body>', _('Assessment has no questions!');
-				echo "</body></html>\n";
+				echoSimplePageStart(_('Error')); echo _('Assessment has no questions!');
+				echoSimplePageEnd();
 				exit;
 			}
 
@@ -370,7 +379,7 @@
 					$_SESSION['groupid'] = $stugroupid;
 				} else {
 					if ($adata['isgroup']==3) {
-						echo "<html><body>", _('You are not yet a member of a group.  Contact your instructor to be added to a group.'), "  <a href=\"$imasroot/course/course.php?cid=".Sanitize::courseId($_GET['cid'])."\">Back</a></body></html>";
+						echoSimplePageStart(_('Error')); echo _('You are not yet a member of a group.  Contact your instructor to be added to a group.'), "  <a href=\"$imasroot/course/course.php?cid=".Sanitize::courseId($_GET['cid'])."\">Back</a>"; echoSimplePageEnd();
 						exit;
 					}
 					$stm = $DBH->prepare("INSERT INTO imas_stugroups (name,groupsetid) VALUES ('Unnamed group',:groupsetid)");
@@ -546,7 +555,7 @@
 
 	//already started test
 	if (!isset($_SESSION['sessiontestid'])) {
-		echo "<html><body>", _('Error.  Access assessment from course page'), "</body></html>\n";
+		echoSimplePage(_('Error.  Access assessment from course page'), _('Error'));
 		exit;
 	}
 	$testid = $_SESSION['sessiontestid'];
@@ -669,17 +678,17 @@
 
 	//if submitting, verify it's the correct assessment
 	if (isset($_POST['asidverify']) && $_POST['asidverify']!=$testid) {
-		echo "<html><body>", _('Error.  It appears you have opened another assessment since you opened this one. ');
+		echoSimplePageStart(_('Error')); echo _('Error.  It appears you have opened another assessment since you opened this one. ');
 		echo _('Only one open assessment can be handled at a time. Please reopen the assessment and try again. ');
 		echo "<a href=\"../course/course.php?cid={$testsettings['courseid']}\">", _('Return to course page'), "</a>";
-		echo '</body></html>';
+		echoSimplePageEnd();
 		exit;
 	}
 	//verify group is ok
 	if ($testsettings['isgroup']>0 && !$isteacher &&  ($line['agroupid']==0 || ($_SESSION['groupid']>0 && $line['agroupid']!=$_SESSION['groupid']))) {
-		echo "<html><body>", _('Error.  Looks like your group has changed for this assessment. Please reopen the assessment and try again.');
+		echoSimplePageStart(_('Error')); echo _('Error.  Looks like your group has changed for this assessment. Please reopen the assessment and try again.');
 		echo "<a href=\"../course/course.php?cid={$testsettings['courseid']}\">", _('Return to course page'), "</a>";
-		echo '</body></html>';
+		echoSimplePageEnd();
 		exit;
 	}
 
@@ -978,7 +987,7 @@
 		if (isset($_SESSION['lastregen'])) {
 			if ($now-$_SESSION['lastregen']<$_SESSION['regendelay']) {
 				$_SESSION['regendelay'] = 5;
-				echo '<html><body><p>Hey, about slowing down and trying the problem before hitting regen?  Wait 5 seconds before trying again.</p><p></body></html>';
+				echoSimplePage('<p>Hey, about slowing down and trying the problem before hitting regen?  Wait 5 seconds before trying again.</p>');
 				$stm = $DBH->prepare("INSERT INTO imas_log (time,log) VALUES (:time, :log)");
 				$stm->execute(array(':time'=>$now, ':log'=>"Quickregen triggered by $userid"));
 				if (!isset($_SESSION['regenwarnings'])) {
@@ -1178,7 +1187,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 	if ($testsettings['displaymethod'] == "LivePoll") {
 		$port = $CFG['GEN']['livepollserverport'] ?? '3000';
 		$placeinhead = '<script src="https://'.$CFG['GEN']['livepollserver'].':'.$port.'/socket.io/socket.io.js"></script>';
-		$placeinhead .= '<script src="'.$staticroot.'/javascript/livepoll.js?v=031126"></script>';
+		$placeinhead .= '<script src="'.$staticroot.'/javascript/livepoll.js?v=120926"></script>';
 		$livepollroom = $testsettings['id'].'-'.($_SESSION['isteacher'] ? 'teachers':'students');
 		$now = time();
 		if (isset($CFG['GEN']['livepollpassword'])) {
@@ -1302,18 +1311,31 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 			$rowgrptest = $stm->fetch(PDO::FETCH_ASSOC);
 			$loginfo = "$userfullname creating group. ";
 			require_once "../includes/password.php";
-			
+
+			// users who may be added: students in the course not already in a group in this groupset
+			$stm = $DBH->prepare('SELECT i_sgm.userid FROM imas_stugroups as i_sg JOIN imas_stugroupmembers as i_sgm ON i_sg.id=i_sgm.stugroupid WHERE i_sg.groupsetid=:groupsetid');
+			$stm->execute(array(':groupsetid'=>$testsettings['groupsetid']));
+			$curingrp = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+			$stm = $DBH->prepare('SELECT userid FROM imas_students WHERE courseid=:courseid');
+			$stm->execute(array(':courseid'=>$testsettings['courseid']));
+			$eligible = array_diff($stm->fetchAll(PDO::FETCH_COLUMN, 0), $curingrp);
+			$addedusers = array();
+
 			for ($i=1;$i<$testsettings['groupmax'];$i++) {
 				if (isset($_POST['user'.$i]) && $_POST['user'.$i]!=0) {
+					$_POST['user'.$i] = Sanitize::onlyInt($_POST['user'.$i]);
+					if (!in_array($_POST['user'.$i], $eligible) || in_array($_POST['user'.$i], $addedusers)) {
+						continue;
+					}
+					$addedusers[] = $_POST['user'.$i];
 					$stm = $DBH->prepare("SELECT password,LastName,FirstName FROM imas_users WHERE id=:id");
 					$stm->execute(array(':id'=>$_POST['user'.$i]));
 					$thisuser = $stm->fetch(PDO::FETCH_ASSOC);
 					$thisusername = $thisuser['FirstName'] . ' ' . $thisuser['LastName'];
 					if ($testsettings['isgroup']==1) {
 						$actualpw = $thisuser['password'];
-						if (password_verify($_POST['pw'.$i],$actualpw)) {
+						if (!password_verify($_POST['pw'.$i] ?? '',$actualpw)) {
 							echo "<p>" . Sanitize::encodeStringForDisplay($thisusername) . ": ", _('password incorrect'), "</p>";
-							$errcnt++;
 							continue;
 						}
 					}
@@ -1651,7 +1673,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 	}
 	if (isset($_GET['action'])) {
 		if (($_GET['action']=="skip" || $_GET['action']=="seq") && trim($testsettings['intro'])!='') {
-			echo '<div class="right"><a href="#" aria-controls="intro" aria-expanded="false" onclick="togglemainintroshow(this);return false;">'._("Show Intro/Instructions").'</a></div>';
+			echo '<div class="right"><button type="button" class="linkbutton" aria-controls="intro" aria-expanded="false" onclick="togglemainintroshow(this);return false;">'._("Show Intro/Instructions").'</button></div>';
 			//echo "<div class=right><span onclick=\"document.getElementById('intro').className='intro';\"><a href=\"#\">", _('Show Instructions'), "</a></span></div>\n";
 		}
 		if ($_GET['action']=="scoreall") {
@@ -1757,7 +1779,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 			}
 
 			if (!$done) { //can show next
-				echo '<div class="right"><a href="#" aria-controls="intro" aria-expanded="false" onclick="togglemainintroshow(this);return false;">'._("Show Intro/Instructions").'</a></div>';
+				echo '<div class="right"><button type="button" class="linkbutton" aria-controls="intro" aria-expanded="false" onclick="togglemainintroshow(this);return false;">'._("Show Intro/Instructions").'</button></div>';
 				echo filter("<div id=\"intro\" role=region aria-label=\""._('Intro or instructions')."\" class=\"hidden\" aria-hidden=\"true\" aria-expanded=\"false\">{$testsettings['intro']}</div>\n");
 
 				echo "<form id=\"qform\" method=\"post\" enctype=\"multipart/form-data\" action=\"showtest.php?action=shownext&amp;score=$toshow\" onsubmit=\"return doonsubmit(this)\">\n";
@@ -1772,12 +1794,12 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 						}*/
 						if ($v[1]<=$toshow+1 && $toshow+1<=$v[2]) {//right divider
 							if ($toshow+1==$v[1] || !empty($v[3])) {
-								echo '<div><a href="#" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
-								echo _('Hide Question Information'), '</a></div>';
+								echo '<div><button type="button" class="linkbutton" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
+								echo _('Hide Question Information'), '</button></div>';
 								echo '<div class="intro" role=region aria-label="'._('Pre-question text').'" aria-expanded="true" id="intropiece'.$k.'">'.filter($intropieces[$k]).'</div>';
 							} else {
-								echo '<div><a href="#" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="false">';
-								echo _('Show Question Information'), '</a></div>';
+								echo '<div><button type="button" class="linkbutton" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="false">';
+								echo _('Show Question Information'), '</button></div>';
 								echo '<div class="intro" role=region aria-label="'._('Pre-question text').'" aria-expanded="false" aria-hidden="true" style="display:none;" id="intropiece'.$k.'">'.filter($intropieces[$k]).'</div>';
 							}
 							break;
@@ -1927,12 +1949,12 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 						foreach ($introdividers as $k=>$v) {
 							if ($v[1]<=$next+1 && $next+1<=$v[2]) {//right divider
 								if ($next+1==$v[1] || !empty($v[3])) {
-									echo '<div><a href="#" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
-									echo _('Hide Question Information'), '</a></div>';
+									echo '<div><button type="button" class="linkbutton" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
+									echo _('Hide Question Information'), '</button></div>';
 									echo '<div class="intro" role=region aria-label="'._('Pre-question text').'" aria-expanded="true" id="intropiece'.$k.'">'.filter($intropieces[$k]).'</div>';
 								} else {
-									echo '<div><a href="#" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="false">';
-									echo _('Show Question Information'), '</a></div>';
+									echo '<div><button type="button" class="linkbutton" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="false">';
+									echo _('Show Question Information'), '</button></div>';
 									echo '<div class="intro" role=region aria-label="'._('Pre-question text').'" aria-expanded="false" aria-hidden="true" style="display:none;" id="intropiece'.$k.'">'.filter($intropieces[$k]).'</div>';
 								}
 								break;
@@ -1971,12 +1993,12 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 						foreach ($introdividers as $k=>$v) {
 							if ($v[1]<=$next+1 && $next+1<=$v[2]) {//right divider
 								if ($next+1==$v[1] || !empty($v[3])) {
-									echo '<div><a href="#" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
-									echo _('Hide Question Information'), '</a></div>';
+									echo '<div><button type="button" class="linkbutton" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
+									echo _('Hide Question Information'), '</button></div>';
 									echo '<div class="intro" role=region aria-label="'._('Pre-question text').'" aria-expanded="true" id="intropiece'.$k.'">'.filter($intropieces[$k]).'</div>';
 								} else {
-									echo '<div><a href="#" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="false">';
-									echo _('Show Question Information'), '</a></div>';
+									echo '<div><button type="button" class="linkbutton" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="false">';
+									echo _('Show Question Information'), '</button></div>';
 									echo '<div class="intro" role=region aria-label="'._('Pre-question text').'" aria-expanded="false" aria-hidden="true" style="display:none;" id="intropiece'.$k.'">'.filter($intropieces[$k]).'</div>';
 								}
 								break;
@@ -1998,8 +2020,8 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 					if (isset($intropieces) && $next==count($questions)-1) {
 						foreach ($introdividers as $k=>$v) {
 							if ($v[1]==$next+2) {//right divider
-								echo '<div><a href="#" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
-								echo _('Hide Question Information'), '</a></div>';
+								echo '<div><button type="button" class="linkbutton" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
+								echo _('Hide Question Information'), '</button></div>';
 								echo '<div class="intro" role=region aria-label="'._('Pre-question text').'" aria-expanded="true" id="intropiece'.$k.'">'.filter($intropieces[$k]).'</div>';
 							}
 						}
@@ -2708,12 +2730,12 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 						}*/
 						if ($v[1]<=$i+1 && $i+1<=$v[2]) {//right divider
 							if ($i+1==$v[1] || !empty($v[3])) {
-								echo '<div><a href="#" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
-								echo _('Hide Question Information'), '</a></div>';
+								echo '<div><button type="button" class="linkbutton" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
+								echo _('Hide Question Information'), '</button></div>';
 								echo '<div class="intro" role=region aria-label="'._('Pre-question text').'" aria-expanded="true" id="intropiece'.$k.'">'.filter($intropieces[$k]).'</div>';
 							} else {
-								echo '<div><a href="#" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="false">';
-								echo _('Show Question Information'), '</a></div>';
+								echo '<div><button type="button" class="linkbutton" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="false">';
+								echo _('Show Question Information'), '</button></div>';
 								echo '<div class="intro" role=region aria-label="'._('Pre-question text').'" aria-expanded="false" aria-hidden="true" style="display:none;" id="intropiece'.$k.'">'.filter($intropieces[$k]).'</div>';
 							}
 							break;
@@ -2747,8 +2769,8 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 				if (isset($intropieces)) {
 					foreach ($introdividers as $k=>$v) {
 						if ($v[1]<=$i+1 && $i+1<=$v[2]) {//right divider
-							echo '<div><a href="#" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
-							echo _('Hide Question Information'), '</a></div>';
+							echo '<div><button type="button" class="linkbutton" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
+							echo _('Hide Question Information'), '</button></div>';
 							echo '<div class="intro" role=region aria-label="'._('Pre-question text').'" aria-expanded="true" id="intropiece'.$k.'">'.filter($intropieces[$k]).'</div>';
 							break;
 						}
@@ -2769,8 +2791,8 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 				if (isset($intropieces) && $i==count($questions)-1) {
 					foreach ($introdividers as $k=>$v) {
 						if ($v[1]==$i+2) {//right divider
-							echo '<div><a href="#" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
-							echo _('Hide Question Information'), '</a></div>';
+							echo '<div><button type="button" class="linkbutton" id="introtoggle'.$k.'" onclick="toggleintroshow('.$k.'); return false;" aria-controls="intropiece'.$k.'" aria-expanded="true">';
+							echo _('Hide Question Information'), '</button></div>';
 							echo '<div class="intro" role=region aria-label="'._('Pre-question text').'" aria-expanded="true" id="intropiece'.$k.'">'.filter($intropieces[$k]).'</div>';
 							break;
 						}
@@ -2837,7 +2859,11 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 				echo '</form>';
 			}
 		} else if ($testsettings['displaymethod'] == "Embed" || $testsettings['displaymethod'] == "VideoCue") {
-			if (!isset($_GET['page'])) { $_GET['page'] = 0;}
+			if (!isset($_GET['page']) || !is_numeric($_GET['page']) || intval($_GET['page']) < 0) {
+				$_GET['page'] = 0;
+			} else {
+				$_GET['page'] = intval($_GET['page']);
+			}
 			$intro = filter("<div class=\"intro\" role=region aria-label=\""._('Intro or instructions')."\">{$testsettings['intro']}</div>\n");
 			if ($testsettings['displaymethod'] == "VideoCue") {
 				echo substr(trim($intro),0,-6);
@@ -2894,7 +2920,11 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 				$intro = preg_replace('/<p[^>]*>((<span|<strong|<em)[^>]*>)?\[PAGE\s*([^\]]*)\]((<\/span|<\/strong|<\/em)[^>]*>)?<\/p>/','[PAGE $3]',$intro);
 				$intro = preg_replace('/\[PAGE\s*([^\]]*)\]/','</div>[PAGE $1]<div class="intro">',$intro);
 				$intropages = preg_split('/\[PAGE\s*([^\]]*)\]/',$intro,-1,PREG_SPLIT_DELIM_CAPTURE); //main pagetitle cont 1 pagetitle
-				if (!isset($_GET['page'])) { $_GET['page'] = 0;}
+				if (!isset($_GET['page']) || !is_numeric($_GET['page']) || intval($_GET['page']) < 0 || !isset($intropages[2*intval($_GET['page'])+2])) {
+					$_GET['page'] = 0;
+				} else {
+					$_GET['page'] = intval($_GET['page']);
+				}
 				if ($_GET['page']==0) {
 					$intropages[0] = preg_replace('/<span[^>]*>(&nbsp;|\s)*<\/span>/','',$intropages[0]);
 					$intropages[0] = preg_replace('/<div class="intro"[^>]*>\s*(&nbsp;|<p[^>]*>(\s|&nbsp;)*<\/p>|<\/p>|\s*)\s*<\/div>/','',$intropages[0]);
@@ -3077,7 +3107,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 					echo '</li>';
 				}
 				echo "</ul>";
-				echo '<p><a href="#" onclick="livepoll.showSettings()">' . _("Edit Settings") . '</a></p>';
+				echo '<p><button type="button" class="linkbutton" onclick="livepoll.showSettings()">' . _("Edit Settings") . '</button></p>';
 				echo '</div>';
 				echo '<div class="inset" id="livepollinstrq">';
 				echo '<div id="LPsettings">';
@@ -3229,11 +3259,11 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 		$timetoshow = 0;
 		for ($i=0; $i<count($viddata); $i++) {
 			echo '<li>';
-			echo '<a href="#" onclick="thumbSet.jumpToTime('.$timetoshow.',true);return false;">'.$viddata[$i][0].'</a>';
+			echo '<button type="button" class="linkbutton" onclick="thumbSet.jumpToTime('.$timetoshow.',true);return false;">'.$viddata[$i][0].'</button>';
 			if (isset($viddata[$i][2])) {
-				echo '<br/>&nbsp;&nbsp;<a style="font-size:75%;" href="#" onclick="thumbSet.jumpToQ('.$viddata[$i][1].',false);return false;">', _('Jump to Question'), '</a>';
+				echo '<br/>&nbsp;&nbsp;<button type="button" class="linkbutton" style="font-size:75%;" onclick="thumbSet.jumpToQ('.$viddata[$i][1].',false);return false;">', _('Jump to Question'), '</button>';
 				if (isset($viddata[$i][4]) && $viddata[$i][4]==true) {
-					echo '<br/>&nbsp;&nbsp;<a style="font-size:75%;" href="#" onclick="thumbSet.jumpToTime('.$viddata[$i][1].',true);return false;">'.$viddata[$i][5].'</a>';
+					echo '<br/>&nbsp;&nbsp;<button type="button" class="linkbutton" style="font-size:75%;" onclick="thumbSet.jumpToTime('.$viddata[$i][1].',true);return false;">'.$viddata[$i][5].'</button>';
 				}
 			}
 			if (isset($viddata[$i][3])) {
@@ -3375,7 +3405,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 		}</script>';
 
 		if (!$isdiag && $testsettings['noprint']==0) {
-			echo "<p style=\"margin-top:2.5em\"><a href=\"#\" onclick=\"window.open('$imasroot/assessment/printtest.php','printver','width=400,height=300,toolbar=1,menubar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width-420));return false;\">", _('Print Version'), "</a></p> ";
+			echo "<p style=\"margin-top:2.5em\"><button type=\"button\" class=\"linkbutton\" onclick=\"window.open('$imasroot/assessment/printtest.php','printver','width=400,height=300,toolbar=1,menubar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width-420));return false;\">", _('Print Version'), "</button></p> ";
 		}
 
 		echo '</div>';
@@ -3527,7 +3557,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 			echo "$earned/$poss</p>";
 		}
 		if (!$isdiag && $testsettings['noprint']==0) {
-			echo "<p><a href=\"#\" onclick=\"window.open('$imasroot/assessment/printtest.php','printver','width=400,height=300,toolbar=1,menubar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width-420));return false;\">", _('Print Version'), "</a></p> ";
+			echo "<p><button type=\"button\" class=\"linkbutton\" onclick=\"window.open('$imasroot/assessment/printtest.php','printver','width=400,height=300,toolbar=1,menubar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width-420));return false;\">", _('Print Version'), "</button></p> ";
 		}
 
 		echo "</div>\n";

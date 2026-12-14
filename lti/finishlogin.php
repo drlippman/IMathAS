@@ -43,23 +43,29 @@ $err = '';
 // no local user yet.  Parse submitted info.
 if ($localuserid === false) {
   // see if we're trying to login
-  if (!empty($_POST['curSID']) && (
+  if (!empty($_POST['curSID']) && is_string($_POST['curSID']) && (
     ($role=='Learner' && !empty($localcourse->get_allow_direct_login())) ||
     $role=='Instructor'
   )) {
     // check login
     require_once '../includes/loginlimit.php';
-    $stm = $DBH->prepare('SELECT password,id,groupid,mfa,jsondata FROM imas_users WHERE SID=:sid');
+    $stm = $DBH->prepare('SELECT password,id,groupid,mfa,jsondata,rights FROM imas_users WHERE SID=:sid');
     $stm->execute(array(':sid'=>$_POST['curSID']));
     $row = $stm->fetch(PDO::FETCH_NUM);
     if ($row === false) {
       $err = _('Existing username or password is not valid');
     } else {
-      list($realpw,$tmpuserid,$tmpgroupid,$mfadata,$jsondata) = $row;
-      if (login_isBlocked($jsondata)) {
+      list($realpw,$tmpuserid,$tmpgroupid,$mfadata,$jsondata,$tmprights) = $row;
+      if ($tmprights == 0) {
+        $err = _('You have not yet confirmed your registration. You must respond to the email that was sent to you.');
+        unset($tmpuserid);
+      } else if ($tmprights < 10) {
+        $err = _('This account cannot be linked via LTI.');
+        unset($tmpuserid);
+      } else if (login_isBlocked($jsondata)) {
         $err = _('Too many invalid logins - please wait a minute before trying again, or use the forgot password link to reset your password');
         unset($tmpuserid);
-      } else if (password_verify($_POST['curPW'],$realpw)) {
+      } else if (password_verify(Sanitize::onlyString($_POST['curPW'] ?? ''), $realpw)) {
         // valid login
         login_resetFailures($tmpuserid, $jsondata);
         if ($mfadata !== '') {
@@ -78,15 +84,15 @@ if ($localuserid === false) {
             }
         }
         $localuserid = $tmpuserid;
-        if ($role == 'Instructor') {
-          // if teacher, make sure the deployment is associated with the groupid
+        if ($role == 'Instructor' && $tmprights >= 20 && $tmpgroupid > 0) {
+          // if teacher in a group, make sure the deployment is associated with the groupid
           $db->set_group_assoc($platform_id, $launch->get_deployment_id(), $tmpgroupid);
         }
       } else {
         $err = _('Existing username or password is not valid');
         login_recordFailure($tmpuserid, $jsondata);
-        if (isset($CFG['cloudwatch_loginlog'])) {
-            require_once __DIR__.'/../includes/CloudWatchLogger.php';
+        if (isset($CFG['keep_loginlog'])) {
+            require_once __DIR__.'/../includes/LoginLogger.php';
             addLoginLog('login_failure', $tmpuserid, [
                 'reason' => 'bad_pw',
                 'via' => 'LTI1.3',
@@ -103,24 +109,27 @@ if ($localuserid === false) {
     // create new account
     require_once __DIR__.'/../includes/newusercommon.php';
     $err = checkNewUserValidation();
+    if ($role == 'Learner' && studentTOSRequired() && empty($_POST['agree'])) {
+      $err .= '<p>' . _('You must agree to the Terms of Use to set up an account.') . '</p>';
+    }
 
     $groupid = 0;
     if ($role == 'Instructor') {
       $rights = isset($CFG['LTI']['instrrights']) ? $CFG['LTI']['instrrights'] : 40;
-      $groups = $this->db->get_groups($platform_id, $launch->get_deployment_id());
+      $groups = $db->get_groups($platform_id, $launch->get_deployment_id());
       if (count($groups)==1) {
         $groupid = $groups[0]['id'];
-      } else if (count($groups)>1 && in_array($_POST['groupid'], $groups)) {
+      } else if (count($groups)>1 && in_array($_POST['groupid'] ?? '', array_column($groups, 'id'))) {
         $groupid = intval($_POST['groupid']);
       } else {
-        $err = _('Invalid group id');
+        $err .= _('Invalid group id');
       }
     } else {
       $rights = 10;
     }
 
     if ($err == '') {
-      $localuserid = $db->create_user_account($DBH, [
+      $localuserid = $db->create_user_account([
         'SID' => $_POST['SID'],
         'pwhash' => password_hash($_POST['pw1'], PASSWORD_DEFAULT),
         'rights' => $rights,
@@ -134,7 +143,10 @@ if ($localuserid === false) {
   } else if ($role=='Learner') {
     // create no-direct-login student account
     $email = '';
-    if (!empty($_POST['firstname'])) {
+    require_once __DIR__.'/../includes/newusercommon.php';
+    if (studentTOSRequired() && empty($_POST['agree'])) {
+      $err = _('You must agree to the Terms of Use to set up an account.');
+    } else if (!empty($_POST['firstname'])) {
       $firstname = $_POST['firstname'];
       $lastname = $_POST['lastname'];
     } else if ($name = parse_name_from_launch($launch->get_launch_data())) {
@@ -183,9 +195,12 @@ if (isset($_SESSION['userid']) && $_SESSION['userid'] != $localuserid) {
   $_SESSION = [];
 } 
 if (!isset($_SESSION['userid'])) {
-  // new login
-  if (isset($CFG['cloudwatch_loginlog'])) {
-      require_once __DIR__.'/../includes/CloudWatchLogger.php';
+  // new login; issue a new session id so a pre-login session id can't be reused
+  session_regenerate_id(true);
+  // identity here is asserted by the LMS, not by password/MFA; see validate.php
+  $_SESSION['is_lti_login'] = true;
+  if (isset($CFG['keep_loginlog'])) {
+      require_once __DIR__.'/../includes/LoginLogger.php';
       addLoginLog('login_success', $localuserid, [
           'via' => 'LTI1.3',
           'ltiuser' => [$ltiuserid, $platform_id]
@@ -195,7 +210,7 @@ if (!isset($_SESSION['userid'])) {
 $_SESSION['lti_user_id'] = $ltiuserid;
 $_SESSION['userid'] = $localuserid;
 $_SESSION['ltiver'] = '1.3';
-$_SESSION['tzoffset'] = floatval($_POST['tzoffset']);
+$_SESSION['tzoffset'] = Sanitize::onlyFloat($_POST['tzoffset'] ?? 0);
 $_SESSION['time'] = time();
 $_SESSION['started'] = time();
 $tzname = '';
@@ -206,7 +221,7 @@ if ($role !== 'Instructor') {
 }
 require_once __DIR__."/../includes/userprefs.php";
 generateuserprefs($localuserid);
-if (!empty($_POST['tzname'])) {
+if (!empty($_POST['tzname']) && is_string($_POST['tzname'])) {
     $_SESSION['tzname'] = $_POST['tzname'];
  	if (date_default_timezone_set($_SESSION['tzname'])) {
         $tzname = $_SESSION['tzname'];
@@ -218,7 +233,8 @@ $db->set_user_lastaccess($localuserid);
 
 if ($role == 'Instructor' && $localcourse === null) {
     // try looking it up again, now that user connection is established
-    $localcourse = $db->get_local_course($contextid, $launch);
+    $localcourse = $db->get_local_course($contextid, $launch)
+        ?? $db->find_migrated_course_for_teacher($contextid, $launch, intval($localuserid));
 }
 
 if ($role == 'Instructor' && $localcourse === null) {

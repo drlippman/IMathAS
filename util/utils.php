@@ -1,18 +1,27 @@
 <?php
 
+// Admin utilities, including the reset-password form posting to
+// admin/actions.php. Everything that changes data is POST-only, so it's
+// covered by the admin-scope CSRF token.
+// Stopping emulation is posted from index.php, which has only a default
+// token. It's not privileged (it restores the admin's own account), so it
+// uses the default scope, and that request does nothing else.
+$init_csrfp_scope = isset($_POST['unemulateuser']) ? 'default' : 'admin';
 require_once "../init.php";
 require_once '../includes/videodata.php';
 
-if (isset($_SESSION['emulateuseroriginaluser']) && isset($_GET['unemulateuser'])) {
-	$_SESSION['userid'] = $_SESSION['emulateuseroriginaluser'];
-    $userid = $_SESSION['userid'];
-	unset($_SESSION['emulateuseroriginaluser']);
-    //reload prefs for original user
-    require_once "../includes/userprefs.php";
-    generateuserprefs($userid);
-    if (isset($_POST['tzname'])) {
-        $_SESSION['tzname'] = $_POST['tzname'];
-    }
+if (isset($_POST['unemulateuser'])) {
+	if (isset($_SESSION['emulateuseroriginaluser'])) {
+		$_SESSION['userid'] = $_SESSION['emulateuseroriginaluser'];
+		$userid = $_SESSION['userid'];
+		unset($_SESSION['emulateuseroriginaluser']);
+		//reload prefs for original user
+		require_once "../includes/userprefs.php";
+		generateuserprefs($userid);
+		if (isset($_POST['tzname'])) {
+			$_SESSION['tzname'] = $_POST['tzname'];
+		}
+	}
 	header('Location: ' . $GLOBALS['basesiteurl'] . "/index.php?r=" .Sanitize::randomQueryStringParam());
 	exit;
 }
@@ -22,25 +31,6 @@ if (isset($CFG['hooks']['util/utils'])) {
 	require_once $CFG['hooks']['util/utils'];
 }
 
-if ($myrights >= 75 && isset($_GET['emulateuser'])) {
-    $emu_id = Sanitize::onlyInt($_GET['emulateuser']);
-	if ($myrights<100) {
-		$stm = $DBH->prepare("SELECT groupid,rights FROM imas_users WHERE id=?");
-		$stm->execute(array($emu_id));
-        $row = $stm->fetch(PDO::FETCH_ASSOC);
-		if ($row['groupid'] != $groupid) {
-			echo "You can only emulate teachers from your own group";
-			exit;
-		} else if ($row['rights']>$myrights) {
-            echo "Cannot emulate a user of higher rights";
-            exit;
-        }
-	}
-	$_SESSION['emulateuseroriginaluser'] = $userid;
-	$_SESSION['userid'] = $emu_id;
-	header('Location: ' . $GLOBALS['basesiteurl'] . "/index.php?r=" .Sanitize::randomQueryStringParam());
-	exit;
-}
 if ($myrights<100) {
 	echo "You are not authorized to view this page";
 	exit;
@@ -48,21 +38,43 @@ if ($myrights<100) {
 
 $curBreadcrumb = "$breadcrumbbase <a href=\"$imasroot/admin/admin2.php\">Admin</a>\n";
 
-if (isset($_GET['removelti'])) {
-	$id = intval($_GET['removelti']);
+// emulating a user is limited to full admins
+if (isset($_POST['emulateuser'])) {
+	$_SESSION['emulateuseroriginaluser'] = $userid;
+	$_SESSION['userid'] = Sanitize::onlyInt($_POST['emulateuser']);
+	header('Location: ' . $GLOBALS['basesiteurl'] . "/index.php?r=" .Sanitize::randomQueryStringParam());
+	exit;
+}
+if (isset($_GET['form']) && $_GET['form'] == 'emu') {
+	// confirmation form; also linked from admin/userdetails.php with uid set
+	$pagetitle = _('Emulate User');
+	require_once "../header.php";
+	echo '<div class="breadcrumb">'.$curBreadcrumb.' &gt; Emulate User</div>';
+	echo '<form method="post" action="'.$imasroot.'/util/utils.php">';
+	echo '<label>Emulate user with userid: <input type="text" size="5" name="emulateuser" value="';
+	echo isset($_GET['uid']) ? Sanitize::onlyInt($_GET['uid']) : '';
+	echo '"/></label> ';
+	echo '<input type="submit" value="Go"/>';
+	echo '</form>';
+	require_once "../footer.php";
+	exit;
+}
+
+if (isset($_POST['removelti'])) {
+	$id = intval($_POST['removelti']);
 	$stm = $DBH->prepare("DELETE FROM imas_ltiusers WHERE id=:id");
 	$stm->execute(array(':id'=>$id));
 }
-if (isset($_GET['removecourselti'])) {
-	$id = intval($_GET['removecourselti']);
+if (isset($_POST['removecourselti'])) {
+	$id = intval($_POST['removecourselti']);
 	$stm = $DBH->prepare("DELETE FROM imas_lti_courses WHERE id=:id");
 	$stm->execute(array(':id'=>$id));
 }
-if (isset($_GET['fixorphanqs'])) {
+if (isset($_POST['fixorphanqs'])) {
 	//first, try to undelete the unassigned library item for any question with no undeleted library items
 	$query = "UPDATE imas_library_items AS ili JOIN (SELECT qsetid FROM imas_library_items GROUP BY qsetid HAVING min(deleted)=1) AS tofix ON ili.qsetid=tofix.qsetid ";
 	$query .= "JOIN imas_questionset AS iq ON ili.qsetid=iq.id ";
-	$query .= "SET ili.deleted=0 WHERE ili.libid=0 AND iq.deleted=0";
+	$query .= "SET ili.deleted=0,ili.lastmoddate=".time()." WHERE ili.libid=0 AND iq.deleted=0";
 	$stm = $DBH->query($query);
 	$n1 = $stm->rowCount();
 
@@ -80,7 +92,7 @@ if (isset($_GET['fixorphanqs'])) {
 
 	//make unassigned deleted if there's also an undeleted other library
 	$query = "UPDATE imas_library_items AS A JOIN imas_library_items AS B ON A.qsetid=B.qsetid AND A.deleted=0 AND B.deleted=0 ";
-	$query .= "SET A.deleted=1 WHERE A.libid=0 AND B.libid>0";
+	$query .= "SET A.deleted=1,A.lastmoddate=".time()." WHERE A.libid=0 AND B.libid>0";
 	$stm = $DBH->query($query);
 
 	echo '<p>'.($n1+$n2+$n3). ' questions with no libraries fixed</p>';
@@ -108,6 +120,7 @@ if (isset($_POST['setupfcm'])) {
 if (isset($_POST['updatecaption'])) {
 	$vids = array_map('trim', explode(',', $_POST['updatecaption']));
 	$chg = 0;
+	$captionedids = array();
 	foreach ($vids as $vidid) {
 		if (strlen($vidid)!=11 || preg_match('/[^A-Za-z0-9_\-]/',$vidid)) {
 			echo '<p>Invalid video ID</p>';
@@ -126,20 +139,37 @@ if (isset($_POST['updatecaption'])) {
 			$captioned = getCaptionDataByVidId($vidid);
 		}
 		
-		if ($captioned==1 && empty($_POST['skipquestionupdate'])) {
-			$upd = $DBH->prepare("UPDATE imas_questionset SET extref=? WHERE id=?");
-			$stm = $DBH->prepare("SELECT id,extref FROM imas_questionset WHERE extref REGEXP ?");
-			$stm->execute(array(MYSQL_LEFT_WRDBND.$vidid.MYSQL_RIGHT_WRDBND));
-			
-			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-				$parts = explode('~~', $row[1]);
-				foreach ($parts as $k=>$v) {
-					if (preg_match('/\b'.$vidid.'\b/', $v)) {
-						$parts[$k] = preg_replace('/!!0$/', '!!1', $v);
+		if ($captioned==1) {
+			$captionedids[] = $vidid;
+		}
+	}
+	// do all question updates in a single scan, after the caption lookups
+	if (count($captionedids) > 0 && empty($_POST['skipquestionupdate'])) {
+		$likes = array();
+		$likeparams = array();
+		foreach ($captionedids as $vidid) {
+			$likes[] = 'extref LIKE ?';
+			$likeparams[] = '%'.str_replace('_', '\\_', $vidid).'%';
+		}
+		$idregex = '/\b(?:'.implode('|', array_map('preg_quote', $captionedids)).')\b/';
+		$upd = $DBH->prepare("UPDATE imas_questionset SET extref=?,lastmoddate=? WHERE id=?");
+		$stm = $DBH->prepare("SELECT id,extref FROM imas_questionset WHERE ".implode(' OR ', $likes));
+		$stm->execute($likeparams);
+
+		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+			$parts = explode('~~', $row[1]);
+			$changed = false;
+			foreach ($parts as $k=>$v) {
+				if (preg_match($idregex, $v)) {
+					$newv = preg_replace('/!!0$/', '!!1', $v);
+					if ($newv !== $v) {
+						$parts[$k] = $newv;
+						$changed = true;
 					}
 				}
-				$newextref = implode('~~', $parts);
-				$upd->execute(array($newextref, $row[0]));
+			}
+			if ($changed) {
+				$upd->execute(array(implode('~~', $parts), time(), $row[0]));
 				$chg += $upd->rowCount();
 			}
 		}
@@ -153,7 +183,7 @@ if (isset($_POST['updatecaptionbyqids'])) {
 		echo "Must provide question IDs";
 		exit;
 	}
-	$upd = $DBH->prepare('UPDATE imas_questionset SET extref=? WHERE id=?');
+	$upd = $DBH->prepare('UPDATE imas_questionset SET extref=?,lastmoddate=? WHERE id=?');
 	$ph = Sanitize::generateQueryPlaceholders($qids);
 	$stm = $DBH->prepare("SELECT id,extref FROM imas_questionset WHERE id IN ($ph)");
 	$stm->execute($qids);
@@ -166,7 +196,7 @@ if (isset($_POST['updatecaptionbyqids'])) {
 			if ($parts[2] == 0) { // not captioned. if it's a video getvideoid will tell
 				$vidid = getvideoid($parts[1]);
 				if ($vidid !== '') {
-					$captioned = getCaptionDataByVidId($vidid);
+					$captioned = getCaptionDataByVidId($vidid, true);
 					if ($captioned == 1) {
 						$parts[2] = 1;
 						$extrefs[$k] = implode('!!', $parts);
@@ -177,7 +207,7 @@ if (isset($_POST['updatecaptionbyqids'])) {
 		}
 		if ($changed) {
 			$updatedcnt++;
-			$upd->execute([implode('~~', $extrefs), $row['id']]);
+			$upd->execute([implode('~~', $extrefs), time(), $row['id']]);
 		}
 	}
 	
@@ -216,7 +246,7 @@ if (isset($_FILES['importcaptions'])) {
 	exit;
 }
 
-if (isset($_GET['fixdupgrades'])) {
+if (isset($_POST['fixdupgrades'])) {
 	$query = 'DELETE imas_grades FROM imas_grades JOIN ';
 	$query .= "(SELECT min(id) as minid,refid FROM imas_grades WHERE gradetype='forum' AND refid>0 GROUP BY refid having count(id)>1) AS duplic ";
 	$query .= "ON imas_grades.refid=duplic.refid AND imas_grades.gradetype='forum' WHERE imas_grades.id > duplic.minid";
@@ -242,7 +272,12 @@ if (isset($_POST['action']) && $_POST['action']=='jumptoitem') {
 		$aid = Sanitize::onlyInt($_POST['aid']);
 		$stm = $DBH->prepare("SELECT courseid,ver FROM imas_assessments WHERE id=?");
 		$stm->execute(array($aid));
-		list($destcid,$aver) = $stm->fetch(PDO::FETCH_NUM);
+		$row = $stm->fetch(PDO::FETCH_NUM);
+		if ($row === false) {
+			echo 'Invalid assessment ID';
+			exit;
+		}
+		list($destcid,$aver) = $row;
         if ($aver > 1) {
 		    header('Location: ' . $GLOBALS['basesiteurl'] . "/course/addassessment2.php?cid=".Sanitize::onlyInt($destcid)."&id=".$aid."&r=".Sanitize::randomQueryStringParam());
         } else {
@@ -286,17 +321,7 @@ if (isset($_GET['listadmins'])) {
 if (isset($_GET['form'])) {
 	$curBreadcrumb = $curBreadcrumb . " &gt; <a href=\"$imasroot/util/utils.php\">Utils</a> \n";
 
-	if ($_GET['form']=='emu') {
-		$pagetitle = _('Emulate User');
-		require_once "../header.php";
-		echo '<div class="breadcrumb">'.$curBreadcrumb.' &gt; Emulate User</div>';
-		echo '<form method="post" action="'.$imasroot.'/admin/actions.php">';
-		echo '<input type=hidden name=action value="emulateuser" />';
-		echo 'Emulate user with userid: <input type="text" size="5" name="uid"/>';
-		echo '<input type="submit" value="Go"/>';
-		echo '</form>';
-		require_once "../footer.php";
-	} else if ($_GET['form']=='jumptoitem') {
+	if ($_GET['form']=='jumptoitem') {
 		$pagetitle = _('Jump to Item');
 		require_once "../header.php";
 		echo '<div class="breadcrumb">'.$curBreadcrumb.' &gt; Jump to Item</div>';
@@ -417,8 +442,6 @@ if (isset($_GET['form'])) {
 				$lti_stm = $DBH->prepare("SELECT org,id,ltiuserid FROM imas_ltiusers WHERE userid=:userid");
 				while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 					echo '<p><b><span class="pii-full-name">'.Sanitize::encodeStringForDisplay($row['LastName']).', '.Sanitize::encodeStringForDisplay($row['FirstName']).'</span></b></p>';
-					echo '<form method="post" action="../admin/actions.php?id='.Sanitize::encodeUrlParam($row['id']).'">';
-					echo '<input type=hidden name=action value="resetpwd" />';
 					echo '<ul><li>Username: <a href="../admin/admin2.php?showcourses='.Sanitize::encodeUrlParam($row['id']).'"><span class="pii-username">'.Sanitize::encodeStringForDisplay($row['SID']).'</span></a></li>';
 					echo '<li>ID: '.$row['id'].'</li>';
 					if ($row['name']!=null) {
@@ -434,11 +457,14 @@ if (isset($_GET['form'])) {
 							echo '<li>Parent Group: '.Sanitize::encodeStringForDisplay($r[0]).'</li>';
 						}
 					}
-					echo '<li><a href="utils.php?emulateuser='.Sanitize::encodeUrlParam($row['id']).'">Emulate User</li>';
+					echo '<li><form method="post" action="utils.php" style="display:inline">';
+					echo '<button type="submit" class="linkbutton" name="emulateuser" value="'.Sanitize::onlyInt($row['id']).'">Emulate User</button></form></li>';
 					echo '<li>Email: <span class="pii-email">'.Sanitize::encodeStringForDisplay($row['email']).'</span></li>';
 					echo '<li>Last Login: '.tzdate("n/j/y g:ia", $row['lastaccess']).'</li>';
 					echo '<li>Rights: '.Sanitize::encodeStringForDisplay($row['rights']).' <a href="'.$imasroot.'/admin/forms.php?action=chgrights&id='.Sanitize::encodeUrlParam($row['id']).'">[edit]</a></li>';
-					echo '<li>Reset Password to <input type="text" name="newpw"/> <input type="submit" value="'._('Go').'"/></li>';
+					echo '<li><form method="post" action="../admin/actions.php?id='.Sanitize::encodeUrlParam($row['id']).'" style="display:inline">';
+					echo '<input type=hidden name=action value="resetpwd" />';
+					echo '<label>Reset Password to <input type="text" name="newpw"/></label> <input type="submit" value="'._('Go').'"/></form></li>';
 					$stu_stm->execute(array(':userid'=>$row['id']));
 					if ($stu_stm->rowCount()>0) {
 						echo '<li>Enrolled as student in: <ul>';
@@ -469,7 +495,7 @@ if (isset($_GET['form'])) {
 					if ($lti_stm->rowCount()>0) {
 						echo '<li>LTI user connections: <ul>';
 						while ($r = $lti_stm->fetch(PDO::FETCH_NUM)) {
-							echo '<li>key:'.Sanitize::encodeStringForDisplay(substr($r[0],0,strpos($r[0],':'))).', remote userid:'.Sanitize::encodeStringForDisplay($r[2]).' <a href="utils.php?removelti='.Sanitize::encodeUrlParam($r[1]).'">Remove connection</a></li>';
+							echo '<li>key:'.Sanitize::encodeStringForDisplay(substr($r[0],0,strpos($r[0],':'))).', remote userid:'.Sanitize::encodeStringForDisplay($r[2]).' <form method="post" action="utils.php" style="display:inline"><button type="submit" class="linkbutton" name="removelti" value="'.Sanitize::onlyInt($r[1]).'">Remove connection</button></form></li>';
 						}
 						echo '</ul></li>';
 					}
@@ -481,13 +507,12 @@ if (isset($_GET['form'])) {
 						if ($lti_c_stm->rowCount()>0) {
 							echo '<li>LTI course connections: <ul>';
 							while ($r = $lti_c_stm->fetch(PDO::FETCH_NUM)) {
-								echo '<li>Course: '.Sanitize::encodeStringForDisplay($r[2]).', key:'.Sanitize::encodeStringForDisplay(substr($r[0],0,strpos($r[0],':'))).', context:'.Sanitize::encodeStringForDisplay($r[3]).' <a href="utils.php?removecourselti='.Sanitize::encodeUrlParam($r[1]).'">Remove connection</a></li>';
+								echo '<li>Course: '.Sanitize::encodeStringForDisplay($r[2]).', key:'.Sanitize::encodeStringForDisplay(substr($r[0],0,strpos($r[0],':'))).', context:'.Sanitize::encodeStringForDisplay($r[3]).' <form method="post" action="utils.php" style="display:inline"><button type="submit" class="linkbutton" name="removecourselti" value="'.Sanitize::onlyInt($r[1]).'">Remove connection</button></form></li>';
 							}
 							echo '</ul></li>';
 						}
 					}
 					echo '</ul>';
-					echo '</form>';
 				}
 			}
 
@@ -528,8 +553,8 @@ if (isset($_GET['form'])) {
 	echo '<a href="utils.php?form=importcaptions">Import to Captions database</a><br/>';
 	echo '<a href="replaceurls.php">Replace URLS</a><br/>';
 	echo '<a href="utils.php?form=rescue">Recover lost items</a><br/>';
-	echo '<a href="utils.php?fixorphanqs=true">Fix orphaned questions</a><br/>';
-	echo '<a href="utils.php?fixdupgrades=true">Fix duplicate forum grades</a><br/>';
+	echo '<form method="post" action="utils.php" style="display:inline"><button type="submit" class="linkbutton" name="fixorphanqs" value="1">Fix orphaned questions</button></form><br/>';
+	echo '<form method="post" action="utils.php" style="display:inline"><button type="submit" class="linkbutton" name="fixdupgrades" value="1">Fix duplicate forum grades</button></form><br/>';
 	echo '<a href="utils.php?form=emu">Emulate User</a><br/>';
 	echo '<a href="utils.php?listadmins=true">List Admins</a><br/>';
 	echo '<a href="listextref.php">List ExtRefs</a><br/>';
@@ -541,6 +566,9 @@ if (isset($_GET['form'])) {
 	echo '<a href="itemsearch.php">Search inline/linked items</a><br/>';
     echo '<a href="utils.php?form=setupfcm">Set up FCM for push notifications</a><br/>';
 	echo '<a href="ipeds_admin.php">Edit IPEDS</a><br/>';
+	if (!empty($CFG['LTI']['usequeue'])) {
+		echo '<a href="ltiqueuestatus.php">LTI queue check</a><br/>';
+	}
 	require_once "../footer.php";
 }
 ?>

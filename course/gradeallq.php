@@ -14,27 +14,25 @@
 		exit;
 	}
 
-	$cid = Sanitize::courseId($_GET['cid']);
-	$stu = $_GET['stu'];
-	if (isset($_GET['gbmode']) && $_GET['gbmode']!='') {
-	$gbmode = $_GET['gbmode'];
-	} else if (isset($_SESSION[$cid.'gbmode'])) {
-		$gbmode =  $_SESSION[$cid.'gbmode'];
-	} else {
-		$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-		$stm->execute(array(':courseid'=>$cid));
-		$gbmode = $stm->fetchColumn(0);
-	}
-	$hidelocked = ((floor($gbmode/100)%10&2)); //0: show locked, 1: hide locked
-	$aid = Sanitize::onlyInt($_GET['aid']);
-	$qid = Sanitize::onlyInt($_GET['qid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$stu = Sanitize::onlyInt($_GET['stu'] ?? 0);
+	require_once "../includes/gbmode.php";
+	$gbmode = loadGbMode($cid, true, false);
+	$hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+	$qid = Sanitize::onlyInt($_GET['qid'] ?? 0);
 	if (isset($_GET['ver'])) {
 		$ver = $_GET['ver'];
 	} else {
 		$ver = 'graded';
 	}
-	if (isset($_GET['page'])) {
-		$page = intval($_GET['page']);
+	if (isset($_GET['page']) && $_GET['page'] !== '') {
+		$page = Sanitize::onlyInt($_GET['page']);
+		if ($page < -1) {
+			$page = -1;
+		} else if ($page > 100000) {
+			$page = 100000;
+		}
 	} else {
 		$page = -1;
 	}
@@ -51,11 +49,12 @@
 
 	$stm = $DBH->prepare("SELECT name,defpoints,isgroup,groupsetid,deffeedbacktext,courseid,tutoredit FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-	list($aname,$defpoints,$isgroup,$groupsetid,$deffbtext,$assesscourseid,$tutoredit) = $stm->fetch(PDO::FETCH_NUM);
-	if ($assesscourseid != $cid) {
+	$row = $stm->fetch(PDO::FETCH_NUM);
+	if ($row === false || $row[5] != $cid) {
 		echo "Invalid assessment ID";
 		exit;
 	}
+	list($aname,$defpoints,$isgroup,$groupsetid,$deffbtext,$assesscourseid,$tutoredit) = $row;
 	if ($istutor && $tutoredit==2) {
 		require_once "../header.php";
 		echo "You not have access to view scores for this assessment";
@@ -125,7 +124,9 @@
 		}
 		$cnt = 0;
 		$updatedata = array();
+		require_once "../includes/checkdata.php";
 		while($line=$stm->fetch(PDO::FETCH_ASSOC)) {
+			if (isset($tutorid) && !tutor_can_access_user($line['userid'], $cid)) { continue; }
 			$GLOBALS['assessver'] = $line['ver'];
 			$feedback = json_decode($line['feedback'], true);
 			if ($feedback === null) {
@@ -293,7 +294,7 @@
 	}
 
 	$useeditor='review';
-	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=090725"></script>';
+	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=120926"></script>';
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
 	$placeinhead .= "<script type=\"text/javascript\">";
 	$placeinhead .= 'function jumptostu() { ';
@@ -413,7 +414,7 @@
 		$qarr[':section'] = $secfilter;
 	}
 	$query .= "ORDER BY imas_users.LastName,imas_users.FirstName";
-	if ($page != -1) {
+	if ($page >= 0) {
 		$page = intval($page);
 		$query .= " LIMIT $page,1";
 	}
@@ -610,13 +611,13 @@
 					  $togr[] = Sanitize::onlyInt($k);
 					}
 				}
-				echo '<br/>Quick grade: <a href="#" class="fullcredlink" onclick="quickgrade('.$cnt.',0,\'scorebox\','.count($prts).',['.$answeights.']);return false;">Full credit all parts</a>';
+				echo '<br/>Quick grade: <button type="button" class="linkbutton fullcredlink" onclick="quickgrade('.$cnt.',0,\'scorebox\','.count($prts).',['.$answeights.']);return false;">Full credit all parts</button>';
 				if (count($togr)>0) {
 					$togr = implode(',',$togr);
-					echo ' | <a href="#" onclick="quickgrade('.$cnt.',1,\'scorebox\',['.$togr.'],['.$answeights.']);return false;">Full credit all manually-graded parts</a>';
+					echo ' | <button type="button" class="linkbutton" onclick="quickgrade('.$cnt.',1,\'scorebox\',['.$togr.'],['.$answeights.']);return false;">Full credit all manually-graded parts</button>';
 				}
 			} else if ($canedit) {
-				echo '<br/>Quick grade: <a href="#" class="fullcredlink" onclick="quicksetscore(\'scorebox' . $cnt .'\','.Sanitize::onlyInt($points).',this);return false;">Full credit</a> <span class=quickfb></span>';
+				echo '<br/>Quick grade: <button type="button" class="linkbutton fullcredlink" onclick="quicksetscore(\'scorebox' . $cnt .'\','.Sanitize::onlyInt($points).',this);return false;">Full credit</button> <span class=quickfb></span>';
 			}
 			$laarr = explode('##',$la[$loc]);
 			if (count($laarr)>1) {

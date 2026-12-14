@@ -13,6 +13,7 @@
 
 
 require_once "../../init.php";
+require_once __DIR__ . "/../helpers.php";
 
 if (($myrights < 100 && empty($CFG['LTI']['useradd13'])) || $myrights < 40) {
   exit;
@@ -40,6 +41,14 @@ if (!empty($_POST['lms']) &&
     if (empty($_POST[$lms.'_authserver'])) {
       $_POST[$lms.'_authserver'] = '';
     }
+
+  if (!lti_is_safe_url(trim($_POST[$lms.'_keyseturl'])) ||
+      !lti_is_safe_url(trim($_POST[$lms.'_tokenurl'])) ||
+      !lti_is_safe_return_url(trim($_POST[$lms.'_authurl']))
+  ) {
+    echo 'Error: platform endpoint URLs must be valid public HTTPS URLs';
+    exit;
+  }
 
   // check if already exists
   $stm = $DBH->prepare("SELECT * FROM imas_lti_platforms WHERE issuer=? AND client_id=?");
@@ -99,9 +108,10 @@ echo '<div class=breadcrumb>'.$breadcrumbbase;
 echo '<a href="../../admin/admin2.php">'._('Admin').'</a> ';
 echo '&gt; '._('LTI 1.3 Platforms').'</div>';
 
-$domain = Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']);
+$baseurlparts = parse_url($GLOBALS['basesiteurl']);
+$domain = $baseurlparts['host'] . (isset($baseurlparts['port']) ? ':' . $baseurlparts['port'] : '');
 
-$domainsite = $httpmode . Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']);
+$domainsite = $baseurlparts['scheme'] . '://' . $domain;
 
 echo '<h1>'._('LTI 1.3 Platforms').'</h1>';
 

@@ -42,9 +42,11 @@ $uid = Sanitize::onlyInt($_GET['uid']);
 $type = Sanitize::simpleString($_POST['type']);
 $keepver = Sanitize::onlyInt($_POST['keepver']);
 if ($type == 'attempt' || $type == 'qver') {
+  check_for_required('POST', array('aver'));
   $aver = Sanitize::onlyInt($_POST['aver']);
 }
 if ($type == 'qver') {
+  check_for_required('POST', array('qn', 'qver'));
   $qn = Sanitize::onlyInt($_POST['qn']);
   $qver = Sanitize::onlyInt($_POST['qver']);
 }
@@ -54,6 +56,11 @@ $assess_info = new AssessInfo($DBH, $aid, $cid, false);
 if ($istutor) {
   $tutoredit = $assess_info->getSetting('tutoredit');
   if (($tutoredit&1) != 1) { // no Access for editing scores
+    echo '{"error": "no_access"}';
+    exit;
+  }
+  require_once '../includes/checkdata.php';
+  if (!tutor_can_access_user($uid, $cid)) {
     echo '{"error": "no_access"}';
     exit;
   }

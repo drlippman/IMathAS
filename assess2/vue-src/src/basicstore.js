@@ -1,6 +1,7 @@
 import { reactive, nextTick } from 'vue';
 import Router from './router';
 import { mapInterquestionTexts, mapInterquestionPages } from '@/mixins/maptexts';
+import { partTriesMax, detailParts } from '@/partTries';
 
 export const store = reactive({
   assessInfo: null,
@@ -14,7 +15,6 @@ export const store = reactive({
   autoSaving: false,
   errorMsg: null,
   confirmObj: null,
-  lastLoaded: [],
   inProgress: false,
   autosaveQueue: {},
   autosaveTimeactive: {},
@@ -23,15 +23,11 @@ export const store = reactive({
   initValues: {},
   initTimes: {},
   work: {},
-  autosaveTimer: null,
   somethingDirty: false,
   noUnload: false,
-  timelimit_timer: null,
   timelimit_expired: false,
   timelimit_grace_expired: false,
   timelimit_restricted: 0,
-  enddate_timer: null,
-  showwork_timer: null,
   showwork_expired: false,
   show_enddate_dialog: false,
   inPrintView: false,
@@ -47,8 +43,24 @@ export const store = reactive({
     questionTimelimit: 60
   },
   livepollStuCnt: 0,
-  livepollResults: {}
+  livepollResults: {},
+  claimOffline: false, // heartbeat failing; cover the questions
+  claimLost: false // another session took over this attempt
 });
+
+// non-reactive state: nothing renders or watches these
+let autosaveTimer = null;
+let timelimitTimer = null;
+let enddateTimer = null;
+let showworkTimer = null;
+const lastLoadedTimes = [];
+
+// single-session heartbeat state
+let heartbeatTimer = null;
+let heartbeatCheckTimer = null;
+let heartbeatVisHandler = null;
+let heartbeatAjaxHandler = null;
+let heartbeatLeaveHandler = null;
 
 export const actions = {
   loadAssessData (callback, doreset) {
@@ -79,7 +91,7 @@ export const actions = {
         // reset store
         store.inProgress = false;
         store.timelimit_expired = false;
-        clearTimeout(store.timelimit_timer);
+        clearTimeout(timelimitTimer);
         // parse response
         response = this.processSettings(response);
         store.assessInfo = response;
@@ -139,6 +151,9 @@ export const actions = {
         store.timeActivated = {};
         store.work = {};
         store.inAssess = true;
+        if (response.claim_heartbeat) {
+          this.startHeartbeat(response.claim_heartbeat, response.claim_overlay);
+        }
         // route to correct display
         if (response.error) {
           this.handleError(response.error);
@@ -444,16 +459,28 @@ export const actions = {
         store.inTransit = false;
       });
   },
-  submitQuestion (qns, endattempt, force) {
+  submitQuestion (qns, endattempt, force, sandboxFlushed) {
     store.somethingDirty = false;
     this.clearAutosaveTimer();
     if (store.inTransit) {
-      window.setTimeout(() => this.submitQuestion(qns, endattempt, force), 20);
+      window.setTimeout(() => this.submitQuestion(qns, endattempt, force, sandboxFlushed), 20);
       return;
     }
     store.inTransit = true;
     if (typeof qns !== 'object') {
       qns = [qns];
+    }
+
+    // questions in the question sandbox (iframes) send their final values first
+    if (!sandboxFlushed && window.imathasAssess.flushSandboxes) {
+      const flush = window.imathasAssess.flushSandboxes(qns);
+      if (flush) {
+        flush.then(() => {
+          store.inTransit = false;
+          this.submitQuestion(qns, endattempt, force, true);
+        });
+        return;
+      }
     }
 
     this.prepForSave(qns);
@@ -539,7 +566,7 @@ export const actions = {
       if (store.work[qn] && store.work[qn] !== actions.getInitValue(qn, 'sw' + qn)) {
         data.append('sw' + qn, store.work[qn]);
       }
-      lastLoaded[k] = store.lastLoaded[qn].getTime();
+      lastLoaded[k] = lastLoadedTimes[qn].getTime();
     }
     data.append('toscoreqn', JSON.stringify(changedQuestions));
     data.append('timeactive', timeactive.join(','));
@@ -678,8 +705,8 @@ export const actions = {
       store.autosaveQueue[qn].push(partnum);
     }
     store.autosaveTimeactive[qn] = timeactive;
-    if (store.autosaveTimer === null) {
-      store.autosaveTimer = window.setTimeout(() => { this.submitAutosave(true); }, 60 * 1000);
+    if (autosaveTimer === null) {
+      autosaveTimer = window.setTimeout(() => { this.submitAutosave(true); }, 60 * 1000);
     }
   },
   clearAutosave (qns) {
@@ -693,8 +720,8 @@ export const actions = {
     }
   },
   clearAutosaveTimer () {
-    window.clearTimeout(store.autosaveTimer);
-    store.autosaveTimer = null;
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = null;
   },
   addAutosaveData (data, skip) {
     skip = skip || [];
@@ -750,7 +777,7 @@ export const actions = {
             }
           }
         });
-        lastLoaded[qn] = store.lastLoaded[qn].getTime();
+        lastLoaded[qn] = lastLoadedTimes[qn].getTime();
       }
     }
     data.append('autosave-tosaveqn', JSON.stringify(tosaveqn));
@@ -1120,6 +1147,24 @@ export const actions = {
       return store.initValues[qn][fieldname];
     }
   },
+  /*
+   * Compare two HTML strings by parsed DOM, so differences in entity
+   * encoding (&amp;), attribute order, and self-closing slashes are ignored.
+   */
+  htmlEquivalent (a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string' ||
+      a.indexOf('<') === -1 || b.indexOf('<') === -1
+    ) {
+      return false;
+    }
+    // DOMParser gives an inert document: no scripts run, no resources load
+    const parser = new DOMParser();
+    const d1 = parser.parseFromString(a.trim(), 'text/html').body;
+    const d2 = parser.parseFromString(b.trim(), 'text/html').body;
+    d1.normalize();
+    d2.normalize();
+    return d1.isEqualNode(d2);
+  },
   clearInitValue (qn) {
     store.initValues[qn] = {};
   },
@@ -1172,7 +1217,10 @@ export const actions = {
           } else if (el.type === 'file' && document.getElementById(el.name + '-autosave') !== null) {
             thisChanged = true; // file with autosave input
           } else {
-            if (el.value.trim() !== actions.getInitValue(qn, el.name) && el.value.trim() !== '') {
+            const curVal = el.value.trim();
+            if (curVal !== '' && curVal !== actions.getInitValue(qn, el.name) &&
+              !(el.tagName === 'TEXTAREA' && actions.htmlEquivalent(curVal, actions.getInitValue(qn, el.name)))
+            ) {
               thisChanged = true;
             }
           }
@@ -1214,7 +1262,124 @@ export const actions = {
     }
     return changed;
   },
+  // Timed/passworded assessments: only one session may own the attempt. The
+  // server refuses other sessions once they've taken over, but the page would
+  // keep showing the questions, so we ping regularly and cover the page if
+  // the pings fail or the attempt has been claimed elsewhere. The overlay delay
+  // is shorter than the server's stale time, so the questions are always
+  // covered before another session can take over.
+  startHeartbeat (interval, overlayAfter) {
+    this.stopHeartbeat();
+    store.claimOffline = false;
+    store.claimLost = false;
+    // monotonic clock, so changing the system clock doesn't help
+    let lastOk = performance.now();
+    const check = () => {
+      if (!store.inProgress) {
+        this.stopHeartbeat();
+        return;
+      }
+      store.claimOffline = (performance.now() - lastOk > overlayAfter * 1000);
+    };
+    const beat = () => {
+      if (!store.inProgress) {
+        this.stopHeartbeat();
+        return;
+      }
+      window.$.ajax({
+        url: store.APIbase + 'heartbeat.php' + store.queryString,
+        dataType: 'json',
+        xhrFields: {
+          withCredentials: true
+        },
+        crossDomain: true
+      })
+        .done(response => {
+          if (response.hasOwnProperty('error')) {
+            if (response.error === 'attempt_in_use') {
+              this.handleError(response.error);
+            } else if (response.error === 'no_session') {
+              store.errorMsg = null;
+              this.handleError(response.error);
+            }
+            return;
+          }
+          lastOk = performance.now();
+          store.claimOffline = false;
+        })
+        .always(() => {
+          check();
+          schedule(); // retry after failures too
+        });
+    };
+    // (re)start the countdown to the next ping
+    const schedule = () => {
+      if (heartbeatAjaxHandler === null) {
+        return; // stopped
+      }
+      window.clearTimeout(heartbeatTimer);
+      heartbeatTimer = window.setTimeout(beat, interval * 1000);
+    };
+    // Successful requests to endpoints that verify the claim (common_start.php)
+    // refresh it server-side, so they count as a heartbeat and push back the
+    // next ping.
+    heartbeatAjaxHandler = (event, xhr, settings, data) => {
+      const url = settings.url || '';
+      if (url.indexOf(store.APIbase) === 0 &&
+        url.indexOf('loadassess.php') === -1 && // doesn't check the claim
+        data && typeof data === 'object' && !data.hasOwnProperty('error')
+      ) {
+        lastOk = performance.now();
+        store.claimOffline = false;
+        schedule();
+      }
+    };
+    window.$(document).on('ajaxSuccess', heartbeatAjaxHandler);
+    schedule();
+    heartbeatCheckTimer = window.setInterval(check, 5000);
+    // background tabs throttle timers, and sleeping devices stop them
+    heartbeatVisHandler = () => {
+      if (document.visibilityState === 'visible') {
+        check();
+        beat();
+      }
+    };
+    document.addEventListener('visibilitychange', heartbeatVisHandler);
+    // release the claim when leaving the page, so the student can pick the
+    // assessment back up elsewhere without waiting for it to go stale
+    heartbeatLeaveHandler = () => {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon(store.APIbase + 'releaseclaim.php' + store.queryString);
+      }
+    };
+    window.addEventListener('pagehide', heartbeatLeaveHandler);
+  },
+  stopHeartbeat () {
+    window.clearTimeout(heartbeatTimer);
+    window.clearInterval(heartbeatCheckTimer);
+    heartbeatTimer = null;
+    heartbeatCheckTimer = null;
+    if (heartbeatAjaxHandler !== null) {
+      window.$(document).off('ajaxSuccess', heartbeatAjaxHandler);
+      heartbeatAjaxHandler = null;
+    }
+    if (heartbeatVisHandler !== null) {
+      document.removeEventListener('visibilitychange', heartbeatVisHandler);
+      heartbeatVisHandler = null;
+    }
+    if (heartbeatLeaveHandler !== null) {
+      window.removeEventListener('pagehide', heartbeatLeaveHandler);
+      heartbeatLeaveHandler = null;
+    }
+    store.claimOffline = false;
+  },
   handleError (error) {
+    if (error === 'attempt_in_use' && store.inProgress) {
+      // lost the attempt mid-way; permanent overlay, not a dismissable dialog
+      this.stopHeartbeat();
+      store.claimLost = true;
+      return;
+    }
     if (store.assessInfo?.is_lti &&
       error === 'no_session'
     ) {
@@ -1284,16 +1449,25 @@ export const actions = {
         data.questions[i].canretry = (thisq.try < thisq.tries_max);
         data.questions[i].canretry_primary = data.questions[i].canretry;
         data.questions[i].tries_remaining = thisq.tries_max - thisq.try;
+        // whether any part with value has been tried; question-level try
+        // is the min over parts, so is 0 until all parts are tried
+        data.questions[i].some_parts_tried = false;
         if (!data.questions[i].did_jump_to_ans && thisq.hasOwnProperty('parts')) {
           let trymin = 1e10;
           let trymax = 0;
           let canretrydet = false;
-          for (const pn in thisq.parts) {
-            const remaining = thisq.tries_max - thisq.parts[pn].try;
+          let canretryany = false;
+          let sometried = false;
+          // before any tries, parts only has part 0; with per-part try
+          // limits, this includes the untried parts too
+          const parts = detailParts(thisq);
+          for (const pn in parts) {
+            const part = parts[pn];
+            const remaining = partTriesMax(thisq, pn) - part.try;
             const parthasnoval = (thisq.hasOwnProperty('answeights') &&
              parseFloat(thisq.answeights[pn]) === 0) ||
-              (thisq.parts[pn].hasOwnProperty('points_possible') &&
-              parseFloat(thisq.parts[pn].points_possible) === 0);
+              (part.hasOwnProperty('points_possible') &&
+              parseFloat(part.points_possible) === 0);
             // fixed for if answeights[0] = 0 on first load
             if (remaining < trymin && (!parthasnoval || (parseInt(pn) === 0 && parseInt(thisq.try) === 0))) {
               trymin = remaining;
@@ -1301,16 +1475,29 @@ export const actions = {
             if (remaining > trymax && (!parthasnoval || (parseInt(pn) === 0 && parseInt(thisq.try) === 0))) {
               trymax = remaining;
             }
+            if (remaining > 0 && !parthasnoval) {
+              canretryany = true;
+            }
+            if (part.try > 0 && !parthasnoval) {
+              sometried = true;
+            }
             if (remaining > 0 &&
-              (!thisq.parts[pn].hasOwnProperty('rawscore') ||
-                thisq.parts[pn].rawscore < 1 ||
-                thisq.parts[pn].req_manual
+              (!part.hasOwnProperty('rawscore') ||
+                part.rawscore < 1 ||
+                part.req_manual
               )
             ) {
               canretrydet = true;
             }
           }
           data.questions[i].canretry_primary = canretrydet;
+          data.questions[i].some_parts_tried = sometried;
+          if (thisq.tries_max_parts) {
+            // per-part try limits: question-level try (the min over parts)
+            // can't be compared against tries_max
+            data.questions[i].canretry = canretryany;
+            data.questions[i].tries_remaining = trymax;
+          }
           if (trymin !== trymax) {
             data.questions[i].tries_remaining_range = [trymin, trymax];
           }
@@ -1323,7 +1510,7 @@ export const actions = {
           data.questions[i].regens_remaining = 0;
         }
         data.questions[i].has_details = (thisq.hasOwnProperty('parts') && (
-          thisq.parts.length > 1 || (
+          detailParts(thisq).length > 1 || (
             thisq.parts[0].hasOwnProperty('penalties') &&
             thisq.parts[0].penalties.length > 0
           ))
@@ -1343,7 +1530,7 @@ export const actions = {
           data.questions[i].jsparams.hasseqnext = false;
         }
 
-        store.lastLoaded[i] = new Date();
+        lastLoadedTimes[i] = new Date();
       }
     }
     if (data.hasOwnProperty('showscores')) {
@@ -1356,30 +1543,30 @@ export const actions = {
       store.enableMQ = data.enableMQ;
     }
     if (data.hasOwnProperty('enddate_in') && data.enddate_in > 0 &&
-      store.timelimit_timer === null &&
+      timelimitTimer === null &&
       data.enddate_in < 20 * 24 * 60 * 60 // over 20 days causes int overlow
     ) {
-      window.clearTimeout(store.enddate_timer);
+      window.clearTimeout(enddateTimer);
       const now = new Date().getTime();
       const dueat = data.enddate_in * 1000;
       data.enddate_local = now + dueat;
-      store.enddate_timer = setTimeout(() => { this.handleDueDate(); }, dueat);
+      enddateTimer = setTimeout(() => { this.handleDueDate(); }, dueat);
     }
     if (data.hasOwnProperty('showwork_cutoff_in')) {
-      window.clearTimeout(store.showwork_timer);
+      window.clearTimeout(showworkTimer);
       const now = new Date().getTime();
       const expires = data.showwork_cutoff_in * 1000;
       data.showwork_local_cutoff_expires = now + expires;
       if (expires > 0) {
-        store.showwork_timer = setTimeout(() => { this.handleShowworklimitUp(); }, expires);
+        showworkTimer = setTimeout(() => { this.handleShowworklimitUp(); }, expires);
         store.showwork_expired = false;
       } else {
         store.showwork_expired = true;
       }
     }
     if (data.hasOwnProperty('timelimit_expiresin')) {
-      window.clearTimeout(store.timelimit_timer);
-      window.clearTimeout(store.enddate_timer); // no need for it w timelimit timer
+      window.clearTimeout(timelimitTimer);
+      window.clearTimeout(enddateTimer); // no need for it w timelimit timer
       const now = new Date().getTime();
       if (data.hasOwnProperty('timelimit_expires')) {
         if (data.timelimit_expires === data.enddate) {
@@ -1399,9 +1586,9 @@ export const actions = {
       }
       if (expires > 0) {
         if (data.timelimit_gracein > 0) {
-          store.timelimit_timer = setTimeout(() => { this.handleTimelimitUp(); }, grace);
+          timelimitTimer = setTimeout(() => { this.handleTimelimitUp(); }, grace);
         } else {
-          store.timelimit_timer = setTimeout(() => { this.handleTimelimitUp(); }, expires);
+          timelimitTimer = setTimeout(() => { this.handleTimelimitUp(); }, expires);
         }
         store.timelimit_expired = false;
         store.timelimit_grace_expired = false;
@@ -1410,7 +1597,7 @@ export const actions = {
         store.timelimit_grace_expired = true;
         if (data.timelimit_gracein > 0) {
           if (grace > 0) {
-            store.timelimit_timer = setTimeout(() => { this.handleTimelimitUp(); }, grace);
+            timelimitTimer = setTimeout(() => { this.handleTimelimitUp(); }, grace);
             store.timelimit_grace_expired = false;
           }
         }

@@ -25,10 +25,22 @@ $isActualTeacher = $isteacher && !isset($instrPreviewId);
 $isRealStudent = (isset($studentid) && !isset($_SESSION['stuview']));
 
 if (!$isRealStudent) {
-  $studentinfo = array('latepasses' => 0, 'timelimitmult' => 1);
+  // section whose dates apply (a section-limited tutor's, else none), so loadException can skip a lookup
+  require_once __DIR__ . '/../includes/sectiondates.php';
+  $studentinfo = array(
+    'latepasses' => 0,
+    'timelimitmult' => 1,
+    'section' => currentDateSection()
+  );
 }
 
-// extend time for uploads
+// If another session owns this attempt (timed/passworded assessments), refuse.
+// startassess and loadassess set $skipClaimCheck: startassess makes the claim
+// itself, and loadassess returns only settings, no question content.
+if ($isRealStudent && empty($skipClaimCheck) && !empty($_GET['aid'])) {
+  require_once __DIR__ . '/AssessClaim.php';
+  AssessClaim::verify($userid, Sanitize::onlyInt($_GET['aid']));
+}
 
 
 /**
@@ -80,15 +92,6 @@ if (!empty($_POST['practice']) && $_POST['practice'] === 'false') {
   $_POST['practice'] = false;
 }
 
-if ($_SERVER['HTTP_HOST'] == 'localhost') {
-  //to help with development, while vue runs on 8080
-  if (!empty($CFG['assess2-use-vue-dev'])) {
-    header('Access-Control-Allow-Origin: '. $CFG['assess2-use-vue-dev-address']);
-  }
-  header("Access-Control-Allow-Credentials: true");
-  header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
-  header("Access-Control-Allow-Headers: Origin");
-} 
 if (empty($_POST['redirect'])) {
   header('Content-Type: application/json; charset=utf-8');
   // server already likely delivers this, but no harm in being explicit
@@ -98,7 +101,8 @@ if (empty($_POST['redirect'])) {
 
 $useeditor = "noinit";
 
-if (isset($CFG['GEN']['keeplastactionlog']) && isset($_SESSION['loginlog'.$_GET['cid']])) {
+$cidlog = Sanitize::courseId($_GET['cid'] ?? 0);
+if (isset($CFG['GEN']['keeplastactionlog']) && isset($_SESSION['loginlog'.$cidlog])) {
   $stm = $DBH->prepare("UPDATE imas_login_log SET lastaction=:lastaction WHERE id=:id");
-  $stm->execute(array(':lastaction'=>time(), ':id'=>$_SESSION['loginlog' . $_GET['cid']]));
+  $stm->execute(array(':lastaction'=>time(), ':id'=>$_SESSION['loginlog' . $cidlog]));
 }

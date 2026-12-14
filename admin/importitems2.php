@@ -15,11 +15,11 @@ require_once "importitemsfuncs.php";
 /*** pre-html data manipulation, including function code *******/
 
 //set some page specific variables and counters
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $overwriteBody = 0;
 $body = "";
 $pagetitle = $installname . ' ' . _('Import Course Items');
-$curBreadcrumb = "<div class=breadcrumb>$breadcrumbbase <a href=\"../course/course.php?cid=$cid\">" . Sanitize::encodeStringForDisplay($coursename) . "</a> &gt; " . _('Import Course Items') . "</div>\n";
+$curBreadcrumb = "<div class=breadcrumb>$breadcrumbbase <a href=\"../course/course.php?cid=$cid\">" . Sanitize::encodeStringForDisplay($coursename ?? '') . "</a> &gt; " . _('Import Course Items') . "</div>\n";
 
 //data manipulation here
 
@@ -37,6 +37,16 @@ if (!(isset($teacherid))) {
     $uploadfile = getimportfilepath($filekey);
 
     $data = json_decode(file_get_contents($uploadfile), true);
+    if ($data === null || !isset($data['course'])) {
+        echo _('Invalid import file');
+        exit;
+    }
+    $requiredErrors = checkImportRequiredFields($data);
+    if (count($requiredErrors) > 0) {
+        echo '<p class="noticetext">' . _('Import failed.') . ' '
+            . Sanitize::encodeStringForDisplay(implode('; ', $requiredErrors)) . '</p>';
+        exit;
+    }
     if (!isset($data['course']['UIver'])) {
         $data['course']['UIver'] = 1;
     }
@@ -99,6 +109,9 @@ if (!(isset($teacherid))) {
     $data = json_decode(file_get_contents($uploadfile), true);
     if ($data === null || !isset($data['course'])) {
         $page_fileErrorMsg .= _("This does not appear to be a course items file.  It may be a question or library export, or an older format course export.") . "\n";
+    } else if (count($reqErrors = checkImportRequiredFields($data)) > 0) {
+        $page_fileErrorMsg .= _("Import file is missing required data and cannot be imported.") . ' '
+            . Sanitize::encodeStringForDisplay(implode('; ', $reqErrors)) . "\n";
     } else {
         $ids = array();
         $types = array();
@@ -219,7 +232,7 @@ echo $curBreadcrumb;
 	<input type=hidden name="libs" id="libs"  value="0">
 	<button type="button" onClick="libselect()"><?php echo _('Select Libraries'); ?></button><br>
 
-	<?php echo _('Check:'); ?> <a href="#" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All'); ?></a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None'); ?></a>
+	<?php echo _('Check:'); ?> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None'); ?></button>
 <?php
 if (count($ids) > 0) {
             ?>

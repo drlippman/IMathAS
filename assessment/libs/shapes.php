@@ -58,7 +58,7 @@ function draw_angle() {
 
   foreach ($argsArray as $in) {
     if ($in[0] == "rotate") {
-      if (isset($in[1])) {
+      if (isset($in[1]) && is_numeric($in[1])) {
         $rot = ($in[1]>=0) ? $in[1] : 360+$in[1];
       } elseif (!isset($in[1])) {
         $rot = $GLOBALS['RND']->rand(0,360);
@@ -245,7 +245,7 @@ function draw_angle() {
   } else {
     $alt = $userAltText;
   }
-  $gr = showasciisvg("setBorder(5);initPicture(-1.1,1.1,-1.1,1.1);$args",$size,$size,$alt);
+  $gr = showasciisvg("setBorder(5);initPicture(-1.1,1.1,-1.1,1.1);$args",$size,$size,$alt,false);
   return $gr;
 }
 
@@ -696,7 +696,7 @@ function draw_circle() {
     $alt = $userAltText;
   }
   
-  $gr = showasciisvg("setBorder(5);initPicture(-1.5,1.5,-1.5,1.5);$args",$size,$size,$alt);
+  $gr = showasciisvg("setBorder(5);initPicture(-1.5,1.5,-1.5,1.5);$args",$size,$size,$alt,false);
   return $gr;
 }
 
@@ -771,16 +771,20 @@ function draw_circlesector() {
       $angs[] = $in[1];
     }
   }
-  $maxAng = !empty($angs) ? max($angs) : 0;
+  if (empty($angs)) {
+    echo 'Eek! draw_circlesector requires at least one "angle".';
+    return '';
+  }
+  $maxAng = max($angs);
   $xs = calconarray($angs,"cos(M_PI*x/180)");
   $ys = calconarray($angs,"sin(M_PI*x/180)");
-  if (max($angs)<=90) {
+  if ($maxAng<=90) {
     $minXWindow = -0.35;
     $minYWindow = -0.35;
-  } elseif (max($angs)>90 && max($angs)<180) {
+  } elseif ($maxAng>90 && $maxAng<180) {
     $minXWindow = min($xs)-0.35;
     $minYWindow = -0.35;
-  } elseif (max($angs)>=180 && max($angs)<=270) {
+  } elseif ($maxAng>=180 && $maxAng<=270) {
     $minXWindow = -1.35;
     $minYWindow = min($ys)-0.35;
   } elseif (max($angs)>=270) {
@@ -802,7 +806,7 @@ function draw_circlesector() {
       }
     }
     
-    if ($in[0]=="size" && isset($in[1])) {
+    if ($in[0]=="size" && isset($in[1]) && is_numeric($in[1]) && $in[1] > 0) {
       $size = $in[1];
     }
     
@@ -1020,7 +1024,7 @@ function draw_circlesector() {
   } else {
     $alt = $userAltText;
   }
-  $gr = showasciisvg("setBorder(5);initPicture($minxyDisp,1.35,$minxyDisp,1.35);$args",$size,$size,$alt);
+  $gr = showasciisvg("setBorder(5);initPicture($minxyDisp,1.35,$minxyDisp,1.35);$args",$size,$size,$alt,false);
   return $gr;
 }
 
@@ -1075,7 +1079,7 @@ function draw_square() {
         $colorFill = $in[1];
       }
     }
-    if ($in[0]=="size" && isset($in[1])) {
+    if ($in[0]=="size" && isset($in[1]) && is_numeric($in[1]) && $in[1] > 0) {
       $size = $in[1];
     }
     if ($in[0]=="base") {
@@ -1148,7 +1152,7 @@ function draw_square() {
   } else {
     $alt = $userAltText;
   }
-  $gr = showasciisvg("setBorder(5);initPicture(-1.5,1.5,-1.5,1.5);$args",$size,$size,$alt);
+  $gr = showasciisvg("setBorder(5);initPicture(-1.5,1.5,-1.5,1.5);$args",$size,$size,$alt,false);
   return $gr;
 }
 
@@ -1189,7 +1193,7 @@ function draw_rectangle() {
         $userAltText = $in[1];
       }
     }
-    if ($in[0]=="size" && isset($in[1])) {
+    if ($in[0]=="size" && isset($in[1]) && is_numeric($in[1]) && $in[1] > 0) {
       $size = $in[1];
     }
     if ($in[0]=="points") {
@@ -1286,12 +1290,11 @@ function draw_rectangle() {
     //$pointLab[$i] = $argsArray[$pointKey][$i+1];
   //}
 
-  $maxLen = max($base,$height);
-  
-  if ($base <= 0 || $height <= 0) {
+  if (!is_numeric($base) || !is_numeric($height) || $base <= 0 || $height <= 0) {
     echo "Eek! Base and height must be positive numbers.";
     return '';
   }
+  $maxLen = max($base,$height);
   $xmin = -$base/($maxLen);
   $xmax = $base/($maxLen);
   $ymin = -$height/($maxLen);
@@ -1343,7 +1346,7 @@ function draw_rectangle() {
   } else {
     $alt = $userAltText;
   }
-  $gr = showasciisvg("setBorder(5);initPicture(-1.7,1.7,-1.7,1.7);$args",$size,$size,$alt);
+  $gr = showasciisvg("setBorder(5);initPicture(-1.7,1.7,-1.7,1.7);$args",$size,$size,$alt,false);
   return $gr;
 }
 
@@ -1367,6 +1370,7 @@ function draw_rectangle() {
 // "random" Using this creates random angles for the triangle. This means "angles" should omit A,B,C and "sides" should omit a,b,c, both having just labels.
 // Note: By default, triangles are drawn with angle 0 at bottom left, angle 1 at bottom right, and angle 2 at the top.
 // "rotate" Use to randomly rotate the triangle.
+// "size,400,trim" Sets the size. With the optional "trim", the image keeps its scale and aspect ratio, but the width and height are trimmed to leave minimal empty space around the triangle and labels.
 function draw_triangle() {
   $input = func_get_args();
   $argsArray = [];
@@ -1402,9 +1406,10 @@ function draw_triangle() {
   $hasAltSidLab = false;
   $hasUserAltText = false;
   $size = 350;
+  $trimSize = false;
   $colorFill = 'none';
   $args = '';
-  
+
   foreach ($argsArray as $key => $in) {
     if (empty($in) || count($in) == 0) {
       unset($argsArray[$key]);
@@ -1450,6 +1455,9 @@ function draw_triangle() {
   foreach ($argsArray as $key => $in) {
     if ($in[0]=="size" && isset($in[1])) {
       $size = $in[1];
+      if (isset($in[2]) && $in[2] == "trim") {
+        $trimSize = true;
+      }
     }
     if ($in[0]=="angles") {
       $noAngles = false;
@@ -1715,7 +1723,7 @@ function draw_triangle() {
   $hasPerp = false;
   $perpKey = "";
   foreach ($ang as $key => $angle) {
-    if ($angle <= 0) {
+    if (!is_numeric($angle) || $angle <= 0) {
       echo "Eek! Angles must be positive numbers.";
       return '';
     }
@@ -1760,6 +1768,10 @@ function draw_triangle() {
   $sL0 = sqrt(pow($x[1]-$x[0],2)+pow($y[1]-$y[0],2));
   $sL1 = sqrt(pow($x[2]-$x[1],2)+pow($y[2]-$y[1],2));
   $sL2 = sqrt(pow($x[2]-$x[0],2)+pow($y[2]-$y[0],2));
+  if ($sL0 <= 1e-9 || $sL1 <= 1e-9 || $sL2 <= 1e-9) {
+    echo "Eek! Triangle angles are too small to draw.";
+    return '';
+  }
   $xab[0] = $sL1/($sL1+$sL2)*$x[0] + $sL2/($sL1+$sL2)*$x[1]; //coords of where bisector of angle 1 intersects opposite side
   $yab[0] = $sL1/($sL1+$sL2)*$y[0] + $sL2/($sL1+$sL2)*$y[1];
   $xab[1] = $sL0/($sL0+$sL2)*$x[2] + $sL2/($sL0+$sL2)*$x[1]; //coords of where bisector of angle 2 intersects opposite side
@@ -1768,9 +1780,12 @@ function draw_triangle() {
   $yab[2] = $sL1/($sL1+$sL0)*$y[0] + $sL0/($sL1+$sL0)*$y[2];
   
   //points toward which to move small angle labels, and where the side labels go
-  [$xDraw[0],$yDraw[0]] = [$xMid[0] - $xyDiff/2*($y[0]-$yMid[0])/sqrt(pow($y[0]-$yMid[0],2)+pow($x[0] - $xMid[0],2)), $yMid[0] + $xyDiff/2*($x[0] - $xMid[0])/sqrt(pow($y[0]-$yMid[0],2)+pow($x[0] - $xMid[0],2))];
-  [$xDraw[1],$yDraw[1]] = [$xMid[1] - $xyDiff/2*($y[1]-$yMid[1])/sqrt(pow($y[1]-$yMid[1],2)+pow($x[1] - $xMid[1],2)), $yMid[1] + $xyDiff/2*($x[1] - $xMid[1])/sqrt(pow($y[1]-$yMid[1],2)+pow($x[1] - $xMid[1],2))];
-  [$xDraw[2],$yDraw[2]] = [$xMid[2] - $xyDiff/2*($y[2]-$yMid[2])/sqrt(pow($y[2]-$yMid[2],2)+pow($x[2] - $xMid[2],2)), $yMid[2] + $xyDiff/2*($x[2] - $xMid[2])/sqrt(pow($y[2]-$yMid[2],2)+pow($x[2] - $xMid[2],2))];
+  $dMid0 = max(1e-9, sqrt(pow($y[0]-$yMid[0],2)+pow($x[0] - $xMid[0],2)));
+  $dMid1 = max(1e-9, sqrt(pow($y[1]-$yMid[1],2)+pow($x[1] - $xMid[1],2)));
+  $dMid2 = max(1e-9, sqrt(pow($y[2]-$yMid[2],2)+pow($x[2] - $xMid[2],2)));
+  [$xDraw[0],$yDraw[0]] = [$xMid[0] - $xyDiff/2*($y[0]-$yMid[0])/$dMid0, $yMid[0] + $xyDiff/2*($x[0] - $xMid[0])/$dMid0];
+  [$xDraw[1],$yDraw[1]] = [$xMid[1] - $xyDiff/2*($y[1]-$yMid[1])/$dMid1, $yMid[1] + $xyDiff/2*($x[1] - $xMid[1])/$dMid1];
+  [$xDraw[2],$yDraw[2]] = [$xMid[2] - $xyDiff/2*($y[2]-$yMid[2])/$dMid2, $yMid[2] + $xyDiff/2*($x[2] - $xMid[2])/$dMid2];
   
   if ($hasPerp === true) {
     //changes angle indices to point indices
@@ -2127,7 +2142,7 @@ function draw_triangle() {
         $arcEnd = [$xf[2] + $rArc[$j]*cos($angRad[0]),$yf[2] + $rArc[$j]*sin($angRad[0])];
         $arcStartDisp = [cos($getBack)*$arcStart[0]-sin($getBack)*$arcStart[1],sin($getBack)*$arcStart[0]+cos($getBack)*$arcStart[1]];
         $arcEndDisp = [cos($getBack)*$arcEnd[0]-sin($getBack)*$arcEnd[1],sin($getBack)*$arcEnd[0]+cos($getBack)*$arcEnd[1]];
-        $args = $args . "strokewidth=2;arc([{$arcStartDisp[0]},{$arcStartDisp[1]}],[{$arcEndDisp[0]},{$arcEndDisp[1]}]),$rArc[$j];strokewidth=1;";
+        $args = $args . "strokewidth=2;arc([{$arcStartDisp[0]},{$arcStartDisp[1]}],[{$arcEndDisp[0]},{$arcEndDisp[1]}],$rArc[$j]);strokewidth=1;";
       }
     }
     // Draw arc(s) for angle 1
@@ -2138,7 +2153,7 @@ function draw_triangle() {
         $arcEnd = [$xf[0] - $rArc[$j],$yf[0]];
         $arcStartDisp = [cos($getBack)*$arcStart[0]-sin($getBack)*$arcStart[1],sin($getBack)*$arcStart[0]+cos($getBack)*$arcStart[1]];
         $arcEndDisp = [cos($getBack)*$arcEnd[0]-sin($getBack)*$arcEnd[1],sin($getBack)*$arcEnd[0]+cos($getBack)*$arcEnd[1]];
-        $args = $args . "strokewidth=2;arc([{$arcStartDisp[0]},{$arcStartDisp[1]}],[{$arcEndDisp[0]},{$arcEndDisp[1]}]),$rArc[$j];strokewidth=1;";
+        $args = $args . "strokewidth=2;arc([{$arcStartDisp[0]},{$arcStartDisp[1]}],[{$arcEndDisp[0]},{$arcEndDisp[1]}],$rArc[$j]);strokewidth=1;";
       }
     }
     // Draw arc(s) for angle 2
@@ -2149,7 +2164,7 @@ function draw_triangle() {
         $arcEnd = [$xf[1] + $rArc[$j]*cos($angRad[1]),$yf[1] - $rArc[$j]*sin($angRad[1])];
         $arcStartDisp = [cos($getBack)*$arcStart[0]-sin($getBack)*$arcStart[1],sin($getBack)*$arcStart[0]+cos($getBack)*$arcStart[1]];
         $arcEndDisp = [cos($getBack)*$arcEnd[0]-sin($getBack)*$arcEnd[1],sin($getBack)*$arcEnd[0]+cos($getBack)*$arcEnd[1]];
-        $args = $args . "strokewidth=2;arc([{$arcStartDisp[0]},{$arcStartDisp[1]}],[{$arcEndDisp[0]},{$arcEndDisp[1]}]),$rArc[$j];strokewidth=1;";
+        $args = $args . "strokewidth=2;arc([{$arcStartDisp[0]},{$arcStartDisp[1]}],[{$arcEndDisp[0]},{$arcEndDisp[1]}],$rArc[$j]);strokewidth=1;";
       }
     }
     if ($hasAltArc[0] === true || $hasAltArc[1] === true || $hasAltArc[2] === true) {
@@ -2289,7 +2304,58 @@ function draw_triangle() {
   } else {
     $alt = $userAltText;
   }
-  $gr = showasciisvg("setBorder(10);initPicture($xminDisp,$xmaxDisp,$yminDisp,$ymaxDisp);$args;",$size,$size,$alt);
+  $width = $size;
+  $height = $size;
+  if ($trimSize === true) {
+    // Bounds of the geometry
+    $cxs = $x;
+    $cys = $y;
+    if ($hasAltitude === true) {
+      foreach ($altEnd as $pt) {
+        $cxs[] = $pt[0];
+        $cys[] = $pt[1];
+      }
+    }
+    preg_match_all("/text\(\[([-+\d.eE]+),([-+\d.eE]+)\],'(.*?)'\)/", $args, $tm, PREG_SET_ORDER);
+    // Label sizes are estimated in pixels, using the untrimmed scale (10px border on each side)
+    $pxPerUnit = ($size - 20) / ($xmaxDisp - $xminDisp);
+    $cxmin = min($cxs);
+    $cxmax = max($cxs);
+    $cymin = min($cys);
+    $cymax = max($cys);
+    // Extend bounds to fit labels
+    foreach ($tm as $t) {
+      $txt = trim(preg_replace('/&\w+;/', 'x', strip_tags($t[3])));
+      if ($txt === '') {
+        continue;
+      }
+      $halfW = (4 * strlen($txt) + 3) / $pxPerUnit;
+      $halfH = 9 / $pxPerUnit;
+      $cxmin = min($cxmin, $t[1] - $halfW);
+      $cxmax = max($cxmax, $t[1] + $halfW);
+      $cymin = min($cymin, $t[2] - $halfH);
+      $cymax = max($cymax, $t[2] + $halfH);
+    }
+    // Larger dimension gets $size; the other is scaled by the ratio of the bounds
+    $xRange = $cxmax - $cxmin;
+    $yRange = $cymax - $cymin;
+    if ($xRange >= $yRange) {
+      $width = $size;
+      $height = (int) round(($size - 20) * $yRange / $xRange) + 20;
+    } else {
+      $height = $size;
+      $width = (int) round(($size - 20) * $xRange / $yRange) + 20;
+    }
+    $xMidDisp = ($cxmax + $cxmin) / 2;
+    $yMidDisp = ($cymax + $cymin) / 2;
+    $halfXRange = $xRange / 2;
+    $halfYRange = $yRange / 2;
+    $xminDisp = $xMidDisp - $halfXRange;
+    $xmaxDisp = $xMidDisp + $halfXRange;
+    $yminDisp = $yMidDisp - $halfYRange;
+    $ymaxDisp = $yMidDisp + $halfYRange;
+  }
+  $gr = showasciisvg("setBorder(10);initPicture($xminDisp,$xmaxDisp,$yminDisp,$ymaxDisp);$args;",$width,$height,$alt,false);
   return $gr;
 }
 
@@ -2346,7 +2412,7 @@ function draw_polygon() {
     if (in_array("rotate",$in)) {
       $rotatePolygon = true;
     }
-    if ($in[0]=="size" && isset($in[1])) {
+    if ($in[0]=="size" && isset($in[1]) && is_numeric($in[1]) && $in[1] > 0) {
       $size = $in[1];
     }
     if (in_array("regular",$in)) {
@@ -2380,6 +2446,9 @@ function draw_polygon() {
   $avgCenterAngle = 180 - $sumAngles/$n;
   $minAngle = ceil(0.9*$avgCenterAngle);
   $maxAngle = floor($avgCenterAngle*(1+1/$n));
+  if ($maxAngle < $minAngle) {
+    $maxAngle = $minAngle;
+  }
   
   if ($isRegular === true) {
     for ($i=0;$i<$n;$i++) {
@@ -2487,7 +2556,7 @@ function draw_polygon() {
   } else {
     $alt = $userAltText;
   }
-  $gr = showasciisvg("setBorder(10);initPicture(-1.5,1.5,-1.5,1.5);$args;",$size,$size,$alt);
+  $gr = showasciisvg("setBorder(10);initPicture(-1.5,1.5,-1.5,1.5);$args;",$size,$size,$alt,false);
   return $gr;
 }
 
@@ -2545,7 +2614,7 @@ function draw_prismcubes() {
     }
     if ($in[0]=="cubes") {
       for ($i=1;$i<4;$i++) {
-        if ($in[$i]<1 || abs($in[$i]-round($in[$i]))>1E-9) {
+        if (!isset($in[$i]) || !is_numeric($in[$i]) || $in[$i]<1 || abs($in[$i]-round($in[$i]))>1E-9) {
           echo "Eek! Sides must be whole numbers greater than zero.";
           return '';
         }
@@ -2559,7 +2628,9 @@ function draw_prismcubes() {
       }
     }
     if ($in[0] == "size") {
-      $size = $in[1];
+      if (isset($in[1]) && is_numeric($in[1]) && $in[1] > 0) {
+        $size = $in[1];
+      }
     }
     if ($in[0]=="labels") {
       //for ($i=1; $i<4; $i++) {
@@ -2637,7 +2708,7 @@ function draw_prismcubes() {
   } else {
     $alt = $userAltText;
   }
-  $gr = showasciisvg("setBorder(10);initPicture(-$xyMin,1.1*$xyMax,-$xyMin,1.1*$xyMax);$args;",$size,$size,$alt);
+  $gr = showasciisvg("setBorder(10);initPicture(-$xyMin,1.1*$xyMax,-$xyMin,1.1*$xyMax);$args;",$size,$size,$alt,false);
   return $gr;
 }
 
@@ -2812,7 +2883,7 @@ function draw_cylinder() {
   } else {
     $alt = $userAltText;
   }
-  $gr = showasciisvg("setBorder(20);initPicture(-0.75*$dim,1.25*$dim,-$dim,$dim);$args",$size,$size,$alt);
+  $gr = showasciisvg("setBorder(20);initPicture(-0.75*$dim,1.25*$dim,-$dim,$dim);$args",$size,$size,$alt,false);
   return $gr;
 }
 
@@ -3064,7 +3135,7 @@ function draw_cone() {
   } else {
     $alt = $userAltText;
   }
-  $gr = showasciisvg("setBorder(20);initPicture(-$dim,$dim,(-1-1/4*$inv)*$dim,(1-1/4*$inv)*$dim);$args",$size,$size,$alt);
+  $gr = showasciisvg("setBorder(20);initPicture(-$dim,$dim,(-1-1/4*$inv)*$dim,(1-1/4*$inv)*$dim);$args",$size,$size,$alt,false);
   return $gr;
 }
 
@@ -3212,7 +3283,7 @@ function draw_sphere() {
   } else {
     $alt = $userAltText;
   }
-  $gr = showasciisvg("setBorder(20);initPicture(-1.5,1.5,-1.5,1.5);$args",$size,$size,$alt);
+  $gr = showasciisvg("setBorder(20);initPicture(-1.5,1.5,-1.5,1.5);$args",$size,$size,$alt,false);
   return $gr;
 }
 
@@ -3539,7 +3610,7 @@ function draw_pyramid() {
   } else {
     $alt = $userAltText;
   }
-  $gr = showasciisvg("setBorder(20);initPicture(-$dim,$dim,-$dim,$dim);$args",$size,$size,$alt);
+  $gr = showasciisvg("setBorder(20);initPicture(-$dim,$dim,-$dim,$dim);$args",$size,$size,$alt,false);
   return $gr;
 }
 
@@ -3687,7 +3758,7 @@ function draw_rectprism() {
     $alt = $userAltText;
   }
 
-  $gr = showasciisvg("setBorder(10,10,40,10);initPicture(-0.2*$xMax,1.2*$xMax,-0.2*$yMax,1.2*$yMax);$args;",$sizew,$sizeh,$alt);
+  $gr = showasciisvg("setBorder(10,10,40,10);initPicture(-0.2*$xMax,1.2*$xMax,-0.2*$yMax,1.2*$yMax);$args;",$sizew,$sizeh,$alt,false);
   return $gr;
 }
 
@@ -3732,7 +3803,9 @@ function draw_polyomino() {
       }
     }
     if ($in[0] == "size") {
-      $size = $in[1];
+      if (isset($in[1]) && is_numeric($in[1]) && $in[1] > 0) {
+        $size = $in[1];
+      }
     }
     if ($in[0]=="alttext") {
       if (isset($in[1])) {
@@ -3877,7 +3950,7 @@ function draw_polyomino() {
       $alttext .= ifthen($i==0,"($thisx,$thisy)",", ($thisx,$thisy)");
     }
   }
-  $gr = showasciisvg("setBorder(40,40*$yl/$xl,40,40*$yl/$xl); initPicture($xmin-1,$xmax+2,$ymin-1,$ymax+2); $axes; strokewidth=1.5; fill='$fillcolor'; $ptcode;",$size,$yl/$xl*$size,$alttext);
+  $gr = showasciisvg("setBorder(40,40*$yl/$xl,40,40*$yl/$xl); initPicture($xmin-1,$xmax+2,$ymin-1,$ymax+2); $axes; strokewidth=1.5; fill='$fillcolor'; $ptcode;",$size,$yl/$xl*$size,$alttext,false);
   if ($getdata === true) {
     return [$gr,count($used),$perimeter];
   } else {

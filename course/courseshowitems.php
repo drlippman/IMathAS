@@ -4,6 +4,7 @@
 require_once '../includes/loaditemshowdata.php';
 require_once "../includes/exceptionfuncs.php";
 require_once '../includes/reqscorefuncs.php';
+require_once "../includes/coursecalendars.php";
 
 if (!isset($courseUIver) || $courseUIver > 1) {
     $addassess = 'addassessment2.php';
@@ -28,6 +29,25 @@ function beginitem($canedit, $aname = '', $greyed = false)
     } else {
         echo "<div class=\"$class\">\n";
     }
+}
+/**
+ * For instructors: a note, shown after an item's default dates, listing the sections
+ * that have different dates for this assessment or forum. $itemid is imas_items.id.
+ * $br: start on a new line (use when no default date was printed before it).
+ */
+function sectionDatesNote($itemid, $canedit, $br = false)
+{
+    global $cid;
+    if (!$canedit || empty($cid)) {return '';}
+    require_once __DIR__ . "/../includes/sectiondates.php";
+    $marks = getSectionDateMarks($cid);
+    if (!isset($marks[$itemid])) {return '';}
+    $names = implode(', ', $marks[$itemid]);
+    $label = (count($marks[$itemid]) > 2) ? sprintf(_('%d sections'), count($marks[$itemid])) : $names;
+    return ($br ? '<br/>' : ' ') . '<span class="small sectiondatemark"' .
+        (count($marks[$itemid]) > 2 ? ' data-tip="' . Sanitize::encodeStringForDisplay(sprintf(_('Different dates for sections: %s'), $names)) . '"' : '')
+        .'>(' .
+        sprintf(_('Section dates: %s'), Sanitize::encodeStringForDisplay($label)) . ')</span>';
 }
 function enditem($canedit)
 {
@@ -125,6 +145,7 @@ function getBlockDD($blocktype, $i, $parent, $bnum, $blockid, $name)
     $out .= " <li><a href=\"#\" onclick=\"return moveDialog('$parent','B{$blockid}');\">" . _('Move') . '</a></li>';
     $out .= " <li><a href=\"deleteblock.php?cid=$cid&id=$parent-$bnum&bid=$blockid&remove=ask\">" . _('Delete') . "</a></li>";
     $out .= " <li><a href=\"copyoneitem.php?cid=$cid&copyid=$parent-$bnum&backref=blockhead{$blockid}\">" . _('Copy') . "</a></li>";
+    $out .= " <li><a href=\"#\" onclick=\"return copyToDialog('B{$blockid}');\">" . _('Copy to...') . "</a></li>";
     $out .= " <li><a href=\"course.php?cid=$cid&togglenewflag=$parent-$bnum\">" . _('Toggle NewFlag') . "</a></li>";
     $out .= '</ul>';
     $out .= '</div>';
@@ -215,7 +236,13 @@ function getWikiDD($i, $typeid, $parent, $itemid, $name)
 }
 
 $itemshowdata = null;
-function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
+/**
+ * $startidx:  index in $items to start display at.  To keep pages with a huge
+ * number of items usable, at most $CFG['CPS']['maxitemsperlevel'] items are
+ * shown at one level, followed by a "show more" button that loads the next
+ * set via getblockitems.php with start=
+ */
+function showitems($items, $parent, $inpublic = 0, $greyitems = 0, $startidx = 0)
 {
     global $DBH, $teacherid, $tutorid, $studentid, $cid, $imasroot, $userid, $openblocks, $firstload, $myrights, $courseenddate;
     global $itemicons, $exceptions, $latepasses, $ispublic, $studentinfo, $newpostcnts, $CFG, $latepasshrs, $toolset;
@@ -236,8 +263,12 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
         $viewall = false;
     }
 
+    $maxperlevel = max(10, intval($CFG['CPS']['maxitemsperlevel'] ?? 200));
+    $startidx = max(0, intval($startidx));
+    $endidx = min(count($items), $startidx + $maxperlevel);
+
     if ($itemshowdata === null) {
-        $itemshowdata = loadItemShowData($items, true, $viewall, $inpublic, $ispublic);
+        $itemshowdata = loadItemShowData(array_slice($items, $startidx, $endidx - $startidx), true, $viewall, $inpublic, $ispublic);
     }
 
     // sanitize to prevent XSS
@@ -251,8 +282,8 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
             $blocklist[] = $i + 1;
         }
     }
-    if ($canedit) {echo generateadditem($parent, 't');}
-    for ($i = 0; $i < count($items); $i++) {
+    if ($canedit && $startidx == 0) {echo generateadditem($parent, 't');}
+    for ($i = $startidx; $i < $endidx; $i++) {
         if (is_array($items[$i])) { //if is a block
             if (!isset($items[$i]['items'])) {
                 continue; // invalid block - no items
@@ -452,9 +483,9 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
 
                     echo "<div class=title>";
 
-                    echo "<b><a id=\"blockh{$items[$i]['id']}\" href=\"#\" onClick=\"toggleblock(event,'{$items[$i]['id']}','$parent-$bnum'); return false;\" ";
+                    echo "<b><button type=\"button\" class=\"linkbutton\" id=\"blockh{$items[$i]['id']}\" onClick=\"toggleblock(event,'{$items[$i]['id']}','$parent-$bnum'); return false;\" ";
                     echo 'aria-controls="block' . $items[$i]['id'] . '" aria-expanded="' . ($isopen ? "true" : "false") . '"';
-                    echo "$astyle>" . Sanitize::encodeStringForDisplay($items[$i]['name']) . "</a></b> ";
+                    echo "$astyle>" . Sanitize::encodeStringForDisplay($items[$i]['name']) . "</button></b> ";
                     if (isset($items[$i]['newflag']) && $items[$i]['newflag'] == 1) {
                         echo "<span class=noticetext>", _('New'), "</span>";
                     }
@@ -637,9 +668,9 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
                     $control = "onClick=\"toggleblock(event,'{$items[$i]['id']}','$parent-$bnum'); return false;\" ";
                     $control .= 'aria-controls="block' . $items[$i]['id'] . '" aria-expanded="' . ($isopen ? "true" : "false") . '"';
                     if ($items[$i]['SH'][0] == 'S') {
-                        echo "<a id=\"blockh{$items[$i]['id']}\" href=\"#\" $control $astyle>" . Sanitize::encodeStringForDisplay($items[$i]['name']) . "</a>";
+                        echo "<button type=\"button\" class=\"linkbutton\" id=\"blockh{$items[$i]['id']}\" $control $astyle>" . Sanitize::encodeStringForDisplay($items[$i]['name']) . "</button>";
                     } else {
-                        echo "<i><a id=\"blockh{$items[$i]['id']}\" href=\"#\" $control  $astyle>" . Sanitize::encodeStringForDisplay($items[$i]['name']) . "</a></i>";
+                        echo "<i><button type=\"button\" class=\"linkbutton\" id=\"blockh{$items[$i]['id']}\" $control  $astyle>" . Sanitize::encodeStringForDisplay($items[$i]['name']) . "</button></i>";
                     }
                     echo "</b> ";
                     if (isset($items[$i]['newflag']) && $items[$i]['newflag'] == 1) {
@@ -711,12 +742,30 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
 
         if ($line['itemtype'] == "Calendar") {
             if ($ispublic) {continue;}
+            // The calendar uses fixed element ids and global JS state, so only
+            // one can work on a page; rendering more is also very expensive.
+            static $calendarShown = false;
+            if ($calendarShown) {
+                if ($canedit) {
+                    beginitem($canedit);
+                    echo '<div class="itemhdr"><div class="title"><i>' . _('Additional calendar (only one calendar displays per page)') . '</i></div>';
+                    echo '<div class="dropdown"><a tabindex=0 class="dropdown-toggle" role="button" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                    echo ' <img src="' . $staticroot . '/img/gearsdd.svg" alt="Options" class="mida"/></a>';
+                    echo '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
+                    echo " <li><a href=\"addcalendar.php?id={$items[$i]}&block=$parent&cid=$cid&remove=ask\">" . _('Delete') . "</a></li>";
+                    echo " <li><a href=\"#\" onclick=\"return moveDialog('$parent','{$items[$i]}');\">" . _('Move') . '</a></li>';
+                    echo '</ul></div></div>';
+                    enditem($canedit);
+                }
+                continue;
+            }
+            $calendarShown = true;
             //echo "<div class=item>\n";
             beginitem($canedit);
             $calmenu = '';
             if ($canedit) {
                 /*echo '<span class="instronly">';
-                echo "<a href=\"addcalendar.php?id={$items[$i]}&block=$parent&cid=$cid&remove=true\">", _('Delete'), "</a>";
+                echo "<a href=\"addcalendar.php?id={$items[$i]}&block=$parent&cid=$cid&remove=ask\">", _('Delete'), "</a>";
                 echo " | <a id=\"mcelink\" href=\"managecalitems.php?cid=$cid\">", _('Manage Events'), "</a>";
                 echo '</span>';
                  */
@@ -725,7 +774,7 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
                 $calmenu .= ' <img src="' . $staticroot . '/img/gearsdd.svg" alt="Options" class="mida"/>';
                 $calmenu .= '</a>';
                 $calmenu .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
-                $calmenu .= " <li><a href=\"addcalendar.php?id={$items[$i]}&block=$parent&cid=$cid&remove=true\">". _('Delete'). "</a></li>";
+                $calmenu .= " <li><a href=\"addcalendar.php?id={$items[$i]}&block=$parent&cid=$cid&remove=ask\">". _('Delete'). "</a></li>";
                 $calmenu .= " <li><a href=\"#\" onclick=\"return moveDialog('$parent','{$items[$i]}');\">". _('Move'). '</a></li>';
                 $calmenu .= " <li><a id=\"mcelink\" href=\"managecalitems.php?cid=$cid\">". _('Manage Events'). "</a></li>";
                 $calmenu .= '</ul>';
@@ -948,12 +997,15 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
 
                 if ($line['enddate'] != 2000000000) {
                     echo "<BR> $endname $enddate \n";
+                    echo sectionDatesNote($items[$i], $canedit);
+                } else {
+                    echo sectionDatesNote($items[$i], $canedit, true);
                 }
                 if ($canedit) {
 
                     echo '<span class="instronly">';
                     if ($line['allowlate'] > 0) {
-                        echo ' <span onmouseover="tipshow(this,\'', _('LatePasses Allowed'), '\')" onmouseout="tipout()">', _('LP'), '</span> ';
+                        echo ' <span data-tip="', _('LatePasses Allowed'), '">', _('LP'), '</span> ';
                     }
                     echo '</span>';
 
@@ -986,9 +1038,9 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
                 echo "<div class=title><b><a href=\"$assessUrl\"";
 
                 if ($line['ver'] > 1) {
-                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Practice'), $enddate) . '.';
+                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Practice'), $enddate) . '.', sectionDatesNote($items[$i], $canedit);
                 } else {
-                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Review'), $enddate) . '.';
+                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Review'), $enddate) . '.', sectionDatesNote($items[$i], $canedit);
                 }
                 if ($line['reviewdate'] != 2000000000) {
                     echo " ", _('until'), " $reviewdate \n";
@@ -1000,7 +1052,7 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
                 if ($canedit) {
                     echo '<span class="instronly">';
                     if ($line['allowlate'] > 0) {
-                        echo ' <span onmouseover="tipshow(this,\'', _('LatePasses Allowed'), '\')" onmouseout="tipout()">LP</span> ';
+                        echo ' <span data-tip="', _('LatePasses Allowed'), '">LP</span> ';
                     }
                     echo '</span>';
 
@@ -1118,13 +1170,13 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
                     echo $preReqNote;
                 }
                 echo '<span class="instrdates">';
-                echo "<br/><i>$show</i>\n";
+                echo "<br/><i>$show</i>" . sectionDatesNote($items[$i], $canedit) . "\n";
                 echo '</span>';
                 if ($canedit) {
 
                     echo '<span class="instronly">';
                     if ($line['allowlate'] > 0) {
-                        echo ' <span onmouseover="tipshow(this,\'', _('LatePasses Allowed'), '\')" onmouseout="tipout()">', _('LP'), '</span> ';
+                        echo ' <span data-tip="', _('LatePasses Allowed'), '">', _('LP'), '</span> ';
                     }
                     echo '</span>';
                 }
@@ -1165,14 +1217,14 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
                         $end = 0;
                     }
                     $json[] = '{"name":"' . str_replace('"', '\\"', $m[3]) . '", "vidid":"' . str_replace('"', '\\"', $vidid) . '", "start":' . $start . ', "end":' . $end . '}';
-                    $line['text'] = str_replace($m[0], '<a href="#" onclick="playliststart(' . $typeid . ',' . $k . ');return false;">' . $m[3] . '</a>', $line['text']);
+                    $line['text'] = str_replace($m[0], '<button type="button" class="linkbutton" onclick="playliststart(' . $typeid . ',' . $k . ');return false;">' . $m[3] . '</button>', $line['text']);
                 }
                 preg_match_all('/<a[^>]*google\.com\/file\/d\/(.*?)\/view[^"]*?"[^>]*?>(.*?)<\/a>/', $line['text'], $matches, PREG_SET_ORDER);
                 foreach ($matches as $k => $m) {
                     $vidid = $m[1];
 
                     $json[] = '{"name":"' . str_replace('"', '\\"', $m[2]) . '", "vidid":"' . str_replace('"', '\\"', $vidid) . '", "start":0, "end":0, "isGdrive":true}';
-                    $line['text'] = str_replace($m[0], '<a href="#" onclick="playliststart(' . $typeid . ',' . $k . ');return false;">' . $m[2] . '</a>', $line['text']);
+                    $line['text'] = str_replace($m[0], '<button type="button" class="linkbutton" onclick="playliststart(' . $typeid . ',' . $k . ');return false;">' . $m[2] . '</button>', $line['text']);
                 }
 
                 $playlist = '<div class="playlistbar" id="playlistbar' . $typeid . '"><div class="vidtracksA"></div> <span> Playlist</span> ';
@@ -1264,24 +1316,7 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
                 }
 
                 echo filter("<div class=itemsum>{$line['text']}\n");
-                $stm = $DBH->prepare("SELECT id,description,filename FROM imas_instr_files WHERE itemid=:itemid");
-                $stm->execute(array(':itemid' => $typeid));
-                $instrfilerows = $stm->fetchAll(PDO::FETCH_NUM);
-                if (count($instrfilerows) > 0) {
-                    echo '<ul class="fileattachlist">';
-                    $filenames = array();
-                    $filedescr = array();
-                    foreach ($instrfilerows as $row) {
-                        $filenames[$row[0]] = $row[2];
-                        $filedescr[$row[0]] = $row[1];
-                    }
-                    foreach (explode(',', $line['fileorder']) as $fid) {
-                        //echo "<li><a href=\"$imasroot/course/files/{$filenames[$fid]}\" target=\"_blank\">{$filedescr[$fid]}</a></li>";
-                        echo "<li><a href=\"" . getcoursefileurl($filenames[$fid]) . "\" target=\"_blank\">" . Sanitize::encodeStringForDisplay($filedescr[$fid]) . "</a></li>";
-                    }
-
-                    echo "</ul>";
-                }
+                showInlineFileList($line);
                 echo "</div>";
                 enditem($canedit); //echo "</div>\n";
             } else if ($viewall) {
@@ -1314,25 +1349,7 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
                 }
 
                 echo filter("<div class=itemsum>{$line['text']}\n");
-                $stm = $DBH->prepare("SELECT id,description,filename FROM imas_instr_files WHERE itemid=:itemid");
-                $stm->execute(array(':itemid' => $typeid));
-                $instrfilerows = $stm->fetchAll(PDO::FETCH_NUM);
-                if (count($instrfilerows) > 0) {
-                    echo '<ul class="fileattachlist">';
-                    $filenames = array();
-                    $filedescr = array();
-                    foreach ($instrfilerows as $row) {
-                        $filenames[$row[0]] = $row[2];
-                        $filedescr[$row[0]] = $row[1];
-                    }
-                    foreach (explode(',', $line['fileorder']) as $fid) {
-                        // echo "<li><a href=\"$imasroot/course/files/{$filenames[$fid]}\" target=\"_blank\">{$filedescr[$fid]}</a></li>";
-                        echo "<li><a href=\"" . getcoursefileurl($filenames[$fid]) . "\" target=\"_blank\">" . Sanitize::encodeStringForDisplay($filedescr[$fid]) . "</a></li>";
-
-                    }
-
-                    echo "</ul>";
-                }
+                showInlineFileList($line);
                 echo "</div>";
                 enditem($canedit); //echo "</div>\n";
             }
@@ -1471,7 +1488,7 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
                 $icon = 'web';
             } else if (substr(strip_tags($line['text']), 0, 5) == "file:") {
                 $filename = substr(strip_tags($line['text']), 5);
-                $alink = getcoursefileurl($filename); //$imasroot . "/course/files/".$filename;
+                $alink = getcoursefileurl($filename, false, $line['filever'] ?? 0);
                 $ext = substr($filename, strrpos($filename, '.') + 1);
                 switch ($ext) {
                     case 'xlsx':
@@ -1634,16 +1651,17 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
                 if ($viewall) {
                     echo '<span class="instrdates">';
                     echo "<br/>$show ";
+                    echo sectionDatesNote($items[$i], $canedit);
                     echo '</span>';
                 }
                 if ($canedit) {
                     echo '<span class="instronly">';
                     if ($line['allowlate'] > 0) {
-                        echo ' <span onmouseover="tipshow(this,\'', _('LatePasses Allowed'), '\')" onmouseout="tipout()">', _('LP'), '</span> ';
+                        echo ' <span data-tip="', _('LatePasses Allowed'), '">', _('LP'), '</span> ';
                     }
                     echo '</span>';
                 }
-                if ($duedates != '') {echo "<br/>$duedates";}
+                if ($duedates != '') {echo "<br/>$duedates"; }
                 if ($line['allowlate'] > 0 && isset($_SESSION['stuview'])) {
                     echo _(' LatePass Allowed');
                 } else if (!$canedit) {
@@ -1691,7 +1709,7 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
                 echo '<div class="itemhdr">';
                 echo getItemIcon('forum', 'forum', true);
                 echo "<div class=\"title grey\"><i>" . Sanitize::encodeStringForDisplay($line['name']) . "</i>";
-                echo "<br/><i>$show</i>\n";
+                echo "<br/><i>$show</i>" . sectionDatesNote($items[$i], $canedit) . "\n";
                 echo "<br/><i>$duedates</i>\n";
                 if (!$canedit) {
                     if ($canuselatepassP || $canuselatepassR) {
@@ -1742,16 +1760,16 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
                     echo " <a href=\"../forums/thread.php?cid=$cid&forum={$line['id']}&type=new\" class=noticetext>", sprintf(_('New Posts (%s)'), $newpostcnts[$line['id']]), "</a>";
                 }
                 echo '<span class="instrdates">';
-                echo "<br/><i>$show </i>";
+                echo "<br/><i>$show </i>" . sectionDatesNote($items[$i], $canedit);
                 if ($duedates != '') {
                     echo "<br/><i>$duedates </i>";
-                }
+                } 
                 echo '</span>';
 
                 if ($canedit) {
                     echo '<span class="instronly">';
                     if ($line['allowlate'] > 0) {
-                        echo ' <span onmouseover="tipshow(this,\'', _('LatePasses Allowed'), '\')" onmouseout="tipout()">', _('LP'), '</span> ';
+                        echo ' <span data-tip="', _('LatePasses Allowed'), '">', _('LP'), '</span> ';
                     }
                     echo '</span>';
                 }
@@ -1891,14 +1909,41 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0)
             }
         }
     }
-    if (count($items) > 0) {
+    if ($endidx < count($items)) {
+        $moreid = 'showmore' . str_replace('-', '_', $parent) . '_' . $endidx;
+        echo '<div id="' . $moreid . '">';
+        echo '<button type="button" onclick="ahah(getbiaddr+\'' . $parent . '&start=' . $endidx . '\',\'' . $moreid . '\')">';
+        echo sprintf(_('Show more items (%d remaining)'), count($items) - $endidx);
+        echo '</button></div>';
+    } else if (count($items) > 0) {
         if ($canedit) {echo generateadditem($parent, 'b');}
     }
+}
+
+// outputs file attachment list for an inline text item, using the
+// instrfiles preloaded by loadItemShowData
+function showInlineFileList($line)
+{
+    if (empty($line['instrfiles'])) {
+        return;
+    }
+    echo '<ul class="fileattachlist">';
+    foreach (explode(',', $line['fileorder']) as $fid) {
+        if (!isset($line['instrfiles'][$fid])) {
+            continue;
+        }
+        $file = $line['instrfiles'][$fid];
+        echo "<li><a href=\"" . getcoursefileurl($file['filename']) . "\" target=\"_blank\">" . Sanitize::encodeStringForDisplay($file['description']) . "</a></li>";
+    }
+    echo "</ul>";
 }
 
 function generateadditem($blk, $tb)
 {
     global $cid, $CFG, $imasroot, $addassess, $staticroot;
+
+    // only one calendar can display per page
+    $cancalendar = !displayPageHasCalendar($cid, $blk);
 
     if (isset($CFG['CPS']['additemtype']) && $CFG['CPS']['additemtype'][0] == 'links') {
         if ($tb == 'BB' || $tb == 'LB') {$tb = 'b';}
@@ -1960,13 +2005,15 @@ function generateadditem($blk, $tb)
         if (isset($CFG['CPS']['miniicons']['folder'])) {
             $html .= "<img width=16 alt=\"folder\" class=\"mida\" src=\"$staticroot/img/{$CFG['CPS']['miniicons']['folder']}\"/> ";
         }
-        $html .= _('Block') . "</a> | ";
+        $html .= _('Block') . "</a>";
 
-        $html .= "<a href=\"addcalendar.php?block=$blkUrlParam&tb=$tbUrlParam&cid=$cid\">";
-        if (isset($CFG['CPS']['miniicons']['calendar'])) {
-            $html .= "<img width=16 alt=\"calendar\" class=\"mida\" src=\"$staticroot/img/{$CFG['CPS']['miniicons']['calendar']}\"/> ";
+        if ($cancalendar) {
+            $html .= " | <a href=\"addcalendar.php?block=$blkUrlParam&tb=$tbUrlParam&cid=$cid\">";
+            if (isset($CFG['CPS']['miniicons']['calendar'])) {
+                $html .= "<img width=16 alt=\"calendar\" class=\"mida\" src=\"$staticroot/img/{$CFG['CPS']['miniicons']['calendar']}\"/> ";
+            }
+            $html .= _('Calendar') . "</a>";
         }
-        $html .= _('Calendar') . "</a>";
         $html .= '</span>';
         $html .= '</div>';
 
@@ -1992,7 +2039,9 @@ function generateadditem($blk, $tb)
         $html .= "<option value=\"wiki\">" . _('Add Wiki') . "</option>\n";
         $html .= "<option value=\"drillassess\">" . _('Add Drill') . "</option>\n";
         $html .= "<option value=\"block\">" . _('Add Block') . "</option>\n";
-        $html .= "<option value=\"calendar\">" . _('Add Calendar') . "</option>\n";
+        if ($cancalendar) {
+            $html .= "<option value=\"calendar\">" . _('Add Calendar') . "</option>\n";
+        }
         $html .= "</select><BR>\n";
 
     }
@@ -2084,39 +2133,39 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
         while ($row = $stm->fetch(PDO::FETCH_NUM)) {
             $itemtypes[$row[0]] = array($row[1], $row[2]);
         }
-        $stm = $DBH->prepare("SELECT id,name,startdate,enddate,reviewdate,avail,ver FROM imas_assessments WHERE courseid=:courseid");
+        $stm = $DBH->prepare("SELECT id,name,startdate,enddate,reviewdate,avail,ver,isgroup FROM imas_assessments WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             $id = array_shift($row);
             $iteminfo['Assessment'][$id] = $row;
         }
         $stm = $DBH->prepare("SELECT id,title,text,startdate,enddate,avail FROM imas_inlinetext WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             $id = array_shift($row);
             $iteminfo['InlineText'][$id] = $row;
         }
         $stm = $DBH->prepare("SELECT id,title,startdate,enddate,avail FROM imas_linkedtext WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             $id = array_shift($row);
             $iteminfo['LinkedText'][$id] = $row;
         }
         $stm = $DBH->prepare("SELECT id,name,startdate,enddate,avail FROM imas_forums WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             $id = array_shift($row);
             $iteminfo['Forum'][$id] = $row;
         }
         $stm = $DBH->prepare("SELECT id,name,startdate,enddate,avail FROM imas_wikis WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             $id = array_shift($row);
             $iteminfo['Wiki'][$id] = $row;
         }
         $stm = $DBH->prepare("SELECT id,name,startdate,enddate,avail FROM imas_drillassess WHERE courseid=:courseid");
         $stm->execute(array(':courseid' => $cid));
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             $id = array_shift($row);
             $iteminfo['Drill'][$id] = $row;
         }
@@ -2196,6 +2245,8 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             }
             echo '</ul>';
             echo '</li>';
+        } else if (!isset($itemtypes[$items[$i]])) {
+            continue; // item in itemorder with no imas_items row; skip it
         } else if ($itemtypes[$items[$i]][0] == 'Calendar') {
             if (!isset($CFG['CPS']['miniicons']['calendar'])) {
                 $icon = '<span class=icon style="background-color:#0f0;">C</span>';
@@ -2207,7 +2258,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
 
         } else if ($itemtypes[$items[$i]][0] == 'Assessment') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['startdate'], $line['enddate'], $line['reviewdate'], $line['avail'], $line['ver']) = $iteminfo['Assessment'][$typeid];
+            $line = $iteminfo['Assessment'][$typeid];
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
             } else {
@@ -2261,6 +2312,9 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
                 //echo '<i><b>'.$line['name'].'</b></i> ';
                 echo '<i><b><span id="A' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['name']) . "</span></b></i>";
             }
+            if ($line['isgroup'] > 0) {
+                echo ' <img class="mida" width="14" alt="'._('Group assessment').'" title="'._('Group assessment').'" src="' . $staticroot . '/img/group.svg"/>';
+            }
             if ($showlinks) {
                 echo ' <span class=links>';
 
@@ -2289,9 +2343,9 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
 
         } else if ($itemtypes[$items[$i]][0] == 'InlineText') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['text'], $line['startdate'], $line['enddate'], $line['avail']) = $iteminfo['InlineText'][$typeid];
-            if ($line['name'] == '##hidden##') {
-                $line['name'] = strip_tags($line['text']);
+            $line = $iteminfo['InlineText'][$typeid];
+            if ($line['title'] == '##hidden##') {
+                $line['title'] = strip_tags($line['text']);
             }
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
@@ -2319,14 +2373,14 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
 
             $datedisp = '';
             if ($line['avail'] == 2 || ($line['avail'] == 1 && $line['startdate'] < $now && $line['enddate'] > $now)) {
-                echo '<b><span id="I' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['name']) . "</span></b>";
+                echo '<b><span id="I' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['title']) . "</span></b>";
                 // echo '<b>'.$line['name']. "</b>";
                 if ($showdates) {
                     $datedisp = sprintf(_(' showing until %s'), Sanitize::encodeStringForDisplay($enddate));
                 }
             } else {
                 //echo '<i><b>'.$line['name']. "</b></i>";
-                echo '<i><b><span id="I' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['name']) . "</span></b></i>";
+                echo '<i><b><span id="I' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['title']) . "</span></b></i>";
                 if ($showdates) {
                     $datedisp = sprintf(_(' showing %1$s until %2$s'), Sanitize::encodeStringForDisplay($startdate), Sanitize::encodeStringForDisplay($enddate));
                 }
@@ -2342,7 +2396,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             echo '</li>';
         } else if ($itemtypes[$items[$i]][0] == 'LinkedText') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['startdate'], $line['enddate'], $line['avail']) = $iteminfo['LinkedText'][$typeid];
+            $line = $iteminfo['LinkedText'][$typeid];
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
             } else {
@@ -2370,13 +2424,13 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             $datedisp = '';
             if ($line['avail'] == 2 || ($line['avail'] == 1 && $line['startdate'] < $now && $line['enddate'] > $now)) {
                 //echo '<b>'.$line['name']. "</b>";
-                echo '<b><span id="L' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['name']) . "</span></b>";
+                echo '<b><span id="L' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['title']) . "</span></b>";
                 if ($showdates) {
                     $datedisp = sprintf(_(' showing until %s'), Sanitize::encodeStringForDisplay($enddate));
                 }
             } else {
                 //echo '<i><b>'.$line['name']. "</b></i>";
-                echo '<i><b><span id="L' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['name']) . "</span></b></i>";
+                echo '<i><b><span id="L' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['title']) . "</span></b></i>";
                 if ($showdates) {
                     $datedisp = sprintf(_(' showing %1$s until %2$s'), Sanitize::encodeStringForDisplay($startdate), Sanitize::encodeStringForDisplay($enddate));
                 }
@@ -2393,7 +2447,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             echo '</li>';
         } else if ($itemtypes[$items[$i]][0] == 'Forum') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['startdate'], $line['enddate'], $line['avail']) = $iteminfo['Forum'][$typeid];
+            $line = $iteminfo['Forum'][$typeid];
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
             } else {
@@ -2444,7 +2498,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             echo '</li>';
         } else if ($itemtypes[$items[$i]][0] == 'Wiki') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['startdate'], $line['enddate'], $line['avail']) = $iteminfo['Wiki'][$typeid];
+            $line = $iteminfo['Wiki'][$typeid];
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
             } else {
@@ -2495,7 +2549,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             echo '</li>';
         } else if ($itemtypes[$items[$i]][0] == 'Drill') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
-            list($line['name'], $line['startdate'], $line['enddate'], $line['avail']) = $iteminfo['Drill'][$typeid];
+            $line = $iteminfo['Drill'][$typeid];
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
             } else {

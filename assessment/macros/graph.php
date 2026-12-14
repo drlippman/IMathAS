@@ -22,6 +22,17 @@ array_push(
     'invertplot'
 );
 
+// Escapes a value for use inside a quoted string of an ASCIIsvg script that is
+// held in an embed's script attribute. HTML entities are decoded first, as the
+// browser would have decoded them in the attribute. The output has no quotes,
+// &, < or >, so it can't end the string or the attribute.
+function asciisvgstr($s) {
+    $s = html_entity_decode((string) $s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $s = json_encode($s, JSON_HEX_QUOT | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_TAG |
+        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_IGNORE);
+    return ($s === false) ? '' : substr($s, 1, -1);
+}
+
 //$funcs can be a string or an array of strings.  Each string should have format:
 //"function,color,xmin,xmax,startmarker,endmarker,strokewidth,strokedash"
 //not all entries are required.  To skip middle ones, leave them empty
@@ -75,8 +86,8 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
     $winxmax = is_numeric($settings[1]) ? $settings[1] : 5;
     $ymin = is_numeric($settings[2]) ? $settings[2] : -5;
     $ymax = is_numeric($settings[3]) ? $settings[3] : 5;
-    $plotwidth = is_numeric($settings[6]) ? $settings[6] : 200;
-    $plotheight = is_numeric($settings[7]) ? $settings[7] : 200;
+    $plotwidth = (is_numeric($settings[6]) && $settings[6] > 0) ? $settings[6] : 200;
+    $plotheight = (is_numeric($settings[7]) && $settings[7] > 0) ? $settings[7] : 200;
     $noyaxis = false;
     $noxaxis = false;
     if (is_numeric($ymin) && is_numeric($ymax) && $ymin == 0 && $ymax == 0) {
@@ -95,11 +106,32 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
     //$alt = "Graph, window x {$settings[0]} to {$settings[1]}, y {$settings[2]} to {$settings[3]}.";
     $commands = '';
     $alt = '';
+    // labels may give a fraction or pi-multiple step, like "pi/2" or "1/4"; those are
+    // drawn using addfractionaxislabels after the rest of the plot is built
+    $fracx = null;
+    $fracy = null;
+    $isfracstep = function ($s) {
+        $s = trim($s);
+        return ((strpos($s, '/') !== false || strpos($s, 'pi') !== false) &&
+            preg_match('/^\d*\.?\d*\*?(pi)?(\/\d+)?$/', $s));
+    };
     if (strpos($settings[4], ':')) {
         $lbl = explode(':', $settings[4]);
+        if ($isfracstep($lbl[0])) {
+            $fracx = trim($lbl[0]);
+            $lbl[0] = 1;
+        }
+        if (isset($lbl[1]) && $isfracstep($lbl[1])) {
+            $fracy = trim($lbl[1]);
+            $lbl[1] = 1;
+        }
         $lbl[0] = evalbasic($lbl[0], true, true);
         $lbl[1] = evalbasic($lbl[1], true, true);
     } else {
+        if ($isfracstep($settings[4])) {
+            $fracx = $fracy = trim($settings[4]);
+            $settings[4] = 1;
+        }
         $settings[4] = evalbasic($settings[4], true, true);
         $lbl = [];
     }
@@ -152,15 +184,23 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
     $yvar = 'y';
     $hasaxislabels = false;
     if (isset($lbl) && count($lbl) > 3) {
+        // kept as given for the text alternative; escaped where used in the script
         $xvar = $lbl[2];
         $yvar = $lbl[3];
-        if ($xvar != '') {
-            $commands .= "text([{$winxmax},0],\"{$xvar}\",\"aboveleft\");";
+        if ($xvar != '' && $xvar != 'off') {
+            // ASnoreg: keep axis labels out of the explorable elements; the window description covers them
+            $commands .= "ASnoreg++;text([{$winxmax},0],\"" . asciisvgstr($xvar) . "\",\"aboveleft\");ASnoreg--;";
         }
         if ($yvar != '') {
-            $commands .= "text([0,{$ymax}],\"{$yvar}\",\"belowright\");";
+            $commands .= "ASnoreg++;text([0,{$ymax}],\"" . asciisvgstr($yvar) . "\",\"belowright\");ASnoreg--;";
         }
         $hasaxislabels = true;
+        // pass axis names to asciisvg for the keyboard-explore descriptions
+        $plainx = ($xvar != '' && $xvar != 'off') ? asciisvgstr(str_replace(['"', '\\', '`'], '', $xvar)) : '';
+        $plainy = asciisvgstr(str_replace(['"', '\\', '`'], '', $yvar));
+        if ($plainx != '' || $plainy != '') {
+            $commands .= "axislabels(\"{$plainx}\",\"{$plainy}\");";
+        }
     }
     $absymin = 1E10;
     $absymax = -1E10;
@@ -224,7 +264,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                 $function[4] = 'black';
             }
 
-            $path = 'stroke="' . $function[4] . '";';
+            $path = 'stroke="' . asciisvgstr($function[4]) . '";';
             $path .= 'dot([' . evalbasic($function[1], true) . ',' . evalbasic($function[2], true) . ']';
             $coord = '(' . $function[1] . ',' . $function[2] . ')';
             if (isset($function[3]) && $function[3] == 'open') {
@@ -250,8 +290,8 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                 if (!isset($function[6])) {
                     $function[6] = 'above';
                 }
-                $path .= ',"' . Sanitize::encodeStringForJavascript($function[5]) . '"';
-                $path .= ',"' . $function[6] . '"';
+                $path .= ',"' . asciisvgstr($function[5]) . '"';
+                $path .= ',"' . asciisvgstr($function[6]) . '"';
                 $alt .= ', labeled ' . $function[5];
             }
             $alt .= '. ';
@@ -271,8 +311,8 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
             } else {
                 $function[6] = intval($function[6]);
             }
-            $path = 'fontfill="' . $function[4] . '";';
-            $path .= 'text([' . evalbasic($function[1], true) . ',' . evalbasic($function[2], true) . '],"' . $function[3] . '","' . $function[5] . '",' . $function[6] . ');';
+            $path = 'fontfill="' . asciisvgstr($function[4]) . '";';
+            $path .= 'text([' . evalbasic($function[1], true) . ',' . evalbasic($function[2], true) . '],"' . asciisvgstr($function[3]) . '","' . asciisvgstr($function[5]) . '",' . $function[6] . ');';
             $coord = '(' . $function[1] . ',' . $function[2] . ')';
             $alt .= sprintf(_('Text label, color %s, at %s reading: %s'), $function[4], $coord, $function[3]) . '. ';
             $allcolors[] = $function[4];
@@ -326,6 +366,13 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                     $ineqtype = $function[0][1];
                     $val = substr($function[0], 2);
                 }
+                // only a number is written into the script
+                if (!is_numeric($val)) {
+                    $val = evalbasic($val, true);
+                    if (!is_nicenumber($val)) {
+                        continue;
+                    }
+                }
             }
         } else {
             $func = makepretty($function[0]);
@@ -340,7 +387,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
         $alt .= "Start Graph";
         $path = '';
         if (isset($function[1]) && $function[1] != '') {
-            $path .= "stroke=\"{$function[1]}\";";
+            $path .= 'stroke="' . asciisvgstr($function[1]) . '";';
             $alt .= ", color {$function[1]}";
             $allcolors[] = $function[1];
         } else {
@@ -352,7 +399,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
             $alt .= ', labeled ' . $labelassoc[$k];
         }
         if (isset($function[6]) && $function[6] != '') {
-            $path .= "strokewidth=\"{$function[6]}\";";
+            $path .= 'strokewidth="' . asciisvgstr($function[6]) . '";';
         } else {
             $path .= "strokewidth=\"1\";";
         }
@@ -374,14 +421,21 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
         }
         $path .= "fill=\"none\";";
 
+        // Optional 9th field: above/below/left/right. Doesn't draw any shading (the caller does),
+        // but notes the shading direction on this function for the keyboard explorer.
+        $shadenote = '';
+        if (!$isineq && isset($function[8]) && in_array($function[8], ['above', 'below', 'left', 'right'])) {
+            $shadenote = $function[8];
+        }
+
         if ($isxequals) { //handle x-equals case separately
             if (isset($function[2]) && $function[2] != '') {
-                $thisymin = $function[2];
+                $thisymin = evalbasic($function[2], true, true);
             } else {
                 $thisymin = $yymin;
             }
             if (isset($function[3]) && $function[3] != '') {
-                $thisymax = $function[3];
+                $thisymax = evalbasic($function[3], true, true);
             } else {
                 $thisymax = $yymax;
             }
@@ -389,6 +443,9 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
             $alt .= "<tr><td>$val</td><td>$thisymin</td></tr>";
             $alt .= "<tr><td>$val</td><td>$thisymax</td></tr>";
             $alt .= '</tbody></table>';
+            if ($isineq || $shadenote !== '') {
+                $path .= "ASmarkShadeStart();";
+            }
             $path .= "line([$val,$thisymin],[$val,$thisymax]);";
             if (isset($function[5]) && $function[5] == 'open') {
                 $path .= "dot([$val,$thisymax],\"open\");";
@@ -410,18 +467,22 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                 $path .= "arrowhead([$val,$thisymax],[$val,$thisymin]);";
                 $alt .= "Arrow at ($val,$thisymin). ";
             }
+            if ($shadenote !== '') {
+                $path .= "ASshaded(\"$shadenote\");";
+            }
             if ($isineq) {
                 $path .= "stroke=\"none\";strokedasharray=\"none\";";
                 if (isset($function[1]) && ($function[1] == 'red' || $function[1] == 'green')) {
-                    $path .= "fill=\"trans{$function[1]}\";";
+                    $path .= 'fill="trans' . asciisvgstr($function[1]) . '";';
                 } else {
                     $path .= "fill=\"transblue\";";
                 }
+                // ASnoreg: the shading isn't explorable; it's described as part of the line
                 if ($ineqtype[0] == '<') {
-                    $path .= "rect([$xxmin,$thisymin],[$val,$thisymax]);";
+                    $path .= "ASnoreg++;rect([$xxmin,$thisymin],[$val,$thisymax]);ASnoreg--;ASshaded(\"left\");";
                     $alt .= "Shaded left";
                 } else {
-                    $path .= "rect([$val,$thisymin],[$xxmax,$thisymax]);";
+                    $path .= "ASnoreg++;rect([$val,$thisymin],[$xxmax,$thisymax]);ASnoreg--;ASshaded(\"right\");";
                     $alt .= "Shaded right";
                 }
             }
@@ -473,14 +534,14 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                 continue;
             } else if (($xmax - $xmin > 2 && $xmax==(int)$xmax && $xmin==(int)$xmin) || $xmax == $xmin) {
                 $dx = 1;
-                $stopat = ($xmax - $xmin) + 1;
+                $stopat = min(10000, ($xmax - $xmin) + 1);
             } else {
                 $dx = ($xmax - $xmin) / 10;
                 $stopat = 11; //($domainlimited?10:11);
             }
             if ($xmax != $xmin) {
                 $alt .= "<table class=stats><thead><tr><th>$xvar</th><th>$yvar</th></thead></tr><tbody>";
-            } else {
+            } else if ($alt !== '') {
                 $alt .= '. ';
             }
         } else {
@@ -492,10 +553,10 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
         }
         if ($xmax == $xmin) {
             $xrnd = 6;
-            $yrnd = 6;
+            $yrnd = ($ymax == $ymin) ? 6 : max(0, intval(floor(-log10(abs($ymax - $ymin)) - 1e-12)) + 5);
         } else {
             $xrnd = max(0, intval(floor(-log10(abs($xmax - $xmin)) - 1e-12)) + 5);
-            $yrnd = max(0, intval(floor(-log10(abs($ymax - $ymin)) - 1e-12)) + 5);
+            $yrnd = ($ymax == $ymin) ? 6 : max(0, intval(floor(-log10(abs($ymax - $ymin)) - 1e-12)) + 5);
         }
 
         $lasty = 0;
@@ -513,6 +574,22 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
         if (count($avoid) > 0) {
             $nextavoid = array_shift($avoid);
         }
+        $adaptive = false;
+        if (!$isparametric && $_SESSION['graphdisp'] != 0 && $xmax > $xmin && $ymax > $ymin) {
+            // adaptive sampling: more points where the curve bends, fewer where it's straight
+            $xpad = $domainlimited ? 0 : 5 * ($xmax - $xmin) / $plotwidth;
+            list($xs, $ys, $brk) = adaptiveplotsamples(
+                $evalfunc,
+                $xmin + 1E-10 - $xpad,
+                $xmax - 1E-10 + $xpad,
+                $plotwidth / ($xmax - $xmin),
+                $plotheight / ($ymax - $ymin),
+                $ymin - ($ymax - $ymin),
+                $ymax + ($ymax - $ymin)
+            );
+            $stopat = count($xs);
+            $adaptive = true;
+        }
         for ($i = 0; $i < $stopat; $i++) {
             if ($isparametric) {
                 $t = $xmin + $dx * $i + 1E-10;
@@ -526,16 +603,20 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                 }
                 $x = cleanround($x, $xrnd); //round(eval("return ($xfunc);"),3);
                 $y = cleanround($yorig, $yrnd); //round(eval("return ($yfunc);"),3);
-                if ($xmax != $xmin && $y > $yyaltmin && $y < $yyaltmax) {
+                if ($xmax != $xmin && $y > $yyaltmin && $y < $yyaltmax && $_SESSION['graphdisp'] == 0) {
                     $alt .= "<tr><td>$x</td><td>$y</td></tr>";
                 }
             } else {
-                $x = $xmin + $dx * $i + (($i < $stopat / 2) ? 1E-10 : -1E-10) - (($domainlimited || $_SESSION['graphdisp'] == 0) ? 0 : 5 * abs($xmax - $xmin) / $plotwidth);
+                if ($adaptive) {
+                    $x = $xs[$i];
+                } else {
+                    $x = $xmin + $dx * $i + (($i < $stopat / 2) ? 1E-10 : -1E-10) - (($domainlimited || $_SESSION['graphdisp'] == 0) ? 0 : 5 * abs($xmax - $xmin) / $plotwidth);
+                }
                 if (in_array($x, $avoid)) {
                     continue;
                 }
                 //echo $func.'<br/>';
-                $yorig = $evalfunc(['x' => $x]);
+                $yorig = $adaptive ? $ys[$i] : $evalfunc(['x' => $x]);
 
                 if (isNaN($yorig)) {
                     if ($lastl != 0) {
@@ -551,7 +632,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                 }
                 $y = cleanround($yorig, $yrnd); //round(eval("return ($func);"),3);
                 $x = cleanround($x, $xrnd);
-                if ($xmax != $xmin && $y > $yyaltmin && $y < $yyaltmax) {
+                if ($xmax != $xmin && $y > $yyaltmin && $y < $yyaltmax && $_SESSION['graphdisp'] == 0) {
                     $alt .= "<tr><td>$x</td><td>$y</td></tr>";
                 }
             }
@@ -594,7 +675,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                             $y = $yymin - .5 * ($ymax - $ymin);
                         }
                     }
-                    $ix = round(($x - $px) * ($iy - $py) / ($y - $py) + $px, $xrnd);
+                    $ix = ($y != $py) ? round(($x - $px) * ($iy - $py) / ($y - $py) + $px, $xrnd) : round(($x + $px) / 2, $xrnd);
                     if ($lastl == 0) {
                         $pathstr .= "path([";
                     } else {
@@ -617,7 +698,8 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                         $tempy = $evalyfunc(['t' => $t - $dx / 100 - 1E-10]);
                     } else {
                         $y = $evalfunc(['x' => $x - 1E-10]);
-                        $tempy = $evalfunc(['x' => $x - $dx / 100 - 1E-10]);
+                        // step size is variable when adaptively sampled
+                        $tempy = $evalfunc(['x' => $x - ($adaptive ? $x - $px : $dx) / 100 - 1E-10]);
                     }
                     if ($tempy > $y) { //seems to be coming down
                         $iy = $yymax;
@@ -630,7 +712,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                             $py = $yymin - .5 * ($ymax - $ymin);
                         }
                     }
-                    $ix = round(($x - $px) * ($iy - $py) / ($y - $py) + $px, $xrnd);
+                    $ix = ($y != $py) ? round(($x - $px) * ($iy - $py) / ($y - $py) + $px, $xrnd) : round(($x + $px) / 2, $xrnd);
                     if ($lastl == 0) {
                         $pathstr .= "path([";
                     } else {
@@ -640,6 +722,19 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                     $lastl++;
                 } else { //still out
 
+                }
+            } else if ($adaptive && !empty($brk[$i])) {
+                // sampler found a jump discontinuity between the previous point
+                // and this one. End the path at the previous point (a lone point is dropped)
+                if ($lastl > 0) {
+                    $pathstr .= ",[$px,$py]]);";
+                }
+                $lastl = 0;
+                if ($py < $absymin) {
+                    $absymin = $py;
+                }
+                if ($py > $absymax) {
+                    $absymax = $py;
                 }
             } else { //all in
                 if ($lastl == 0) {
@@ -705,8 +800,48 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
         if ($lastl > 0) {
             $pathstr .= "]);";
         }
-        $path .= $pathstr;
-        if ($xmax != $xmin) {
+        // Pass the start/end markers into the first/last path() call, so that the graph's
+        // keyboard navigation treats them as ends of the path rather than separate dots.
+        // Only done when the path really starts/ends at the marker location. If the curve is
+        // clipped there (leaves the graph window), the marker would be off-screen, so it is skipped.
+        $startattached = false;
+        $endattached = false;
+        $pathout = $pathstr;
+        $mkjs = ['open' => '"open"', 'closed' => '"closed"', 'arrow' => '"arrow"'];
+        $pieces = preg_split('/(?<=\]\);)/', $pathstr, -1, PREG_SPLIT_NO_EMPTY);
+        $npieces = count($pieces);
+        if ($npieces > 0) {
+            if (
+                isset($function[4]) && isset($mkjs[$function[4]]) && isset($fx[0]) &&
+                strpos($pieces[0], "path([[{$fx[0]},{$fy[0]}],") === 0
+            ) {
+                $startattached = true;
+            }
+            if (
+                isset($function[5]) && isset($mkjs[$function[5]]) &&
+                substr($pieces[$npieces - 1], -strlen(",[$x,$y]]);")) === ",[$x,$y]]);"
+            ) {
+                $endattached = true;
+            }
+        }
+        if ($startattached || $endattached) {
+            foreach ($pieces as $pi => $piece) {
+                $smk = ($pi == 0 && $startattached) ? $mkjs[$function[4]] : 'null';
+                $emk = ($pi == $npieces - 1 && $endattached) ? $mkjs[$function[5]] : 'null';
+                if ($smk != 'null' || $emk != 'null') {
+                    $pieces[$pi] = substr($piece, 0, -2) . ",null,\"\",$smk,$emk);";
+                }
+            }
+            $pathout = implode('', $pieces);
+        }
+        if ($isineq || $shadenote !== '') {
+            $path .= "ASmarkShadeStart();";
+        }
+        $path .= $pathout;
+        if ($shadenote !== '') {
+            $path .= "ASshaded(\"$shadenote\");";
+        }
+        if ($xmax != $xmin && $_SESSION['graphdisp'] == 0) {
             $alt .= "</tbody></table>\n";
         }
 
@@ -745,43 +880,40 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                     $pathstr .= ']);';
                 }
                 if (isset($function[1])) {
-                    $path .= "fill=\"trans{$function[1]}\";";
+                    $path .= 'fill="trans' . asciisvgstr($function[1]) . '";';
                 } else {
                     $path .= "fill=\"transblue\";";
                 }
-                $path .= "stroke=\"none\";strokedasharray=\"none\";$pathstr";
+                $path .= "stroke=\"none\";strokedasharray=\"none\";ASnoreg++;$pathstr" .
+                    "ASnoreg--;ASshaded(\"" . ($ineqtype[0] == '<' ? 'below' : 'above') . "\");";
             } else {
                 if (($ineqtype[0] == '<' && $y>$ymax) || 
                     ($ineqtype[0] == '>' && $y<$ymin)
                 ) {
                     $path .= 'stroke="none";';
                     if (isset($function[1])) {
-                        $path .= "fill=\"trans{$function[1]}\";";
+                        $path .= 'fill="trans' . asciisvgstr($function[1]) . '";';
                     } else {
                         $path .= "fill=\"transblue\";";
                     }
-                    $path .= "rect([$thisxxmin,$yymin],[$thisxxmax,$yymax]);";
+                    $path .= "ASnoreg++;rect([$thisxxmin,$yymin],[$thisxxmax,$yymax]);ASnoreg--;" .
+                        "ASshaded(\"" . ($ineqtype[0] == '<' ? 'below' : 'above') . "\");";
                 }
             }
         }
+        // the dots/arrows themselves were drawn by path() above, if the path reaches that point
         if (isset($function[5]) && $function[5] == 'open') {
-            $path .= "dot([$x,$y],\"open\");";
             $alt .= "Open dot at ($x,$y). ";
         } else if (isset($function[5]) && $function[5] == 'closed') {
-            $path .= "dot([$x,$y],\"closed\");";
             $alt .= "Closed dot at ($x,$y). ";
         } else if (isset($function[5]) && $function[5] == 'arrow' && isset($fx[$stopat - 2])) {
-            $path .= "arrowhead([{$fx[$stopat - 2]},{$fy[$stopat - 2]}],[$x,$y]);";
             $alt .= "Arrow at ($x,$y). ";
         }
         if (isset($function[4]) && $function[4] == 'open' && isset($fx[0])) {
-            $path .= "dot([{$fx[0]},{$fy[0]}],\"open\");";
             $alt .= "Open dot at ({$fx[0]},{$fy[0]}). ";
         } else if (isset($function[4]) && $function[4] == 'closed' && isset($fx[0])) {
-            $path .= "dot([{$fx[0]},{$fy[0]}],\"closed\");";
             $alt .= "Closed dot at ({$fx[0]},{$fy[0]}). ";
         } else if (isset($function[4]) && $function[4] == 'arrow' && isset($fx[1])) {
-            $path .= "arrowhead([{$fx[1]},{$fy[1]}],[{$fx[0]},{$fy[0]}]);";
             $alt .= "Arrow at ({$fx[0]},{$fy[0]}). ";
         }
 
@@ -801,21 +933,106 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                 ($yvar == '' ? '' : " labeled $yvar") . ": {$ymin} to {$ymax}") . '.&nbsp;' . $alt;
     } else {
         $alt = "Graphing window shows horizontal axis: {$winxmin} to {$winxmax}" . 
-            ($noyaxis?"":", vertical axis: {$ymin} to {$ymax}.") . '.&nbsp;' . $alt;
+            ($noyaxis?"":", vertical axis: {$ymin} to {$ymax}") . '.&nbsp;' . $alt;
     }
 
     if ($_SESSION['graphdisp'] == 0) {
         if (count(array_unique($allcolors)) == 1) {
             $alt = str_replace(', color ' . $allcolors[0], '', $alt);
         }
-        return ($globalalt == '') ? $alt : $globalalt;
+        $out = ($globalalt == '') ? $alt : $globalalt;
+        if ($fracx !== null) {
+            $out = addfractionaxislabels($out, $fracx);
+        }
+        return $out;
     } else {
-        return "<embed type='image/svg+xml' align='middle' width='$plotwidth' height='$plotheight' script='$commands' />\n";
+        $out = "<embed type='image/svg+xml' align='middle' width='$plotwidth' height='$plotheight' script='".Sanitize::encodeStringForDisplay($commands)."' />\n";
+        if ($fracx !== null) {
+            $out = addfractionaxislabels($out, $fracx);
+        }
+        if ($fracy !== null) {
+            $out = addfractionaxislabels($out, $fracy, 'y');
+        }
+        return $out;
     }
 }
 
-function addplotborder($plot, $left, $bottom = 5, $right = 5, $top = 5) {
-    return preg_replace("/setBorder\(.*?\);/", "setBorder($left,$bottom,$right,$top);", $plot);
+/*
+ Adaptively sample $f(['x'=>x]) over [$xa,$xb].
+ Starts with a uniform grid of $nseed intervals, then recursively bisects any
+ interval whose midpoint is more than $tol screen pixels from the chord joining
+ its endpoints. y is clamped to [$ylo,$yhi] before comparing, so wildly
+ off-screen values don't trigger refinement. Intervals with an undefined
+ endpoint or midpoint are also bisected (down to $maxdepth) to locate domain
+ edges and asymptotes.
+ A jump discontinuity is flagged when an interval that is still too curved at
+ $maxdepth has both ends on screen, a vertical gap over $jumppx pixels, and a
+ gap that hasn't shrunk (>=90%) since the previous bisection. A continuous
+ steep curve's gap shrinks as the interval does; a jump's doesn't.
+ $pxperx, $pxpery: pixels per unit in x and y.
+ Returns [array of x, array of raw f values, array of break flags]
+ where $brk[i] is set if point i shouldn't be connected to point i-1.
+*/
+function adaptiveplotsamples($f, $xa, $xb, $pxperx, $pxpery, $ylo, $yhi, $nseed = 47, $maxdepth = 7, $tol = 0.25, $maxpts = 2500, $jumppx = 3) {
+    // odd seed count so the grid is unlikely to line up with a function's period
+    $nseed = is_nicenumber($nseed) ? min(1000, max(1, (int)$nseed)) : 47;
+    $maxdepth = is_nicenumber($maxdepth) ? min(20, max(0, (int)$maxdepth)) : 7;
+    $xs = [$xa];
+    $ys = [$f(['x' => $xa])];
+    $brk = [];
+    $screeny = function ($y) use ($ylo, $yhi, $pxpery) {
+        return $pxpery * min($yhi, max($ylo, $y));
+    };
+    $rec = function ($x0, $y0, $x1, $y1, $d, $pgap) use (&$rec, &$xs, &$ys, &$brk, $f, $screeny, $ylo, $yhi, $maxdepth, $tol, $maxpts, $jumppx) {
+        $nan0 = isNaN($y0);
+        $nan1 = isNaN($y1);
+        $gap = ($nan0 || $nan1) ? 0 : abs($screeny($y1) - $screeny($y0));
+        if ($d < $maxdepth && count($xs) < $maxpts) {
+            $xm = ($x0 + $x1) / 2;
+            if ($xm == $x0 || $xm == $x1) {
+                $xs[] = $x1;
+                $ys[] = $y1;
+                return;
+            }
+            $ym = $f(['x' => $xm]);
+            $nanm = isNaN($ym);
+            if ($nan0 && $nan1 && $nanm) {
+                $split = false;
+            } else if ($nan0 || $nan1 || $nanm) {
+                $split = true;
+            } else {
+                $split = abs($screeny($ym) - ($screeny($y0) + $screeny($y1)) / 2) > $tol;
+            }
+            if ($split) {
+                $rec($x0, $y0, $xm, $ym, $d + 1, $gap);
+                $rec($xm, $ym, $x1, $y1, $d + 1, $gap);
+                return;
+            }
+        } else if (
+            $d >= $maxdepth && !$nan0 && !$nan1 && $gap > $jumppx && $gap >= 0.9 * $pgap &&
+            $y0 >= $ylo && $y0 <= $yhi && $y1 >= $ylo && $y1 <= $yhi
+        ) {
+            $brk[count($xs)] = 1;
+        }
+        $xs[] = $x1;
+        $ys[] = $y1;
+    };
+    $step = ($xb - $xa) / $nseed;
+    $x0 = $xa;
+    $y0 = $ys[0];
+    for ($j = 1; $j <= $nseed; $j++) {
+        $x1 = ($j == $nseed) ? $xb : $xa + $step * $j;
+        $y1 = $f(['x' => $x1]);
+        $rec($x0, $y0, $x1, $y1, 0, 0);
+        $x0 = $x1;
+        $y0 = $y1;
+    }
+    return [$xs, $ys, $brk];
+}
+
+function addplotborder($plot,$left, $bottom = 5, $right = 5, $top = 5) {
+    $border = implode(',', array_map('floatval', [$left, $bottom, $right, $top]));
+    return preg_replace("/setBorder\(.*?\);/", "setBorder($border);", $plot);
     //return str_replace("setBorder(5)","setBorder($left,$bottom,$right,$top)",$plot);
 
 }
@@ -824,10 +1041,19 @@ function replacealttext($plot, $alttext) {
     if ($_SESSION['graphdisp'] == 0) {
         return $alttext;
     } else {
-        if (strpos($plot, 'alt="') !== false) { //replace
-            $plot = preg_replace('/alt="[^"]*"/', 'alt="' . Sanitize::encodeStringForDisplay($alttext) . '"', $plot);
-        } else { //add
-            $plot = preg_replace('/(\/?>)/', ' alt="' . Sanitize::encodeStringForDisplay($alttext) . '" $1', $plot);
+        if (strpos($plot, 'alt="') !== false) { // remove alt attribute because svg will be aria-hidden
+            $plot = preg_replace('/alt="[^"]*"/', 'alt=""', $plot);
+        }
+        if (strpos($plot, 'data-noexplore') === false && empty($GLOBALS['hide-sronly'])) {
+            $plot = str_replace('<embed ', '<embed data-noexplore="1" ', $plot);
+        }
+        // put alt in sr-only
+        if (empty($GLOBALS['hide-sronly'])) {
+            if (strpos($plot,'class="sr-only"') !== false) { // replace
+                $plot = preg_replace('/class="sr-only">.*?<wbr\/><\//', 'class="sr-only">'.$alttext.'<wbr/></', $plot);
+            } else {
+                $plot .= '<div class="sr-only">' . $alttext . '<wbr/></div>';
+            }
         }
         return $plot;
     }
@@ -841,8 +1067,13 @@ function addlabel($plot, $x, $y, $lbl, $color = "black", $loc = "", $angle = 0, 
             return $plot . $alt;
         }
     }
-    $lbl = str_replace("'", '&apos;', $lbl);
-    $lbl = str_replace('"', '\\"', $lbl);
+    // $x and $y can be expressions, so they are only encoded for the attribute
+    $x = Sanitize::encodeStringForDisplay($x);
+    $y = Sanitize::encodeStringForDisplay($y);
+    $lbl = asciisvgstr($lbl);
+    $color = asciisvgstr($color);
+    $loc = asciisvgstr($loc);
+    $angle = asciisvgstr($angle);
 
     $outstr = 'fontfill="' . $color . '";';
     if ($size > 0) {
@@ -867,8 +1098,12 @@ function addlabelabs($plot, $x, $y, $lbl, $color='black', $loc='', $angle='', $a
             return $plot . $alt;
         }  
     }
-    $lbl = str_replace("'", '&apos;', $lbl);
-    $lbl = str_replace('"', '\\"', $lbl);
+    $x = Sanitize::encodeStringForDisplay($x);
+    $y = Sanitize::encodeStringForDisplay($y);
+    $lbl = asciisvgstr($lbl);
+    $color = asciisvgstr($color);
+    $loc = asciisvgstr($loc);
+    $angle = asciisvgstr($angle);
     if ($angle !== '') {
         $plot = str_replace("' />", "fontfill=\"$color\";textabs([$x,$y],\"$lbl\",\"$loc\",\"$angle\");' />", $plot);
     } elseif ($loc !== '') {
@@ -910,7 +1145,7 @@ function mergeplots($plota) {
 
 function addfractionaxislabels($plot, $step, $axis = "x") {
     if ($_SESSION['graphdisp'] == 0) {
-        return $plot .= "Horizontal axis labels in steps of $step.";
+        return $plot .= "Horizontal axis labels in steps of " . Sanitize::encodeStringForDisplay($step) . ".";
     }
     if (strpos($step, '/') === false) {
         $num = $step;
@@ -926,7 +1161,7 @@ function addfractionaxislabels($plot, $step, $axis = "x") {
             $num = 1;
         }
     }
-    if (!is_numeric($num) || !is_numeric($den)) {
+    if (!is_numeric($num) || !is_numeric($den) || $den == 0) {
         echo 'invalid step in addfractionaxislabels';
         return $plot;
     }
@@ -954,10 +1189,24 @@ function addfractionaxislabels($plot, $step, $axis = "x") {
         echo "error: bad step size on pilabels";
         return;
     }
+    if (in_array($_SESSION['graphdisp'] ?? 0, [1, 3])) {
+        // SVG: asciisvg's axes() accepts a fraction string for the step, and draws the
+        // ticks and fraction labels itself (not explorable, and used for keyboard steps)
+        $jsstep = (($ispi && $num == 1) ? '' : $num) . ($ispi ? 'pi' : '') . ($den == 1 ? '' : '/' . $den);
+        if ($axis === 'x') {
+            return preg_replace('/axes\([^,]*,/', 'axes("' . $jsstep . '",', $plot, 1);
+        } else {
+            return preg_replace('/axes\(([^,]*),[^,]*,/', 'axes($1,"' . $jsstep . '",', $plot, 1);
+        }
+    }
     $tm = -.02 * $crossrange;
     $tx = .02 * $crossrange;
     $step = ceil($min / $stepn);
     $totstep = ceil(($max - $min) / $stepn);
+    if (!is_finite($totstep) || $totstep > 1000) {
+        echo "error: too many steps in addfractionaxislabels";
+        return $plot;
+    }
 
     $outst = 'fontfill="black";strokewidth=0.5;stroke="black";';
     for ($i = 0; $i < $totstep; $i++) {
@@ -981,21 +1230,14 @@ function addfractionaxislabels($plot, $step, $axis = "x") {
             $ld = $n;
         }
         
-        if (($_SESSION['graphdisp']??0)==1) {
-            if ($axis === 'x') {
-                $outst .= "line([$av,$tm],[$av,$tx]); textfrac([$av,$tm],\"$ld\",$d,\"below\");";
-            } else if ($axis === 'y') {
-                $outst .= "line([$tm,$av],[$tx,$av]); textfrac([$tm,$av],\"$ld\",$d,\"left\");";
-            }
-        } else {
-            if ($d != 1) {
-                $ld .= "/$d";
-            }
-            if ($axis === 'x') {
-                $outst .= "line([$av,$tm],[$av,$tx]); text([$av,$tm],\"$ld\",\"below\");";
-            } else if ($axis === 'y') {
-                $outst .= "line([$tm,$av],[$tx,$av]); text([$tm,$av],\"$ld\",\"left\");";
-            }
+        // image output
+        if ($d != 1) {
+            $ld .= "/$d";
+        }
+        if ($axis === 'x') {
+            $outst .= "line([$av,$tm],[$av,$tx]); text([$av,$tm],\"$ld\",\"below\");";
+        } else if ($axis === 'y') {
+            $outst .= "line([$tm,$av],[$tx,$av]); text([$tm,$av],\"$ld\",\"left\");";
         }
         $step++;
     }
@@ -1045,13 +1287,15 @@ function connectthedots($xarray, $yarray, $color = 'black', $thick = 1, $startdo
     return $outarr;
 }
 
-function showasciisvg($script, $width = 200, $height = 200, $alt = null) {
+function showasciisvg($script, $width = 200, $height = 200, $alt = null, $explorable = true) {
     if (is_array($width)) {
         echo "second argument to showasciisvg should be an integer, not an array";
         $width = 200;
         $height = 200;
         $alt = '';
     }
+    $width = is_numeric($width) ? $width : 200;
+    $height = is_numeric($height) ? $height : 200;
     $script = preg_replace('~//.*?$~m', '', $script); //remove comments
     $script = preg_replace('~/\*.*?\*/~s', '', $script);
     $script = str_replace(["\r\n", "\r"], "\n", $script); // normalize line endings
@@ -1084,15 +1328,18 @@ function showasciisvg($script, $width = 200, $height = 200, $alt = null) {
     }
     $script = str_replace("'", '"', $script);
     $script = Sanitize::encodeStringForDisplay($script);
-    if ($alt === null) {
+    if ($alt === null && (!$explorable || $_SESSION['graphdisp'] == 0)) {
         $alt = "[Graphs generated by this script: $script]";
     }
     if ($_SESSION['graphdisp'] == 0) {
         return $alt;
     }
-    $out = "<embed type='image/svg+xml' align='middle' width='$width' height='$height' script='$script' />";
-    if (empty($GLOBALS['hide-sronly'])) {
-        $out .= '<span class="sr-only">' . $alt . '</span>';
+    // $explorable = false: graph is hidden from assistive tech and not keyboard-explorable;
+    // the text alternative in $alt is used instead.
+    $noexp = (!$explorable && empty($GLOBALS['hide-sronly'])) ? " data-noexplore='1'" : '';
+    $out = "<embed type='image/svg+xml' align='middle' width='$width' height='$height'$noexp script='$script' />";
+    if (empty($GLOBALS['hide-sronly']) && !empty($alt)) {
+        $out .= '<div class="sr-only">' . $alt . '<wbr/></div>';
     }
     return $out;
 }
@@ -1155,8 +1402,8 @@ function textonimage() {
             $align = 'transform:translate(-50%,-50%);';
             continue;
         }
-        $left = array_shift($args);
-        $top = array_shift($args);
+        $left = floatval(array_shift($args));
+        $top = floatval(array_shift($args));
         $hidden = (strpos($text, '[AB') === false) ? 'aria-hidden=true' : '';
         if ($_SESSION['graphdisp'] == 0) {
             if ($hidden == '') {

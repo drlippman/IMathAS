@@ -17,37 +17,43 @@ array_push($allowedmacros, "normalcurve", "normalcurve2", "normalcurve3");
 //color indicates color of the shaded regions
 //width and height are pixels for the displayed graph.  defaults to 400 by 150
 function normalcurve($mu, $sigma, $a, $b, $axislabel='',$x=null, $dirx='left', $y=null, $diry='right', $color='blue', $w=400,$h=150) {
-   if ($sigma<=0) { echo 'Invalid sigma'; return;}
+   if (!is_numeric($mu) || !is_finite($mu) || !is_numeric($sigma) || !is_finite($sigma) || $sigma<=0) { echo 'Invalid sigma'; return;}
+   if (!is_numeric($a) || !is_finite($a) || !is_numeric($b) || !is_finite($b) || $a>=$b) { echo 'xmin should be smaller than xmax'; return; }
    if ($y!==null && $y<$x) { echo 'Second value should be bigger than the first'; return; }
-   if ($a>=$b) { echo 'xmin should be smaller than xmax'; return; }
    if ($y!==null && $dirx==$diry) { echo 'directions should not be equal'; return;}
 
-   if ($_SESSION['graphdisp'] == 0) {
-      $alt = sprintf(_('A bell-shaped curve. '), $mu);
-      if ($axislabel != '') {
-         $alt .= sprintf(_('The horizontal axis is labeled %s. '), $axislabel);
-      }
-      $bn = ceil(($a - $mu)/$sigma - 1e-8);
-      $tn = floor(($b - $mu)/$sigma + 1e-8);
-      $alt .= _('The horizontal axis has tick marks at ');
-      $tm = [];
-      for ($i=$bn;$i<=$tn;$i++) {
-         $tm[] = $mu + $i*$sigma;
-      }
+   $alt = sprintf(_('A bell-shaped curve. '), $mu);
+   if ($axislabel != '') {
+      $alt .= sprintf(_('The horizontal axis is labeled %s. '), $axislabel);
+   }
+   $bn = ceil(($a - $mu)/$sigma - 1e-8);
+   $tn = floor(($b - $mu)/$sigma + 1e-8);
+   if (!is_finite($bn) || !is_finite($tn) || ($tn - $bn) > 1000) {
+      echo 'Invalid bounds to normalcurve';
+      return;
+   }
+   $alt .= _('The horizontal axis has tick marks at ');
+   $tm = [];
+   for ($i=$bn;$i<=$tn;$i++) {
+      $tm[] = $mu + $i*$sigma;
+   }
+   if (count($tm) > 0) {
       $tm[count($tm)-1] = _('and').' '.$tm[count($tm)-1];
-      $alt .= implode(', ', $tm) . '. ';
+   }
+   $alt .= implode(', ', $tm) . '. ';
 
-      $alt .= sprintf(_('The peak of the curve is centered at %d. '), $mu);
-      
-      if ($dirx == 'right' && $diry == 'left' && $x !== null && $y !== null) {
-         $alt .= sprintf(_('The area from %d to %d is shaded.'), $x, $y);
-      } else if ($dirx == 'left' && $diry == 'right' && $x !== null && $y !== null) {
-         $alt .= sprintf(_('The area left of %d and right of %d is shaded.'), $x, $y);
-      } else if ($dirx == 'left' && $x !== null) {
-         $alt .= sprintf(_('The area left of %d is shaded.'), $x);
-      } else if ($dirx == 'right' && $x !== null) {
-         $alt .= sprintf(_('The area right of %d is shaded.'), $x);
-      }
+   $alt .= sprintf(_('The peak of the curve is centered at %d. '), $mu);
+   
+   if ($dirx == 'right' && $diry == 'left' && $x !== null && $y !== null) {
+      $alt .= sprintf(_('The area from %d to %d is shaded.'), $x, $y);
+   } else if ($dirx == 'left' && $diry == 'right' && $x !== null && $y !== null) {
+      $alt .= sprintf(_('The area left of %d and right of %d is shaded.'), $x, $y);
+   } else if ($dirx == 'left' && $x !== null) {
+      $alt .= sprintf(_('The area left of %d is shaded.'), $x);
+   } else if ($dirx == 'right' && $x !== null) {
+      $alt .= sprintf(_('The area right of %d is shaded.'), $x);
+   }
+   if ($_SESSION['graphdisp'] == 0) {
       return $alt;
    }
 
@@ -88,7 +94,7 @@ function normalcurve($mu, $sigma, $a, $b, $axislabel='',$x=null, $dirx='left', $
    }
 
 
-   for ($z=$za;$z<=$zb+.00001;$z+=$dz) {
+   for ($z=$za, $iter=0; $z<=$zb+.00001 && $iter<1000; $iter++) {
 	$py = $coef*exp(-$z*$z/2);
         $pts[] = "[$z,$py]";
         if ($x !== null && (($dirx == 'left' && $z<$zx) || ($dirx == 'right' && $z>$zx && ($y===null || $z<$zy )))) {
@@ -97,6 +103,9 @@ function normalcurve($mu, $sigma, $a, $b, $axislabel='',$x=null, $dirx='left', $
         if ($y !== null && $diry=='right' && $z>$zy) {
            $ypts[] = "[$z,$py]";
         }
+        $nextz = $z + $dz;
+        if ($nextz <= $z) { break; }
+        $z = $nextz;
    }
    if ($x !== null && $dirx=='left') {
       $py = $coef*exp(-$zx*$zx/2.0);
@@ -126,7 +135,7 @@ function normalcurve($mu, $sigma, $a, $b, $axislabel='',$x=null, $dirx='left', $
        $plot .= 'fill="'.$color.'";path([' . implode(',',$ypts) . ']);';
    }
 
-   return showasciisvg($plot,$w,$h);
+   return showasciisvg($plot,$w,$h,$alt,false);
 }
 
 
@@ -145,9 +154,9 @@ function normalcurve($mu, $sigma, $a, $b, $axislabel='',$x=null, $dirx='left', $
 //color indicates color of the shaded regions
 //width and height are pixels for the displayed graph.  defaults to 400 by 150
 function normalcurve2($mu, $sigma, $a, $b, $axisspacing=null,$ymax=1, $axislabel='',$x=null, $dirx='left', $y=null, $diry='right', $color='blue', $w=400,$h=150) {
-   if ($sigma<=0) { echo 'Invalid sigma'; return;}
+   if (!is_numeric($mu) || !is_finite($mu) || !is_numeric($sigma) || !is_finite($sigma) || $sigma<=0) { echo 'Invalid sigma'; return;}
+   if (!is_numeric($a) || !is_finite($a) || !is_numeric($b) || !is_finite($b) || $a>=$b) { echo 'xmin should be smaller than xmax'; return; }
    if ($y!==null && $y<$x) { echo 'Second value should be bigger than the first'; return; }
-   if ($a>=$b) { echo 'xmin should be smaller than xmax'; return; }
    if ($y!==null && $dirx==$diry) { echo 'directions should not be equal'; return;}
    if ($axisspacing==null) {
    	   $axisspacing = $sigma;
@@ -156,8 +165,8 @@ function normalcurve2($mu, $sigma, $a, $b, $axisspacing=null,$ymax=1, $axislabel
 	 if ($ymax=="auto") {
 		 $ymax = $coef*1.1;
 	 }
-   if ($ymax<=0) { echo 'invalid ymax'; return;}
-   if ($axisspacing<=0) { echo 'invalid axis spacing'; return;}
+   if (!is_numeric($ymax) || !is_finite($ymax) || $ymax<=0) { echo 'invalid ymax'; return;}
+   if (!is_numeric($axisspacing) || !is_finite($axisspacing) || $axisspacing<=0) { echo 'invalid axis spacing'; return;}
    if ($x!==null) {
    	   $zx = ($x-$mu)/$sigma;
    }
@@ -165,23 +174,23 @@ function normalcurve2($mu, $sigma, $a, $b, $axisspacing=null,$ymax=1, $axislabel
      $zy = ($y-$mu)/$sigma;
    }
 
-   if ($_SESSION['graphdisp'] == 0) {
-      $alt = sprintf(_('A bell-shaped curve. '), $mu);
-      if ($axislabel != '') {
-         $alt .= sprintf(_('The horizontal axis is labeled %s. '), $axislabel);
-      }
+   $alt = sprintf(_('A bell-shaped curve. '), $mu);
+   if ($axislabel != '') {
+      $alt .= sprintf(_('The horizontal axis is labeled %s. '), $axislabel);
+   }
 
-      $alt .= sprintf(_('The peak of the curve is centered at %d. '), $mu);
-      
-      if ($dirx == 'right' && $diry == 'left') {
-         $alt .= sprintf(_('The area from %d to %d is shaded.'), $x, $y);
-      } else if ($dirx == 'left' && $diry == 'right') {
-         $alt .= sprintf(_('The area left of %d and right of %d is shaded.'), $x, $y);
-      } else if ($dirx == 'left') {
-         $alt .= sprintf(_('The area left of %d is shaded.'), $x);
-      } else if ($dirx == 'right') {
-         $alt .= sprintf(_('The area right of %d is shaded.'), $x);
-      }
+   $alt .= sprintf(_('The peak of the curve is centered at %d. '), $mu);
+   
+   if ($dirx == 'right' && $diry == 'left') {
+      $alt .= sprintf(_('The area from %d to %d is shaded.'), $x, $y);
+   } else if ($dirx == 'left' && $diry == 'right') {
+      $alt .= sprintf(_('The area left of %d and right of %d is shaded.'), $x, $y);
+   } else if ($dirx == 'left') {
+      $alt .= sprintf(_('The area left of %d is shaded.'), $x);
+   } else if ($dirx == 'right') {
+      $alt .= sprintf(_('The area right of %d is shaded.'), $x);
+   }
+   if ($_SESSION['graphdisp'] == 0) {
       return $alt;
    }
    $dx = ($b-$a)/80;
@@ -194,13 +203,16 @@ function normalcurve2($mu, $sigma, $a, $b, $axisspacing=null,$ymax=1, $axislabel
 		 $za = ($a-$mu)/$sigma;
 	   $zb = ($b-$mu)/$sigma;
 		 $dz = ($zb-$za)/80;
-	   for ($i=ceil($za);$i<$zb+$dz;$i++) {
+	   for ($i=ceil($za), $iter=0;$i<$zb+$dz && $iter<1000;$i++, $iter++) {
 			 $label = $mu + $i*$sigma;
 			 $plot .= "line([$label,$tick],[$label,-$tick]);text([$label,-$tick],\"$label\",\"below\");";
 	   }
    } else {
-   	  for ($i=$a;$i<$b+$dx;$i+=$axisspacing) {
+   	  for ($i=$a, $iter=0;$i<$b+$dx && $iter<1000;$iter++) {
 				 $plot .= "line([$i,$tick],[$i,-$tick]);text([$i,-$tick],\"$i\",\"below\");";
+				 $nexti = $i + $axisspacing;
+				 if ($nexti <= $i) { break; }
+				 $i = $nexti;
 	   	}
    }
    $midx = $w/2;
@@ -222,7 +234,7 @@ function normalcurve2($mu, $sigma, $a, $b, $axisspacing=null,$ymax=1, $axislabel
    }
 
 
-   for ($xv=$a;$xv<=$b+.00001;$xv+=$dx) {
+   for ($xv=$a, $iter=0; $xv<=$b+.00001 && $iter<1000; $iter++) {
 	$py = $coef*exp(-0.5*($xv-$mu)*($xv-$mu)/$ss);
         $pts[] = "[$xv,$py]";
         if ($x !== null && (($dirx == 'left' && $xv<$x) || ($dirx == 'right' && $xv>$x && ($y===null || $xv<$y )))) {
@@ -231,6 +243,9 @@ function normalcurve2($mu, $sigma, $a, $b, $axisspacing=null,$ymax=1, $axislabel
         if ($y !== null && $diry=='right' && $xv>$y) {
            $ypts[] = "[$xv,$py]";
         }
+        $nextxv = $xv + $dx;
+        if ($nextxv <= $xv) { break; }
+        $xv = $nextxv;
    }
    if ($x !== null && $dirx=='left') {
       $py = $coef*exp(-0.5*($x-$mu)*($x-$mu)/$ss);
@@ -260,7 +275,7 @@ function normalcurve2($mu, $sigma, $a, $b, $axisspacing=null,$ymax=1, $axislabel
        $plot .= 'fill="'.$color.'";path([' . implode(',',$ypts) . ']);';
    }
 
-   return showasciisvg($plot,$w,$h);
+   return showasciisvg($plot,$w,$h,$alt,false);
 }
 
 
@@ -280,9 +295,9 @@ function normalcurve2($mu, $sigma, $a, $b, $axisspacing=null,$ymax=1, $axislabel
 //color indicates color of the shaded regions
 //width and height are pixels for the displayed graph.  defaults to 400 by 150
 function normalcurve3($mu, $sigma, $a, $b, $axislabel='',$x=null, $dirx='left', $y=null, $diry='right', $color='blue', $q=null, $dirq='left', $r=null, $dirr='right', $color2='red', $w=400,$h=150) {
-   if ($sigma<=0) { echo 'Invalid sigma'; return;}
+   if (!is_numeric($mu) || !is_finite($mu) || !is_numeric($sigma) || !is_finite($sigma) || $sigma<=0) { echo 'Invalid sigma'; return;}
+   if (!is_numeric($a) || !is_finite($a) || !is_numeric($b) || !is_finite($b) || $a>=$b) { echo 'xmin should be smaller than xmax'; return; }
    if ($y!==null && $y<$x) { echo 'Second value should be bigger than the first'; return; }
-   if ($a>=$b) { echo 'xmin should be smaller than xmax'; return; }
    if ($y!==null && $dirx==$diry) { echo 'directions should not be equal'; return;}
 
    $za = ($a-$mu)/$sigma;
@@ -300,45 +315,51 @@ function normalcurve3($mu, $sigma, $a, $b, $axislabel='',$x=null, $dirx='left', 
      $zr = ($r-$mu)/$sigma;
    }
 
-   if ($_SESSION['graphdisp'] == 0) {
-      $alt = sprintf(_('A bell-shaped curve. '), $mu);
-      if ($axislabel != '') {
-         $alt .= sprintf(_('The horizontal axis is labeled %s. '), $axislabel);
-      }
-      $bn = ceil(($a - $mu)/$sigma - 1e-8);
-      $tn = floor(($b - $mu)/$sigma + 1e-8);
-      $alt .= _('The horizontal axis has tick marks at ');
-      $tm = [];
-      for ($i=$bn;$i<=$tn;$i++) {
-         $tm[] = $mu + $i*$sigma;
-      }
+   $alt = sprintf(_('A bell-shaped curve. '), $mu);
+   if ($axislabel != '') {
+      $alt .= sprintf(_('The horizontal axis is labeled %s. '), $axislabel);
+   }
+   $bn = ceil(($a - $mu)/$sigma - 1e-8);
+   $tn = floor(($b - $mu)/$sigma + 1e-8);
+   if (!is_finite($bn) || !is_finite($tn) || ($tn - $bn) > 1000) {
+      echo 'Invalid bounds to normalcurve3';
+      return;
+   }
+   $alt .= _('The horizontal axis has tick marks at ');
+   $tm = [];
+   for ($i=$bn;$i<=$tn;$i++) {
+      $tm[] = $mu + $i*$sigma;
+   }
+   if (count($tm) > 0) {
       $tm[count($tm)-1] = _('and').' '.$tm[count($tm)-1];
-      $alt .= implode(', ', $tm) . '. ';
+   }
+   $alt .= implode(', ', $tm) . '. ';
 
-      $alt .= sprintf(_('The peak of the curve is centered at %d. '), $mu);
-      
-      if ($x !== null) {
-         if ($dirx == 'right' && $diry == 'left') {
-            $alt .= sprintf(_('The area from %d to %d is shaded in %s.'), $x, $y, $color);
-         } else if ($dirx == 'left' && $diry == 'right') {
-            $alt .= sprintf(_('The area left of %d and right of %d is shaded in %s.'), $x, $y, $color);
-         } else if ($dirx == 'left') {
-            $alt .= sprintf(_('The area left of %d is shaded in %s.'), $x, $color);
-         } else if ($dirx == 'right') {
-            $alt .= sprintf(_('The area right of %d is shaded in %s.'), $x, $color);
-         }
+   $alt .= sprintf(_('The peak of the curve is centered at %d. '), $mu);
+   
+   if ($x !== null) {
+      if ($dirx == 'right' && $diry == 'left') {
+         $alt .= sprintf(_('The area from %d to %d is shaded in %s.'), $x, $y, $color);
+      } else if ($dirx == 'left' && $diry == 'right') {
+         $alt .= sprintf(_('The area left of %d and right of %d is shaded in %s.'), $x, $y, $color);
+      } else if ($dirx == 'left') {
+         $alt .= sprintf(_('The area left of %d is shaded in %s.'), $x, $color);
+      } else if ($dirx == 'right') {
+         $alt .= sprintf(_('The area right of %d is shaded in %s.'), $x, $color);
       }
-      if ($q !== null) {
-         if ($dirq == 'right' && $dirr == 'left') {
-            $alt .= sprintf(_('The area from %d to %d is shaded in %s.'), $q, $r, $color2);
-         } else if ($dirq == 'left' && $dirr == 'right') {
-            $alt .= sprintf(_('The area left of %d and right of %d is shaded in %s.'), $q, $r, $color2);
-         } else if ($dirq == 'left') {
-            $alt .= sprintf(_('The area left of %d is shaded in %s.'), $q, $color2);
-         } else if ($dirq == 'right') {
-            $alt .= sprintf(_('The area right of %d is shaded in %s.'), $q, $color2);
-         }
+   }
+   if ($q !== null) {
+      if ($dirq == 'right' && $dirr == 'left') {
+         $alt .= sprintf(_('The area from %d to %d is shaded in %s.'), $q, $r, $color2);
+      } else if ($dirq == 'left' && $dirr == 'right') {
+         $alt .= sprintf(_('The area left of %d and right of %d is shaded in %s.'), $q, $r, $color2);
+      } else if ($dirq == 'left') {
+         $alt .= sprintf(_('The area left of %d is shaded in %s.'), $q, $color2);
+      } else if ($dirq == 'right') {
+         $alt .= sprintf(_('The area right of %d is shaded in %s.'), $q, $color2);
       }
+   }
+   if ($_SESSION['graphdisp'] == 0) {
       return $alt;
    }
 
@@ -380,7 +401,7 @@ function normalcurve3($mu, $sigma, $a, $b, $axislabel='',$x=null, $dirx='left', 
       $rpts[] = "[$zr,$pr]";
    }
 
-   for ($z=$za;$z<=$zb+.00001;$z+=$dz) {
+   for ($z=$za, $iter=0; $z<=$zb+.00001 && $iter<1000; $iter++) {
 	$py = $coef*exp(-$z*$z/2);
         $pts[] = "[$z,$py]";
         if ($x !== null && (($dirx == 'left' && $z<$zx) || ($dirx == 'right' && $z>$zx && ($y===null || $z<$zy )))) {
@@ -395,6 +416,9 @@ function normalcurve3($mu, $sigma, $a, $b, $axislabel='',$x=null, $dirx='left', 
         if ($r !== null && $dirr=='right' && $z>$zr) {
            $rpts[] = "[$z,$py]";
         }
+        $nextz = $z + $dz;
+        if ($nextz <= $z) { break; }
+        $z = $nextz;
    }
    if ($x !== null && $dirx=='left') {
       $py = $coef*exp(-$zx*$zx/2.0);
@@ -449,7 +473,7 @@ function normalcurve3($mu, $sigma, $a, $b, $axislabel='',$x=null, $dirx='left', 
    if ($r !== null && $dirr=='right') {
        $plot .= 'fill="'.$color2.'";path([' . implode(',',$rpts) . ']);';
    }
-   return showasciisvg($plot,$w,$h);
+   return showasciisvg($plot,$w,$h,$alt,false);
 }
 
 ?>

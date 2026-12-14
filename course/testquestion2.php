@@ -87,7 +87,7 @@ if ($myrights<20) {
         //first, try to undelete the unassigned library item for any question with no undeleted library items
         $query = "UPDATE imas_library_items AS ili JOIN (SELECT qsetid FROM imas_library_items GROUP BY qsetid HAVING min(deleted)=1) AS tofix ON ili.qsetid=tofix.qsetid ";
         $query .= "JOIN imas_questionset AS iq ON ili.qsetid=iq.id ";
-        $query .= "SET ili.deleted=0 WHERE ili.libid=0 AND iq.deleted=0";
+        $query .= "SET ili.deleted=0,ili.lastmoddate=".time()." WHERE ili.libid=0 AND iq.deleted=0";
         $stm = $DBH->query($query);
         
         //if any still have no undeleted library items, then they must not have an unassigned entry to undelete, so add it
@@ -104,7 +104,7 @@ if ($myrights<20) {
 	} else {
 		$onlychk = 0;
 	}
-  	$qsetid = Sanitize::onlyInt($_GET['qsetid']);
+  	$qsetid = Sanitize::onlyInt($_GET['qsetid'] ?? 0);
 	if (empty($qsetid)) {
 		echo 'Missing qsetid';
 		exit;
@@ -257,7 +257,7 @@ if ($myrights<20) {
 		SELECT l.id, l.name, l.parent, a.depth + 1, a.root_libid
 		FROM imas_libraries l
 		INNER JOIN ancestors a ON l.id = a.parent
-		WHERE a.parent != 0
+		WHERE a.parent != 0 AND a.depth < 20
 		),
 		breadcrumbs AS (
 		SELECT root_libid AS libid,
@@ -303,9 +303,9 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
   $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
 }
 
-$placeinhead .= '<script src="'.$staticroot.'/javascript/assess2supp.js?v=041522" type="text/javascript"></script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=070726">
-  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v=020226">';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/assess2supp.js?v=120626" type="text/javascript"></script>';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=112226">
+  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 $placeinhead .= '<style>form > hr { border: 0; border-bottom: 1px solid #ddd;}</style>';
 $placeinhead .= '<script>
   function loadNewVersion() {
@@ -360,7 +360,7 @@ $placeinhead .= '<script>
  	}
   });
   </script>';
-if (($a11ymode&1)==1) {
+if (($a11ymode&1)==1 || ($a11ymode&4)==4) {
 	$placeinhead .= '<script>
 	$(function() {
 		$(".questionpane > .question > .question img").each(function() {
@@ -377,21 +377,29 @@ if (($a11ymode&1)==1) {
 				$(this).after($span);
 			}
 		});
-		$(".questionpane > .question > .question .sr-only").each(function() {
-			$(this).removeClass("sr-only").addClass("sr-only-highlight");
-		});
 	});
 	</script>
-	<style>
-	.sr-only-highlight {
+	';
+}
+if (($a11ymode&1)==1 || ($a11ymode&4)==4) {
+	$placeinhead .= '<style>
+	.questionpane > .question > .question .sr-only,
+	.questionpane > .question > .question .screenreader {
+		position: static;
+		width: auto;
+		height: auto;
+		overflow: visible;
 		border: 1px solid #ccc;
 		padding: 5px;
 		color: #666;
+		display:inline-block;
 	}
-	.sr-only-highlight::before {
+	.questionpane > .question > .question .sr-only::before,
+	.questionpane > .question > .question .screenreader::before {
 		display: block;
 		color: #f33;
 		content: "Accessibility preview note: This text is only visible to screenreaders";
+		font-size: 70%;
 	}
 	</style>
 	';
@@ -571,7 +579,7 @@ if ($overwriteBody==1) {
     }
     echo '</ul>';
   }
-  echo '<div class="questionpane">';
+  echo '<div class="questionpane skipmathrender">';
   echo '<div class="question" id="questionwrap'.$qn.'">';
   echo $disp['html'];
   echo '</div></div>';
@@ -626,7 +634,7 @@ if ($overwriteBody==1) {
     echo '<a href="moddataset.php?cid='. Sanitize::courseId($cid) . '&id=' . Sanitize::onlyInt($qsetid).'" target="_blank">';
     echo _('Edit Question') . '</a>';
   } else {
-	  echo "<a href=\"#\" onclick=\"GB_show('$sendtitle','$imasroot/course/sendmsgmodal.php?sendtype=$sendtype&cid=" . Sanitize::courseId($sendcid) . '&quoteq='.Sanitize::encodeUrlParam("0-{$qsetid}-{$seed}-reperr-{$assessver}"). "',800,'auto',true,'',null,{label:'"._('Send Message')."',func:'sendmsg'})\">$sendtitle</a> "._("to report problems");
+	  echo "<button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('$sendtitle','$imasroot/course/sendmsgmodal.php?sendtype=$sendtype&cid=" . Sanitize::courseId($sendcid) . '&quoteq='.Sanitize::encodeUrlParam("0-{$qsetid}-{$seed}-reperr-{$assessver}"). "',800,'auto',true,'',null,{label:'"._('Send Message')."',func:'sendmsg'})\">$sendtitle</button> "._("to report problems");
   }
   echo '</p>';
 
@@ -642,7 +650,7 @@ if ($overwriteBody==1) {
 	  echo '<p class=noticetext>'.sprintf(_('This message has been marked as deprecated, and it is recommended you use question ID %s instead.  You can find this question by searching all libraries with the ID number as the search term'),$line['replaceby']).'</p>';
 	}
 
-	echo '<p id="brokenmsgbad" class=noticetext style="display:'.(($line['broken']==1)?"block":"none").'">'._('This question has been marked as broken.  This indicates there might be an error with this question.  Use with caution.').'  <a href="#" onclick="submitBrokenFlag(0);return false;">'._('Unmark as broken').'</a></p>';
+	echo '<p id="brokenmsgbad" class=noticetext style="display:'.(($line['broken']==1)?"block":"none").'">'._('This question has been marked as broken.  This indicates there might be an error with this question.  Use with caution.').'  <button type="button" class="linkbutton" onclick="submitBrokenFlag(0);return false;">'._('Unmark as broken').'</button></p>';
 	//echo '<p id="brokenmsgok" style="display:'.(($line['broken']==0)?"block":"none").'"><a href="#" onclick="submitBrokenFlag(1);return false;">Mark as broken</a> if there appears to be an error with the question.</p>';
 
 	echo '<p>'._('License').': ';
@@ -692,10 +700,10 @@ if ($overwriteBody==1) {
 			if ($isadmin) {
                 printf(' (<span class="pii-full-name">%s, %s</span>)',
                     Sanitize::encodeStringForDisplay($row['LastName']), Sanitize::encodeStringForDisplay($row['FirstName']));
-                echo ' <a class="small" href="#" onclick="if(confirm(\'Are you sure?\')){dellibitems('.Sanitize::onlyInt($row['libid']).',';
+                echo ' <button type="button" class="linkbutton small" onclick="if(confirm(\'Are you sure?\')){dellibitems('.Sanitize::onlyInt($row['libid']).',';
                 echo Sanitize::onlyInt($row['uid']).',this);} return false;">';
                 echo _('Remove all questions in this library added by this person');
-                echo '</a>';
+                echo '</button>';
             }
             echo '</li>';
         }
@@ -722,6 +730,7 @@ if ($overwriteBody==1) {
   echo '<p>'._('Test with accessibility settings').': ';
   echo '<select onchange="changea11ymode(this)">';
   echo '<option value=0'.($a11ymode==0?' selected':'').'>'._('Default').'</option>';
+  echo '<option value=4'.($a11ymode==4?' selected':'').'>'._('Default, but show screenreader-only text').'</option>';
   echo '<option value=2'.($a11ymode==2?' selected':'').'>'._('Mouse alt').'</option>';
   echo '<option value=3'.($a11ymode==3?' selected':'').'>'._('Visual and mouse alt').'</option>';
   echo '</select>';

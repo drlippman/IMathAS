@@ -47,7 +47,7 @@ initstack = new Array();
 window.onload = init;
 var imasroot = '<?php echo $imasroot; ?>'; var cid = <?php echo (isset($cid) && is_numeric($cid))?$cid:0; ?>;
 </script>
-<link rel="stylesheet" href="<?php echo $staticroot . "/assessment/mathtest.css?ver=040520";?>" type="text/css"/>
+<link rel="stylesheet" href="<?php echo $staticroot . "/assessment/mathtest.css?ver=111826";?>" type="text/css"/>
 <?php
 
 //if (!empty($CFG['GEN']['uselocaljs'])) {
@@ -98,11 +98,11 @@ if (!empty($CFG['use_csrfp']) && class_exists('csrfProtector')) {
 	echo csrfProtector::output_header_code();
 }
 
-echo '<script src="' . $staticroot . '/javascript/assessment_min.js?v=082525" type="text/javascript"></script>';
+echo '<script src="' . $staticroot . '/javascript/assessment_min.js?v=120926" type="text/javascript"></script>';
 
 //assessment_min.js bundles: general.js, mathparser.js, AMhelpers.js, confirmsubmit.js, drawing.js, and eqntips.js
 /*
-echo '<script src="' . $imasroot . '/javascript/general.js?v=042220" type="text/javascript"></script>';
+echo '<script src="' . $imasroot . '/javascript/general.js?v=120926b" type="text/javascript"></script>';
 echo '<script src="' . $imasroot . '/javascript/mathparser.js?v=081925" type="text/javascript"></script>';
 echo '<script src="' . $imasroot . '/javascript/AMhelpers.js?v=060920" type="text/javascript"></script>';
 echo '<script src="' . $imasroot . '/javascript/confirmsubmit.js?v=031018" type="text/javascript"></script>';
@@ -126,7 +126,7 @@ if (!isset($_SESSION['mathdisp'])) {
 	if (!empty($CFG['GEN']['uselocaljs'])) {
 		echo '<script type="text/javascript" async src="'.$staticroot.'/mathjax/MathJax.js?config=AM_CHTML-full"></script>';
 	} else {
-		echo '<script type="text/javascript" async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.9/MathJax.js?config=AM_CHTML-full"></script>';
+		echo '<script type="text/javascript" async src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=AM_CHTML-full"></script>';
 	}
 	echo "<script src=\"$staticroot/javascript/mathgraphcheck.js?v=021215\" type=\"text/javascript\"></script>\n";
 } else if ($_SESSION['mathdisp']==1 || $_SESSION['mathdisp']==3 || $_SESSION['mathdisp']==7 || $_SESSION['mathdisp']==8 || $_SESSION['mathdisp']==9) {
@@ -140,7 +140,7 @@ if (!isset($_SESSION['mathdisp'])) {
 	//if (!empty($CFG['GEN']['uselocaljs'])) {
 	//	echo '<script type="text/javascript" async src="'.$staticroot.'/mathjax/MathJax.js?config=AM_CHTML-full"></script>';
 	//} else {
-		echo '<script type="text/javascript" async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.9/MathJax.js?config=AM_CHTML-full"></script>';
+		echo '<script type="text/javascript" async src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=AM_CHTML-full"></script>';
 	//}
 	echo '<script type="text/javascript">noMathRender = false; var usingASCIIMath = true; var AMnoMathML = false; var MathJaxCompatible = true; var mathRenderer = "MathJax"; function rendermathnode(node) { MathJax.Hub.Queue(["Typeset", MathJax.Hub, node]); } </script>';
 	echo '<style type="text/css">span.MathJax { font-size: 105%;}</style>';
@@ -167,9 +167,9 @@ if (!isset($_SESSION['mathdisp'])) {
 	} else {
 		echo '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.11.1/dist/katex.min.css" integrity="sha384-zB1R0rpPzHqg7Kpt0Aljp8JPLqbXI3bhnPWROx27a9N0Ll6ZP/+DiW/UqRcLbRjq" crossorigin="anonymous">';
 		echo '<script src="https://cdn.jsdelivr.net/npm/katex@0.11.1/dist/katex.min.js" integrity="sha384-y23I5Q6l+B6vatafAwxRu/0oK/79VlbSz7Q9aiSZUvyWYIYsd+qj+o24G5ZU2zJz" crossorigin="anonymous"></script>';
-		//echo '<script type="text/javascript" async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.9/MathJax.js?config=AM_CHTML-full"></script>';
+		//echo '<script type="text/javascript" async src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=AM_CHTML-full"></script>';
 	}
-	echo '<script type="text/javascript" src="'.$staticroot.'/katex/auto-render.js?v=120118"></script>';
+	echo '<script type="text/javascript" src="'.$staticroot.'/katex/auto-render.js?v=121326b"></script>';
 	echo '<script type="text/javascript">setupKatexAutoRender();</script>';
 	// re-route MathJax render requests to katex. Allows jsxgraph to work.
 	echo '<script type="text/javascript">
@@ -181,6 +181,8 @@ if (!isset($_SESSION['mathdisp'])) {
 	echo '<script type="text/javascript">var AMTcgiloc = "'.$mathimgurl.'";</script>';
 	echo "<script src=\"$staticroot/javascript/ASCIIMathTeXImg_min.js?v=030726\" type=\"text/javascript\"></script>\n";
 	echo "<script type=\"text/javascript\">var usingASCIIMath = false;var MathJaxCompatible = false;var mathRenderer = \"img\";function rendermathnode(el) {AMprocessNode(el);}</script>";
+	// for scripts that typeset math with MathJax, like jsxgraph's
+	echo "<script src=\"$staticroot/javascript/mathimgshim.js?v=121326\" type=\"text/javascript\"></script>\n";
 } else if ($_SESSION['mathdisp']==0) {
 	echo '<script type="text/javascript">var noMathRender = true; var usingASCIIMath = false; var MathJaxCompatible = false; var mathRenderer = "none";function rendermathnode(el) {}</script>';
 }
@@ -219,7 +221,7 @@ if ($useeqnhelper==1 || $useeqnhelper==2) {
 	echo '<style type="text/css"> div.question input.btn { margin-left: 10px; } </style>';
 
 } else if ($useeqnhelper==3 || $useeqnhelper==4) {
-	echo "<link rel=\"stylesheet\" href=\"$staticroot/assessment/mathquill.css?v=062416\" type=\"text/css\" />";
+	echo "<link rel=\"stylesheet\" href=\"$staticroot/assessment/mathquill.css?v=111826\" type=\"text/css\" />";
 	//This bundles mathquill.js, mathquilled.js, and AMtoMQ.js
 	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/MQbundle_min.js?v=021920\"></script>";
 	echo '<style type="text/css"> div.question input.btn { margin-left: 10px; } </style>';

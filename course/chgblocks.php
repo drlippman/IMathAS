@@ -66,101 +66,108 @@ function updateBlocksArray(&$items,$tochg,$sets) {
 $overwriteBody = 0;
 $body = "";
 
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $pagetitle = "Mass Change Block Settings";
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=".$cid.'">'.Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Mass Change Block Settings";
-$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
-$stm->execute(array(':id'=>$cid));
-$items = unserialize($stm->fetchColumn(0));
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=".$cid.'">'.Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; Mass Change Block Settings";
 
 if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;
 	$body = "You need to log in as a teacher to access this page";
-} elseif (isset($_POST['checked'])) { //form posted, update the blocks
-	$checked = array();
-	foreach ($_POST['checked'] as $id) {
-		$id = intval($id);
-		if ($id != 0) {
-			$checked[] = $id;
-		}
+} else {
+	$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
+	$stm->execute(array(':id'=>$cid));
+	$items = unserialize($stm->fetchColumn(0));
+	if (!is_array($items)) {
+		$items = array();
 	}
-
-	$sets = array();
-	if (isset($_POST['chgavail'])) {
-		$sets['avail'] = intval($_POST['avail']);
-	}
-	if (isset($_POST['chgshowhide']) || isset($_POST['chgavailbeh']) || isset($_POST['chggreyout'])) {
-		$sets['SH'] = array(null,null,null);
-	}
-	if (isset($_POST['chgshowhide'])) {
-		$sets['SH'][0] = $_POST['showhide'];
-	}
-	if (isset($_POST['chgavailbeh'])) {
-		$sets['SH'][1] = $_POST['availbeh'];
-	}
-	if (isset($_POST['chggreyout'])) {
-		$sets['SH'][2] = $_POST['contentbehavior'];
-	}
-    if (isset($_POST['chginnav'])) {
-		$sets['innav'] = !empty($_POST['innav']) ? 1 : 0;
-	}
-	if (isset($_POST['chggrouplimit'])) {
-		if (!empty($_POST['grouplimit']) && is_array($_POST['grouplimit'])) {
-			$grouplimit = $_POST['grouplimit'];
-		} else {
-			$grouplimit = array();
-		}
-		$sets['grouplimit'] = $grouplimit;
-	}
-	if (isset($_POST['chgcolors'])) {
-		if ($_POST['colors']=="def") {
-			$colors = '';
-		} else if ($_POST['colors']=="copy") {
-			$blocktreecol = explode('-',$_POST['copycolors']);
-			$sub2 = $items;
-			for ($i=1;$i<count($blocktreecol);$i++) {
-				$colors = $sub2[$blocktreecol[$i]-1]['colors'];
-				$sub2 = $sub2[$blocktreecol[$i]-1]['items']; //-1 to adjust for 1-indexing
+	if (isset($_POST['checked']) && is_array($_POST['checked'])) { //form posted, update the blocks
+		$checked = array();
+		foreach ($_POST['checked'] as $id) {
+			$id = intval($id);
+			if ($id != 0) {
+				$checked[] = $id;
 			}
-		} else {
-			$colors = $_POST['titlebg'].','.$_POST['titletxt'].','.$_POST['bi'];
 		}
-		$sets['colors'] = $colors;
+
+		$sets = array();
+		if (isset($_POST['chgavail'])) {
+			$sets['avail'] = intval($_POST['avail']);
+		}
+		if (isset($_POST['chgshowhide']) || isset($_POST['chgavailbeh']) || isset($_POST['chggreyout'])) {
+			$sets['SH'] = array(null,null,null);
+		}
+		if (isset($_POST['chgshowhide'])) {
+			$sets['SH'][0] = $_POST['showhide'];
+		}
+		if (isset($_POST['chgavailbeh'])) {
+			$sets['SH'][1] = $_POST['availbeh'];
+		}
+		if (isset($_POST['chggreyout'])) {
+			$sets['SH'][2] = $_POST['contentbehavior'];
+		}
+		if (isset($_POST['chginnav'])) {
+			$sets['innav'] = !empty($_POST['innav']) ? 1 : 0;
+		}
+		if (isset($_POST['chggrouplimit'])) {
+			if (!empty($_POST['grouplimit']) && is_array($_POST['grouplimit'])) {
+				$grouplimit = $_POST['grouplimit'];
+			} else {
+				$grouplimit = array();
+			}
+			$sets['grouplimit'] = $grouplimit;
+		}
+		if (isset($_POST['chgcolors'])) {
+			if ($_POST['colors']=="def") {
+				$colors = '';
+			} else if ($_POST['colors']=="copy") {
+				$blocktreecol = explode('-', Sanitize::onlyString($_POST['copycolors'] ?? ''));
+				$sub2 = $items;
+				$colors = '';
+				for ($i=1;$i<count($blocktreecol);$i++) {
+					$bidx = Sanitize::onlyInt($blocktreecol[$i]) - 1;
+					if (!isset($sub2[$bidx]) || !is_array($sub2[$bidx]) || !isset($sub2[$bidx]['items']) || !is_array($sub2[$bidx]['items'])) { break; }
+					$colors = $sub2[$bidx]['colors'] ?? '';
+					$sub2 = $sub2[$bidx]['items']; //-1 to adjust for 1-indexing
+				}
+			} else {
+				$colors = $_POST['titlebg'].','.$_POST['titletxt'].','.$_POST['bi'];
+			}
+			$sets['colors'] = $colors;
+		}
+
+		updateBlocksArray($items,$checked,$sets);
+		$itemorder = serialize($items);
+		$stm = $DBH->prepare("UPDATE imas_courses SET itemorder=:itemorder WHERE id=:id");
+		$stm->execute(array(':itemorder'=>$itemorder, ':id'=>$cid));
+		$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
+		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid$btf&r=" . Sanitize::randomQueryStringParam());
+
+		exit;
+
+	} else { //it is a teacher but the form has not been posted
+		$existblocks = array();
+		$existblockids = array();
+		$existBlocksVals = array();
+		$existBlocksLabels = array();
+		buildExistBlocksArray($items,'0');
+
+		$page_sectionlistval = [];//array("none");
+		$page_sectionlistlabel = [];//array("No restriction");
+		$stm = $DBH->prepare("SELECT DISTINCT section FROM imas_students WHERE courseid=:courseid ORDER BY section");
+		$stm->execute(array(':courseid'=>$cid));
+		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+			if ($row[0] === null || trim($row[0]) === '') { continue; }
+			$page_sectionlistval[] = 's-'.$row[0];
+			$page_sectionlistlabel[] = 'Section '.$row[0];
+		}
+
+		$titlebg = "#DDDDFF";
+		$titletxt = "#000000";
+		$bi = "#EEEEFF";
+		$usedef = 1;
+		$fixedheight = 0;
+		$grouplimit = array();
 	}
-
-	updateBlocksArray($items,$checked,$sets);
-	$itemorder = serialize($items);
-	$stm = $DBH->prepare("UPDATE imas_courses SET itemorder=:itemorder WHERE id=:id");
-	$stm->execute(array(':itemorder'=>$itemorder, ':id'=>$cid));
-	$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
-	header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid$btf&r=" . Sanitize::randomQueryStringParam());
-
-	exit;
-
-} else { //it is a teacher but the form has not been posted
-	$existblocks = array();
-	$existblockids = array();
-	$existBlocksVals = array();
-	$existBlocksLabels = array();
-	buildExistBlocksArray($items,'0');
-
-	$page_sectionlistval = [];//array("none");
-	$page_sectionlistlabel = [];//array("No restriction");
-	$stm = $DBH->prepare("SELECT DISTINCT section FROM imas_students WHERE courseid=:courseid ORDER BY section");
-	$stm->execute(array(':courseid'=>$cid));
-	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		if ($row[0] === null || trim($row[0]) === '') { continue; }
-		$page_sectionlistval[] = 's-'.$row[0];
-		$page_sectionlistlabel[] = 'Section '.$row[0];
-	}
-
-	$titlebg = "#DDDDFF";
-	$titletxt = "#000000";
-	$bi = "#EEEEFF";
-	$usedef = 1;
-	$fixedheight = 0;
-	$grouplimit = array();
-
 }
 
 //anything in the placeinhead variable is inserted in the html doc between the HEAD tags
@@ -226,6 +233,36 @@ function updateColors(e) {
 }
 </script>";
 $placeinhead .= "<style type=\"text/css\">img {	behavior:	 url(\"$imasroot/javascript/pngbehavior.htc\");} table td {border-bottom: 1px solid #ccf;}</style>";
+$placeinhead .= '<style type="text/css">
+@media screen and (max-width: 600px) {
+	table.gb, table.gb > tbody, table.gb > tbody > tr, table.gb > tbody > tr > td {
+		display: block;
+		width: 100%;
+		border-bottom: 0;
+	}
+	table.gb > thead {
+		display: none;
+	}
+	table.gb > tbody > tr {
+		border: 1px solid #ccc;
+		margin-bottom: 12px;
+	}
+	table.gb > tbody > tr > td:first-child::before {
+		content: "Change? ";
+		font-weight: bold;
+	}
+	table.gb td.r {
+		text-align: left;
+	}
+	table[role=presentation], table[role=presentation] tr, table[role=presentation] td {
+		display: block;
+	}
+	.multiselect-dropdown {
+		max-width: 400px;
+		width: auto !important;
+	}
+}
+</style>';
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/colorpicker.js?v=111825\"></script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/contrastcheck.js\"></script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
@@ -244,8 +281,8 @@ if ($overwriteBody==1) {
 </div>
 <form id="qform" method="post" action="chgblocks.php?cid=<?php echo $cid;?>">
 <h2><?php echo _('Blocks to Change');?></h2>
-Check: <a href="#" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All');?></a>
-<a href="#" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None');?></a>
+Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All');?></button>
+<button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None');?></button>
 <ul class="nomark">
 <?php
 foreach ($existblocks as $pos=>$name) {
@@ -258,6 +295,9 @@ foreach ($existblocks as $pos=>$name) {
 }
 ?>
 </ul>
+<p>With selected, make changes below
+<fieldset>
+<legend>Block Options</legend>
 <table class="gb" id="opttable">
 <caption class="sr-only">Settings</caption>
 <thead>

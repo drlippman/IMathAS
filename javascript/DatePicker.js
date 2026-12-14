@@ -6,6 +6,7 @@ Julian Robichaux -- http://www.nsftools.com
 
 var datePickerDivID = "datepicker";
 var iFrameDivID = "datepickeriframe";
+var datePickerAnchorX = 0;  // preferred left position of the picker
 
 var dayArrayShort = new Array('Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa');
 var dayArrayMed = new Array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
@@ -90,6 +91,7 @@ function drawDatePicker(targetDateField, x, y, jumpFieldName, jumpTitle)
   // move the datepicker div to the proper x,y coordinate and toggle the visiblity
   var pickerDiv = document.getElementById(datePickerDivID);
   pickerDiv.style.position = "absolute";
+  datePickerAnchorX = x;
   pickerDiv.style.left = x + "px";
   pickerDiv.style.top = y + "px";
   pickerDiv.style.visibility = (pickerDiv.style.visibility == "visible" ? "hidden" : "visible");
@@ -195,20 +197,36 @@ function refreshDatePicker(dateFieldName, year, month, day, jumpFieldName, jumpT
   if (jumpFieldName && document.getElementsByName(jumpFieldName).length>0) {
 	  var dtj = getFieldDate(document.getElementsByName (jumpFieldName).item(0).value );
 	  html += "<button class='dpTodayButton' onClick='refreshDatePicker(\"" + dateFieldName + "\","+ dtj.getFullYear()+ ","+ dtj.getMonth()+ ","+dtj.getDate()+ ",\""+jumpFieldName+ "\",\""+ jumpTitle + "\");'>"+jumpTitle+"</button> ";
-	  html += "<button class='dpTodayButton' onClick='refreshDatePicker(\"" + dateFieldName + "\",0,0,0,\""+jumpFieldName+ "\",\""+ jumpTitle + "\");'>this month</button><br/> ";
+	  html += "<button class='dpTodayButton' onClick='refreshDatePicker(\"" + dateFieldName + "\",0,0,0,\""+jumpFieldName+ "\",\""+ jumpTitle + "\");'>This month</button><br/> ";
   } else {
-	   html += "<button class='dpTodayButton' onClick='refreshDatePicker(\"" + dateFieldName + "\");'>this month</button> ";
+	   html += "<button class='dpTodayButton' onClick='refreshDatePicker(\"" + dateFieldName + "\");'>This month</button> ";
   }
 
-  html += "<button class='dpTodayButton' onClick='updateDateField(\"" + dateFieldName + "\");'>close</button>";
+  html += "<button class='dpTodayButton' onClick='updateDateField(\"" + dateFieldName + "\");'>Close</button>";
   html += xTD + xTR;
 
   // and finally, close the table
   html += xTABLE;
 
   document.getElementById(datePickerDivID).innerHTML = html;
+  positionDatePicker();
   // add an "iFrame shim" to allow the datepicker to display above selection lists
   adjustiFrame();
+}
+
+
+/**
+Place the datepicker at its preferred left position, shifting it left if it
+would otherwise extend past the right edge of the window.
+*/
+function positionDatePicker()
+{
+  var pickerDiv = document.getElementById(datePickerDivID);
+  // measure at the left edge, so the width isn't squeezed by the window edge
+  pickerDiv.style.left = "0px";
+  var rightEdge = window.pageXOffset + document.documentElement.clientWidth;
+  var maxLeft = rightEdge - pickerDiv.offsetWidth;
+  pickerDiv.style.left = Math.max(0, Math.min(datePickerAnchorX, maxLeft)) + "px";
 }
 
 
@@ -380,8 +398,8 @@ function adjustiFrame(pickerDiv, iFrameDiv)
 
     try {
       iFrameDiv.style.position = "absolute";
-      iFrameDiv.style.width = pickerDiv.offsetWidth;
-      iFrameDiv.style.height = pickerDiv.offsetHeight ;
+      iFrameDiv.style.width = pickerDiv.offsetWidth + "px";
+      iFrameDiv.style.height = pickerDiv.offsetHeight + "px";
       iFrameDiv.style.top = pickerDiv.style.top;
       iFrameDiv.style.left = pickerDiv.style.left;
       iFrameDiv.style.zIndex = pickerDiv.style.zIndex - 1;

@@ -28,8 +28,8 @@ function testPointVsInterval($point, $x1, $x2)
   return $res;
 }
 
-$GLOBALS['interval_ext_emptySet'] = array( "left-border" => 0,
-		   "right-border" => 0,
+$GLOBALS['interval_ext_emptySet'] = array( "left-border" => array(),
+		   "right-border" => array(),
 		   "is-open-left" => true,
 		   "is-open-right" => true );
 
@@ -890,8 +890,10 @@ function parseParts($parts) {
 
   $index = array();
 
-  // empty input
-  $hasError = (count($parts) == 0);
+  // empty or non-array input
+  if (!is_array($parts) || count($parts) == 0) {
+    return array("has-error" => true);
+  }
 
   foreach($parts as $part) {
     // echo "-> " . $part .  "\n";
@@ -1077,6 +1079,9 @@ function canonicInterval($input) {
 //arrayOfIntervals: array of strings in interval notation, ex: [2,5)
 //Example: intersection(array("(-2,0) U (0,2)","[-1,1)"))="[-1,0) U (0,1)"
 function intersection($input) {
+    if (!is_array($input)) {
+        return EMPTY_SET;
+    }
     $values = array();
     $index = array();
 

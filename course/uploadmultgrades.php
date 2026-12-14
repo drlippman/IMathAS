@@ -19,6 +19,7 @@ function fopen_utf8 ($filename, $mode) {
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Upload Multiple Grades";
+$curBreadcrumb = $breadcrumbbase;
 
 	//CHECK PERMISSIONS AND SET FLAGS
 if (!(isset($teacherid))) {
@@ -27,9 +28,19 @@ if (!(isset($teacherid))) {
 } else {	//PERMISSIONS ARE OK, PERFORM DATA MANIPULATION
 	$cid = Sanitize::courseId($_GET['cid']);
 	if (isset($_POST['filekey'])) {
+		if (empty($_POST['addcol'])) {
+			echoSimplePage(_('No columns selected to add'), _('Error'));
+			exit;
+		}
+		if (!isset($_POST['sidcol']) || !is_numeric($_POST['sidcol']) || intval($_POST['sidcol']) < 1 ||
+			!isset($_POST['headerrows']) || !is_numeric($_POST['headerrows']) || intval($_POST['headerrows']) < 0
+		) {
+			echoSimplePage(_('Invalid column or header row setting'), _('Error'));
+			exit;
+		}
 		//already uploaded file, ready for official upload
-    $filekey = Sanitize::simpleASCII($_POST['filekey']);
-    $uploadfile = getimportfilepath($filekey);
+		$filekey = Sanitize::simpleASCII($_POST['filekey']);
+		$uploadfile = getimportfilepath($filekey);
 
 		$stm = $DBH->prepare("SELECT imas_users.id,imas_users.SID FROM imas_users JOIN imas_students ON imas_students.userid=imas_users.id WHERE imas_students.courseid=:courseid");
 		$stm->execute(array(':courseid'=>$cid));
@@ -41,7 +52,7 @@ if (!(isset($teacherid))) {
 		if ($_POST['sdatetype']=='0') {
 			$showdate = 0;
 		} else {
-			$showdate = parsedatetime($_POST['sdate'],$_POST['stime'],0);
+			$showdate = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '',0);
 		}
 		$gradestodel = array();
         $gbitemid = array();
@@ -75,10 +86,11 @@ if (!(isset($teacherid))) {
 		$addsvals = array();
 		if (count($gbitemid)>0) {
 			$handle = fopen_utf8($uploadfile,'r');
-			for ($i = 0; $i<$_POST['headerrows']; $i++) {
+			$headerrows = intval($_POST['headerrows']);
+			for ($i = 0; $i<$headerrows; $i++) {
 				$line = fgetcsv($handle,4096, ',', '"', '');
 			}
-			$sidcol = $_POST['sidcol'] - 1;
+			$sidcol = intval($_POST['sidcol']) - 1;
 			while ($line = fgetcsv($handle, 4096, ',', '"', '')) { //for each student
 				if ($line[$sidcol]=='' || !isset($useridarr[$line[$sidcol]])) {
 					//echo "breaking 1";
@@ -232,11 +244,11 @@ if ($overwriteBody==1) {
 		<span class=formright role=group aria-labelledby="showlbl">
 			<label><input type=radio name="sdatetype" value="0" <?php if ($showdate=='0') {echo "checked=1";}?>/> Always</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php if ($showdate!='0') {echo "checked=1";}?> aria-label="Date" />
-			<input type=text size=10 name=sdate value="<?php echo $sdate;?>" aria-label="show after date">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=10 name=stime value="<?php echo $stime;?>" aria-label="show after time"></span><BR class=form>
+			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="show after date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="show after time"></span><BR class=form>
 
-		<p>Check: <a href="#" onclick="return chkAllNone('qform','addcol[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','addcol[]',false)">None</a></p>
+		<p>Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','addcol[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','addcol[]',false)">None</button></p>
 
 		<table class="gb">
         <caption class="sr-only">Grades to import</caption>

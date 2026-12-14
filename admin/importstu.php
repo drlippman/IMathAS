@@ -19,23 +19,49 @@ function fopen_utf8 ($filename, $mode) {
     }
     return $file;
 }
+function validateImportCols() {
+	$required = ['fncol', 'fnloc', 'lncol', 'lnloc', 'emailloc', 'codetype', 'sectype'];
+	foreach ($required as $k) {
+		if (!isset($_POST[$k]) || !is_numeric($_POST[$k])) {
+			return false;
+		}
+	}
+	if (intval($_POST['fncol']) < 1 || intval($_POST['lncol']) < 1) {
+		return false;
+	}
+	if (!empty($_POST['unloc']) && (!is_numeric($_POST['unloc']) || intval($_POST['unloc']) < 1)) {
+		return false;
+	}
+	if (intval($_POST['codetype']) == 1 && (!isset($_POST['code']) || !is_numeric($_POST['code']) || intval($_POST['code']) < 1)) {
+		return false;
+	}
+	if (intval($_POST['sectype']) == 2 && (!isset($_POST['seccol']) || !is_numeric($_POST['seccol']) || intval($_POST['seccol']) < 1)) {
+		return false;
+	}
+	if (!empty($_POST['pwcol']) && (!is_numeric($_POST['pwcol']) || intval($_POST['pwcol']) < 1)) {
+		return false;
+	}
+	return true;
+}
 function parsecsv($data) {
-	$fn = $data[$_POST['fncol']-1];
-	if ($_POST['fnloc']!=0) {
+	$fn = $data[intval($_POST['fncol'])-1];
+	$fnloc = intval($_POST['fnloc']);
+	if ($fnloc!=0) {
 		$fncol = explode(' ',$fn);
-		if ($_POST['fnloc']<3) {
-			$fn = $fncol[$_POST['fnloc']-1];
+		if ($fnloc<3) {
+			$fn = $fncol[$fnloc-1];
 		} else {
 			$fn = $fncol[count($fncol)-1];
 		}
 	}
-	$ln = $data[$_POST['lncol']-1];
-	if ($_POST['lncol']!=$_POST['fncol'] && $_POST['lnloc']!=0) {
+	$ln = $data[intval($_POST['lncol'])-1];
+	$lnloc = intval($_POST['lnloc']);
+	if (intval($_POST['lncol'])!=intval($_POST['fncol']) && $lnloc!=0) {
 		$fncol = explode(' ',$ln);
 	}
-	if ($_POST['lnloc']!=0) {
-		if ($_POST['lnloc']<3) {
-			$ln = $fncol[$_POST['lnloc']-1];
+	if ($lnloc!=0) {
+		if ($lnloc<3) {
+			$ln = $fncol[$lnloc-1];
 		} else {
 			$ln = $fncol[count($fncol)-1];
 		}
@@ -47,30 +73,30 @@ function parsecsv($data) {
 	if (empty($_POST['unloc'])) {
 		$un = '';
 	} else {
-		$un = $data[$_POST['unloc']-1];
+		$un = $data[intval($_POST['unloc'])-1];
 	}
-	if ($_POST['emailloc']>0) {
-		$email = Sanitize::emailAddress($data[$_POST['emailloc']-1]);
+	if (intval($_POST['emailloc'])>0) {
+		$email = Sanitize::emailAddress($data[intval($_POST['emailloc'])-1]);
 		if ($email=='') {
 			$email = 'none@none.com';
 		}
 	} else {
 		$email = 'none@none.com';
 	}
-	if ($_POST['codetype']==1) {
-		$code = Sanitize::stripHtmlTags($data[$_POST['code']-1]);
+	if (intval($_POST['codetype'])==1) {
+		$code = Sanitize::stripHtmlTags($data[intval($_POST['code'])-1]);
 	} else {
 		$code = 0;
 	}
-	if ($_POST['sectype']==1) {
+	if (intval($_POST['sectype'])==1) {
 		$sec = Sanitize::stripHtmlTags($_POST['secval']);
-	} else if ($_POST['sectype']==2) {
-		$sec = Sanitize::stripHtmlTags($data[$_POST['seccol']-1]);
+	} else if (intval($_POST['sectype'])==2) {
+		$sec = Sanitize::stripHtmlTags($data[intval($_POST['seccol'])-1]);
 	} else {
 		$sec = 0;
 	}
 	if (!empty($_POST['pwcol'])) {
-		$pw = $data[$_POST['pwcol']-1];
+		$pw = $data[intval($_POST['pwcol'])-1];
 	} else {
 		$pw = 0;
 	}
@@ -110,6 +136,10 @@ if ($myrights < 100 && empty($CFG['GEN']['allowinstraddstus'])) {
 
 	//FORM HAS BEEN POSTED, STEP 3 DATA MANIPULATION
 	if (isset($_POST['process'])) {
+		if (!validateImportCols()) {
+			$overwriteBody = 1;
+			$body = _("Invalid column selection");
+		} else {
 		require_once "../includes/password.php";
         require_once '../includes/setSectionGroups.php';
 		if ($isadmin) {
@@ -199,8 +229,13 @@ if ($myrights < 100 && empty($CFG['GEN']['allowinstraddstus'])) {
 			$body .= "<a href=\"". $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid\">Back to Course Page";
 		}
 		$body .= "</a></p>\n";
+		}
 
 	} elseif (isset($_FILES['userfile'])) {  //STEP 2 DATA MANIPULATION
+		if (!validateImportCols()) {
+			$overwriteBody = 1;
+			$body = _("Invalid column selection");
+		} else {
     if ($filekey = storeimportfile('userfile', '.csv')) {
       $page_fileHiddenInput = "<input type=hidden name=\"filekey\" value=\"".Sanitize::encodeStringForDisplay($filekey)."\" />\n";
     } else {
@@ -239,6 +274,7 @@ if ($myrights < 100 && empty($CFG['GEN']['allowinstraddstus'])) {
 					$page_sampleImport[$i]['col5'] = $arr[5];
 				}
 			}
+		}
 		}
 	} else { //STEP 1 DATA MANIPULATION
 

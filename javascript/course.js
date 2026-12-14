@@ -25,7 +25,6 @@ function ahahDone(url, target) {
       $('#'+target+' a').each(setuptracklinks);
       $('#'+target+' a[href*="youtu"]').each(setupvideoembeds);
       $('#'+target+' a[href*="vimeo"]').each(setupvideoembeds);
-      $('#'+target+' div.itemhdricon[data-tip]').on('click mouseover', icontipshow).on('mouseout', tipout);
       var x = document.getElementById(target).getElementsByTagName("script");
       for(var i=0;i<x.length;i++) {
         if (x[i].type == "math/asciimath") { continue; }
@@ -45,20 +44,6 @@ function ahahDone(url, target) {
     }
   }
 }
-
-function icontipshow(evt) {
-	var el = $(evt.target).closest("div.itemhdricon")[0];
-	if (evt.type=="touchstart") {
-		evt.stopPropagation();
-		tipshow(el, null, evt);
-	} else {
-		tipshow(el);
-	}
-	return false;
-}
-$(function() {
-  $("div.itemhdricon[data-tip]").on('touchstart mouseenter', icontipshow).on('mouseleave', tipout);
-});
 
 var loadedblocks = new Array();
 
@@ -98,7 +83,7 @@ function toggleblock(event,bnum,folder) {
       setCookie('openblocks-' +cid, oblist);
       
       if (event.shiftKey && node.className == 'hidden') {
-          $("a[id^=blockh]").each(function(i,el) {
+          $("button[id^=blockh]").each(function(i,el) {
           	var id=$(el).attr("id").substr(6);
           	if ($("#block"+id).hasClass("blockitems")) { toggleblock({},id,null);}
           });
@@ -142,9 +127,9 @@ function hidevisualcal() {
 	jQuery("table.cal").toggle();
 }
 
-function setcalview(n, skipfocus) {
-	$("button.calview0").attr("aria-selected",n==0);
-	$("button.calview1").attr("aria-selected",n==1);
+function setcalview(n, skipfocus, setcookie) {
+	$("button.calview0").attr("aria-pressed",n==0);
+	$("button.calview1").attr("aria-pressed",n==1);
 	if (n==0) {
 		$("table.cal").show();
 		$("#agendaheader").hide();
@@ -156,7 +141,9 @@ function setcalview(n, skipfocus) {
 			$("button.calview0").focus();
 		}
 		$(".cala11y").show();
-		setCookie('calview-' +cid, 0);
+		if (setcookie !== false) {
+			setCookie('calview-' +cid, 0);
+		}
 	} else if (n==1) {
 		$("table.cal").hide();
 		$("#agendaheader").show();
@@ -165,7 +152,9 @@ function setcalview(n, skipfocus) {
 			$("button.calview1").focus();
 		}
 		$(".cala11y").hide();
-		setCookie('calview-' +cid, 1);
+		if (setcookie !== false) {
+			setCookie('calview-' +cid, 1);
+		}
 	}
 }
 
@@ -523,7 +512,14 @@ $(function() {$("#leftcontenttoggle").on("click", function(e) {
 	var el = $("#leftcontenttoggle");
 	$("#leftcontent").toggleClass("hiddenmobile").css("top",el.position().top+el.outerHeight(true)-parseInt($("#leftcontent").css("margin-top")));
 	el.toggleClass("leftcontentactive");
-	if (!$("#leftcontent").hasClass("hiddenmobile")) {
+	var isOpen = !$("#leftcontent").hasClass("hiddenmobile");
+		el.attr("aria-expanded", isOpen ? "true" : "false");
+		if (isOpen) {
+			$(document).on("keydown.lefttoggle", function(e) {
+				if (e.key === "Escape") {
+					$("#leftcontenttoggle").trigger("click").trigger("focus");
+				}
+			});
 		$(document).on("click.lefttoggle", function(e) {
 			var container = $("#leftcontent");
 			var togglebtn = $("#leftcontenttoggle");
@@ -533,7 +529,7 @@ $(function() {$("#leftcontenttoggle").on("click", function(e) {
 			}
 		});
 	} else {
-		$(document).off("click.lefttoggle");
+		$(document).off("click.lefttoggle keydown.lefttoggle");
 	}
 	e.preventDefault();});
 })

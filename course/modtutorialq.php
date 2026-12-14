@@ -29,10 +29,35 @@ function escstring($str) {
 function deescstring($str) {
 	return str_replace(array('\\"','\\\\'), array('"','\\'), $str);
 }
+//get a scalar POST value as a string, or the default if missing/not scalar
+function tutpost($key, $default = '') {
+	return (isset($_POST[$key]) && is_scalar($_POST[$key])) ? (string) $_POST[$key] : $default;
+}
+//strip characters that would break a single line of generated question code
+function codesafe($str) {
+	return trim(preg_replace('/[\r\n"\\\\]/', '', $str));
+}
+
+$dispval = array("vert","horiz","select","inline","2column");
+$displbl = array("Vertical list", "Horizontal list", "Pull-down", "Inline with text", "2 column");
+
+$qtypeval = array("choices","number","calculated","numfunc","essay");
+$qtypelbl = array("Multiple-choice","Numeric (integer/decimal)","Numeric (expression)","Algebraic","Essay");
+
+$qtolval = array("abs","rel");
+$qtollbl = array("absolute","relative");
+
+$shuffleval = array("all","last","none");
+$shufflelbl = array("no shuffle","shuffle all but last","shuffle all");
+
+$ansfmtval = array("","fraction","reducedfraction","fracordec","mixednumber","mixednumberorimproper","scinot","nodecimal");
+$ansfmtlbl = array("none","any fraction","reduced fraction","fraction or decimal","mixed number","mixed number or fraction","scientific notation","no decimal values");
+
 $isadmin = false;
 $isgrpadmin = false;
+$cid = Sanitize::courseId($_GET['cid'] ?? '0');
 if (!isset($_GET['aid'])) {
-	if ($_GET['cid']=="admin") {
+	if ($cid==="admin") {
 		if ($myrights == 100) {
 			$isadmin = true;
 			$cid = 'admin';
@@ -50,91 +75,135 @@ if (isset($_POST['text'])) {
 		$id = 'new';
 	} else {
 		$id = Sanitize::onlyInt($_GET['id']);
+		//make sure the question exists before saving anything for it
+		$stm = $DBH->prepare("SELECT userights FROM imas_questionset WHERE id=:id");
+		$stm->execute(array(':id'=>$id));
+		$existinguserights = $stm->fetchColumn(0);
+		if ($existinguserights === false) {
+			echo _('Invalid question ID');
+			exit;
+		}
 	}
-	$qtext = stripsmartquotes($_POST['text']);
-	$nparts = intval($_POST['nparts']);
+	$qtext = stripsmartquotes(tutpost('text'));
+	$nparts = max(1, min(10, intval(tutpost('nparts', '1'))));
+	$userights = tutpost('userights');
+	if (!in_array($userights, array('0','2','3','4'), true)) {
+		$userights = null; //not provided or invalid
+	}
 	$qtypes = array();
 	$qparts = array();
 	$questions = array();
 	$feedback = array();
+	$feedbacktxt = array();
 	$feedbacktxtdef = array();
 	$feedbacktxtessay = array();
 	$answerboxsize = array();
+	$answerformat = array();
 	$variables = array();
 	$scoremethod = array();
 	$useeditor = array();
 	$answer = array();
 	$partial = array();
+	$partialans = array();
 	$qtol = array();
+	$qtoltype = array();
+	$qdispvals = array();
+	$qshufflevals = array();
 	for ($n=0;$n<$nparts;$n++) {
-		$qtypes[$n] = $_POST['qtype'.$n];
+		$qtypes[$n] = tutpost('qtype'.$n, 'choices');
+		if (!in_array($qtypes[$n], $qtypeval, true)) {
+			$qtypes[$n] = 'choices';
+		}
 		$feedback[$n] = array();
+		$ansidx = max(0, min(5, intval(tutpost('ans'.$n, '0'))));
+		if ($qtypes[$n] == 'number' || $qtypes[$n] == 'calculated' || $qtypes[$n] == 'numfunc') {
+			$tolprefix = array('number'=>'', 'calculated'=>'calc', 'numfunc'=>'func')[$qtypes[$n]];
+			$qtoltype[$n] = tutpost($tolprefix.'qtol'.$n, 'abs');
+			if (!in_array($qtoltype[$n], $qtolval, true)) {
+				$qtoltype[$n] = 'abs';
+			}
+			$qtol[$n] = codesafe(tutpost($tolprefix.'tol'.$n));
+			if ($qtol[$n] === '') {
+				$qtol[$n] = '0.001';
+			}
+			$feedbacktxtdef[$n] = tutpost('fb'.$n.'-def');
+			$_POST['pc'.$n.'-'.$ansidx] = 1;
+			$partialans[$n] = array();
+		}
 		if ($qtypes[$n] == 'choices') {
 			$questions[$n] = array();
-			$answer[$n] = $_POST['ans'.$n];
+			$answer[$n] = $ansidx;
+			$qdispvals[$n] = tutpost('qdisp'.$n, 'vert');
+			if (!in_array($qdispvals[$n], $dispval, true)) {
+				$qdispvals[$n] = 'vert';
+			}
+			$qshufflevals[$n] = tutpost('qshuffle'.$n, 'all');
+			if (!in_array($qshufflevals[$n], $shuffleval, true)) {
+				$qshufflevals[$n] = 'all';
+			}
 		} else if ($qtypes[$n] == 'number') {
-			$partialans[$n] = array();
-			$qtoltype[$n] = $_POST['qtol'.$n];
-			$qtol[$n] = $_POST['tol'.$n];
-			$feedbacktxtdef[$n] = $_POST['fb'.$n.'-def'];
-			$answer[$n] = $_POST['txt'.$n.'-'.$_POST['ans'.$n]];
-			$_POST['pc'.$n.'-'.$_POST['ans'.$n]] = 1;
-			$answerboxsize[$n] = intval($_POST['numboxsize'.$n]);
+			$answer[$n] = codesafe(tutpost('txt'.$n.'-'.$ansidx));
+			if ($answer[$n] === '') {
+				$answer[$n] = '""';
+			}
+			$answerboxsize[$n] = intval(tutpost('numboxsize'.$n, '5'));
 		} else if ($qtypes[$n] == 'calculated') {
-			$partialans[$n] = array();
-			$qtoltype[$n] = $_POST['calcqtol'.$n];
-			$qtol[$n] = $_POST['calctol'.$n];
-			$feedbacktxtdef[$n] = $_POST['fb'.$n.'-def'];
-			$answer[$n] = '"'.$_POST['txt'.$n.'-'.$_POST['ans'.$n]].'"';
-			$_POST['pc'.$n.'-'.$_POST['ans'.$n]] = 1;
-			$answerboxsize[$n] = intval($_POST['calcboxsize'.$n]);
-			$answerformat[$n] = $_POST['answerformat'.$n].(trim($_POST['answerformat'.$n])!=''?",":"")."noval";
+			$answer[$n] = '"'.tutpost('txt'.$n.'-'.$ansidx).'"';
+			$answerboxsize[$n] = intval(tutpost('calcboxsize'.$n, '20'));
+			$ansfmt = preg_replace('/[^\w,]/', '', tutpost('answerformat'.$n));
+			$answerformat[$n] = $ansfmt.($ansfmt!=''?",":"")."noval";
 		} else if ($qtypes[$n] == 'numfunc') {
-			$partialans[$n] = array();
-			$qtoltype[$n] = $_POST['funcqtol'.$n];
-			$qtol[$n] = $_POST['functol'.$n];
-			$feedbacktxtdef[$n] = $_POST['fb'.$n.'-def'];
-			$answer[$n] = '"'.$_POST['txt'.$n.'-'.$_POST['ans'.$n]].'"';
-			$_POST['pc'.$n.'-'.$_POST['ans'.$n]] = 1;
-			$answerboxsize[$n] = intval($_POST['funcboxsize'.$n]);
-			$variables[$n] = $_POST['variables'.$n];
+			$answer[$n] = '"'.tutpost('txt'.$n.'-'.$ansidx).'"';
+			$answerboxsize[$n] = intval(tutpost('funcboxsize'.$n, '20'));
+			$variables[$n] = codesafe(tutpost('variables'.$n));
+			if ($variables[$n] === '') {
+				$variables[$n] = 'x';
+			}
 		} else if ($qtypes[$n] == 'essay') {
-			$answer[$n] = '"'.escstring($_POST['essay'.$n.'-fb']).'"';
+			$answer[$n] = '"'.escstring(tutpost('essay'.$n.'-fb')).'"';
 			if (isset($_POST['useeditor'.$n])) {
 				$useeditor[$n] = true;
 			}
 			if (isset($_POST['takeanything'.$n])) {
 				$scoremethod[$n] = 'takeanything';
 			}
-			$answerboxsize[$n] = intval($_POST['essayrows'.$n]);
+			$answerboxsize[$n] = intval(tutpost('essayrows'.$n, '3'));
 		}
 		if ($qtypes[$n] == 'choices' || $qtypes[$n] == 'number' || $qtypes[$n] == 'calculated' || $qtypes[$n] == 'numfunc') {
-			$qparts[$n] = intval($_POST['qparts'.$n]);
+			$qparts[$n] = max(0, min(6, intval(tutpost('qparts'.$n, '0'))));
 			$questions[$n] = array();
 			$partialans[$n] = array();
 			$feedbacktxt[$n] = array();
 			$partial[$n] = array();
 			for ($i=0;$i<$qparts[$n];$i++) {
-				if (trim($_POST['txt'.$n.'-'.$i])=='') {continue;}
+				$txt = tutpost('txt'.$n.'-'.$i);
+				if (trim($txt)=='') {continue;}
 				if ($qtypes[$n] == 'choices') {
-					$questions[$n][] = $_POST['txt'.$n.'-'.$i];
-				} else if ($qtypes[$n] == 'number' || $qtypes[$n] == 'calculated' || $qtypes[$n] == 'numfunc') {
-					$partialans[$n][] = $_POST['txt'.$n.'-'.$i];
+					if ($i == $ansidx) {
+						//blank choices get dropped, so re-index the correct answer
+						$answer[$n] = count($questions[$n]);
+					}
+					$questions[$n][] = $txt;
+				} else if ($qtypes[$n] == 'number') {
+					$partialans[$n][] = codesafe($txt);
+				} else if ($qtypes[$n] == 'calculated' || $qtypes[$n] == 'numfunc') {
+					$partialans[$n][] = $txt;
 				}
-				$feedbacktxt[$n][] = $_POST['fb'.$n.'-'.$i];
-				$partial[$n][] = floatval($_POST['pc'.$n.'-'.$i]);
+				$feedbacktxt[$n][] = tutpost('fb'.$n.'-'.$i);
+				$partial[$n][] = floatval(tutpost('pc'.$n.'-'.$i, '0'));
 			}
 			$qparts[$n] = count($feedbacktxt[$n]);
 		} else if ($qtypes[$n] == 'essay') {
 			$qparts[$n] = 0;
-			$feedbacktxtessay[$n] = $_POST['essay'.$n.'-fb'];
+			$feedbacktxtessay[$n] = tutpost('essay'.$n.'-fb');
 		}
 	}
-	$nhints = intval($_POST['nhints']);
+	$nhints = max(0, min(4, intval(tutpost('nhints', '0'))));
 	$hinttext = array();
 	for ($n=0;$n<$nhints;$n++) {
-		if (!empty($_POST['hint'.$n])) {
-			$hinttext[] = $_POST['hint'.$n];
+		$hint = tutpost('hint'.$n);
+		if ($hint !== '') {
+			$hinttext[] = $hint;
 		}
 	}
 	$nhints = count($hinttext);
@@ -143,7 +212,7 @@ if (isset($_POST['text'])) {
 	//this part stores the values in the question code, in form that makes
 	//them easy to recover later.
 	$code = "//start randomization code - Tutorial Style question\n\n";
-	$code .= $_POST['randvars'];
+	$code .= tutpost('randvars');
 	$code .= "\n\n//end randomization code - Tutorial Style question\n\n";
 	if ($nparts==1) {
 		$qtype = $qtypes[0];
@@ -169,8 +238,8 @@ if (isset($_POST['text'])) {
 			$code .= '$partialcredit = array('.implode(',',$partialout).')'."\n";
 		}
 		if ($qtypes[0]=='choices') {
-			$code .= '$displayformat = "'.$_POST['qdisp0'].'"'."\n";
-			$code .= '$noshuffle = "'.$_POST['qshuffle0'].'"'."\n";
+			$code .= '$displayformat = "'.$qdispvals[0].'"'."\n";
+			$code .= '$noshuffle = "'.$qshufflevals[0].'"'."\n";
 		} else if ($qtypes[0]=='number' || $qtypes[0]=='calculated' || $qtypes[0] == 'numfunc') {
 			$code .= '$feedbacktxtdef = "'.escstring($feedbacktxtdef[0]).'"'."\n";
 			$code .= '$answerboxsize = '.$answerboxsize[0]."\n";
@@ -222,8 +291,8 @@ if (isset($_POST['text'])) {
 				$code .= '$partialcredit['.$n.'] = array('.implode(',',$partialout).')'."\n";
 			}
 			if ($qtypes[$n]=='choices') {
-				$code .= '$displayformat['.$n.'] = "'.$_POST['qdisp'.$n].'"'."\n";
-				$code .= '$noshuffle['.$n.'] = "'.$_POST['qshuffle'.$n].'"'."\n";
+				$code .= '$displayformat['.$n.'] = "'.$qdispvals[$n].'"'."\n";
+				$code .= '$noshuffle['.$n.'] = "'.$qshufflevals[$n].'"'."\n";
 			} else if ($qtypes[$n]=='number' || $qtypes[$n] == 'numfunc' || $qtypes[$n] == 'calculated') {
 				$code .= '$feedbacktxtdef['.$n.'] = "'.escstring($feedbacktxtdef[$n]).'"'."\n";
 				$code .= '$answerboxsize['.$n.'] = '.$answerboxsize[$n]."\n";
@@ -256,7 +325,7 @@ if (isset($_POST['text'])) {
 	}
 
 	$code .= "\n//end stored values - Tutorial Style question\n\n";
-	$code .= $_POST['keepcode']."\n";
+	$code .= tutpost('keepcode')."\n";
 	$code .= "\n//end retained code - Tutorial Style question\n\n";
 	//$code .= '$noshuffle = "all"'."\n";
 
@@ -309,25 +378,37 @@ if (isset($_POST['text'])) {
 		$uqid = substr($mt,11).substr($mt,2,6);
 		$ancestors = '';
 		if (isset($_GET['templateid'])) {
+			$templateid = Sanitize::onlyInt($_GET['templateid']);
 			$stm = $DBH->prepare("SELECT ancestors FROM imas_questionset WHERE id=:id");
-			$stm->execute(array(':id'=>$_GET['templateid']));
-			$ancestors = $stm->fetchColumn(0);
-			if ($ancestors!='') {
-				$ancestors = $_GET['templateid'] . ','. $ancestors;
+			$stm->execute(array(':id'=>$templateid));
+			$templateancestors = $stm->fetchColumn(0);
+			if ($templateancestors === false) {
+				$ancestors = ''; //template question doesn't exist
+			} else if ($templateancestors!='') {
+				$ancestors = $templateid . ','. $templateancestors;
 			} else {
-				$ancestors = $_GET['templateid'];
+				$ancestors = $templateid;
 			}
 		}
 		$query = "INSERT INTO imas_questionset (uniqueid,adddate,lastmoddate,description,ownerid,author,userights,qtype,control,qtext,ancestors) VALUES ";
 		$query .= "(:uniqueid, :adddate, :lastmoddate, :description, :ownerid, :author, :userights, :qtype, :control, :qtext, :ancestors);";
 		$stm = $DBH->prepare($query);
-		$stm->execute(array(':uniqueid'=>$uqid, ':adddate'=>$now, ':lastmoddate'=>$now, ':description'=>$_POST['description'], ':ownerid'=>$userid,
-			':author'=>$_POST['author'], ':userights'=>$_POST['userights'], ':qtype'=>$qtype, ':control'=>$code, ':qtext'=>$qtext, ':ancestors'=>$ancestors));
+		$stm->execute(array(':uniqueid'=>$uqid, ':adddate'=>$now, ':lastmoddate'=>$now, ':description'=>tutpost('description'), ':ownerid'=>$userid,
+			':author'=>tutpost('author'), ':userights'=>($userights ?? 0), ':qtype'=>$qtype, ':control'=>$code, ':qtext'=>$qtext, ':ancestors'=>$ancestors));
 		$id = $DBH->lastInsertId();
 		$_GET['id'] = $id;
-		if (isset($_GET['makelocal'])) {
-			$stm = $DBH->prepare("UPDATE imas_questions SET questionsetid=:questionsetid WHERE id=:id");
-			$stm->execute(array(':questionsetid'=>$id, ':id'=>$_GET['makelocal']));
+		$madelocal = false;
+		if (isset($_GET['makelocal']) && isset($teacherid)) {
+			//only allow repointing a question in an assessment in this course
+			$stm = $DBH->prepare("SELECT iq.id FROM imas_questions AS iq JOIN imas_assessments AS ia ON iq.assessmentid=ia.id WHERE iq.id=:id AND ia.courseid=:cid");
+			$stm->execute(array(':id'=>Sanitize::onlyInt($_GET['makelocal']), ':cid'=>$cid));
+			if ($stm->fetchColumn(0) !== false) {
+				$stm = $DBH->prepare("UPDATE imas_questions SET questionsetid=:questionsetid WHERE id=:id");
+				$stm->execute(array(':questionsetid'=>$id, ':id'=>Sanitize::onlyInt($_GET['makelocal'])));
+				$madelocal = true;
+			}
+		}
+		if ($madelocal) {
 			$editmsg .= " Local copy of Question Created ";
 			$frompot = 0;
 		} else {
@@ -336,13 +417,20 @@ if (isset($_POST['text'])) {
 		}
 	} else {
 		$isok = true;
+		if ($userights === null) {
+			$userights = $existinguserights;
+		}
 		if ($isgrpadmin) {
-			$query = "SELECT iq.id FROM imas_questionset AS iq,imas_users ";
+			$query = "SELECT iq.id,iq.userights,imas_users.groupid FROM imas_questionset AS iq,imas_users ";
 			$query .= "WHERE iq.id=:id AND iq.ownerid=imas_users.id AND (imas_users.groupid=:groupid OR iq.userights>2)";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':id'=>$_GET['id'], ':groupid'=>$groupid));
-			if ($stm->rowCount()==0) {
+			$stm->execute(array(':id'=>$id, ':groupid'=>$groupid));
+			$row = $stm->fetch(PDO::FETCH_ASSOC);
+			if ($row === false) {
 				$isok = false;
+			} else if ($row['groupid'] != $groupid) {
+				//not in group; can modify but cannot change userights
+				$userights = $row['userights'];
 			}
 			//$query = "UPDATE imas_questionset AS iq,imas_users SET iq.description='{$_POST['description']}',iq.author='{$_POST['author']}',iq.userights='{$_POST['userights']}',";
 			//$query .= "iq.qtype='{$_POST['qtype']}',iq.control='{$_POST['control']}',iq.qcontrol='{$_POST['qcontrol']}',";
@@ -350,20 +438,26 @@ if (isset($_POST['text'])) {
 			//$query .= "WHERE iq.id='{$_GET['id']}' AND iq.ownerid=imas_users.id AND (imas_users.groupid='$groupid' OR iq.userights>2)";
 		}
 		if (!$isadmin && !$isgrpadmin) {  //check is owner or is allowed to modify
-			$query = "SELECT iq.id FROM imas_questionset AS iq,imas_users ";
+			$query = "SELECT iq.id,iq.ownerid,iq.userights,imas_users.groupid FROM imas_questionset AS iq,imas_users ";
 			$query .= "WHERE iq.id=:id AND iq.ownerid=imas_users.id AND (iq.ownerid=:ownerid OR (iq.userights=3 AND imas_users.groupid=:groupid) OR iq.userights>3)";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':id'=>$_GET['id'], ':ownerid'=>$userid, ':groupid'=>$groupid));
-			if ($stm->rowCount()==0) {
+			$stm->execute(array(':id'=>$id, ':ownerid'=>$userid, ':groupid'=>$groupid));
+			$row = $stm->fetch(PDO::FETCH_ASSOC);
+			if ($row === false) {
 				$isok = false;
+			} else if ($row['ownerid'] != $userid && ($row['userights'] != 3 || $row['groupid'] != $groupid)) {
+				//can modify but cannot change userights
+				$userights = $row['userights'];
 			}
 		}
 		if ($isok) {
 			$query = "UPDATE imas_questionset SET description=:description,author=:author,userights=:userights,";
 			$query .= "qtype=:qtype,control=:control,qtext=:qtext,lastmoddate=:lastmoddate WHERE id=:id";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':description'=>$_POST['description'], ':author'=>$_POST['author'], ':userights'=>$_POST['userights'], ':qtype'=>$qtype,
+			$stm->execute(array(':description'=>tutpost('description'), ':author'=>tutpost('author'), ':userights'=>$userights, ':qtype'=>$qtype,
 				':control'=>$code, ':qtext'=>$qtext, ':lastmoddate'=>$now, ':id'=>$id));
+		} else {
+			$editmsg .= ' <span class="noticetext">You do not have rights to modify this question, so changes to the question were not saved.</span> ';
 		}
 	}
 	if (!isset($_GET['aid'])) {
@@ -377,14 +471,13 @@ if (isset($_POST['text'])) {
 	}
 
 	//update libraries
-	$newlibs = explode(",",$_POST['libs']);
-
-	if (in_array('0',$newlibs)) { //we'll handle unassigned as a special case
-		array_shift($newlibs);
-	}
-
-	if ($_POST['libs']=='') {
+	$postlibs = trim(tutpost('libs'));
+	if ($postlibs == '') {
 		$newlibs = array();
+	} else {
+		$newlibs = array_map('intval', explode(",",$postlibs));
+		//we'll handle unassigned as a special case
+		$newlibs = array_values(array_diff($newlibs, array(0)));
 	}
 
 	$allcurrentlibs = array();
@@ -502,10 +595,10 @@ function getqvalues($code,$type) {
 	}
 	$nhints = count($hinttext);
 
-	if (preg_match('/anstypes/',$toparse)) {
-		preg_match('/\$anstypes\s*=\s*"(.*)"/', $toparse, $matches);
+	if (preg_match('/\$anstypes\s*=\s*"(.*)"/', $toparse, $matches)) {
 		$qtypes = explode(',', $matches[1]);
 		$nparts = count($qtypes);
+		$qparts = array();
 		$qtol = array();
 		$qtold = array();
 		preg_match_all('/\$reltolerance\[(\d+)\]\s*=\s*(.*)/', $toparse, $matches, PREG_SET_ORDER);
@@ -743,8 +836,12 @@ if (isset($_GET['id']) && $_GET['id']!='new') {
 	$query = "SELECT imas_questionset.*,imas_users.groupid FROM imas_questionset,imas_users WHERE ";
 	$query .= "imas_questionset.ownerid=imas_users.id AND imas_questionset.id=:id";
 	$stm = $DBH->prepare($query);
-	$stm->execute(array(':id'=>$_GET['id']));
+	$stm->execute(array(':id'=>$id));
 	$line = $stm->fetch(PDO::FETCH_ASSOC);
+	if ($line === false) {
+		echo _('Invalid question ID');
+		exit;
+	}
 
 	$myq = ($line['ownerid']==$userid);
 	if ($isadmin || ($isgrpadmin && $line['groupid']==$groupid) || ($line['userights']==3 && $line['groupid']==$groupid) || $line['userights']>3) {
@@ -783,7 +880,7 @@ if (isset($_GET['id']) && $_GET['id']!='new') {
 				$query .= "FROM imas_libraries,imas_library_items WHERE imas_library_items.libid=imas_libraries.id ";
 				$query .= "AND imas_library_items.qsetid=:qsetid AND imas_library_items.deleted=0";
 				$stm = $DBH->prepare($query);
-				$stm->execute(array(':qsetid'=>$_GET['id']));
+				$stm->execute(array(':qsetid'=>$id));
 				while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 					if ($row[2] == 8 || ($row[3]==$groupid && ($row[2]%3==2)) || $row[1]==$userid) {
 						$inlibs[] = $row[0];
@@ -807,15 +904,15 @@ if (isset($_GET['id']) && $_GET['id']!='new') {
 	} else {
 		if ($isadmin) {
 			$stm = $DBH->prepare("SELECT DISTINCT libid FROM imas_library_items WHERE qsetid=:qsetid AND imas_library_items.deleted=0");
-			$stm->execute(array(':qsetid'=>$_GET['id']));
+			$stm->execute(array(':qsetid'=>$id));
 		} else if ($isgrpadmin) {
 			$query = "SELECT DISTINCT ili.libid FROM imas_library_items AS ili,imas_users WHERE ili.ownerid=imas_users.id ";
 			$query .= "AND imas_users.groupid=:groupid AND ili.qsetid=:qsetid AND ili.deleted=0";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':groupid'=>$groupid, ':qsetid'=>$_GET['id']));
+			$stm->execute(array(':groupid'=>$groupid, ':qsetid'=>$id));
 		} else {
 			$stm = $DBH->prepare("SELECT DISTINCT libid FROM imas_library_items WHERE qsetid=:qsetid AND ownerid=:ownerid AND deleted=0");
-			$stm->execute(array(':qsetid'=>$_GET['id'], ':ownerid'=>$userid));
+			$stm->execute(array(':qsetid'=>$id, ':ownerid'=>$userid));
 		}
 		//$query = "SELECT libid FROM imas_library_items WHERE qsetid='{$_GET['id']}' AND imas_library_items.ownerid='$userid'";
 		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
@@ -828,10 +925,10 @@ if (isset($_GET['id']) && $_GET['id']!='new') {
 				$query = "SELECT ili.libid FROM imas_library_items AS ili,imas_users WHERE ili.ownerid=imas_users.id ";
 				$query .= "AND imas_users.groupid!=:groupid AND ili.qsetid=:qsetid AND ili.deleted=0";
 				$stm = $DBH->prepare($query);
-				$stm->execute(array(':qsetid'=>$_GET['id'], ':groupid'=>$groupid));
+				$stm->execute(array(':qsetid'=>$id, ':groupid'=>$groupid));
 			} else if (!$isadmin) {
 				$stm = $DBH->prepare("SELECT libid FROM imas_library_items WHERE qsetid=:qsetid AND imas_library_items.ownerid!=:userid AND deleted=0");
-				$stm->execute(array(':qsetid'=>$_GET['id'], ':userid'=>$userid));
+				$stm->execute(array(':qsetid'=>$id, ':userid'=>$userid));
 			}
 			//$query = "SELECT libid FROM imas_library_items WHERE qsetid='{$_GET['id']}' AND imas_library_items.ownerid!='$userid'";
 			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
@@ -842,7 +939,7 @@ if (isset($_GET['id']) && $_GET['id']!='new') {
 		$query = "SELECT count(imas_questions.id) FROM imas_questions,imas_assessments,imas_courses WHERE imas_assessments.id=imas_questions.assessmentid ";
 		$query .= "AND imas_assessments.courseid=imas_courses.id AND imas_questions.questionsetid=:questionsetid AND imas_courses.ownerid<>:userid";
 		$stm = $DBH->prepare($query);
-		$stm->execute(array(':questionsetid'=>$_GET['id'], ':userid'=>$userid));
+		$stm->execute(array(':questionsetid'=>$id, ':userid'=>$userid));
 		$inusecnt = $stm->fetchColumn(0);
 	}
 
@@ -854,9 +951,9 @@ if (isset($_GET['id']) && $_GET['id']!='new') {
 
 
 
-	$code = $line['control'];
+	$code = (string) $line['control'];
 	$type = $line['qtype'];
-	$qtext = $line['qtext'];
+	$qtext = (string) $line['qtext'];
 
 	if (strpos($code,'//end stored')===false) {
 		echo 'This question is not formatted in a way that allows it to be editted with this tool.';
@@ -872,22 +969,25 @@ if (isset($_GET['id']) && $_GET['id']!='new') {
 		$partial[$n] = array();
         if (isset($partialcredit[$n])) {
             for ($i=0;$i<count($partialcredit[$n]);$i+=2) {
+                $pcval = $partialcredit[$n][$i+1] ?? 0;
                 if ($qtype[$n]=="number" || $qtype[$n]=="calculated" || $qtype[$n]=="numfunc") {
                     $questions[$n][floor($i/2)] = $partialcredit[$n][$i];
-                    if ($partialcredit[$n][$i]==$answer[$n]) {
+                    if (isset($answer[$n]) && $partialcredit[$n][$i]==$answer[$n]) {
                         $answerloc[$n] = floor($i/2);
                     }
-                    $partial[$n][floor($i/2)] = $partialcredit[$n][$i+1];
+                    $partial[$n][floor($i/2)] = $pcval;
                 } else if ($qtype[$n]=="choices") {
-                    $partial[$n][$partialcredit[$n][$i]] = $partialcredit[$n][$i+1];
+                    $partial[$n][intval($partialcredit[$n][$i])] = $pcval;
                 }
             }
             if ($qtype[$n]=="number" || $qtype[$n]=="calculated" || $qtype[$n]=="numfunc") {
-                $answer[$n] = $answerloc[$n];
+                if (isset($answerloc[$n])) {
+                    $answer[$n] = $answerloc[$n];
+                }
             }
         }
 	}
-	if ($nhints>0) { //strip out hints para
+	if ($nhints>0 && strpos($qtext,'</p>') !== false) { //strip out hints para
 		$qtext = substr($qtext, strpos($qtext,'</p>')+4);
 	}
 } else {
@@ -920,14 +1020,19 @@ if (isset($_GET['id']) && $_GET['id']!='new') {
 	$line['userights'] = $stm->fetchColumn(0);
 	$line['author'] = $myname;
 	$line['deleted'] = 0;
-	if (isset($_GET['aid']) && isset($_SESSION['lastsearchlibs'.$_GET['aid']])) {
-		$inlibs = $_SESSION['lastsearchlibs'.Sanitize::onlyInt($_GET['aid'])];
+	$searchaid = isset($_GET['aid']) ? Sanitize::onlyInt($_GET['aid']) : 0;
+	if (isset($_GET['aid']) && isset($_SESSION['lastsearchlibs'.$searchaid])) {
+		$inlibs = $_SESSION['lastsearchlibs'.$searchaid];
 	} else if (isset($_SESSION['lastsearchlibs'.$cid])) {
 		//$searchlibs = explode(",",$_SESSION['lastsearchlibs']);
 		$inlibs = $_SESSION['lastsearchlibs'.$cid];
 	} else {
 		$inlibs = $userdeflib;
 	}
+	if (is_array($inlibs)) {
+		$inlibs = implode(',', $inlibs);
+	}
+	$inlibs = (string) ($inlibs ?? '0');
 	$locklibs='';
 
 	$author = $myname;
@@ -966,26 +1071,11 @@ function prepd($v) {
 	$v = str_replace('\\"','"',$v);
 	return htmlentities($v, ENT_COMPAT | ENT_HTML401,"UTF-8", false );
 }
-$dispval = array("vert","horiz","select","inline","2column");
-$displbl = array("Vertical list", "Horizontal list", "Pull-down", "Inline with text", "2 column");
-
-$qtypeval = array("choices","number","calculated","numfunc","essay");
-$qtypelbl = array("Multiple-choice","Numeric (integer/decimal)","Numeric (expression)","Algebraic","Essay");
-
-$qtolval = array("abs","rel");
-$qtollbl = array("absolute","relative");
-
-$shuffleval = array("all","last","none");
-$shufflelbl = array("no shuffle","shuffle all but last","shuffle all");
-
-$ansfmtval = array("","fraction","reducedfraction","fracordec","mixednumber","mixednumberorimproper","scinot","nodecimal");
-$ansfmtlbl = array("none","any fraction","reduced fraction","fraction or decimal","mixed number","mixed number or fraction","scientific notation","no decimal values");
-
 $useeditor = "text,popuptxt";
+$editorquestionids = "text,popuptxt"; //question editors: uploads stored publicly
 
-$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/codemirror-compressed.js?v=091522"></script>';
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/imathas.js"></script>';
-$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/codemirror/codemirror.css">';
+$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.js?v=112426b"></script>';
+$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.css?v=112426b">';
 $placeinhead .= '<style type="text/css">
   .txted {
     padding-left: 1px;
@@ -995,11 +1085,8 @@ $placeinhead .= '<style type="text/css">
     .choicetbl {
     white-space: nowrap;
     }
-   .CodeMirror {font-size: medium;border: 1px solid #ccc; height: auto;}
-	.CodeMirror-scroll {min-height:70px; max-height:600px;}
-	.CodeMirror-selectedtext {color: #ffffff !important;background-color: #3366AA;}
-	.CodeMirror-focused .CodeMirror-selected {background: #3366AA;}
-	.CodeMirror-selected {background: #666666;}
+   .cm-editor {font-size: medium;border: 1px solid #ccc; height: auto;}
+	.cm-scroller {min-height:70px; max-height:600px;}
  </style>';
 
 $flexwidth = true;
@@ -1013,7 +1100,7 @@ if (isset($_GET['aid'])) {
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 	echo "&gt; <a href=\"adddrillassess.php?daid=".Sanitize::encodeUrlParam($_GET['daid'])."&cid=$cid\">Add Drill Assessment</a> &gt; Modify Questions</div>";
 } else {
-	if ($_GET['cid']=="admin") {
+	if ($cid==="admin") {
 		echo "<div class=breadcrumb>$breadcrumbbase <a href=\"../admin/admin2.php\">Admin</a>";
 		echo "&gt; <a href=\"manageqset.php?cid=admin\">Manage Question Set</a> &gt; Modify Question</div>\n";
 	} else {
@@ -1054,8 +1141,8 @@ if (isset($inusecnt) && $inusecnt>0) {
 	echo 'In consideration of the other users, if you want to make changes other than minor fixes to this question, consider creating a new version of this question instead.  </p>';
 
 }
-if (isset($_GET['qid'])) {
-	echo "<p><a href=\"moddataset.php?id=".Sanitize::encodeUrlParam($_GET['id'])."&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&template=true&makelocal=".Sanitize::encodeUrlParam($_GET['qid'])."\">Template this question</a> for use in this assessment.  ";
+if (isset($_GET['qid']) && isset($_GET['aid']) && $id!='new') {
+	echo "<p><a href=\"moddataset.php?id=".Sanitize::onlyInt($id)."&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&template=true&makelocal=".Sanitize::onlyInt($_GET['qid'])."\">Template this question</a> for use in this assessment.  ";
 	echo "This will let you modify the question for this assessment only without affecting the library version being used in other assessments.</p>";
 }
 if (!$myq) {
@@ -1203,31 +1290,11 @@ function rubrictouchmove(evt) {
 }
 var randvarEditor;
 function setupRandvarEditor() {
-  randvarEditor = CodeMirror.fromTextArea(document.getElementById("randvars"), {
-	lineNumbers: true,
-	matchBrackets: true,
-	autoCloseBrackets: true,
-	mode: "text/x-imathas",
-	smartIndent: true,
-	lineWrapping: true,
-	indentUnit: 2,
-	tabSize: 2,
-	styleSelectedText:true
-      });
+  randvarEditor = IMathASCM.fromTextArea(document.getElementById("randvars"), {kind: "imathas"});
 };
 var keepcodeEditor;
 function setupKeepcodeEditor() {
-  keepcodeEditor = CodeMirror.fromTextArea(document.getElementById("keepcode"), {
-	lineNumbers: true,
-	matchBrackets: true,
-	autoCloseBrackets: true,
-	mode: "text/x-imathas",
-	smartIndent: true,
-	lineWrapping: true,
-	indentUnit: 2,
-	tabSize: 2,
-	styleSelectedText:true
-      });
+  keepcodeEditor = IMathASCM.fromTextArea(document.getElementById("keepcode"), {kind: "imathas"});
 };
 </script>
 
@@ -1306,7 +1373,7 @@ My library assignments: <span id="libnames"><?php echo Sanitize::encodeStringFor
 
 <?php
 if (trim($randvars)=='') {
-	echo '<p><a href="#" onclick="$(this).parent().hide();$(\'#randvarswrapper\').show();setupRandvarEditor();return false;">Add random variables</a></p>';
+	echo '<p><button type="button" class="linkbutton" onclick="$(this).parent().hide();$(\'#randvarswrapper\').show();setupRandvarEditor();return false;">Add random variables</button></p>';
 	echo '<div id="randvarswrapper" style="display:none;">';
 } else {
 	echo '<div id="randvarswrapper">';
@@ -1314,7 +1381,7 @@ if (trim($randvars)=='') {
 }
 ?>
 <p>Define here any random variables you want to use in the answers, feedback, or question text below. This is also the place to do any
-calculations you'll need to display simplified values below. <a href="#" onclick="$('#randvarsexamples').show();return false;">Example</a></p>
+calculations you'll need to display simplified values below. <button type="button" class="linkbutton" onclick="$('#randvarsexamples').show();return false;">Example</button></p>
 <div id="randvarsexamples" style="display:none;">
 <p>Example: Suppose we wanted to ask a Numeric expression randomized question like: Add 2/3 + 3/5</p>
 <table role="presentation">
@@ -1327,8 +1394,8 @@ calculations you'll need to display simplified values below. <a href="#" onclick
 </table>
 
 </div>
-<p><a href="#" onclick="window.open('<?php echo $imasroot;?>/help.php?section=writingquestions','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',toolbar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6))">Function Reference</a> |
-<a href="#" onclick="window.open('<?php echo $imasroot;?>/assessment/libs/libhelp.php','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',toolbar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6))">Addon Macro Libraries Reference</a></p>
+<p><button type="button" class="linkbutton" onclick="window.open('<?php echo $imasroot;?>/help.php?section=writingquestions','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',toolbar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6))">Function Reference</button> |
+<button type="button" class="linkbutton" onclick="window.open('<?php echo $imasroot;?>/assessment/libs/libhelp.php','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',toolbar=1,scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6))">Addon Macro Libraries Reference</button></p>
 
 <textarea name="randvars" id="randvars" style="width: 100%"><?php echo Sanitize::encodeStringForDisplay($randvars);?></textarea>
 </div>
@@ -1341,7 +1408,8 @@ parts.</p>
 
 <?php
 for ($n=0;$n<10;$n++) {
-	if (!isset($qparts[$n])) { $qparts[$n] = 4; $qtype[$n] = 'choices';}
+	if (!isset($qtype[$n]) || !in_array($qtype[$n], $qtypeval, true)) { $qtype[$n] = 'choices'; }
+	if (!isset($qparts[$n])) { $qparts[$n] = 4; }
 	echo '<div id="partwrapper'.$n.'"';
 	if ($n>=$nparts) {echo ' style="display:none;"';};
 	echo '>';
@@ -1386,7 +1454,7 @@ for ($n=0;$n<10;$n++) {
 	echo ' tolerance of <input autocomplete="off" name="calctol'.$n.'" type="text" size="5" value="'.((isset($qtold[$n]) && trim($qtold[$n])!='')?Sanitize::encodeStringForDisplay($qtold[$n]):0.001).'"/>.';
 	echo ' Box size: <input autocomplete="off" name="calcboxsize'.$n.'" type="text" size="2" value="'.(isset($answerboxsize[$n])?Sanitize::encodeStringForDisplay($answerboxsize[$n]):20).'"/>.';
 	echo ' Answer format: ';// <select name="answerformat'.$n.'" type="text" size="5" value="'.(isset($variables[$n])?$variables[$n]:'x').'"/>.';
-	writeHtmlSelect("answerformat$n",$ansfmtval,$ansfmtlbl, ($qtype[$n]=='calculated'?$answerformat[$n]:""));
+	writeHtmlSelect("answerformat$n",$ansfmtval,$ansfmtlbl, ($qtype[$n]=='calculated'?($answerformat[$n] ?? ""):""));
 	echo '</span>';
 
 	//func
@@ -1466,7 +1534,7 @@ for ($n=0;$n<4;$n++) {
 }
 
 if (trim($keepcode)=='') {
-	echo '<p><a href="#" onclick="$(this).parent().hide();$(\'#keepcodewrapper\').show();setupKeepcodeEditor();return false;">Add additional code</a></p>';
+	echo '<p><button type="button" class="linkbutton" onclick="$(this).parent().hide();$(\'#keepcodewrapper\').show();setupKeepcodeEditor();return false;">Add additional code</button></p>';
 	echo '<div id="keepcodewrapper" style="display:none;">';
 } else {
 	echo '<div id="keepcodewrapper">';

@@ -20,6 +20,7 @@ require_once "./common_start.php";
 require_once "./AssessInfo.php";
 require_once "./AssessRecord.php";
 require_once './AssessUtils.php';
+require_once '../includes/ContentTrack.php';
 
 //validate inputs
 check_for_required('GET', array('aid', 'cid'));
@@ -35,11 +36,10 @@ $viewfull = true;
 if ($isteacher || $istutor) {
   $stm = $DBH->prepare("SELECT defgbmode,usersort FROM imas_gbscheme WHERE courseid=:courseid");
   $stm->execute(array(':courseid'=>$cid));
-  list($gbmode,$usersort) = $stm->fetch(PDO::FETCH_NUM);
-  if (isset($_SESSION[$cid.'gbmode'])) {
-    $gbmode =  $_SESSION[$cid.'gbmode'];
-  } 
-  if (((floor($gbmode/100)%10)&1) == 1) {
+  list($defgbmode,$usersort) = $stm->fetch(PDO::FETCH_NUM);
+  require_once __DIR__ . '/../includes/gbmode.php';
+  $gbmode = loadGbMode($cid, false, false, $defgbmode);
+  if (gbmodeGet($gbmode, 'links') == 1) {
     $viewfull = false;
   }
 }
@@ -54,6 +54,11 @@ if ($istutor) {
     echo '{"error": "no_access"}';
     exit;
   }
+  require_once '../includes/checkdata.php';
+  if (!tutor_can_access_user($uid, $cid)) {
+    echo '{"error": "no_access"}';
+    exit;
+  }
 }
 $viewInGb = $assess_info->getSetting('viewingb');
 if ($isstudent && $viewInGb == 'never') {
@@ -65,18 +70,26 @@ if ($isstudent && $viewInGb == 'never') {
 $assess_info->loadQuestionSettings('all', true);
 
 // get user info
-$query = 'SELECT iu.FirstName, iu.LastName, istu.latepass, istu.timelimitmult ';
-$query .= 'FROM imas_users AS iu JOIN imas_students AS istu ON istu.userid=iu.id ';
-$query .= 'WHERE iu.id=? AND istu.courseid=?';
-$stm = $DBH->prepare($query);
-$stm->execute(array($uid, $cid));
-$studata = $stm->fetch(PDO::FETCH_ASSOC);
-if ($studata === false) {
-  echo '{"error": "invalid_uid"}';
-  exit;
+if (!$isRealStudent) {
+  $query = 'SELECT iu.FirstName, iu.LastName, istu.latepass, istu.timelimitmult, istu.section ';
+  $query .= 'FROM imas_users AS iu JOIN imas_students AS istu ON istu.userid=iu.id ';
+  $query .= 'WHERE iu.id=? AND istu.courseid=?';
+  $stm = $DBH->prepare($query);
+  $stm->execute(array($uid, $cid));
+  $studata = $stm->fetch(PDO::FETCH_ASSOC);
+  if ($studata === false) {
+    echo '{"error": "invalid_uid"}';
+    exit;
+  }
+  $studata['fullname'] = $studata['LastName'].', '.$studata['FirstName'];
+} else {
+  $studata['latepass'] = $studentinfo['latepasses'];
+  $studata['timelimitmult'] = $studentinfo['timelimitmult'];
+  $studata['fullname'] = $userfullname;
+  $studata['section'] = $studentinfo['section'];
 }
 
-$assess_info->loadException($uid, true, $studata['latepass'], $latepasshrs, $courseenddate);
+$assess_info->loadException($uid, true, $studata['latepass'], $latepasshrs, $courseenddate, $studata['section']);
 $assess_info->applyTimelimitMultiplier($studata['timelimitmult']);
 $assess_info->getLatePassStatus();
 
@@ -169,7 +182,7 @@ $include_from_assess_info = array(
   'scoresingb', 'viewingb', 'latepass_status', 'help_features', 'attemptext',
   'displaymethod', 'drillsettings'
 );
-if ($_REQUEST['loadtexts'] == 1) {
+if (!empty($_REQUEST['loadtexts'])) {
     $include_from_assess_info[] = 'intro';
     $include_from_assess_info[] = 'interquestion_text';
     $include_from_assess_info[] = 'resources';
@@ -205,11 +218,7 @@ if ($isstudent) {
     }
   }
   // log gradebook view
-  $query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-  $query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-  $stm = $DBH->prepare($query);
-  $stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':typeid'=>$aid,
-    ':type'=> $LPblockingView ? 'gbviewassess' : 'gbviewsafe', ':viewtime'=>$now));
+  ContentTrack::add($userid, $cid, $LPblockingView ? 'gbviewassess' : 'gbviewsafe', $aid, '', $now);
 
   if ($LPblockingView) {
       $assess_info->overrideSetting('can_use_latepass', 0);
@@ -237,6 +246,11 @@ if ($isActualTeacher || ($istutor && ($tutoredit&1) == 1)) {
     );
   }
   $assessInfoOut['can_message'] = ($coursemsgset < 4);
+  // flag access from multiple IPs on timed/passworded assessments
+  $multiIP = $assess_record->getMultiIPInfo();
+  if ($multiIP !== null) {
+    $assessInfoOut['multi_ip'] = $multiIP;
+  }
 } else {
   $assessInfoOut['can_edit_scores'] = false;
 }
@@ -247,6 +261,13 @@ if (isset($CFG['GEN']['sendquestionproblemsthroughcourse'])) {
 
 // get student's assessment attempt metadata
 $assessInfoOut = array_merge($assessInfoOut, $assess_record->getGbAssessMeta());
+
+// see if this assessment has been excused for the student
+$stm = $DBH->prepare("SELECT id FROM imas_excused WHERE type='A' AND typeid=? AND userid=?");
+$stm->execute(array($aid, $uid));
+if ($stm->fetchColumn(0) !== false) {
+  $assessInfoOut['assess_excused'] = 1;
+}
 
 //get attempt info
 $assessInfoOut['has_active_attempt'] = $assess_record->hasActiveAttempt();
@@ -264,7 +285,7 @@ if ($assessInfoOut['available'] !== 'yes') {
   $assessInfoOut['has_unsubmitted_scored'] = $assess_record->hasUnsubmittedScored();
 }
 
-$assessInfoOut['userfullname'] = $studata['LastName'].', '.$studata['FirstName'];
+$assessInfoOut['userfullname'] = $studata['fullname'];
 
 // get records of all previous attempts, as well as HTML for the scored versions
 $assessInfoOut['assess_versions'] = $assess_record->getGbAssessData();
@@ -313,7 +334,7 @@ if ($isActualTeacher || $istutor) {
 		$query .= " AND istu.section=? ";
         $qarr[] = $secfilter;
 	}
-    $hidelocked = ((floor($gbmode/100)%10&2)); //0: show locked, 1: hide locked
+    $hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
 	if ($hidelocked) {
 		$query .= ' AND istu.locked=0 ';
 	}

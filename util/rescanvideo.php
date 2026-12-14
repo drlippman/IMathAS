@@ -16,7 +16,7 @@ require '../header.php';
 echo '<div class="breadcrumb">'.$curBreadcrumb.'</div>';
 echo '<h1>'.$pagetitle.'</h1>';
 
-if (!empty($_POST['video'])) {
+if (!empty($_POST['video']) && is_string($_POST['video'])) {
     echo '<p class="noticetext">';
     $vidid = getvideoid(($_POST['video']));
     if ($vidid == '' || !preg_match('/^[a-zA-Z0-9_-]{11}$/', $vidid)) {

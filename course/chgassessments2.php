@@ -15,10 +15,10 @@ require_once "../includes/TeacherAuditLog.php";
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Mass Change Assessment Settings";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
-    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
 $curBreadcrumb .= _('Mass Change Assessment Settings');
 
@@ -27,9 +27,7 @@ if (!(isset($teacherid))) {
 	$overwriteBody = 1;
 	$body = "You need to log in as a teacher to access this page";
 } else {
-	$cid = Sanitize::courseId($_GET['cid']);
-
-	if (isset($_POST['checked'])) { //if the form has been submitted
+	if (isset($_POST['checked']) && is_array($_POST['checked'])) { //if the form has been submitted
 		$checked = array();
 		foreach ($_POST['checked'] as $id) {
 			$id = Sanitize::onlyInt($id);
@@ -40,13 +38,15 @@ if (!(isset($teacherid))) {
 		$checkedlist = implode(',',$checked); //sanitized
 
 		// verify checked list assessments are all in the course
-		$stm = $DBH->prepare("SELECT id,submitby FROM imas_assessments WHERE id IN ($checkedlist) AND courseid=?");
-		$stm->execute(array($cid));
 		$checked = array();
 		$cursubmitby = array();
-		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-			$checked[] = Sanitize::onlyInt($row['id']);
-			$cursubmitby[$row['id']] = $row['submitby'];
+		if ($checkedlist !== '') {
+			$stm = $DBH->prepare("SELECT id,submitby FROM imas_assessments WHERE id IN ($checkedlist) AND courseid=?");
+			$stm->execute(array($cid));
+			while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+				$checked[] = Sanitize::onlyInt($row['id']);
+				$cursubmitby[$row['id']] = $row['submitby'];
+			}
 		}
 		$checkedlist = implode(',', $checked);
 
@@ -64,6 +64,10 @@ if (!(isset($teacherid))) {
 			$stm = $DBH->prepare("SELECT $tocopy,drilljson FROM imas_assessments WHERE id=:id AND courseid=:courseid");
 			$stm->execute(array(':id'=>Sanitize::onlyInt($_POST['copyopts']), ':courseid'=>$cid));
 			$qarr = $stm->fetch(PDO::FETCH_ASSOC);
+			if ($qarr === false) {
+				echo 'Invalid assessment ID';
+				exit;
+			}
             $copieddrilljson = $qarr['drilljson'];
             unset($qarr['drilljson']);
 			$tocopyarr = explode(',',$tocopy);
@@ -751,7 +755,8 @@ if (!(isset($teacherid))) {
 					$out .= '<input type=checkbox name="checked[]" value="'.$aid.'" onclick="updgrp(\''.$parent.'\')" ';
 					$out .= 'id="' . $parent . "." . $item . ":" . $agbcats[$aid] . '" checked=checked /> ';
 
-					$out .= $itemshowdata[$item]['name'].'</label></li>';
+					$out .= $itemshowdata[$item]['name'];
+					$out .= '</label></li>';
 				}
 			}
 			return $out;
@@ -935,7 +940,7 @@ $(function() {
 		>
 		<h2>Assessments to Change</h2>
 
-		Check: <a href="#" onclick="document.getElementById('selbygbcat').selectedIndex=0;return chkAllNone('qform','checked[]',true)">All</a> <a href="#" onclick="document.getElementById('selbygbcat').selectedIndex=0;return chkAllNone('qform','checked[]',false)">None</a>
+		Check: <button type="button" class="linkbutton" onclick="document.getElementById('selbygbcat').selectedIndex=0;return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="document.getElementById('selbygbcat').selectedIndex=0;return chkAllNone('qform','checked[]',false)">None</button>
 		<label for=selbygbcat>Check by gradebook category</label>:
 		<?php
 		writeHtmlSelect ("selbygbcat",array_keys($gbcats),array_values($gbcats),null,"Select...",-1,' onchange="chkgbcat(this.value);" id="selbygbcat" ');
@@ -946,7 +951,7 @@ $(function() {
 		</ul>
 
 		<p>
-			Continue to <a href="#" role="button" onclick="tabToSettings();return false;">Change Settings</a>.
+			Continue to <button type="button" class="linkbutton" onclick="tabToSettings();return false;">Change Settings</button>.
 		</p>
 	</div>
 	<div class="tabpanel" id="chgassess_chg" aria-labelledby="chgassesstab_chg"

@@ -32,7 +32,7 @@ class DrawingScorePart implements ScorePart
 
         $defaultreltol = .0015;
 
-        $optionkeys = ['grid', 'snaptogrid', 'answerformat', 'scoremethod', 'reltolerance', 'abstolerance'];
+        $optionkeys = ['overridescore', 'grid', 'snaptogrid', 'answerformat', 'scoremethod', 'reltolerance', 'abstolerance'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
         }
@@ -52,7 +52,11 @@ class DrawingScorePart implements ScorePart
         }
 
         if ($multi) { $qn = ($qn+1)*1000+$partnum; }
+
         $scorePartResult->setLastAnswerAsGiven($givenans);
+        if (isset($overridescore) && is_numeric($overridescore)) {
+            return $scorePartResult;
+        }
 
         if ($givenans=='') {
             $scorePartResult->setRawScore(0);
@@ -73,6 +77,12 @@ class DrawingScorePart implements ScorePart
             $answerformat = array('line','dot','opendot');
         } else if (!is_array($answerformat)) {
             $answerformat = explode(',',$answerformat);
+        }
+        // piecewise: twopoint curves can have restricted domains, which are scored
+        $piecewise = false;
+        if ($answerformat[0] == 'twopoint' && ($pwloc = array_search('piecewise', array_map('trim', $answerformat))) !== false) {
+            $piecewise = true;
+            array_splice($answerformat, $pwloc, 1);
         }
         if ($answerformat[0]=='numberline') {
             $settings = array(-5,5,-0.5,0.5,1,0,300,50);
@@ -155,6 +165,10 @@ class DrawingScorePart implements ScorePart
             if (substr($function,0,4)=='alt:') {
                 unset($answers[$key]);
             }
+        }
+        if ($answerformat[0] == 'twopoint' || $answerformat[0] == 'numberline') {
+            // "x+1,[3,5)" -> "x+1,3,5" with endpoint dots
+            $answers = expanddrawintervalanswers($answers, $answerformat[0], $settings[0], $settings[1], $settings[2], $settings[3]);
         }
 
         if ($answerformat[0]=="polygon" || $answerformat[0]=='closedpolygon') {
@@ -304,6 +318,8 @@ class DrawingScorePart implements ScorePart
             $anshyperbolas = array();
             $ansrects = array();
             $anstrapapprox = array();
+            $anstriangles = array();
+            $anssquares = array();
             $epsilon = ($settings[1]-$settings[0])/499;
             $x0 = $settings[0] - 3*$epsilon;
             $x1 = 1/4*$settings[1] + 3/4*$settings[0] - $epsilon;
@@ -350,13 +366,17 @@ class DrawingScorePart implements ScorePart
                 //curves: function
                 //    function, xmin, xmax
                 //dot:  x,y
-                //  x,y,"closed" or "open"
+                //  x,y,"closed" or "open" or "triangle" or "square"
                 //form: function, color, xmin, xmax, startmaker, endmarker
-                if (count($function)==2 || (count($function)==3 && ($function[2]=='open' || $function[2]=='closed'))) { //is dot
+                if (count($function)==2 || (count($function)==3 && in_array($function[2], ['open','closed','triangle','square']))) { //is dot
                     $pixx = (evalbasic($function[0],true) - $settings[0])*$pixelsperx + $imgborder;
                     $pixy = $settings[7] - (evalbasic($function[1],true)-$settings[2])*$pixelspery - $imgborder;
                     if (count($function)==2 || $function[2]=='closed') {
                         $ansdots[$key] = array($pixx,$pixy);
+                    } else if ($function[2]=='triangle') {
+                        $anstriangles[$key] = array($pixx,$pixy);
+                    } else if ($function[2]=='square') {
+                        $anssquares[$key] = array($pixx,$pixy);
                     } else {
                         $ansodots[$key] = array($pixx,$pixy);
                     }
@@ -452,6 +472,12 @@ class DrawingScorePart implements ScorePart
                 } else {
                     $func = makeMathFunction(makepretty($function[0]), 'x');
                     if ($func === false) { continue; }
+
+                    if ($piecewise && count($function) == 3) {
+                        // function,xmin,xmax: in piecewise mode the curve is scored ignoring its domain;
+                        // the endpoints are scored separately as dots.
+                        array_splice($function, 1);
+                    }
 
                     $y1 = @$func(['x'=>$x1]);
                     $y2 = @$func(['x'=>$x2]);
@@ -833,16 +859,37 @@ class DrawingScorePart implements ScorePart
             $trapapprox = array();
             $cubics = array();
             $cuberoots = array();
+            $markers = array('4.1'=>array(), '4.2'=>array());
+            $stuendpts = array(); // piecewise endpoint dots: [x, y, 1 closed / 2 open]
             if ($tplines=='') {
                 $tplines = array();
             } else {
                 $tplines = explode('),(', substr($tplines,1,strlen($tplines)-2));
                 foreach ($tplines as $k=>$val) {
                     $pts = array_map('floatval', explode(',',$val));
+                    if ($pts[0]==4.1 || $pts[0]==4.2) {
+                        //single point markers: 4.1 solid triangle, 4.2 solid square
+                        if (count($pts)>2) {
+                            $markers[(string)$pts[0]][] = array($pts[1],$pts[2]);
+                        }
+                        unset($tplines[$k]);
+                        continue;
+                    }
                     if ($pts[1]==$pts[3] && $pts[2]==$pts[4] && $pts[0]!==5.4) {
                       //the points are the same; skip it except for vectors
                       unset($tplines[$k]);
                       continue;
+                    }
+                    // piecewise domain: after the points, xL,yL,styleL,xR,yR,styleR; style 0 is unbounded.
+                    // The curve itself is scored ignoring its domain; endpoints are scored as dots.
+                    $nctrl = in_array($pts[0], [6.7, 8.5, 8.6, 9.2]) ? 3 : 2;
+                    if ($piecewise && count($pts) >= 1 + 2*$nctrl + 6) {
+                        $di = 1 + 2*$nctrl;
+                        foreach ([0, 1] as $side) {
+                            $estyle = $pts[$di + 3*$side + 2];
+                            if ($estyle == 0) { continue; }
+                            $stuendpts[] = [$pts[$di + 3*$side], $pts[$di + 3*$side + 1], $estyle];
+                        }
                     }
                     if ($pts[0]==5 || $pts[0]==5.1) {
                         $dashed = ($pts[0] == 5.1);
@@ -1055,7 +1102,7 @@ class DrawingScorePart implements ScorePart
                         } else {
                             $secs[] = array($pts[1],$pts[3],$pts[2],$pts[4]);
                         }
-                    } 
+                    }
                 }
             }
             if ($dots=='') {
@@ -1072,6 +1119,13 @@ class DrawingScorePart implements ScorePart
                 $odots = explode('),(', substr($odots,1,strlen($odots)-2));
                 foreach ($odots as $k=>$pt) {
                     $odots[$k] = array_map('floatval', explode(',',$pt));
+                }
+            }
+            foreach ($stuendpts as $endpt) {
+                if ($endpt[2] == 2) {
+                    $odots[] = [$endpt[0], $endpt[1]];
+                } else {
+                    $dots[] = [$endpt[0], $endpt[1]];
                 }
             }
 
@@ -1093,6 +1147,18 @@ class DrawingScorePart implements ScorePart
                     if (($odots[$i][0]-$ansodot[0])*($odots[$i][0]-$ansodot[0]) + ($odots[$i][1]-$ansodot[1])*($odots[$i][1]-$ansodot[1]) <= 25*max(1,$reltolerance)) {
                         $scores[$scoretype[$key]][$key] = 1;
                         break;
+                    }
+                }
+            }
+
+            foreach (['4.1'=>$anstriangles, '4.2'=>$anssquares] as $mtype=>$ansmarkers) {
+                foreach ($ansmarkers as $key=>$ansmarker) {
+                    $scores[$scoretype[$key]][$key] = 0;
+                    foreach ($markers[$mtype] as $marker) {
+                        if (($marker[0]-$ansmarker[0])*($marker[0]-$ansmarker[0]) + ($marker[1]-$ansmarker[1])*($marker[1]-$ansmarker[1]) <= 25*max(1,$reltolerance)) {
+                            $scores[$scoretype[$key]][$key] = 1;
+                            break;
+                        }
                     }
                 }
             }
@@ -1661,12 +1727,9 @@ class DrawingScorePart implements ScorePart
                     if (abs($ansexp[2]-$exps[$i][5])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    //check left point if base>1
-                    if ($ansexp[1]>1 && abs($ansexp[0]*safepow($ansexp[1],$exps[$i][0]) - $exps[$i][1]) >$defpttol*$reltolerance) {
-                        continue;
-                    }
-                    //check right point if base<=
-                    if ($ansexp[1]<=1 && abs($ansexp[0]*safepow($ansexp[1],$exps[$i][2]) - $exps[$i][3]) >$defpttol*$reltolerance) {
+                    //check the point closer to the asymptote, regardless of entry order
+                    $pi = (abs($exps[$i][1]) <= abs($exps[$i][3])) ? 0 : 2;
+                    if (abs($ansexp[0]*safepow($ansexp[1],$exps[$i][$pi]) - $exps[$i][$pi+1]) >$defpttol*$reltolerance) {
                         continue;
                     }
                     if ($scores[$scoretype[$key]][$key] == 1) {
@@ -1695,12 +1758,9 @@ class DrawingScorePart implements ScorePart
                     if (abs($anslog[2]-$logs[$i][5])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    //check bottom point if base>1
-                    if ($anslog[1]>1 && abs($anslog[0]*safepow($anslog[1],$logs[$i][0]) - $logs[$i][1]) >$defpttol*$reltolerance) {
-                        continue;
-                    }
-                    //check top point if base<=
-                    if ($anslog[1]<=1 && abs($anslog[0]*safepow($anslog[1],$logs[$i][2]) - $logs[$i][3]) >$defpttol*$reltolerance) {
+                    //check the point closer to the asymptote, regardless of entry order
+                    $pi = (abs($logs[$i][1]) <= abs($logs[$i][3])) ? 0 : 2;
+                    if (abs($anslog[0]*safepow($anslog[1],$logs[$i][$pi]) - $logs[$i][$pi+1]) >$defpttol*$reltolerance) {
                         continue;
                     }
                     if ($scores[$scoretype[$key]][$key] == 1) {
@@ -1854,7 +1914,8 @@ class DrawingScorePart implements ScorePart
                 }
             }
             //extra stuff is total count of drawn items - # of scored items - # of correct optional items
-            $extrastuffpenalty = max((count($tplines)+count($dots)+count($odots)-count($scores[0])-array_sum($scores[1])-$dupstoignore)/(max(count($scores[0]),count($tplines)+count($dots)+count($odots))),0);
+            $numstuff = count($tplines)+count($dots)+count($odots)+count($markers['4.1'])+count($markers['4.2']);
+            $extrastuffpenalty = max(($numstuff-count($scores[0])-array_sum($scores[1])-$dupstoignore)/(max(count($scores[0]),$numstuff)),0);
             // don't need optional scores anymore
             $scores = $scores[0];
         } else if ($answerformat[0]=="inequality") {
@@ -2299,8 +2360,10 @@ class DrawingScorePart implements ScorePart
                     $x = $k*$step;
                     $coordx = ($x - $imgborder)/$pixelsperx + $settings[0]+1E-10;
                     $coordy = $func(['x'=>$coordx]);
-                    if ($coordy>$settings[2] && $coordy<$settings[3]) {
-                        $anslines[$key][$k] = $settings[7] - ($coordy-$settings[2])*$pixelspery - $imgborder;
+                    $coordypix = $settings[7] - ($coordy-$settings[2])*$pixelspery - $imgborder;
+                    // same bounds test (with tolerance) as used for the student's drawn points
+                    if ($coordypix>$imgborder-1e-6 && $coordypix<($settings[7]-$imgborder+1e-6)) {
+                        $anslines[$key][$k] = $coordypix;
                         if (!isset($anslineptcnt[$k])) {
                             $anslineptcnt[$k] =1;
                         } else {
@@ -2358,7 +2421,9 @@ class DrawingScorePart implements ScorePart
                         if (!isset($linedata[$k])) { $linedata[$k] = []; }
                         $x = $k*$step;
                         $y = round($line[$i-1][1] + $m*($x-$line[$i-1][0]),10);
-                        if ($y>$imgborder && $y<($settings[7]-$imgborder)) {
+                        // tolerance so a point exactly on the grid edge counts as inside,
+                        // matching how the answer points are sampled above
+                        if ($y>$imgborder-1e-6 && $y<($settings[7]-$imgborder+1e-6)) {
                             if ($scoremethod != 'ignoreoverlap' || !in_array($y,$linedata[$k])) {
                                 $linedata[$k][] = $y;
                                 $totinterp++;

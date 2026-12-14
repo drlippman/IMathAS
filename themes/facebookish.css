@@ -7,7 +7,7 @@ body {
 }
 
 /*Link styles*/
-a:link {
+a:link, button.linkbutton {
 	text-decoration: none;
 	color: #3B5998;
 }
@@ -15,7 +15,7 @@ a:visited {
 	text-decoration: none;
 	color: #3B5998;
 }
-a:hover {
+a:hover, button.linkbutton:hover {
 	text-decoration: underline;
 }
 
@@ -115,7 +115,7 @@ table thead th {
 }
 
 /*Tables */
-table.gb thead th, table.gbl thead th, table.gbl thead th.locked {
+table.gb thead th, table.gb thead td, table.gbl thead th, table.gbl thead th.locked {
 	border-bottom: 2px solid #00f;
 	background-color: #eef;
 }

@@ -51,7 +51,7 @@ launch-view_as_stu = Acting as student: {$name}
 launch-scorelist = Score List
 launch-itemanalysis = Item Analysis
 launch-gblinks = Gradebook Links
-launch-a11ywarn = If you are using a screenreader, you should turn on the graph and drawing accessibility options.
+launch-a11ywarn = If you are using a screenreader, you should turn on the drawing accessibility option, and set math entry to calculator-style.
 
 # Closed section
 closed-hidden = This assessment is not currently available.
@@ -313,6 +313,12 @@ resource-newtab = Open in a new tab
 text-hide = Hide text
 text-show = Show question text
 
+# Single-session claim overlay
+claim-lost-title = Assessment opened elsewhere
+claim-lost-body = This assessment attempt has been opened in another browser or session, so it can no longer be used here. Anything you entered here after that point was not saved.
+claim-offline-title = Connection lost
+claim-offline-body = Your connection to the server has been interrupted. The questions are hidden until it is restored. Please check your internet connection; this page will continue automatically once you are back online.
+
 # Errors
 error-error = Error
 error-invalid_password = The password you entered was invalid
@@ -336,6 +342,7 @@ error-no_active_attempt = You do not have an active attempt
 error-no_session = Your login session expired. To continue you will need to log in again.
 error-lti_no_session = Your session expired. Please go back to your LMS and open the assignment again.
 error-fast_regen = Hey, how about slowing down and trying the problem before hitting Get a Similar Question? Wait 5 seconds before trying again.
+error-attempt_in_use = This assessment is already open in another browser or device with this account. Close it there, or wait a few minutes and try again.
 error-nochange = Your answers have not changed since your last submission.
 error-noserver = The site is not responding
 error-parseerror = Server sent an invalid response
@@ -350,6 +357,7 @@ error-file_invalidtype = Error uploading file - invalid file type
 # Confirm
 confirm-ok = OK
 confirm-cancel = Cancel
+confirm-confirm = Confirm
 
 # Score result
 scoreresult-correct = Correct
@@ -466,6 +474,7 @@ timer-min =
     }
 timer-overtime = Overtime
 timer-show = Show timelimit countdown
+timer-sr-remaining = { $time } remaining
 
 # Help
 helps-help = Question Help
@@ -627,6 +636,10 @@ gradebook-return = Return to Gradebook
 gradebook-gb_score = Score in Gradebook
 gradebook-override = Override score
 gradebook-overridden = Overridden by teacher
+gradebook-assess_excused = This assessment has been excused.
+gradebook-multi_ip = This student accessed this assessment from more than one IP address, which could be a sign of the assessment being shared. It can also happen innocently, such as when switching between wifi and mobile data.
+gradebook-multi_ip_blocked = { $n } attempt(s) to open it from another session were blocked.
+gradebook-unexcuse = Unexcuse
 gradebook-view_as_stu = View as student
 gradebook-print = Print version
 gradebook-filters = Filters and Options
@@ -661,6 +674,8 @@ gradebook-try_n = Try {$n}
 gradebook-autosaves = Autosaves
 gradebook-autosave_info = Autosaves have been entered by the student but not submitted for grading, so are not included in the scoring.
 gradebook-autosave_byassess = Autosaves will be scored when the assessment attempt is submitted for scoring.
+gradebook-has_autosaves = This student has autosaved answers that have not been submitted for scoring.
+gradebook-score_autosaves = Score autosaves now
 gradebook-view_edit = View/Edit Question
 gradebook-show_all_ans = Show All Answers
 gradebook-show_all_work = Show All Work

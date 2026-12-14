@@ -16,6 +16,7 @@
 $no_session_handler = 'json_error';
 $init_csrfp_scope = 'question';
 require_once "../init.php";
+$skipClaimCheck = true;
 require_once "./common_start.php";
 require_once "./AssessInfo.php";
 require_once "./AssessRecord.php";
@@ -50,7 +51,7 @@ if ($isActualTeacher && $uid == $userid && isset($_GET['reset'])) {
 
 //load settings without questions
 $assess_info = new AssessInfo($DBH, $aid, $cid, false);
-$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate);
+$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate, $studentinfo['section']);
 if ($isstudent) {
   $assess_info->applyTimelimitMultiplier($studentinfo['timelimitmult']);
 }
@@ -131,7 +132,9 @@ $assessInfoOut['has_active_attempt'] = $assess_record->hasActiveAttempt();
 // get time limit extension info 
 if ($assessInfoOut['timelimit'] > 0 && !empty($assess_info->getSetting('timeext'))) {
     $assessInfoOut['timelimit_ext'] = $assess_info->getSetting('timeext');
-    if (!$assessInfoOut['has_active_attempt'] && ($assess_record->getStatus()&64)==64 &&
+    if ($assess_record->hasRecord() &&
+      !$assessInfoOut['has_active_attempt'] &&
+      ($assess_record->getStatus()&64)==64 &&
       $assessInfoOut['timelimit_ext'] > 0 &&
       $assessInfoOut['available'] === 'yes'
     ) {
@@ -275,7 +278,7 @@ $assessInfoOut['session_life'] = $CFG['GEN']['sessionmaxlife'] ?? 432000;
 
 $assessInfoOut['summary'] = filter($assessInfoOut['summary']);
 
-$assessInfoOut['srready'] = ($_SESSION['userprefs']['graphdisp'] == 0 && $_SESSION['userprefs']['drawentry'] == 0);
+$assessInfoOut['srready'] = ($_SESSION['userprefs']['drawentry'] == 0 && $_SESSION['userprefs']['useeqed']);
 
 //prep date display
 prepDateDisp($assessInfoOut);

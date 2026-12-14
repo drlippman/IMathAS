@@ -1,5 +1,6 @@
 <?php
 //Basic 3D display, using HTML5 Canvas fallback.
+// Version 2.2 Dec 7 2026 output has no script; init data is in data-plot3d
 // Version 2.1 Mar 7 2026 removed flash backup
 // Version 2.0 May 3 2018 adding CalcPlot3D functions
 
@@ -16,8 +17,12 @@ array_push($allowedmacros,"plot3d","spacecurve","replace3dalttext","CalcPlot3Dem
 function plot3d($func,$umin=-2,$umax=2,$vmin=-2,$vmax=2,$disc=20,$width=300,$height=300,$axes=1) {
 	global $imasroot, $staticroot;
 	if ($GLOBALS['inquestiondisplay'] == false) {return '';}
+	if (!is_numeric($disc) || !is_finite($disc) || $disc < 2 || $disc > 200) {
+		$disc = 20;
+	}
+	$disc = (int)$disc;
 
-	$alt = '3D Plot';
+	$alt = '';
 	if (func_num_args()>14) {
 		$bounds = array_slice(func_get_args(),9,6);
 		if (func_num_args()>15) {
@@ -80,29 +85,48 @@ function plot3d($func,$umin=-2,$umax=2,$vmin=-2,$vmax=2,$disc=20,$width=300,$hei
 		}
 	}
 
-    $html = '';
-	$r = uniqid();
-	if (!isset($GLOBALS['3dplotcnt']) || (isset($GLOBALS['assessUIver']) && $GLOBALS['assessUIver'] > 1)) {
-		$html .= '<script type="text/javascript" src="'.$staticroot.'/javascript/3dviewer.js?v=2"></script>';
-	}
-	$GLOBALS['3dplotcnt'] = $r;
-	$html .= "<canvas id=\"plot3d$r\" width=\"$width\" height=\"$height\" ";
-	$html .= 'role="img" tabindex="0" aria-hidden="true" ';
-	$html .= ">";
+	$params = array('verts' => $verts, 'faces' => $faces);
 	if (isset($bounds)) {
-		$bndtxt = 'bounds:"' . implode(',',$bounds) . '",';
-	} else {
-		$bndtxt='';
+		$params['bounds'] = implode(',', $bounds);
 	}
-	$html .= "</canvas>";
-	$html .= '<span class="sr-only">' . Sanitize::encodeStringForDisplay($alt) . '<wbr/></span>';
-	$init = "var plot3d$r = new Viewer3D({verts: '$verts', faces: '$faces', $bndtxt width: '$width', height:'$height', showaxes:$axes}, 'plot3d$r');";
-	if (isset($GLOBALS['assessUIver']) && $GLOBALS['assessUIver'] > 1) {
-		$html .= "<script type=\"text/javascript\"> $init </script>";
+	$params['showaxes'] = empty($axes) ? 0 : 1;
+	if ($alt == '') {
+		$label = _('3 D Plot');
 	} else {
-		$html .= "<script type=\"text/javascript\">$(window).on('load',function() { $init });</script>";
+		$label = _('3 D Plot, described below');
 	}
-	  
+	return plot3d_canvas($params, $width, $height, $label, $alt);
+}
+
+// Internal: the canvas for a plot3d or spacecurve.
+// No script is output, so this works in questions whose scripts are removed
+// and doesn't send the question to the question sandbox. The Viewer3D params
+// are base64 JSON in data-plot3d; the question generator
+// (QuestionHtmlGenerator::addPlot3dScripts) sees that and has the page load
+// 3dviewer.js and run Viewer3D.initAll().
+function plot3d_canvas($params, $width, $height, $label, $alt) {
+	global $staticroot;
+	$width = Sanitize::onlyInt($width);
+	$height = Sanitize::onlyInt($height);
+	$params['width'] = $width;
+	$params['height'] = $height;
+
+	$html = '';
+	if (!isset($GLOBALS['assessUIver']) || $GLOBALS['assessUIver'] < 2) {
+		// the old assessment player doesn't add the scripts, so they're output here
+		if (!isset($GLOBALS['3dplotcnt'])) {
+			$html .= '<script type="text/javascript" src="'.$staticroot.'/javascript/3dviewer.js?v=3"></script>';
+		}
+		$GLOBALS['3dplotcnt'] = 1;
+		$html .= '<script type="text/javascript">$(window).on(\'load\',function() { Viewer3D.initAll(); });</script>';
+	}
+	$data = base64_encode(json_encode($params, JSON_INVALID_UTF8_IGNORE));
+	$html .= "<canvas class=\"plot3d\" width=\"$width\" height=\"$height\" ";
+	$html .= 'role="application" tabindex="0"';
+	$html .= ' aria-label="'.$label.'"';
+	$html .= ' data-plot3d="'.$data.'"';
+	$html .= "></canvas>";
+	$html .= '<div class="sr-only">' . $alt . '<wbr/></div>';
 	return $html;
 }
 
@@ -117,12 +141,13 @@ function spacecurve($func,$tmin,$tmax) {
 	if ($GLOBALS['inquestiondisplay'] == false) {return '';}
 	if (func_num_args()>3) {
 		$disc = func_get_arg(3);
-		if (!is_numeric($disc)) {
+		if (!is_numeric($disc) || !is_finite($disc) || $disc < 2 || $disc > 2000) {
 			$disc = 50;
 		}
 	} else {
 		$disc = 50;
 	}
+	$disc = (int)$disc;
 	if (func_num_args()>5) {
 		$width = func_get_arg(4);
 		$height = func_get_arg(5);
@@ -141,7 +166,7 @@ function spacecurve($func,$tmin,$tmax) {
 	if (func_num_args()>13) {
 		$alt = func_get_arg(13);
 	} else {
-		$alt = '3D Spacecurve';
+		$alt = '';
 	}
 	//new approach
 	$func = str_replace('[','',$func);
@@ -166,41 +191,28 @@ function spacecurve($func,$tmin,$tmax) {
 		$count++;
 	}
 
-	$r = uniqid();
-	$html = '';
-	if (!isset($GLOBALS['3dplotcnt']) || (isset($GLOBALS['assessUIver']) && $GLOBALS['assessUIver'] > 1)) {
-		$html .= '<script type="text/javascript" src="'.$staticroot.'/javascript/3dviewer.js?v=2"></script>';
-	}
-	$GLOBALS['3dplotcnt'] = $r;
-	$html .= "<canvas id=\"plot3d$r\" width=\"$width\" height=\"$height\" ";
-	$html .= 'role="img" tabindex="0" aria-hidden="true" ';
-	$html .= ">";
-	$html .= "</canvas>";
-	$html .= '<span class="sr-only">' . Sanitize::encodeStringForDisplay($alt) . '<wbr/></span>';
-
+	$params = array('verts' => $verts, 'curves' => true);
 	if (isset($bounds)) {
-		$bndtxt = 'bounds:"' . implode(',',$bounds) . '",';
-	} else {
-			$bndtxt='';
+		$params['bounds'] = implode(',', $bounds);
 	}
-	$init = "var plot3d$r = new Viewer3D({verts: '$verts', curves: true, $bndtxt width: '$width', height:'$height', showaxes:$axes}, 'plot3d$r');";
-	if (isset($GLOBALS['assessUIver']) && $GLOBALS['assessUIver'] > 1) {
-		$html .= "<script type=\"text/javascript\"> $init </script>";
+	$params['showaxes'] = empty($axes) ? 0 : 1;
+	if ($alt == '') {
+		$label = _('3 D spacecurve');
 	} else {
-		$html .= "<script type=\"text/javascript\">$(window).on('load',function() { $init });</script>";
+		$label = _('3 D spacecurve, described below');
 	}
-
-	return $html;
+	return plot3d_canvas($params, $width, $height, $label, $alt);
 }
 
 function replace3dalttext($plot, $alttext) {
-	//return preg_replace('/aria-label="[^"]*"/', 'aria-label="'.Sanitize::encodeStringForDisplay($alttext).'"', $plot);
-	return preg_replace('/sr-only">.*?<wbr\/><\//', 'sr-only">'.Sanitize::encodeStringForDisplay($alttext).'<wbr/></', $plot);
+	return preg_replace('/sr-only">.*?<wbr\/><\//', 'sr-only">'.$alttext.'<wbr/></', $plot);
 }
 
 //CalcPlot3Dembed(functions, [width, height, xmin, xmax, ymin, ymax, zmin, zmax, xscale, yscale, zscale, zclipmin, zclipmax])
 //funcs is array of function strings
 function CalcPlot3Dembed($funcs, $width=500, $height=500, $xmin=-2, $xmax=2, $ymin=-2, $ymax=2, $zmin=-2, $zmax=2, $xscl=1, $yscl=1, $zscl=1, $zclipmin=null,$zclipmax=null,$showbox=true,$scaleaxes=false) {
+	$width = (is_numeric($width) && $width > 0) ? $width : 500;
+	$height = (is_numeric($height) && $height > 0) ? $height : 500;
 	$querystring = CalcPlot3Dquerystring($funcs, $xmin, $xmax, $ymin, $ymax, $zmin, $zmax, $xscl, $yscl, $zscl, $zclipmin, $zclipmax,$showbox);
 	$out = '<div class="video-wrapper-wrapper" style="max-width: '.Sanitize::onlyInt($width).'px">';
 	$aspectRatio = round(100*$height/$width,2);
@@ -240,9 +252,9 @@ function CalcPlot3Dquerystring($funcs, $xmin, $xmax, $ymin, $ymax, $zmin, $zmax,
 	$win = "type=window;xmin=$xmin;xmax=$xmax;ymin=$ymin;ymax=$ymax;zmin=$zmin;zmax=$zmax;";
 	$win .= "xscale=$xscl;yscale=$yscl;zscale=$zscl;zcmin=$zclipmin;zcmax=$zclipmax";
     $win .= ";showbox=" . ($showbox ? 'true' : 'false').';';
-    $xd = $xmax-$xmin;
-    $yd = $ymax-$ymin;
-    $zd = $zmax-$zmin;
+    $xd = ($xmax-$xmin != 0) ? abs($xmax-$xmin) : 1;
+    $yd = ($ymax-$ymin != 0) ? abs($ymax-$ymin) : 1;
+    $zd = ($zmax-$zmin != 0) ? abs($zmax-$zmin) : 1;
     $maxwidth = max($xd, $yd, $zd);
     if ($scaleaxes) {
         $xf = $maxwidth/$xd;
@@ -250,7 +262,8 @@ function CalcPlot3Dquerystring($funcs, $xmin, $xmax, $ymin, $ymax, $zmin, $zmax,
         $zf = $maxwidth/$zd;
         $win .= "xscalefactor=$xf;yscalefactor=$yf;zscalefactor=$zf;";
     }
-    $zoom = 0.0000055/atan(0.00000198669*$maxwidth);
+    $denom = atan(0.00000198669*$maxwidth);
+    $zoom = ($denom != 0) ? 0.0000055/$denom : 1;
     $win .= ';zoom='.$zoom;
 	$out[] = $win;
 	return implode('&', array_map('Sanitize::encodeUrlParam', $out));

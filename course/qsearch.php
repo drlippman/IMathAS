@@ -15,23 +15,31 @@ if (isset($_GET['aid']) && isset($teacherid)) {
     $aid = intval($_GET['did']);
 } else {
     $searchcontext = 'c';
-    $aid = Sanitize::courseId($_GET['cid']);
+    $aid = Sanitize::courseId($_GET['cid'] ?? 0);
 }
 
 
-$libs = explode(',', $_POST['libs']);
-$_SESSION['searchtype'.$searchcontext.$aid] = $_POST['searchtype'];
-$_SESSION['searchin'.$searchcontext.$aid] = $libs;
-$_SESSION['lastsearch'.$searchcontext.$aid] = $_POST['search'];
-if ($_POST['searchtype'] == 'libs') {
-    $_SESSION['lastsearchlibs'.$searchcontext.$aid] = $_POST['libs'];
+if (isset($_POST['libs']) && is_string($_POST['libs']) && $_POST['libs'] !== '') {
+    $libs = explode(',', $_POST['libs']);
 } else {
-    unset($_SESSION['lastsearchlibs'.$searchcontext.$aid]);
+    $libs = [];
+}
+$searchtype = $_POST['searchtype'] ?? 'libs';
+$searchstr = $_POST['search'] ?? '';
+if (!isset($_GET['getassess'])) {
+    $_SESSION['searchtype'.$searchcontext.$aid] = $searchtype;
+    $_SESSION['searchin'.$searchcontext.$aid] = $libs;
+    $_SESSION['lastsearch'.$searchcontext.$aid] = $searchstr;
+    if ($searchtype == 'libs') {
+        $_SESSION['lastsearchlibs'.$searchcontext.$aid] = implode(',', $libs);
+    } else {
+        unset($_SESSION['lastsearchlibs'.$searchcontext.$aid]);
+    }
 }
 
 header('Content-Type: application/json; charset=utf-8');
 
-if (isset($_GET['getassess']) && $cid > 0) {
+if (isset($_GET['getassess']) && !empty($cid) && $cid !== 'admin') {
     // get assessment list 
     $stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
     $stm->execute(array(':id'=>$cid));
@@ -72,8 +80,8 @@ if (isset($_GET['getassess']) && $cid > 0) {
 
 require_once '../includes/questionsearch.php';
 
-$search = parseSearchString($_POST['search']);
-$offset = intval($_POST['offset']);
+$search = parseSearchString($searchstr);
+$offset = intval($_POST['offset'] ?? 0);
 
 $options = [];
 if (!empty($search['unused']) && $searchcontext!='c') {
@@ -86,18 +94,20 @@ if (!empty($search['unused']) && $searchcontext!='c') {
     $stm->execute(array($aid, $cid));
     $options['existing'] = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
 }
-if ($searchcontext=='c') {
+// only fetch lastmod if the user's column preferences include it
+require_once '../includes/userprefs.php';
+if (getQsearchColMask($searchcontext=='c' ? 'manageq' : 'addq') & 32) {
     $options['includelastmod'] = 1;
 }
-if ($_GET['cid'] === 'admin') {
-    $options['includeowner'] = 1;
+
+if (($_GET['cid'] ?? '') === 'admin') {
     if ($myrights == 100) {
         $options['isadmin'] = true;
     } else if ($myrights > 74) {
         $options['isgroupadmin'] = $groupid;
     }
 }
-$res = searchQuestions($search, $userid, $_POST['searchtype'], $libs, $options, $offset);
+$res = searchQuestions($search, $userid, $searchtype, $libs, $options, $offset);
 
 echo json_encode($res, JSON_INVALID_UTF8_IGNORE);
 

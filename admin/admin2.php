@@ -58,16 +58,17 @@ if ($myrights < 75) {
     require_once "../includes/userutils.php";
 
     //search for a user (teacher or regular)
-    if (trim($_GET['findteacher'])!=='') {
+    $findteacher = Sanitize::onlyString($_GET['findteacher'] ?? '');
+    if (trim($findteacher)!=='') {
       $limitToTeacher = true;
-      $searchterm = $_GET['findteacher'];
+      $searchterm = $findteacher;
       $pagetitle = _("Select Teacher");
-    } else if (trim($_GET['finduser'])!=='') {
+    } else {
       $limitToTeacher = false;
-      $searchterm = $_GET['finduser'];
+      $searchterm = Sanitize::onlyString($_GET['finduser'] ?? '');
       $pagetitle = _("Select User");
     }
-    $possible_users = searchForUser($searchterm, $limitToTeacher);
+    $possible_users = (trim($searchterm)==='') ? [] : searchForUser($searchterm, $limitToTeacher);
 
     //only one match - redirect to user details page
     if (count($possible_users)==1) {
@@ -133,6 +134,17 @@ if ($myrights < 75) {
       echo 'Invalid rights';
       exit;
     }
+    // find users whose rights will actually change, for the change log
+    $sel = "SELECT id,rights FROM imas_users WHERE id IN ($ph) AND rights<75 AND rights<>?";
+    $selarr = array_merge($qarr, [$newrights]);
+    if ($myrights < 100) {
+      $sel .= ' AND groupid=?';
+      $selarr[] = $groupid;
+    }
+    $stm = $DBH->prepare($sel);
+    $stm->execute($selarr);
+    $tochange = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
+
     array_unshift($qarr, $newrights);
     $query = "UPDATE imas_users SET rights=? WHERE id IN ($ph) AND rights<75";
     if ($myrights < 100) {
@@ -141,6 +153,10 @@ if ($myrights < 75) {
     }
     $stm = $DBH->prepare($query);
     $stm->execute($qarr);
+    require_once "../includes/chglog.php";
+    foreach ($tochange as $chgId => $chgOldRights) {
+      addAccountChangeLog($chgId, ['oldrights'=>$chgOldRights, 'newrights'=>$newrights, 'by'=>$userid]);
+    }
     header('Location: ' . $GLOBALS['basesiteurl'] . "/admin/admin2.php?groupdetails=".Sanitize::encodeUrlParam($showgroup). "&r=" .Sanitize::randomQueryStringParam());
     exit;
   } else if (isset($_POST['checked'])) { //initiating rights change
@@ -168,7 +184,7 @@ if ($myrights < 75) {
 }
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 require_once "../header.php";
 
 if ($overwriteBody==1) {
@@ -310,8 +326,8 @@ if ($overwriteBody==1) {
       echo '<form method="post" id="uform">';
       if ($showgroup>-1) {
         echo '<p>'._('Check').': ';
-        echo '<a href="#" onclick="return chkAllNone(\'uform\',\'checked[]\',true)">'._('All').'</a> ';
-        echo '<a href="#" onclick="return chkAllNone(\'uform\',\'checked[]\',false)">'.('None').'</a> ';
+        echo '<button type="button" class="linkbutton" onclick="return chkAllNone(\'uform\',\'checked[]\',true)">'._('All').'</button> ';
+        echo '<button type="button" class="linkbutton" onclick="return chkAllNone(\'uform\',\'checked[]\',false)">'.('None').'</button> ';
         echo _('With Selected:');
         echo ' <button type=submit name=chgrights>'._('Change Rights').'</button>';
         echo '</p>';

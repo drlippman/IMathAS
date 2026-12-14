@@ -11,7 +11,10 @@ if (isset($CFG['hooks']['validate'])) {
     require_once $CFG['hooks']['validate'];
 }
 
-session_start();
+if (!session_start()) {
+    echo sprintf(_("Error.  Please %s try again%s"), "<a href=\"$imasroot/index.php\">", "</a>");
+    exit;
+}
 $sessionid = session_id();
 
 $myrights = 0;
@@ -38,8 +41,8 @@ if (!isset($CFG['CPS']['miniicons'])) {
 
 //check for bad sessionids.
 if (strlen($sessionid) < 10) {
-    if (function_exists('session_regenerate_id')) {session_regenerate_id();}
-    echo sprintf(_("Error.  Please %s try again%s"), "<a href=\"$imasroot/index.php\">", "<a href=\"$imasroot/index.php\">", "</a>");
+    if (session_status() === PHP_SESSION_ACTIVE && function_exists('session_regenerate_id')) {session_regenerate_id();}
+    echo sprintf(_("Error.  Please %s try again%s"), "<a href=\"$imasroot/index.php\">", "</a>");
     exit;
 }
 
@@ -68,16 +71,39 @@ if (!empty($_SESSION['userid'])) { // logged in
 }
 
 $hasusername = isset($userid);
-$haslogin = (isset($_POST['password']) && isset($_POST['username'])) || !empty($_POST['passkeyCredentialId']) || !empty($_POST['googleLoginToken']);
+$haslogin = (isset($_POST['password']) && isset($_POST['username']))
+    || (!empty($CFG['allow_passkeys']) && !empty($_POST['passkeyCredentialId']))
+    || (!empty($CFG['allow_google_login']) && !empty($_POST['googleLoginToken']));
 
-if (!$hasusername && !$haslogin && isset($_GET['guestaccess']) && isset($CFG['GEN']['guesttempaccts'])) {
-    if (empty($_SERVER['HTTP_REFERER'])) {
+// A guest account is only created by a POST to a URL containing guestaccess
+// and carrying the session's challenge, which is issued on the confirmation page below.
+$guestPostBad = false;
+if (!$hasusername && $haslogin && isset($CFG['GEN']['guesttempaccts']) && ($_POST['username'] ?? '') === 'guest') {
+    // guestaccess must also be in the query string so guest creation is
+    // identifiable by URL (e.g. for rate limiting rules)
+    if (!isset($_GET['guestaccess']) || empty($_SESSION['challenge']) || !is_string($_POST['challenge'] ?? null) ||
+        !hash_equals($_SESSION['challenge'], $_POST['challenge'])
+    ) {
+        // missing/stale challenge: fall back to the confirmation page
+        $guestPostBad = true;
+        $haslogin = false;
+    }
+}
+if (!$hasusername && !$haslogin && isset($CFG['GEN']['guesttempaccts']) &&
+    (isset($_GET['guestaccess']) || $guestPostBad)
+) {
+    // A GET must never create an account. Show a confirmation page whose form
+    // POSTs username=guest, which is handled by the normal login branch below.
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' || $guestPostBad) {
+        if (empty($_SESSION['challenge'])) {
+            $_SESSION['challenge'] = base64_encode(microtime() . rand(0,9999));
+        }
         if (isset($_GET['cid'])) {
             $cid = Sanitize::onlyInt($_GET['cid']);
             $stm = $DBH->prepare("SELECT istemplate,available FROM imas_courses WHERE id=?");
             $stm->execute(array($cid));
             $row = $stm->fetch(PDO::FETCH_ASSOC);
-            if (($row['istemplate'] & 8) != 8 || $row['available'] >= 4) {
+            if ($row === false || ($row['istemplate'] & 8) != 8 || $row['available'] >= 4) {
                 echo '<p>' . _('This course does not allow guest access.') . '</p>';
                 exit;
             }
@@ -85,16 +111,19 @@ if (!$hasusername && !$haslogin && isset($_GET['guestaccess']) && isset($CFG['GE
             $cid = 0;
         }
 
-        $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js\" ></script>";
-        if (isset($_SERVER['QUERY_STRING'])) {
-            $querys = '?' . Sanitize::fullQueryString($_SERVER['QUERY_STRING']) . '&guestaccess=true';
-        } else {
-            $querys = '?guestaccess=true';
-        }
-        $formAction = $GLOBALS['basesiteurl'] . substr($_SERVER['SCRIPT_NAME'], strlen($imasroot)) . Sanitize::encodeStringForDisplay($querys);
-        
+        $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
+        // keep guestaccess in the action URL; a POST with a valid challenge
+        // isn't re-intercepted, and the URL marks this as a guest creation request
+        $qparams = $_GET;
+        $qparams['guestaccess'] = 'true';
+        $querys = '?' . http_build_query($qparams);
+        $formAction = $GLOBALS['basesiteurl'] . substr($_SERVER['SCRIPT_NAME'], strlen($imasroot)) . $querys;
+
         require_once __DIR__."/header.php";
-        echo '<form method=post action="' . $formAction . '">';
+        echo '<form method=post action="' . Sanitize::encodeStringForDisplay($formAction) . '">';
+        echo '<input type=hidden name=username value="guest" />';
+        echo '<input type=hidden name=password value="temp" />';
+        echo '<input type=hidden name=challenge value="' . Sanitize::encodeStringForDisplay($_SESSION['challenge']) . '" />';
         echo '<p>' . _('You have requested guest access to a course.') . '</p>';
         echo '<p><button type=button onclick="location.href=\'' . $imasroot . '/index.php\'">', _('Nevermind'), '</button> ';
         echo '<button type=submit>' . _('Continue') . '</button>';
@@ -109,18 +138,11 @@ if (!$hasusername && !$haslogin && isset($_GET['guestaccess']) && isset($CFG['GE
         require_once __DIR__ . '/footer.php';
         exit;
     }
-    $haslogin = true;
-    $_POST['username'] = 'guest';
-    $_POST['mathdisp'] = 0;
-    $_POST['graphdisp'] = 2;
-    if (!isset($_POST['tzname'])) { // set an arbitrary default for guests
-        $_POST['tzname'] = 'America/Los_Angeles';
-    }
 }
 if (isset($_GET['checksess']) && !$hasusername) {
-    echo '<html><body>';
+    echoSimplePageStart(_('Error'));
     echo _('Unable to establish a session. This is most likely caused by your browser blocking third-party cookies.  Please adjust your browser settings and try again.');
-    echo '</body></html>';
+    echoSimplePageEnd();
     exit;
 }
 $verified = false;
@@ -130,9 +152,15 @@ $now = time();
 if ($haslogin && !$hasusername) {
 
     if (isset($CFG['GEN']['guesttempaccts']) && isset($_POST['username']) && $_POST['username'] == 'guest') { // create a temp account when someone logs in w/ username: guest
-        $stm = $DBH->query('SELECT ver FROM imas_dbschema WHERE id=2');
-        $guestcnt = $stm->fetchColumn(0);
-        $stm = $DBH->query('UPDATE imas_dbschema SET ver=ver+1 WHERE id=2');
+        unset($_SESSION['challenge']); // single use
+        if (empty($_POST['tzname'])) { // set an arbitrary default for guests
+            $_POST['tzname'] = 'America/Los_Angeles';
+        }
+        // atomically increment the counter and capture the new value, avoiding
+        // a race where concurrent requests get the same guest number.
+        // Must be read before the INSERT below, which overwrites LAST_INSERT_ID.
+        $DBH->query('UPDATE imas_dbschema SET ver=LAST_INSERT_ID(ver+1) WHERE id=2');
+        $guestcnt = $DBH->lastInsertId();
 
         if (isset($CFG['GEN']['homelayout'])) {
             $homelayout = $CFG['GEN']['homelayout'];
@@ -148,7 +176,7 @@ if ($haslogin && !$hasusername) {
         if (isset($_GET['cid'])) {$query .= ' AND id=:id';}
         $stm = $DBH->prepare($query);
         if (isset($_GET['cid'])) {
-            $stm->execute(array(':id' => $_GET['cid']));
+            $stm->execute(array(':id' => Sanitize::courseId($_GET['cid'])));
         } else {
             $stm->execute(array());
         }
@@ -172,10 +200,12 @@ if ($haslogin && !$hasusername) {
         $line['password'] = password_hash('temp', PASSWORD_DEFAULT);
 
         $_POST['usedetected'] = true;
-    } else if (empty($_POST['passkeyCredentialId']) && empty($_POST['googleLoginToken'])) {
+    } else if ((empty($CFG['allow_passkeys']) || empty($_POST['passkeyCredentialId']))
+        && (empty($CFG['allow_google_login']) || empty($_POST['googleLoginToken']))
+    ) {
         $query = "SELECT id,password,rights,groupid,jsondata,mfa FROM imas_users WHERE SID=:SID";
         $stm = $DBH->prepare($query);
-        $stm->execute(array(':SID' => $_POST['username']));
+        $stm->execute(array(':SID' => Sanitize::onlyString($_POST['username'] ?? '')));
         $line = $stm->fetch(PDO::FETCH_ASSOC);
         if ($line != false) {
             require_once __DIR__ . '/includes/loginlimit.php';
@@ -190,7 +220,7 @@ if ($haslogin && !$hasusername) {
     // Check for passkey login first
     $passkeyApproved = false;
 
-    if (!empty($_POST['passkeyCredentialId'])) {
+    if (!empty($CFG['allow_passkeys']) && !empty($_POST['passkeyCredentialId'])) {
         if (isset($_POST['mfatoken']) && !empty($_SESSION['passkey_login_verified'][$_POST['passkeyCredentialId']])) {
             // MFA follow-up submission for a passkey login that was already verified below.
             // A WebAuthn assertion is single-use (its challenge and signature counter are
@@ -258,7 +288,7 @@ if ($haslogin && !$hasusername) {
     // Check for Google sign-in login next
     $googleApproved = false;
 
-    if (!empty($_POST['googleLoginToken'])) {
+    if (!empty($CFG['allow_google_login']) && !empty($_POST['googleLoginToken'])) {
         $googleToken = $_POST['googleLoginToken'];
         if (isset($_POST['mfatoken']) && !empty($_SESSION['google_login_verified'][$googleToken])) {
             // MFA follow-up submission for a Google login that was already verified below.
@@ -273,22 +303,23 @@ if ($haslogin && !$hasusername) {
                 $json_data = json_decode($line['jsondata'], true);
                 $googleApproved = true;
             }
-        } else if (!empty($_SESSION['google_login_pending'][$googleToken])) {
-            $userid = $_SESSION['google_login_pending'][$googleToken];
-            unset($_SESSION['google_login_pending'][$googleToken]); // consume - single use
+        } else {
+            require_once __DIR__ . '/includes/googleoauth.php';
+            $userid = GoogleOAuthManager::consumeLoginPendingToken($googleToken);
+            if ($userid !== null) {
+                $stm = $DBH->prepare("SELECT id, password, rights, groupid, jsondata, mfa, SID FROM imas_users WHERE id=:id");
+                $stm->execute([':id' => $userid]);
+                $line = $stm->fetch(PDO::FETCH_ASSOC);
 
-            $stm = $DBH->prepare("SELECT id, password, rights, groupid, jsondata, mfa, SID FROM imas_users WHERE id=:id");
-            $stm->execute([':id' => $userid]);
-            $line = $stm->fetch(PDO::FETCH_ASSOC);
-
-            if ($line) {
-                $_POST['username'] = $line['SID'];
-                $json_data = json_decode($line['jsondata'], true);
-                $googleApproved = true;
-                // Remember this verified login so a follow-up MFA submission
-                // (which resends the same, now-spent, googleLoginToken) doesn't
-                // need a still-valid pending token to succeed.
-                $_SESSION['google_login_verified'] = [$googleToken => $userid];
+                if ($line) {
+                    $_POST['username'] = $line['SID'];
+                    $json_data = json_decode($line['jsondata'], true);
+                    $googleApproved = true;
+                    // Remember this verified login so a follow-up MFA submission
+                    // (which resends the same, now-spent, googleLoginToken) doesn't
+                    // need a still-valid pending token to succeed.
+                    $_SESSION['google_login_verified'] = [$googleToken => $userid];
+                }
             }
         }
         if (!$googleApproved) {
@@ -361,53 +392,66 @@ if ($haslogin && !$hasusername) {
             $stm->execute(array(':lastaccess' => $now, ':jsondata' => $line['jsondata'], ':id' => $userid));
         }
 
-        // check for MFA before actual login
+        $pendingGoogle = null;
+        if (!empty($CFG['allow_google_login']) && !empty($_SESSION['google_pending_profile']) && !empty($_POST['googlelinktoken'])) {
+            require_once __DIR__ . '/includes/googleoauth.php';
+            $pendingGoogle = GoogleOAuthManager::getPendingProfileForToken($_POST['googlelinktoken']);
+        }
+        $isGoogleLink = ($pendingGoogle !== null);
+
+        // check for MFA before actual login. Linking a Google account adds a persistent
+        // login method, so always require a fresh MFA check
         if (!empty($line['mfa']) && 
             (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all') 
         ) {
             $loginmfaverified = false;
-            if (isset($_COOKIE['gatl']) && isset($mfadata['logintrusted'])) {
-                foreach ($mfadata['logintrusted'] as $mfatoken) {
-                    if ($mfatoken == $_COOKIE['gatl']) {
-                        $loginmfaverified = true;
-                        break;
-                    }
-                }
+            $showtrust = (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all');
+            if (!$isGoogleLink && isset($_COOKIE['gatl']) && isset($mfadata['logintrusted']) &&
+                mfa_tokenTrusted($mfadata['logintrusted'], $_COOKIE['gatl'])
+            ) {
+                $loginmfaverified = true;
             }
             if (!$loginmfaverified && isset($_POST['mfatoken'])) {
-                $loginmfaverified = mfa_verify($mfadata, $formAction, $line['id']);
+                $loginmfaverified = mfa_verify($mfadata, $formAction, $line['id'], $showtrust);
             }
             if (!$loginmfaverified) {
-                mfa_showLoginEntryForm($formAction);
+                mfa_showLoginEntryForm($formAction, '', $showtrust);
                 exit;
             }
         }
         // do actual login
+        // issue a new session id (dropping the old one) so a pre-login session id can't be reused
+        session_regenerate_id(true);
+        $sessionid = session_id();
         $_SESSION['userid'] = $userid;
         $_SESSION['time'] = $now;
         $_SESSION['started'] = $now;
         unset($loginmfaverified);
         unset($_SESSION['challenge']); //challenge is used up - forget it.
         unset($_SESSION['passkey_login_verified']);
+        unset($_SESSION['google_login_pending']);
         unset($_SESSION['google_login_verified']);
+        unset($_SESSION['is_lti_login']); // a real login isn't limited like an LTI-established session
 
-        // If this login was reached via the "Sign in with Google" link-existing-account
-        // flow, this ordinary (rate-limited, MFA-gated) successful login is the trigger
-        // to actually link the verified Google identity to this account.
-        if (!empty($_SESSION['google_pending_profile'])) {
-            require_once __DIR__ . '/includes/googleoauth.php';
-            $googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
-            try {
-                $googleMgr->linkUser($userid, $_SESSION['google_pending_profile']['sub'], $_SESSION['google_pending_profile']['email']);
-            } catch (Exception $e) {
-                // e.g. this Google identity or account is already linked elsewhere - skip
-                // the link silently rather than blocking an otherwise-successful login.
+        // If this login was submitted from the "Sign in with Google" link-existing-account
+        // form (it carries the link token), this successful (rate-limited, MFA-gated) login
+        // is the trigger to link the verified Google identity to this account. Any other
+        // login just discards the pending identity.
+        if (!empty($CFG['allow_google_login']) && !empty($_SESSION['google_pending_profile'])) {
+            if ($pendingGoogle !== null) {
+                $googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
+                try {
+                    $googleMgr->linkUser($userid, $pendingGoogle['sub'], $pendingGoogle['email']);
+                } catch (Exception $e) {
+                    // e.g. this Google identity or account is already linked elsewhere - skip
+                    // the link silently rather than blocking an otherwise-successful login.
+                }
             }
             unset($_SESSION['google_pending_profile']);
         }
 
-        if (isset($CFG['cloudwatch_loginlog'])) {
-            require_once __DIR__.'/includes/CloudWatchLogger.php';
+        if (isset($CFG['keep_loginlog'])) {
+            require_once __DIR__.'/includes/LoginLogger.php';
             addLoginLog('login_success', $userid);
         }
         //call hook, if defined
@@ -457,8 +501,8 @@ if ($haslogin && !$hasusername) {
         if ($line != false) {
             require_once __DIR__ . '/includes/loginlimit.php';
             login_recordFailure($line['id'], $line['jsondata']);
-            if (isset($CFG['cloudwatch_loginlog'])) {
-                require_once __DIR__.'/includes/CloudWatchLogger.php';
+            if (isset($CFG['keep_loginlog'])) {
+                require_once __DIR__.'/includes/LoginLogger.php';
                 if ($badsession) {
                     $reason = 'bad_session';
                 } else if ($_SESSION['challenge'] != ($_POST['challenge'] ?? '')) {
@@ -501,6 +545,11 @@ if ($hasusername) {
         require_once __DIR__ . "/csrfp/simplecsrfp.php";
         csrfProtector::init(null, null, $init_csrfp_scope ?? 'default');
     }
+    // headers that keep question-page script from getting a stronger token
+    if (isset($init_csrfp_scope)) {
+        require_once __DIR__ . '/includes/scopeheaders.php';
+        sendScopeSecurityHeaders($init_csrfp_scope);
+    }
 
     $query = "SELECT SID,rights,groupid,LastName,FirstName,deflib";
     if (strpos(basename($_SERVER['PHP_SELF']), 'upgrade.php') === false) {
@@ -531,19 +580,26 @@ if ($hasusername) {
     }
     $myspecialrights = $line['specialrights'];
     $userHasAdminMFA = false;
-    if (($myrights > 40 || $myspecialrights > 0) && !empty($line['mfa']) && empty($_SESSION['mfaadminverified'])) {
-        $mfadata = json_decode($line['mfa'], true);
-        if (isset($_COOKIE['gat']) && isset($mfadata['trusted'])) {
-            foreach ($mfadata['trusted'] as $mfatoken) {
-                if ($mfatoken == $_COOKIE['gat']) {
+    // Admin-level rights need admin MFA to be verified this session, if the account has MFA.
+    // Sessions established by an LMS launch skip password and MFA (delegated to the LMS), so
+    // for those, accounts without MFA never get admin-level rights; they have to log in
+    // directly. (is_lti_login isn't named lti* so it survives the clearing of lti* session
+    // keys on visiting index.php.)
+    if (($myrights > 40 || $myspecialrights > 0) && empty($_SESSION['mfaadminverified']) &&
+        (!empty($line['mfa']) || !empty($_SESSION['is_lti_login']))
+    ) {
+        if (!empty($line['mfa'])) {
+            $mfadata = json_decode($line['mfa'], true);
+            if (isset($_COOKIE['gat']) && isset($mfadata['trusted'])) {
+                require_once __DIR__ . '/includes/mfa.php';
+                if (mfa_tokenTrusted($mfadata['trusted'], $_COOKIE['gat'])) {
                     $_SESSION['mfaadminverified'] = true;
-                    break;
                 }
             }
         }
         if (empty($_SESSION['mfaadminverified'])) {
-            $userHasAdminMFA = true;
-            $myrights = 40;
+            $userHasAdminMFA = !empty($line['mfa']); // offer the MFA entry prompt only if they can use it
+            $myrights = min($myrights, 40);
             $myspecialrights = 0;
         }
     }
@@ -682,7 +738,8 @@ if ($hasusername) {
                 'index.php', 'gbviewassess.php', 'autosave.php', 'endassess.php', 'getscores.php', 'livepollstatus.php', 'loadassess.php',
                 'loadquestion.php', 'scorequestion.php', 'startassess.php', 'uselatepass.php', 'gbloadassess.php', 'gbloadassessver.php',
                 'gbloadquestionver.php', 'getquestions.php', 'savework.php', 'posts.php', 'thread.php', 'postsbyname.php',
-                'savetagged.php', 'recordlikes.php', 'listlikes.php', 'gbloadtexts.php', 'rectrack.php', 'submissionreview.php');
+                'savetagged.php', 'recordlikes.php', 'listlikes.php', 'gbloadtexts.php', 'rectrack.php', 'submissionreview.php',
+                'heartbeat.php', 'releaseclaim.php');
             //call hook, if defined
             if (function_exists('allowedInAssessment')) {
                 $allowedinLTI = array_merge($allowedinLTI, allowedInAssessment());
@@ -722,7 +779,7 @@ if ($hasusername) {
         $breadcrumbbase = "<a href=\"$imasroot/index.php\">Home</a> &gt; ";
     }
 
-    if ((isset($_GET['cid']) && $_GET['cid'] != "admin" && $_GET['cid'] > 0) || (isset($_SESSION['courseid']) && strpos(basename($_SERVER['PHP_SELF']), 'showtest.php') !== false)) {
+    if ((isset($_GET['cid']) && $_GET['cid'] != "admin" && intval($_GET['cid']) > 0) || (isset($_SESSION['courseid']) && strpos(basename($_SERVER['PHP_SELF']), 'showtest.php') !== false)) {
         if (isset($_GET['cid'])) {
             $cid = Sanitize::courseId($_GET['cid']);
         } else {
@@ -954,11 +1011,12 @@ function tzdate($string, $time)
     global $tzoffset, $tzname;
     //$dstoffset = date('I',time()) - date('I',$time);
     //return gmdate($string, $time-60*($tzoffset+60*$dstoffset));
+    $time = intval($time);
     if ($tzname != '') {
         return date($string, $time);
     } else {
-        $serveroffset = date('Z') + floor($tzoffset * 60);
-        return date($string, $time - $serveroffset);
+        $serveroffset = date('Z') + intval(floor($tzoffset * 60));
+        return date($string, intval($time - $serveroffset));
     }
     //return gmdate($string, $time-60*$tzoffset);
 }
@@ -994,12 +1052,14 @@ function generaterandstring()
     $chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     $pass = '';
     for ($i = 0; $i < 10; $i++) {
-        $pass .= substr($chars, rand(0, 61), 1);
+        $pass .= substr($chars, random_int(0, 61), 1);
     }
     return $pass;
 }
 
 function user_logout() {
+	require_once __DIR__ . '/assess2/AssessClaim.php';
+	AssessClaim::release();
 	$_SESSION = array();
 	if (isset($_COOKIE[session_name()])) {
         setsecurecookie(session_name(), '', time()-42000, true);

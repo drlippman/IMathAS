@@ -13,7 +13,13 @@ if ($myrights<40) {
 if (!empty($_GET['cid'])) {
     $stm = $DBH->prepare("SELECT ic.name,ic.ownerid,iu.groupid FROM imas_courses AS ic JOIN imas_users AS iu ON ic.ownerid=iu.id WHERE ic.id=?");
     $stm->execute(array($cid));
-    list($coursename, $courseownerid, $coursegroupid) = $stm->fetch(PDO::FETCH_NUM);
+    $row = $stm->fetch(PDO::FETCH_NUM);
+    if ($row !== false) {
+        list($coursename, $courseownerid, $coursegroupid) = $row;
+    } else {
+        $courseownerid = $userid;
+        $coursegroupid = $groupid;
+    }
 } else {
     $courseownerid = $userid;
     $coursegroupid = $groupid;

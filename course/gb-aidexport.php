@@ -5,12 +5,12 @@
 require_once "../init.php";
 
 $isteacher = isset($teacherid);
-$cid = Sanitize::courseId($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
 if (!$isteacher) {
 	echo "This page not available to students";
 	exit;
 }
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 
 function getpts($sc) {
 	if (strpos($sc,'~')===false) {
@@ -89,11 +89,12 @@ if (isset($_POST['options'])) {
 	//get assessment info
 	$stm = $DBH->prepare("SELECT defpoints,name,itemorder,courseid FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-	list($defpoints, $assessname, $itemorder, $sourcecid) = $stm->fetch(PDO::FETCH_NUM);
-	if ($sourcecid !== $cid) {
+	$row = $stm->fetch(PDO::FETCH_NUM);
+	if ($row === false || $row[3] != $cid) {
 		echo 'Invalid ID';
 		exit;
 	}
+	list($defpoints, $assessname, $itemorder, $sourcecid) = $row;
 	$itemarr = array();
 	$itemnum = array();
 	foreach (explode(',',$itemorder) as $k=>$itel) {

@@ -48,7 +48,6 @@ function linegraph($intvs) {
 	}
 	$commands .= ',0,1,0,1); stroke="blue"; strokewidth=2;';
 	foreach ($intvs as $intv) {
-		$commands .= 'line([';
 		$intv = str_replace(' ','',$intv);
 		$parts = explode(',',$intv);
         if (count($parts) != 2) { continue; } // invalid
@@ -56,57 +55,37 @@ function linegraph($intvs) {
 		$min = substr($parts[0],1);
 		$esym = substr($parts[1],-1);
 		$max = substr($parts[1],0,strlen($parts[1])-1);
-		if ($min=='-oo' || $min<$settings[0]) {
-			$commands .= $settings[0];
-		} else {
-			$commands .= $min;
-		}
-		$commands .= ',0],[';
-		if ($max=='oo' || $max=='+oo' || $max>$settings[1]) {
-			$commands .= $settings[1];
-		} else {
-			$commands .= $max;
-		}
-		$commands .= ',0]);';
+		$minoff = ($min=='-oo' || $min<$settings[0]);
+		$maxoff = ($max=='oo' || $max=='+oo' || $max>$settings[1]);
 		$alt .= "Line from $min to $max";
-		if ($min=='-oo' || $min<$settings[0]) {
-			$offlitt = $settings[0] + .1;
-			$commands .= 'marker="arrow";';
-			$commands .= "line([$offlitt,0],[{$settings[0]},0]);";
-			$commands .= 'marker="none";';
+		// the end markers are passed to path() so they are part of the line, not separate dots
+		if ($minoff) {
+			$startmk = '"arrow"';
+		} else if ($ssym=='[') {
+			$startmk = '"closed"';
+			$alt .= ", closed dot at $min";
 		} else {
-			$commands .= 'dot(['.$min.',0],';
-			if ($ssym=='[') {
-				$commands .= '"closed"';
-				$alt .= ", closed dot at $min";
-			} else {
-				$commands .= '"open"';
-				$alt .= ", open dot at $min";
-			}
-			$commands .= ');';
+			$startmk = '"open"';
+			$alt .= ", open dot at $min";
 		}
-		if ($max=='oo' || $max=='+oo' || $max>$settings[1]) {
-			$offlitt = $settings[1] - .1;
-			$commands .= 'marker="arrow";';
-			$commands .= "line([$offlitt,0],[{$settings[1]},0]);";
-			$commands .= 'marker="none";';
+		if ($maxoff) {
+			$endmk = '"arrow"';
+		} else if ($esym==']') {
+			$endmk = '"closed"';
+			$alt .= ", closed dot at $max";
 		} else {
-			$commands .= 'dot(['.$max.',0],';
-			if ($esym==']') {
-				$commands .= '"closed"';
-				$alt .= ", closed dot at $max";
-			} else {
-				$commands .= '"open"';
-				$alt .= ", open dot at $max";
-			}
-			$commands .= ');';
+			$endmk = '"open"';
+			$alt .= ", open dot at $max";
 		}
+		$linemin = $minoff ? $settings[0] : $min;
+		$linemax = $maxoff ? $settings[1] : $max;
+		$commands .= "path([[$linemin,0],[$linemax,0]],null,\"\",$startmk,$endmk);";
 		$alt .= '. ';
 	}
 	if ($_SESSION['graphdisp']==0) {
 		return $alt;
 	} else {
-		return "<embed type='image/svg+xml' align='middle' width='$settings[3]' height='$settings[4]' src='{$GLOBALS['imasroot']}/javascript/d.svg' script='$commands' />\n";
+		return "<embed type='image/svg+xml' align='middle' width='" . (is_numeric($settings[3]) ? $settings[3] : 300) . "' height='" . (is_numeric($settings[4]) ? $settings[4] : 70) . "' src='{$GLOBALS['imasroot']}/javascript/d.svg' script='" . Sanitize::encodeStringForDisplay($commands) . "' />\n";
 	}
 
 }
@@ -127,6 +106,12 @@ function linegraphbrackets($intvs) {
 	$alt = "Line Graph from {$settings[0]} to {$settings[1]}. ";
 	$commands .= 'axes('.$settings[2].',1,1,0,0,1,"off"); stroke="blue"; strokewidth=2;';
 	foreach ($intvs as $intv) {
+		$intv = str_replace(' ','',$intv);
+		$parts = explode(',',$intv);
+		if (count($parts) != 2 || strlen($parts[0]) < 2 || strlen($parts[1]) < 2) { continue; }
+		$min = substr($parts[0],1);
+		$max = substr($parts[1],0,strlen($parts[1])-1);
+		if (($min!='-oo' && !is_numeric($min)) || ($max!='oo' && $max!='+oo' && !is_numeric($max))) { continue; }
 		$commands .= 'line([';
 		$intv = str_replace(' ','',$intv);
 		$parts = explode(',',$intv);
@@ -134,6 +119,7 @@ function linegraphbrackets($intvs) {
 		$min = substr($parts[0],1);
 		$esym = substr($parts[1],-1);
 		$max = substr($parts[1],0,strlen($parts[1])-1);
+
 		if ($min=='-oo' || $min<$settings[0]) {
 			$commands .= $settings[0];
 		} else {
@@ -147,6 +133,7 @@ function linegraphbrackets($intvs) {
 		}
 		$commands .= ',0]);';
 		$alt .= "Line from $min to $max";
+
 		if ($min=='-oo' || $min<$settings[0]) {
 			$offlitt = $settings[0] + .1;
 			$commands .= 'marker="arrow";';
@@ -182,7 +169,7 @@ function linegraphbrackets($intvs) {
 	if ($_SESSION['graphdisp']==0) {
 		return $alt;
 	} else {
-		return "<embed type='image/svg+xml' align='middle' width='$settings[3]' height='$settings[4]' src='{$GLOBALS['imasroot']}/javascript/d.svg' script='$commands' />\n";
+		return "<embed type='image/svg+xml' align='middle' width='" . (is_numeric($settings[3]) ? $settings[3] : 300) . "' height='" . (is_numeric($settings[4]) ? $settings[4] : 70) . "' src='{$GLOBALS['imasroot']}/javascript/d.svg' script='" . Sanitize::encodeStringForDisplay($commands) . "' />\n";
 	}
 
 }

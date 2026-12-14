@@ -21,7 +21,7 @@
         $loadinginfoheader = true;;
 		$infopath = isset($CFG['GEN']['directaccessincludepath'])?$CFG['GEN']['directaccessincludepath']:'';
 		$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/{$infopath}infopages.css\" type=\"text/css\">\n";
-		$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js\" ></script>";
+		$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
 		require_once "../header.php";
 		$pagetitle = "Diagnostics";
 		require_once (isset($CFG['GEN']['diagincludepath'])?$CFG['GEN']['diagincludepath']:'../')."infoheader.php";
@@ -74,7 +74,7 @@
 	}
 
 	if (!($line['public']&1)) {
-		echo "<html><body>", _('This diagnostic is not currently available to be taken'), "</body></html>";
+		echoSimplePage(_('This diagnostic is not currently available to be taken'), _('Error'));
 		exit;
 	}
 	$userip = $_SERVER['REMOTE_ADDR'];
@@ -107,10 +107,14 @@
 	}
 
 if (isset($_POST['SID'])) {
-	$_POST['SID'] = trim(str_replace('-','',$_POST['SID']));
+	$_POST['SID'] = trim(str_replace('-','',Sanitize::onlyString($_POST['SID'])));
+	$_POST['firstname'] = Sanitize::onlyString($_POST['firstname'] ?? '');
+	$_POST['lastname'] = Sanitize::onlyString($_POST['lastname'] ?? '');
 	if (trim($_POST['SID'])=='' || trim($_POST['firstname'])=='' || trim($_POST['lastname'])=='') {
-		echo "<html><body>", _('Please enter your ID, first name, and lastname.'), "  <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
-			exit;
+		echoSimplePageStart(_('Error')); 
+		echo _('Please enter your ID, first name, and lastname.'), "  <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
+		echoSimplePageEnd();
+		exit;
 	}
 
 	$entrytype = substr($entryformat,0,1); //$entryformat[0];
@@ -137,7 +141,8 @@ if (isset($_POST['SID'])) {
 	}
 	$pattern .= '$/i';
 	if (!preg_match($pattern,$_POST['SID'])) {
-		echo "<html><body>", _('Your ID is not valid.  It should contain'), " ";
+		echoSimplePageStart(_('Error')); 
+		echo _('Your ID is not valid.  It should contain'), " ";
 		if ($entrydig>0 && $entrytype!='E') {
 			echo Sanitize::encodeStringForDisplay($entrydig).' ';
 		}
@@ -149,16 +154,21 @@ if (isset($_POST['SID'])) {
 			echo _('an email address');
 		}
 		echo " <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
+		echoSimplePageEnd();
 		exit;
 	}
 
-	if ($_POST['course']==-1) {
-		echo "<html><body>", Sanitize::encodeStringForDisplay(sprintf(_('Please make selections for "%1$s" and "%2$s".'), $line['sel1name'], $line['sel2name'])), "  <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
-			exit;
+	$aids = explode(',',$line['aidlist']);
+	$courseidx = isset($_POST['course']) && is_numeric($_POST['course']) ? intval($_POST['course']) : -1;
+	if ($courseidx < 0 || !isset($sel1[$courseidx]) || !isset($aids[$courseidx])) {
+		echoSimplePageStart(_('Error')); 
+		echo Sanitize::encodeStringForDisplay(sprintf(_('Please make selections for "%1$s" and "%2$s".'), $line['sel1name'], $line['sel2name'])), "  <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
+		echoSimplePageEnd();
+		exit;
 	}
-    if (!isset($_POST['teachers'])) {
-        $_POST['teachers'] = '';
-    }
+	$_POST['course'] = $courseidx;
+	$_POST['teachers'] = Sanitize::onlyString($_POST['teachers'] ?? '');
+	$passwd = Sanitize::onlyString($_POST['passwd'] ?? '');
 	$pws = explode(';',$line['pws']);
 	if (trim($pws[0])!='') {
 		$basicpw = explode(',',$pws[0]);
@@ -185,9 +195,9 @@ if (isset($_POST['SID'])) {
 		$diagSID = substr($diagSID,0,50);
 	}
 	if (!$noproctor) {
-		if (!in_array(strtolower($_POST['passwd']),$basicpw) && !in_array(strtolower($_POST['passwd']),$superpw)) {
+		if (!in_array(strtolower($passwd),$basicpw) && !in_array(strtolower($passwd),$superpw)) {
 			$stm = $DBH->prepare("SELECT id,goodfor FROM imas_diag_onetime WHERE code=:code AND diag=:diag");
-			$stm->execute(array(':code'=>strtoupper($_POST['passwd']), ':diag'=>$diagid));
+			$stm->execute(array(':code'=>strtoupper($passwd), ':diag'=>$diagid));
 			$passwordnotfound = false;
 			$row = $stm->fetch(PDO::FETCH_NUM);
 			if ($row !== false) {
@@ -215,10 +225,12 @@ if (isset($_POST['SID'])) {
 				$stm = $DBH->prepare("SELECT password FROM imas_users WHERE SID=:SID");
 				$stm->execute(array(':SID'=>$diagSID));
 				$pwcol = $stm->fetchColumn(0);
-				if ($pwcol !== false && strtoupper($pwcol)==strtoupper($_POST['passwd'])) {
+				if ($pwcol !== false && strtoupper($pwcol)==strtoupper($passwd)) {
 
 				} else {
-					echo "<html><body>", _('Error, password incorrect or expired.'), "  <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
+					echoSimplePageStart(_('Error')); 
+					echo _('Error, password incorrect or expired.'), "  <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Try Again'), "</a>\n";
+					echoSimplePageEnd();
 					exit;
 				}
 			}
@@ -227,8 +239,7 @@ if (isset($_POST['SID'])) {
 	$cnt = 0;
 	$now = time();
 
-	$aids = explode(',',$line['aidlist']);
-	$paid = $aids[$_POST['course']];
+	$paid = Sanitize::onlyInt($aids[$courseidx]);
 	$stm2 = $DBH->prepare("SELECT ver FROM imas_assessments WHERE id=:assessmentid AND courseid=:cid");
 	$stm2->execute(array(':assessmentid'=>$paid, ':cid'=>$pcid));
 	$aVer = $stm2->fetchColumn(0);
@@ -246,23 +257,24 @@ if (isset($_POST['SID'])) {
 	if ($userrow !== false) {
 		list($userid, $stuid, $stuemail) = $userrow;
 		if ($stuid == null) { // was unenrolled from course. reenroll
-			if (!isset($_POST['timelimitmult'])) {
-				$_POST['timelimitmult'] = 1;
-			}
+			$timelimitmult = Sanitize::onlyFloat($_POST['timelimitmult'] ?? 1);
+			if ($timelimitmult <= 0) { $timelimitmult = 1; }
 			$stm = $DBH->prepare("INSERT INTO imas_students (userid,courseid,section,timelimitmult) VALUES (:userid, :courseid, :section, :timelimitmult);");
-			$stm->execute(array(':userid'=>$userid, ':courseid'=>$pcid, ':section'=>$_POST['teachers'], ':timelimitmult'=>$_POST['timelimitmult']));
+			$stm->execute(array(':userid'=>$userid, ':courseid'=>$pcid, ':section'=>$_POST['teachers'], ':timelimitmult'=>$timelimitmult));
 		}
 		$allowreentry = ($line['public']&4);
-        if ($allowreentry && !in_array(strtolower($_POST['passwd'] ?? ''),$superpw) && $line['public']&8) {
+        if ($allowreentry && !in_array(strtolower($passwd),$superpw) && $line['public']&8) {
             // only allow reentry into original diagnostic
             $emailpts = explode('@', $stuemail);
-            if ($emailpts[0] != $sel1[$_POST['course']]) {
+            if ($emailpts[0] != $sel1[$courseidx]) {
+                echoSimplePageStart(_('Error'));
                 echo sprintf(_('You can only continue on the original diagnostic, %s'), Sanitize::encodeStringForDisplay($emailpts[0]));
                 echo " <a href=\"index.php?id=" . Sanitize::onlyInt($diagid) . "\">", _('Back'), "</a>\n";
+                echoSimplePageEnd();
                 exit;
             }
         }
-		if (!in_array(strtolower($_POST['passwd'] ?? ''),$superpw) && (!$allowreentry || $line['reentrytime']>0)) {
+		if (!in_array(strtolower($passwd),$superpw) && (!$allowreentry || $line['reentrytime']>0)) {
 			$d = null;
 			$stm2 = $DBH->prepare("SELECT id,starttime FROM imas_assessment_sessions WHERE userid=:userid AND assessmentid=:assessmentid");
 			$stm2->execute(array(':userid'=>$userid, ':assessmentid'=>$paid));
@@ -377,8 +389,7 @@ if (isset($_POST['SID'])) {
 	$_SESSION['tzoffset'] = $_POST['tzoffset'];
 	$_SESSION['tzname'] = $tzname;
 
-	$aids = explode(',',$line['aidlist']);
-	$paid = $aids[$_POST['course']];
+	$paid = Sanitize::onlyInt($aids[$courseidx]);
 	if ($aVer > 1) {
 		header(sprintf('Location: %s/assess2/index.php?cid=%s&aid=%d', $GLOBALS['basesiteurl'],
 	        Sanitize::onlyInt($pcid), Sanitize::onlyInt($paid)));
@@ -397,7 +408,7 @@ if (file_exists((isset($CFG['GEN']['diagincludepath'])?$CFG['GEN']['diagincludep
 $nologo = true;
 $infopath = isset($CFG['GEN']['directaccessincludepath'])?$CFG['GEN']['directaccessincludepath']:'';
 $placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/{$infopath}infopages.css\" type=\"text/css\">\n";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js\" ></script>";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
 $flexwidth = true;
 require_once "../header.php";
 $pagetitle =$line['name'];

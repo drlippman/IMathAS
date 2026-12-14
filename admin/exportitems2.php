@@ -73,15 +73,16 @@ function makeFilestoreAbs($str) {
 	global $imasroot, $storebase, $storebaseenc, $absbase, $absbaseenc;
 	$str = str_replace('"'.$storebase, '"'.$absbase, $str);
 	$str = str_replace('"'.$storebaseenc, '"'.$absbaseenc, $str);
+	$str = signfileurlsperm($str);
 	return $str;
 }
 
 $overwriteBody = 0;
 $body = "";
 $pagetitle = $installname . " Item Export";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $curBreadcrumb = "<div class=breadcrumb>$breadcrumbbase <a href=\"../course/course.php?cid=$cid\">"
-	. Sanitize::encodeStringForDisplay($coursename) . "</a> &gt; Export Course Items</div>\n";
+	. Sanitize::encodeStringForDisplay($coursename ?? '') . "</a> &gt; Export Course Items</div>\n";
 
 if (!(isset($teacherid))) {   //NO PERMISSIONS
 	$overwriteBody = 1;
@@ -109,6 +110,7 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 		$stm = $DBH->prepare("SELECT ".$db_fields['gbscheme']." FROM imas_gbscheme WHERE courseid=:courseid");
 		$stm->execute(array(':courseid'=>$cid));
 		$row = $stm->fetch(PDO::FETCH_ASSOC);
+		$row['gbmodev'] = 2; //defgbmode is in bitfield format (absent in older exports: legacy decimal format)
 		$output['gbscheme'] = $row;
 	}
 
@@ -247,7 +249,7 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 				if ($line['files']!='') {
 					$files = explode('@@',$line['files']);
 					for ($i=0;$i<count($files)/2;$i++) {
-						$files[2*$i+1] = getuserfileurl('ffiles/'.$line['forumid'].'/'.$files[2*$i+1]);
+						$files[2*$i+1] = getprivfileurl('ffiles/'.$line['forumid'].'/'.$files[2*$i+1], 'perm', true);
 					}
 					$line['files'] = $files;
 				}
@@ -477,42 +479,41 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 			$qsmap[$line['replaceby']] = $endpoint;
 		}
 		$toget = array_keys($qsmap);
-		$ph = Sanitize::generateQueryPlaceholders($toget);
 
-		//look up any include___from's
-		$query = "SELECT id,control,qtext FROM imas_questionset WHERE id IN ($ph)";
-		$query .= " AND (control LIKE '%includecodefrom%' OR qtext LIKE '%includeqtextfrom%')";
-		$stm = $DBH->prepare($query);
-		$stm->execute($toget);
-		$includedqs = array();
+		//look up any include___from's, following them transitively
 		$dependencies = array();
-		while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
-			$dependencies[$line['id']] = array();
-			if (preg_match_all('/includecodefrom\((\d+)\)/',$line['control'],$matches,PREG_PATTERN_ORDER) >0) {
-				$includedqs = array_merge($includedqs,$matches[1]);
-				$dependencies[$line['id']] = array_merge($dependencies[$line['id']], $matches[1]);
+		$tocheck = $toget;
+		while (count($tocheck) > 0) {
+			$cph = Sanitize::generateQueryPlaceholders($tocheck);
+			$query = "SELECT id,control,qtext,a11yalt,replaceby FROM imas_questionset WHERE id IN ($cph)";
+			$query .= " AND (control LIKE '%includecodefrom%' OR qtext LIKE '%includeqtextfrom%' OR a11yalt>0)";
+			$stm = $DBH->prepare($query);
+			$stm->execute($tocheck);
+			$includedqs = array();
+			while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
+				$dependencies[$line['id']] = array();
+				if (preg_match_all('/includecodefrom\((\d+)\)/',$line['control'],$matches,PREG_PATTERN_ORDER) >0) {
+					$includedqs = array_merge($includedqs,$matches[1]);
+					$dependencies[$line['id']] = array_merge($dependencies[$line['id']], $matches[1]);
+				}
+				if (preg_match_all('/includeqtextfrom\((\d+)\)/',$line['qtext'],$matches,PREG_PATTERN_ORDER) >0) {
+					$includedqs = array_merge($includedqs,$matches[1]);
+					$dependencies[$line['id']] = array_merge($dependencies[$line['id']], $matches[1]);
+				}
+				if ($line['a11yalt'] > 0) {
+					$includedqs[] = $line['a11yalt'];
+					$dependencies[$line['id']][] = $line['a11yalt'];
+				}
+				$dependencies[$line['id']] = array_unique($dependencies[$line['id']]);
 			}
-			if (preg_match_all('/includeqtextfrom\((\d+)\)/',$line['qtext'],$matches,PREG_PATTERN_ORDER) >0) {
-				$includedqs = array_merge($includedqs,$matches[1]);
-				$dependencies[$line['id']] = array_unique(array_merge($dependencies[$line['id']], $matches[1]));
+			$tocheck = array();
+			foreach (array_unique($includedqs) as $v) {
+				if (!isset($qsmap[$v])) {
+					$qsmap[$v] = $qscnt;
+					$qscnt++;
+					$tocheck[] = $v;
+				}
 			}
-		}
-		$query = "SELECT id,a11yalt FROM imas_questionset WHERE id IN ($ph) AND a11yalt>0";
-		$stm = $DBH->prepare($query);
-		$stm->execute($toget);
-		while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
-			if (!isset($dependencies[$line['id']])) {
-				$dependencies[$line['id']] = [];
-			}
-			$dependencies[$line['id']][] = $line['a11yalt'];
-			$includedqs[] = $line['a11yalt'];
-			$dependencies[$line['id']] = array_unique($dependencies[$line['id']]);
-		}
-
-		$qstoadd = array_diff(array_unique($includedqs),$toget);
-		foreach ($qstoadd as $v) {
-			$qsmap[$v] = $qscnt;
-			$qscnt++;
 		}
 
 		$toget = array_keys($qsmap);
@@ -638,7 +639,7 @@ if ($overwriteBody==1) {
 	<form id="qform" method=post action="exportitems2.php?cid=<?php echo $cid ?>">
 		<p>Select items to export</p>
 
-		Check: <a href="#" onclick="return chkAllNone('qform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)">None</a>
+		Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
 
 		<table cellpadding=5 class=gb>
         <caption class="sr-only">Course Items</caption>

@@ -18,7 +18,7 @@
 		}
 		echo <<<END
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <title>IMathAS Library Selection</title>
 END;
@@ -68,8 +68,8 @@ END;
 	} else if (!isset($select)) {
 		$select = "child";
 	}
-	if (isset($_GET['selectrights'])) {
-		$selectrights = $_GET['selectrights'];
+	if (isset($_GET['selectrights']) && is_numeric($_GET['selectrights'])) {
+		$selectrights = intval($_GET['selectrights']);
 	} else {
 		$selectrights = 0;
 	}

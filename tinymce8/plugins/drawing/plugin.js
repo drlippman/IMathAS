@@ -29,7 +29,7 @@
 
     function openDrawingDialog() {
       const pluginUrl = editor.options.get('drawing_page_url') ||
-                        (tinymce.PluginManager.urls['drawing'] + '/drawing.html');
+                        (tinymce.PluginManager.urls['drawing'] + '/drawing.html?v=120726');
 
       const selectedNode = editor.selection.getNode();
       const initialSrc   = (selectedNode && selectedNode.nodeName === 'IMG')
@@ -38,19 +38,27 @@
       let dialogApi  = null;
       let iframeReady = false;
 
-      // Send a message to the iframe
-      function sendToIframe(msg) {
+      // The dialog's window. Messages are checked by the window they came
+      // from, not by origin: in a sandboxed question frame the dialog's
+      // origin is opaque.
+      function iframeWindow() {
         // The iframe TinyMCE renders is .tox-urldialogiframe
         const iframe = document.querySelector('.tox-dialog__body-iframe iframe');
-        if (iframe && iframe.contentWindow) {
-          iframe.contentWindow.postMessage(msg, window.location.origin);
+        return iframe ? iframe.contentWindow : null;
+      }
+
+      // Send a message to the iframe
+      function sendToIframe(msg) {
+        const win = iframeWindow();
+        if (win) {
+          win.postMessage(msg, '*');
         }
       }
 
       // Handle messages from the iframe
       function onMessage(evt) {
-        if (evt.origin !== window.location.origin) {
-          return; // reject anything not from the expected origin
+        if (evt.source !== iframeWindow()) {
+          return; // reject anything not from the dialog
         }
         const data = evt.data;
         if (!data || typeof data.type !== 'string') return;

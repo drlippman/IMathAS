@@ -35,7 +35,7 @@ $now = time();
 
 // load settings
 $assess_info = new AssessInfo($DBH, $aid, $cid, false);
-$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate);
+$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate, $studentinfo['section']);
 if ($isstudent) {
   $assess_info->applyTimelimitMultiplier($studentinfo['timelimitmult']);
 }
@@ -58,6 +58,8 @@ if (!$assess_record->hasRecord()) {
   $out['error'] = 'active_attempt';
 } else if ($workafterCutoff > 0 && $now > $workafterCutoff + 30) {
   $out['error'] = 'workafter_expired';
+} else if (!isset($_POST['work']) || !is_array($_POST['work'])) {
+  $out['error'] = 'missing_param';
 } else {
   $res = $assess_record->saveWork($_POST['work']);
   $assess_record->saveRecordIfNeeded();

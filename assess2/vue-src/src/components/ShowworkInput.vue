@@ -7,6 +7,7 @@
         ref="inbox"
         class="fbbox swbox"
         :rows="rows"
+        :style="{height: edheight + 'px'}"
         :aria-label="$t('question-showwork_n', {n: qn+1})"
       ></textarea>
     </div>
@@ -70,6 +71,9 @@ export default {
     },
     worktype: function () {
       return (store.assessInfo.showworktype === 4) ? 1 : 0;
+    },
+    edheight: function () {
+      return this.rows ? (this.rows * 24) + 110 : 400;
     }
   },
   mounted: function () {
@@ -159,6 +163,10 @@ export default {
         const data = new FormData();
         data.append('type', 'attach');
         data.append('file', el.files[0]);
+        // token putting the upload in the locked per-assessment folder
+        if (window.editorUploadCtx && window.editorUploadCtx['*']) {
+          data.append('ctx', window.editorUploadCtx['*']);
+        }
         this.uploading = 1;
         window.$.ajax({
           url: store.APIbase.replace(/\/\w+\/$/, '') + '/tinymce8/upload_handler.php',
@@ -181,7 +189,14 @@ export default {
             }
           })
           .fail(response => {
-            actions.handleError('file_upload_error');
+            const message = response.responseJSON?.error   // if the PHP sends JSON
+                            || response.responseText       // plain-text body fallback
+                            || response.statusText;
+            if (message) {
+              actions.handleError({title: this.$t('error-file_upload_error'), msg: message});
+            } else {
+              actions.handleError('file_upload_error');
+            }
           })
           .always(() => {
             this.$refs.fileinput.value = null;
@@ -201,7 +216,7 @@ export default {
             url: store.APIbase + '../tinymce8/upload_handler.php',
             type: 'POST',
             dataType: 'json',
-            data: { remove: todel },
+            data: { remove: todel, ctx: (window.editorUploadCtx && window.editorUploadCtx['*']) || '' },
             xhrFields: {
               withCredentials: true
             },

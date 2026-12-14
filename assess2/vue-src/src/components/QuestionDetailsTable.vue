@@ -34,6 +34,7 @@
 <script>
 import Icons from '@/components/widgets/Icons.vue';
 import PenaltiesApplied from '@/components/PenaltiesApplied.vue';
+import { partTriesMax, detailParts } from '@/partTries';
 
 export default {
   name: 'QuestionDetailsTable',
@@ -44,7 +45,7 @@ export default {
   },
   computed: {
     parts () {
-      return this.qinfo.parts;
+      return detailParts(this.qinfo);
     },
     doShowTries () {
       return !(this.showtries === false);
@@ -68,7 +69,7 @@ export default {
         } else if (this.qinfo.hasOwnProperty('did_jump_to_ans')) {
           out[pn] = 0;
         } else {
-          out[pn] = this.qinfo.tries_max - this.parts[pn].try;
+          out[pn] = partTriesMax(this.qinfo, pn) - this.parts[pn].try;
         }
       }
       return out;
@@ -77,7 +78,9 @@ export default {
       return this.partHasPenalties.length > 0;
     },
     showScore () {
-      return this.qinfo.hasOwnProperty('score');
+      // hide scores before any parts have been tried
+      return this.qinfo.hasOwnProperty('score') &&
+        (this.qinfo.try > 0 || !!this.qinfo.some_parts_tried);
     },
     partIcons () {
       const out = [];
@@ -112,6 +115,9 @@ table.qdetails tr {
 }
 table.qdetails td, table.qdetails th {
   padding: 4px 8px;
+}
+table.qdetails td:not(:first-child) {
+  text-align: center;
 }
 .qdetails caption {
   text-align: left;

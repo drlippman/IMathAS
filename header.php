@@ -28,7 +28,7 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
     echo '<script src="'.$CFG['static_server'].'/javascript/staticcheck.js"></script>';
 }
 ?>
-<link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=071226";?>" type="text/css">
+<link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=121326b";?>" type="text/css">
 <?php
 $isfw = false;
 if (isset($coursetheme)) {
@@ -75,8 +75,12 @@ var usertype = <?php if (isset($teacherid)) { echo 2; } else if (isset($tutorid)
 <?php if (!empty($CFG['nocommathousandsseparator'])) { echo 'var commasep = false;'; } ?>
 <?php if (isset($CFG['S3']['altendpoint'])) { echo 'var altfilesendpoint = "'.Sanitize::encodeStringForDisplay($CFG['S3']['altendpoint']).'";';} ?>
 </script>
-<script src="<?php echo $staticroot;?>/javascript/general.js?v=100226"></script>
+<script src="<?php echo $staticroot;?>/javascript/general.js?v=121026"></script>
 <?php
+if (empty($isQuestionFrame)) {
+	require_once __DIR__ . '/includes/questionsandbox.php';
+	echo qsandbox_head_config($coursetheme ?? null);
+}
 // override allowedImgDomains if set in config
 if (isset($CFG['GEN']['allowedImgDomains'])) {
 	echo '<script>allowedImgDomains = ' . $CFG['GEN']['allowedImgDomains'] . ';</script>';
@@ -96,7 +100,7 @@ if (isset($ispublic) && $ispublic && !isset($_SESSION['mathdisp'])) {
 }
 
 if ((isset($useeditor) && $_SESSION['useed']==1) || // using editor
-	(isset($_SESSION['mathdisp']) && $_SESSION['mathdisp']==6) // katex
+	(isset($_SESSION['mathdisp']) && ($_SESSION['mathdisp']==6 || $_SESSION['mathdisp']==2)) // katex, image
 ) {
 	echo '<script>var AMTcgiloc = "'.$mathimgurl.'";';
 	if (!empty($CFG['GEN']['mathcgisvg'])) {
@@ -113,21 +117,27 @@ if (!isset($_SESSION['mathdisp'])) {
 } else if ($_SESSION['mathdisp']==6) { // Katex
 	echo '<script src="'.$staticroot.'/katex/katex.min.js"></script>';
 	echo '<link rel="stylesheet" href="'.$staticroot.'/katex/katex.min.css">';
-	echo '<script src="'.$staticroot.'/katex/auto-render.js?v=111025"></script>';
+	echo '<script src="'.$staticroot.'/katex/auto-render.js?v=121326b"></script>';
 	echo '<script>setupKatexAutoRender();</script>';
 	echo '<script>noMathRender = false; var usingASCIIMath = true; var AMnoMathML = true; var MathJaxCompatible = true; var mathRenderer = "Katex";</script>';
 	//echo '<style>span.AM { font-size: 105%;}</style>';
 } else if ($_SESSION['mathdisp']==2) {
-	echo "<script>var usingASCIIMath = false; var AMnoMathML=true; var MathJaxCompatible = false; var mathRenderer=\"Image\";function rendermathnode(el,callback) {AMprocessNode(el);} if(typeof callback=='function'){callback();}</script>";
+	echo "<script>var usingASCIIMath = false; var AMnoMathML=true; var MathJaxCompatible = false; var mathRenderer=\"Image\";function rendermathnode(el,callback) {AMprocessNode(el); if(typeof callback=='function'){callback();}}</script>";
+	// for scripts that typeset math with MathJax, like jsxgraph's
+	echo "<script src=\"$staticroot/javascript/mathimgshim.js?v=121326\"></script>\n";
+} else if (!empty($mathjaxshim) && $_SESSION['mathdisp'] > 0) {
+	// question sandbox frame (assess2/qframe.php) whose page renders its math
+	echo "<script src=\"$staticroot/javascript/mathjaxshim.js?v=121326\"></script>\n";
+	echo '<style>span.AM { font-size: 105%;} </style>';
 } else if ($_SESSION['mathdisp'] == 8) { // mathjax 3
 	echo '<script>var mathjaxdisp = 8;</script>'; 
-    echo "<script src=\"$staticroot/javascript/mathjaxconfig.js?ver=061426\"></script>\n";
+    echo "<script src=\"$staticroot/javascript/mathjaxconfig.js?v=121326\"></script>\n";
     echo '<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/startup.js" id="MathJax-script"></script>';
 	echo '<style>span.AM { font-size: 105%;} </style>';
 } else if ($_SESSION['mathdisp'] > 0) { // mathjax
 	echo '<script>var mathjaxdisp = 9;</script>'; // default MJ 4
 	echo '<script nomodule>mathjaxdisp = 8;</script>'; // fallback to MJ 3 for old browsers
-    echo "<script src=\"$staticroot/javascript/mathjaxconfig.js?ver=061426\"></script>\n";
+    echo "<script src=\"$staticroot/javascript/mathjaxconfig.js?v=121326\"></script>\n";
 	if (!empty($CFG['GEN']['uselocaljs'])) {
     	echo '<script type="module" src="'.$staticroot.'/javascript/mathjax4/startup.js?ver=020426" id="MathJax-script"></script>';
 	} else {
@@ -139,8 +149,8 @@ if (!isset($_SESSION['mathdisp'])) {
 	echo "<script>var usingASCIIMath = false; var AMnoMathML=true; var MathJaxCompatible = false; var mathRenderer=\"none\";function rendermathnode(el,callback) {if(typeof callback=='function'){callback();}}</script>";
 }
 echo "<script src=\"$staticroot/javascript/mathparser_min.js?v=031126\"></script>\n";
-if (isset($_SESSION['graphdisp']) && $_SESSION['graphdisp']==1) {
-	echo "<script src=\"$staticroot/javascript/ASCIIsvg_min.js?v=070426\"></script>\n";
+if (isset($_SESSION['graphdisp']) && ($_SESSION['graphdisp']==1 || $_SESSION['graphdisp']==3)) {
+	echo "<script src=\"$staticroot/javascript/ASCIIsvg_min.js?v=120926\"></script>\n";
 	echo "<script>var usingASCIISvg = true;</script>";
 	//echo "<script src=\"$imasroot/course/editor/plugins/AsciiSvg/ASCIIsvgAddon.js\"></script>\n";
 } else if (isset($_SESSION['graphdisp'])) {
@@ -149,12 +159,50 @@ if (isset($_SESSION['graphdisp']) && $_SESSION['graphdisp']==1) {
 
 
 if (isset($useeditor) && $_SESSION['useed']==1) {
+    // stored HTML loaded into editors (e.g. in textareas) holds pre-signed private file
+    // URLs; sign them for this viewer so images preview while editing. Saving converts back.
+    require_once __DIR__ . '/includes/filehandler.php';
+    ob_start(function ($buf) { return signfileurls($buf); });
     echo '<script src="'.$staticroot.'/tinymce8/tinymce.min.js?v=060225" referrerpolicy="origin" crossorigin="anonymous"></script>';
 
 	echo "\n";
 	echo '<script>';
 	echo 'var coursetheme = "'.$coursetheme.'";';
 	echo 'var tinymceUseSnippets = '.($myrights>10?1:0).';';
+	if ((!empty($editorpublicids) && !empty($teacherid) && !empty($cid) && !empty($userid)) ||
+		(!empty($editorquestionids) && !empty($userid) && $myrights >= 20) ||
+		(!empty($editorassessctx) && !empty($userid))
+	) {
+		// Server grants "store publicly" to course-page text editors and question editors via
+		// signed, scoped tokens. The upload handler re-checks rights (teacher of the course /
+		// question author) at upload time.
+		require_once __DIR__ . '/includes/filehandler.php';
+		try {
+			$editorctxmap = array();
+			if (!empty($editorpublicids) && !empty($teacherid) && !empty($cid) && !empty($userid)) {
+				$editorctxtoken = filesig_makectxtoken('coursepage', intval($cid), intval($userid));
+				foreach (explode(',', $editorpublicids) as $editorctxid) {
+					$editorctxmap[trim($editorctxid)] = $editorctxtoken;
+				}
+			}
+			if (!empty($editorquestionids) && !empty($userid) && $myrights >= 20) {
+				$editorctxtoken = filesig_makectxtoken('question', 0, intval($userid));
+				foreach (explode(',', $editorquestionids) as $editorctxid) {
+					$editorctxmap[trim($editorctxid)] = $editorctxtoken;
+				}
+			}
+			if (!empty($editorassessctx) && !empty($userid)) {
+				// editors inside assessments aren't known in advance: '*' applies to all of them.
+				// $editorassessctx is the assessment id.
+				// Uploads go to a locked, non-overwritable folder.
+				$editorctxmap['*'] = filesig_makectxtoken('assess', intval($editorassessctx), intval($userid));
+			}
+			echo 'var editorUploadCtx = '.json_encode($editorctxmap).';';
+			echo 'var editorPublicNotice = '.json_encode(_('Files uploaded in course documents and questions are not secured, and can be accessed by anyone who can guess the address.  Do not upload files with private information.')).';';
+		} catch (RuntimeException $e) {
+			// signing not configured: uploads stay private
+		}
+	}
 	if (!isset($CFG['GEN']['noFileBrowser'])) {
 		echo 'var filePickerCallBackFunc = filePickerCallBack;';
 	} else {
@@ -179,7 +227,7 @@ if (function_exists('insertIntoHead')) {
     insertIntoHead();
 }
 if (isset($coursetheme)) {
-	echo '<link rel="stylesheet" href="'. $staticroot . "/themes/$coursetheme?v=081225\" type=\"text/css\">";
+	echo '<link rel="stylesheet" href="'. $staticroot . "/themes/$coursetheme?v=120926\" type=\"text/css\">";
 }
 echo '<link rel="stylesheet" href="'. $staticroot . '/handheld.css?v=071320" media="only screen and (max-width:480px)">';
 if (isset($CFG['GEN']['translatewidgetID'])) {

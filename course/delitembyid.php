@@ -55,7 +55,7 @@ function delitembyid($itemid) {
 	} else if ($itemtype == "LinkedText") {
 		$stm = $DBH->prepare("SELECT title,text,points,fileid FROM imas_linkedtext WHERE id=:id");
 		$stm->execute(array(':id'=>$typeid));
-		list($itemname,$text,$points,$fileid) = $stm->fetch(PDO::FETCH_NUM);
+		list($itemname,$text,$points,$fileid) = $stm->fetch(PDO::FETCH_NUM) ?: [null, '', 0, 0];
 		TeacherAuditLog::addTracking(
 			$cid,
 			"Delete Item",
@@ -119,6 +119,8 @@ function delitembyid($itemid) {
 		$stm = $DBH->prepare("DELETE FROM imas_forum_subscriptions WHERE forumid=:forumid");
 		$stm->execute(array(':forumid'=>$typeid));
 
+		$stm = $DBH->prepare("DELETE FROM imas_section_exceptions WHERE itemtype='F' AND itemid=:forumid");
+		$stm->execute(array(':forumid'=>$typeid));
 		$stm = $DBH->prepare("DELETE FROM imas_exceptions WHERE assessmentid=:forumid AND (itemtype='F' OR itemtype='P' OR itemtype='R')");
 		$stm->execute(array(':forumid'=>$typeid));
 
@@ -171,7 +173,12 @@ function delitembyid($itemid) {
 		$stm->execute(array(':assessmentid'=>$typeid));
 		$stm = $DBH->prepare("DELETE FROM imas_assessment_records WHERE assessmentid=:assessmentid");
 		$stm->execute(array(':assessmentid'=>$typeid));
+		// join on imas_students so the delete can use the (userid,assessmentid) key
+		$stm = $DBH->prepare("DELETE c FROM imas_assess_claims AS c JOIN imas_students AS s ON s.userid=c.userid WHERE s.courseid=? AND c.assessmentid=?");
+		$stm->execute(array($cid, $typeid));
 
+		$stm = $DBH->prepare("DELETE FROM imas_section_exceptions WHERE itemtype='A' AND itemid=:assessmentid");
+		$stm->execute(array(':assessmentid'=>$typeid));
 		$stm = $DBH->prepare("DELETE FROM imas_exceptions WHERE assessmentid=:assessmentid AND itemtype='A'");
 		$stm->execute(array(':assessmentid'=>$typeid));
 		$stm = $DBH->prepare("DELETE FROM imas_questions WHERE assessmentid=:assessmentid");
@@ -259,18 +266,56 @@ function removeItemFromItemorder($cid,$itemid,$block) {
 	$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
 	$stm->execute(array(':id'=>$cid));
 	$items = unserialize($stm->fetchColumn(0));
+	if (!is_array($items)) {
+		return;
+	}
 
+	$found = false;
+	// try the expected location first
 	$blocktree = explode('-',$block);
 	$sub =& $items;
+	$validpath = true;
 	for ($i=1;$i<count($blocktree);$i++) {
-		$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+		$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+			$validpath = false;
+			break;
+		}
+		$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 	}
-	$key = array_search($itemid,$sub);
-	if ($key!==false) {
-		array_splice($sub,$key,1);
+	if ($validpath) {
+		$key = array_search($itemid,$sub);
+		if ($key!==false) {
+			array_splice($sub,$key,1);
+			$found = true;
+		}
+	}
+	unset($sub);
+
+	// item may have moved since the page was loaded; search the whole tree
+	if (!$found) {
+		$found = removeItemFromItemorderRecurse($items,$itemid);
+	}
+	if ($found) {
 		$itemorder = serialize($items);
 		$stm = $DBH->prepare("UPDATE imas_courses SET itemorder=:itemorder WHERE id=:id");
 		$stm->execute(array(':itemorder'=>$itemorder, ':id'=>$cid));
 	}
+}
+
+function removeItemFromItemorderRecurse(&$arr,$itemid) {
+	foreach ($arr as $k=>$v) {
+		if (is_array($v)) {
+			if (isset($arr[$k]['items']) && is_array($arr[$k]['items']) &&
+				removeItemFromItemorderRecurse($arr[$k]['items'],$itemid)
+			) {
+				return true;
+			}
+		} else if ($v == $itemid) {
+			array_splice($arr,$k,1);
+			return true;
+		}
+	}
+	return false;
 }
 ?>

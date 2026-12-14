@@ -3,8 +3,11 @@ var qEditor = [];
 
 function toggleeditor(el) {
 	var qtextbox = document.getElementById(el);
+	setboxexpanded(el, false); // reset expanded state when switching editors
 	if ((el == "qtext" && editoron == 0) || (el == "solution" && seditoron == 0)) {
 		if (typeof qEditor[el] != "undefined") {
+			// remember the CodeMirror height so TinyMCE can start with a similar content area
+			qtextbox.dataset.contentheight = qEditor[el].dom.offsetHeight;
 			qEditor[el].toTextArea();
 		}
 		qtextbox.rows += 3;
@@ -72,35 +75,14 @@ function setupQtextEditor(id) {
 	var qtextbox = document.getElementById(id);
 	if (!qtextbox) { return; }
 	qtextbox.value = qtextbox.value.replace(/\s*((<br\s*\/>\s*){1,}<br\s*\/>)\s*/g, "\n$1\n");
-	qEditor[id] = CodeMirror.fromTextArea(qtextbox, {
-		matchTags: true,
-		mode: "imathasqtext",
-		smartIndent: true,
-		lineWrapping: true,
-		indentUnit: 2,
-		tabSize: 2,
-		viewportMargin: 500,
-		readOnly: !canedit,
-		styleSelectedText: true
-	});
-	for (var i = 0; i < qEditor[id].lineCount(); i++) { qEditor[id].indentLine(i); }
+	qEditor[id] = IMathASCM.fromTextArea(qtextbox, { kind: "qtext", readOnly: !canedit, autoCloseTags: true });
 }
 
 $(function () {
-	controlEditor = CodeMirror.fromTextArea(document.getElementById("control"), {
-		lineNumbers: true,
-		matchBrackets: true,
-		autoCloseBrackets: true,
-		mode: "text/x-imathas",
-		smartIndent: true,
-		lineWrapping: true,
-		indentUnit: 2,
-		tabSize: 2,
-		viewportMargin: 500,
-		readOnly: !canedit,
-		styleSelectedText: true
+	controlEditor = IMathASCM.fromTextArea(document.getElementById("control"), {
+		kind: "imathas",
+		readOnly: !canedit
 	});
-	//controlEditor.setSize("100%",6+14*document.getElementById("control").rows);
 });
 
 
@@ -124,26 +106,54 @@ function changea11ytype() {
 		$("#a11yaltwarn").hide();
 	}
 }
-function incctrlboxsize() {
-	$("#ccbox").find(".CodeMirror-scroll").css("min-height", 0).css("max-height", "none");
-	controlEditor.setSize("100%", $(controlEditor.getWrapperElement()).height() + 28);
+// Expand/collapse toggle for the editor boxes.
+// CodeMirror: the .boxexpanded class on the wrapper lifts the max-height (see CSS in moddataset.php).
+// TinyMCE: the container is sized to fit the content, capped so the editor fits in the viewport
+// (keeping the toolbar visible).
+var boxwrap = { control: "ccbox", qtext: "qtbox", solution: "solutionwrapper" };
+function isTinyActive(id) {
+	return (id == "qtext" && editoron) || (id == "solution" && seditoron);
 }
-function decctrlboxsize() {
-	$("#ccbox").find(".CodeMirror-scroll").css("min-height", 0).css("max-height", "none");
-	controlEditor.setSize("100%", $(controlEditor.getWrapperElement()).height() - 28);
+function toggleboxsize(id) {
+	var wrap = document.getElementById(boxwrap[id]);
+	setboxexpanded(id, !wrap.classList.contains("boxexpanded"));
 }
-function incqtboxsize(id) {
-	if (!editoron) {
-		$("#" + id).parent().find(".CodeMirror-scroll").css("min-height", 0).css("max-height", "none");
-		qEditor[id].setSize("100%", $(qEditor[id].getWrapperElement()).height() + 28);
-		document.getElementById(id).rows += 2;
+function fitTinyBox(ed) {
+	var cont = ed.getContainer();
+	var iframe = cont && cont.querySelector(".tox-edit-area__iframe");
+	if (!iframe) { return; }
+	var chrome = cont.offsetHeight - iframe.offsetHeight;
+	var contentH = ed.getBody().offsetHeight + 24;
+	var maxH = Math.max(window.innerHeight - 40, cont.__origH || 0);
+	cont.style.height = Math.max(cont.__origH || 0, Math.min(contentH + chrome, maxH)) + "px";
+}
+function setboxexpanded(id, expanded) {
+	var wrap = document.getElementById(boxwrap[id]);
+	if (!wrap) { return; }
+	var btn = wrap.querySelector(".sizetoggle");
+	wrap.classList.toggle("boxexpanded", expanded);
+	if (btn) {
+		var label = expanded ? _("Restore default height") : _("Expand to fit content");
+		btn.setAttribute("aria-pressed", expanded ? "true" : "false");
+		btn.setAttribute("aria-label", label);
+		btn.title = label;
 	}
-}
-function decqtboxsize(id) {
-	if (!editoron) {
-		$("#" + id).parent().find(".CodeMirror-scroll").css("min-height", 0).css("max-height", "none");
-		qEditor[id].setSize("100%", $(qEditor[id].getWrapperElement()).height() - 28);
-		document.getElementById(id).rows -= 2;
+	if (isTinyActive(id) && window.tinymce && tinymce.get(id)) {
+		var ed = tinymce.get(id);
+		var cont = ed.getContainer();
+		if (expanded) {
+			cont.__origH = cont.offsetHeight;
+			if (!ed.__fitBound) {
+				ed.__fitBound = true;
+				ed.on("input keyup change SetContent", function () {
+					if (wrap.classList.contains("boxexpanded")) { fitTinyBox(ed); }
+				});
+			}
+			fitTinyBox(ed);
+			cont.scrollIntoView({ block: "nearest" });
+		} else if (cont.__origH) {
+			cont.style.height = cont.__origH + "px";
+		}
 	}
 }
 $(function () {

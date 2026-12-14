@@ -15,7 +15,7 @@ try {
 	echo "Error:", $e->getMessage();
 	exit;
 }
-if (!isset($JWTsess->uid)) {
+if (!isset($JWTsess->uid) || !isset($JWTsess->cid)) {
 	echo 'Invalid token parameters';
 	exit;
 }
@@ -40,7 +40,7 @@ if (isset($JWTsess->A) && $a = toalarmformat($JWTsess->A)) {
 if (isset($JWTsess->F) && $a = toalarmformat($JWTsess->F)) {
 	$alarms['F'] = $a;
 }
-if (isset($JWTsess->T) && $a = toalarmformat($JWTsess->C)) {
+if (isset($JWTsess->C) && $a = toalarmformat($JWTsess->C)) {
 	$alarms['C'] = $a;
 }
 

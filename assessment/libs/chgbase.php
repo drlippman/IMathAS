@@ -13,10 +13,16 @@ array_push($allowedmacros,"baseconvert","asciitodec","dectoascii","draw_mayan_nu
 //if a base is >10, then each place should be given (or will be returned)
 // separated by commas, eg. 5,12,3
 function baseconvert($n,$f,$t) {
+	if (!is_numeric($f) || !is_numeric($t) || (int)$f < 2 || (int)$f > 36 || (int)$t < 2 || (int)$t > 36) {
+		echo "Bases must be between 2 and 36";
+		return "";
+	}
+	$f = (int)$f;
+	$t = (int)$t;
 	if ($f>10) {
 		$p = explode(',',$n);
 		foreach ($p as $k=>$v) {
-			if ($v>9) {
+			if (is_numeric($v) && $v>9 && $v<36) {
 				$p[$k] = chr($v+87);	
 			}
 		}
@@ -48,9 +54,11 @@ function dectoascii($c) {
 }
 
 function draw_mayan_number($n, $width = 50, $mode = 'standard') {
-	if ($mode == 'standard' || $n < 360) {
-		$v = explode(',', baseconvert($n, 10, 20));
-	} else if ($mode == 'modified') {
+	if (!is_numeric($n) || $n < 0) {
+		echo "Invalid Mayan number.";
+		return "";
+	}
+	if ($mode == 'modified' && $n >= 360) {
 		$b = $n%360;
 		$bc = explode(',', baseconvert($b, 10, 20));
 		if (count($bc)==1) {
@@ -58,6 +66,8 @@ function draw_mayan_number($n, $width = 50, $mode = 'standard') {
 		}
 		$v = explode(',', baseconvert(($n-$b)/360, 10, 18));
 		$v = array_merge($v, $bc);
+	} else {
+		$v = explode(',', baseconvert($n, 10, 20));
 	}
 	$alt = 'A Mayan number.';
 	$multi = count($v);
@@ -107,12 +117,16 @@ function draw_mayan_number($n, $width = 50, $mode = 'standard') {
 		}
 		$ybase++;
 	}
-	$g = showasciisvg($cmd, $width, $width*$multi, $alt);
+	$g = showasciisvg($cmd, $width, $width*$multi, $alt, false);
 	$g = str_replace('<embed','<embed data-nomag=1', $g);
 	return $g;
 }
 
 function draw_babylonian_number($n, $height=40, $zeroinmiddle=0) {
+	if (!is_numeric($n) || !is_finite($n)) {
+		echo 'invalid input to draw_babylonian_number';
+		return '';
+	}
 	$alt = 'A Bablyonian number.';
 	$v = [];
 	if ($n == 0) {
@@ -218,7 +232,7 @@ function draw_babylonian_number($n, $height=40, $zeroinmiddle=0) {
 		$xmax += $groupwidth;
 	}
 	$cmd = "setBorder(2,0,2,0);initPicture(0,$xmax,-.5,4.5);fill='none';" . $cmd;
-	$g = showasciisvg($cmd, $height*$xmax/5+4, $height, $alt);
+	$g = showasciisvg($cmd, $height*$xmax/5+4, $height, $alt, false);
 	$g = str_replace('<embed','<embed data-nomag=1', $g);
 	return $g;
 }

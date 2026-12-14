@@ -3,11 +3,11 @@
 	require_once "../init.php";
 	$isteacher = (isset($teacherid) || !empty($_SESSION['isteacher']));
 	if (!isset($_SESSION['sessiontestid']) && !$isteacher) {
-		echo "<html><body>Error. </body></html>\n";
+		echoSimplePage("Error. ", _('Error'));
 		exit;
 	}
 	if ($isteacher && isset($_GET['scored'])) {
-		$scoredtype = $_GET['scored'];
+		$scoredtype = Sanitize::simpleString($_GET['scored']);
 		$scoredview = true;
 		$showcolormark = true;
 	} else {
@@ -61,11 +61,37 @@
 	if ($isteacher && isset($_GET['asid'])) {
 		$testid = Sanitize::onlyInt($_GET['asid']);
 	} else {
-		$testid = $_SESSION['sessiontestid'];
+		$testid = $_SESSION['sessiontestid'] ?? 0;
 	}
 	$stm = $DBH->prepare("SELECT * FROM imas_assessment_sessions WHERE id=:id");
 	$stm->execute(array(':id'=>$testid));
 	$line = $stm->fetch(PDO::FETCH_ASSOC);
+	if ($line === false) {
+		echoSimplePage("Error. Invalid assessment session.", _('Error'));
+		exit;
+	}
+	$stm = $DBH->prepare("SELECT * FROM imas_assessments WHERE id=:id");
+	$stm->execute(array(':id'=>$line['assessmentid']));
+	$testsettings = $stm->fetch(PDO::FETCH_ASSOC);
+	if ($testsettings === false) {
+		echoSimplePage("Error. Invalid assessment.", _('Error'));
+		exit;
+	}
+	if ($isteacher && isset($_GET['asid'])) {
+		// teacher must be a teacher of the course the assessment belongs to
+		// cid may not be in the query string; fall back to session courseid
+		if (isset($teacherid) && !empty($cid)) {
+			$teachercid = $cid;
+		} else if (!empty($_SESSION['isteacher']) && !empty($_SESSION['courseid'])) {
+			$teachercid = $_SESSION['courseid'];
+		} else {
+			$teachercid = 0;
+		}
+		if ($teachercid == 0 || $testsettings['courseid'] != $teachercid) {
+			echoSimplePage("Error. Not authorized to view this assessment.", _('Error'));
+			exit;
+		}
+	}
 
 	if (extension_loaded('newrelic')) { // Ensure PHP agent is available
 		// Record custom data about this web transaction
@@ -110,9 +136,6 @@
 		}
 		$userid= $line['userid'];
 	}
-	$stm = $DBH->prepare("SELECT * FROM imas_assessments WHERE id=:id");
-	$stm->execute(array(':id'=>$line['assessmentid']));
-	$testsettings = $stm->fetch(PDO::FETCH_ASSOC);
 	list($testsettings['testtype'],$testsettings['showans']) = explode('-',$testsettings['deffeedback']);
 
 	$now = time();

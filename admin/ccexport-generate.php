@@ -166,6 +166,7 @@ if ($linktype=='canvas') {
 function filtercapture($str,&$res) {
 	global $newdir,$imgcnt,$imasroot,$addmathabs,$mathimgurl,$filedir,$linktype;
 	$str = stripCourseLinks($str);
+	$str = signfileurlsperm($str); //private files aren't bundled; link with permanent signature
 	$str = forcefiltermath($str);
 	$str = forcefiltergraph($str);
 	$graphfiles = getgraphfilenames($str);
@@ -286,7 +287,7 @@ function getorg($it,$parent,&$res,$ind,$mod_depth) {
 				$ccnt++;
 
 				$fp = fopen($newdir.'/'.$htmldir.'inlinetext'.intval($iteminfo[$item][1]).'.html','w');
-				fwrite($fp,'<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">');
+				fwrite($fp,'<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">');
 				fwrite($fp,'<title>'.htmlentities($row[0]).'</title>');
 				fwrite($fp,'<meta name="identifier" content="RES'.$iteminfo[$item][0].intval($iteminfo[$item][1]).'"/>');
 				if ($linktype=="canvas") {
@@ -377,7 +378,7 @@ function getorg($it,$parent,&$res,$ind,$mod_depth) {
 					$canvout .= "<position>$ccnt</position> <indent>".max($mod_depth-1,0)."</indent> </item>";
 					$ccnt++;
 					$fp = fopen($newdir.'/'.$htmldir.'linkedtext'.intval($iteminfo[$item][1]).'.html','w');
-					fwrite($fp,'<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">');
+					fwrite($fp,'<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">');
 					fwrite($fp,'<title>'.htmlentities($row[0]).'</title>');
 					fwrite($fp,'<meta name="identifier" content="RES'.$iteminfo[$item][0].$iteminfo[$item][1].'"/>');
 					if ($linktype=="canvas") {
@@ -499,14 +500,14 @@ function getorg($it,$parent,&$res,$ind,$mod_depth) {
 					}
 					$usedcats[$row[5]]++;
 					fwrite($fp,'<submission_types>external_tool</submission_types>'."\n");
-					fwrite($fp,'<external_tool_url>'. $GLOBALS['basesiteurl'] . '/bltilaunch.php?custom_place_aid='.$iteminfo[$item][1].'</external_tool_url>'."\n");
+					fwrite($fp,'<external_tool_url>'. $GLOBALS['basesiteurl'] . '/bltilaunch.php?custom_place_aid='.$iteminfo[$item][1].'&amp;refcid='.intval($cid).'</external_tool_url>'."\n");
 					if (isset($_POST['newtab'])) {
 						fwrite($fp, '<external_tool_new_tab>true</external_tool_new_tab>');
 					}
 					fwrite($fp,'</assignment>');
 					fclose($fp);
 					$fp = fopen($newdir.'/assn'.intval($iteminfo[$item][1]).'/assignmenthtml'.intval($iteminfo[$item][1]).'.html','w');
-					fwrite($fp,'<html><body> </body></html>');
+					fwrite($fp,'<html lang="en"><body> </body></html>');
 					fclose($fp);
 					$resitem =  '<resource identifier="RES'.$iteminfo[$item][0].$iteminfo[$item][1].'" type="associatedcontent/imscc_xmlv1p1/learning-application-resource" href="assn'.$iteminfo[$item][1].'/assignmenthtml'.$iteminfo[$item][1].'.html">'."\n";
 					$resitem .= '  <file href="assn'.$iteminfo[$item][1].'/assignmenthtml'.$iteminfo[$item][1].'.html" />'."\n";
@@ -519,7 +520,7 @@ function getorg($it,$parent,&$res,$ind,$mod_depth) {
 					fwrite($fp,'<blti:title>'.htmlentities($row[0],ENT_XML1,'UTF-8',false).'</blti:title>');
 					fwrite($fp,'<blti:description>'.htmlentities(html_entity_decode($row[1]),ENT_XML1,'UTF-8',false).'</blti:description>');
 					if ($linktype=='url') {
-						$urladd = '?custom_place_aid='.$iteminfo[$item][1];
+						$urladd = '?custom_place_aid='.$iteminfo[$item][1].'&amp;refcid='.intval($cid);
 					} else {
 						fwrite($fp,'<blti:custom><lticm:property name="place_aid">'.$iteminfo[$item][1].'</lticm:property></blti:custom>');
 						$urladd = '';
@@ -554,7 +555,7 @@ function getorg($it,$parent,&$res,$ind,$mod_depth) {
 				$ccnt++;
 
 				$fp = fopen($newdir.'/'.$htmldir.'wikitext'.intval($iteminfo[$item][1]).'.html','w');
-				fwrite($fp,'<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">');
+				fwrite($fp,'<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">');
 				fwrite($fp,'<title>'.htmlentities($row[0]).'</title>');
 				fwrite($fp,'<meta name="identifier" content="RES'.$iteminfo[$item][0].$iteminfo[$item][1].'"/>');
 				if ($linktype=="canvas") {

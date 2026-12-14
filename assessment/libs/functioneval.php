@@ -12,9 +12,21 @@ array_push($allowedmacros,"fe_lpfnc");
 //and if x is outside that domain, f(x) = f(x-p) will be used
 //domain: starting x <= x < last x, so make sure last x = x[0]+p
 function fe_lpfnc($x,$xarray,$yarray,$p=false) {
+	if (!is_numeric($x) || !is_array($xarray) || !is_array($yarray)) {
+		echo "Error - invalid input to fe_lpfnc";
+		return null;
+	}
 	$c = count($xarray);
+	if ($c == 0 || count($yarray) != $c) {
+		echo "Error - invalid arrays to fe_lpfnc";
+		return null;
+	}
 	if ($p == true) {
 		$per = $xarray[$c-1] - $xarray[0];
+		if ($per <= 0) {
+			echo "Error - invalid period in fe_lpfnc";
+			return null;
+		}
 		if ($x < $xarray[0]) {
 		 	$x = $x + $per*ceil(($xarray[0]-$x)/$per);
 		} else if ($x >= $xarray[$c-1]) {
@@ -45,7 +57,11 @@ function fe_lpfnc($x,$xarray,$yarray,$p=false) {
 	if ($i==0) { 
 		return $yarray[0]; 
 	} else {
-		$m = ($yarray[$i] - $yarray[$i-1]) /  ($xarray[$i] - $xarray[$i-1]);
+		$dx = $xarray[$i] - $xarray[$i-1];
+		if ($dx == 0) {
+			return $yarray[$i];
+		}
+		$m = ($yarray[$i] - $yarray[$i-1]) / $dx;
 		return ($m*($x - $xarray[$i]) + $yarray[$i]);
 	}
 }

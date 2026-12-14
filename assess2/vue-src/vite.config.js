@@ -73,7 +73,7 @@ function updatePhpFiles() {
       let cssFile = manifest['style.css'].file;
 
       // Update your PHP file
-      let phpPath = path.resolve(__dirname, '../index.php');npm
+      let phpPath = path.resolve(__dirname, '../index.php');
       let phpContent = fs.readFileSync(phpPath, 'utf-8');
       phpContent = phpContent.replace(/js\/(index\.js\?v=[\w-]+|index-[\w-]{8}\.js)/g, jsFile)
                             .replace(/js\/(index-legacy\.js\?v=[\w-]+|index-legacy-[\w-]{8}\.js)/g, legacyJsFile)
@@ -90,7 +90,7 @@ function updatePhpFiles() {
       phpContent = fs.readFileSync(phpPath, 'utf-8');
       phpContent = phpContent.replace(/js\/(gbviewassess\.js\?v=[\w-]+|gbviewassess-[\w-]{8}\.js)/g, jsFile)
                             .replace(/js\/(gbviewassess-legacy\.js\?v=[\w-]+|gbviewassess-legacy-[\w-]{8}\.js)/g, legacyJsFile)
-                            .replace(/css\/(style\.js\?v=[\w-]+|style-[\w-]{8}\.css)/g, cssFile);
+                            .replace(/css\/(style\.css\?v=[\w-]+|style-[\w-]{8}\.css)/g, cssFile);
       fs.writeFileSync(phpPath, phpContent);
 
       // Delete the .html files copied into /vue/

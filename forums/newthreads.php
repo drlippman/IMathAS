@@ -3,8 +3,8 @@
 //(c) 2006 David Lippman
 require_once "../init.php";
 require_once "threadlistfuncs.php";
-$cid = Sanitize::courseId($_GET['cid']);
-$from = $_GET['from'] ?? '';
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$from = Sanitize::simpleString($_GET['from'] ?? '');
 
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
 	exit;
@@ -14,6 +14,9 @@ $threadsperpage = $listperpage;
 $page = Sanitize::onlyInt($_GET['page'] ?? 1);
 if ($page < 1) {
 	$page = 1;
+} else if ($page > 100000) {
+	// prevent (page-1)*perpage overflowing to a float in LIMIT
+	$page = 100000;
 }
 
 /*
@@ -55,7 +58,7 @@ $stm = $DBH->prepare($countquery);
 $stm->execute($qarr);
 $numpages = max(1, ceil($stm->fetchColumn(0)/$threadsperpage));
 
-if (isset($_GET['markread']) && isset($_POST['checked']) && !empty($_POST['checked'])) {
+if (isset($_GET['markread']) && isset($_POST['checked']) && is_array($_POST['checked']) && !empty($_POST['checked'])) {
 	$checked = array_map('Sanitize::onlyInt', $_POST['checked']);
   // ensure checked are new threads
   $checked = array_intersect($checked, array_keys($lastpost));
@@ -97,7 +100,7 @@ if (isset($_GET['markread']) && isset($_POST['checked']) && !empty($_POST['check
 }
 
 $placeinhead = "<style type=\"text/css\">\n@import url(\"$staticroot/forums/forums.css\");\n</style>\n";
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/tablesorter.js?v=011517"></script>';
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/tablesorter.js?v=120326"></script>';
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/thread.js?v=021326\"></script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=090226\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var AHAHsaveurl = '" . $GLOBALS['basesiteurl'] . "/forums/savetagged.php?cid=$cid';";
@@ -114,7 +117,7 @@ if (count($lastpost)>0) {
     echo "<div>$pager</div>";
   }
   echo '<form id=qform method=post action="newthreads.php?from='.Sanitize::encodeUrlParam($from).'&cid='.$cid.'&markread=true'.($page>1?'&page='.$page:'').'">';
-  echo '<p>Check: <a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">'._('All').'</a> <a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">'._('None').'</a> ';
+  echo '<p>Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">'._('All').'</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">'._('None').'</button> ';
   echo '<button type=submit>'._('Mark Selected as Read').'</button></p>';
   echo '<table class="gb forum" id="newthreads"><thead><th></th><th>Topic</th><th>Started By</th><th>Forum</th><th>Last Post Date</th></thead><tbody>';
   $threadids = array_map('intval', array_keys($lastpost));

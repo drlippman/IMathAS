@@ -12,24 +12,17 @@
 		require_once "../footer.php";
 		exit;
 	}
-	$cid = Sanitize::courseId($_GET['cid']);
-	$aid = Sanitize::onlyInt($_GET['aid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 
-	if (isset($_GET['gbmode']) && $_GET['gbmode']!='') {
-		$gbmode = $_GET['gbmode'];
-	} else if (isset($_SESSION[$cid.'gbmode'])) {
-		$gbmode =  $_SESSION[$cid.'gbmode'];
-	} else {
-		$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-		$stm->execute(array(':courseid'=>$cid));
-		$gbmode = $stm->fetchColumn(0);
-	}
+	require_once "../includes/gbmode.php";
+	$gbmode = loadGbMode($cid, true, false);
 
 	$stm = $DBH->prepare("SELECT minscore,timelimit,deffeedback,enddate,name,defpoints,itemorder,groupsetid,ver,deffeedbacktext,scoresingb FROM imas_assessments WHERE id=:id AND courseid=:cid");
 	$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 	$row = $stm->fetch(PDO::FETCH_NUM);
 	if ($row === false) {
-		echo "Invalid ID";
+		echoSimplePage(_('Invalid ID'), _('Error'));
 		exit;
 	}
 	list($minscore,$timelimit,$deffeedback,$enddate,$name,$defpoints,$itemorder,$groupsetid,$aver,$deffeedbacktext,$scoresingb) = $row;
@@ -115,7 +108,7 @@
 		}
 	}
 
-	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js\"></script>\n";
+	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 
 	echo "<table id=myTable class=gb><thead><tr><th>Group</th>";
 	echo "<th>Grade</th><th>%</th><th>Feedback</th></tr></thead><tbody>";
@@ -271,13 +264,13 @@
 			}
 			if ($hasfeedback) {
 				if ($aver > 1 ) {
-					echo '<td><a href="#" class="small feedbacksh pointer" ';
+					echo '<td><button type="button" class="linkbutton small feedbacksh pointer" ';
 					echo 'onclick="return showfb2('.$aid.','.Sanitize::onlyInt($line['userid']).',\'A2\')">';
-					echo _('[Show Feedback]'), '</a></td>';
+					echo _('[Show Feedback]'), '</button></td>';
 				} else {
-					echo '<td><a href="#" class="small feedbacksh pointer" ';
+					echo '<td><button type="button" class="linkbutton small feedbacksh pointer" ';
 					echo 'onclick="return showfb('.Sanitize::onlyInt($line['id']).',\'A\')">';
-					echo _('[Show Feedback]'), '</a></td>';
+					echo _('[Show Feedback]'), '</button></td>';
 				}
 			} else {
 				echo '<td></td>';

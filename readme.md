@@ -32,6 +32,7 @@ requires PHP 7.4+, and MySQL 5.7+.  PHP has the following recommended or require
     -   `/course/files`
     -   `/filter/graph/imgs`
     -   `/filestore` (if you're not using S3 for file storeage)
+    -   `/privfilestore` (if you're not using S3 for file storage). This holds private user files and must **not** be directly readable from the web; see "Private files" below.
 7.  Log into IMathAS. If you didn't change the initial imathas user settings when running install.php, log in as 'root' with password 'root'.
 8.  Edit `loginpage.php` and `infoheader.php` if desired, which allow you to customize the login page. If you plan to use the new instructor account request page, you may customize `newinstructor.php`.
 
@@ -67,6 +68,7 @@ These are all added to the `config.php` by the install script.
 -   `$allowcourseimport`: Whether anyone should be able to import/export questions and libraries from the course page. Intended for easy sharing between systems, but the course page is cleaner if turned off.
 -   `$enablebasiclti`: Set to true to enable use of IMathAS as an LTI producer (tool).
 -   `$AWSkey, $AWSsecret, $AWSbucket`: To allow students and teachers to upload files through the text editor, and to enable file upload questions, this specifies an Amazon S3 key, secret, and bucket to use for file storage. If not specified, local storage will be used instead.
+-   `$CFG['GEN']['filepresecret']`, `$CFG['GEN']['filesigsecret']`: Required. Long random strings used to sign URLs for private files (see "Private files"). `filepresecret` must never change. `filesigsecret` may be an array; to rotate it, put the new secret first and keep the old one(s) in the array so that permanent links in course exports keep working.
 - `$CFG['GEN']['newpasswords']`:  this is now obsolete.  The system now only supports this mode by default.
 - `$CFG['MySQL_ver']`: Set to your MySQL version, as a simple decimal with major version only, like 5.6, 8.0, or 8.1. Only necessary if you're using 8+. If upgrading from 5.x to 8,
 make sure you also edit your config.php and make sure the PDO connection includes a charset.  If it doesn't already, you'll want to add <code>;charset=latin1</code> to 
@@ -79,7 +81,21 @@ the same as the 5.x default after upgrade.  If on a new install, it's better to 
 ### Security Config
 - `$CFG['GEN']['ratelimit']`: Set to a number of seconds (like 0.2) to limit the rate at
  which pages can be accessed/refreshed.
--  `$CFG['use_csrfp']`: Set this to true to enable cross-site request forgery protection.
+- `$CFG['use_csrfp']`: Set this to true to enable cross-site request forgery protection.
+- `$CFG['allow-question-script']`: Whether questions may use scripts. Defaults to true: questions that use
+  scripts are shown in a sandboxed iframe (the question sandbox). Set to false to remove scripts from all
+  questions, or to an array of owner userids to only allow scripts in those users' questions. See security.md
+  for details.
+- `$CFG['allow-question-script-unsandboxed']`: Whether question scripts run directly on the page, without
+  sanitizing or the sandbox. Defaults to false. Set to an array of trusted owner userids to allow it for those
+  users' questions, or to true to allow it for everyone (not recommended). This allows those users' questions
+  scripts even if `$CFG['allow-question-script']` doesn't.
+- `$CFG['allow-question-style']`: Whether questions may use `<style>` blocks, which are scoped to the question.
+  Defaults to true. Set to false to remove them from all questions, or to an array of owner userids to only
+  allow them in those users' questions.
+- `$CFG['sandbox-domain']`: Optional, with the question sandbox: a separate domain (like `https://sb.site.com`,
+  protocol and domain only) to serve the sandbox frame from, so questions can use localStorage. Point it at this
+  install, on a different host than the site's; that host will only serve the frame page.
 - `$CFG['reqadminmfa']`: Require admins to enable two-factor authentication.
 - `$CFG['allow_passkeys']`: Set to true to enable passkey registration. You'll also need to modify your login page to include a passkey option.
 - `$CFG['allow_google_login']`: Set to true to enable "Sign in with Google". Also requires `$CFG['GOOGLE']['client_id']` and `$CFG['GOOGLE']['client_secret']`, an OAuth 2.0 Client ID/secret from the Google Cloud Console. You must register `<basesiteurl>/googlecallback.php` as an authorized redirect URI in the Google Cloud Console - one entry per hostname your site is reachable under (www vs bare domain, staging vs production, etc), since Google matches the redirect URI exactly.
@@ -90,13 +106,13 @@ the same as the 5.x default after upgrade.  If on a new install, it's better to 
 Many system defaults can be adjusted using config changes.
 
 - Assessment settings.   Most assessment option defaults can be defined.  For example, `$CFG['AMS']['displaymethod']` allows you to set the default displaymethod for assessments.  Review the code in `/course/addassessment.php` for all options. Setting $CFG['AMS']['caltag'] = 'use_name' causes assessment names to appear in the calendar by default.
-- Gradebook settings.  Most defaults can be defined.  For example, `$CFG['GBS']['defgbmode']` allows you to define the default gradebook mode.  See `/course/gbsettings.php` for all options.
+- Gradebook settings.  Most defaults can be defined.  For example, `$CFG['GBS']['gbmode']` allows you to define the default gradebook mode, as a bitfield described in `/includes/gbmode.php`.  (The older decimal-format `$CFG['GBS']['defgbmode']` is still honored and converted automatically.)  See `/course/gbsettings.php` for all options.
 - Forum settings.  A few defaults can be defined.  See `/course/addforum.php` for all options.
 - Course settings.  Most default can be defined, and most can be forced to a value.  For example, `$CFG['CPS']['theme'] = array("modern.css",1);` sets the default theme but allows the user to change it.  Using `0` instead of `1` in the second position would set the default and not allow the user to change it.  See `/admin/forms.php` for all options.
 
 ### Generally Useful Options
 
-- `$CFG['GEN']['domainlevel']`:  Used to set the appropriate specificity for cookies.  By default, only the last two parts of the domain are used for cookies, for example `sitename.com` would be used from `www.sitename.com`.  If you are running your site on a subdomain, you may need to include more parts.  Specify the number, with a negative, so `$CFG['GEN']['domainlevel'] = -3` to keep 3 parts.
+- `$CFG['GEN']['domainlevel']`:  Used to set the appropriate specificity for cookies.  By default, only the last two parts of the domain are used for cookies, for example `sitename.com` would be used from `www.sitename.com`.  If you are running your site on a subdomain, you may need to include more parts.  Specify the number, with a negative, so `$CFG['GEN']['domainlevel'] = -3` to keep 3 parts.  Set it to `'host'` to instead use a `__Host-` session cookie, which is only sent to the exact domain the site is on, and can't be set by any other subdomain.  This is recommended if `$CFG['sandbox-domain']` is a subdomain of the same domain as the site.  It requires https, and the cookie's path is `/` rather than the install's directory.  Changing this setting logs everyone out.
 - `$CFG['GEN']['doSafeCourseDelete']`: If set to true, deleting a course will hide it instead of actually deleting it.  An admin can un-delete it later if needed.
 - `$CFG['coursebrowser']`:  If you wish to use the course browser feature, copy `/javascript/coursebrowserprops.js.dist` to `/javascript/coursebrowserprops.js`, edit it, then set:
     - `$CFG['coursebrowser'] = 'coursebrowserprops.js'`.
@@ -109,6 +125,7 @@ Many system defaults can be adjusted using config changes.
     - Set `$CFG['S3']['endpoint']` and `$CFG['S3']['region']`, and optionally `$CFG['S3']['useSSL']`
     - `$CFG['GEN']['AWSforcoursefiles']`:   If the variables above are set, by default S3 will be used only for user uploads through the text editor, and local storage will still be used for course files and question images.  Set this option to true to also use S3 for these types of files.
 - `$CFG['GEN']['noFileBrowser']`: Set this to true to prevent the use of the file and image uploads through the text editor.  Do not define this to allow use of the file browser.
+- `$CFG['GEN']['stricterIframeHosts']`: An array of domains, like `['youtube.com', 'desmos.com']`, from which iframes are allowed in student-submitted work.  Subdomains of a listed domain are also allowed, and only https URLs are.  Iframes from other hosts are removed. 
 - `$CFG['GEN']['filewhitelist']`: An array of extensions, like `['.png', '.pdf', ...]` to allow within file uploads.
   This will override the default blacklist.
 - `$CFG['GEN']['sendquestionproblemsthroughcourse']`:  By default, clicking the "Report problem with question" will open email.  To send using an IMathAS message instead, set this option to a course ID, ideally one that all instructors are participants in.
@@ -129,9 +146,8 @@ to the new assessment interface.
 - `$CFG['newrelic_log_question_errors']`: Enable to log question errors to newrelic, if extension is installed
 - `$CFG['GEN']['sessionmaxlife']`: Overrides session.gc_maxlifetime.
 - `$CFG['GEN']['gc_divisor']`: Overrides session.gc_divisor.
-- `$CFG['cloudwatch_loginlog']`: Enable login logging to AWS Cloudwatch.  Set to array with keys 
-    `region, logGroup, logStream, accessKey, secretKey`. See `includes/CloudWatchLogger.php` for details on 
-    Cloudwatch setup.
+- `$CFG['keep_loginlog']`: Enable login logging to a file. See `includes/LoginLogger.php` for details on 
+    setup.
 
 ### Additional Validation
 These provide additional validation options beyond `$loginformat`.
@@ -139,6 +155,7 @@ These provide additional validation options beyond `$loginformat`.
 - `$CFG['acct']['emailFormat']`:  A regular expression to check email addresses with
 - `$CFG['acct']['passwordMinlength']`:  Minimum password length.  Defaults to 6.
 - `$CFG['acct']['passwordFormat']`:  A regular expression or array of regexs to check the password against.  If an array is given, _all_ regexes must match against the password.
+- `$CFG['acct']['passwordreqs']`: A message to display on select password pages describing the password requirements.
 - `$CFG['acct']['importLoginformat']`:  If set, this regular expression replaces `$loginformat` when using the  "import students from file" option.
 - `$CFG['acct']['SIDformaterror']`: A message to display if the username/SID has invalid format.
 - `$CFG['acct']['passwordFormaterror']`: A message to display if the password has invalid format.
@@ -178,6 +195,18 @@ course list from the course browser options, so you must also have `$CFG['course
   are allowed to point to. Defaults to host domain and amazonaws.com.  Set as stringified
   javascript array like <code>'["site1.com","site2.com"]'</code>
 
+### Private files
+
+Forum attachments, assessment file uploads (student and instructor), and text-editor uploads outside of course-page text
+(e.g. in forum posts, messages, assessment intros/questions, and everything students upload) are private. Course files
+and text-editor uploads in course-page text (item summaries, inline text, linked text) are public.
+Private files are served by `getfile.php` using signed, expiring URLs.
+
+Required setup:
+
+-   If using local file storage, ensure `/privfilestore` is writable by the web server, and block direct web access to it.
+    The included `.htaccess` does this for Apache. For nginx, add: `location /privfilestore/ { deny all; }` (nginx ignores `.htaccess`).
+-   If using S3, no bucket changes are needed: private files are stored with a private ACL under the same keys.
 
 ### LTI
 
@@ -217,19 +246,23 @@ By default, emails are sent using the built-in PHP `mail()` function.  This can 
 
 ### Push Notifications
 
-If you wish to enable users to request browser push notifications (does not work in all browsers), you'll need to setup an a project with [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging/), and define these values.
+If you wish to enable users to request browser push notifications (does not work in all browsers), you'll need to setup an a project with [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging).
 
-- `$CFG['FCM']['SenderId']`: Your SenderId, from the Firebase project console.
-- `$CFG['FCM']['webApiKey']`: Your web API key, from the Firebase project console.
-- `$CFG['FCM']['icon']`: an absolute web path to an icon to show on notifications.
-- `$CFG['FCM']['project_id']`: your Project ID, from the Firebase project console.
-- `$CFG['FCM']['app_id']`: your appId, from the Firebase project console.
-- `$CFG['FCM']['vapidKey']`: this is the public key, found under 
-  Project Settings, Cloud Messaging, Web configuration, in the Key pair column.
-- Go to the Firebase console, click on your project, go to Project Settings, click on Service Accounts,
-  and click Generate new private key. This will download a .json file to your computer.
-- In the Project Settings, click on Cloud Messaging, and ensure Firebase Cloud Messaging API (V1) is
-  enabled (you may need to go to the Google Cloud Console to enable it)
+- In the [Firebase Console](https://console.firebase.google.com/), create a Firebase project
+- Under Settings, Cloud Messaging, make sure Firebase Cloud Messaging API (V1) is
+  enabled (you may need to click the icon to Manage API to the Google Cloud Console to enable it)
+- Under Settings, Service Accounts, click Generate new private key. This will download a .json file to your computer.
+- Under Settings, General, Your apps, click the </> web app button. Give it a name and Register app. Click continue to console.
+  Under the SDK setup, click Config and copy the values shown for later reference.
+- Under Settings, Cloud Messaging, Web configuration, click Generate key pair.
+- Edit your config.php, and add:
+    - `$CFG['FCM']['SenderId']`: Your `messagingSenderId`, from the Firebase project console config
+    - `$CFG['FCM']['webApiKey']`: Your `apiKey` key, from the Firebase project console config.
+    - `$CFG['FCM']['project_id']`: your `projectId`, from the Firebase project console config.
+    - `$CFG['FCM']['app_id']`: your `appId`, from the Firebase project console config.
+    - `$CFG['FCM']['vapidKey']`: the value under Key pair on the Cloud Messaging, Web configuration page 
+    - `$CFG['FCM']['icon']` (optional): an absolute URL to an icon to show on notifications.
+    - `$CFG['FCM']['badge']` (optional): an absolute URL to an icon to show as the badge on notifications.
 - In your IMathAS install, while logged in as an admin, go to Admin Page, click Utilities, then click
   Set up FCM for push notifications.  Here, paste the contents of the .json file you downloaded, and Save.
 
@@ -293,6 +326,7 @@ IMathAS supports a clicker-style assessment format called LivePoll.  To use it, 
 - `$CFG['GEN']['livepollpassword']`:  This can optionally be defined to provide additional security to livepoll by signing all messages sent via sockets.
 
 ### Pandoc
+IMathAS uses Pandoc via WASM in-browser for Word conversion.  If that doesn't work or is too slow,
 IMathAS can convert assessments to Word format using pandoc setup as a web service.  It doesn't use pandoc locally for security and stability reasons.  To enable converting assessments to word, you'll need to install pandoc on a webserver and set up the front end found on the [IMathAS-Extras](https://github.com/drlippman/imathas-extras) Github page.  Once set up, define:
 - `$CFG['GEN']['pandocserver']`:  The address for the pandoc server, like `pandoc.mysite.com` or `pandoc.mysite.com/path`, to where `html2docx.php` is installed.
 

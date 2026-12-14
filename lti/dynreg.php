@@ -1,6 +1,7 @@
 <?php
 
 require_once "../init_without_validate.php";
+require_once __DIR__ . "/helpers.php";
 $flexwidth = true;
 $nologo = true;
 require_once "../header.php";
@@ -19,14 +20,40 @@ function regerror($err) {
 
 // Read configuration endpoint from query string
 $configurl = Sanitize::url($_GET['openid_configuration'] ?? '');
-if (substr($configurl,0,4) !== 'http') {
+if (!lti_is_safe_url($configurl)) {
     echo "Invalid openid_configuration URL";
     exit;
 }
-$token = $_GET['registration_token'];
+$token = $_GET['registration_token'] ?? '';
+// token goes into an HTTP header; restrict to printable ASCII (no spaces/CRLF)
+if (!is_string($token) || ($token !== '' && !preg_match('/^[\x21-\x7E]+$/', $token))) {
+    regerror(_("Invalid registration token"));
+}
 
-// Call config endpoint to get config data
-$configdata = json_decode(file_get_contents($configurl), true);;
+// Call config endpoint via cURL with strict protocol/redirect/timeout limits
+$ch = curl_init($configurl);
+curl_setopt($ch, CURLOPT_USERAGENT, Sanitize::simpleASCII($GLOBALS['installname'] ?? 'IMathAS'));
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+$allowedProtos = (($_SERVER['HTTP_HOST'] ?? '') === 'localhost') ? (CURLPROTO_HTTPS | CURLPROTO_HTTP) : CURLPROTO_HTTPS;
+if (defined('CURLOPT_PROTOCOLS')) {
+    curl_setopt($ch, CURLOPT_PROTOCOLS, $allowedProtos);
+}
+if (!empty($CFG['LTI']['skipsslverify'])) {
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+}
+$rawconfig = curl_exec($ch);
+$configcode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+if (PHP_VERSION_ID >= 80000) {
+    unset($ch);
+} else {
+    curl_close($ch);
+}
+$configdata = ($rawconfig !== false && $configcode >= 200 && $configcode < 300)
+    ? json_decode($rawconfig, true) : null;
 
 if (empty($configdata['issuer']) || 
     empty($configdata['authorization_endpoint']) || 
@@ -54,15 +81,34 @@ $regurl = $configdata['registration_endpoint'];
 $auth_server = $configdata['authorization_server'] ?? '';
 
 // check valid configurl; must start with issuer
-if (strpos($configurl, $iss) !== 0) {
+if (!is_string($iss) || strpos($configurl, $iss) !== 0) {
     regerror(_("Invalid openid_configuration/issuer"));
+    exit;
+}
+
+// check registration endpoint is safe and on the issuer's host
+$isshost = parse_url($iss, PHP_URL_HOST);
+if (!lti_is_safe_url($regurl) ||
+    empty($isshost) || strcasecmp(parse_url($regurl, PHP_URL_HOST) ?? '', $isshost) !== 0
+) {
+    regerror(_("Invalid registration endpoint"));
+    exit;
+}
+
+// validate platform endpoints returned in configuration
+if (!lti_is_safe_return_url($auth_endpoint) ||
+    !lti_is_safe_url($token_endpoint) ||
+    !lti_is_safe_url($jwks)
+) {
+    regerror(_("Invalid endpoint URL in platform configuration."));
     exit;
 }
 
 // Submit registration request
 
 $uniqid = uniqid();
-$domain = Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']);
+$baseurlparts = parse_url($GLOBALS['basesiteurl']);
+$domain = $baseurlparts['host'] . (isset($baseurlparts['port']) ? ':' . $baseurlparts['port'] : '');
 
 $post = [
     'application_type' => 'web',
@@ -107,15 +153,26 @@ if (strpos($iss, '.instructure.com')!==false) {
 }
 
 $ch = curl_init($regurl);
-$authorization = "Authorization: Bearer ".$token; // Prepare the authorisation token
-curl_setopt($ch, CURLOPT_HTTPHEADER, array($authorization, 'Content-Type: application/json')); // Inject the token into the header
+$httpheaders = [];
+if (!empty($token)) {
+    $httpheaders[] = "Authorization: Bearer ".$token; // Prepare the authorisation token
+} 
+$httpheaders[] = 'Content-Type: application/json';
+curl_setopt($ch, CURLOPT_HTTPHEADER, $httpheaders); // Inject the token into the header
 curl_setopt($ch, CURLOPT_USERAGENT, Sanitize::simpleASCII($GLOBALS['installname'] ?? 'IMathAS'));
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_POST, 1); // Specify the request method as POST
 curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($post)); // Set the posted fields
-curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1); // This will follow any redirects
-curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
-curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false); // Do not forward Bearer token to arbitrary redirects
+curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+if (defined('CURLOPT_PROTOCOLS')) {
+    curl_setopt($ch, CURLOPT_PROTOCOLS, $allowedProtos);
+}
+if (!empty($CFG['LTI']['skipsslverify'])) {
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+}
 
 $result = curl_exec($ch); // Execute the cURL statement
 if (PHP_VERSION_ID >= 80000) {

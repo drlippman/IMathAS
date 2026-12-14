@@ -1,11 +1,22 @@
 <?php
 //Config writer for IMathAS
 if (file_exists("config.php")) {
-	echo "<html><body>config.php already exists.  Aborting.  To reinstall, delete existing config.php</body></html>";
+	echo "<html lang=\"en\"><body>config.php already exists.  Aborting.  To reinstall, delete existing config.php</body></html>";
 	exit;
 }
 if (isset($_POST['dbserver'])) {
 	$_POST['imasroot'] = rtrim(trim($_POST['imasroot']), ' /');
+
+	//form a static base site url from the address the installer is being run at
+	$httpmode = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] == 'on')
+		|| (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https')
+		? 'https://' : 'http://';
+	//same cleanup as Sanitize::domainNameWithPort, which isn't loaded here
+	$sitehost = preg_replace('/[^\da-z\.:-]/i', '', $_SERVER['HTTP_HOST'] ?? '');
+	if (!preg_match('/^[\da-z\.-]+(:\d+)?/i', $sitehost, $hostmatch)) {
+		$hostmatch = array('localhost');
+	}
+	$basesiteurl = $httpmode . $hostmatch[0] . $_POST['imasroot'];
 
 	$contents = "<?php
 //IMathAS Math Config File.  Adjust settings here!
@@ -52,10 +63,9 @@ $contents .= "';
 \$imasroot = \"{$_POST['imasroot']}\";
 
 //base site url - use when generating full URLs to site pages.
-\$httpmode = (isset(\$_SERVER['HTTPS']) && \$_SERVER['HTTPS'] == 'on')
-    || (isset(\$_SERVER['HTTP_X_FORWARDED_PROTO']) && \$_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https')
-	? 'https://' : 'http://';
-\$GLOBALS['basesiteurl'] = \$httpmode . Sanitize::domainNameWithPort(\$_SERVER['HTTP_HOST']) . \$imasroot;
+//This was set from the address used during install.  Update it
+//if the site's domain, protocol, or path changes.
+\$GLOBALS['basesiteurl'] = \"{$basesiteurl}\";
 
 //mimetex path
 \$mathimgurl = \"{$_POST['mathimgurl']}\";
@@ -102,6 +112,16 @@ if (!empty($_POST['AWSkey']) && !empty($_POST['AWSsecret']) && !empty($_POST['AW
 //\$AWSbucket = \"{$_POST['AWSbucket']}\";\n\n";
 }
 
+//secrets used to sign private file URLs (getfile.php). Keep these private.
+//filepresecret should never be changed.  filesigsecret can be rotated by
+//putting the new secret first in the array and keeping the old one.
+$contents .= "//File URL signing secrets 
+\$CFG['GEN']['filepresecret'] = '".bin2hex(random_bytes(24))."';
+";
+$contents .= "\$CFG['GEN']['filesigsecret'] = ['".bin2hex(random_bytes(24))."'];
+
+";
+
 $contents .= '
 //Uncomment to change the default course theme, also used on the home & admin page:
 //$defaultcoursetheme = "default.css"
@@ -128,7 +148,7 @@ $file = fopen('config.php','w');
 $f =  fwrite($file,$contents);
 fclose($file);
 ?>
-<html>
+<html lang="en">
 <body>
 <?php
 if ($f!==false) {
@@ -142,7 +162,7 @@ $c2 =chmod('assessment/qimages',0755);
 $c3 =chmod('admin/import',0755);
 $c4 =chmod('course/files',0755);
 $c5 =chmod('filter/graph/imgs',0755);
-$c6 =chmod('filestore',0755);
+$c6 =chmod('filestore',0755) && chmod('privfilestore',0755);
 
 if ($c1 && $c2 && $c3 && $c4 && $c5 && $c6) {
 	echo 'Permissions set on writeable directories<br/>';
@@ -171,7 +191,7 @@ if ($c6 && $c7 && $c8) {
 
 } else {
 ?>
-<html>
+<html lang="en">
 <head>
 <link rel="stylesheet" href="imascore.css" type="text/css" />
 <style type="text/css">

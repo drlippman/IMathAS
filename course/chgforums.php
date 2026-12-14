@@ -5,20 +5,25 @@
 /*** master php includes *******/
 require_once "../init.php";
 require_once "../includes/htmlutil.php";
+require_once "../includes/TeacherAuditLog.php";
 
 if (!isset($teacherid)) {
 	echo "You need to log in as a teacher to access this page";
 	exit;
 }
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
-if (isset($_POST['checked'])) { //form submitted
+if (isset($_POST['checked']) && is_array($_POST['checked'])) { //form submitted
 	require_once "../includes/parsedatetime.php";
 	$checked = $_POST['checked'];
 	$checkedlist = implode(',', array_map('intval', $checked));
-	$stm = $DBH->prepare("SELECT id FROM imas_forums WHERE id IN ($checkedlist) AND courseid=?");
-	$stm->execute([$cid]);
-	$checked = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+	if ($checkedlist !== '') {
+		$stm = $DBH->prepare("SELECT id FROM imas_forums WHERE id IN ($checkedlist) AND courseid=?");
+		$stm->execute([$cid]);
+		$checked = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+	} else {
+		$checked = [];
+	}
 	$checkedlist = implode(',', array_map('intval', $checked));
 	
 	$sets = array();
@@ -33,7 +38,7 @@ if (isset($_POST['checked'])) { //form submitted
 		} else if ($_POST['replyby']=="Never") {
 			$replyby = 0;
 		} else {
-			$replyby = parsedatetime($_POST['replybydate'],$_POST['replybytime'],2000000000);
+			$replyby = parsedatetime($_POST['replybydate'] ?? '',$_POST['replybytime'] ?? '',2000000000);
 		}
 		$sets[] = "replyby=:replyby";
 		$qarr[':replyby'] = $replyby;
@@ -44,15 +49,23 @@ if (isset($_POST['checked'])) { //form submitted
 		} else if ($_POST['postby']=="Never") {
 			$postby = 0;
 		} else {
-			$postby = parsedatetime($_POST['postbydate'],$_POST['postbytime'],2000000000);
+			$postby = parsedatetime($_POST['postbydate'] ?? '',$_POST['postbytime'] ?? '',2000000000);
 		}
 		$sets[] = "postby=:postby";
 		$qarr[':postby'] = $postby;
 	}
 	if (isset($_POST['chgallowlate'])) {
-		$allowlate = 0;
-		if ($_POST['allowlate']>0) {
-			$allowlate = $_POST['allowlate'] + 10*$_POST['allowlateon'];
+		if (!isset($_POST['allowlate']) || !is_numeric($_POST['allowlate'])) {
+			echoSimplePage(_('Invalid latepass setting'), _('Error'));
+			exit;
+		}
+		$allowlate = intval($_POST['allowlate']);
+		if ($allowlate>0) {
+			if (!isset($_POST['allowlateon']) || !is_numeric($_POST['allowlateon'])) {
+				echoSimplePage(_('Invalid latepass setting'), _('Error'));
+				exit;
+			}
+			$allowlate = $allowlate + 10*intval($_POST['allowlateon']);
 			if (isset($_POST['latepassafterdue'])) {
 				$allowlate += 100;
 			}
@@ -183,6 +196,21 @@ if (isset($_POST['checked'])) { //form submitted
 		$setslist = implode(',',$sets);
 		$stm = $DBH->prepare("UPDATE imas_forums SET $setslist WHERE id IN ($checkedlist);");
 		$stm->execute($qarr);
+		if ($stm->rowCount()>0) {
+			$metadata = array('forums'=>array_map('intval', $checked));
+			foreach ($qarr as $k=>$v) {
+				$metadata[ltrim($k, ':')] = $v;
+			}
+			if (count($sops)>0) {
+				$metadata['settings_ops'] = $sops;
+			}
+			TeacherAuditLog::addTracking(
+				$cid,
+				"Mass Forum Settings Change",
+				null,
+				$metadata
+			);
+		}
 	}
 	if (isset($_POST['chgsubscribe'])) {
 
@@ -273,6 +301,27 @@ $placeinhead .= '<style type="text/css">
 table td {
 	border-bottom: 1px solid #ccf;
 }
+@media screen and (max-width: 600px) {
+	table.gb, table.gb > tbody, table.gb > tbody > tr, table.gb > tbody > tr > td {
+		display: block;
+		width: 100%;
+		border-bottom: 0;
+	}
+	table.gb > thead {
+		display: none;
+	}
+	table.gb > tbody > tr {
+		border: 1px solid #ccc;
+		margin-bottom: 12px;
+	}
+	table.gb > tbody > tr > td:first-child::before {
+		content: "Change? ";
+		font-weight: bold;
+	}
+	table.gb td.r {
+		text-align: left;
+	}
+}
 </style>
 <script type="text/javascript">
 function valform() {
@@ -311,7 +360,7 @@ if (count($forumitems)==0) {
 }
 
 ?>
-Check: <a href="#" onclick="return chkAllNone('mainform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('mainform','checked[]',false)">None</a>
+Check: <button type="button" class="linkbutton" onclick="return chkAllNone('mainform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('mainform','checked[]',false)">None</button>
 
 <ul class=nomark>
 
@@ -325,7 +374,7 @@ foreach($forumitems as $id=>$name) {
 <p>With selected, make changes below
 <fieldset>
 <legend>Forum Options</legend>
-<table class=gb>
+<table class="gb">
 <caption class="sr-only">Settings</caption>
 <thead>
 <tr><th>Change?</th><th>Option</th><th>Setting</th></tr>
@@ -348,10 +397,9 @@ foreach($forumitems as $id=>$name) {
 	<label><input type=radio name="postby" value="Always" checked="checked"/>Always</label><br/>
 	<label><input type=radio name="postby" value="Never" />Never</label><br/>
 	<label><input type=radio name="postby" value="Date" />Before</label>:
-	<input type=text size=10 name="postbydate" value="<?php echo $postbydate;?>" aria-label="create threads by date">
-	<a href="#" onClick="displayDatePicker('postbydate', this); return false">
-	<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-	at <input type=text size=10 name=postbytime value="<?php echo $postbytime;?>" aria-label="create threads by time">
+	<input type=text class=dateinput name="postbydate" value="<?php echo $postbydate;?>" aria-label="create threads by date">
+	<button type="button" class="linkbutton" onClick="displayDatePicker('postbydate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+	at <input type=text class=timeinput name=postbytime value="<?php echo $postbytime;?>" aria-label="create threads by time">
 
 	</td>
 </tr>
@@ -363,10 +411,9 @@ foreach($forumitems as $id=>$name) {
 	<label><input type=radio name="replyby" value="Always" checked="checked"/>Always</label><br/>
 	<label><input type=radio name="replyby" value="Never" />Never</label><br/>
 	<label><input type=radio name="replyby" value="Date" />Before</label>:
-	<input type=text size=10 name="replybydate" value="<?php echo $replybydate;?>" aria-label="reply by date">
-	<a href="#" onClick="displayDatePicker('replybydate', this); return false">
-	<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-	at <input type=text size=10 name=replybytime value="<?php echo $replybytime;?>" aria-label="reply by time">
+	<input type=text class=dateinput name="replybydate" value="<?php echo $replybydate;?>" aria-label="reply by date">
+	<button type="button" class="linkbutton" onClick="displayDatePicker('replybydate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+	at <input type=text class=timeinput name=replybytime value="<?php echo $replybytime;?>" aria-label="reply by time">
 
 	</td>
 </tr>

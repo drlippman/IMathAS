@@ -18,6 +18,7 @@
     } else {
         $gbItem = '';
     }
+    $grades = is_string($_GET['grades'] ?? null) ? $_GET['grades'] : '';
 
 	if ($istutor) {
 		$isok = false;
@@ -41,18 +42,19 @@
 		require_once "../footer.php";
 		exit;
 	}
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	$from = Sanitize::simpleString($_GET['from'] ?? '');
 
 	if (isset($_GET['del']) && $isteacher) {
 		$delItem = Sanitize::onlyInt($_GET['del']);
 		$stm = $DBH->prepare("SELECT name,courseid FROM imas_gbitems WHERE id=:id");
 		$stm->execute(array(':id'=>$delItem));
-		list($itemname,$itemcourseid) = $stm->fetch(PDO::FETCH_NUM);
-		if ($itemcourseid != $cid) {
-			echo "Invalid ID";
+		$delrow = $stm->fetch(PDO::FETCH_NUM);
+		if ($delrow === false || $delrow[1] != $cid) {
+			echoSimplePage(_('Invalid ID'), _('Error'));
 			exit;
 		}
+		list($itemname,$itemcourseid) = $delrow;
 		if (isset($_POST['confirm'])) {
 			$stm = $DBH->prepare("SELECT name FROM imas_gbitems WHERE id=:id");
 			$stm->execute(array(':id'=>$delItem));
@@ -78,10 +80,10 @@
 			}
 			if ($from == 'gbtesting') {
 				header(sprintf('Location: %s/course/gb-testing.php?stu=%s&cid=%s&r=' .Sanitize::randomQueryStringParam(), $GLOBALS['basesiteurl'],
-					Sanitize::encodeUrlParam($_GET['stu']), $cid));
+					Sanitize::encodeUrlParam($_GET['stu'] ?? ''), $cid));
 			} else {
 				header(sprintf('Location: %s/course/gradebook.php?stu=%s&cid=%s&r=' .Sanitize::randomQueryStringParam(), $GLOBALS['basesiteurl'],
-					Sanitize::encodeUrlParam($_GET['stu']), $cid));
+					Sanitize::encodeUrlParam($_GET['stu'] ?? ''), $cid));
 			}
 			exit;
 		} else {
@@ -90,11 +92,11 @@
 			echo "<p>Are you SURE you want to delete <strong>".Sanitize::encodeStringForDisplay($itemname);
 			echo "</strong> and all associated grades from the gradebook?</p>";
 			echo '<form method="POST" action="'.sprintf("addgrades.php?stu=%s&cid=%s&del=%s",
-				Sanitize::encodeUrlParam($_GET['stu']), $cid, Sanitize::encodeUrlParam($delItem)).'">';
+				Sanitize::encodeUrlParam($_GET['stu'] ?? ''), $cid, Sanitize::encodeUrlParam($delItem)).'">';
 			echo '<p><button type=submit name=confirm value=true>'._('Delete Item').'</button>';
 
 			printf(" <input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='addgrades.php?stu=%s&cid=%s&gbitem=%d&grades=all'\" />",
-				Sanitize::encodeUrlParam($_GET['stu']), $cid, Sanitize::encodeUrlParam($_GET['del']));
+				Sanitize::encodeUrlParam($_GET['stu'] ?? ''), $cid, Sanitize::encodeUrlParam($_GET['del']));
 
 			echo '</p></form>';
 			require_once "../footer.php";
@@ -111,6 +113,9 @@
 			echo "Invalid ID";
 			exit;
 		}
+	} else if ($grades != 'all' || isset($_GET['isolate'])) {
+		echo "Invalid ID";
+		exit;
 	}
 
 
@@ -129,10 +134,26 @@
 		if ($_POST['sdatetype']=='0') {
 			$showdate = 0;
 		} else {
-			$showdate = parsedatetime($_POST['sdate'],$_POST['stime'],0);
+			$showdate = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '',0);
 		}
-		$tutoredit = intval($_POST['tutoredit']);
-		$rubric = intval($_POST['rubric']);
+		$tutoredit = intval($_POST['tutoredit'] ?? 0);
+		$rubric = intval($_POST['rubric'] ?? 0);
+		if ($rubric != 0) {
+			// must be a rubric available to this course (same list as the rubric selector)
+			$stm = $DBH->prepare("SELECT id FROM imas_rubrics WHERE id=:id AND (ownerid IN (SELECT userid FROM imas_teachers WHERE courseid=:cid) OR groupid=:groupid)");
+			$stm->execute(array(':id'=>$rubric, ':cid'=>$cid, ':groupid'=>$groupid));
+			if ($stm->fetchColumn(0) === false) {
+				$rubric = 0;
+			}
+		}
+		$post_gbcat = intval($_POST['gbcat']);
+		if ($post_gbcat > 0) {
+			$stm = $DBH->prepare("SELECT id FROM imas_gbcats WHERE id=:id AND courseid=:cid");
+			$stm->execute(array(':id'=>$post_gbcat, ':cid'=>$cid));
+			if ($stm->fetchColumn(0) === false) {
+				$post_gbcat = 0;
+			}
+		}
 		$outcomes = array();
 		if (isset($_POST['outcomes'])) {
 			foreach ($_POST['outcomes'] as $o) {
@@ -148,14 +169,14 @@
 			$query .= "(:courseid, :name, :points, :showdate, :gbcategory, :cntingb, :tutoredit, :rubric, :outcomes) ";
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':courseid'=>$cid, ':name'=>$_POST['name'], ':points'=>$post_points, ':showdate'=>$showdate,
-				':gbcategory'=>$_POST['gbcat'], ':cntingb'=>$_POST['cntingb'], ':tutoredit'=>$tutoredit, ':rubric'=>$rubric, ':outcomes'=>$outcomes));
+				':gbcategory'=>$post_gbcat, ':cntingb'=>$_POST['cntingb'], ':tutoredit'=>$tutoredit, ':rubric'=>$rubric, ':outcomes'=>$outcomes));
 			$gbItem = $DBH->lastInsertId();
 			$isnewitem = true;
 		} else {
 			$query = "UPDATE imas_gbitems SET name=:name,points=:points,showdate=:showdate,gbcategory=:gbcategory,cntingb=:cntingb,";
 			$query .= "tutoredit=:tutoredit,rubric=:rubric,outcomes=:outcomes WHERE id=:id";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':name'=>$_POST['name'], ':points'=>$post_points, ':showdate'=>$showdate, ':gbcategory'=>$_POST['gbcat'],
+			$stm->execute(array(':name'=>$_POST['name'], ':points'=>$post_points, ':showdate'=>$showdate, ':gbcategory'=>$post_gbcat,
 				':cntingb'=>$_POST['cntingb'], ':tutoredit'=>$tutoredit, ':rubric'=>$rubric, ':outcomes'=>$outcomes, ':id'=>$gbItem));
 			$isnewitem = false;
 		}
@@ -189,10 +210,11 @@
 		//doing assessment snapshot
 		$stm = $DBH->prepare("SELECT ver,courseid,submitby FROM imas_assessments WHERE id=:assessmentid");
 		$stm->execute(array(':assessmentid'=>$assesssnapaid));
-		list($aver,$sourcecid,$submitby) = $stm->fetch(PDO::FETCH_NUM);
-		if ($sourcecid !== $cid) { 
+		$row = $stm->fetch(PDO::FETCH_NUM);
+		if ($row === false || $row[1] != $cid) { 
 			exit;
 		}
+		list($aver,$sourcecid,$submitby) = $row;
 		if ($aver == 1) {
 			$stm = $DBH->prepare("SELECT ias.userid,ias.bestscores FROM imas_assessment_sessions AS ias
 				JOIN imas_students AS istu ON ias.userid=istu.userid
@@ -271,6 +293,12 @@
 		$stm = $DBH->prepare("SELECT userid FROM imas_students WHERE courseid=?");
 		$stm->execute([$cid]);
 		$allstusincourse = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+		if (isset($tutorsection) && $tutorsection !== '') {
+			// section-limited tutors can only grade students in their section
+			$stm = $DBH->prepare("SELECT userid FROM imas_students WHERE courseid=? AND section=?");
+			$stm->execute([$cid, $tutorsection]);
+			$allstusincourse = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+		}
 
 		$submittedexcusals = array();
 		$submittedstu = array();
@@ -285,7 +313,7 @@
 					$submittedexcusals[] = $k;
 					$sc = '';
 				}
-				$_POST['feedback'.$k] = Sanitize::incomingHtml(trim($_POST['feedback'.$k]));
+				$_POST['feedback'.$k] = Sanitize::incomingHtml(trim($_POST['feedback'.$k] ?? ''));
 				if ($_POST['feedback'.$k] == '<p></p>') {
 					$_POST['feedback'.$k] = '';
 				}
@@ -314,7 +342,7 @@
 					$submittedexcusals[] = $k;
 					$sc = '';
 				}
-				$_POST['feedback'.$k] = Sanitize::incomingHtml(trim($_POST['feedback'.$k]));
+				$_POST['feedback'.$k] = Sanitize::incomingHtml(trim($_POST['feedback'.$k] ?? ''));
 				if ($_POST['feedback'.$k] == '<p></p>') {
 					$_POST['feedback'.$k] = '';
 				}
@@ -356,27 +384,20 @@
 	if (isset($_POST['score']) || isset($_POST['newscore']) || isset($_POST['name'])) {
 		if (!empty($isnewitem) && isset($_POST['doupload'])) {
 			header(sprintf('Location: %s/course/uploadgrades.php?gbmode=%s&cid=%s&gbitem=%s&r=' .Sanitize::randomQueryStringParam(), $GLOBALS['basesiteurl'],
-                Sanitize::encodeUrlParam($_GET['gbmode']), $cid, Sanitize::encodeUrlParam($gbItem)));
+                Sanitize::encodeUrlParam($_GET['gbmode'] ?? ''), $cid, Sanitize::encodeUrlParam($gbItem)));
 		} else if ($from == 'gbtesting') {
 			header(sprintf('Location: %s/course/gb-testing.php?stu=%s&gbmode=%s&cid=%s&r=' .Sanitize::randomQueryStringParam(), $GLOBALS['basesiteurl'],
-                Sanitize::encodeUrlParam($_GET['stu']), Sanitize::encodeUrlParam($_GET['gbmode']), $cid));
+                Sanitize::encodeUrlParam($_GET['stu'] ?? ''), Sanitize::encodeUrlParam($_GET['gbmode'] ?? ''), $cid));
 		} else {
 			header(sprintf('Location: %s/course/gradebook.php?stu=%s&gbmode=%s&cid=%s&r=' .Sanitize::randomQueryStringParam(), $GLOBALS['basesiteurl'],
-                Sanitize::encodeUrlParam($_GET['stu']), Sanitize::encodeUrlParam($_GET['gbmode']), $cid));
+                Sanitize::encodeUrlParam($_GET['stu'] ?? ''), Sanitize::encodeUrlParam($_GET['gbmode'] ?? ''), $cid));
 		}
 		exit;
 	}
 
-	if (isset($_GET['gbmode']) && $_GET['gbmode']!='') {
-		$gbmode = $_GET['gbmode'];
-	} else if (isset($_SESSION[$cid.'gbmode']) && !isset($_GET['refreshdef'])) {
-		$gbmode =  $_SESSION[$cid.'gbmode'];
-	} else {
-		$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-		$stm->execute(array(':courseid'=>$cid));
-		$gbmode = $stm->fetchColumn(0);
-	}
-	$hidelocked = ((floor($gbmode/100)%10&2)); //0: show locked, 1: hide locked
+	require_once "../includes/gbmode.php";
+	$gbmode = loadGbMode($cid, true, false);
+	$hidelocked = gbmodeGet($gbmode, 'hidelocked'); //0: show locked, 1: hide locked
 
 	if (isset($tutorsection) && $tutorsection!='') {
 		$secfilter = $tutorsection;
@@ -464,7 +485,7 @@
 		 	padding-top: .5em;
 		 }
 		 </style>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=101025"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=120926"></script>';
 	$useeditor = "noinit";
 	if ($_SESSION['useed']!=0) {
 		$placeinhead .= '<script type="text/javascript"> initeditor("divs","fbbox",null,true);</script>';
@@ -495,9 +516,9 @@
 
     printf("<form id=\"mainform\" method=post action=\"addgrades.php?stu=%s&gbmode=%s&cid=%s&gbitem=%s&grades=%s&from=%s\">",
         Sanitize::encodeUrlParam($_GET['stu'] ?? ''), Sanitize::encodeUrlParam($_GET['gbmode'] ?? ''), $cid,
-        Sanitize::encodeUrlParam($gbItem), Sanitize::encodeUrlParam($_GET['grades']), $from);
+        Sanitize::encodeUrlParam($gbItem), Sanitize::encodeUrlParam($grades), $from);
 
-	if ($_GET['grades']=='all') {
+	if ($grades=='all') {
 	    if (!isset($_GET['isolate'])) {
 		if ($gbItem=='new') {
 			$name = '';
@@ -511,7 +532,13 @@
 		} else {
 			$stm = $DBH->prepare("SELECT name,points,showdate,gbcategory,cntingb,tutoredit,rubric,outcomes FROM imas_gbitems WHERE id=:id");
 			$stm->execute(array(':id'=>$gbItem));
-			list($name,$points,$showdate,$gbcat,$cntingb,$tutoredit,$rubric,$gradeoutcomes) = $stm->fetch(PDO::FETCH_NUM);
+			$row = $stm->fetch(PDO::FETCH_NUM);
+			if ($row === false) {
+				echo "Invalid ID";
+				require_once "../footer.php";
+				exit;
+			}
+			list($name,$points,$showdate,$gbcat,$cntingb,$tutoredit,$rubric,$gradeoutcomes) = $row;
 			if ($gradeoutcomes != '') {
 				$gradeoutcomes = explode(',',$gradeoutcomes);
 			} else {
@@ -542,7 +569,7 @@
 		$stm = $DBH->prepare("SELECT outcomes FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id'=>$cid));
 		$row = $stm->fetch(PDO::FETCH_NUM);
-		if ($row[0]=='') {
+		if ($row === false || $row[0]=='') {
 			$outcomearr = array();
 		} else {
 			$outcomearr = unserialize($row[0]);
@@ -558,7 +585,7 @@
 				if (is_array($v)) { //outcome group
 					$outcomes[] = array($v['name'], 1);
 					flattenarr($v['outcomes'], 2);
-				} else if ($v !== '') {
+				} else if ($v !== '' && $v !== null) {
 					$outcomes[] = array($v, $deftype);
 				}
 			}
@@ -580,9 +607,9 @@
 <span class=formright role=group aria-labelledby="stypelbl">
 	<label><input type=radio name="sdatetype" value="0" <?php if ($showdate=='0') {echo "checked=1";}?>/> Always</label><br/>
 	<input type=radio name="sdatetype" value="sdate" <?php if ($showdate!='0') {echo "checked=1";}?> aria-label="Date"/>
-		<input type=text size=10 name=sdate value="<?php echo Sanitize::encodeStringForDisplay($sdate);?>" aria-label="show after date">
-		<a href="#" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-		at <input type=text size=10 name=stime value="<?php echo Sanitize::encodeStringForDisplay($stime);?>" aria-label="show after time"></span>
+		<input type=text class=dateinput name=sdate value="<?php echo Sanitize::encodeStringForDisplay($sdate);?>" aria-label="show after date">
+		<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+		at <input type=text class=timeinput name=stime value="<?php echo Sanitize::encodeStringForDisplay($stime);?>" aria-label="show after time"></span>
 <br class=form />
 
 <?php
@@ -659,13 +686,25 @@
 	    } else {
 		$stm = $DBH->prepare("SELECT name,rubric,points FROM imas_gbitems WHERE id=:id");
 		$stm->execute(array(':id'=>$gbItem));
-		list($rubname, $rubric, $points) = $stm->fetch(PDO::FETCH_NUM);
+		$row = $stm->fetch(PDO::FETCH_NUM);
+		if ($row === false) {
+			echo "Invalid ID";
+			require_once "../footer.php";
+			exit;
+		}
+		list($rubname, $rubric, $points) = $row;
 		echo '<h2>'.Sanitize::encodeStringForDisplay($rubname).'</h2>';
 	    }
 	} else {
 		$stm = $DBH->prepare("SELECT name,rubric,points FROM imas_gbitems WHERE id=:id");
 		$stm->execute(array(':id'=>$gbItem));
-		list($rubname, $rubric, $points) = $stm->fetch(PDO::FETCH_NUM);
+		$row = $stm->fetch(PDO::FETCH_NUM);
+		if ($row === false) {
+			echo "Invalid ID";
+			require_once "../footer.php";
+			exit;
+		}
+		list($rubname, $rubric, $points) = $row;
 		echo '<h2>'.Sanitize::encodeStringForDisplay($rubname).'</h2>';
 	}
 	if ($rubric != 0) {
@@ -679,7 +718,7 @@
 ?>
 
 <?php
-        if ($_GET['grades']=='all' && $gbItem!='new' && !empty($_GET['isolate']) && $hassection && empty($tutorsection)) {
+        if ($grades=='all' && $gbItem!='new' && !empty($_GET['isolate']) && $hassection && empty($tutorsection)) {
             echo '<p><label>'._('Section').': ';
             echo '<select id="secfiltersel" onchange="chgsecfilter(this)">';
             echo '<option value="-1"' . ($secfilter == -1 ? ' selected' : '') . '>';
@@ -701,7 +740,7 @@
             </script></p>';
         }
 
-		if ($_GET['grades']=='all' && $gbItem!='new' && $isteacher) {
+		if ($grades=='all' && $gbItem!='new' && $isteacher) {
 			printf("<p><a href=\"uploadgrades.php?gbmode=%s&cid=%s&gbitem=%s\">Upload Grades</a></p>",
                 Sanitize::encodeUrlParam($_GET['gbmode'] ?? ''), $cid, Sanitize::encodeUrlParam($gbItem));
 		}
@@ -711,9 +750,9 @@
 			echo '<input type=button value="Expand Feedback Boxes" onClick="togglefeedback(this)"/> ';
 		}
 		if ($hassection) {
-			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js\"></script>\n";
+			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 		}
-		if ($_GET['grades']=='all') {
+		if ($grades=='all') {
 			echo '<button type="button" id="useqa" onclick="togglequickadd(this)">'._("Use Quicksearch Entry").'</button>';
 			echo "<br/><label for=toallgrade class=form>Add/Replace to all grades:</label><span class=formright><input type=text size=3 id=\"toallgrade\" id=toallgrade onblur=\"this.value = doonblur(this.value);\"/>";
 			echo ' <input type=button value="Add" onClick="sendtoall(0,0);"/> <input type=button value="Multiply" onclick="sendtoall(0,1)"/> <input type=button value="Replace" onclick="sendtoall(0,2)"/></span><br class="form"/>';
@@ -748,6 +787,8 @@
 			echo '<td><div id="qafeedback" class="fbbox"></div></td><td>';
 		}
 		echo '<input type="button" value="Next" onclick="addsuggest()" /></td></tr>';
+		$score = [];
+		$feedback = [];
 		if ($gbItem=="new") {
 			$query = "SELECT imas_users.id,imas_users.LastName,imas_users.FirstName,imas_students.section,imas_students.locked,imas_students.code ";
 			$query .= "FROM imas_users,imas_students WHERE ";
@@ -755,12 +796,12 @@
 			$qarr = array(':cid'=>$cid);
 		} else {
 			$query2 = "SELECT userid,score,feedback FROM imas_grades WHERE gradetype='offline' AND gradetypeid=:gradetypeid ";
-			if ($_GET['grades']!='all') {
+			if ($grades!='all') {
 				$query2 .= "AND userid=:userid ";
 			}
 			$stm2 = $DBH->prepare($query2);
-			if ($_GET['grades']!='all') {
-				$stm2->execute(array(':gradetypeid'=>$gbItem, ':userid'=>$_GET['grades']));
+			if ($grades!='all') {
+				$stm2->execute(array(':gradetypeid'=>$gbItem, ':userid'=>$grades));
 			} else {
 				$stm2->execute(array(':gradetypeid'=>$gbItem));
 			}
@@ -778,9 +819,9 @@
 			}
 
 			$query = "SELECT imas_users.id,imas_users.LastName,imas_users.FirstName,imas_students.section,imas_students.locked,imas_students.code FROM imas_users,imas_students ";
-			if ($_GET['grades']!='all') {
+			if ($grades!='all') {
 				$query .= "WHERE imas_users.id=imas_students.userid AND imas_users.id=:userid AND imas_students.courseid=:cid";
-				$qarr = array(':userid'=>Sanitize::stripHtmlTags($_GET['grades']), ':cid'=>$cid);
+				$qarr = array(':userid'=>Sanitize::stripHtmlTags($grades), ':cid'=>$cid);
 			} else {
 				$query .= "WHERE imas_users.id=imas_students.userid AND imas_students.courseid=:cid";
 				$qarr = array(':cid'=>$cid);
@@ -838,7 +879,7 @@
 			if ($_SESSION['useed']==0) {
 				printf('<td><textarea cols=60 rows=1 id="feedback%d" name="feedback%d" aria-labelledby="un'.$i.'">%s</textarea></td>',
 					Sanitize::encodeStringForDisplay($row[0]), Sanitize::encodeStringForDisplay($row[0]),
-					Sanitize::encodeStringForDisplay($feedback[$row[0]]));
+					Sanitize::encodeStringForDisplay($feedback[$row[0]] ?? ''));
 			} else {
 				printf('<td><div class="fbbox" id="feedback%d" role="textbox" aria-labelledby="un'.$i.'">%s</div></td>',
 					Sanitize::encodeStringForDisplay($row[0]),

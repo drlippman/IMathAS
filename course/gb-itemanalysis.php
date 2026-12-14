@@ -5,19 +5,14 @@
 
 	$isteacher = isset($teacherid);
 	$istutor = isset($tutorid);
-	$cid = Sanitize::courseId($_GET['cid']);
-	$aid = Sanitize::onlyInt($_GET['aid']);
 	if (!$isteacher && !$istutor) {
 		echo "This page not available to students";
 		exit;
 	}
-	if (isset($_SESSION[$cid.'gbmode'])) {
-		$gbmode =  $_SESSION[$cid.'gbmode'];
-	} else {
-		$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-		$stm->execute(array(':courseid'=>$cid));
-		$gbmode = $stm->fetchColumn(0);
-	}
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+	require_once "../includes/gbmode.php";
+	$gbmode = loadGbMode($cid, false, false);
 	if (isset($_GET['stu']) && $_GET['stu']!='') {
 		$stu = Sanitize::onlyInt($_GET['stu']);
 	} else {
@@ -44,18 +39,19 @@
 	}
 
 	//Gbmode : Links NC Dates
-	$totonleft = floor($gbmode/1000)%10 ; //0 right, 1 left
-	$links = floor($gbmode/100)%10; //0: view/edit, 1 q breakdown
-	$hidenc = (floor($gbmode/10)%10)%4; //0: show all, 1 stu visisble (cntingb not 0), 2 hide all (cntingb 1 or 2)
-	$availshow = $gbmode%10; //0: past, 1 past&cur, 2 all
+	$totonleft = gbmodeGet($gbmode, 'totonleft'); //0 right, 1 left
+	$links = gbmodeGet($gbmode, 'links'); //0: view/edit, 1 q breakdown
+	$hidenc = gbmodeGet($gbmode, 'hidenc'); //0: show all, 1 stu visible (cntingb not 0), 2 hide all
+	$availshow = gbmodeGet($gbmode, 'availshow'); //0: past, 1 past&cur, 2 all, 3 past&attempted, 4 current only
 
 	$stm = $DBH->prepare("SELECT defpoints,name,itemorder,defoutcome,showhints,courseid,tutoredit FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-	list($defpoints, $aname, $itemorder, $defoutcome, $showhints, $assesscourseid, $tutoredit) = $stm->fetch(PDO::FETCH_NUM);
-	if ($assesscourseid != $cid) {
+	$row = $stm->fetch(PDO::FETCH_NUM);
+	if ($row === false || $row[5] != $cid) {
 		echo "Invalid assessment ID";
 		exit;
 	}
+	list($defpoints, $aname, $itemorder, $defoutcome, $showhints, $assesscourseid, $tutoredit) = $row;
 	if ($istutor && $tutoredit==2) {
 		require_once "../header.php";
 		echo "You not have access to view scores for this assessment";
@@ -176,9 +172,9 @@
 			$attempts[$ques] += $attp[$k];
 			$regens[$ques] += substr_count($bla[$k],'ReGen');
 			$qcnt[$ques] += 1;
-			$timeot[$k] = explode('~',$timeot[$k]);
+			$timeot[$k] = explode('~', $timeot[$k] ?? '');
 			$tcnt[$ques] += count($timeot[$k]);
-			$totsum = array_sum($timeot[$k]);
+			$totsum = array_sum(array_map('floatval', $timeot[$k]));
 			$timeontask[$ques] += $totsum;
 			$timeotthisstu += $totsum;
 
@@ -215,11 +211,11 @@
 	if ($notstarted==0) {
 		echo '<p>All students have started this assessment. ';
 	} else {
-		echo "<p><a href=\"#\" onclick=\"GB_show('Not Started','gb-itemanalysisdetail.php?cid=$cid&aid=$aid&qid=$qid&type=notstart',500,300);return false;\">$notstarted student".($notstarted>1?'s':'')."</a> ($nonstartedper%) ".($notstarted>1?'have':'has')." not started this assessment.  They are not included in the numbers below. ";
+		echo "<p><button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('Not Started','gb-itemanalysisdetail.php?cid=$cid&aid=$aid&type=notstart',500,300);return false;\">$notstarted student".($notstarted>1?'s':'')."</button> ($nonstartedper%) ".($notstarted>1?'have':'has')." not started this assessment.  They are not included in the numbers below. ";
 	}
 	echo '</p>';
 	//echo '<a href="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">View Score List</a>.</p>';
-	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=060417\"></script>\n";
+	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 	echo "<table class=gb id=myTable><thead>"; //<tr><td>Name</td>\n";
 	echo "<tr><th>#</th><th scope=\"col\">Question</th><th>Grade</th>";
 	//echo "<th scope=\"col\">Average Score<br/>All</th>";

@@ -53,18 +53,32 @@ if (isset($_POST['submit'])) {
 				$tag = Sanitize::stripHtmlTags($_POST['tagnew-'.$newcnt]);
 				$title = Sanitize::stripHtmlTags($_POST['txtnew-'.$newcnt]);
 				$qarr = [$cid, $datenew, $tag, $title];
-				if (!empty($_POST['repeat'.$newcnt])) {
-					foreach ($_POST['repeat'.$newcnt] as $daytorepeat) {
-						$dayoffset = ($daytorepeat - $dayofweek + 7)%7;
-						for ($i=($dayoffset==0)?1:0;$i<$_POST['repeatN'.$newcnt];$i++) {
-							$date = strtotime("+$dayoffset days +$i weeks", $datenew);
-							array_push($qarr, $cid, $date, $tag, $title);
+				$repeatvalid = true;
+				if (!empty($_POST['repeat'.$newcnt]) && is_array($_POST['repeat'.$newcnt])) {
+					if (!isset($_POST['repeatN'.$newcnt]) || !is_numeric($_POST['repeatN'.$newcnt])) {
+						$err .= _('Invalid repeat count; new item skipped. ');
+						$repeatvalid = false;
+					} else {
+						$repeatN = intval($_POST['repeatN'.$newcnt]);
+						foreach ($_POST['repeat'.$newcnt] as $daytorepeat) {
+							if (!is_numeric($daytorepeat)) {
+								$err .= _('Invalid repeat day; new item skipped. ');
+								$repeatvalid = false;
+								break;
+							}
+							$dayoffset = (intval($daytorepeat) - $dayofweek + 7)%7;
+							for ($i=($dayoffset==0)?1:0;$i<$repeatN;$i++) {
+								$date = strtotime("+$dayoffset days +$i weeks", $datenew);
+								array_push($qarr, $cid, $date, $tag, $title);
+							}
 						}
 					}
 				}
-				$ph = Sanitize::generateQueryPlaceholdersGrouped($qarr, 4);
-				$stm = $DBH->prepare("INSERT INTO imas_calitems (courseid,date,tag,title) VALUES $ph");
-				$stm->execute($qarr);
+				if ($repeatvalid) {
+					$ph = Sanitize::generateQueryPlaceholdersGrouped($qarr, 4);
+					$stm = $DBH->prepare("INSERT INTO imas_calitems (courseid,date,tag,title) VALUES $ph");
+					$stm->execute($qarr);
+				}
 			}  else {
 				$err .= sprintf(_('Error parsing date "%s"; new item skipped. '), Sanitize::encodeStringForDisplay($date));
 			}
@@ -105,8 +119,8 @@ $placeinhead .= '<script type="text/javascript">
 	var nextnewcnt = 0;
 	function addnewevent(date) {
 		var html = "<tr><td><span id=\"ne"+nextnewcnt+"\" class=\"sr-only\">New event "+(nextnewcnt+1)+"</span>";
-		html += "<input type=text size=10 id=\"datenew-"+nextnewcnt+"\" name=\"datenew-"+nextnewcnt+"\" aria-labelledby=\"ne"+nextnewcnt+"\"> ";
-		html += "<a href=\"#\" onClick=\"displayDatePicker(\'datenew-"+nextnewcnt+"\', this); return false\"><img src=\"'.$staticroot.'/img/cal.svg\" alt=\"Calendar\"/></a></td>";
+		html += "<input type=text class=dateinput id=\"datenew-"+nextnewcnt+"\" name=\"datenew-"+nextnewcnt+"\" aria-labelledby=\"ne"+nextnewcnt+"\"> ";
+		html += "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker(\'datenew-"+nextnewcnt+"\', this); return false\"><img src=\"'.$staticroot.'/img/cal.svg\" alt=\"Calendar\"/></button></td>";
 		html += "<td><input name=\"tagnew-"+nextnewcnt+"\" id=\"tagnew-"+nextnewcnt+"\" type=text size=8  aria-labelledby=\"ne"+nextnewcnt+"\"/></td>";
         html += "<td><input name=\"txtnew-"+nextnewcnt+"\" id=\"txtnew-"+nextnewcnt+"\" type=text size=80  aria-labelledby=\"ne"+nextnewcnt+"\"/>";
         html += "<button type=\"button\" onclick=\"togglerepeat(this)\" aria-controls=\"repeat"+nextnewcnt+"\" aria-expanded=\"false\">'._('Repeat').'</button>";
@@ -173,9 +187,9 @@ while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 	echo '<tr>';
 	$date = tzdate("m/d/Y",$row[1]);
 	echo "<td><span id=\"ee$cnt\" class=\"sr-only\">".sprintf('Event %d', $cnt).'</span>';
-	echo "<input type=text size=10 id=\"date" . Sanitize::onlyInt($row[0]) . "\" name=\"date".Sanitize::onlyInt($row[0])."\" value=\"";
+	echo "<input type=text class=dateinput id=\"date" . Sanitize::onlyInt($row[0]) . "\" name=\"date".Sanitize::onlyInt($row[0])."\" value=\"";
 	echo Sanitize::encodeStringForDisplay($date) . "\" oninput=\"txtchg()\" aria-labelledby=\"ee". $cnt . "\" /> ";
-	echo "<a href=\"#\" onClick=\"displayDatePicker('date".Sanitize::onlyInt($row[0])."', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></a></td>";
+	echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('date".Sanitize::onlyInt($row[0])."', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button></td>";
 	echo '<td><input name="tag['.Sanitize::onlyInt($row[0]).']" type=text size=8 value="'.Sanitize::encodeStringForDisplay($row[3]).'" oninput="txtchg()" aria-labelledby="ee'.$cnt.'"/></td>';
 	echo '<td><input name="txt['.Sanitize::onlyInt($row[0]).']" type=text size=80 value="'.Sanitize::encodeStringForDisplay($row[2]).'" oninput="txtchg()" aria-labelledby="ee'.$cnt.'"/></td>';
 	echo '<td><input type=checkbox name="del['.Sanitize::onlyInt($row[0]).']" aria-labelledby="ee'.$cnt.'"/></td>';
@@ -190,8 +204,8 @@ echo '<table class="gb" id="newEventsTable">
 </thead>
 <tbody>';
 $now = time();
-if (isset($_GET['addto'])) {
-	$date = tzdate("m/d/Y",$_GET['addto']);
+if (isset($_GET['addto']) && is_numeric($_GET['addto'])) {
+	$date = tzdate("m/d/Y",intval($_GET['addto']));
 } else if (isset($datenew)) {
 	$date = tzdate("m/d/Y",$datenew);
 } else  {
@@ -200,8 +214,8 @@ if (isset($_GET['addto'])) {
 echo '<script>$(function() { addnewevent("'.Sanitize::encodeStringForDisplay($date).'");});</script>';
 /*echo '<tr>';
 //echo '<td></td>';
-echo "<td><input type=text size=10 id=\"datenew-0\" name=\"datenew-0\" value=\"$date\" oninput=\"txtchg()\"/> ";
-echo "<a href=\"#\" onClick=\"displayDatePicker('datenew-0', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></a></td>";
+echo "<td><input type=text class=dateinput id=\"datenew-0\" name=\"datenew-0\" value=\"$date\" oninput=\"txtchg()\"/> ";
+echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('datenew-0', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button></td>";
 $cnt++;
 echo '<td><input name="tagnew-0" id="tagnew-0" type=text size=8 value="!" oninput="txtchg()" /></td>';
 echo '<td><input name="txtnew-0" id="txtnew-0" type=text size=80 value="" oninput="txtchg()" /></td>';

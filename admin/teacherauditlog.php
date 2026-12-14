@@ -20,7 +20,7 @@ function loadAssess() {
 }
 $forumnames = [];
 function loadForum() {
-    global $assessnames,$DBH,$cid;
+    global $forumnames,$DBH,$cid;
     $stm = $DBH->prepare('SELECT id,name FROM imas_forums WHERE courseid=?');
     $stm->execute([$cid]);
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -29,7 +29,7 @@ function loadForum() {
 }
 $exttoolnames = [];
 function loadExttool() {
-    global $assessnames,$DBH,$cid;
+    global $exttoolnames,$DBH,$cid;
     $stm = $DBH->prepare('SELECT id,title FROM imas_linkedtext WHERE courseid=?');
     $stm->execute([$cid]);
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -38,7 +38,7 @@ function loadExttool() {
 }
 $offlinenames = [];
 function loadOffline() {
-    global $assessnames,$DBH,$cid;
+    global $offlinenames,$DBH,$cid;
     $stm = $DBH->prepare('SELECT id,name FROM imas_gbitems WHERE courseid=?');
     $stm->execute([$cid]);
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -68,7 +68,11 @@ function getAllNames($allactions) {
             }
         } else if ($action['action'] == 'Unenroll') {
             $data = json_decode($action['metadata'], true);
-            $uids = array_merge($uids, explode(',', $data['unenrolled']));
+            // may be missing if metadata was truncated. Newer entries store an
+            // array of uid=>name; older ones a comma-separated string of uids
+            if (!empty($data['unenrolled']) && is_string($data['unenrolled'])) {
+                $uids = array_merge($uids, explode(',', $data['unenrolled']));
+            }
         }
     }
     $uids = array_values(array_unique($uids));
@@ -108,9 +112,20 @@ function mapMetadata($action) {
         $action['metadata'] = json_encode($data);
     } else if ($action['action'] == 'Unenroll') {
         $data = json_decode($action['metadata'], true);
-        $data['unenrolled'] = explode(',',$data['unenrolled']);
-        foreach ($data['unenrolled'] as $k=>$v) {
-            $data['unenrolled'][$k] = $stunames[$v] ?? $v;
+        if (!is_array($data) || !isset($data['unenrolled'], $data['grades'])) {
+            // bad or truncated metadata; leave as raw text
+            return $action;
+        }
+        if (is_string($data['unenrolled'])) { // old format: comma-separated uids
+            $data['unenrolled'] = explode(',',$data['unenrolled']);
+            foreach ($data['unenrolled'] as $k=>$v) {
+                $data['unenrolled'][$k] = $stunames[$v] ?? $v;
+            }
+        } else { // new format: uid=>name. Use stored names for the grades mapping too
+            foreach ($data['unenrolled'] as $uid=>$name) {
+                $stunames[$uid] = $name;
+            }
+            $data['unenrolled'] = array_values($data['unenrolled']);
         }
         $newgrades = [];
         foreach ($data['grades'] as $uid=>$grades) {
@@ -151,6 +166,9 @@ function mapMetadata($action) {
     ) {
         if (count($assessnames)==0) { loadAssess(); }
         $action['itemname'] = $assessnames[$action['itemid']] ?? '';
+    } else if ($action['action'] == 'Forum Settings Change') {
+        if (count($forumnames)==0) { loadForum(); }
+        $action['itemname'] = $forumnames[$action['itemid']] ?? '';
     } else if ($action['action'] == 'Question Settings Change') {
         $data = json_decode($action['metadata'], true);
         if (isset($data['aid'])) {
@@ -192,7 +210,7 @@ function mapMetadata($action) {
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Teacher Audit Log";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 if (isset($_GET['userid'])) {
     $uid = Sanitize::onlyInt($_GET['userid']);
     $curBreadcrumb = "$breadcrumbbase <a href=\"admin2.php\">Admin</a> &gt; <a href=\"userdetails.php?id=$uid\">User Details</a> &gt; ";
@@ -204,9 +222,9 @@ $curBreadcrumb .= "Teacher Audit Log\n";
 
 if (isset($_GET['id'])) {
 	$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=?");
-	$stm->execute(array(intval($_GET['id'])));
+	$stm->execute(array(Sanitize::onlyInt($_GET['id'])));
 	$courseid = $stm->fetchColumn(0);
-	if ($courseid === false || $courseid != $_GET['cid']) {
+	if ($courseid === false || $courseid != $cid) {
 		echo "Invalid ID";
 		exit;
 	}
@@ -287,13 +305,13 @@ if ($overwriteBody==1) {
             echo '<tr class="'.$c.'">';
             echo '<td>' . formatdate($action['created_at']) . '</td>';
             echo "<td><span class='pii-full-name'>";
-						echo Sanitize::encodeStringForDisplay($stunames[$action['userid']]);
+						echo Sanitize::encodeStringForDisplay($stunames[$action['userid']] ?? _('Unknown'));
 						echo " (" . Sanitize::onlyInt($action['userid']) . ')</span></td>';
             echo '<td>' . Sanitize::encodeStringForDisplay($action['action']) . '</td>';
             echo '<td>' . Sanitize::onlyInt($action['itemid']) . '</td>';
             echo '<td>' . Sanitize::encodeStringForDisplay($action['itemname'] ?? '') . '</td>';
             echo '</td>';
-            echo '<td><a href="#" onclick="GB_show(\'Details\',\'<span>' . Sanitize::encodeStringForDisplay(str_replace(',',', ',$action['metadata'])) . '</span>\'); return false;">Details</a></td>';
+            echo '<td><button type="button" class="linkbutton" onclick="GB_show(\'Details\',\'<span>' . Sanitize::encodeStringForDisplay(str_replace(',',', ',$action['metadata'])) . '</span>\'); return false;">Details</button></td>';
             echo '</tr>'."\n";
         }
         echo '</tbody></table>';

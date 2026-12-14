@@ -199,7 +199,7 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 8px 12px;
+  padding: 8px;
   display: flex;
   align-items: center;
   cursor: text;
@@ -415,15 +415,18 @@ body {
       .replace(/\\varnothing/g, '\\emptyset');
     if (window.parent && window.parent !== window) {
       window.parent.postMessage(
-        { mceAction: 'customAction', data: { type: 'mq:insert', latex: tidylatex, asciimath: MQtoAM(latex,true) } },
-        window.location.origin
+        { type: 'mq:insert', latex: tidylatex, asciimath: MQtoAM(latex,true) },
+        '*'
       );
     }
   }
 
+  // With the plugin, in the window that opened this palette. Checked by
+  // window, not origin: in a sandboxed question frame the two origins are
+  // opaque, and never match.
   window.addEventListener('message', function (e) {
-    if (e.origin !== window.location.origin) {
-      return; // reject anything not from the expected origin
+    if (e.source !== window.parent) {
+      return; // reject anything not from the plugin's window
     }
     if (!e.data) return;
     if (e.data.type === 'mq:setAsciimath') {
@@ -759,6 +762,7 @@ body {
     hat:      '<span class="mq-non-leaf"><span class="mq-hat-prefix">^</span><span class="mq-hat-stem"><var>x</var></span></span>',
     accdot:   '<span class="mq-non-leaf"><span class="mq-dot-recurring-inner"><span class="mq-dot-recurring">˙</span><var>x</var></span></span>',
     accddot:   '<span class="mq-non-leaf"><span class="mq-dot-recurring-inner"><span class="mq-dot-recurring">¨</span><var>x</var></span></span>',
+    defint:   '<span class="mq-int">∫</span><span class="mq-supsub mq-non-leaf mq-int-limits" style="vertical-align:4px;margin-left:1px;"><span class="mq-sup mq-empty" style="height:9px;width:5px;"></span><span class="mq-sub mq-empty" style="margin-top:3px;height:9px;width:5px;margin-left:-.25em"></span></span>',
 
     logBase:  '<var class="mq-operator-name">log</var><span class="mq-supsub mq-non-leaf"><span class="mq-sub mq-empty"></span></span>',
     ePow:     '<var>e</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup mq-empty"></span></span>',
@@ -1010,14 +1014,15 @@ body {
   // ── 6. Advanced ───────────────────────────────────────────────────────────
   var advBtns = [
     
-    writeBtnMove('∫', '\\int_{}^{}', 'Integral', ['Left', 'Down']),
     writeBtn('d/dx', '\\frac{d}{dx}', 'Derivative d/dx'),
     writeBtn('′', '\'', 'Prime'),
     cmdBtn(PR.accdot, 'dot', 'Dot'),
-
-    writeBtnMove('lim', '\\lim_{}', 'Limit', ['Left']),
-    writeBtn('→',      '\\to',                'Right arrow'),
     writeBtn('∞', '\\infty', 'Infinity'),
+
+    writeBtn('∫', '\\int', 'Integral'),
+    writeBtnMove(PR.defint, '\\int_{}^{}', 'Integral', ['Left', 'Down']),
+    writeBtnMove('lim', '\\lim_{x\\to}', 'Limit', ['Left']),
+    
     writeBtn('∇', '\\nabla', 'Nabla / gradient'),
 
     writeBtnMove('∑', '\\sum_{}^{}', 'Sum', ['Left', 'Down']),

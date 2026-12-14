@@ -20,8 +20,8 @@ function stddev($array){
   return sqrt($variance);
 }
 
-$cid = intval($_GET['cid']);
-$daid = intval($_GET['daid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$daid = Sanitize::onlyInt($_GET['daid'] ?? 0);
 
 if (!isset($teacherid)) {
 	echo 'You are not authorized to view this page';
@@ -98,7 +98,7 @@ while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 }
 $placeinhead = '<script type="text/javascript">function highlightrow(el) { el.setAttribute("lastclass",el.className); el.className = "highlight";}';
 $placeinhead .= 'function unhighlightrow(el) { el.className = el.getAttribute("lastclass");}</script>';
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=012811\"></script>\n";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 
 $pagetitle = _('Drill Assessment Results');
 require_once "../header.php";

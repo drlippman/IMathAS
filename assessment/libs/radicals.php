@@ -15,19 +15,21 @@ array_push($allowedmacros,"reduceradical","reduceradicalfrac","reduceradicalfrac
 //                   "disp", returns the string wrapped in backticks for display
 //                   "parts", returns an array of the parts:  array(4,5)
 function reduceradical($in,$root=2,$format="string") {
-	if (!is_finite($in) || !is_finite($root)) {
+	if (!is_numeric($in) || !is_finite($in) || !is_numeric($root) || !is_finite($root)) {
 		echo 'inputs to radicalfrac must be integers';
 		return;
 	}
+	$rootwasstr = is_string($root);
 	$in = (int)round($in);
+	$root = (int)round($root);
 	$err = false;
-	if ($in > 1E10) {
+	if (abs($in) > 1E10) {
 		if ($GLOBALS['myrights'] > 10) {
 			echo 'Input to reduceradical was too large';
 		}
 		$err = true;
 	} else if ($root==0) {
-		if (is_string($root)) {
+		if ($rootwasstr) {
 			echo "can't provide a string as the root value - check your parameters";
 		} else {
 			echo "can't take the zero'th root";
@@ -58,8 +60,6 @@ function reduceradical($in,$root=2,$format="string") {
 		}
 	}
 
-	$root = (int)round($root);
-
     $iscomplex = false;
     $sign = '';
 	if ($in<0) {
@@ -71,30 +71,22 @@ function reduceradical($in,$root=2,$format="string") {
 	} 
 
 	$in = abs($in);
-	$max = 	pow($in,1/$root);
 	$out = 1;
+	if ($root == 1) {
+		$out = $in;
+		$in = 1;
+	} else {
+		$max = pow($in,1/$root);
 
-	//look for biggest perfect power first
-	// swapped out for method below
-	/*for ($i=floor($max+.01);$i>1 && $in>1;$i--) {
-		$cnt++;
-		if ($in%(pow($i,$root))==0) {
-			$out *= $i;
-			$in /= pow($i,$root);
-			//echo "at $i in $in ";
-			$i = min($i, floor(pow($in,1/$root)+.01));
-			//echo "new i $i.";
-		}
-	}*/
-
-	$i = 2;
-	while ($i<=$max && $in>1) {
-		if ($in%(pow($i,$root))==0) {
-			$out *= $i;
-			$in /= pow($i,$root);
-			$max /= $i; 
-		} else {
-			$i += ($i>2)?2:1;
+		$i = 2;
+		while ($i<=$max && $in>1) {
+			if ($in%(pow($i,$root))==0) {
+				$out *= $i;
+				$in /= pow($i,$root);
+				$max /= $i; 
+			} else {
+				$i += ($i>2)?2:1;
+			}
 		}
 	}
 
@@ -136,11 +128,12 @@ function reduceradical($in,$root=2,$format="string") {
 //                   "disp", returns the string wrapped in backticks for display
 //                   "parts", returns an array of the parts:  array(4,5,2)
 function reduceradicalfrac($n,$rootnum,$d,$root=2,$format="string") {
-	if (!is_finite($n) || !is_finite($rootnum) || !is_finite($d) || !is_finite($root)) {
+	if (!is_numeric($n) || !is_finite($n) || !is_numeric($rootnum) || !is_finite($rootnum) ||
+		!is_numeric($d) || !is_finite($d) || !is_numeric($root) || !is_finite($root)) {
 		echo 'inputs to reduceradicalfrac must be integers';
 		return 0;
 	}
-	if ($rootnum > 10000000) {
+	if (abs($rootnum) > 10000000) {
 		if ($GLOBALS['myrights'] > 10) {
 			echo 'Input to reduceradicalfrac was too large';
 		}
@@ -158,7 +151,11 @@ function reduceradicalfrac($n,$rootnum,$d,$root=2,$format="string") {
 	$n = intval($n);
 	$rootnum = intval($rootnum);
     $d = intval($d);
-	$root = intval($root);
+	$root = (int)round($root);
+	if ($root <= 0 || $d == 0) {
+		echo 'invalid root or denominator in reduceradicalfrac';
+		return 0;
+	}
 	list($rootA,$in) = reduceradical($rootnum,$root,"parts");
 	$n *= $rootA;
 	$g = gcd($n,$d);
@@ -218,6 +215,17 @@ function reduceradicalfrac($n,$rootnum,$d,$root=2,$format="string") {
 //                   "disp", returns the string wrapped in backticks for display
 //                   "parts", returns an array of the parts:  array(2,3,5)
 function reduceradicalfrac2($n,$d,$rootdenom,$rat=false,$root=2,$format="string") {
+	if (!is_numeric($n) || !is_finite($n) || !is_numeric($d) || !is_finite($d) ||
+		!is_numeric($rootdenom) || !is_finite($rootdenom) || !is_numeric($root) || !is_finite($root)) {
+		echo 'inputs to reduceradicalfrac2 must be integers';
+		return '';
+	}
+	if (abs($rootdenom) > 1E10) {
+		if ($GLOBALS['myrights'] > 10) {
+			echo 'Input to reduceradicalfrac2 was too large';
+		}
+		return '';
+	}
 	if ($rat==true) {
 		return reduceradicalfrac($n, pow($rootdenom, $root-1), $d*$rootdenom, $root, $format);
 	}
@@ -275,12 +283,28 @@ function reduceradicalfrac2($n,$d,$rootdenom,$rat=false,$root=2,$format="string"
 //                   "disp", returns the string wrapped in backticks for display
 //                   "parts", returns an array of the reduced parts [wholenum,rootnum,wholedenom,rootdenom,root]
 function reduceradicalfrac3($n,$rootnum,$d,$rootdenom,$rat=false,$rootn=2,$rootd=2,$format="string") {
+	if (!is_numeric($rootn) || !is_finite($rootn) || !is_numeric($rootd) || !is_finite($rootd) ||
+		!is_numeric($rootnum) || !is_finite($rootnum) || !is_numeric($rootdenom) || !is_finite($rootdenom) ||
+		!is_numeric($n) || !is_finite($n) || !is_numeric($d) || !is_finite($d)) {
+		echo 'inputs to reduceradicalfrac3 must be integers';
+		return 0;
+	}
+	$rootn = (int)round($rootn);
+	$rootd = (int)round($rootd);
+	if ($rootn <= 0 || $rootd <= 0 || $d == 0 || $rootdenom == 0) {
+		echo 'invalid root or denominator in reduceradicalfrac3';
+		return 0;
+	}
 	if ($rootn == $rootd) {
         $root = $rootn;
     } else { // give common root
         $root = lcm($rootn,$rootd);
         $rootnum = pow($rootnum, $root/$rootn);
         $rootdenom = pow($rootdenom, $root/$rootd);
+    }
+    if (!is_finite($rootnum) || !is_finite($rootdenom) || abs($rootnum) > 1E10 || abs($rootdenom) > 1E10) {
+        echo 'Input to reduceradicalfrac3 was too large';
+        return 0;
     }
     if ($rat) {
         $d *= $rootdenom;

@@ -3,6 +3,7 @@
 	//(c) 2006 David Lippman
 
 	require_once "../init.php";
+	require_once "../includes/ContentTrack.php";
 
 
 	if ($cid!=0 && !isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
@@ -27,7 +28,7 @@
 		$filterstu = 0;
 	}
 
-	$cid = Sanitize::courseId($_GET['cid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 	$page = Sanitize::onlyInt($_GET['page'] ?? 0);
 	$type = Sanitize::simpleString($_GET['type'] ?? '');
 
@@ -39,7 +40,7 @@
 	}
 
 	if (isset($_GET['markunread'])) {
-		$msg = Sanitize::onlyInt($_GET['msgid']);
+		$msg = Sanitize::onlyInt($_GET['msgid'] ?? 0);
 		$stm = $DBH->prepare("UPDATE imas_msgs SET viewed=0 WHERE id=:id and viewed>0 AND msgto=:msgto");
 		$stm->execute(array(':id'=>$msg, ':msgto'=>$userid));
 		if ($type=='new') {
@@ -80,7 +81,12 @@
 
 
 
-	$msgid = Sanitize::onlyInt($_GET['msgid']);
+	$msgid = Sanitize::onlyInt($_GET['msgid'] ?? 0);
+	if ($msgid <= 0) {
+		echo "Message not found";
+		require_once "../footer.php";
+		exit;
+	}
 	$query = "SELECT imas_msgs.*,imas_users.LastName,imas_users.FirstName,imas_users.email,imas_users.hasuserimg,imas_students.section,imas_students.id as stuid ";
 	if ($type=='sent') {
 		$query .= "FROM imas_msgs LEFT JOIN imas_users ON imas_msgs.msgto=imas_users.id ";
@@ -149,6 +155,10 @@
 			$stm->execute(array(':name'=>$aname, ':name2'=>htmlentities($aname), ':courseid'=>$line['courseid']));
 			$adata = $stm->fetch(PDO::FETCH_ASSOC);
 			if ($adata !== false) {
+				require_once "../includes/sectiondates.php";
+				$secv = applySectionAssessDates($line['courseid'], $adata['id'], getStudentSection($line['courseid'], $line['msgfrom']),
+					array('startdate'=>$adata['startdate'], 'enddate'=>$adata['enddate'], 'LPcutoff'=>$adata['LPcutoff']));
+				$adata = array_merge($adata, $secv);
 				$due = $adata['enddate'];
 
 				//list($aid,$due) = $stm->fetch(PDO::FETCH_NUM);
@@ -198,9 +208,9 @@
 	}
 	echo "</td></tr>";
 	echo "</tbody></table>";
-	echo "<div style=\"border: 1px solid #000; margin: 10px; padding: 10px;\">";
+	echo "<div class=\"usercontent\" style=\"border: 1px solid #000; margin: 10px; padding: 10px;\">";
 	if (($p = strpos($line['message'],'<hr'))!==false) {
-		$line['message'] = substr($line['message'],0,$p).'<a href="#" class="small" onclick="showtrimmed(this);return false;">[Show trimmed content]</a><div id="trimmed" style="display:none;">'.substr($line['message'],$p).'</div>';
+		$line['message'] = substr($line['message'],0,$p).'<button type="button" class="linkbutton small" onclick="showtrimmed(this);return false;">[Show trimmed content]</button><div id="trimmed" style="display:none;">'.substr($line['message'],$p).'</div>';
 	}
 	echo filter($line['message']);
 	echo "</div>";
@@ -275,13 +285,7 @@
 		(($msgmonitor&1) == 1 || $line['stuid'] == null)	
 	) {
 		// regular view and probably a student
-		$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-		$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$line['courseid'],
-			':type'=>'msgview',
-			':typeid'=>$msgid, ':viewtime'=>time()
-		));
+		ContentTrack::add($userid, $line['courseid'], 'msgview', $msgid);
 	}
 	echo '<p>&nbsp;</p>';
 	require_once "../footer.php";

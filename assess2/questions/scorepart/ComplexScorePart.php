@@ -33,7 +33,7 @@ class ComplexScorePart implements ScorePart
 
         $defaultreltol = .0015;
 
-        $optionkeys = ['answer', 'reltolerance', 'abstolerance', 'scoremethod', 
+        $optionkeys = ['overridescore', 'answer', 'reltolerance', 'abstolerance', 'scoremethod', 
             'answerformat', 'requiretimes', 'requiretimeslistpart', 'ansprompt'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
@@ -183,6 +183,7 @@ class ComplexScorePart implements ScorePart
         }
 
         $ganumarr = array();
+        $ganormarr = array();
         foreach ($gaarr as $j => $givenans) {
             if (in_array('allowjcomplex', $ansformats)) {
                 $givenans = str_replace('j','i',$givenans);
@@ -206,6 +207,10 @@ class ComplexScorePart implements ScorePart
                 }
             }
             $ganumarr[] = $gaparts;
+            if ($checkSameform) {
+                // keep normalized forms parallel to $ganumarr
+                $ganormarr[] = $normalizedGivenAnswers[$j] ?? '';
+            }
         }
         if ($anstype == 'calccomplex' && !$hasNumVal) {
             $givenansval = [];
@@ -214,6 +219,9 @@ class ComplexScorePart implements ScorePart
             }
             $givenansval = implode(',', $givenansval);
             $scorePartResult->setLastAnswerAsNumber($givenansval);
+        }
+        if (isset($overridescore) && is_numeric($overridescore)) {
+            return $scorePartResult;
         }
         $answer = makepretty($answer);
         $anarr = array_map('trim', explode(',', $answer));
@@ -241,7 +249,7 @@ class ComplexScorePart implements ScorePart
             $annumarr[] = $ansparts;
             if ($checkSameform) {
                 $anfunc = parseMathQuiet($answer, 'i');
-                $normalizedAnswers[] = $anfunc->normalizeTreeString();
+                $normalizedAnswers[] = ($anfunc === false) ? '' : $anfunc->normalizeTreeString();
             }
         }
         if (count($ganumarr) == 0) {
@@ -267,8 +275,8 @@ class ComplexScorePart implements ScorePart
                         }
                     }
                 }
-                if ($checkSameform && $normalizedAnswers[$ai] != $normalizedGivenAnswers[$j]) {
-                    break;
+                if ($checkSameform && $normalizedAnswers[$ai] != $ganormarr[$j]) {
+                    continue;
                 }
                 if ($i == count($ansparts)) {
                     $correct += 1;
@@ -278,6 +286,9 @@ class ComplexScorePart implements ScorePart
             }
             if ($foundloc > -1) {
                 array_splice($ganumarr, $foundloc, 1); // remove from list
+                if ($checkSameform) {
+                    array_splice($ganormarr, $foundloc, 1);
+                }
                 if (count($ganumarr) == 0) {
                     break;
                 }

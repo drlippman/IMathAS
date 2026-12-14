@@ -16,21 +16,33 @@
 
  $stm = $DBH->prepare("SELECT itemorder,blockcnt FROM imas_courses WHERE id=:id");
  $stm->execute(array(':id'=>$cid));
- list($itemorder,$blockcnt) = $stm->fetch(PDO::FETCH_NUM);
+ $row = $stm->fetch(PDO::FETCH_NUM);
+ if ($row === false) {
+	 echo '0:Invalid course';
+	 exit;
+ }
+ list($itemorder,$blockcnt) = $row;
  $items = unserialize($itemorder);
 
  $stm = $DBH->prepare("SELECT id FROM imas_items WHERE courseid=?");
  $stm->execute([$cid]);
  $allCourseItems = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
 
- $order = json_decode($_POST['order'], true);
- $newblocks = [];
- $newitems = additems2($order);
-
- if (md5($itemorder)!=$_POST['checkhash']) {
+ $order = json_decode(Sanitize::onlyString($_POST['order']), true);
+ if (!is_array($order)) {
+	 echo '0:'._('Error: Some item data was not sent correctly. Please try again.');
+	 exit;
+ }
+ if (!isset($_POST['checkhash']) || md5($itemorder)!=$_POST['checkhash']) {
  	 echo '0:'._('Error: Items have changed in the course, perhaps in another window, since this page was loaded. Refresh the page to load changes and try again.');
  	 exit;
- } else if (countitems($items) != countitems($newitems) - count($newblocks)) {
+ }
+
+ $newblocks = [];
+ $badstructure = false;
+ $newitems = additems2($order);
+
+ if ($badstructure || countitems($items) != countitems($newitems) - count($newblocks)) {
  	 echo '0:'._('Error: Some item data was not sent correctly. Please try again.');
  	 exit;
  }
@@ -81,17 +93,24 @@
  }
 
 function additems2($arr) {
-  global $items, $blockcnt, $newblocks, $allCourseItems;
+  global $items, $blockcnt, $newblocks, $allCourseItems, $badstructure;
   $outitems = array();
   foreach ($arr as $id=>$item) {
     if (strpos($item['id'],'-')!==false) { //is block
       $blocktree = explode('-',$item['id']);
       $sub = $items;
       for ($i=1;$i<count($blocktree)-1;$i++) {
-        $sub = $sub[$blocktree[$i]-1]['items'];
+        $bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+        $sub = (isset($sub[$bidx]) && is_array($sub[$bidx]) && isset($sub[$bidx]['items']) && is_array($sub[$bidx]['items'])) ? $sub[$bidx]['items'] : null;
+        if (!is_array($sub)) { break; }
       }
 
-      $block = $sub[$blocktree[count($blocktree)-1]-1];
+      $lastidx = Sanitize::onlyInt($blocktree[count($blocktree)-1]) - 1;
+      $block = is_array($sub) ? ($sub[$lastidx] ?? null) : null;
+      if (!is_array($block)) { // block not found; course structure out of sync
+        $badstructure = true;
+        continue;
+      }
       if (!empty($_POST['B' . $item['id']])) {
         $block['name'] = htmlentities($_POST['B' . $item['id']]);
       }

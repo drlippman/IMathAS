@@ -54,8 +54,19 @@ window.MathJax = {
                     }
                 }
             });
+            const proto = MathJax._.ui.menu.Menu.Menu.prototype;
+            const merge = proto.mergeUserSettings;
+            proto.mergeUserSettings = function () {
+                const renderer = this.settings.renderer;  // page's choice
+                merge.call(this);
+                this.settings.renderer = renderer;
+            };
         }
         MathJax.startup.defaultReady();
+        if (mathjaxdisp > 8) {
+            const doc = MathJax.startup.document;
+            doc.menu.menu.findID('Settings', 'Renderer').disable();
+        }
         MathJax.startup.promise.then(sendLTIresizemsg);
         }
     }
@@ -67,6 +78,7 @@ if (mathjaxdisp == 8) {
 } else if (mathjaxdisp > 8) { // MJ4
     window.MathJax.loader.load.push("a11y/explorer");
     //window.MathJax.loader.load.push("ui/no-dark-mode");
+    window.MathJax.options.sre = {style:"Fraction_GeneralEndFrac"};
 }
 if (uselocaljs) {
     window.MathJax.output.fontPath = staticroot+'/javascript/mathjax4/mathjax-newcm-font';

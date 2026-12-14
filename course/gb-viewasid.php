@@ -5,6 +5,7 @@
 	require_once "../init.php";
 	require_once "../includes/filehandler.php";
   require_once "../includes/TeacherAuditLog.php";
+  require_once "../includes/ContentTrack.php";
 
 //Look to see if a hook file is defined, and include if it is
 if (isset($CFG['hooks']['course/gb-viewasid'])) {
@@ -20,11 +21,13 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 	}
 	$cid = Sanitize::courseId($_GET['cid']);
 	if (!isset($_GET['asid'])) {
-		echo '<html>Error - invalid assessment session ID</html>';
+		echo '<html lang="en"><body>Error - invalid assessment session ID</body></html>';
+		exit;
 	} else if ($_GET['asid']=='new' && $isteacher) {
 		$asid = 'new';
 	} else {
 		$asid = Sanitize::onlyInt($_GET['asid']);
+		require_once "../includes/checkdata.php";
 		$stm = $DBH->prepare("SELECT ias.userid,ia.courseid 
 			FROM imas_assessment_sessions AS ias
 			JOIN imas_assessments AS ia ON ia.id=ias.assessmentid
@@ -33,7 +36,8 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		$testdata = $stm->fetch(PDO::FETCH_ASSOC);
 		if ($testdata === false ||
 			(isset($studentid) && $testdata['userid'] != $userid) ||
-			(!isset($studentid) && $testdata['courseid'] != $cid)
+			(!isset($studentid) && $testdata['courseid'] != $cid) ||
+			(isset($tutorid) && !tutor_can_access_user($testdata['userid'], $cid))
 		) {
 			echo 'Invalid asid';
 			exit;
@@ -47,13 +51,8 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 	}
 
 	if ($isteacher || $istutor) {
-		if (isset($_SESSION[$cid.'gbmode'])) {
-			$gbmode =  $_SESSION[$cid.'gbmode'];
-		} else {
-			$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-			$stm->execute(array(':courseid'=>$cid));
-			$gbmode = $stm->fetchColumn(0);
-		}
+		require_once "../includes/gbmode.php";
+		$gbmode = loadGbMode($cid, false, false);
 		if (isset($_GET['stu']) && $_GET['stu']!='') {
 			$stu = Sanitize::onlyInt($_GET['stu']);
 		} else {
@@ -65,10 +64,10 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$from = 'gb';
 		}
 		//Gbmode : Links NC Dates
-		$totonleft = floor($gbmode/1000)%10 ; //0 right, 1 left
-		$links = ((floor($gbmode/100)%10)&1); //0: view/edit, 1 q breakdown
-		$hidenc = (floor($gbmode/10)%10)%4; //0: show all, 1 stu visisble (cntingb not 0), 2 hide all (cntingb 1 or 2)
-		$availshow = $gbmode%10; //0: past, 1 past&cur, 2 all
+		$totonleft = gbmodeGet($gbmode, 'totonleft'); //0 right, 1 left
+		$links = gbmodeGet($gbmode, 'links'); //0: view/edit, 1 q breakdown
+		$hidenc = gbmodeGet($gbmode, 'hidenc'); //0: show all, 1 stu visible (cntingb not 0), 2 hide all
+		$availshow = gbmodeGet($gbmode, 'availshow'); //0: past, 1 past&cur, 2 all, 3 past&attempted, 4 current only
 		if (isset($_GET['links'])) {
 			$links = intval($_GET['links']);
 		}
@@ -83,17 +82,17 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 
 
 	if ($asid=="new" && $isteacher) {
-		$aid = Sanitize::onlyInt($_GET['aid']);
+		$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 		//student could have started, so better check to make sure it still doesn't exist
-		$stm = $DBH->prepare("SELECT id FROM imas_assessment_sessions WHERE userid=:userid AND assessmentid=:assessmentid ORDER BY id");
-		$stm->execute(array(':userid'=>$get_uid, ':assessmentid'=>$aid));
+		$stm = $DBH->prepare("SELECT ias.id FROM imas_assessment_sessions AS ias JOIN imas_assessments AS ia ON ia.id=ias.assessmentid WHERE ias.userid=:userid AND ias.assessmentid=:assessmentid AND ia.courseid=:courseid ORDER BY ias.id");
+		$stm->execute(array(':userid'=>$get_uid, ':assessmentid'=>$aid, ':courseid'=>$cid));
 		$asid = $stm->fetchColumn(0);
 		if ($asid !== false) {
 		} else {
 			$stm = $DBH->prepare("SELECT * FROM imas_assessments WHERE id=:id");
 			$stm->execute(array(':id'=>$aid));
 			$adata = $stm->fetch(PDO::FETCH_ASSOC);
-			if ($adata['courseid'] != $cid) {
+			if ($adata === false || $adata['courseid'] != $cid) {
 				echo "Invalid assessment ID";
 				exit;
 			}
@@ -154,7 +153,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			}
 		}
 		header('Location: ' . $GLOBALS['basesiteurl'] ."/course/gb-viewasid.php?stu=$stu&asid=$asid&from=$from&cid=$cid&uid=$get_uid");
-
+		exit;
 	}
 	//PROCESS ANY TODOS
 	if (isset($_REQUEST['clearattempt']) && $isteacher) {
@@ -583,7 +582,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		$_SESSION['coursetheme'] = $coursetheme;
 		$_SESSION['isteacher'] = $isteacher;
 		if ($isteacher || $istutor) {
-			$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=090725"></script>';
+			$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=120926"></script>';
 			require_once "../includes/rubric.php";
 			$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
 			if ($_SESSION['useed']!=0) {
@@ -602,7 +601,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 				$query .= "WHERE agroupid=:qval AND assessmentid=:assessmentid";
 			} else { exit; }
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':starttime'=>$_GET['starttime'], ':assessmentid'=>$qp[2], ':qval'=>$qp[1]));
+			$stm->execute(array(':starttime'=>Sanitize::onlyInt($_GET['starttime']), ':assessmentid'=>$qp[2], ':qval'=>$qp[1]));
 		}
 		$query = "SELECT imas_assessments.name,imas_assessments.timelimit,imas_assessments.defpoints,imas_assessments.tutoredit,imas_assessments.defoutcome,";
 		$query .= "imas_assessments.showhints,imas_assessments.deffeedback,imas_assessments.startdate,imas_assessments.enddate,imas_assessments.LPcutoff,imas_assessments.allowlate,imas_assessment_sessions.* ";
@@ -628,10 +627,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		}
 
 		if (!$isteacher && !$istutor) {
-			$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-			$query .= "(:userid, :courseid, 'gbviewasid', :typeid, :viewtime)";
-			$stm = $DBH->prepare($query);
-			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':typeid'=>$line['assessmentid'], ':viewtime'=>$now));
+			ContentTrack::add($userid, $cid, 'gbviewasid', $line['assessmentid'], '', $now);
 		}
 
 		echo "<div class=breadcrumb>$breadcrumbbase ";
@@ -762,6 +758,11 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			}
 			echo '</p>';
 		}
+		// section dates are the base dates for this student
+		require_once "../includes/sectiondates.php";
+		$secv = applySectionAssessDates($cid, $line['assessmentid'], getStudentSection($cid, $get_uid),
+			array('startdate'=>$line['startdate'], 'enddate'=>$line['enddate'], 'LPcutoff'=>$line['LPcutoff']));
+		$line['startdate'] = $secv['startdate']; $line['enddate'] = $secv['enddate']; $line['LPcutoff'] = $secv['LPcutoff'];
 		$saenddate = $line['enddate'];
 		unset($exped);
 
@@ -826,12 +827,12 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		echo "<form id=\"mainform\" method=post action=\"gb-viewasid.php?stu=$stu&cid=$cid&from=$from&asid={$asid}&links=$links&update=true\">\n";
 
 		if ($isteacher) {
-			echo "<div class=\"cpmid\"><a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid={$asid}&from=$from&uid=$get_uid&clearattempt=true\" onmouseover=\"tipshow(this,'Clear everything, resetting things like the student never started.  Student will get new versions of questions.')\" onmouseout=\"tipout()\">Clear Attempt</a> | ";
-			echo "<a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid={$asid}&from=$from&uid=$get_uid&clearscores=true\" onmouseover=\"tipshow(this,'Clear scores and attempts, but keep same versions of questions')\" onmouseout=\"tipout()\">Clear Scores</a> | ";
-			echo "<a href=\"#\" onclick=\"markallfullscore();$('#uppersubmit').show();return false;\" onmouseover=\"tipshow(this,'Change all scores to full credit')\" onmouseout=\"tipout()\">All Full Credit</a> ";
+			echo "<div class=\"cpmid\"><a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid={$asid}&from=$from&uid=$get_uid&clearattempt=true\" data-tip=\"Clear everything, resetting things like the student never started.  Student will get new versions of questions.\">Clear Attempt</a> | ";
+			echo "<a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid={$asid}&from=$from&uid=$get_uid&clearscores=true\" data-tip=\"Clear scores and attempts, but keep same versions of questions\">Clear Scores</a> | ";
+			echo "<button type=\"button\" class=\"linkbutton\" onclick=\"markallfullscore();$('#uppersubmit').show();return false;\" data-tip=\"Change all scores to full credit\">All Full Credit</button> ";
 			echo '<input style="display:none;" id="uppersubmit" type="submit" value="Record Changed Grades"> | ';
-			echo "<a href=\"$imasroot/assessment/showtest.php?cid=$cid&id={$line['assessmentid']}&actas=$get_uid\" onmouseover=\"tipshow(this,'Take on role of this student, bypassing date restrictions, to submit answers')\" onmouseout=\"tipout()\">View as student</a> | ";
-			echo "<a href=\"$imasroot/assessment/printtest.php?cid=$cid&asid={$asid}\" target=\"_blank\" onmouseover=\"tipshow(this,'Pull up a print version of this student\'s assessment')\" onmouseout=\"tipout()\">Print Version</a> ";
+			echo "<a href=\"$imasroot/assessment/showtest.php?cid=$cid&id={$line['assessmentid']}&actas=$get_uid\" data-tip=\"Take on role of this student, bypassing date restrictions, to submit answers\">View as student</a> | ";
+			echo "<a href=\"$imasroot/assessment/printtest.php?cid=$cid&asid={$asid}\" target=\"_blank\" data-tip=\"Pull up a print version of this student's assessment\">Print Version</a> ";
 
 			echo "</div>\n";
 		}
@@ -1038,7 +1039,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			echo "in {$attempts[$i]} attempt(s) ";
 			if ($isteacher || $istutor) {
 				if (empty($feedback["Q$i"])) {
-					echo '<a href="#" onclick="return revealfb('.$i.',true);" id="fb-'.$i.'-add">Add Feedback</a>';
+					echo '<button type="button" class="linkbutton" onclick="return revealfb('.$i.',true);" id="fb-'.$i.'-add">Add Feedback</button>';
 					echo '<span id="fb-'.$i.'-wrap" style="display:none;">';
 				} else {
 					echo '<span id="fb-'.$i.'-wrap">';
@@ -1068,13 +1069,13 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 						}
 					}
 
-					echo 'Quick grade: <a href="#" class="quickgrade" onclick="quickgrade('.$i.',0,\'scorebox\','.count($prts).',['.implode(',',$answeights[$questions[$i]]).']);return false;">Full credit all parts</a>';
+					echo 'Quick grade: <button type="button" class="linkbutton quickgrade" onclick="quickgrade('.$i.',0,\'scorebox\','.count($prts).',['.implode(',',$answeights[$questions[$i]]).']);return false;">Full credit all parts</button>';
 					if (count($togr)>0) {
 						$togr = implode(',',$togr);
-						echo ' | <a href="#" onclick="quickgrade('.$i.',1,\'scorebox\',['.$togr.'],['.implode(',',$answeights[$questions[$i]]).']);return false;">Full credit all manually-graded parts</a>';
+						echo ' | <button type="button" class="linkbutton" onclick="quickgrade('.$i.',1,\'scorebox\',['.$togr.'],['.implode(',',$answeights[$questions[$i]]).']);return false;">Full credit all manually-graded parts</button>';
 					}
 				} else if ($canedit) {
-					echo 'Quick grade: <a class="quickgrade" href="#" onclick="quicksetscore(\'scorebox'.$i.'\','.$pts[$questions[$i]].');return false;">Full credit</a>';
+					echo 'Quick grade: <button type="button" class="linkbutton quickgrade" onclick="quicksetscore(\'scorebox'.$i.'\','.$pts[$questions[$i]].');return false;">Full credit</button>';
 				}
 				$laarr = explode('##',$lastanswers[$i]);
 
@@ -1286,10 +1287,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		}
 
 		if (!$isteacher && !$istutor) {
-			$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-			$query .= "(:userid, :courseid, 'gbviewasid', :typeid, :viewtime)";
-			$stm = $DBH->prepare($query);
-			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':typeid'=>$line['assessmentid'], ':viewtime'=>$now));
+			ContentTrack::add($userid, $cid, 'gbviewasid', $line['assessmentid'], '', $now);
 		}
 
 		$scores = array();
@@ -1616,7 +1614,7 @@ function prepchoicedisp($v,$choicesdata) {
 			$sh = substr($sh,0,15).'...';
 		}
 		if ($sh!=$c) {
-			$choicesdata[1][$k] = '<span onmouseover="tipshow(this,\''.Sanitize::encodeStringForDisplay(trim(str_replace("\n",' ',$c))).'\')" onmouseout="tipout()">'.Sanitize::encodeStringForDisplay($sh).'</span>';
+			$choicesdata[1][$k] = '<span data-tip="'.Sanitize::encodeStringForDisplay(trim(str_replace("\n",' ',$c))).'">'.Sanitize::encodeStringForDisplay($sh).'</span>';
 		}
 	}
 	if ($choicesdata[0]=='choices') {

@@ -25,13 +25,15 @@ $stm->execute(array(':id'=>$cid));
 $items = unserialize($stm->fetchColumn(0));
 
 $exceptions = array();
+$sectionExceptions = array(); // section dates, widen block windows like exceptions do
 if (!$viewall && isset($studentinfo['latepasses'])) {
 	$exceptions = loadExceptions($cid, $userid);
+	$sectionExceptions = loadSectionItemDates($cid, currentDateSection());
 	require_once "../includes/exceptionfuncs.php";
 	$exceptionfuncs = new ExceptionFuncs($userid, $cid, true, $studentinfo['latepasses'], $latepasshrs);
 }
 //update block start/end dates to show blocks containing items with exceptions
-if (count($exceptions)>0) {
+if (count($exceptions)>0 || !empty($sectionExceptions)) {
 	upsendexceptions($items);
 }
 

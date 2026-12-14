@@ -7,7 +7,7 @@ viewed: 0 unread, 1 read
 deleted: 0 not deleted, 1 deleted by sender, 2 deleted by reader
 tagged: 0 no, 1 yes
 
-If deleted on both ends, delete from DB
+If deleted on both ends, dein msglist, could $cidP end up being an invalid course? maybe need check after msgset query?lete from DB
 
 	*/
 require_once "../init.php";
@@ -28,12 +28,16 @@ $istutor = isset($tutorid);
 $cansendmsgs = false;
 $threadsperpage = intval($listperpage);
 
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
 if (!isset($_GET['page']) || $_GET['page'] == '') {
 	$page = 1;
 } else {
-	$page = Sanitize::onlyInt($_GET['page']);
+	// cap to prevent (page-1)*perpage overflowing to a float in LIMIT
+	$page = min(100000, Sanitize::onlyInt($_GET['page']));
+	if ($page < -2 || $page == 0) {
+		$page = 1;
+	}
 }
 if ($page == -1) {
 	$limittonew = 1;
@@ -46,7 +50,7 @@ if ($page == -2) {
 	$limittotagged = 0;
 }
 if (isset($_GET['filtercid'])) {
-	$filtercid = intval($_GET['filtercid']);
+	$filtercid = Sanitize::onlyInt($_GET['filtercid']);
 	if ($filtercid > 0 && !check_user_in_course($userid, $filtercid)) {
 		echo 'Invalid filter course';
 		exit;
@@ -57,14 +61,14 @@ if (isset($_GET['filtercid'])) {
 	$filtercid = 0;
 }
 if (isset($_GET['filteruid'])) {
-	$filteruid = intval($_GET['filteruid']);
+	$filteruid = Sanitize::onlyInt($_GET['filteruid']);
 } else {
 	$filteruid = 0;
 }
-$type = $_GET['type'] ?? '';
+$type = Sanitize::simpleString($_GET['type'] ?? '');
 
 if (isset($_GET['getstulist'])) {
-	$cid = intval($_GET['getstulist']);
+	$cid = Sanitize::onlyInt($_GET['getstulist']);
 	if ($cid == 0) {
 		echo '[]';
 		exit;
@@ -72,6 +76,10 @@ if (isset($_GET['getstulist'])) {
 	$stm = $DBH->prepare("SELECT msgset FROM imas_courses WHERE id=:id");
 	$stm->execute(array(':id' => $cid));
 	$msgset = $stm->fetchColumn(0);
+	if ($msgset === false) {
+		echo '[]';
+		exit;
+	}
 	$msgmonitor = (floor($msgset / 5) & 1);
 	$msgset = $msgset % 5;
 
@@ -149,7 +157,7 @@ if (isset($_GET['getstulist'])) {
 	echo json_encode($opts, JSON_INVALID_UTF8_IGNORE);
 	exit;
 }
-if (isset($_POST['searchstu'])) {
+if (isset($_POST['searchstu']) && is_string($_POST['searchstu'])) {
 	$words = preg_split('/\s+/', str_replace(',', ' ', trim($_POST['searchstu'])));
 	$query = "SELECT iu.id,iu.FirstName,iu.LastName FROM imas_users AS iu JOIN ";
 	$query .= "imas_students as istu on iu.id=istu.userid AND istu.courseid=? ";
@@ -177,16 +185,21 @@ if (isset($_POST['searchstu'])) {
 }
 if (isset($_GET['add'])) {
 	if (isset($_POST['to']) && $_POST['to'] == 'search') {
-		$_POST['to'] = $_POST['to2']; // use result from search selector
+		$_POST['to'] = $_POST['to2'] ?? 0; // use result from search selector
 	}
 	if (isset($_POST['subject']) && isset($_POST['to']) && $_POST['to'] != '0') {
 		$msgToPost = Sanitize::onlyInt($_POST['to']);
-		$cidP = Sanitize::courseId($_POST['courseid']);
+		$cidP = Sanitize::onlyInt($_POST['courseid'] ?? 0);
 
 		// validate message settings allow this
 		$stm = $DBH->prepare("SELECT msgset FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id' => $cidP));
-		$msgset = ($stm->fetchColumn(0)) % 5;
+		$msgset = $stm->fetchColumn(0);
+		if ($msgset === false) {
+			echoSimplePage(_('Invalid course'), _('Error'));
+			exit;
+		}
+		$msgset = $msgset % 5;
 		$stm = $DBH->prepare("SELECT userid FROM imas_teachers WHERE courseid=? AND userid IN (?,?)");
 		$stm->execute(array($cidP, $userid, $msgToPost));
 		$teacherList = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
@@ -229,7 +242,11 @@ if (isset($_GET['add'])) {
 			exit;
 		}
 
-		$messagePost = Sanitize::incomingHtml($_POST['message']);
+		// remove the "write your reply above this line" helper text
+		$messagePost = preg_replace('/<p\b[^>]*class="[^"]*\bmsgmarker\b[^"]*"[^>]*>.*?<\/p>\s*/s', '', Sanitize::onlyString($_POST['message'] ?? ''));
+		// stricter sanitizing unless the sender is a teacher or tutor in the course
+		$messagePost = Sanitize::incomingHtml($messagePost,
+			!in_array($userid, $teacherList) && !in_array($userid, $tutorList));
 		$subjectPost = Sanitize::stripHtmlTags($_POST['subject']);
 		if (trim($subjectPost) == '') {
 			$subjectPost = '(' . _('none') . ')';
@@ -249,23 +266,24 @@ if (isset($_GET['add'])) {
 		));
 		$msgid = $DBH->lastInsertId();
 
-		if ($_GET['replyto'] > 0) {
+		$replytoPost = Sanitize::onlyInt($_GET['replyto'] ?? 0);
+		if ($replytoPost > 0) {
 			$query = "UPDATE imas_msgs SET replied=1";
 			if (isset($_POST['sendunread'])) {
 				$query .= ',viewed=0';
 			}
 			$query .= " WHERE id=:id AND msgto=:msgto AND courseid=:cid";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':id' => $_GET['replyto'], ':msgto' => $userid, ':cid' => $cidP));
+			$stm->execute(array(':id' => $replytoPost, ':msgto' => $userid, ':cid' => $cidP));
 			$stm = $DBH->prepare("SELECT baseid FROM imas_msgs WHERE id=:id AND msgto=:msgto AND courseid=:cid");
-			$stm->execute(array(':id' => $_GET['replyto'], ':msgto' => $userid, ':cid' => $cidP));
+			$stm->execute(array(':id' => $replytoPost, ':msgto' => $userid, ':cid' => $cidP));
 			$baseid = $stm->fetchColumn(0);
 			if ($baseid !== false) {
 				if ($baseid == 0) {
-					$baseid = $_GET['replyto'];
+					$baseid = $replytoPost;
 				}
 				$stm = $DBH->prepare("UPDATE imas_msgs SET baseid=:baseid,parent=:parent WHERE id=:id");
-				$stm->execute(array(':baseid' => $baseid, ':parent' => $_GET['replyto'], ':id' => $msgid));
+				$stm->execute(array(':baseid' => $baseid, ':parent' => $replytoPost, ':id' => $msgid));
 			}
 		}
 		$stm = $DBH->prepare("SELECT name FROM imas_courses WHERE id=:id");
@@ -424,18 +442,27 @@ if (isset($_GET['add'])) {
 		$ishelpmsg = false;
 
 		if (isset($_GET['toquote']) || isset($_GET['replyto'])) {
-			$stm = $DBH->prepare("SELECT title,message,courseid FROM imas_msgs WHERE id=:id AND msgto=:msgto");
+			$stm = $DBH->prepare("SELECT imas_msgs.title,imas_msgs.message,imas_msgs.courseid,imas_msgs.senddate,imas_users.FirstName,imas_users.LastName FROM imas_msgs LEFT JOIN imas_users ON imas_users.id=imas_msgs.msgfrom WHERE imas_msgs.id=:id AND imas_msgs.msgto=:msgto");
 			$stm->execute(array(':id' => $replyto, ':msgto' => $userid));
-			list($title, $message, $courseid) = $stm->fetch(PDO::FETCH_NUM);
+			$row = $stm->fetch(PDO::FETCH_NUM);
+			if ($row === false) {
+				echo 'Invalid message to reply to';
+				exit;
+			}
+			list($title, $message, $courseid, $quotesenddate, $quotefirst, $quotelast) = $row;
 			$title = _("Re: ") . $title;
 			if (isset($_GET['toquote'])) {
-				$message = '<br/><hr/>' . _('In reply to:') . '<br/>' . $message;
+				$message = '<br/><hr/><p class="small msgmarker"><em>' . _('Write your reply above this line.') . '</em></p><p>' . sprintf(_('On %s at %s, %s wrote:'), tzdate('M j, Y', $quotesenddate), tzdate('g:i a', $quotesenddate),Sanitize::encodeStringForDisplay($quotefirst . ' ' . $quotelast)) . '</p>' . $message;
 			} else {
 				$message = '';
 			}
 		} else if (isset($_GET['quoteq'])) {
-			$parts = explode('-', $_GET['quoteq']);
-			$GLOBALS['assessver'] = Sanitize::onlyInt($parts[4]);
+			$parts = is_string($_GET['quoteq']) ? explode('-', $_GET['quoteq']) : [];
+			if (count($parts) < 3) {
+				echo 'Invalid quoteq';
+				exit;
+			}
+			$GLOBALS['assessver'] = Sanitize::onlyInt($parts[4] ?? 2);
 			if (!isset($courseUIver) || $courseUIver > 1) {
 				require_once '../assess2/AssessStandalone.php';
 				$a2 = new AssessStandalone($DBH);
@@ -445,7 +472,7 @@ if (isset($_GET['add'])) {
 				);
 				$a2->setState($state);
 				$a2->loadQuestionData();
-				$res = $a2->displayQuestion($parts[0], ['showhints' => false]);
+				$res = $a2->displayQuestion($parts[0], ['showhints' => false, 'nosandbox' => true]);
 				$message = $res['html'];
 				$message = preg_replace('/<div class="question[^>]*>/', '<div>', $message);
 			} else {
@@ -461,8 +488,11 @@ if (isset($_GET['add'])) {
 				}, $message);
 			}
 			$message = preg_replace('/(`[^`]*`)/', "<span class=\"AM\">$1</span>", $message);
-			$qinfo = 'Question ID ' . Sanitize::onlyInt($parts[1]) . ', seed ' . Sanitize::onlyInt($parts[2]);
-			$message = '<br/><hr/>' . $qinfo . '<br/><br/>' . $message;
+			$qinfo = _('Question ID') . ' ' . Sanitize::onlyInt($parts[1]);
+			if (($parts[3] ?? '') === 'reperr' || isset($teacherid) || isset($tutorid)) {
+				$qinfo .= ', seed ' . Sanitize::onlyInt($parts[2]);
+			}
+			$message = '<br/><hr/><p class="small msgmarker"><em>' . _('Write your message above this line.') . '</em></p><p>' . $qinfo . '</p><br/>' . $message;
 			//$message .= '<span class="hidden">QREF::'.htmlentities($_GET['quoteq']).'</span>';
 			if (isset($parts[3]) && $parts[3] === 'reperr') {
 				$title = "Problem with question ID " . Sanitize::onlyInt($parts[1]);
@@ -471,6 +501,10 @@ if (isset($_GET['add'])) {
 				$stm = $DBH->prepare($query);
 				$stm->execute(array(':id' => $parts[1]));
 				$r = $stm->fetch(PDO::FETCH_ASSOC);
+				if ($r === false) {
+					echo 'Invalid question ID';
+					exit;
+				}
 				$_GET['to'] = $r['ownerid'];
 				if (!empty($CFG['GEN']['qerroronold']) && $r['lastaccess'] < time() - 60 * 60 * 24 * $CFG['GEN']['qerroronold'][0]) {
 					$_GET['to'] = $CFG['GEN']['qerroronold'][1];
@@ -483,7 +517,7 @@ if (isset($_GET['add'])) {
 				} else {
 					$title = 'Question about #' . ($parts[0] + 1) . ' in ' . $stm->fetchColumn(0);
 				}
-				if ($_GET['to'] == 'instr') {
+				if (($_GET['to'] ?? '') == 'instr') {
 					unset($_GET['to']);
 					$msgset = 1; //force instructor only list
 					$ishelpmsg = true;
@@ -511,9 +545,9 @@ if (isset($_GET['add'])) {
 			$query .= "LEFT JOIN imas_students AS i_s ON iu.id=i_s.userid AND i_s.courseid=:courseid ";
 			$query .= "WHERE iu.id=:id";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':courseid' => $courseid, ':id' => $_GET['to']));
+			$stm->execute(array(':courseid' => $courseid, ':id' => $to));
 			$row = $stm->fetch(PDO::FETCH_NUM);
-			if ($row[3] === null && !check_user_in_course($_GET['to'], $courseid)) {
+			if ($row === false || ($row[3] === null && !check_user_in_course($to, $courseid))) {
 				echo 'Invalid recipient';
 				exit;
 			}
@@ -668,21 +702,21 @@ if (isset($_GET['add'])) {
 	}
 }
 if (isset($_POST['unread'])) {
-	if (!empty($_POST['checked'])) {
+	if (!empty($_POST['checked']) && is_array($_POST['checked'])) {
 		$checklist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("UPDATE imas_msgs SET viewed=0 WHERE id IN ($checklist) AND viewed=1 AND msgto=?");
 		$stm->execute(array($userid));
 	}
 }
 if (isset($_POST['markread'])) {
-	if (!empty($_POST['checked'])) {
+	if (!empty($_POST['checked']) && is_array($_POST['checked'])) {
 		$checklist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("UPDATE imas_msgs SET viewed=1 WHERE id IN ($checklist) AND viewed=0 AND msgto=?");
 		$stm->execute(array($userid));
 	}
 }
 if (isset($_POST['remove'])) {
-	if (!empty($_POST['checked'])) {
+	if (!empty($_POST['checked']) && is_array($_POST['checked'])) {
 		$checklist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("DELETE FROM imas_msgs WHERE id IN ($checklist) AND deleted=1 AND msgto=?"); // already deleted by sender
 		$stm->execute(array($userid));
@@ -697,19 +731,24 @@ if (isset($_POST['remove'])) {
 	}
 }
 if (isset($_GET['removeid'])) {
+	$removeid = Sanitize::onlyInt($_GET['removeid']);
 	$stm = $DBH->prepare("DELETE FROM imas_msgs WHERE id=:id AND deleted=1 AND msgto=:msgto");
-	$stm->execute(array(':id' => $_GET['removeid'], ':msgto' => $userid));
+	$stm->execute(array(':id' => $removeid, ':msgto' => $userid));
 	$stm = $DBH->prepare("UPDATE imas_msgs SET deleted=2 WHERE id=:id AND msgto=:msgto");
-	$stm->execute(array(':id' => $_GET['removeid'], ':msgto' => $userid));
+	$stm->execute(array(':id' => $removeid, ':msgto' => $userid));
 }
 
 $pagetitle = "Messages";
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/msg.js?v=021326\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/msg.js?v=121026\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var AHAHsaveurl = '" . $GLOBALS['basesiteurl'] . "/msgs/savetagged.php?cid=$cid';</script>";
 $placeinhead .= '<style type="text/css"> tr.tagged {background-color: #dff;}
 		.pagelist { display: inline-block; margin:0; padding: 0}
-		.pagelist li { display: inline-block; padding: 0 .5ch;} 
-		.pagelist li:has(a[aria-current]) { background-color: #ddd;} </style>';
+		.pagelist li { display: inline-block; padding: 0 .5ch;}
+		.pagelist li:has(a[aria-current]) { background-color: #ddd;}
+		#myTable:not(.showpics) img.userpic { display: none; }
+		@media screen and (max-width: 600px) {
+			#myTable:not(.showpics) td.piccell { display: none; }
+		} </style>';
 if (isset($_SESSION['ltiitemtype'])) {
 	$nologo = true;
 }
@@ -751,22 +790,22 @@ if ($cansendmsgs) {
 	$actbar[] = "<button type=\"button\" onclick=\"window.location.href='msglist.php?page=$page&cid=$cid&filtercid=$filtercid&filteruid=$filteruid&add=new'\">" . _('Send New Message') . "</button>";
 }
 if ($page == -2) {
-	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Show All</a>";
-	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to New</a>";
+	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Show All</a>";
+	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Limit to New</a>";
 } else if ($page == -1) {
-	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Show All</a>";
-	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to Tagged</a>";
+	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Show All</a>";
+	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Limit to Tagged</a>";
 } else {
-	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to Tagged</a>";
-	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to New</a>";
+	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Limit to Tagged</a>";
+	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Limit to New</a>";
 }
-$actbar[] = "<a href=\"sentlist.php?cid=$cid\">Sent Messages</a>";
+$actbar[] = "<a href=\"sentlist.php?cid=$cid\" class=nowrap>Sent Messages</a>";
 
 if ($isteacher && $filtercid > 0 && $msgmonitor == 1) {
-	$actbar[] = "<a href=\"allstumsglist.php?cid=$cid\">Student Messages</a>";
+	$actbar[] = "<a href=\"allstumsglist.php?cid=$cid\" class=nowrap>Student Messages</a>";
 }
 $actbar[] = '<input type="button" value="Pictures" onclick="rotatepics()" title="View/hide student pictures, if available" />';
-$actbar[] = '<a href="cleanupmsgs.php?cid=' . $cid . '">' . _('Delete old messages') . '</a>';
+$actbar[] = '<a href="cleanupmsgs.php?cid=' . $cid . '" class=nowrap>' . _('Delete old messages') . '</a>';
 echo '<div class="cpmid">' . implode(' | ', $actbar) . '</div>';
 
 $query = "SELECT COUNT(id) FROM imas_msgs WHERE msgto=:msgto AND deleted<2";
@@ -911,17 +950,17 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 			echo "</select></p>";
 
 			?>
-			Check: <a href="#" onclick="return chkAllNone('qform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)">None</a>
+			Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
 			With Selected: <input type=submit name="unread" value="Mark as Unread">
 			<input type=submit name="markread" value="Mark as Read">
 			<input type=submit name="remove" value="Delete" onclick="return confirm('<?php echo _('Are you SURE you want to delete these messages?'); ?>');">
 
 
-			<table class=gb id="myTable">
+			<table class="gb narrowcards" id="myTable">
 				<thead>
 					<tr>
 						<th><span class="sr-only"><?php echo _('Select'); ?></span></th>
-						<th><?php echo _('Message'); ?></th>
+						<th class="cardtitle"><?php echo _('Message'); ?></th>
 						<th><?php echo _('Replied'); ?></th>
 						<th><span class="sr-only"><?php echo _('Image'); ?></span></th>
 						<th><?php echo _('Flag'); ?></th>
@@ -1007,13 +1046,13 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 						} else {
 							$line['fullname'] = sprintf('%s, %s', $line['LastName'], $line['FirstName']);
 						}
-						echo '</td><td>';
+						echo '</td><td class="piccell">';
 
 						if ($line['hasuserimg'] == 1) {
 							if (isset($GLOBALS['CFG']['GEN']['AWSforcoursefiles']) && $GLOBALS['CFG']['GEN']['AWSforcoursefiles'] == true) {
-								echo " <img class=\"pii-image\" src=\"{$urlmode}{$GLOBALS['AWSbucket']}.s3.amazonaws.com/cfiles/userimg_sm{$line['msgfrom']}.jpg\" style=\"display:none;\"  class=\"userpic\"  alt=\"User picture\"/>";
+								echo "<img class=\"pii-image userpic\" src=\"{$urlmode}{$GLOBALS['AWSbucket']}.s3.amazonaws.com/cfiles/userimg_sm{$line['msgfrom']}.jpg\" alt=\"User picture\"/>";
 							} else {
-								echo " <img class=\"pii-image\" src=\"$imasroot/course/files/userimg_sm{$line['msgfrom']}.jpg\" style=\"display:none;\" class=\"userpic\"  alt=\"User picture\"/>";
+								echo "<img class=\"pii-image userpic\" src=\"$imasroot/course/files/userimg_sm{$line['msgfrom']}.jpg\" alt=\"User picture\"/>";
 							}
 						}
 

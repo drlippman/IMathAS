@@ -107,11 +107,15 @@
 	}
 
 	function filter($str) {
-		global $userfullname,$urlmode,$imasroot;
+		global $userfullname,$urlmode,$imasroot,$filterdir;
 		if ($urlmode == 'https://') {
 			$str = str_replace(array('http://www.youtube.com','http://youtu.be'),array('https://www.youtube.com','https://youtu.be'), $str);
 		}
         $str = str_replace('"http://quietube.com/v.php/http','"http', $str);
+		if (strpos($str,'getfile.php?')!==false) { //pre-signed private file URLs -> signed for this viewer
+			require_once "$filterdir/../includes/filehandler.php";
+			$str = signfileurls($str);
+		}
 		if (strip_tags($str)==$str) {
 			$str = str_replace("\n","<br/>\n",$str);
 		}
@@ -122,14 +126,27 @@
 				//$str = preg_replace('/<embed[^>]*sscr[^>]*>/',"[Graph with no description]", $str);
 				$str = preg_replace_callback('/<\s*embed[^>]*?sscr=(.)(.+?)\1.*?>/s','svgsscrtotextcallback',$str);
 			}
-            $str = preg_replace('/<canvas[^>]*aria-label="([^"]*)"[^>]*>.*?<\/canvas>/',"[$1]", $str);
+            $str = preg_replace('/<canvas[^>]*aria-label="([^"]*)"[^>]*>.*?<\/canvas>/'," $1 ", $str);
 		}
 		if ($_SESSION['mathdisp']==2) {
-			$str = str_replace('\\`','&grave;',$str);
-			if (strpos($str,'`')!==FALSE) {
-				$str = preg_replace_callback('/`(.*?)`/s', 'mathfiltercallback', $str);
+			// Not in scripts: math there, like jsxgraph labels, is put on the
+			// page by the script, and rendered then (javascript/mathimgshim.js).
+			// Odd parts are the scripts.
+			$parts = preg_split('/(<script\b.*?<\/script\s*>)/is', $str, -1, PREG_SPLIT_DELIM_CAPTURE);
+			if ($parts === false) {
+				$parts = array($str);
 			}
-			$str = str_replace('&grave;','`',$str);
+			foreach ($parts as $i=>$part) {
+				if ($i % 2 == 1) {
+					continue;
+				}
+				$part = str_replace('\\`','&grave;',$part);
+				if (strpos($part,'`')!==FALSE) {
+					$part = preg_replace_callback('/`(.*?)`/s', 'mathfiltercallback', $part);
+				}
+				$parts[$i] = str_replace('&grave;','`',$part);
+			}
+			$str = implode('', $parts);
 		}
 		if ($_SESSION['graphdisp']==2) {
 			if (strpos($str,'embed')!==FALSE) {
@@ -146,7 +163,12 @@
 
 			if (preg_match_all($search, $str, $res, PREG_SET_ORDER)){
 				foreach ($res as $resval) {
-					$tag = '<script type="text/javascript" id="WolframAlphaScript'.$resval[1].'" src="'.$urlmode.'//www.wolframalpha.com/widget/widget.jsp?id='.$resval[1].'"></script>';
+					// the widget id goes into the tag's attributes: letters and digits only
+					$waid = preg_replace('/[^A-Za-z0-9_\-]/', '', $resval[1]);
+					if ($waid === '') {
+						continue;
+					}
+					$tag = '<script type="text/javascript" id="WolframAlphaScript'.$waid.'" src="'.$urlmode.'www.wolframalpha.com/widget/widget.jsp?id='.$waid.'"></script>';
 					$str = str_replace($resval[0], $tag, $str);
 				}
 			}
@@ -193,13 +215,24 @@
 						}
 					}
                     $url = trim(str_replace(array('"','&nbsp;'),'',$url));
+                    $w = preg_replace('/[^\d%]/', '', (string)$w);
+                    $h = preg_replace('/[^\d%]/', '', (string)$h);
+                    if ($w === '') { $w = 600; }
+                    if ($h === '') { $h = 400; }
                     if (substr($url,0,18)=='https://tegr.it/y/') {
 						$url = preg_replace('/[^\w:\/\.]/','',$url);
 						//$tag = '<script type="text/javascript" src="'.$url.'"></script>';
-						$url = "$imasroot/course/embedhelper.php?w=$w&amp;h=$h&amp;type=tegrity&amp;url=".Sanitize::encodeUrlParam($url);
+						$url = "$imasroot/course/embedhelper.php?w=".Sanitize::encodeUrlParam($w)."&amp;h=".Sanitize::encodeUrlParam($h)."&amp;type=tegrity&amp;url=".Sanitize::encodeUrlParam($url);
 						$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" frameborder=\"0\"></iframe>";
 
 					} else {
+						// only http(s) or site-relative; a literal prefix check can't be
+						// fooled by browser URL parsing (e.g. stripped tabs/control chars)
+						if (!preg_match('~^(https?://|/)~i', $url)) {
+							continue;
+						}
+						// $url comes from stored HTML, so keep existing entities like &amp;
+						$url = Sanitize::encodeStringForDisplay($url);
 						$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" ";
 						if ($nobord) {
 							$tag .= 'frameborder="0" ';
@@ -236,6 +269,8 @@
 					} else {
 						list ($junk,$url,$w,$h) = $resval;
 					}
+					$w = preg_replace('/[^\d%]/', '', $w);
+					$h = preg_replace('/[^\d%]/', '', $h);
 					$url = "$imasroot/course/embedhelper.php?w=$w&amp;h=$h&amp;type=cdf&amp;url=".Sanitize::encodeUrlParam($url);
 					$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" frameborder=\"0\"></iframe>";
 					$str = str_replace($resval[0], $tag, $str);
@@ -285,17 +320,24 @@
 	function printfilter($str, $stripbuttons = true) {
 		global $imasroot;
 		$str = preg_replace('/<canvas.*?\'(\w+\.png)\'.*?\/script>/','<div><img src="'.$imasroot.'/filter/graph/imgs/$1" alt="Graph"/></div>',$str);
-		$str = preg_replace('/<script.*?\/script>/','',$str);  //strip scripts
+		$str = preg_replace('/<script.*?\/script>/is','',$str);  //strip scripts
+		// strip sandboxed jsxgraph board sources: their base64 data-code survives the
+		// editor but only runs in a question's sandbox iframe, never here
+		$str = preg_replace('/<div\b[^>]*\bjxgsandboxsrc\b[^>]*>.*?<\/div>/is', '', $str);
+		// strip jsxgraph boards (assessment/libs/jsxgraph.php jsx_setupboard): with the
+		// script gone, the sized wrapper is just a blank box. The editor may drop the
+		// board div's id and fill it with an &nbsp;
+		$str = preg_replace('/<div\b[^>]*\bjxgboardwrapper\b[^>]*>\s*(?:<div\b[^>]*\bsr-only\b[^>]*>.*?<\/div>\s*)?<div\b[^>]*>(?:\s|&nbsp;|&#160;|\xC2\xA0)*<\/div>\s*<\/div>/is', '', $str);
 		$str = preg_replace(
 			'/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i',
 			'',
 			$str
 		); // strip inline javascript
         $str = preg_replace('/<input[^>]*Preview[^>]*>/','',$str); //strip preview buttons
-        $str = preg_replace('/<button[^>]*>Preview.*?<\/button>/','',$str); //strip preview buttons
+        $str = preg_replace('/<button[^>]*>Preview.*?<\/button>/s','',$str); //strip preview buttons
 		if ($stripbuttons) {
 			$str = preg_replace('/<input[^>]*button[^>]*>/','',$str); //strip buttons
-			$str = preg_replace('/<button[^>]*>.*?<\/button>/','',$str); //strip buttons
+			$str = preg_replace('/<button[^>]*>.*?<\/button>/s','',$str); //strip buttons
 		}
 
 		if (isset($_POST['hidetxtboxes'])) {

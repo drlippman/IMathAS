@@ -3,9 +3,10 @@
 //(c) 2011 David Lippman
 
 	require_once "../init.php";
+	require_once "../includes/ContentTrack.php";
 
 
-	$cid = intval($_GET['cid']);
+	$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
 
 	if (isset($teacherid)) {
 		$isteacher = true;
@@ -14,16 +15,16 @@
 	}
 	$istutor = isset($tutorid);
 
-	$stu = intval($_GET['stu'] ?? 0);
+	$stu = Sanitize::onlyInt($_GET['stu'] ?? 0);
 
 	if ($isteacher || $istutor) {
-		$uid = intval($_GET['uid']);
+		$uid = Sanitize::onlyInt($_GET['uid'] ?? 0);
 	} else if (isset($studentid)) {
 		$uid = $userid;
 	} else {
 		exit;
 	}
-	$forumid = intval($_GET['fid']);
+	$forumid = Sanitize::onlyInt($_GET['fid'] ?? 0);
 	
 	$embedded = !empty($_GET['embed']);
 
@@ -33,14 +34,12 @@
 	$stm->execute(array(':uid'=>$uid, ':fid'=>$forumid, ':cid'=>$cid, ':cid2'=>$cid));
 	$forumsettings = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($forumsettings === false) {
-		echo 'Invalid forum';
+		echoSimplePage(_('Invalid forum'), _('Error'));
 		exit;
 	}
+	$now = time();
 	if (isset($studentid)) {
-		$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-		$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'foviewfb', ':typeid'=>$forumid, ':viewtime'=>$now));
+		ContentTrack::add($userid, $cid, 'foviewfb', $forumid, '', $now);
 	}
 
 	if (($isteacher || $istutor) && (isset($_POST['score']) || isset($_POST['newscore']))) {
@@ -49,7 +48,7 @@
 		}
 		//check for grades marked as newscore that aren't really new
 		//shouldn't happen, but could happen if two browser windows open
-		if (isset($_POST['newscore'])) {
+		if (isset($_POST['newscore']) && is_array($_POST['newscore'])) {
 			$keys = array_keys($_POST['newscore']);
 			foreach ($keys as $k=>$v) {
 				if (trim($v)=='') {unset($keys[$k]);}
@@ -65,11 +64,11 @@
 
 			}
 		}
-		if (isset($_POST['score'])) {
+		if (isset($_POST['score']) && is_array($_POST['score'])) {
 			foreach($_POST['score'] as $k=>$sc) {
 				if (trim($k)=='') {continue;}
-				$sc = trim($sc);
-				$_POST['feedback'.$k] = Sanitize::incomingHtml(trim($_POST['feedback'.$k]));
+				$sc = trim(Sanitize::onlyString($sc));
+				$_POST['feedback'.$k] = Sanitize::incomingHtml(trim(Sanitize::onlyString($_POST['feedback'.$k] ?? '')));
 				if ($_POST['feedback'.$k] == '<p></p>') {
 					$_POST['feedback'.$k] = '';
 				}
@@ -82,21 +81,23 @@
 				}
 			}
 		}
-		if (isset($_POST['newscore'])) {
+		if (isset($_POST['newscore']) && is_array($_POST['newscore'])) {
 			foreach($_POST['newscore'] as $k=>$sc) {
 				if (trim($k)=='') {continue;}
+				$sc = trim(Sanitize::onlyString($sc));
+				$fb = Sanitize::incomingHtml(trim(Sanitize::onlyString($_POST['feedback'.$k] ?? '')));
 				if ($sc!='') {
 					$query = "INSERT INTO imas_grades (gradetype,gradetypeid,refid,userid,score,feedback) VALUES ";
 					$query .= "(:gradetype, :gradetypeid, :refid, :userid, :score, :feedback)";
 					$stm = $DBH->prepare($query);
-					$stm->execute(array(':gradetype'=>'forum', ':gradetypeid'=>$forumid, ':refid'=>$k, ':userid'=>$uid, ':score'=>$sc, ':feedback'=>$_POST['feedback'.$k]));
+					$stm->execute(array(':gradetype'=>'forum', ':gradetypeid'=>$forumid, ':refid'=>$k, ':userid'=>$uid, ':score'=>$sc, ':feedback'=>$fb));
 				}
 			}
 		}
 		if ($embedded) {
-			echo '<html><body><p>'._('Saved').'</p>';
+			echoSimplePageStart(_('Notice')); echo '<p>'._('Saved').'</p>';
 			echo '<p><button type=button onclick="parent.GB_hide()">'._('Done').'</button></p>';
-			echo '</body></html>';
+			echoSimplePageEnd();
 			exit;
 		} else {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/gradebook.php?stu=$stu&cid=$cid&r=" . Sanitize::randomQueryStringParam());

@@ -5,19 +5,14 @@
 
 	$isteacher = isset($teacherid);
 	$istutor = isset($tutorid);
-	$cid = Sanitize::courseId($_GET['cid']);
-	$aid = Sanitize::onlyInt($_GET['aid']);
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 	if (!$isteacher && !$istutor) {
 		echo "This page not available to students";
 		exit;
 	}
-	if (isset($_SESSION[$cid.'gbmode'])) {
-		$gbmode =  $_SESSION[$cid.'gbmode'];
-	} else {
-		$stm = $DBH->prepare("SELECT defgbmode FROM imas_gbscheme WHERE courseid=:courseid");
-		$stm->execute(array(':courseid'=>$cid));
-		$gbmode = $stm->fetchColumn(0);
-	}
+	require_once "../includes/gbmode.php";
+	$gbmode = loadGbMode($cid, false, false);
 	if (isset($_GET['stu']) && $_GET['stu']!='') {
 		$stu = Sanitize::onlyInt($_GET['stu']);
 	} else {
@@ -45,20 +40,21 @@
     $showpartdets = isset($_GET['partdetails']);
 
 	//Gbmode : Links NC Dates
-	$totonleft = floor($gbmode/1000)%10 ; //0 right, 1 left
-	$links = floor($gbmode/100)%10; //0: view/edit, 1 q breakdown
-	$hidenc = (floor($gbmode/10)%10)%4; //0: show all, 1 stu visisble (cntingb not 0), 2 hide all (cntingb 1 or 2)
-	$availshow = $gbmode%10; //0: past, 1 past&cur, 2 all
+	$totonleft = gbmodeGet($gbmode, 'totonleft'); //0 right, 1 left
+	$links = gbmodeGet($gbmode, 'links'); //0: view/edit, 1 q breakdown
+	$hidenc = gbmodeGet($gbmode, 'hidenc'); //0: show all, 1 stu visible (cntingb not 0), 2 hide all
+	$availshow = gbmodeGet($gbmode, 'availshow'); //0: past, 1 past&cur, 2 all, 3 past&attempted, 4 current only
 
 	$stm = $DBH->prepare("SELECT defpoints,name,itemorder,defoutcome,showhints,courseid,tutoredit,submitby,showwork FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$aid));
-    list($defpoints, $aname, $itemorder, $defoutcome, $showhints, $assesscourseid, $tutoredit, $submitby, $showworkdef) = $stm->fetch(PDO::FETCH_NUM);
-    $showworkdef = ($showworkdef & 3);
-	$showhints = (($showhints&2)==2);
-	if ($assesscourseid != $cid) {
-		echo "Invalid assessment ID";
+	$row = $stm->fetch(PDO::FETCH_NUM);
+	if ($row === false || $row[5] != $cid) {
+		echoSimplePage(_('Invalid assessment ID'), _('Error'));
 		exit;
 	}
+    list($defpoints, $aname, $itemorder, $defoutcome, $showhints, $assesscourseid, $tutoredit, $submitby, $showworkdef) = $row;
+    $showworkdef = ($showworkdef & 3);
+	$showhints = (($showhints&2)==2);
 	if ($istutor && $tutoredit==2) {
 		require_once "../header.php";
 		echo "You not have access to view scores for this assessment";
@@ -287,11 +283,11 @@
 	if ($notstarted==0) {
 		echo '<p>All students have started this assessment. ';
 	} else {
-		echo "<p><a href=\"#\" onclick=\"GB_show('Not Started','gb-itemanalysisdetail2.php?cid=$cid&aid=$aid&type=notstart',500,300);return false;\">$notstarted student".($notstarted>1?'s':'')."</a> ($nonstartedper%) ".($notstarted>1?'have':'has')." not started this assessment.  They are not included in the numbers below. ";
+		echo "<p><button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('Not Started','gb-itemanalysisdetail2.php?cid=$cid&aid=$aid&type=notstart',500,300);return false;\">$notstarted student".($notstarted>1?'s':'')."</button> ($nonstartedper%) ".($notstarted>1?'have':'has')." not started this assessment.  They are not included in the numbers below. ";
 	}
 	echo '</p>';
 	//echo '<a href="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">View Score List</a>.</p>';
-	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=060417\"></script>\n";
+	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 	echo "<table class=gb id=myTable><thead>"; //<tr><td>Name</td>\n";
 	echo "<tr><th scope=\"col\"># <span class=\"sr-only\">Question Number</span></th><th scope=\"col\">Question</th><th scope=\"col\">Grade</th>";
 	//echo "<th scope=\"col\">Average Score<br/>All</th>";
@@ -435,31 +431,31 @@
 				  '<svg viewBox="0 0 24 24" width="14" height="14" stroke="black" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg></span>';
 			}
 			echo "</td>";
-			echo sprintf("<td class=\"c\"><a href=\"#\" aria-haspopup=\"dialog\" role=\"button\" onclick=\"GB_show('Low Scores','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=score',500,500);return false;\"><b>%.0f%%</b></a>",
+			echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Low Scores','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=score',500,500);return false;\"><b>%.0f%%</b></button>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), $pc2);
 			if ($extracredit[$qid] == 1) {
-				echo ' <span onmouseover="tipshow(this,\'' . _('Extra Credit') . '\')" onmouseout="tipout()">' . _('EC') . '</span>';
+				echo ' <span data-tip="' . _('Extra Credit') . '">' . _('EC') . '</span>';
 			}
 			echo '</td>';
 			if ($submitby == 'by_question') {
-				echo sprintf("<td class=\"c\"><a href=\"#\" aria-haspopup=\"dialog\" role=\"button\" onclick=\"GB_show('Most Attempts and Regens','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=attr',500,500);return false;\">%s (%s)</a></td>",
+				echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most Attempts and Regens','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=attr',500,500);return false;\">%s (%s)</button></td>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), Sanitize::encodeStringForDisplay($avgatt), Sanitize::encodeStringForDisplay($avgreg));
 			} else {
-				echo sprintf("<td class=\"c\"><a href=\"#\" aria-haspopup=\"dialog\" role=\"button\" onclick=\"GB_show('Most Attempts','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=att',500,500);return false;\">%s</a></td>",
+				echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most Attempts','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=att',500,500);return false;\">%s</button></td>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), Sanitize::encodeStringForDisplay($avgatt));
 			}
-			echo sprintf("<td class=\"c\"><a href=\"#\" aria-haspopup=\"dialog\" role=\"button\" onclick=\"GB_show('Incomplete','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=incomp',500,500);return false;\">%s%%</a></td>",
+			echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Incomplete','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=incomp',500,500);return false;\">%s%%</button></td>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), Sanitize::encodeStringForDisplay($pi));
 			if ($submitby == 'by_question') {
-				echo sprintf("<td class=\"c\"><a href=\"#\" aria-haspopup=\"dialog\" role=\"button\" onclick=\"GB_show('Most Time','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=time',500,500);return false;\">%s (%s)</a></td>",
+				echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most Time','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=time',500,500);return false;\">%s (%s)</button></td>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), Sanitize::encodeStringForDisplay($avgtot), Sanitize::encodeStringForDisplay($avgtota));
 			} else {
-				echo sprintf("<td class=\"c\"><a href=\"#\" aria-haspopup=\"dialog\" role=\"button\" onclick=\"GB_show('Most Time','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=time',500,500);return false;\">%s</a></td>",
+				echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most Time','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=time',500,500);return false;\">%s</button></td>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), Sanitize::encodeStringForDisplay($avgtot));
 			}
 			if ($showhints) {
 				if ($showextref[$qid] && isset($qcnt[$qid]) && $qcnt[$qid]!=$qincomplete[$qid]) {
-					echo sprintf("<td class=\"c\"><a href=\"#\" aria-haspopup=\"dialog\" role=\"button\" onclick=\"GB_show('Got Help','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=help',500,500);return false;\">%.0f%%</a></td>",
+					echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Got Help','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=help',500,500);return false;\">%.0f%%</button></td>",
 						$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), round(100*($vidcnt[$qid] ?? 0)/($qcnt[$qid] - $qincomplete[$qid])));
 				} else {
 					echo '<td class="c">N/A</td>';

@@ -38,6 +38,12 @@ var MQeditor = (function($) {
     onShow: a callback for when editor is shown. Gets passed the MQ element.
     toMQ:  function to convert text to MQ latex
     fromMQ: function to convert MQ latex to input
+    remote: for a page in an iframe whose palette is shown by the parent page
+      (the question sandbox; see javascript/qsandboxframe.js). Instead of
+      building a palette, the editor calls remote.show(mqel) on focus,
+      remote.position(mqel) when the field moves or changes, remote.blur()
+      when it loses focus, and remote.focusPalette() for Alt+Down. The parent
+      sends palette actions back with remoteCmd, focusField and blurField.
    */
   function setConfig(newconfig) {
     for (var i in newconfig) {
@@ -90,6 +96,7 @@ var MQeditor = (function($) {
     thisMQconfig.autoOperatorNames = thisMQconfig.autoParenOperators = 
         'ln log abs exp sin cos tan arcsinh arccosh arctanh arcsech arccsch arccoth argsinh argcosh argtanh argsech argcsch argcoth arsinh arcosh artanh arsech arcsch arcoth arcsin arccos arctan sec csc cot arcsec arccsc arccot sinh cosh sech csch tanh coth';
     thisMQconfig.autoCommands = 'pi theta root sqrt ^oo degree';
+    thisMQconfig.autoOperatorNames += ' lim';
     if (calcformat.match(/logic/)) {
         thisMQconfig.autoCommands += ' neg xor or and implies iff';
     }
@@ -260,6 +267,17 @@ var MQeditor = (function($) {
   function attachEditor(mqel) {
     // set up editor to display on focus
     $(mqel).find(".mq-textarea > [tabindex=0]")
+      .attr('aria-keyshortcuts', 'Alt+ArrowDown')
+      .off('keydown.mqeditorpalette')
+      .on('keydown.mqeditorpalette', function(e) {
+        // Alt+Down moves focus from the entry box into the palette
+        if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowDown') {
+          if (focusPalette()) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }
+      })
       .on('focus.mqeditor', showEditor)
       .on('blur.mqeditor', function(e) {
         if (e.relatedTarget && $(e.relatedTarget).closest("#mqeditor").length > 0) {
@@ -276,28 +294,67 @@ var MQeditor = (function($) {
             config.onBlur();
         }
       });
-    $(mqel).on('click.mqeditor', function(e) {
-      // hack to handle MQ entries inside radio button labels
-      var p = $(e.target).closest("label");
-      if (p.length > 0) {
-        if (p.attr("for") !== 'undefined') {
-          $("#" + p.attr("for")).prop("checked",true);
-        }
+    $(mqel).on('click.mqeditor', checkRadioIfLabel);
+  }
+
+  function checkRadioIfLabel(e) {
+    // hack to handle MQ entries inside radio button labels
+    var p = $(e.target).closest("label");
+    if (p.length > 0) {
+      if (p.attr("for") !== 'undefined') {
+        $("#" + p.attr("for")).prop("checked",true);
+      }
+      if (e.stopPropagation) {
         e.stopPropagation();
         return false;
       }
-    });
+    }
   }
 
   /*
     Display the editor, rebuilding the panel if needed
    */
   function showEditor(event) {
-    clearTimeout(blurTimer);
     var mqel = $(event.target).closest(".mq-editable-field");
+    if (config.remote) {
+      showForRemote(mqel);
+    } else {
+      showEditorFor(mqel, null);
+    }
+  }
+
+  /*
+    In a frame with a remote palette: the parent page shows the palette
+   */
+  function showForRemote(mqel) {
+    clearTimeout(blurTimer);
+    if (mqel.length == 0) {
+      return;
+    }
+    if (curMQfield !== null && curMQfield.el() != mqel[0]) {
+      $("#"+curMQfield.el().id.substring(8)).trigger('change', true).triggerHandler('blur');
+    }
+    curMQfield = MQ.MathField(mqel[0]);
+    $("#"+mqel[0].id.substring(8)).triggerHandler('focus');
+    config.remote.show(mqel[0]);
+    $(document).trigger('mqeditor:show');
+  }
+
+  /*
+    Display the editor for mqel. field is the MathField to act on, or null
+    for mqel's own; it can also be a stand-in for a field in a frame (see
+    showRemote).
+   */
+  function showEditorFor(mqel, field) {
+    clearTimeout(blurTimer);
     if (initialized === false) {
       // first time through: inject the mqeditor div
-      $("body").append($("<div/>", {id:"mqeditor", class:"mqeditor"}));
+      $("body").append($("<div/>", {
+        id:"mqeditor",
+        class:"mqeditor",
+        role:"group",
+        "aria-label":"Equation editor palette"
+      }));
       // prevent clicks in editor from triggering blur in MQ field
       $("#mqeditor").on("mousedown touchstart", function(evt) {evt.preventDefault();});
       initialized = true;
@@ -374,7 +431,7 @@ var MQeditor = (function($) {
       $("#mqeditor").show();
     }
     positionEditor(mqel);
-    curMQfield = MQ.MathField(mqel[0]);
+    curMQfield = field || MQ.MathField(mqel[0]);
     $("#"+mqel[0].id.substring(8)).triggerHandler('focus');
     if (config.hasOwnProperty('onShow')) {
       config.onShow(mqel[0], config.curlayoutstyle, rebuild);
@@ -386,6 +443,16 @@ var MQeditor = (function($) {
     Hide the editor
    */
   function hideEditor(event) {
+    if (config.remote) {
+      // the parent page decides whether to hide its palette (focus may have
+      // gone into it). Keep curMQfield, for commands sent from the palette.
+      if (curMQfield) {
+        $(document).trigger('mqeditor:hide');
+        $("#"+curMQfield.el().id.substring(8)).trigger('change', true).triggerHandler('blur');
+        config.remote.blur();
+      }
+      return;
+    }
     if (curMQfield) {
         $(document).trigger('mqeditor:hide');
         
@@ -413,8 +480,18 @@ var MQeditor = (function($) {
     Positions the editor below the MQ field, if layoutstyle dictates
    */
   function positionEditor(ref) {
+    if (config.remote) {
+      var remoteel = $(ref).closest(".mq-editable-field");
+      if (remoteel.length > 0) {
+        config.remote.position(remoteel[0]);
+      }
+      return;
+    }
     if (config.curlayoutstyle == 'under' || inIframe()) {
     	var mqfield = $(ref).closest(".mq-editable-field");
+      if (mqfield.length == 0) {
+        mqfield = $(ref); // stand-in for a field in a frame
+      }
     	var offset = mqfield.offset();
     	var height = mqfield.outerHeight();
       var editorLeft = offset.left;
@@ -468,6 +545,8 @@ var MQeditor = (function($) {
       // handle nosolninf, since not traditional input
       if (latex != '') {
         $("#"+el.id.substring(8)).siblings("input[id^=qs][value=spec]").prop("checked",true);
+        // if MQ is in choices label, check choices option
+        checkRadioIfLabel({target: "#"+el.id.substring(8)});
       }
       if (curMQfield) {
         curMQfield.setAriaPostLabel('');
@@ -526,6 +605,11 @@ var MQeditor = (function($) {
   function buildTabPanel(baseel, layoutarr, baseid) {
     var tabdiv = document.createElement("div");
     tabdiv.className = "mqed-row mqed-tabrow";
+    // tablist holds only the tabs; spacer and close button sit beside it
+    var tablist = document.createElement("div");
+    tablist.className = "mqed-row mqed-tablist";
+    tablist.setAttribute('role', 'tablist');
+    tabdiv.appendChild(tablist);
     var panelcont = document.createElement("div");
     var btncont, btn, paneldiv, tabcnt = 0;
     baseel.appendChild(tabdiv);
@@ -535,10 +619,12 @@ var MQeditor = (function($) {
         continue;
       }
       tabcnt++;
-      buildButton(tabdiv, layoutarr.tabs[i], baseid+'-'+i);
+      buildButton(tablist, layoutarr.tabs[i], baseid+'-'+i);
       paneldiv = document.createElement("div");
       paneldiv.className = "mqed-row mqed-tabpanel";
       paneldiv.id = baseid+'-'+i+'-tabpanel';
+      paneldiv.setAttribute('role', 'tabpanel');
+      paneldiv.setAttribute('aria-labelledby', baseid+'-'+i);
       panelcont.appendChild(paneldiv);
       for (var j=0; j < layoutarr.tabs[i].tabcontent.length; j++) {
         btn = layoutarr.tabs[i].tabcontent[j];
@@ -556,7 +642,8 @@ var MQeditor = (function($) {
     buildButton(tabdiv, {s: 1});
     buildButton(tabdiv, {p: '&times;', c: 'close', a: 'close'});
 
-    $(baseel).find(".mqed-tab").first().addClass("mqed-activetab");
+    $(baseel).find(".mqed-tab").attr('aria-selected', 'false')
+      .first().addClass("mqed-activetab").attr('aria-selected', 'true');
   }
 
   /*
@@ -706,9 +793,13 @@ var MQeditor = (function($) {
       $(btnel).addClass("mqed-tab");
       cmdtype = 'showtabpanel';
       cmdval = baseid+'-tabpanel';
+      btnel.id = baseid;
+      btnel.setAttribute('role', 'tab');
+      btnel.setAttribute('aria-controls', cmdval);
     }
     $(btnel).data("cmdtype", cmdtype).data("cmdval", cmdval);
-    $(btnel).on("click mousedown touchstart keydown", makeBtnListener(cmdtype, cmdval))
+    $(btnel).on("click mousedown touchstart", makeBtnListener(cmdtype, cmdval))
+      .on("keydown", onPaletteKeydown)
       .on("touchend", function(evt) { setTimeout(function() {$(evt.currentTarget).removeClass("mactive"); }, 50);})
       .on("touchend mouseup", function() {clearTimeout(keyRepeatInterval); keyRepeatInterval = null;});
     btncont.appendChild(btnel);
@@ -733,93 +824,46 @@ var MQeditor = (function($) {
     } else if (event.type=='click' && cmdval === 'Backspace') {
       return;
     }
-    if (event.type=='keydown' && event.key !== 'Enter') {
-      return;
-    }
+    var fromKey = (event.type=='keydown');
+    var btnEl = event.currentTarget;
     if (event.type=='touchstart') {
       event.preventDefault();
       $(event.currentTarget).addClass("mactive");
     }
-
+    if (!curMQfield) {
+      return;
+    }
 
     //clearTimeout(blurTimer);
-    // return focus to editor
-    curMQfield.focus();
+    // return focus to editor (the command needs it), except when switching
+    // tabs by keyboard. Keyboard users get focus put back on the button below.
+    // A field in a frame isn't focused from the keyboard: focus stays here.
+    // Nor is it focused to close the palette: focusing the frame can make
+    // its field report focus again, which would reopen the palette.
+    var isRemote = (typeof curMQfield.remote === 'function');
+    if (!(fromKey && (cmdtype == 'showtabpanel' || isRemote)) &&
+      !(isRemote && cmdtype == 'close')
+    ) {
+      curMQfield.focus();
+    }
 
-    if (cmdtype == 't') {
-      // do typedText
-      if (cmdval.match(/^[a-zA-Z]$/)) {
-        // check for shift key being active
-        if ($(event.target).closest('.mqed-tabpanel').find(".mqed-shift").hasClass("active")) {
-          cmdval = cmdval.toUpperCase();
-        }
+    if (cmdtype == 't' && cmdval.match(/^[a-zA-Z]$/)) {
+      // check for shift key being active
+      if ($(event.target).closest('.mqed-tabpanel').find(".mqed-shift").hasClass("active")) {
+        cmdval = cmdval.toUpperCase();
       }
-      curMQfield.typedText(cmdval);
-    } else if (cmdtype == 'c') {
-      // do MQ cmd
-      curMQfield.cmd(cmdval);
-    } else if (cmdtype == 'l') {
-      curMQfield.latex(cmdval);
-    } else if (cmdtype=='w') {
-      // do MQ write
-      curMQfield.write(cmdval);
-      // if matrix, move cursor to first entry
-      if (m = cmdval.match(/bmatrix}(.*?)(\\\\|\\end{bm)/)) {
-        var len = m[1].split(/&/).length;
-        for (var i=0;i<len;i++) {
-          curMQfield.keystroke('Left');
-        }
+    }
+    if (fieldCmds.indexOf(cmdtype) !== -1) {
+      if (isRemote) {
+        curMQfield.remote(cmdtype, cmdval, fromKey);
+      } else {
+        applyMQcmd(curMQfield, cmdtype, cmdval);
       }
-    } else if (cmdtype=='k') {
-      // do MQ keystroke
-      curMQfield.keystroke(cmdval);
-      if (cmdval === 'Backspace') {
+      if (cmdtype == 'k' && cmdval === 'Backspace' && !fromKey) {
         // set up for repeats - wait 600ms then repeat every 70ms
         keyRepeatInterval = setTimeout(function () {
           handleMQbtn(event, cmdtype, cmdval);
         }, keyRepeatInterval===null ? 600 : 70);
-      }
-    } else if (cmdtype=='m') {
-      // do MQ matrixCmd
-      curMQfield.matrixCmd(cmdval);
-    } else if (cmdtype=='f') {
-      // function; if there's a selection, wrap it in parens and apply function
-  		var sel = curMQfield.selection();
-  		if (sel && sel.startIndex != sel.endIndex) {
-        let latex = sel.latex.substring(sel.startIndex, sel.endIndex);
-  			curMQfield.write(cmdval+'\\left('+latex+'\\right)');
-        curMQfield.keystroke('Left');
-  		} else if (cmdval.match(/{}$/)) {
-        curMQfield.typedText(cmdval.replace(/{}$/,''));
-      } else {
-  		  curMQfield.write(cmdval);
-  		}
-    } else if (cmdtype=='sf') {
-      // simple function, that doesn't need parens.
-  		var sel = curMQfield.selection();
-  		if (sel && sel.startIndex != sel.endIndex) {
-        let latex = sel.latex.substring(sel.startIndex, sel.endIndex);
-  			curMQfield.write(cmdval+'{'+latex+'}');
-  		} else {
-  		  curMQfield.cmd(cmdval);
-  		}
-  		curMQfield.keystroke('Left');
-    } else if (cmdtype=='i') {
-      // interval: if there's a selection, wrap it
-  		var sel = curMQfield.selection();
-      var latex = '';
-      if (sel && sel.startIndex != sel.endIndex) {
-        latex = sel.latex.substring(sel.startIndex, sel.endIndex);
-      }
-      if (typeof cmdval === 'string') {
-        var leftsym = cmdval.charAt(0);
-        var rightsym = cmdval.charAt(1);
-    		curMQfield.write('\\left'+leftsym+latex+'\\right'+rightsym);
-      } else {
-        curMQfield.write(cmdval[0]+latex+cmdval[1]);
-      }
-      if (latex=='') {
-        curMQfield.keystroke('Left');
       }
     } else if (cmdtype=='showtabpanel') {
       var target = $(event.target).closest('.mqed-btn');
@@ -827,6 +871,8 @@ var MQeditor = (function($) {
       target.closest(".mqeditor").find(".mqed-btn.mqed-activetab").removeClass("mqed-activetab");
       $("#"+cmdval).show();
       target.addClass("mqed-activetab");
+      target.closest(".mqed-tabrow").find(".mqed-tab").attr('aria-selected', 'false');
+      target.attr('aria-selected', 'true');
       if (config.hasOwnProperty('onTab')) {
         config.onTab(target[0], config.curlayoutstyle, cmdval);
       }
@@ -855,6 +901,288 @@ var MQeditor = (function($) {
         curMQfield.blur();
         //hideEditor();
     }
+    // keyboard users stay in the palette
+    if (fromKey && cmdtype != 'close' && btnEl && document.body.contains(btnEl)) {
+      btnEl.focus();
+    }
+  }
+
+  // palette commands that act on the field (others act on the palette)
+  var fieldCmds = ['t', 'c', 'l', 'w', 'k', 'm', 'f', 'sf', 'i'];
+
+  /*
+    Apply a palette command to MathField mf
+  */
+  function applyMQcmd(mf, cmdtype, cmdval) {
+    var sel, latex, m;
+    if (cmdtype == 't') {
+      // do typedText
+      mf.typedText(cmdval);
+    } else if (cmdtype == 'c') {
+      // do MQ cmd
+      mf.cmd(cmdval);
+    } else if (cmdtype == 'l') {
+      mf.latex(cmdval);
+    } else if (cmdtype=='w') {
+      // do MQ write
+      mf.write(cmdval);
+      // if matrix, move cursor to first entry
+      if (m = cmdval.match(/bmatrix}(.*?)(\\\\|\\end{bm)/)) {
+        var len = m[1].split(/&/).length;
+        for (var i=0;i<len;i++) {
+          mf.keystroke('Left');
+        }
+      }
+    } else if (cmdtype=='k') {
+      // do MQ keystroke
+      mf.keystroke(cmdval);
+    } else if (cmdtype=='m') {
+      // do MQ matrixCmd
+      mf.matrixCmd(cmdval);
+    } else if (cmdtype=='f') {
+      // function; if there's a selection, wrap it in parens and apply function
+      sel = mf.selection();
+      if (sel && sel.startIndex != sel.endIndex) {
+        latex = sel.latex.substring(sel.startIndex, sel.endIndex);
+        mf.write(cmdval+'\\left('+latex+'\\right)');
+        mf.keystroke('Left');
+      } else if (cmdval.match(/{}$/)) {
+        mf.typedText(cmdval.replace(/{}$/,''));
+      } else {
+        mf.write(cmdval);
+      }
+    } else if (cmdtype=='sf') {
+      // simple function, that doesn't need parens.
+      sel = mf.selection();
+      if (sel && sel.startIndex != sel.endIndex) {
+        latex = sel.latex.substring(sel.startIndex, sel.endIndex);
+        mf.write(cmdval+'{'+latex+'}');
+      } else {
+        mf.cmd(cmdval);
+      }
+      mf.keystroke('Left');
+    } else if (cmdtype=='i') {
+      // interval: if there's a selection, wrap it
+      sel = mf.selection();
+      latex = '';
+      if (sel && sel.startIndex != sel.endIndex) {
+        latex = sel.latex.substring(sel.startIndex, sel.endIndex);
+      }
+      if (typeof cmdval === 'string') {
+        var leftsym = cmdval.charAt(0);
+        var rightsym = cmdval.charAt(1);
+        mf.write('\\left'+leftsym+latex+'\\right'+rightsym);
+      } else {
+        mf.write(cmdval[0]+latex+cmdval[1]);
+      }
+      if (latex=='') {
+        mf.keystroke('Left');
+      }
+    }
+  }
+
+  /*
+    Remote palette, page side: show the palette for a field in a frame.
+    mqel: an element on this page standing in for the field, positioned
+      over it, with id "mqinput-" + the id of an input on this page that
+      holds the field's settings (data-mq, data-mq-vars, data-entrytip)
+    field: {el(), focus(), blur(), remote(cmdtype, cmdval, fromKey)}
+    Returns the layoutstyle the palette is shown in.
+  */
+  function showRemote(mqel, field) {
+    showEditorFor($(mqel), field);
+    return config.curlayoutstyle;
+  }
+  function positionRemote(field) {
+    if (curMQfield !== null && curMQfield === field) {
+      positionEditor(field.el());
+    }
+  }
+  function hideRemote(field) {
+    if (curMQfield !== null && curMQfield === field) {
+      hideEditor();
+    }
+  }
+  function isCurrent(field) {
+    return (curMQfield !== null && curMQfield === field && $("#mqeditor").is(":visible"));
+  }
+
+  /*
+    Remote palette, frame side: actions from the parent page's palette
+  */
+  function remoteCmd(cmdtype, cmdval, fromKey) {
+    if (!curMQfield || fieldCmds.indexOf(cmdtype) === -1 ||
+      !(typeof cmdval === 'string' || (Array.isArray(cmdval) && cmdval.length == 2))
+    ) {
+      return;
+    }
+    if (!fromKey) {
+      focusField();
+    }
+    applyMQcmd(curMQfield, cmdtype, cmdval);
+  }
+  function focusField() {
+    if (curMQfield && !$.contains(curMQfield.el(), document.activeElement)) {
+      curMQfield.focus();
+    }
+  }
+  function blurField() {
+    if (curMQfield) {
+      curMQfield.blur();
+    }
+  }
+
+  /*
+    Move focus from the entry box into the palette: to the selected tab if
+    there are tabs, otherwise the first button. Returns true on success.
+  */
+  function focusPalette() {
+    if (config.remote) {
+      return config.remote.focusPalette();
+    }
+    var ed = $("#mqeditor");
+    if (!curMQfield || ed.length == 0 || !ed.is(":visible")) {
+      return false;
+    }
+    var target = ed.find(".mqed-tab.mqed-activetab").first();
+    if (target.length == 0) {
+      target = getNavButtons(ed).first();
+    }
+    if (target.length == 0) {
+      return false;
+    }
+    target[0].focus();
+    return true;
+  }
+
+  /*
+    Buttons in the grid that arrow keys move between: the visible buttons of
+    the scope (a tabpanel or the whole editor), excluding tabs and close
+  */
+  function getNavButtons(scope) {
+    return $(scope).find(".mqed-btn").filter(":visible")
+      .not(".mqed-tab, .mqed-closebtn");
+  }
+
+  function btnCenter(el) {
+    var r = el.getBoundingClientRect();
+    return {x: r.left + r.width/2, y: r.top + r.height/2, h: r.height};
+  }
+
+  /*
+    Find the neighbor button in the up (-1) or down (1) direction:
+    the nearest row, then the button in it closest horizontally
+  */
+  function findVertical(btns, cur, dir) {
+    var c = btnCenter(cur);
+    var bestDy = Infinity;
+    var rowY = null;
+    var i, p, dy;
+    for (i = 0; i < btns.length; i++) {
+      p = btnCenter(btns[i]);
+      dy = (p.y - c.y) * dir;
+      if (dy > c.h/2 && dy < bestDy - 1) {
+        bestDy = dy;
+        rowY = p.y;
+      }
+    }
+    if (rowY === null) {
+      return null;
+    }
+    var best = null, bestDx = Infinity;
+    for (i = 0; i < btns.length; i++) {
+      p = btnCenter(btns[i]);
+      if (Math.abs(p.y - rowY) <= c.h/2 && Math.abs(p.x - c.x) < bestDx) {
+        bestDx = Math.abs(p.x - c.x);
+        best = btns[i];
+      }
+    }
+    return best;
+  }
+
+  /*
+    Keyboard handling for palette buttons.
+    Tabs: Left/Right/Home/End move between tabs, Down enters the panel.
+    Panel buttons: arrows move in the grid, Home/End go to row start/end,
+      Ctrl+Home/End to first/last, Up from the top row goes to the tab.
+    Enter/Space activate. Escape returns to the entry box; Tab leaves the
+    palette via the entry box.
+  */
+  function onPaletteKeydown(event) {
+    var key = event.key;
+    var btn = event.currentTarget;
+    if (event.altKey || event.metaKey) {
+      return;
+    }
+    if (key === 'Tab') {
+      // hand focus back to the entry box; the default Tab action then moves on
+      if (curMQfield) {
+        curMQfield.focus();
+      }
+      return;
+    }
+    if (key === 'Escape') {
+      event.preventDefault();
+      if (curMQfield) {
+        curMQfield.focus();
+      }
+      return;
+    }
+    if (key === 'Enter' || key === ' ') {
+      event.preventDefault();
+      handleMQbtn(event, $(btn).data("cmdtype"), $(btn).data("cmdval"));
+      return;
+    }
+    var target = null;
+    var isTab = $(btn).hasClass("mqed-tab");
+    if (isTab) {
+      var tabs = $(btn).closest(".mqed-tabrow").find(".mqed-tab");
+      var idx = tabs.index(btn);
+      if (key === 'ArrowRight') {
+        target = tabs[(idx + 1) % tabs.length];
+      } else if (key === 'ArrowLeft') {
+        target = tabs[(idx - 1 + tabs.length) % tabs.length];
+      } else if (key === 'Home') {
+        target = tabs[0];
+      } else if (key === 'End') {
+        target = tabs[tabs.length - 1];
+      } else if (key === 'ArrowDown') {
+        var panel = $("#" + $(btn).data("cmdval"));
+        if (panel.is(":visible")) {
+          target = getNavButtons(panel)[0];
+        }
+      }
+    } else {
+      var panel = $(btn).closest(".mqed-tabpanel");
+      var btns = getNavButtons(panel.length ? panel : $("#mqeditor")).toArray();
+      var i = btns.indexOf(btn);
+      var c = btnCenter(btn);
+      var row = btns.filter(function (b) {
+        return Math.abs(btnCenter(b).y - c.y) <= c.h/2;
+      });
+      if (key === 'ArrowRight') {
+        target = btns[i + 1];
+      } else if (key === 'ArrowLeft') {
+        target = btns[i - 1];
+      } else if (key === 'ArrowDown') {
+        target = findVertical(btns, btn, 1);
+      } else if (key === 'ArrowUp') {
+        target = findVertical(btns, btn, -1);
+        if (!target) { // top row: go to the selected tab
+          target = $("#mqeditor .mqed-tab.mqed-activetab")[0];
+        }
+      } else if (key === 'Home') {
+        target = event.ctrlKey ? btns[0] : row[0];
+      } else if (key === 'End') {
+        target = event.ctrlKey ? btns[btns.length - 1] : row[row.length - 1];
+      }
+    }
+    if (['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Home','End'].indexOf(key) !== -1) {
+      event.preventDefault(); // don't scroll the page
+      if (target) {
+        target.focus();
+      }
+    }
   }
   return {
     setConfig: setConfig,
@@ -863,7 +1191,15 @@ var MQeditor = (function($) {
     attachEditor: attachEditor,
     getLayoutstyle: getLayoutstyle,
     resetEditor: resetEditor,
-    makeMQconfig: makeMQconfig
+    makeMQconfig: makeMQconfig,
+    focusPalette: focusPalette,
+    showRemote: showRemote,
+    positionRemote: positionRemote,
+    hideRemote: hideRemote,
+    isCurrent: isCurrent,
+    remoteCmd: remoteCmd,
+    focusField: focusField,
+    blurField: blurField
   }
 })(jQuery);
 

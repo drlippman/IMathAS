@@ -393,10 +393,12 @@ function parseunits($unitsExpression) {
   
         if (preg_match('/^[a-zA-Z]+\^[\-]{0,1}[0-9\.\-]+$/',$part)) {
           $pow=substr($part,strpos($part,'^')+1);
-          if (floor(evalMathParser($pow))!=evalMathParser($pow)||isNaN(evalMathParser($pow))) {
+          $powval = evalMathParser($pow);
+          if (!is_numeric($powval) || !is_finite($powval) || floor($powval)!=$powval || abs($powval) > 100) {
             if (!empty($GLOBALS['inQuestionTesting'])) { echo 'Eek! Exponents on units must be integers.'; }
             return '';
           }
+          $pow = (int)$powval;
           $part = substr($part,0,strpos($part,'^')); //Now $part only has letters.
           
           // Only look for prefixes, plural and case if part isn't already a unit
@@ -429,6 +431,7 @@ function parseunits($unitsExpression) {
             preg_match($unitPrefixPattern,$part,$matches[$prefixCount]); //$matches[0][0] catches the first prefix, $matches[1][0] is the 2nd prefix, etc.
             $partPrefix[$prefixCount] = strtolower($matches[$prefixCount][0]); //Here is the prefix. [Could be empty!]
             $prefixLength = strlen($partPrefix[$prefixCount]);
+            if ($prefixLength == 0) { break; }
             $part = substr($part,$prefixLength); //Now $part is just the unit.
 
             if ($part == '' || empty($part)) {
@@ -523,10 +526,12 @@ function parseunits($unitsExpression) {
   
         if (preg_match('/^[a-zA-Z]+\^[\-]{0,1}[0-9\.\-]+$/',$part)) {
           $pow=substr($part,strpos($part,'^')+1);
-          if (floor(evalMathParser($pow))!=evalMathParser($pow)||isNaN(evalMathParser($pow))) {
+          $powval = evalMathParser($pow);
+          if (!is_numeric($powval) || !is_finite($powval) || floor($powval)!=$powval || abs($powval) > 100) {
             if (!empty($GLOBALS['inQuestionTesting'])) { echo 'Eek! Exponents on units must be integers.'; }
             return '';
           }
+          $pow = (int)$powval;
           $part = substr($part,0,strpos($part,'^')); //Now $part is the prefix-and-unit.
           
           // Only look for prefixes if part isn't already a unit
@@ -559,6 +564,7 @@ function parseunits($unitsExpression) {
             preg_match($unitPrefixPattern,$part,$matches[$prefixCount]); //$matches[0][0] catches the first prefix, $matches[1][0] is the 2nd prefix, etc.
             $partPrefix[$prefixCount] = strtolower($matches[$prefixCount][0]); //Here is the prefix. [Could be empty!]
             $prefixLength = strlen($partPrefix[$prefixCount]);
+            if ($prefixLength == 0) { break; }
             $part = substr($part,$prefixLength); //Now $part is just the unit.
 
             if ($part == '' || empty($part)) {
@@ -791,7 +797,7 @@ function checkunitssigfigs($givenunits, $ansunits, $reqsigfigs, $exactsigfig, $r
 		if ($anans==0) {
 			if (abs($anans - $givenans) < $sigfigscoretype[1]+$epsilon) {return true;}
 		} else {
-			if (abs($anans - $givenans)/(abs($anans)+$epsilon) < $sigfigscoretype[1]/100+$epsilon) {return true;}
+			if (abs($anans - $givenans)/(abs($anans)+$epsilon) < $sigfigscoretype[1]+$epsilon) {return true;}
 		}
 	}
 	return false;

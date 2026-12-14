@@ -84,12 +84,12 @@ if (!isset($_GET['daid'])) {
 			if ($_POST['sdatetype']=='0') {
 				$startdate = 0;
 			} else {
-				$startdate = parsedatetime($_POST['sdate'], $_POST['stime'],0);
+				$startdate = parsedatetime($_POST['sdate'] ?? '', $_POST['stime'] ?? '',0);
 			}
 			if ($_POST['edatetype']=='2000000000') {
 				$enddate = 2000000000;
 			} else {
-				$enddate = parsedatetime($_POST['edate'], $_POST['etime'],2000000000);
+				$enddate = parsedatetime($_POST['edate'] ?? '', $_POST['etime'] ?? '',2000000000);
 			}
 		} else {
 			$startdate = 0;
@@ -187,7 +187,11 @@ if (!isset($_GET['daid'])) {
 			$blocktree = explode('-',$block);
 			$sub =& $items;
 			for ($i=1;$i<count($blocktree);$i++) {
-				$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+				$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+				if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+					break;
+				}
+				$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 			}
 			if ($totb=='b') {
 				$sub[] = $itemid;
@@ -254,15 +258,19 @@ if (!isset($_GET['daid'])) {
 
 
 $useeditor = "summary";
+$editorpublicids = "summary"; //editors for course-page text: uploads stored publicly (instructors only)
 $testqpage = ($courseUIver>1) ? 'testquestion2.php' : 'testquestion.php';
+require_once "../includes/userprefs.php";
+$qscolmask = getQsearchColMask('addq');
 $placeinhead = "<script type=\"text/javascript\">
 		var previewqaddr = '$imasroot/course/$testqpage?cid=$cid';
 		var qsearchaddr = '$imasroot/course/qsearch.php?cid=$cid&did=$daid';
+		var qscolmask = $qscolmask;
 		</script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addquestions.js\"></script>";
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/tablesorter.js"></script>';
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/tablesorter.js?v=120326"></script>';
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?062526\"></script>";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111026\"></script>";
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=060823\" type=\"text/css\" />";
 require_once "../header.php";
 
@@ -291,7 +299,8 @@ if (isset($_SESSION['searchind'.$daid])) {
 require_once '../includes/questionsearch.php';
 $search_parsed = parseSearchString($searchterms);
 $search_results = searchQuestions($search_parsed, $userid, $searchtype, $searchin, [
-	'existing' => $itemids
+	'existing' => $itemids,
+	'includelastmod' => ($qscolmask & 32) ? 1 : 0
 ]);
 
 echo '<script type="text/javascript">';
@@ -390,19 +399,17 @@ printf("<form id=\"selform\" method=\"post\" action=\"adddrillassess.php?cid=%s&
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
 			Always until end date</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php writeHtmlChecked($startdate,'0',1) ?> aria-label="Available after a date"/>
-			<input type=text size=10 name=sdate value="<?php echo $sdate;?>" aria-label="available after date">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=10 name=stime value="<?php echo $stime;?>" aria-label="available after time">
+			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="available after date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="available after time">
 		</span><BR class=form>
 
 		<span class=form>Available Until:</span><span class=formright>
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/> Always after start date</label><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="Available until a date"/>
-			<input type=text size=10 name=edate value="<?php echo $edate;?>" aria-label="available until date">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=10 name=etime value="<?php echo $etime;?>" aria-label="available until time">
+			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="available until date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>" aria-label="available until time">
 		</span><BR class=form>
 
 		<label for=caltag class=form>Calendar Tag:</label>
@@ -479,7 +486,7 @@ if (!$beentaken) {
 
 	outputSearchUI($searchtype, $searchterms, $search_results, 'addquestions');
 
-	echo '<div class=pdiv>Check: <a href="#" onclick="return chkAllNone(\'selform\',\'nchecked[]\',true)">All</a> <a href="#" onclick="return chkAllNone(\'selform\',\'nchecked[]\',false)">None</a> ';
+	echo '<div class=pdiv>Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'selform\',\'nchecked[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'selform\',\'nchecked[]\',false)">None</button> ';
 	echo '<button type=submit>'._('Add Selected').'</button>';
 	echo '<button type="button" onclick="window.location=\'moddataset.php?cid='.$cid.'&amp;daid='.$daid.'\'">'._('Add New Question').'</button>';
 	echo '</div>';

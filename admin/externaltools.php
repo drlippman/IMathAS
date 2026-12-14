@@ -19,6 +19,7 @@ if ($err != '') {
 	require_once "../header.php";
 	echo $err;
 	require_once "../footer.php";
+	exit;
 }
 
 $cid = (isset($_GET['cid'])) ? Sanitize::courseId($_GET['cid']) : "admin";
@@ -39,12 +40,12 @@ if (isset($_POST['tname'])) {
 	$privacy = 0;
 	if (isset($_POST['privname'])) {$privacy += 1;}
 	if (isset($_POST['privemail'])) {$privacy += 2;}
-	$_POST['custom'] = str_replace("\n",'&',$_POST['custom']);
+	$_POST['custom'] = str_replace("\n",'&', Sanitize::onlyString($_POST['custom'] ?? ''));
 	$_POST['custom'] = preg_replace('/\s/','',$_POST['custom']);
 
 	if (!empty($_POST['tname']) && !empty($_POST['key']) && !empty($_POST['secret'])) {
 		$query = '';
-		if ($_GET['id']=='new') {
+		if (isset($_GET['id']) && $_GET['id']=='new') {
 			$query = "INSERT INTO imas_external_tools (name,url,ltikey,secret,custom,privacy,groupid,courseid) VALUES ";
 			$query .= "(:name, :url, :ltikey, :secret, :custom, :privacy, :groupid, :courseid)";
 			$stm = $DBH->prepare($query);
@@ -69,7 +70,7 @@ if (isset($_POST['tname'])) {
 				}
 			}
       $query .= " WHERE id=:id ";
-      $qarr[':id'] = $_GET['id'];
+      $qarr[':id'] = Sanitize::onlyInt($_GET['id'] ?? 0);
 			if ($isteacher) {
         $query .= "AND courseid=:courseid";
         $qarr[':courseid'] = $cid;
@@ -86,7 +87,7 @@ if (isset($_POST['tname'])) {
 	header('Location: ' . $GLOBALS['basesiteurl'] . "/admin/externaltools.php?cid=$cid$ltfrom&r=" .Sanitize::randomQueryStringParam());
 	exit;
 } else if (isset($_POST['delete']) && $_POST['delete']=='true') {
-	$id = Sanitize::onlyInt($_GET['id']);
+	$id = Sanitize::onlyInt($_GET['id'] ?? 0);
 	if ($id>0) {
 		if ($isadmin) {
       $stm = $DBH->prepare("DELETE FROM imas_external_tools WHERE id=:id ");

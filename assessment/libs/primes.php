@@ -46,6 +46,11 @@ function isprime($n) {
 //if digits is specified, returns a prime with that many digits.  1 to 6 is supported
 function getprime($digits = 0) {
 	global $primes, $RND;
+	if (!is_numeric($digits) || !is_finite($digits) || floor($digits) != $digits) {
+		echo "digits must be an integer between 0 and 6.";
+		return 2;
+	}
+	$digits = (int)$digits;
 	//global $primes;
 	if ($digits == 0) {
 		$c1 = count($primes[1]);
@@ -54,7 +59,7 @@ function getprime($digits = 0) {
 		$c4 = count($primes[4]);
 		$c5 = count($primes[5]);
 		$c6 = count($primes[6]);
-		$r = $RND->rand(0,$c1+$c2+$c3+$c4+$c5+$c6);
+		$r = $RND->rand(0,$c1+$c2+$c3+$c4+$c5+$c6-1);
 		if ($r<$c1) {
 			return $primes[1][$r];
 		} else if ($r < $c1+$c2) {
@@ -83,6 +88,14 @@ function getprime($digits = 0) {
 function getprimes($n,$digits=0) {
 	global $primes;
 	$out = array();
+	if (!is_numeric($n) || !is_finite($n) || $n <= 0) {
+		return $out;
+	}
+	if (!is_numeric($digits) || !is_finite($digits) || floor($digits) != $digits) {
+		echo "digits must be an integer between 0 and 6.";
+		return $out;
+	}
+	$digits = (int)$digits;
 
 	if ($digits == 0) {
 		$c1 = count($primes[1]);

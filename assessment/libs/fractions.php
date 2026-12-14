@@ -9,8 +9,12 @@ array_push($allowedmacros, "fractionrand", "fractiondiffdrands", "fractiondiffdr
 function fractionrand($d, $returnval = false) {
 	global $RND;
 	$goodnum = array('4'=>array(1,3), '6'=>array(1,5), '8'=>array(1,3,5,7), '10'=>array(1,3,7,9), '12'=>array(1,5,7,11));
+	if (!is_numeric($d) || !is_finite($d)) {
+		echo "denominator must be larger than 1";
+		return "";
+	}
 	$d = round($d);
-	if ($d<1) {
+	if ($d<=1) {
 		echo "denominator must be larger than 1";
 		return "";
 	}
@@ -117,6 +121,10 @@ function fractiontomixed($fp) {
 	if (!is_array($fp)) {
 		$fp = fractionparse($fp);
 	}
+	if (!is_numeric($fp[0]) || !is_numeric($fp[1]) || $fp[1] == 0) {
+		echo "Error: fraction with denominator 0";
+		return "0";
+	}
 	if ($fp[1]<0) {
 		$fp[1] *= -1;
 		$fp[0] *= -1;
@@ -172,7 +180,14 @@ function fractionreduce() {
 		$f = array($args[0],$args[1]);
 		$retarr = $args[2];
 	}
+	if (!isset($f[1]) || !is_numeric($f[0]) || !is_numeric($f[1]) || $f[1]==0) {
+		echo "Error: fraction with denominator 0";
+		return $retarr ? array(0, 1) : 0;
+	}
 	$g = gcd($f[0],$f[1]);
+	if ($g == 0) {
+		$g = 1;
+	}
 	$f[0] /= $g;
 	$f[1] /= $g;
 	if ($f[1]<0) {
@@ -207,6 +222,10 @@ function fractionadd() {
 		if (!is_array($f)) {
 			$f = fractionparse($f);
 		}
+		if (!is_numeric($f[0]) || !is_numeric($f[1]) || $f[1] == 0) {
+			echo "Error: fraction with denominator 0";
+			return $fracarr ? array(0, 1) : 0;
+		}
 		$fracs[] = $f;
 		$commondenom *= $f[1];
 	}
@@ -235,6 +254,10 @@ function fractionsubtract() {
 	foreach($args as $f) {
 		if (!is_array($f)) {
 			$f = fractionparse($f);
+		}
+		if (!is_numeric($f[0]) || !is_numeric($f[1]) || $f[1] == 0) {
+			echo "Error: fraction with denominator 0";
+			return $fracarr ? array(0, 1) : 0;
 		}
 		$fracs[] = $f;
 		$commondenom *= $f[1];
@@ -293,10 +316,18 @@ function fractiondivide() {
 		if (!is_array($f)) {
 			$f = fractionparse($f);
 		}
+		if (!is_numeric($f[0]) || !is_numeric($f[1]) || $f[1] == 0) {
+			echo "Error: fraction with denominator 0";
+			return $fracarr ? array(0, 1) : 0;
+		}
 		if ($i==0) {
 			$num *= $f[0];
 			$denom *= $f[1];
 		} else {
+			if ($f[0] == 0) {
+				echo "Error: division by zero";
+				return $fracarr ? array(0, 1) : 0;
+			}
 			$num *= $f[1];
 			$denom *= $f[0];
 		}

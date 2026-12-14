@@ -1,6 +1,11 @@
 <?php
 //IMathAS:  Admin forms
 //(c) 2006 David Lippman
+require_once "../includes/scopeheaders.php";
+// forms for admin actions get an admin-scope token; see includes/scopeheaders.php
+if (in_array($_GET['action'] ?? '', adminScopeActions(), true)) {
+	$init_csrfp_scope = 'admin';
+}
 require_once "../init.php";
 
 //Look to see if a hook file is defined, and include if it is
@@ -8,7 +13,7 @@ if (isset($CFG['hooks']['admin/forms'])) {
 	require_once $CFG['hooks']['admin/forms'];
 }
 
-$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script>';
+$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
 
 //call hook, if defined
@@ -23,25 +28,26 @@ require_once "../includes/htmlutil.php";
 
 $from = 'admin2';
 $backloc = 'admin2.php';
-if (!empty($_GET['from'])) {
-	if ($_GET['from']=='home') {
+$rawfrom = Sanitize::onlyString($_GET['from'] ?? '');
+if ($rawfrom !== '') {
+	if ($rawfrom=='home') {
 		$from = 'home';
 		$backloc = '../index.php';
-	} else if ($_GET['from']=='admin2') {
+	} else if ($rawfrom=='admin2') {
 		$from = 'admin2';
 		$backloc = 'admin2.php';
-	} else if ($_GET['from']=='userreports') {
+	} else if ($rawfrom=='userreports') {
 		$from = 'userreports';
 		$backloc = 'userreports.php';
-	} else if (substr($_GET['from'],0,2)=='ud') {
-		$userdetailsuid = Sanitize::onlyInt(substr($_GET['from'],2));
+	} else if (substr($rawfrom,0,2)=='ud') {
+		$userdetailsuid = Sanitize::onlyInt(substr($rawfrom,2));
 		$from = 'ud'.$userdetailsuid;
 		$backloc = 'userdetails.php?id='.Sanitize::encodeUrlParam($userdetailsuid);
-	} else if (substr($_GET['from'],0,2)=='gd') {
-		$groupdetailsgid = Sanitize::onlyInt(substr($_GET['from'],2));
+	} else if (substr($rawfrom,0,2)=='gd') {
+		$groupdetailsgid = Sanitize::onlyInt(substr($rawfrom,2));
 		$from = 'gd'.$groupdetailsgid;
 		$backloc = 'admin2.php?groupdetails='.Sanitize::encodeUrlParam($groupdetailsgid);
-	} else if ($_GET['from']=='unhide') {
+	} else if ($rawfrom=='unhide') {
 		$from = 'unhide';
 		$backloc = 'unhidefromcourselist.php?type=teach';
 	} 
@@ -54,9 +60,9 @@ if (!isset($_GET['cid'])) {
 		echo '<a href="admin2.php">'._('Admin').'</a> &gt; ';
 	} else if ($from == 'userreports') {
 		echo '<a href="userreports.php">'._('User Reports').'</a> &gt; ';
-	} else if (substr($_GET['from'],0,2)=='ud') {
+	} else if (substr($rawfrom,0,2)=='ud') {
 		echo '<a href="admin2.php">'._('Admin').'</a> &gt; <a href="'.$backloc.'">'._('User Details').'</a> &gt; ';
-	} else if (substr($_GET['from'],0,2)=='gd') {
+	} else if (substr($rawfrom,0,2)=='gd') {
 		echo '<a href="admin2.php">'._('Admin').'</a> &gt; <a href="'.$backloc.'">'._('Group Details').'</a> &gt; ';
 	} else if ($from == 'unhide') {
 		echo '<a href="'.$backloc.'">'._('Unhide Courses').'</a> &gt; ';
@@ -64,11 +70,14 @@ if (!isset($_GET['cid'])) {
 	echo "Form</div>\n";
 }
 
-switch($_GET['action']) {
+$action = Sanitize::onlyString($_GET['action'] ?? '');
+$id = Sanitize::onlyInt($_GET['id'] ?? 0);
+
+switch($action) {
 	case "delete":
 		if ($myrights < 40) { echo "You don't have the authority for this action"; break;}
 		$stm = $DBH->prepare("SELECT ic.name,ic.ownerid,iu.groupid FROM imas_courses AS ic JOIN imas_users AS iu ON ic.ownerid=iu.id WHERE ic.id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
+		$stm->execute(array(':id'=>$id));
 		list($name,$courseowner,$coursegroup) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null];
 		if (empty($courseowner) ||
 			($myrights < 75 && $courseowner !== $userid) ||
@@ -79,7 +88,7 @@ switch($_GET['action']) {
 		}
 		echo '<div id="headerforms" class="pagetitle"><h1>'._('Delete Course').'</h1></div>';
 		echo "<p>"._("Are you sure you want to delete the course")." <b>".Sanitize::encodeStringForDisplay($name)."</b>?</p>\n";
-		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.Sanitize::encodeUrlParam($_GET['id']).'">';
+		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.$id.'">';
 		echo '<p><button type=submit name="action" value="delete">'._('Delete').'</button>';
 		echo "<input type=button value=\"",_("Nevermind"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
 		echo '</form>';
@@ -87,14 +96,18 @@ switch($_GET['action']) {
 	case "anonuser":
 		if ($myrights < 100) { echo _("You don't have the authority for this action"); break;}
 		$stm = $DBH->prepare("SELECT FirstName,LastName,SID FROM imas_users WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
+		$stm->execute(array(':id'=>$id));
 		$line = $stm->fetch(PDO::FETCH_ASSOC);
+		if ($line === false) {
+			echo 'Invalid user';
+			break;
+		}
 		echo "<p>"._("Are you sure you want to anonymize this user").", <b>";
 		printf("<span class='pii-full-name'>%s, %s</span> (<span class='pii-username'>%s</span>)",
             Sanitize::encodeStringForDisplay($line['LastName']), Sanitize::encodeStringForDisplay($line['FirstName']), Sanitize::encodeStringForDisplay($line['SID']));
 		echo "</b>?</p>\n";
 
-		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.Sanitize::encodeUrlParam($_GET['id']).'">';
+		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.$id.'">';
 
 		echo '<p>What type of anonymization would you like to do?</p>';
 		echo '<p><input type=radio id="partial" name=anontype value="partial" checked> ';
@@ -115,18 +128,18 @@ switch($_GET['action']) {
 	case "deladmin":
 		if ($myrights < 75) { echo _("You don't have the authority for this action"); break;}
         $stm = $DBH->prepare("SELECT FirstName,LastName,SID,rights,groupid FROM imas_users WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
+		$stm->execute(array(':id'=>$id));
 		$line = $stm->fetch(PDO::FETCH_ASSOC);
-		if ($myrights < 100 && $line['groupid'] !== $groupid) {
+		if ($line === false || ($myrights < 100 && $line['groupid'] !== $groupid)) {
 			echo 'Invalid user';
 			break;
 		}
         if ($myrights==100) {
 			$stm = $DBH->prepare("SELECT iu.id,iu.FirstName,iu.LastName,ig.name FROM imas_users AS iu LEFT JOIN imas_groups AS ig ON iu.groupid=ig.id WHERE (iu.rights=100 OR iu.groupid=?) AND iu.rights>12 AND iu.rights<>76 AND iu.rights<>77 AND iu.id<>? ORDER BY iu.LastName,iu.FirstName");
-            $stm->execute(array($line['groupid'], $_GET['id']));
+            $stm->execute(array($line['groupid'], $id));
 		} else {
 			$stm = $DBH->prepare("SELECT id,FirstName,LastName FROM imas_users WHERE groupid=? AND rights>12 AND rights<>76 AND rights<>77 AND id<>? ORDER BY LastName,FirstName");
-			$stm->execute(array($line['groupid'], $_GET['id']));
+			$stm->execute(array($line['groupid'], $id));
 		}
 		$otherusers = '<select name=transferto>';
 		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -139,7 +152,7 @@ switch($_GET['action']) {
 
         $allInstrEnroll = array_unique(array_merge($CFG['GEN']['enrollonnewinstructor'] ?? [], $CFG['GEN']['enrolloninstructorapproval'] ?? [])); 
 		$stm = $DBH->prepare("SELECT courseid FROM imas_students WHERE userid=? and lastaccess>?");
-		$stm->execute(array($_GET['id'], time()-2*365*24*60*60));
+		$stm->execute(array($id, time()-2*365*24*60*60));
 		$hasstu = false;
 		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 			if (!in_array($row['courseid'], $allInstrEnroll)) {
@@ -156,7 +169,7 @@ switch($_GET['action']) {
 			echo '<p class="noticetext">WARNING! This user has student activity within the last two years. Double-check you will not ';
 			echo 'be deleting any important data before deleting this user.</p>';
 		}
-		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.Sanitize::encodeUrlParam($_GET['id']).'">';
+		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.$id.'">';
         if ($line['rights']>10) {
             echo '<p>'._('Any questions or libraries owned by this user need to be transfered to another user.').'</p>';
             require_once '../includes/userlookupform.php'; 
@@ -169,24 +182,25 @@ switch($_GET['action']) {
 	case "chgrights":
 	case "newadmin":
 		if ($myrights < 75 && ($myspecialrights&16)!=16 && ($myspecialrights&32)!=32) { echo "You don't have the authority for this action"; break;}
+		if ($action == "chgrights") {
+			$stm = $DBH->prepare("SELECT SID,FirstName,LastName,email,rights,groupid,specialrights,jsondata,mfa FROM imas_users WHERE id=:id");
+			$stm->execute(array(':id'=>$id));
+			$line = $stm->fetch(PDO::FETCH_ASSOC);
+			if ($line === false || ($myrights < 100 && ($myspecialrights&32)!=32 && $line['groupid']!=$groupid)) {
+				echo "You do not have access to edit this user";
+				break;
+			}
+		}
     	echo "<form method=post id=userform class=limitaftervalidate action=\"actions.php?from=".Sanitize::encodeUrlParam($from);
-		if ($_GET['action']=="chgrights") { echo "&id=".Sanitize::encodeUrlParam($_GET['id']); }
+		if ($action=="chgrights") { echo "&id=".$id; }
 		echo "\">\n";
-        echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
-		echo '<input type=hidden name=action value="'.Sanitize::encodeStringForDisplay($_GET['action']).'" />';
-		if ($_GET['action'] == "newadmin") {
+		echo '<input type=hidden name=action value="'.Sanitize::encodeStringForDisplay($action).'" />';
+		if ($action == "newadmin") {
 			echo '<div class="pagetitle"><h1>'._('New User').'</h1></div>';
 			$oldgroup = (isset($_GET['group'])?Sanitize::onlyInt($_GET['group']):-2);
             $oldrights = 10;
             $oldspecialrights = 0;
 		} else {
-			$stm = $DBH->prepare("SELECT SID,FirstName,LastName,email,rights,groupid,specialrights,jsondata,mfa FROM imas_users WHERE id=:id");
-			$stm->execute(array(':id'=>$_GET['id']));
-			$line = $stm->fetch(PDO::FETCH_ASSOC);
-			if ($myrights < 100 && ($myspecialrights&32)!=32 && $line['groupid']!=$groupid) {
-				echo "You do not have access to edit this user";
-				break;
-			}
             if (($myrights >= 75 || ($myspecialrights&48)>0) && isset($CFG['GEN']['COPPA'])) {
                 $line['jsondata'] = json_decode($line['jsondata'], true);
             }
@@ -263,22 +277,22 @@ switch($_GET['action']) {
 			</script>
 		<?php
 		echo "<label for=SID class=form>Username:</label>  <input class='form pii-username' type=text size=40 name=SID id=SID ";
-		if ($_GET['action'] != "newadmin") {
+		if ($action != "newadmin") {
 			echo 'value="'.Sanitize::encodeStringForDisplay($line['SID']).'"';
 		}
 		echo "><BR class=form>\n";
 		echo "<label for=firstname class=form>First Name:</label> <input class='form pii-first-name' type=text size=40 name=firstname id=firstname ";
-		if ($_GET['action'] != "newadmin") {
+		if ($action != "newadmin") {
 			echo 'value="'.Sanitize::encodeStringForDisplay($line['FirstName']).'"';
 		}
 		echo "><BR class=form>\n";
 		echo "<label for=lastname class=form>Last Name:</label> <input class='form pii-last-name' type=text size=40 name=lastname id=lastname ";
-		if ($_GET['action'] != "newadmin") {
+		if ($action != "newadmin") {
 			echo 'value="'.Sanitize::encodeStringForDisplay($line['LastName']).'"';
 		}
 		echo "><BR class=form>\n";
 		echo "<label for=email class=form>Email:</label> <input class='form pii-email' type=email size=40 name=email id=email ";
-		if ($_GET['action'] != "newadmin") {
+		if ($action != "newadmin") {
 			echo 'value="'.Sanitize::encodeStringForDisplay($line['email']).'"';
 		}
 		echo "><BR class=form>\n";
@@ -290,12 +304,12 @@ switch($_GET['action']) {
             }
             echo "></span><br class=form />\n";
         }
-		if ($_GET['action'] == "newadmin") {
+		if ($action == "newadmin") {
 			echo '<label for=pw1 class="form">Password:</label> <input class="form pii-security" type="text" size="40" name="pw1" id="pw1"/><br class="form"/>';
 		} else {
 			echo '<span class=form>Reset password?</span><span class=formright><label><input type=checkbox name="doresetpw" value="1" onclick="$(\'#newpwwrap\').toggle(this.checked)"/> ' . _('Yes') . '<label> ';
 			echo '<span id="newpwwrap" style="display:none"><label>Set temporary password to: <input type=text size=20 name="newpassword" /></label></span></span><br class=form />';
-            if ($myrights == 100 && $_GET['id'] != $userid && $line['mfa'] != '') {
+            if ($myrights == 100 && $id != $userid && $line['mfa'] != '') {
                 echo '<span class=form>2-Factor Authentication</span><span class=formright><label><input type=checkbox name="clearMFA" value="1"/> Disable 2-Factor Authentication</label></span>';
                 echo '<br class=form />';
             }
@@ -370,7 +384,7 @@ switch($_GET['action']) {
             if ($oldrights == 12) {
                 // account request pending
                 $stm = $DBH->prepare('SELECT reqdata FROM imas_instr_acct_reqs WHERE userid=?');
-                $stm->execute(array($_GET['id']));
+                $stm->execute(array($id));
                 $reqdata = json_decode($stm->fetchColumn(0), true);
                 $reqschool = '';
                 if (isset($reqdata['school'])) {
@@ -445,22 +459,78 @@ switch($_GET['action']) {
 		echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['secchallenge']).'"/>';
 
 		echo "<div class=submit><input type=submit value=Save></div></form>\n";
-		if ($_GET['action'] == "newadmin") {
+		if ($action == "newadmin") {
 			require_once "../includes/newusercommon.php";
 			showNewUserValidation("userform", ['group'], ['group' => 'true, min: -1']);
 		} else if ($myrights==100) {
+			// jsondata is already decoded if the COPPA branch above ran
+			$linejson = is_array($line['jsondata']) ? $line['jsondata'] : json_decode($line['jsondata'] ?: '', true);
+			$chglog = $linejson['chglog'] ?? [];
+			echo '<details class="chglog"><summary>'._('Account change log').'</summary>';
+			if (empty($chglog)) {
+				echo '<p>'._('No changes recorded').'</p>';
+			} else {
+				krsort($chglog);
+				$byids = array_unique(array_filter(array_column($chglog, 'by')));
+				$bynames = [];
+				if (count($byids) > 0) {
+					$stm = $DBH->prepare('SELECT id,FirstName,LastName FROM imas_users WHERE id IN ('.Sanitize::generateQueryPlaceholders($byids).')');
+					$stm->execute(array_values($byids));
+					while ($r = $stm->fetch(PDO::FETCH_NUM)) {
+						$bynames[$r[0]] = $r[2].', '.$r[1].' ('.$r[0].')';
+					}
+				}
+				echo '<table class="gb"><thead><tr><th>'._('When').'</th><th>'._('Change').'</th><th>'._('By').'</th></tr></thead><tbody>';
+				foreach ($chglog as $when => $entry) {
+					$desc = [];
+					if (!empty($entry['chgpw'])) { $desc[] = _('Password changed'); }
+					if (!empty($entry['resetpw'])) { $desc[] = _('Password reset'); }
+					if (isset($entry['oldemail'])) {
+						$d = sprintf(_('Email changed from %s'), $entry['oldemail']);
+						if (isset($entry['newemail'])) { $d .= sprintf(_(' to %s'), $entry['newemail']); }
+						$desc[] = $d;
+					}
+					if (isset($entry['oldusername'])) { $desc[] = sprintf(_('Username changed from %s'), $entry['oldusername']); }
+					if (isset($entry['oldname'])) { $desc[] = sprintf(_('Name changed from %s'), $entry['oldname']); }
+					if (isset($entry['newrights'])) {
+						$d = _('Rights changed');
+						if (isset($entry['oldrights'])) { $d .= sprintf(_(' from %d'), $entry['oldrights']); }
+						$desc[] = $d . sprintf(_(' to %d'), $entry['newrights']);
+					}
+					if (isset($entry['oldspecialrights'])) {
+						$desc[] = sprintf(_('Task rights changed from %d to %d'), $entry['oldspecialrights'], $entry['newspecialrights'] ?? 0);
+					}
+					if (isset($entry['oldgroupid']) || isset($entry['newgroupid'])) {
+						$desc[] = sprintf(_('Group changed from %s to %s'), $entry['oldgroupid'] ?? '?', $entry['newgroupid'] ?? '?');
+					}
+					if (isset($entry['oldmfa'])) { $desc[] = _('2-factor authentication setting changed'); }
+					if (!empty($entry['clearmfa'])) { $desc[] = _('2-factor authentication disabled'); }
+					if (!empty($entry['anonymized'])) { $desc[] = _('User anonymized'); }
+					if (count($desc) == 0) { $desc[] = _('Account changed'); }
+					echo '<tr><td>'.Sanitize::encodeStringForDisplay(date('n/j/y g:i a', (int) $when)).'</td><td>';
+					echo implode('<br>', array_map('Sanitize::encodeStringForDisplay', $desc)).'</td><td>';
+					if (!empty($entry['by'])) {
+						echo Sanitize::encodeStringForDisplay($bynames[$entry['by']] ?? $entry['by']);
+					} else {
+						echo _('User');
+					}
+					echo '</td></tr>';
+				}
+				echo '</tbody></table>';
+			}
+			echo '</details>';
 			echo '<p>&nbsp;</p><p>&nbsp;</p>';
-			echo '<a href="forms.php?action=deladmin&id='.Sanitize::encodeUrlParam($_GET['id']).'">Delete User</a> ';
-			echo '<a href="forms.php?action=anonuser&id='.Sanitize::encodeUrlParam($_GET['id']).'">Anonymize User</a>';
+			echo '<a href="forms.php?action=deladmin&id='.$id.'">Delete User</a> ';
+			echo '<a href="forms.php?action=anonuser&id='.$id.'">Anonymize User</a>';
 		}
 		break;
 	case "modify":
 	case "addcourse":
-		if ($_GET['action']=='modify') {
+		if ($action=='modify') {
 			$query = "SELECT ic.*,iu.FirstName,iu.LastName,iu.groupid FROM imas_courses AS ic ";
 			$query .= "JOIN imas_users AS iu on ic.ownerid=iu.id WHERE ic.id=:id";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':id'=>$_GET['id']));
+			$stm->execute(array(':id'=>$id));
 			$line = $stm->fetch(PDO::FETCH_ASSOC);
 			if ($line === false) {break;}
 		}
@@ -473,10 +543,10 @@ switch($_GET['action']) {
         $stm->execute(array($groupid));
         $hasLTI13 = ($stm->fetchColumn() !== false);
         $hasGroupLTI = $hasGroupLTI || $hasLTI13;
-		if ($_GET['action']=='modify' && ($myrights < 40 || ($line['ownerid']!=$userid && $myrights<75))) {
+		if ($action=='modify' && ($myrights < 40 || ($line['ownerid']!=$userid && $myrights<75))) {
 			//show limited info version
 			$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE courseid=? AND userid=?");
-			$stm->execute(array($_GET['id'], $userid));
+			$stm->execute(array($id, $userid));
 			if ($stm->fetchColumn() === false) {
 				echo _("You don't have the authority for this action");
 				break;
@@ -524,15 +594,15 @@ switch($_GET['action']) {
                             echo '<p>'._('Your school may already have a school-wide LTI key and secret established. ');
                         }
 						echo _('If so, you will not need to set up a course-level configuration. ');
-						echo '<a href="#" onclick="$(\'#courselevelkey\').slideDown();$(this).hide();return false;">'._('Show course level key/secret').'</a></p>';
+						echo '<button type="button" class="linkbutton" onclick="$(\'#courselevelkey\').slideDown();$(this).hide();return false;">'._('Show course level key/secret').'</button></p>';
 						echo '<div id="courselevelkey" style="display:none">';
 					} else {
 						echo '<div>';
 					}
 
 					echo '<span class="form">LTI Key:</span>';
-					echo '<span class="formright">LTIkey_'.Sanitize::encodeStringForDisplay($_GET['id']).'_1 ('._('to only allow access through the LMS'),') ',_('or'),'<br/>';
-					echo ' LTIkey_'.Sanitize::encodeStringForDisplay($_GET['id']).'_0 ('.sprintf(_('to allow students to login directly to %s'),$installname).')';
+					echo '<span class="formright">LTIkey_'.$id.'_1 ('._('to only allow access through the LMS'),') ',_('or'),'<br/>';
+					echo ' LTIkey_'.$id.'_0 ('.sprintf(_('to allow students to login directly to %s'),$installname).')';
 					echo '</span><br class="form" />';
 
 					echo '<span class="form">LTI Secret:</span>';
@@ -552,9 +622,9 @@ switch($_GET['action']) {
 		if ($myrights < 40) { echo _("You don't have the authority for this action"); break;}
 
 		$isadminview = false;
-		if ($_GET['action']=='modify') {
+		if ($action=='modify') {
 			$stm = $DBH->prepare("SELECT * FROM imas_courses WHERE id=:id");
-			$stm->execute(array(':id'=>$_GET['id']));
+			$stm->execute(array(':id'=>$id));
 			$line = $stm->fetch(PDO::FETCH_ASSOC);
 			if ($line === false) {break;}
 			if ($myrights<75 && $line['ownerid']!=$userid) {
@@ -566,7 +636,9 @@ switch($_GET['action']) {
 				$stm = $DBH->prepare("SELECT iu.FirstName, iu.LastName, iu.groupid, ig.name, ig.parent FROM imas_users AS iu LEFT JOIN imas_groups AS ig ON ig.id=iu.groupid WHERE iu.id=:id");
 				$stm->execute(array(':id'=>$line['ownerid']));
 				$udat = $stm->fetch(PDO::FETCH_ASSOC);
-				if ($udat['groupid']==0) {
+				if ($udat === false) {
+					$udat = ['FirstName'=>'', 'LastName'=>'', 'groupid'=>0, 'name'=>_('Default Group'), 'parent'=>0];
+				} else if ($udat['groupid']==0) {
 					$udat['name'] = _('Default Group');
 				}
 				if ($myrights<100 && $udat['groupid']!=$groupid) {
@@ -637,16 +709,21 @@ switch($_GET['action']) {
 			$startdate = 0;
 			$enddate = 2000000000;
 			$for = 0;
+			$ctc = 0;
+			$ctcekey = '';
 			if (($myrights >= 75 || ($myspecialrights&32)==32) && isset($_POST['for']) && $_POST['for']>0) {
 				$for = Sanitize::onlyInt($_POST['for']);
 				$stm = $DBH->prepare("SELECT FirstName,LastName,groupid FROM imas_users WHERE id=?");
 				$stm->execute(array($for));
 				$forinfo = $stm->fetch(PDO::FETCH_ASSOC);
-				if ($myrights<100 && ($myspecialrights&32)!=32 && $forinfo['groupid']!=$groupid) {
+				if ($forinfo === false || ($myrights<100 && ($myspecialrights&32)!=32 && $forinfo['groupid']!=$groupid)) {
 					$for = 0;
 				} else {
 					$forname = $forinfo['LastName'].', '.$forinfo['FirstName'];
 				}
+			}
+			if (isset($_GET['ctc'])) { // allow initiating copy from get; no action so safe
+				$_POST['ctc'] = $_GET['ctc'];
 			}
 			if (isset($_POST['ctc']) || isset($_POST['coursebrowserctc'])) {
 				if (!empty($_POST['coursebrowserctc'])) {
@@ -667,16 +744,21 @@ switch($_GET['action']) {
 						exit;
 					}
 					//check permissions
+					if ($ctcinfo['copyrights']<0 && $ctcinfo['ownerid'] != $userid) {
+						echo '<p>',_('This course is not available for copying'),'. <a href="addcourse.php">'._('Try again').'</a></p>';
+						require_once "../footer.php";
+						exit;
+					}
 					if (($ctcinfo['copyrights']==0 && $ctcinfo['ownerid'] != $userid) ||
 						($ctcinfo['copyrights']==1 && $ctcinfo['groupid']!=$groupid)) {
-						if ($ctcinfo['enrollkey'] != '' && $ctcinfo['enrollkey'] != $_POST['ekey']) {
+						if ($ctcinfo['enrollkey'] != '' && $ctcinfo['enrollkey'] != ($_POST['ekey'] ?? '')) {
 							//did not provide valid enrollment key
 							echo '<p>',_('Incorrect enrollment key provided'),'. <a href="addcourse.php">'._('Try again').'</a></p>';
 							require_once "../footer.php";
 							exit;
 						}
 					}
-					$ctcekey = $_POST['ekey'];
+					$ctcekey = $_POST['ekey'] ?? '';
 					$name = $ctcinfo['name'];
 					$latepasshrs = $ctcinfo['latepasshrs'];
 					$deflatepass = $ctcinfo['deflatepass'];
@@ -686,6 +768,8 @@ switch($_GET['action']) {
 					$msgset = $ctcinfo['msgset'];
 					$courselevel = $ctcinfo['level'];
                     $deftime = $ctcinfo['deftime'];
+				} else {
+					$ctc = 0;
 				}
 			} else {
 				$ctc = 0;
@@ -718,7 +802,7 @@ switch($_GET['action']) {
             echo _('Course Settings') , '</div>';
         }
 		echo '<div id="headerforms" class="pagetitle"><h1>';
-		if ($_GET['action']=='modify') {
+		if ($action=='modify') {
 			echo _('Course Settings');
 		} else {
 			echo _('Add New Course');
@@ -729,7 +813,7 @@ switch($_GET['action']) {
 		if (isset($_GET['cid'])) {
 			echo "&cid=$cid";
 		}
-		if ($_GET['action']=="modify") { echo "&id=".Sanitize::encodeUrlParam($_GET['id']); }
+		if ($action=="modify") { echo "&id=".$id; }
 		echo "\">\n";
 		echo '<script type="text/javascript">
 		$(function() {
@@ -764,8 +848,8 @@ switch($_GET['action']) {
 			$("#courselevelother").prop("required", el.value == "other" && el.required);
 		}
 		</script>';
-		echo '<input type=hidden name=action value="'.Sanitize::encodeStringForDisplay($_GET['action']) .'" />';
-		if ($_GET['action']=='addcourse') {
+		echo '<input type=hidden name=action value="'.Sanitize::encodeStringForDisplay($action) .'" />';
+		if ($action=='addcourse') {
 			if ($for != 0) {
 				echo '<span class=form>'._('Creating course for:').'</span>';
 				echo '<span class="formright pii-full-name">'.Sanitize::encodeStringForDisplay($forname);
@@ -830,8 +914,8 @@ switch($_GET['action']) {
 			}
 		}
 
-		if ($_GET['action']=="modify" && $line['cleanupdate']>1) {
-			$courseid = Sanitize::courseId($_GET['id']);
+		if ($action=="modify" && $line['cleanupdate']>1) {
+			$courseid = $id;
 			echo '<p>'._('This class has been scheduled for data cleanup, on ');
 			echo tzdate('F j, Y', $line['cleanupdate']).'. ';
 			echo _('On that date, all student data in this course will be deleted as part of our data management policies, but the course itself will be untouched.');
@@ -850,7 +934,7 @@ switch($_GET['action']) {
 			}
 		}
 		//Start grouping: copy options
-		if ($_GET['action']=='addcourse' && $ctc>0) {
+		if ($action=='addcourse' && $ctc>0) {
 			if ($sourceUIver < 2) {
                 if (!empty($CFG['assess_upgrade_optout'])) {
                     echo '<span class=form>'._('Upgrade assessment version').'</span>';
@@ -886,7 +970,7 @@ switch($_GET['action']) {
 			echo _('Copy all calendar items?').'</label></span><br class=form>';
 			echo '</div>';
 
-		} else if ($_GET['action']=='addcourse' && $ctc == 0) {
+		} else if ($action=='addcourse' && $ctc == 0) {
             if (!empty($CFG['assess_upgrade_optout'])) {
                 echo '<span class=form>'._('Assessment version').'</span>';
                 echo '<span class=formright><label><input type=checkbox name="newassessver" id="newassessver" value="1" checked />';
@@ -910,17 +994,17 @@ switch($_GET['action']) {
 
 		//call hook, if defined
 		if (function_exists('getCourseSettingsForm')) {
-			getCourseSettingsForm($_GET['action'], $myrights, $_GET['action']=="modify"?$courseid:null);
+			getCourseSettingsForm($action, $myrights, $action=="modify"?$courseid:null);
 		}
 
-		if ($_GET['action']=="modify") {
+		if ($action=="modify") {
 			echo '<label for=lockaid class=form>Lock for assessment:</label>';
 			echo '<span class=formright><select name="lockaid" id="lockaid">';
 			echo '<option value="0" ';
 			if ($lockaid==0) { echo 'selected="1"';}
 			echo '>No lock</option>';
 			$stm = $DBH->prepare("SELECT id,name FROM imas_assessments WHERE courseid=:courseid ORDER BY name");
-			$stm->execute(array(':courseid'=>$_GET['id']));
+			$stm->execute(array(':courseid'=>$id));
 			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 				printf('<option value="%d" ', Sanitize::onlyInt($row[0]));
 				if ($lockaid==$row[0]) { echo 'selected="1"';}
@@ -940,18 +1024,16 @@ switch($_GET['action']) {
 		} else {
 			$edate = tzdate("m/d/Y",$enddate);
 		}
-		echo '<label>'._('Start').': <input type=text size=10 name="sdate" value="'.$sdate.'"></label>
-			<a href="#" onClick="displayDatePicker(\'sdate\', this); return false">
-			<img src="'.$staticroot.'/img/cal.svg" alt="Calendar"/></a> ';
-		echo '<label>'._('End').': <input type=text size=10 name="edate" value="'.$edate.'"></label>
-			<a href="#" onClick="displayDatePicker(\'edate\', this); return false">
-			<img src="'.$staticroot.'/img/cal.svg" alt="Calendar"/></a> ';
+		echo '<label>'._('Start').': <input type=text class=dateinput name="sdate" value="'.$sdate.'"></label>
+			<button type="button" class="linkbutton" onClick="displayDatePicker(\'sdate\', this); return false"><img src="'.$staticroot.'/img/cal.svg" alt="Calendar"/></button> ';
+		echo '<label>'._('End').': <input type=text class=dateinput name="edate" value="'.$edate.'"></label>
+			<button type="button" class="linkbutton" onClick="displayDatePicker(\'edate\', this); return false"><img src="'.$staticroot.'/img/cal.svg" alt="Calendar"/></button> ';
 		echo '</span><br class=form />';
 
 		if (!isset($CFG['CPS']['deftime']) || $CFG['CPS']['deftime'][1]==1) {
 			echo "<span class=form>",_("Default start/end time for new items"),":</span><span class=formright>";
-			echo '<label>'._('Start').': <input name="defstime" type="text" size="8" value="'.Sanitize::encodeStringForDisplay($defstimedisp).'"/></label>, ';
-			echo '<label>'._('End').': <input name="deftime" type="text" size="8" value="'.Sanitize::encodeStringForDisplay($deftimedisp).'"/></label>';
+			echo '<label>'._('Start').': <input name="defstime" type="text" class="timeinput" value="'.Sanitize::encodeStringForDisplay($defstimedisp).'"/></label>, ';
+			echo '<label>'._('End').': <input name="deftime" type="text" class="timeinput" value="'.Sanitize::encodeStringForDisplay($deftimedisp).'"/></label>';
 			echo '</span><br class="form"/>';
 		}
 
@@ -1018,15 +1100,15 @@ switch($_GET['action']) {
                             echo '<p>'._('Your school may already have a school-wide LTI key and secret established. ');
                         }
 						echo _('If so, you will not need to set up a course-level configuration. ');
-						echo '<a href="#" onclick="$(\'#courselevelkey\').slideDown();$(this).hide();return false;">'._('Show course level key/secret').'</a></p>';
+						echo '<button type="button" class="linkbutton" onclick="$(\'#courselevelkey\').slideDown();$(this).hide();return false;">'._('Show course level key/secret').'</button></p>';
 						echo '<div id="courselevelkey" style="display:none">';
 					} else {
 						echo '<div>';
 					}
 
 					echo '<span class="form">LTI Key:</span>';
-					echo '<span class="formright">LTIkey_'.Sanitize::encodeStringForDisplay($_GET['id']).'_1 ('._('to only allow access through the LMS'),') ',_('or'), '<br/>';
-					echo ' LTIkey_'.Sanitize::encodeStringForDisplay($_GET['id']).'_0 ('.sprintf(_('to allow students to login directly to %s'),$installname).')';
+					echo '<span class="formright">LTIkey_'.$id.'_1 ('._('to only allow access through the LMS'),') ',_('or'), '<br/>';
+					echo ' LTIkey_'.$id.'_0 ('.sprintf(_('to allow students to login directly to %s'),$installname).')';
 					echo '</span><br class="form" />';
 
 					echo '<label for=ltisecret class="form">LTI Secret (max 10 chars)</label>';
@@ -1207,7 +1289,7 @@ switch($_GET['action']) {
 		if (!isset($CFG['coursebrowserRightsToPromote'])) {
 			$CFG['coursebrowserRightsToPromote'] = 40;
 		}
-		if ($_GET['action']=='modify' && isset($CFG['coursebrowser']) && $CFG['coursebrowserRightsToPromote']<=$myrights) {
+		if ($action=='modify' && isset($CFG['coursebrowser']) && $CFG['coursebrowserRightsToPromote']<=$myrights) {
 			$browserprops = json_decode(file_get_contents(__DIR__.'/../javascript/'.$CFG['coursebrowser'], false, null, 25), true);
 			echo '<script type="text/javascript">
 				function changepromote() {
@@ -1308,7 +1390,7 @@ switch($_GET['action']) {
 						}
 					}
 				} else if ($propvals['type']=='string') {
-					echo '<input type=text name="browser'.$propname.'" size=50 value="'.Sanitize::encodeStringForDisplay($browser[$propname]).'" aria-labelledby="plbl'.$cnt.'"/>';
+					echo '<input type=text name="browser'.$propname.'" size=50 value="'.Sanitize::encodeStringForDisplay($browser[$propname] ?? '').'" aria-labelledby="plbl'.$cnt.'"/>';
 				} else if ($propvals['type']=='textarea') {
 					echo '<textarea rows=6 cols=70 name=browser'.$propname.' aria-labelledby="plbl'.$cnt.'">'.Sanitize::encodeStringForDisplay($browser[$propname] ?? '', true).'</textarea>';
 				}
@@ -1427,7 +1509,7 @@ switch($_GET['action']) {
 
 
 		echo "<div class=submit><input type=submit value=",_("Submit"),"></div></form>\n";
-		if ($myrights==100 && $_GET['action']=='modify' && $line['ancestors'] != '') {
+		if ($myrights==100 && $action=='modify' && $line['ancestors'] != '') {
 			echo '<p class=small>'._('Course Ancestors').': '.Sanitize::encodeStringForDisplay($line['ancestors']).'</p>';
 		}
 		break;
@@ -1494,12 +1576,16 @@ switch($_GET['action']) {
 		echo "<h2>Delete LTI Domain Credentials</h2>\n";
 		echo '</div>';
 		$stm = $DBH->prepare("SELECT id,email,SID,password,rights,groupid FROM imas_users WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
+		$stm->execute(array(':id'=>$id));
 		$row = $stm->fetch(PDO::FETCH_NUM);
+		if ($row === false) {
+			echo 'Invalid ID';
+			break;
+		}
 		echo '<p>Are you SURE you want to delete the LTI Domain Credentials for <strong>';
 		echo Sanitize::encodeStringForDisplay($row[1] . ' ('.$row[2].')');
 		echo '</strong>?</p>';
-		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.Sanitize::encodeUrlParam($_GET['id']).'">';
+		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.$id.'">';
 		echo '<p><button type=submit name="action" value="delltidomaincred">'._('Delete').'</button>';
 		echo "<input type=button value=\"",_("Nevermind"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
 		echo '</form>';
@@ -1510,8 +1596,12 @@ switch($_GET['action']) {
 		echo "<h2>Modify LTI Domain Credentials</h2>\n";
 		echo '</div>';
 		$stm = $DBH->prepare("SELECT id,email,SID,password,rights,groupid FROM imas_users WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
+		$stm->execute(array(':id'=>$id));
 		$row = $stm->fetch(PDO::FETCH_NUM);
+		if ($row === false) {
+			echo 'Invalid ID';
+			break;
+		}
 		echo "<form method=post action=\"actions.php?from=".Sanitize::encodeUrlParam($from)."&action=modltidomaincred&id=".Sanitize::onlyInt($row[0])."\">\n";
 		echo '<input type=hidden name=action value="modltidomaincred" />';
 		echo "Modify LTI key/secret: <br/>";
@@ -1542,13 +1632,9 @@ switch($_GET['action']) {
 		echo '</div>';
 		echo "<table><tr><th>Name</th><th>Description</th><th>Their Last Pull</th><th>Our Last Pull</th><th>Modify</th><th>Delete</th><th>Pull</th></tr>\n";
 
-		$query = "SELECT ifp.id,ifp.peername,ifp.peerdescription,ifp.lastpull,max(pulls.pulltime) as uspull FROM imas_federation_peers AS ifp ";
-		$query .= "LEFT JOIN imas_federation_pulls AS pulls ON ifp.id=pulls.peerid GROUP BY pulls.peerid";
-
-		$query = "SELECT ifp.*,pulls.pulltime AS uspull,pulls.step FROM imas_federation_peers AS ifp ";
-		$query .= "LEFT JOIN imas_federation_pulls as pulls ON ifp.id=pulls.peerid WHERE ";
-		$query .= "pulls.id=(SELECT id FROM imas_federation_pulls AS ifps WHERE ifps.peerid=ifp.id ORDER BY pulltime DESC LIMIT 1) ";
-		$query .= "OR pulls.id IS NULL";
+		$query = "SELECT ifp.*,pulls.starttime AS uspull,pulls.status AS pullstatus FROM imas_federation_peers AS ifp ";
+		$query .= "LEFT JOIN imas_federation_pulls AS pulls ON pulls.id=(SELECT id FROM imas_federation_pulls AS ifps ";
+		$query .= "WHERE ifps.peerid=ifp.id ORDER BY ifps.starttime DESC, ifps.id DESC LIMIT 1)";
 		$stm = $DBH->query($query);
 		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 			$lastpull = $row['lastpull'] > 0 ? tzdate("n/j/y", $row['lastpull']) : _('Never');
@@ -1558,15 +1644,16 @@ switch($_GET['action']) {
 				Sanitize::encodeStringForDisplay($row['peerdescription']));
 			echo '<td>'.Sanitize::encodeStringForDisplay($lastpull).'</td>';
 			echo '<td>'.Sanitize::encodeStringForDisplay($uspull);
-			if ($row['uspull']!==null && $row['step']<99) {
+			if ($row['uspull']!==null && $row['pullstatus']==0) {
 				echo '<br/>'._('Incomplete').'. <a href="federationpull.php?peer='.Sanitize::onlyInt($row['id']).'">'._('Continue').'</a>.';
 			}
 			echo '</td>';
 			printf('<td><a href="forms.php?action=modfedpeers&id=%d&from=%s">', $row['id'], Sanitize::encodeUrlParam($from));
 			echo _('Modify'),'</a></td>';
-			printf("<td><a href=\"actions.php?action=delfedpeers&id=%d&from=%s\" onclick=\"return confirm('Are you sure?');\">", $row['id'],  Sanitize::encodeUrlParam($from));
-			echo _('Delete'),'</a></td>';
-			echo '<td><a href="federationpull.php?peer='.Sanitize::onlyInt($row['id']).'&stage=-1">'._('Start New Pull').'</a></td>';
+			printf('<td><form method="post" style="display:inline" action="actions.php?id=%d&from=%s" onsubmit="return confirm(\'%s\');">',
+				$row['id'], Sanitize::encodeUrlParam($from), Sanitize::encodeStringForJavascript(_('Are you sure? This also removes the sync records for this peer.')));
+			echo '<input type="hidden" name="action" value="delfedpeers" /><button type="submit" class="secondarybtn">', _('Delete'), '</button></form></td>';
+			echo '<td><a href="federationpull.php?peer='.Sanitize::onlyInt($row['id']).'">'._('Pull').'</a> | <a href="federationreview.php?peer='.Sanitize::onlyInt($row['id']).'">'._('Review').'</a></td>';
 			echo "</tr>\n";
 		}
 		echo "</table>\n";
@@ -1576,7 +1663,8 @@ switch($_GET['action']) {
 		echo "Install Name: <input type=text name=\"peername\" size=20><br/>\n";
 		echo "Description: <input type=text name=\"peerdescription\" size=50><br/>\n";
 		echo "Root URL: <input type=text name=\"url\" size=50><br/>\n";
-		echo "Secret: <input type=text name=\"secret\" size=20><br/>\n";
+		require_once "../includes/federationfuncs.php";
+		echo "Secret: <input type=text name=\"secret\" size=40 maxlength=64> ".sprintf(_('(%d to %d characters; use a long random value)'), FED_MIN_SECRET_LENGTH, FED_MAX_SECRET_LENGTH)."<br/>\n";
 		echo "<input type=submit value=\"Add Federation Peer\"></p>\n";
 		echo "</form>\n";
 		break;
@@ -1586,8 +1674,12 @@ switch($_GET['action']) {
 		echo "<h2>Modify Federation Peer</h2>\n";
 		echo '</div>';
 		$stm = $DBH->prepare("SELECT id,peername,peerdescription,url,secret,lastpull FROM imas_federation_peers WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
+		$stm->execute(array(':id'=>$id));
 		$row = $stm->fetch(PDO::FETCH_ASSOC);
+		if ($row === false) {
+			echo 'Invalid ID';
+			break;
+		}
 		printf("<form method=post action=\"actions.php?id=%d&from=%s\">\n", Sanitize::onlyInt($row['id']), Sanitize::encodeUrlParam($from));
 		echo "Modify federation peer: <br/>";
 		echo '<input type="hidden" name="action" value="modfedpeers" />';
@@ -1597,8 +1689,10 @@ switch($_GET['action']) {
 			Sanitize::encodeStringForDisplay($row['peerdescription']));
 		printf("Root URL: <input type=text name=\"url\" value=\"%s\" size=50><br/>\n",
 			Sanitize::encodeStringForDisplay($row['url']));
-		printf("Secret: <input type=text name=\"secret\"  value=\"%s\" size=20><br/>\n",
+		require_once "../includes/federationfuncs.php";
+		printf("Secret: <input type=text name=\"secret\"  value=\"%s\" size=40 maxlength=64> ",
 			Sanitize::encodeStringForDisplay($row['secret']));
+		echo sprintf(_('(a changed secret must be %d to %d characters)'), FED_MIN_SECRET_LENGTH, FED_MAX_SECRET_LENGTH) . "<br/>\n";
 		echo "<input type=submit value=\"Update Federation Peer\">\n";
 		echo "</form>\n";
 		break;
@@ -1644,12 +1738,17 @@ switch($_GET['action']) {
 		echo "<h2>Delete Group</h2>\n";
 		echo '</div>';
 		$stm = $DBH->prepare("SELECT name,parent FROM imas_groups WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
-		list($gpname,$parent) = $stm->fetch(PDO::FETCH_NUM);
+		$stm->execute(array(':id'=>$id));
+		$row = $stm->fetch(PDO::FETCH_NUM);
+		if ($row === false) {
+			echo 'Invalid ID';
+			break;
+		}
+		list($gpname,$parent) = $row;
 		echo '<p>Are you SURE you want to delete the group <strong>';
 		echo Sanitize::encodeStringForDisplay($gpname);
 		echo '</strong>?</p>';
-		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.Sanitize::encodeUrlParam($_GET['id']).'">';
+		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.$id.'">';
 		echo '<p><button type=submit name="action" value="delgroup">'._('Delete').'</button>';
 		echo "<input type=button value=\"",_("Nevermind"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
 		echo '</form>';
@@ -1658,8 +1757,12 @@ switch($_GET['action']) {
 		if ($myrights < 100) { echo "You don't have the authority for this action"; break;}
 		echo '<div id="headerforms" class="pagetitle"><h1>'._('Merge Group').'</h1></div>';
 		$stm = $DBH->prepare("SELECT name FROM imas_groups WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
+		$stm->execute(array(':id'=>$id));
 		$grpname = $stm->fetchColumn(0);
+		if ($grpname === false) {
+			echo 'Invalid ID';
+			break;
+		}
 		?>
 		<script type="text/javascript">
 		function searchgrps() {
@@ -1685,8 +1788,8 @@ switch($_GET['action']) {
 		}
 		</script>
 		<?php
-		printf("<form method=post action=\"actions.php?from=%s&id=%s\">\n",
-			Sanitize::encodeUrlParam($from), Sanitize::encodeUrlParam($_GET['id']));
+		printf("<form method=post action=\"actions.php?from=%s&id=%d\">\n",
+			Sanitize::encodeUrlParam($from), $id);
 		echo '<input type=hidden name=action value="mergegroups" />';
 		echo '<p>'.sprintf(_('This action will move teachers from group %s to another group and delete their original group'),
 			'<strong>'.Sanitize::encodeStringForDisplay($grpname).'</strong>').'</p>';
@@ -1701,11 +1804,16 @@ switch($_GET['action']) {
 		if ($myrights < 100) { echo "You don't have the authority for this action"; break;}
 		echo '<div id="headerforms" class="pagetitle"><h1>Rename Instructor Group</h1></div>';
 		$stm = $DBH->prepare("SELECT name,parent,grouptype FROM imas_groups WHERE id=:id");
-		$stm->execute(array(':id'=>$_GET['id']));
-		list($gpname,$parent,$grptype) = $stm->fetch(PDO::FETCH_NUM);
+		$stm->execute(array(':id'=>$id));
+		$row = $stm->fetch(PDO::FETCH_NUM);
+		if ($row === false) {
+			echo 'Invalid ID';
+			break;
+		}
+		list($gpname,$parent,$grptype) = $row;
 
-		printf("<form method=post action=\"actions.php?from=%s&id=%s\">\n",
-			Sanitize::encodeUrlParam($from), Sanitize::encodeUrlParam($_GET['id']));
+		printf("<form method=post action=\"actions.php?from=%s&id=%d\">\n",
+			Sanitize::encodeUrlParam($from), $id);
 		echo '<input type=hidden name=action value="modgroup" />';
 		echo "Group name: <input type=text size=50 name=gpname id=gpname value=\"".Sanitize::encodeStringForDisplay($gpname)."\"><br/>\n";
 		echo 'Parent: <select name="parentid"><option value="0" ';
@@ -1721,20 +1829,20 @@ switch($_GET['action']) {
 
 		//call hook, if defined
 		if (function_exists('getModGroupForm')) {
-			getModGroupForm($_GET['id'], $grptype, $myrights);
+			getModGroupForm($id, $grptype, $myrights);
 		}
 
 		echo "<input type=submit value=\"Update Group\">\n";
 		echo "</form>\n";
 		echo '<p></p><p>';
-		printf("<a href=\"forms.php?from=%s&action=mergegroups&id=%s\">%s</a></p>",
-			Sanitize::encodeUrlParam($from), Sanitize::encodeUrlParam($_GET['id']),
+		printf("<a href=\"forms.php?from=%s&action=mergegroups&id=%d\">%s</a></p>",
+			Sanitize::encodeUrlParam($from), $id,
 			_('Merge group with another'));
 		break;
 	case "removediag":
 		if ($myrights<100 && ($myspecialrights&4)!=4) { echo "You don't have the authority for this action"; break;}
 		echo "<p>Are you sure you want to delete this diagnostic?  This does not delete the connected course and does not remove students or their scores.</p>\n";
-		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.Sanitize::encodeUrlParam($_GET['id']).'">';
+		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.$id.'">';
 		echo '<p><button type=submit name="action" value="removediag">'._('Delete').'</button>';
 		echo "<input type=button value=\"",_("Nevermind"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
 		echo '</form>';
@@ -1760,7 +1868,7 @@ switch($_GET['action']) {
 		echo '<input type=text class="pii-mixed" size=20 name=userinfo value="'.Sanitize::encodeStringForDisplay($_POST['userinfo'] ?? '').'"/></label></p>';
 		echo '<input type="submit">';
 		echo '</form>';
-		if (!empty($_POST['userinfo'])) {
+		if (!empty($_POST['userinfo']) && is_string($_POST['userinfo'])) {
 			$words = preg_split('/\s+/', str_replace(',',' ',trim($_POST['userinfo'])));
 			$query = "SELECT iu.id,iu.LastName,iu.FirstName,iu.SID,ic.name,ic.id AS cid";
 			if ($from!='home' && $myrights>=75) {
@@ -1826,6 +1934,9 @@ switch($_GET['action']) {
 			}
 		}
 
+		break;
+	default:
+		echo _('Invalid action');
 		break;
 }
 

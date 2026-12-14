@@ -52,7 +52,12 @@ if (!empty($diagId)) {
 	$stm = $DBH->prepare("SELECT d.name,d.ownerid,u.groupid FROM imas_diags AS d 
 		JOIN imas_users AS u ON d.ownerid=u.id WHERE d.id=:id");
 	$stm->execute(array(':id'=>$diagId));
-	list($diagName, $diagOwner, $diagGroup) = $stm->fetch(PDO::FETCH_NUM);
+	$drow = $stm->fetch(PDO::FETCH_NUM);
+	if ($drow === false) {
+		echoSimplePage(_('Invalid diagnostic ID'), _('Error'));
+		exit;
+	}
+	list($diagName, $diagOwner, $diagGroup) = $drow;
 }
 	// SECURITY CHECK DATA PROCESSING
 if (($myrights<100 && ($myspecialrights&4)!=4) || 
@@ -84,10 +89,18 @@ if (($myrights<100 && ($myspecialrights&4)!=4) ||
 		$sel1 = array_values($sel1);
 	}
 
+	if (!isset($_POST['avail']) || !is_numeric($_POST['avail']) ||
+		!isset($_POST['public']) || !is_numeric($_POST['public']) ||
+		!isset($_POST['reentry']) || !is_numeric($_POST['reentry']) ||
+		!isset($_POST['reentrysame']) || !is_numeric($_POST['reentrysame'])
+	) {
+		echoSimplePage(_('Invalid diagnostic settings.'), _('Error'));
+		exit;
+	}
 	$sel1list = implode(',', array_map('encodeSelector',$sel1));
 	$iplist = implode(',',$ips);
 	$pwlist = implode(',',$pws) . ';'. implode(',',$spws);
-	$public = 1*$_POST['avail'] + 2*$_POST['public'] + 4*$_POST['reentry'] + 8*$_POST['reentrysame'];
+	$public = 1*intval($_POST['avail']) + 2*intval($_POST['public']) + 4*intval($_POST['reentry']) + 8*intval($_POST['reentrysame']);
 
 	if ($_POST['termtype']=='mo') {
 		$_POST['term'] = '*mo*';
@@ -150,6 +163,10 @@ if (($myrights<100 && ($myspecialrights&4)!=4) ||
 
 } elseif (isset($_GET['step']) && $_GET['step']==3 && isset($_POST['sel1list'])) {  //STEP 3 DATA PROCESSING
 	$sel1 = explode(',',$_POST['sel1list']);
+	$resultsemail = Sanitize::emailAddress($_POST['resultsemail'] ?? '');
+	if (!filter_var($resultsemail, FILTER_VALIDATE_EMAIL)) {
+		$resultsemail = '';
+	}
 	$aids = array();
 	$forceregen = 0;
 	for ($i=0;$i<count($sel1);$i++) {
@@ -187,32 +204,33 @@ if (($myrights<100 && ($myspecialrights&4)!=4) ||
 	if (!empty($diagId)) {
 		$query = "UPDATE imas_diags SET ";
 		$query .= "name=:name,cid=:cid,term=:term,public=:public,ips=:ips,pws=:pws,idprompt=:idprompt,sel1name=:sel1name,";
-		$query .= "sel1list=:sel1list,aidlist=:aidlist,sel2name=:sel2name,sel2list=:sel2list,entryformat=:entryformat,forceregen=:forceregen,reentrytime=:reentrytime ";
+		$query .= "sel1list=:sel1list,aidlist=:aidlist,sel2name=:sel2name,sel2list=:sel2list,entryformat=:entryformat,forceregen=:forceregen,reentrytime=:reentrytime,resultsemail=:resultsemail ";
 		$query .= " WHERE id=:id";
 		$stm = $DBH->prepare($query);
 		$stm->execute(array(':name'=>$_POST['diagname'], ':cid'=>$_POST['cid'], ':term'=>$_POST['term'], ':public'=>$_POST['public'],
 			':ips'=>$_POST['iplist'], ':pws'=>$_POST['pwlist'], ':idprompt'=>$_POST['idprompt'], ':sel1name'=>'!'.$_POST['sel1name'],
 			':sel1list'=>$_POST['sel1list'], ':aidlist'=>$aidlist, ':sel2name'=>'!'.$_POST['sel2name'], ':sel2list'=>$sel2list,
-			':entryformat'=>$_POST['entryformat'], ':forceregen'=>$forceregen, ':reentrytime'=>$_POST['reentrytime'], ':id'=>$_POST['id']));
+			':entryformat'=>$_POST['entryformat'], ':forceregen'=>$forceregen, ':reentrytime'=>$_POST['reentrytime'], ':resultsemail'=>$resultsemail, ':id'=>$_POST['id']));
 		$id = Sanitize::onlyInt($diagId);
 		$page_successMsg = "<p>Diagnostic Updated</p>\n";
 	} else {
-		$query = "INSERT INTO imas_diags (ownerid,name,cid,term,public,ips,pws,idprompt,sel1name,sel1list,aidlist,sel2name,sel2list,entryformat,forceregen,reentrytime) VALUES ";
-		$query .= "(:ownerid, :name, :cid, :term, :public, :ips, :pws, :idprompt, :sel1name, :sel1list, :aidlist, :sel2name, :sel2list, :entryformat, :forceregen, :reentrytime)";
+		$query = "INSERT INTO imas_diags (ownerid,name,cid,term,public,ips,pws,idprompt,sel1name,sel1list,aidlist,sel2name,sel2list,entryformat,forceregen,reentrytime,resultsemail) VALUES ";
+		$query .= "(:ownerid, :name, :cid, :term, :public, :ips, :pws, :idprompt, :sel1name, :sel1list, :aidlist, :sel2name, :sel2list, :entryformat, :forceregen, :reentrytime, :resultsemail)";
 		$stm = $DBH->prepare($query);
 		$stm->execute(array(':ownerid'=>$userid, ':name'=>$_POST['diagname'], ':cid'=>$_POST['cid'], ':term'=>$_POST['term'],
 			':public'=>$_POST['public'], ':ips'=>$_POST['iplist'], ':pws'=>$_POST['pwlist'], ':idprompt'=>$_POST['idprompt'],
 			':sel1name'=>'!'.$_POST['sel1name'], ':sel1list'=>$_POST['sel1list'], ':aidlist'=>$aidlist, ':sel2name'=>'!'.$_POST['sel2name'],
-			':sel2list'=>$sel2list, ':entryformat'=>$_POST['entryformat'], ':forceregen'=>$forceregen, ':reentrytime'=>$_POST['reentrytime']));
+			':sel2list'=>$sel2list, ':entryformat'=>$_POST['entryformat'], ':forceregen'=>$forceregen, ':reentrytime'=>$_POST['reentrytime'], ':resultsemail'=>$resultsemail));
 		$id = $DBH->lastInsertId();
 		$page_successMsg = "<p>Diagnostic Added</p>\n";
 	}
 	$page_diagLink = sprintf("<p>Direct link to diagnostic: <b>%s/diag/index.php?id=%d</b></p>", $GLOBALS['basesiteurl'], $id);
-	$page_publicLink = ($_POST['public']&2) ? sprintf("<p>Diagnostic is listed on the public listing at: <b>%s/diag/</b></p>\n", $GLOBALS['basesiteurl']) : ""  ;
+	$publicVal = is_numeric($_POST['public']) ? intval($_POST['public']) : 0;
+	$page_publicLink = ($publicVal&2) ? sprintf("<p>Diagnostic is listed on the public listing at: <b>%s/diag/</b></p>\n", $GLOBALS['basesiteurl']) : ""  ;
 
 } else {  //STEP 1 DATA PROCESSING, MODIFY MODE
 	if (isset($_GET['id'])) {
-		$stm = $DBH->prepare("SELECT name,term,cid,public,idprompt,ips,pws,sel1name,sel1list,entryformat,forceregen,reentrytime,ownerid FROM imas_diags WHERE id=:id");
+		$stm = $DBH->prepare("SELECT name,term,cid,public,idprompt,ips,pws,sel1name,sel1list,entryformat,forceregen,reentrytime,ownerid,resultsemail FROM imas_diags WHERE id=:id");
 		$stm->execute(array(':id'=>$diagId));
 		$line = $stm->fetch(PDO::FETCH_ASSOC);
 		$diagname = $line['name'];
@@ -227,6 +245,11 @@ if (($myrights<100 && ($myspecialrights&4)!=4) ||
 		$entryformat = $line['entryformat'];
 		$forceregen = $line['forceregen'];
 		$reentrytime = $line['reentrytime'];
+		$resultsemail = $line['resultsemail'];
+		$resultsbounced = (substr($resultsemail,0,7) === 'BOUNCED');
+		if ($resultsbounced) {
+			$resultsemail = substr($resultsemail,7);
+		}
 		if ($myrights>=75) {
 			$owner = $line['ownerid'];
 		} else if ($line['ownerid']!=$userid) {
@@ -248,6 +271,8 @@ if (($myrights<100 && ($myspecialrights&4)!=4) ||
 		$entryformat = 'C0';
 		$forceregen = 0;
 		$reentrytime = 0;
+		$resultsemail = '';
+		$resultsbounced = false;
 		$owner = $userid;
 	}
 	if ($sel[0]=='!') {
@@ -303,7 +328,7 @@ if (($myrights<100 && ($myspecialrights&4)!=4) ||
 
 }
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/diag.js\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/diag.js?v=120926\"></script>\n";
 
  /******* begin html output ********/
 require_once "../header.php";
@@ -331,6 +356,7 @@ if ($overwriteBody==1) { //NO AUTHORITY
 			<input type=hidden name="entryformat" value="<?php echo Sanitize::encodeStringForDisplay($entryformat); ?>"/>
 			<input type=hidden name="public" value="<?php echo Sanitize::encodeStringForDisplay($public); ?>"/>
 			<input type=hidden name="reentrytime" value="<?php echo Sanitize::encodeStringForDisplay($_POST['reentrytime']); ?>"/>
+			<input type=hidden name="resultsemail" value="<?php echo Sanitize::encodeStringForDisplay($_POST['resultsemail'] ?? ''); ?>"/>
 			<input type=hidden name="id" value="<?php echo Sanitize::onlyInt($page_updateId); ?>" >
 			<p>Second-level selector name (ex: "Select your instructor"):
 			<input type=text name=sel2name value="<?php echo Sanitize::encodeStringForDisplay($sel2name); ?>"/></p>
@@ -372,9 +398,9 @@ if ($overwriteBody==1) { //NO AUTHORITY
 				<tr id="trout<?php echo $k . "-" . $i ?>">
 					<td><input type=hidden id="out<?php echo $k . "-" . $i ?>" name="out<?php echo $k . "-" . $i ?>" value="<?php echo Sanitize::encodeStringForDisplay(decodeSelector($sel2[$s1][$i])); ?>">
 					<?php echo Sanitize::encodeStringForDisplay(decodeSelector($sel2[$s1][$i])); ?></td>
-					<td><a href='#' onclick="removeitem('out<?php echo $k . "-" . $i ?>','out<?php echo $k ?>')">Remove</a>
-					<a href='#' onclick="moveitemup('out<?php echo $k . "-" . $i ?>','out<?php echo $k ?>')">Move up</a>
-					<a href='#' onclick="moveitemdown('out<?php echo $k . "-" . $i ?>','out<?php echo $k ?>')">Move down</a>
+					<td><button type='button' class='linkbutton' onclick="removeitem('out<?php echo $k . "-" . $i ?>','out<?php echo $k ?>')">Remove</button>
+					<button type='button' class='linkbutton' onclick="moveitemup('out<?php echo $k . "-" . $i ?>','out<?php echo $k ?>')">Move up</button>
+					<button type='button' class='linkbutton' onclick="moveitemdown('out<?php echo $k . "-" . $i ?>','out<?php echo $k ?>')">Move down</button>
 					</td>
 				</tr>
 
@@ -441,6 +467,10 @@ if ($overwriteBody==1) { //NO AUTHORITY
 
 	</p>
 
+	<p>Email results to (optional): <input type="email" size="40" name="resultsemail" value="<?php echo Sanitize::encodeStringForDisplay($resultsemail); ?>" />
+	<?php if ($resultsbounced) { echo '<br/><span class="noticetext">'._('Emails to this address bounced, so it is disabled. Re-save to re-enable it, or enter a different address.').'</span>'; } ?>
+	<br/><span class="small">If provided, an email with the student's score will be sent each time a student completes the diagnostic.</span></p>
+
 	<p>Unique ID prompt: <input type=text size=60 name="idprompt" value="<?php echo Sanitize::encodeStringForDisplay($idprompt); ?>" /></p>
 
 	<p>Attach first level selector to ID: <input type="checkbox" name="entrynotunique" value="1" <?php writeHtmlChecked($entrynotunique,true); ?> /></p>
@@ -471,9 +501,9 @@ if ($overwriteBody==1) { //NO AUTHORITY
 			<td><input type=hidden id="ipout-<?php echo $i ?>" name="ipout-<?php echo $i ?>" value="<?php echo Sanitize::encodeStringForDisplay($ips[$i]); ?>">
 			<?php echo Sanitize::encodeStringForDisplay($ips[$i]); ?></td>
 			<td>
-				<a href='#' onclick="return removeitem('ipout-<?php echo $i ?>','ipout')">Remove</a>
-				<a href='#' onclick="return moveitemup('ipout-<?php echo $i ?>','ipout')">Move up</a>
-				<a href='#' onclick="return moveitemdown('ipout-<?php echo $i ?>','ipout')">Move down</a>
+				<button type='button' class='linkbutton' onclick="return removeitem('ipout-<?php echo $i ?>','ipout')">Remove</button>
+				<button type='button' class='linkbutton' onclick="return moveitemup('ipout-<?php echo $i ?>','ipout')">Move up</button>
+				<button type='button' class='linkbutton' onclick="return moveitemdown('ipout-<?php echo $i ?>','ipout')">Move down</button>
 			</td>
 		</tr>
 <?php
@@ -513,9 +543,9 @@ if ($overwriteBody==1) { //NO AUTHORITY
 				<?php echo Sanitize::encodeStringForDisplay($pwsb[$i]); ?>
 			</td>
 			<td>
-				<a href='#' onclick="return removeitem('pwout-<?php echo $i ?>','pwout')">Remove</a>
-				<a href='#' onclick="return moveitemup('pwout-<?php echo $i ?>','pwout')">Move up</a>
-				<a href='#' onclick="return moveitemdown('pwout-<?php echo $i ?>','pwout')">Move down</a>
+				<button type='button' class='linkbutton' onclick="return removeitem('pwout-<?php echo $i ?>','pwout')">Remove</button>
+				<button type='button' class='linkbutton' onclick="return moveitemup('pwout-<?php echo $i ?>','pwout')">Move up</button>
+				<button type='button' class='linkbutton' onclick="return moveitemdown('pwout-<?php echo $i ?>','pwout')">Move down</button>
 			</td>
 		</tr>
 <?php
@@ -552,9 +582,9 @@ if ($overwriteBody==1) { //NO AUTHORITY
 				<?php echo Sanitize::encodeStringForDisplay($pwss[$i]); ?>
 			</td>
 			<td>
-				<a href='#' onclick="return removeitem('pwsout-<?php echo $i ?>','pwsout')">Remove</a>
-				<a href='#' onclick="return moveitemup('pwsout-<?php echo $i ?>','pwsout')">Move up</a>
-				<a href='#' onclick="return moveitemdown('pwsout-<?php echo $i ?>','pwsout')">Move down</a>
+				<button type='button' class='linkbutton' onclick="return removeitem('pwsout-<?php echo $i ?>','pwsout')">Remove</button>
+				<button type='button' class='linkbutton' onclick="return moveitemup('pwsout-<?php echo $i ?>','pwsout')">Move up</button>
+				<button type='button' class='linkbutton' onclick="return moveitemdown('pwsout-<?php echo $i ?>','pwsout')">Move down</button>
 			</td>
 		</tr>
 <?php
@@ -594,9 +624,9 @@ if ($overwriteBody==1) { //NO AUTHORITY
 						<?php echo Sanitize::encodeStringForDisplay(decodeSelector($sl[$i])); ?>
 					</td>
 					<td>
-						<a href='#' onclick="return removeitem('selout-<?php echo $i ?>','selout')">Remove</a>
-						<a href='#' onclick="return moveitemup('selout-<?php echo $i ?>','selout')">Move up</a>
-						<a href='#' onclick="return moveitemdown('selout-<?php echo $i ?>','selout')">Move down</a>
+						<button type='button' class='linkbutton' onclick="return removeitem('selout-<?php echo $i ?>','selout')">Remove</button>
+						<button type='button' class='linkbutton' onclick="return moveitemup('selout-<?php echo $i ?>','selout')">Move up</button>
+						<button type='button' class='linkbutton' onclick="return moveitemdown('selout-<?php echo $i ?>','selout')">Move down</button>
 					</td>
 				</tr>
 <?php

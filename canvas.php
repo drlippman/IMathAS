@@ -7,7 +7,17 @@ if((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']=='on') || (isset($_SERVER['HTT
  	 $urlmode = 'http://';
  }
 
- $host = Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']);
+ // use basesiteurl's host, so the tool launches to the same host that the
+ // launch redirects to, regardless of which host this file was loaded from
+ $base = parse_url($GLOBALS['basesiteurl'] ?? '');
+ if (!empty($base['host'])) {
+ 	$host = Sanitize::domainNameWithPort($base['host'] . (isset($base['port']) ? ':' . $base['port'] : ''));
+ 	if (!empty($base['scheme']) && !isset($CFG['GEN']['forcecanvashttps'])) {
+ 		$urlmode = $base['scheme'] . '://';
+ 	}
+ } else {
+ 	$host = Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']);
+ }
  if (isset($CFG['GEN']['addwww']) && substr($host,0,4)!='www.') {
  	$host = 'www.'.$host;
  }

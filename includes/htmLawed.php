@@ -29,8 +29,9 @@ function convertdatauris($in) {
 			$ext = $matches[2][$k];
 			if (!isset($okext[$ext])) { continue;}
 			$key = "ufiles/$userid/pastedimage".$milliseconds.'-'.$k.$okext[$ext];
-			storecontenttofile($img,$key,"public");
-			$in = str_replace($matches[1][$k],getuserfileurl($key),$in);
+			if (storecontenttofile($img,$key,"private")) {
+				$in = str_replace($matches[1][$k],getprivfilepresignedurl($key),$in);
+			}
 		}	
 	} 
     return stripdataimage($in);
@@ -51,26 +52,272 @@ function stripdataimage($in) {
     return $in;
 }
 
+/**
+ * Filter a style attribute value (as htmLawed outputs it, entity-encoded) so
+ * user content can't escape its place on the page: no fixed/sticky
+ * positioning (overlaying the page, e.g. a fake login), no z-index above
+ * the site's own menus and dialogs, and no indirection that could smuggle
+ * those in (custom properties, var(), attr()).
+ *
+ * Declarations are split on every ";", even inside strings or parentheses.
+ * The browser only starts a declaration at the start or after a ";", so
+ * every declaration it sees starts one of these pieces, and none can be
+ * hidden inside another. Returns the original value if nothing is dropped.
+ */
+function imas_filter_style_attr($style) {
+	// numeric character references without ";" are still decoded by browsers
+	$css = preg_replace(['/&#(\d+)(?![\d;])/', '/&#(x[0-9a-f]+)(?![0-9a-f;])/i'], '&#$1;', $style);
+	$css = html_entity_decode($css, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	// CSS escapes and comments can disguise names; htmLawed blanks these,
+	// but decoding entities above could have revealed new ones
+	$css = preg_replace('~\\\\.?|/\*|\*/~s', ' ', $css);
+
+	$pieces = explode(';', $css);
+	$kept = [];
+	$changed = false;
+	foreach ($pieces as $piece) {
+		if (preg_match('/^\s*([a-z0-9_-]+)\s*:(.*)$/is', $piece, $m)) {
+			$prop = strtolower($m[1]);
+			$val = strtolower(trim(preg_replace('/!\s*important\s*$/i', '', $m[2])));
+			if (substr($prop, 0, 2) == '--' ||
+				preg_match('/\b(var|attr)\(/', $val) ||
+				($prop == 'position' && !in_array($val, ['static','relative','absolute'])) ||
+				preg_match('/^(position-|anchor-|offset)/', $prop) ||
+				($prop == 'z-index' && $val != 'auto' &&
+					(!preg_match('/^[+-]?\d+$/', $val) || intval($val) > 10))
+			) {
+				$changed = true;
+				continue;
+			}
+		}
+		$kept[] = $piece;
+	}
+	if (!$changed) {
+		return $style;
+	}
+	return htmlspecialchars(trim(implode(';', $kept), " ;"), ENT_COMPAT, 'UTF-8');
+}
+
+/**
+ * Whether an id a question writer gave an element (as htmLawed outputs it)
+ * may be kept in a sanitized question, where ids are allowed so the
+ * question's CSS can use them. It must be a plain token, and not look like an
+ * id the system generates: an element with such an id could be found in place
+ * of the real one, by getElementById or a #id selector, like a fake
+ * questionwrap3 holding its own inputs.
+ *
+ * The reserved ids are matched from the start, without regard to case, so
+ * most entries reserve everything starting with them; those ending in $ are
+ * whole ids. They cover more than is in use now, on purpose: a writer who
+ * hits one can pick another id. When adding ids to the question display or
+ * the pages that show questions, check they're covered here.
+ */
+function imas_question_id_allowed($id) {
+	if (!is_string($id) || strlen($id) > 64 || !preg_match('/^[A-Za-z][\w-]*$/D', $id)) {
+		return false;
+	}
+	return !preg_match('~^(?:
+		# question inputs and wrappers, like qn5, qn1002-3, qnwrap5, questionwrap5, tc5, qs5, sw5
+		qn(?:\d|wrap\d|gbr|lp) | questionwrap\d | qwrap\d | qstem\d | qsb| qsandbox | qsep$ | qform$ | (?:tc|qs|sw|tr|trq)\d | swgen
+		# per-question UI: previews, tips, show answer, scores, feedback, help
+		| p\d | pbtn | preview | tip(?:s\d|id) | tooltip- | hovertips | ans\d | showans | score
+		| results\d | fb(?:\d|-|lbl) | q(?:help|htip|more|select|prev|next|nav|d[-_]) | dsbox
+		| seqgrp | writtenexample | (?:img|link|tab|lib|bi|cb)\d | liblist | togbtn | unhidelink
+		| numchked | (?:file|video)(?:embedbtn|iframe) | file(?:tog|del) | newfile
+		# equation editor, text editor and entry helpers
+		| mq | eh(?:dd(?:text)?)?$ | autosuggest$ | aria(?:live|status)$ | tiny | mce | editor
+		# drawing, graphs and applets
+		| canvas(?:\d|es$|gbr|lp) | drawtools | a(?:11|ll)ydraw | (?:cur|mousein|temp)target$
+		| shaderegions | slid\d | norm(?:left|right) | lpbuf | asfrac | asnewid | chem(?:draw|sa)
+		| jxg | jsx | ggb | geogebra | constructiframe | magglass | inplacecalc
+		# page layout, navigation and dialogs
+		| header | navlist | topnavmenu$ | centercontent$ | (?:page)?skipnav$ | skip-question
+		| ltimenu | app$ | gb_ | (?:claim|confirm|duedialog|error)_ | errorslist$ | assess | drill
+		| livepoll | resource- | timer | rub(?:ric|link|type) | breakdowninstr$ | embedspacer$
+		| fixedseed | use(?:check|infixed) | brokenmsg
+		| (?:state|seed|password|next|prev|remaining|warning|showopts|aftertext|excusedlist
+			|addtogroup|attach-upload|chkspan|toscoreqn|theform|points|pointsheader|statusmsg)$
+		# libraries, and names the page scripts test for as globals before using
+		# them: an element with an id is also a property of window by that name
+		| imas | imathas | mathjax | mjx | katex | goog | yt_ | player | init
+		| (?:jquery|zepto|yt|desmos|kekule|heicto|csrfp|io|mol|cid|callback|callbackstack
+			|drawla|drawpics|drawpictures|exiturl|staticroot|apibase|i18njs|usertype|uselocaljs
+			|mathrenderer|rendermathnode|nomathrender|usingasciimath|asnosvg|amnomathml
+			|gbassessdata|isimathasassessment|sendltiresizemsg|altfilesendpoint)$
+		)~xi', $id);
+}
+
+/**
+ * htmLawed hook_tag callback: builds tags as htmLawed does by default, after
+ * filtering any style attribute through imas_filter_style_attr, and removing
+ * ids (unless $keepIds) and the attributes that tie a control to a form.
+ */
+function imas_htmlawed_tag_hook($ele, $attrs = 0, $keepIds = false) {
+	static $emptyEleAr = array('area'=>1, 'br'=>1, 'col'=>1, 'command'=>1, 'embed'=>1, 'hr'=>1, 'img'=>1, 'input'=>1, 'isindex'=>1, 'keygen'=>1, 'link'=>1, 'meta'=>1, 'param'=>1, 'source'=>1, 'track'=>1, 'wbr'=>1);
+	if (!is_array($attrs)) { // closing tag
+		return "</$ele>";
+	}
+	// deny_attribute isn't enough for ids: htmLawed turns the deprecated name
+	// of an a, img, iframe or map into an id after applying it
+	if (!$keepIds) {
+		unset($attrs['id']);
+	}
+	// form elements aren't allowed, so form could only attach a control to one
+	// of the page's own forms, and formaction etc. change where and how that
+	// form submits
+	foreach (['form', 'formaction', 'formenctype', 'formmethod', 'formnovalidate', 'formtarget'] as $formattr) {
+		unset($attrs[$formattr]);
+	}
+	if ($ele == 'iframe') {
+		// srcdoc content runs same-origin with the page (unless sandboxed
+		// without allow-same-origin), bypassing script stripping
+		unset($attrs['srcdoc']);
+	}
+	if (isset($attrs['style'])) {
+		$attrs['style'] = imas_filter_style_attr($attrs['style']);
+		if ($attrs['style'] === '') {
+			unset($attrs['style']);
+		}
+	}
+	$attrStr = '';
+	foreach ($attrs as $k=>$v) {
+		$attrStr .= " {$k}=\"{$v}\"";
+	}
+	return "<{$ele}{$attrStr}". (isset($emptyEleAr[$ele]) ? ' /' : ''). '>';
+}
+
+/**
+ * htmLawed hook_tag callback for sanitized question content: as
+ * imas_htmlawed_tag_hook, but keeps the ids imas_question_id_allowed allows.
+ * Use with a deny_attribute that doesn't list id.
+ *
+ * Also drops the qsandboxsrc class: the page (AMhelpers2.js) builds a
+ * question frame from any div.qsandboxsrc in the question, so one written by
+ * hand would run the scripts of an owner who may not use them.
+ */
+function imas_htmlawed_tag_hook_question($ele, $attrs = 0) {
+	if (is_array($attrs) && isset($attrs['id']) && !imas_question_id_allowed($attrs['id'])) {
+		unset($attrs['id']);
+	}
+	if (is_array($attrs) && isset($attrs['class']) && stripos($attrs['class'], 'qsandboxsrc') !== false) {
+		$attrs['class'] = trim(preg_replace('/(^|\s)qsandboxsrc(?=\s|$)/i', ' ', $attrs['class']));
+		if ($attrs['class'] === '') {
+			unset($attrs['class']);
+		}
+	}
+	return imas_htmlawed_tag_hook($ele, $attrs, true);
+}
+
+/**
+ * Whether an iframe src (as htmLawed outputs it, entity-encoded) points to
+ * one of the allowed hosts: an https (or protocol-relative) URL whose host
+ * is a listed domain or a subdomain of one.
+ */
+function imas_iframe_src_allowed($src) {
+	global $CFG;
+	$hosts = $CFG['GEN']['stricterIframeHosts'] ?? [
+		'youtu.be', 'youtube.com', 'youtube-nocookie.com', 'vimeo.com',
+		'desmos.com', 'geogebra.org'
+	];
+	$src = trim(html_entity_decode($src, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+	if (!preg_match('~^(https:)?//~i', $src)) {
+		return false;
+	}
+	$host = parse_url((substr($src, 0, 2) == '//' ? 'https:' : '') . $src, PHP_URL_HOST);
+	if (!is_string($host) || $host === '') {
+		return false;
+	}
+	$host = strtolower(rtrim($host, '.'));
+	foreach ($hosts as $allowed) {
+		$allowed = strtolower($allowed);
+		if ($host === $allowed || substr($host, -strlen($allowed) - 1) === '.' . $allowed) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * htmLawed hook_tag callback for stricter mode: as imas_htmlawed_tag_hook,
+ * but replaces iframes with a link to their src, labeled with its host
+ * (keeping their fallback content), unless their src is on an allowed host (see
+ * imas_iframe_src_allowed), and drops the src of embeds (asciisvg embeds use
+ * sscr, and load nothing external). An iframe whose src isn't an absolute
+ * http(s) URL is dropped with no link.
+ */
+function imas_htmlawed_tag_hook_strict($ele, $attrs = 0) {
+	if ($ele == 'embed' && is_array($attrs)) {
+		unset($attrs['src']);
+	}
+	// one entry per open iframe: whether its tag was kept. htmLawed balances
+	// tags, so every opening tag passed here gets a matching closing one.
+	static $iframeStack = [];
+	if ($ele == 'iframe') {
+		if (!is_array($attrs)) {
+			return array_pop($iframeStack) ? '</iframe>' : '';
+		}
+		// srcdoc would be shown instead of the allowed src
+		unset($attrs['srcdoc']);
+		$keep = isset($attrs['src']) && imas_iframe_src_allowed($attrs['src']);
+		$iframeStack[] = $keep;
+		if (!$keep) {
+			$src = isset($attrs['src'])
+				? trim(html_entity_decode($attrs['src'], ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+				: '';
+			if (!preg_match('~^(https?:)?//[^/\s]~i', $src)) {
+				return '';
+			}
+			// label the link with the host, and the iframe's title if it has a
+			// descriptive one (not a generic one like "iframe" or "Embedded iframe")
+			$host = preg_replace('/^www\./i', '', (string) parse_url($src, PHP_URL_HOST));
+			$host = htmlspecialchars($host, ENT_QUOTES, 'UTF-8');
+			$title = isset($attrs['title'])
+				? trim(html_entity_decode($attrs['title'], ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+				: '';
+			if ($title !== '' && stripos($title, 'iframe') === false) {
+				$label = htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . ' (' . $host . ')';
+			} else {
+				$label = sprintf(_('Embedded content from %s'), $host);
+			}
+			// src is entity-encoded by htmLawed, so it can be output as is
+			return '<a href="' . $attrs['src'] . '" target="_blank" rel="noopener noreferrer">'
+				. $label . '</a>';
+		}
+	}
+	return imas_htmlawed_tag_hook($ele, $attrs);
+}
+
 function myhtmLawed($t, $NC=1, $NS='') {
 	$t = convertdatauris($t);
+	// Remove style blocks entirely: they apply page-wide (htmLawed's "scoped"
+	// isn't supported by browsers), and htmLawed would leave the CSS as text
+	$t = preg_replace('~<style\b[^>]*>.*?(</style\s*>|$)~is', '', $t);
 	$C = array(
-		'elements'=>'*-script-form',
+		// style/link: page-wide or remote CSS; meta: refresh redirects
+		'elements'=>'*-script-form-style-link-meta',
 		'direct_list_nest'=>1,
 		'deny_attribute'=>'id,on*',
 		'cdata'=>0,
-		'comment'=>1
+		'comment'=>1,
+		// htmLawed's defaults, less javascript, data and app, which it only
+		// blocks in safe mode (not used, since it would remove iframes and embeds)
+		'schemes'=>'href: aim, feed, file, ftp, gopher, http, https, irc, mailto, news, nntp, sftp, ssh, tel, telnet, ws, wss; *: file, http, https, ws, wss',
+		'hook_tag'=>'imas_htmlawed_tag_hook'
 		);
-	$S = "embed=sscr,alt";
+	// embed sscr/script: ASCIIsvg drawing commands (from the editor/showplot),
+	// run by ASCIIsvg's own interpreter, never as javascript
+	$S = "embed=sscr,script,alt";
 	if (is_array($NC)) { //overwrite or append new config
 		foreach ($NC as $k=>$v) {
 			$C[$k] = $v;
 		}
 	}
 	if ($NS!='') {
-		$S .= ';'.$S;
+		$S .= ';'.$NS;
 	}
 	
-	return htmLawed($t, $C, $S);
+	// store private file URLs in pre-signed form, not as expiring viewer-signed URLs
+	return unsignfileurls(htmLawed($t, $C, $S));
 }
 
 

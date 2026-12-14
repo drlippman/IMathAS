@@ -54,7 +54,7 @@ class IntervalAnswerBox implements AnswerBox
         if (!empty($ansprompt) && !in_array('nosoln', $ansformats) && !in_array('nosolninf', $ansformats)) {
             $out .= $ansprompt;
         }
-        if (in_array('normalcurve', $ansformats) && $_SESSION['graphdisp'] != 0) {
+        if (in_array('normalcurve', $ansformats) && $_SESSION['graphdisp'] != 0 && $_SESSION['graphdisp'] != 3) {
             $top = _('Enter your answer by selecting the shade type, and by clicking and dragging the sliders on the normal curve');
             $shorttip = _('Adjust the sliders');
         } else {
@@ -72,7 +72,7 @@ class IntervalAnswerBox implements AnswerBox
             }
             $shorttip = _('Enter an interval using interval notation');
         }
-        if (in_array('normalcurve', $ansformats) && $_SESSION['graphdisp'] != 0) {
+        if (in_array('normalcurve', $ansformats) && $_SESSION['graphdisp'] != 0 && $_SESSION['graphdisp'] != 3) {
             $out .= '<div id="qnwrap' . $qn . '" class="' . $colorbox . '">';
             $out .= '<div style="background:#fff;padding:10px;">';
             $out .= '<p style="margin:0px";>Shade: <select id="shaderegions' . $qn . '" onchange="imathasDraw.chgnormtype(this.id.substring(12));"><option value="1L">' . _('Left of a value') . '</option><option value="1R">' . _('Right of a value') . '</option>';
@@ -115,7 +115,7 @@ class IntervalAnswerBox implements AnswerBox
         if ($useeqnhelper) {
             $params['helper'] = 1;
         }
-        if (in_array('normalcurve', $ansformats) && $_SESSION['graphdisp'] != 0) {
+        if (in_array('normalcurve', $ansformats) && $_SESSION['graphdisp'] != 0 && $_SESSION['graphdisp'] != 3) {
             $classes[] = 'hidden';
             $params['format'] = 'normslider';
             $params['helper'] = 0;
@@ -133,7 +133,7 @@ class IntervalAnswerBox implements AnswerBox
             $answer = str_replace('"', '', $answer);
         }
         if ($answer !== '' && !is_array($answer) && !$isConditional) {
-            if (in_array('normalcurve', $ansformats) && $_SESSION['graphdisp'] != 0) {
+            if (in_array('normalcurve', $ansformats) && $_SESSION['graphdisp'] != 0 && $_SESSION['graphdisp'] != 3) {
                 $sa .= '<div style="position: relative; width: 500px; height:200px;padding:0px;background:#fff;">';
                 $answer = preg_replace('/\s/', '', $answer);
                 if (preg_match('/\(-oo,([\-\d\.]+)\)U\(([\-\d\.]+),oo\)/', $answer, $matches)) {

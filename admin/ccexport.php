@@ -6,8 +6,8 @@ require_once "../init.php";
 require_once "../includes/copyiteminc.php";
 require_once "../includes/loaditemshowdata.php";
 
-if (!is_numeric($_GET['cid'])) {
-    echo 'Invalid course ID.';
+if (!isset($_GET['cid']) || !is_numeric($_GET['cid'])) {
+    echoSimplePage(_('Invalid course ID.'), _('Error'));
     exit;
 }
 
@@ -29,7 +29,12 @@ if (isset($_GET['create']) && isset($_POST['whichitems'])) {
 } else {
     $stm = $DBH->prepare("SELECT itemorder,dates_by_lti,ltisecret FROM imas_courses WHERE id=:id");
     $stm->execute(array(':id' => $cid));
-    list($items, $datesbylti, $ltisecret) = $stm->fetch(PDO::FETCH_NUM);
+    $crow = $stm->fetch(PDO::FETCH_NUM);
+    if ($crow === false) {
+        echoSimplePage(_('Invalid course ID.'), _('Error'));
+        exit;
+    }
+    list($items, $datesbylti, $ltisecret) = $crow;
     $items = unserialize($items);
 
     $ids = array();
@@ -58,7 +63,7 @@ if (isset($_GET['create']) && isset($_POST['whichitems'])) {
         if ($hasGroupLTI) {
             $groupLTInote = '<p>It looks like your school may already have a school-wide LTI key and secret established - check with your LMS admin. ';
             $groupLTInote .= 'If so, you will not need to set up a course-level configuration.<br/> ';
-            $groupLTInote .= 'If you do need to set up a course-level configuration, <a href="#" onclick="$(\'ul.ltikeyinfo\').slideDown();return false;">show course level key/secret</a></p>';
+            $groupLTInote .= 'If you do need to set up a course-level configuration, <button type="button" class="linkbutton" onclick="$(\'ul.ltikeyinfo\').slideDown();return false;">show course level key/secret</button></p>';
             $groupLTInote .= '<ul class="ltikeyinfo" style="display:none;">';
         } else {
             $groupLTInote = '<p>Your school does not appear to have a school-wide LTI key and secret established. ';
@@ -136,7 +141,7 @@ if (isset($_GET['create']) && isset($_POST['whichitems'])) {
 	</p>
 	<div id="itemselectwrap" style="display:none;">
 
-	Check: <a href="#" onclick="return chkAllNone('qform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('qform','checked[]',false)">None</a>
+	Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
 
 	<table cellpadding=5 class=gb>
     <caption class="sr-only">Items</caption>

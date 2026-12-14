@@ -4,9 +4,9 @@
 
 	require_once "../init.php";
 
-	$cid = Sanitize::courseId($_GET['cid']);
-	$fid = Sanitize::onlyInt($_GET['fid']);
-	$from = $_GET['from'] ?? '';
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+	$fid = Sanitize::onlyInt($_GET['fid'] ?? 0);
+	$from = Sanitize::simpleString($_GET['from'] ?? '');
 
 	require_once "../includes/exceptionfuncs.php";
 	if (isset($studentid) && !isset($_SESSION['stuview'])) {
@@ -16,13 +16,15 @@
 		exit;
 	}
 
-	$stm = $DBH->prepare("SELECT allowlate,postby,replyby,enddate FROM imas_forums WHERE id=:id AND courseid=:cid");
+	$stm = $DBH->prepare("SELECT id,allowlate,postby,replyby,enddate,startdate,avail FROM imas_forums WHERE id=:id AND courseid=:cid");
 	$stm->execute(array(':id'=>$fid, ':cid'=>$cid));
 	$fdata = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($fdata === false) { 
-		echo 'Invalid forum';
+		echoSimplePage(_('Invalid forum'), _('Error'));
 		exit;
 	}
+	require_once "../includes/sectiondates.php";
+	$fdata = applySectionForumDates($cid, $fid, currentDateSection(), $fdata);
 	$allowlate = $fdata['allowlate'];
 	$postby = $fdata['postby'];
 	$replyby = $fdata['replyby'];

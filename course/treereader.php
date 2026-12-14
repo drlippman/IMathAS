@@ -4,6 +4,7 @@
 
 require_once "../init.php";
 require_once "../includes/exceptionfuncs.php";
+require_once "../includes/sectiondates.php";
 
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($instrPreviewId)) { // loaded by a NON-teacher
 	echo "You are not enrolled in this course. Please return to the <a href=\"../index.php\">Home Page</a> and enroll";
@@ -14,30 +15,37 @@ if (isset($teacherid) || isset($tutorid)) {
 } else {
 	$viewall = false;
 }
-if ((!isset($_GET['folder']) || $_GET['folder']=='') && !isset($_SESSION['folder'.$cid])) {
+$reqFolder = Sanitize::onlyString($_GET['folder'] ?? '');
+if ($reqFolder === '' && !isset($_SESSION['folder'.$cid])) {
 	$_GET['folder'] = '0';
 	$_SESSION['folder'.$cid] = '0';
-} else if ((isset($_GET['folder']) && $_GET['folder']!='') && (!isset($_SESSION['folder'.$cid]) || $_SESSION['folder'.$cid]!=$_GET['folder'])) {
-	$_SESSION['folder'.$cid] = $_GET['folder'];
-} else if ((!isset($_GET['folder']) || $_GET['folder']=='') && isset($_SESSION['folder'.$cid])) {
+} else if ($reqFolder !== '' && (!isset($_SESSION['folder'.$cid]) || $_SESSION['folder'.$cid] != $reqFolder)) {
+	$_GET['folder'] = $reqFolder;
+	$_SESSION['folder'.$cid] = $reqFolder;
+} else if ($reqFolder === '' && isset($_SESSION['folder'.$cid])) {
 	$_GET['folder'] = $_SESSION['folder'.$cid];
 }
 
 if (isset($_GET['recordbookmark'])) {  //for recording bookmarks into the student's record
+	$bmval = Sanitize::onlyString($_GET['recordbookmark']);
 	$stm = $DBH->prepare("UPDATE imas_bookmarks SET value=:value WHERE userid=:userid AND courseid=:courseid AND name=:name");
-	$stm->execute(array(':value'=>$_GET['recordbookmark'], ':userid'=>$userid, ':courseid'=>$cid, ':name'=>'TR'.$_GET['folder']));
+	$stm->execute(array(':value'=>$bmval, ':userid'=>$userid, ':courseid'=>$cid, ':name'=>'TR'.$_GET['folder']));
 	if ($stm->rowCount()==0) {
 		$stm = $DBH->prepare("INSERT INTO imas_bookmarks (userid,courseid,name,value) VALUES (:userid, :courseid, :name, :value)");
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':name'=>'TR'.$_GET['folder'], ':value'=>$_GET['recordbookmark']));
+		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':name'=>'TR'.$_GET['folder'], ':value'=>$bmval));
 	}
 	echo "OK";
 	exit;
 }
 
-$cid = intval($_GET['cid']);
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
 $stm = $DBH->prepare("SELECT name,itemorder,allowunenroll,msgset FROM imas_courses WHERE id=:id");
 $stm->execute(array(':id'=>$cid));
 $line = $stm->fetch(PDO::FETCH_ASSOC);
+if ($line === false) {
+	echoSimplePage(_('Invalid course'), _('Error'));
+	exit;
+}
 $items = unserialize($line['itemorder']);
 
 if ($_GET['folder']!='0') {
@@ -45,7 +53,7 @@ if ($_GET['folder']!='0') {
 	$blocktree = explode('-',$_GET['folder']);
 	$backtrack = array();
 	for ($i=1;$i<count($blocktree);$i++) {
-        if (!isset($items[$blocktree[$i]-1]) || !is_array($items[$blocktree[$i]-1])) {
+        if (!is_numeric($blocktree[$i]) || !isset($items[$blocktree[$i]-1]) || !is_array($items[$blocktree[$i]-1]) || !isset($items[$blocktree[$i]-1]['items']) || !is_array($items[$blocktree[$i]-1]['items'])) {
             $_GET['folder'] = 0;
 			$items = unserialize($line['itemorder']);
 			unset($backtrack);
@@ -300,7 +308,11 @@ if (!$viewall) {
 		$exceptionfuncs = new ExceptionFuncs($userid, $cid, false);
 	}
 	//update block start/end dates to show blocks containing items with exceptions
-	if (count($exceptions)>0) {
+	$sectionExceptions = array();
+	if (!$viewall) {
+		$sectionExceptions = loadSectionItemDates($cid, currentDateSection());
+	}
+	if (count($exceptions)>0 || !empty($sectionExceptions)) {
 		upsendexceptions($items);
 	}
 }
@@ -346,9 +358,13 @@ function printlist($items) {
 			if ($line['itemtype']=='Assessment') {
 				//TODO check availability, timelimit, etc.
 				//TODO: reqscoreaid, latepasses
-				 $stm = $DBH->prepare("SELECT name,summary,startdate,enddate,reviewdate,LPcutoff,deffeedback,reqscore,reqscorejson,reqscoretype,avail,allowlate,timelimit,displaymethod,ver FROM imas_assessments WHERE id=:id AND courseid=:cid");
+				 $stm = $DBH->prepare("SELECT name,summary,startdate,enddate,reviewdate,LPcutoff,deffeedback,reqscore,reqscorejson,reqscoretype,avail,allowlate,timelimit,displaymethod,ver,id,date_by_lti FROM imas_assessments WHERE id=:id AND courseid=:cid");
 				 $stm->execute(array(':id'=>$typeid, ':cid'=>$cid));
 				 $line = $stm->fetch(PDO::FETCH_ASSOC);
+				 $datesec = currentDateSection();
+				 if ($datesec !== '') {
+					 $line = applySectionAssess($line, loadSectionDates($cid, $datesec));
+				 }
 				 if (isset($exceptions[$item])) {
 				 	 $useexception = $exceptionfuncs->getCanUseAssessException($exceptions[$item], $line, true);
 				 	 if ($useexception) {
@@ -491,7 +507,7 @@ function printlist($items) {
 	return array($out,$isopen);
 }
 function upsendexceptions(&$items) {
-	   global $exceptions;
+	   global $exceptions, $sectionExceptions;
 	   $minsdate = 9999999999;
 	   $maxedate = 0;
 	   foreach ($items as $k=>$item) {
@@ -513,6 +529,11 @@ function upsendexceptions(&$items) {
 				  // return ($exceptions[$item]);
 				   if ($exceptions[$item]['startdate']<$minsdate) { $minsdate = $exceptions[$item]['startdate'];}
 				   if ($exceptions[$item]['enddate']>$maxedate) { $maxedate = $exceptions[$item]['enddate'];}
+			   }
+			   if (!empty($sectionExceptions[$item]) && $sectionExceptions[$item]['itemtype']=='A') {
+				   $se = $sectionExceptions[$item];
+				   if ($se['startdate']!==null && $se['startdate']<$minsdate) { $minsdate = $se['startdate'];}
+				   if ($se['enddate']!==null && $se['enddate']>$maxedate) { $maxedate = $se['enddate'];}
 			   }
 		   }
 	   }

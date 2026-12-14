@@ -7,7 +7,7 @@ require_once "../init.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
 
-if ($courseUIver == 1) {
+if (isset($courseUIver) && $courseUIver == 1) {
 	if (isset($_GET['id'])) {
 		header(sprintf('Location: %s/course/addassessment.php?cid=%s&id=%d&r=' .Sanitize::randomQueryStringParam() ,
 			$GLOBALS['basesiteurl'], $cid, Sanitize::onlyInt($_GET['id'])));
@@ -23,23 +23,24 @@ if ($courseUIver == 1) {
 $overwriteBody = 0;
 $body = "";
 $useeditor = "summary,intro";
+$editorpublicids = "summary,intro"; //editors for course-page text: uploads stored publicly (instructors only)
 $pagetitle = "Assessment Settings";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
 if (isset($_GET['from'])) {
-	$from = $_GET['from'];
+	$from = Sanitize::onlyString($_GET['from']);
 } else {
 	$from = 'cp';
 }
 if (isset($_GET['tb'])) {
-	$totb = $_GET['tb'];
+	$totb = Sanitize::onlyString($_GET['tb']);
 } else {
 	$totb = 'b';
 }
 
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
-    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+    $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
 if ($from=='gb') {
 	$curBreadcrumb .= "<a href=\"gradebook.php?cid=$cid\">Gradebook</a> &gt; ";
@@ -54,10 +55,11 @@ if (isset($_GET['id'])) {
 }
 
 if (isset($_GET['id'])) {
+	$assessmentId = Sanitize::onlyInt($_GET['id']);
 	$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=?");
-	$stm->execute(array(intval($_GET['id'])));
+	$stm->execute(array($assessmentId));
 	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row === false || $row[0] != $_GET['cid']) {
+	if ($row === false || $row[0] != $cid) {
 		echo "Invalid ID";
 		exit;
 	}
@@ -70,11 +72,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;
 	$body = "You need to access this page from the course page menu";
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
-  $cid = Sanitize::courseId($_GET['cid']);
   $block = $_GET['block'] ?? '';
 
     if (isset($_GET['id'])) {  //INITIAL LOAD IN MODIFY MODE
-        $assessmentId = Sanitize::onlyInt($_GET['id']);
 		$query = "SELECT COUNT(iar.userid) FROM imas_assessment_records AS iar,imas_students WHERE ";
 		$query .= "iar.assessmentid=:assessmentid AND iar.userid=imas_students.userid AND imas_students.courseid=:courseid";
 		$stm = $DBH->prepare($query);
@@ -173,12 +173,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			if ($_POST['sdatetype']=='0') {
 				$toset['startdate'] = 0;
 			} else {
-				$toset['startdate'] = parsedatetime($_POST['sdate'],$_POST['stime'],0);
+				$toset['startdate'] = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '',0);
 			}
 			if ($_POST['edatetype']=='2000000000') {
 				$toset['enddate'] = 2000000000;
 			} else {
-				$toset['enddate'] = parsedatetime($_POST['edate'],$_POST['etime'],2000000000);
+				$toset['enddate'] = parsedatetime($_POST['edate'] ?? '',$_POST['etime'] ?? '',2000000000);
 			}
 		} else {
 			// set some default values which won't matter to prevent undefined errors
@@ -308,7 +308,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 			// additional display options
 			$toset['caltag'] = Sanitize::stripHtmlTags($_POST['caltag']);
-			if ($_POST['caltagradio'] == 'usename') {
+			if (($_POST['caltagradio'] ?? '') == 'usename') {
 				$toset['caltag'] = 'use_name';
 			}
 			$toset['shuffle'] = Sanitize::onlyInt($_POST['shuffle']);
@@ -352,7 +352,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             }
 
             if (isset($_POST['dolpcutoff']) && trim($_POST['lpdate']) != '' && trim($_POST['lptime']) != '') {
-                $toset['LPcutoff'] = parsedatetime($_POST['lpdate'],$_POST['lptime'],0);
+                $toset['LPcutoff'] = parsedatetime($_POST['lpdate'] ?? '',$_POST['lptime'] ?? '',0);
                 if (tzdate("m/d/Y",$GLOBALS['courseenddate']) == tzdate("m/d/Y", $toset['LPcutoff']) ||
                         $toset['LPcutoff'] < $toset['enddate']
                     ) {
@@ -499,7 +499,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 		if (isset($_GET['id'])) {  //already have id; update
 			$stm = $DBH->prepare("SELECT * FROM imas_assessments WHERE id=:id");
-			$stm->execute(array(':id'=>$_GET['id']));
+			$stm->execute(array(':id'=>$assessmentId));
 			$curassess = $stm->fetch(PDO::FETCH_ASSOC);
 
       if ($toset['isgroup']==0) { //set agroupid=0 if switching from groups to not groups
@@ -547,12 +547,23 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm = $DBH->prepare($query);
 			$stm->execute($qarr);
 
-			if ($taken && $stm->rowCount()>0) {
+			// section dates
+			$secchanges = array();
+			if ($dates_by_lti == 0 && $toset['avail'] == 1) {
+				require_once "../includes/sectiondates.php";
+				$secchanges = saveSectionDatesFromForm($cid, 'A', $assessmentId, $_POST['sectiondates_json'] ?? null,
+					array('startdate' => $toset['startdate'] ?? $curassess['startdate'], 'enddate' => $toset['enddate'] ?? $curassess['enddate']));
+			}
+
+			if ($taken && ($stm->rowCount()>0 || !empty($secchanges))) {
 				$metadata = array();
 				foreach ($curassess as $k=>$v) {
 					if (isset($toset[$k]) && $toset[$k] != $v) {
 						$metadata[$k] = ['old'=>$v, 'new'=>$toset[$k]];
 					}
+				}
+				if (!empty($secchanges)) {
+					$metadata['section_dates'] = $secchanges;
 				}
 				$result = TeacherAuditLog::addTracking(
 				    $cid,
@@ -662,6 +673,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm = $DBH->prepare($query);
 			$stm->execute($qarr);
 			$newaid = $DBH->lastInsertId();
+			if ($dates_by_lti == 0 && $toset['avail'] == 1) {
+				require_once "../includes/sectiondates.php";
+				saveSectionDatesFromForm($cid, 'A', $newaid, $_POST['sectiondates_json'] ?? null,
+					array('startdate' => $toset['startdate'], 'enddate' => $toset['enddate']));
+			}
       $query = "INSERT INTO imas_items (courseid,itemtype,typeid) VALUES ";
       $query .= "(:courseid, :itemtype, :typeid);";
       $stm = $DBH->prepare($query);
@@ -675,7 +691,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
       $blocktree = explode('-',$block);
       $sub =& $items;
       for ($i=1;$i<count($blocktree);$i++) {
-        $sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+        $bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+        if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+          break;
+        }
+        $sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
       }
       if ($totb=='b') {
         $sub[] = $itemid;
@@ -828,6 +848,29 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
       } else {
       	$lpdate = tzdate("m/d/Y", $line['LPcutoff']);
         $lptime = tzdate("g:i a", $line['LPcutoff']);
+      }
+
+      // section dates data for the form
+      require_once "../includes/sectiondates.php";
+      $sectionOptions = getCourseSections($cid);
+      $sectionDatesData = array();
+      if (isset($_GET['id'])) {
+          $stm = $DBH->prepare("SELECT section,startdate,enddate,LPcutoff FROM imas_section_exceptions WHERE itemtype='A' AND itemid=? ORDER BY section");
+          $stm->execute(array($assessmentId));
+          while ($r = $stm->fetch(PDO::FETCH_ASSOC)) {
+              $sectionDatesData[] = array(
+                  'section' => $r['section'], 'newsection' => '',
+                  'smode' => $r['startdate'] === null ? 'inherit' : ($r['startdate'] == 0 ? '0' : 'date'),
+                  'sdate' => ($r['startdate'] > 0) ? tzdate("m/d/Y", $r['startdate']) : $sdate,
+                  'stime' => ($r['startdate'] > 0) ? tzdate("g:i a", $r['startdate']) : $stime,
+                  'emode' => $r['enddate'] === null ? 'inherit' : ($r['enddate'] == 2000000000 ? '2000000000' : 'date'),
+                  'edate' => ($r['enddate'] > 0 && $r['enddate'] < 2000000000) ? tzdate("m/d/Y", $r['enddate']) : $edate,
+                  'etime' => ($r['enddate'] > 0 && $r['enddate'] < 2000000000) ? tzdate("g:i a", $r['enddate']) : $etime,
+                  'lpmode' => $r['LPcutoff'] === null ? 'inherit' : 'date',
+                  'lpdate' => ($r['LPcutoff'] > 0) ? tzdate("m/d/Y", $r['LPcutoff']) : $lpdate,
+                  'lptime' => ($r['LPcutoff'] > 0) ? tzdate("g:i a", $r['LPcutoff']) : $lptime,
+              );
+          }
       }
 
       if (!isset($_GET['id'])) {

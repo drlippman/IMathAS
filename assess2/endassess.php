@@ -23,6 +23,7 @@ require_once "./common_start.php";
 require_once "./AssessInfo.php";
 require_once "./AssessRecord.php";
 require_once './AssessUtils.php';
+require_once './AssessClaim.php';
 
 check_for_required('GET', array('aid', 'cid'));
 $cid = Sanitize::onlyInt($_GET['cid']);
@@ -39,7 +40,7 @@ $now = time();
 
 // load settings
 $assess_info = new AssessInfo($DBH, $aid, $cid, false);
-$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate);
+$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate, $studentinfo['section']);
 if ($isstudent) {
   $assess_info->applyTimelimitMultiplier($studentinfo['timelimitmult']);
 }
@@ -67,6 +68,9 @@ if ($assess_record->hasActiveAttempt()) {
   // just reuse existing question scores
   $assess_record->reTotalAssess(array());
   $assess_record->saveRecord();
+  if ($isRealStudent) {
+    AssessClaim::release($aid);
+  }
 } else {
   echo '{"error": "no_active_attempt"}';
   exit;
@@ -121,6 +125,13 @@ $assessInfoOut['endmsg'] = AssessUtils::getEndMsg(
     $totalScore,
     $assess_info->getSetting('points_possible')
 );
+
+if (isset($_SESSION['isdiag']) && $assessInfoOut['submitby'] == 'by_assessment' && !$canViewAll) {
+  AssessUtils::sendDiagResultsEmail(
+    Sanitize::onlyInt($_SESSION['isdiag']), $uid, $aid, $totalScore,
+    $assess_info->getSetting('points_possible'), $assessInfoOut['endmsg']
+  );
+}
 
 $assessInfoOut['newexcused'] = $assess_record->get_new_excused();
 

@@ -2,7 +2,7 @@
 //IMathAS:  Basic forms
 //(c) 2006 David Lippman
 require_once "includes/newusercommon.php";
-if (!isset($_GET['action'])) { exit; }
+if (!isset($_GET['action']) || !is_string($_GET['action'])) { exit; }
 if ($_GET['action']!="newuser" && $_GET['action']!="resetpw" && $_GET['action']!="lookupusername" && $_GET['action']!="googlelink") {
 	require_once "init.php";
 } else {
@@ -31,12 +31,63 @@ if (isset($_GET['greybox'])) {
 } else {
 	$gb = '';
 }
-$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script>';
+$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
 if (isset($CFG['locale'])) {
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jqvalidatei18n/messages_'.substr($CFG['locale'],0,2).'.min.js"></script>';
 }
 if ($_GET['action']=='chguserinfo') {
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js\" ></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
+}
+switch($_GET['action']) {
+	case "newuser":
+		$pagetitle = _('New Student Signup');
+		break;
+	case "googlelink":
+		$pagetitle = _('Sign in with Google');
+		break;
+	case "forcechgpwd":
+	case "chgpwd":
+		$pagetitle = _('Change Your Password');
+		break;
+	case "chguserinfo":
+		$pagetitle = _('User Profile');
+		break;
+	case "addpasskey":
+		$pagetitle = _('Add Passkey');
+		break;
+	case "enroll":
+		$pagetitle = _('Enroll in a Course');
+		break;
+	case "unenroll":
+		$pagetitle = _('Unenroll');
+		break;
+	case "resetpw":
+		$pagetitle = _('Reset Password');
+		break;
+	case "lookupusername":
+		$pagetitle = _('Lookup Username');
+		break;
+	case "forumwidgetsettings":
+		$pagetitle = _('Forum Widget Settings');
+		break;
+	case "adminmfanotice":
+		$pagetitle = _('Two-Factor Authentication Required');
+		break;
+}
+if ($_GET['action'] === 'googlelink') {
+	if (empty($CFG['allow_google_login'])) {
+		header('Location: ' . $imasroot . '/index.php');
+		exit;
+	}
+	require_once __DIR__ . '/includes/googleoauth.php';
+	$googlePending = GoogleOAuthManager::getPendingProfile();
+	if ($googlePending === null) {
+		header('Location: ' . $imasroot . '/index.php');
+		exit;
+	}
+} else if ($_GET['action'] === 'addpasskey' && empty($CFG['allow_passkeys'])) {
+	header('Location: ' . $imasroot . '/forms.php?action=chguserinfo' . $gb);
+	exit;
 }
 require_once "header.php";
 switch($_GET['action']) {
@@ -45,20 +96,23 @@ switch($_GET['action']) {
 			echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_('New Student Signup'),"</div>\n";
 		}
 		echo '<div id="headerforms" class="pagetitle"><h1>',_('New Student Signup'),'</h1></div>';
-		$googlePending = !empty($_SESSION['google_pending_profile']) ? $_SESSION['google_pending_profile'] : null;
+		$googlePending = null;
+		if (!empty($CFG['allow_google_login'])) {
+			require_once __DIR__ . '/includes/googleoauth.php';
+			$googlePending = GoogleOAuthManager::getPendingProfile();
+		}
 		if ($googlePending) {
 			echo '<p>'._('You signed in with Google. Finish creating your account below - your name and email have been filled in for you.')."</p>\n";
 		}
-		echo "<form id=\"newuserform\" class=limitaftervalidate method=post action=\"actions.php?action=newuser$gb\">\n";
-		echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
+		echo "<form id=\"newuserform\" aria-labelledby=\"headerforms\" class=limitaftervalidate method=post action=\"actions.php?action=newuser$gb\">\n";
         echo "<span class=form><label for=\"SID\">$longloginprompt:</label></span> <input class=\"form pii-username\" type=\"text\" size=12 id=SID name=SID><BR class=\"form\">\n";
-		echo "<span class=\"form\"><label for=\"pw1\">",_('Choose a password:'),"</label></span><input class=\"form\" type=\"password\" size=20 id=pw1 name=pw1><BR class=\"form\">\n";
+		echo "<span class=\"form\"><label for=\"pw1\">",_('Choose a password:'),"</label>",getPasswordHintHtml(),"</span><input class=\"form\" type=\"password\" size=20 id=pw1 name=pw1><BR class=\"form\">\n";
 		echo "<span class=\"form\"><label for=\"pw2\">",_('Confirm password:'),"</label></span> <input class=\"form\" type=\"password\" size=20 id=pw2 name=pw2><BR class=\"form\">\n";
 		echo "<span class=\"form\"><label for=\"firstname\">",_('Enter First Name:'),"</label></span> <input class=\"form pii-first-name\" type=\"text\" size=20 id=firstname name=firstname autocomplete=\"given-name\" value=\"".($googlePending ? Sanitize::encodeStringForDisplay($googlePending['given_name']) : '')."\"><BR class=\"form\">\n";
 		echo "<span class=\"form\"><label for=\"lastname\">",_('Enter Last Name:'),"</label></span> <input class=\"form pii-last-name\" type=\"text\" size=20 id=lastname name=lastname autocomplete=\"family-name\" value=\"".($googlePending ? Sanitize::encodeStringForDisplay($googlePending['family_name']) : '')."\"><BR class=\"form\">\n";
 		echo "<span class=\"form\"><label for=\"email\">",_('Enter E-mail address:'),"</label></span>  <input class=\"form pii-email\" type=\"text\" size=60 id=email name=email autocomplete=\"email\" value=\"".($googlePending ? Sanitize::encodeStringForDisplay($googlePending['email']) : '')."\"><BR class=\"form\">\n";
 		if ($googlePending) {
-			echo '<input type="hidden" name="fromGoogle" value="1">'."\n";
+			echo '<input type="hidden" name="fromGoogle" value="'.Sanitize::encodeStringForDisplay($googlePending['linktoken']).'">'."\n";
 		}
 		echo "<span class=form>",_('Notifications:'),"</span><span class=formright><label><input type=checkbox id=msgnot name=msgnot checked=\"checked\" /> ",_('Notify me by email when I receive a new message:'),"</label></span><BR class=form>\n";
         if (isset($CFG['GEN']['COPPA'])) {
@@ -68,7 +122,7 @@ switch($_GET['action']) {
 			echo "<span class=form><label for=\"agree\">",_('I have read and agree to the Terms of Use (below)'),"</label></span><span class=formright><input type=checkbox name=agree id=agree></span><br class=form />\n";
 		} else if (isset($CFG['GEN']['TOSpage'])) {
 			$t1=_('Terms of Use');
-			$ta=sprintf("<a href=\"#\" onclick=\"GB_show('%s','".$CFG['GEN']['TOSpage']."',700,500);return false;\">%s</a>",$t1,$t1);
+			$ta=sprintf("<button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('%s','".$CFG['GEN']['TOSpage']."',700,500);return false;\">%s</button>",$t1,$t1);
 			$tf=_('I have read and agree to the %s');
 			$t2=sprintf($tf,$ta);
 			echo "<span class=form><label for=\"agree\">".$t2."</label></span><span class=formright><input type=checkbox name=agree id=agree></span><br class=form />\n";
@@ -113,7 +167,7 @@ switch($_GET['action']) {
                 }
 				echo '<div id="courseinfo">';
 				echo '<script type="text/javascript"> function courseselectupdate(el) { var c = document.getElementById("courseinfo"); var c2 = document.getElementById("selfenrollwarn"); ';
-				echo 'if (el.value==0) {c.style.display="";c2.style.display="none";} else {c.style.display="none";c2.style.display="";}}</script>';
+				echo 'if (el.value==0) {c.style.display="";c2.textContent="";} else {c.style.display="none";c2.textContent=c2.getAttribute("data-msg");}}</script>';
 			} else {
                 if (isset($CFG['GEN']['COPPA'])) {
                     echo '<p class="fullopt" style="display:none">';
@@ -138,12 +192,12 @@ switch($_GET['action']) {
 			echo '<span class="form"><label for="ekey">',_('Enrollment Key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey"/><br class="form"/>';
 			if ($doselfenroll) {
 				echo '</div>';
-				echo '<div id="selfenrollwarn" class=noticetext style="display:none;">',_('Warning: You have selected a non-credit self-study course. ');
-				echo sprintf(_('If you are using %s with an instructor-led course, this is NOT what you want; nothing you do in the self-study course will be viewable by your instructor or count towards your course.  For an instructor-led course, you need to enter the course ID and key provided by your instructor.'),$installname);
-				echo '</div>';
+				echo '<div id="selfenrollwarn" class="noticetext" role="status" data-msg="',Sanitize::encodeStringForDisplay(_('Warning: You have selected a non-credit self-study course. '));
+				echo Sanitize::encodeStringForDisplay(sprintf(_('If you are using %s with an instructor-led course, this is NOT what you want; nothing you do in the self-study course will be viewable by your instructor or count towards your course.  For an instructor-led course, you need to enter the course ID and key provided by your instructor.'),$installname));
+				echo '"></div>';
 			}
 		}
-		$_SESSION['challenge'] = uniqid();
+		$_SESSION['challenge'] = bin2hex(random_bytes(16));
         $_SESSION['newuserstart'] = time();
 		echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['challenge']).'"/>';
 		echo '<span class="sr-only"><label aria-hidden=true">Do not fill this out <input name=hval tabindex="-1"></label></span>';
@@ -154,12 +208,6 @@ switch($_GET['action']) {
 		}
 		break;
 	case "googlelink":
-		if (empty($_SESSION['google_pending_profile'])) {
-			header('Location: ' . $imasroot . '/index.php');
-			exit;
-		}
-		$googlePending = $_SESSION['google_pending_profile'];
-		require_once __DIR__ . '/includes/googleoauth.php';
 		$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
 		$matchingUsernames = $googleMgr->findUsernamesByEmail($googlePending['email']);
 
@@ -174,21 +222,22 @@ switch($_GET['action']) {
 			}
 			echo '</ul>';
 		} else {
-			echo '<p>'._('No existing accounts use this email address.').'</p><ul>';
+			echo '<p>'._('No existing accounts use this email address.').'</p>';
 		}
 		echo '<p class="noticetext">'._('Note: any account using any email can be connected to Sign in with Google, but only one account can be connected.').'</p>';
 			
 		echo '<p>'._('To connect your "Sign in with Google" with an existing account, log in below to connect it:').'</p>';
-		$_SESSION['challenge'] = base64_encode(microtime() . rand(0,9999));
+		$_SESSION['challenge'] = bin2hex(random_bytes(16));
 		echo '<form method="post" action="'.$GLOBALS['basesiteurl'].'/index.php">';
 		echo '<span class=form><label for="glusername">'.$loginprompt.':</label></span> <input class=form type="text" size=15 id=glusername name=username autocomplete="username"><br class=form>';
 		echo '<span class=form><label for="glpassword">'._('Password:').'</label></span> <input class=form type="password" size=15 id=glpassword name=password><br class=form>';
 		echo '<input type=hidden id=gltzoffset name=tzoffset value="">';
 		echo '<input type=hidden id=gltzname name=tzname value="">';
 		echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['challenge']).'">';
+		echo '<input type=hidden name=googlelinktoken value="'.Sanitize::encodeStringForDisplay($googlePending['linktoken']).'">';
 		echo '<div class=submit><input type=submit value="'._('Log In and Connect').'"></div>';
 		echo '</form>';
-		echo '<script type="text/javascript" src="'.$staticroot.'/javascript/jstz_min.js"></script>';
+		echo '<script type="text/javascript" src="'.$staticroot.'/javascript/jstz_min.js?v=102226"></script>';
 		echo '<script type="text/javascript">
 		$(function() {
 			var thedate = new Date();
@@ -219,12 +268,11 @@ switch($_GET['action']) {
 		} else {
 			echo "<form id=\"pageform\" class=limitaftervalidate method=post action=\"actions.php?action=chgpwd$gb\">\n";
 		}
-        echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
 		echo "<span class=form><label for=\"oldpw\">",_('Enter old password'),":</label></span> <input class=form type=password id=oldpw name=oldpw size=40 /> <BR class=form>\n";
         if ($mfa !== '') {
             echo "<span class=form><label for=\"mfa\">",_('Enter 2-factor Authentication code'),":</label></span> <input class=form type=text id=mfa name=mfa size=10 /> <BR class=form>\n";
         }
-		echo "<span class=form><label for=\"pw1\">",_('Enter new password'),":</label></span>  <input class=form type=password id=pw1 name=pw1 size=40> <BR class=form>\n";
+		echo "<span class=form><label for=\"pw1\">",_('Enter new password'),":</label>",getPasswordHintHtml(),"</span>  <input class=form type=password id=pw1 name=pw1 size=40> <BR class=form>\n";
 		echo "<span class=form><label for=\"pw2\">",_('Verify new password'),":</label></span>  <input class=form type=password id=pw2 name=pw2 size=40> <BR class=form>\n";
 
 		showNewUserValidation("pageform",array("oldpw"));
@@ -286,6 +334,14 @@ switch($_GET['action']) {
             }
 			// Passkey management
             $(function() {
+                if (typeof BroadcastChannel !== "undefined") {
+                    var passkeyBc = new BroadcastChannel("imas_passkeys");
+                    passkeyBc.onmessage = function(e) {
+                        if (e.data && e.data.added) {
+                            location.reload();
+                        }
+                    };
+                }
                 $(".deletePasskeyBtn").click(function() {
                     if (confirm("'._('Are you sure you want to delete this passkey?').'")) {
                         var passkeyId = $(this).data("passkey-id");
@@ -300,12 +356,18 @@ switch($_GET['action']) {
                     passkeyId: passkeyId
                 })
                 .done(function(response) {
-                    var data = (typeof response === "string") ? JSON.parse(response) : response;
-                    if (data.success) {
+                    var data = null;
+                    try {
+                        data = (typeof response === "string") ? JSON.parse(response) : response;
+                    } catch (e) {}
+                    if (data && data.success) {
                         alert("'._('Passkey deleted successfully').'");
                         location.reload();
+                    } else if (data && data.error === "no_session") {
+                        alert("'._('Your session has expired. Please log in again.').'");
+                        location.reload();
                     } else {
-                        alert("'._('Error deleting passkey').':" + data.error);
+                        alert("'._('Error deleting passkey').': " + ((data && data.error) || "'._('Unknown error').'"));
                     }
                 })
                 .fail(function() {
@@ -319,8 +381,14 @@ switch($_GET['action']) {
                     if (confirm("'._('Are you sure you want to disconnect your Google account?').'")) {
                         $.post("actions.php", {action: "disconnectGoogle"})
                          .done(function(response) {
-                             var data = (typeof response === "string") ? JSON.parse(response) : response;
-                             if (data.success) {
+                             var data = null;
+                             try {
+                                 data = (typeof response === "string") ? JSON.parse(response) : response;
+                             } catch (e) {}
+                             if (data && data.success) {
+                                 location.reload();
+                             } else if (data && data.error === "no_session") {
+                                 alert("'._('Your session has expired. Please log in again.').'");
                                  location.reload();
                              } else {
                                  alert("'._('Error disconnecting Google account').'");
@@ -333,7 +401,7 @@ switch($_GET['action']) {
                 });
             });
 
-        </script>';
+        </script><style>details .formright { width: 480px;}</style>';
 		if ($gb == '') {
 			echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_('Modify User Profile'),"</div>\n";
 		}
@@ -346,7 +414,6 @@ switch($_GET['action']) {
 
 		echo "<form id=\"pageform\" class=limitaftervalidate enctype=\"multipart/form-data\" method=post action=\"actions.php?action=chguserinfo$gb\">\n";
 		echo '<fieldset id="userinfoprofile"><legend>',_('Profile Settings'),'</legend>';
-        echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
         echo '<div id="infolive" aria-live="polite" class="sr-only"></div>';
 		echo "<span class=form><label for=\"firstname\">",_('Enter First Name'),":</label></span> <input class=\"form pii-first-name\" type=text size=20 id=firstname name=firstname autocomplete=\"given-name\" value=\"".Sanitize::encodeStringForDisplay($line['FirstName'])."\" /><br class=\"form\" />\n";
 		echo "<span class=form><label for=\"lastname\">",_('Enter Last Name'),":</label></span> <input class=\"form pii-first-name\" type=text size=20 id=lastname name=lastname autocomplete=\"family-name\" value=\"".Sanitize::encodeStringForDisplay($line['LastName'])."\"><BR class=form>\n";
@@ -359,7 +426,7 @@ switch($_GET['action']) {
 		echo '<span class="form">',_('Password'),'</span> ';
         echo '<span class="formright"><label><input type="checkbox" name="dochgpw" id="dochgpw" onclick="togglechgpw(this)" aria-controls="pwinfo" aria-expanded="false"/> ',_('Change Password?'),'</span><br class="form" />';
 		echo '<div style="display:none" id="pwinfo" tabindex="-1">';
-		echo "<span class=form><label for=\"pw1\">",_('Enter new password:'),"</label></span>  <input class=form type=password id=pw1 name=pw1 size=40> <BR class=form>\n";
+		echo "<span class=form><label for=\"pw1\">",_('Enter new password:'),"</label>",getPasswordHintHtml(),"</span>  <input class=form type=password id=pw1 name=pw1 size=40> <BR class=form>\n";
 		echo "<span class=form><label for=\"pw2\">",_('Verify new password:'),"</label></span>  <input class=form type=password id=pw2 name=pw2 size=40> <BR class=form>\n";
         echo '</div>';
         echo '<span class=form><label for="dochgmfa">'._('2-factor Authentication').'</label></span>';
@@ -395,7 +462,7 @@ switch($_GET['action']) {
         } else {
             if (!empty($mfadata['trusted']) || !empty($mfadata['logintrusted'])) {
                 echo '<span class=form>'._('2-factor authentication trusted devices').':</span><span class=formright>';
-                echo '<a href="#" onclick="cleartrustedmfa(this)">'._('Clear trusted devices').'</a></span><br class=form>';
+                echo '<button type="button" class="linkbutton" onclick="cleartrustedmfa(this)">'._('Clear trusted devices').'</button></span><br class=form>';
             }
         }
 
@@ -406,7 +473,7 @@ switch($_GET['action']) {
 			$passkeyMgr = new PasskeyManager($rpId, isset($installname) ? $installname : 'IMathAS');
 			$userPasskeys = $passkeyMgr->getUserPasskeys($userid);
 			
-			echo '<span class=form><label for="passkeySection">'._('Passkeys').'</label></span>';
+			echo '<span class=form>'._('Passkeys').'</span>';
 			echo '<span class="formright">';
 			if (!empty($userPasskeys)) {
 				echo '<p>'._('You have registered ').' ' . count($userPasskeys) . ' passkey(s):</p>';
@@ -422,7 +489,7 @@ switch($_GET['action']) {
 			} else {
 				echo '<p>'._('No passkeys registered yet.').'</p>';
 			}
-			echo '<a href="forms.php?action=addpasskey' . $gb . '" target="_blank">' . _('Add Passkey') . '</a>';
+			echo '<a href="forms.php?action=addpasskey' . $gb . '" target="_blank" rel="opener">' . _('Add Passkey') . '</a>';
 			echo '</span><br class=form>';
 		}
 
@@ -432,13 +499,8 @@ switch($_GET['action']) {
 			$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
 			$linkedGoogle = $googleMgr->getLinkedAccount($userid);
 
-			echo '<span class=form><label for="googleSection">'._('Sign in with Google').'</label></span>';
+			echo '<span class=form>'._('Sign in with Google').'</span>';
 			echo '<span class="formright">';
-			if (!empty($_GET['googlelinked'])) {
-				echo '<p class="noticetext">'._('Your Google account has been connected.').'</p>';
-			} else if (!empty($_GET['googlelinkerror'])) {
-				echo '<p class="noticetext">'.Sanitize::encodeStringForDisplay($_GET['googlelinkerror']).'</p>';
-			}
 			if ($linkedGoogle) {
 				echo '<p>'.sprintf(_('Connected to %s'), '<span class="pii-email">'.Sanitize::encodeStringForDisplay($linkedGoogle['google_email']).'</span>').'</p>';
 				echo '<button type="button" id="disconnectGoogleBtn">'._('Disconnect').'</button>';
@@ -601,6 +663,7 @@ switch($_GET['action']) {
 			if ($line['usedeflib']==1) {echo "checked=1";}
 			echo "> ",_('Use default question library for all templated questions'),'</label>';
 			echo "</span><br class=form><p>",_("Default question library is used for all local (assessment-only) copies of questions created when you edit a question (that's not yours) in an assessment.  You can elect to have all templated questions be assigned to this library."),"</p>";
+			showQsearchColsForm();
 			echo '</fieldset>';
 
 		}
@@ -635,20 +698,22 @@ switch($_GET['action']) {
 		echo '<li>'._('Your device will prompt you to set up a passkey').'</li>';
 		echo '<li>'._('Follow your device instructions (face/fingerprint scan, PIN, etc)').'</li>';
 		echo '</ol>';
+		echo '<form id="addpasskeyform" onsubmit="registerNewPasskey(); return false;">';
 		echo '<label for="passkeyOldPw" class="form">'._('Enter current password:').'</label> <input type="password" id="passkeyOldPw" name="passkeyOldPw" size="20" autocomplete="current-password" /><br class=form>';
 		if (!empty($usermfa)) {
 			echo '<label for="passkeyOldMfa" class="form">'._('Enter 2-factor authentication code:').'</label> <input type="text" id="passkeyOldMfa" name="passkeyOldMfa" size="8" /><br class=form>';
 		}
-		echo '<span class=form></span><span class=formright><button type="button" id="registerPasskeyBtn">'._('Register Passkey').'</button>';
+		echo '<span class=form></span><span class=formright><button type="submit" id="registerPasskeyBtn">'._('Register Passkey').'</button>';
 		echo ' <button type="button" id="cancelPasskeyBtn">'._('Cancel').'</button></span><div class=clear></div>';
+		echo '</form>';
 
 		echo '<script type="text/javascript">
 			$(function() {
-				$("#registerPasskeyBtn").click(function() {
-					registerNewPasskey();
-				});
 				$("#cancelPasskeyBtn").click(function() {
 					window.close();
+					if (!window.closed) {
+						location.href = "forms.php?action=chguserinfo'.$gb.'";
+					}
 				});
 			});
 
@@ -663,13 +728,17 @@ switch($_GET['action']) {
 						for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
 						o[k] = u.buffer;
 						}
-					} else {
+					} else if (o[k] && typeof o[k] === "object") {
 						bta(o[k]);
 					}
 				}
 			}
 
 			async function registerNewPasskey() {
+				if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.create) {
+					alert("'._('Passkeys are not supported by this browser.').'");
+					return;
+				}
 				try {
 					const pwField = document.getElementById("passkeyOldPw");
 					const mfaField = document.getElementById("passkeyOldMfa");
@@ -686,8 +755,13 @@ switch($_GET['action']) {
 					});
 					pwField.value = "";
 					if (mfaField) { mfaField.value = ""; }
+					if (options.error === "no_session") {
+						alert("'._('Your session has expired. Please log in again.').'");
+						location.reload();
+						return;
+					}
 					if (options.success === false) {
-						alert("'._('Passkey registration failed').':" + (options.error || "Unknown error"));
+						alert("'._('Passkey registration failed').': " + (options.error || "Unknown error"));
 						return;
 					}
 
@@ -717,21 +791,33 @@ switch($_GET['action']) {
 						dataType: "json"
 					});
 
+					if (registerResult.error === "no_session") {
+						alert("'._('Your session has expired. Please log in again.').'");
+						location.reload();
+						return;
+					}
 					if (registerResult.success) {
 						alert("'._('Passkey registered successfully!').'");
 						if (window.opener && !window.opener.closed) {
 							window.opener.location.reload();
+						} else if (typeof BroadcastChannel !== "undefined") {
+							var passkeyBc = new BroadcastChannel("imas_passkeys");
+							passkeyBc.postMessage({ added: true });
+							passkeyBc.close();
 						}
 						window.close();
+						if (!window.closed) {
+							location.href = "forms.php?action=chguserinfo'.$gb.'";
+						}
 					} else {
-						alert("'._('Passkey registration failed').':" + (registerResult.error || "Unknown error"));
+						alert("'._('Passkey registration failed').': " + (registerResult.error || "Unknown error"));
 					}
 
 				} catch (error) {
 					console.error("Passkey registration error:", error);
 					var errMsg = (error && error.responseJSON && error.responseJSON.error) ||
 						(error && error.message) || (error && error.statusText) || error;
-					alert("'._('Passkey registration failed').':" + errMsg);
+					alert("'._('Passkey registration failed').': " + errMsg);
 				}
 			}
 		</script>';
@@ -765,7 +851,7 @@ switch($_GET['action']) {
 			echo '</select></p>';
 			echo '<div id="courseinfo">';
 			echo '<script type="text/javascript"> function courseselectupdate(el) { var c = document.getElementById("courseinfo"); var c2 = document.getElementById("selfenrollwarn"); ';
-			echo 'if (el.value==0) {c.style.display="";c2.style.display="none";} else {c.style.display="none";c2.style.display="";}}</script>';
+			echo 'if (el.value==0) {c.style.display="";c2.textContent="";} else {c.style.display="none";c2.textContent=c2.getAttribute("data-msg");}}</script>';
 		} else {
 			echo '<p>',_('Enter the course ID provided by your teacher.'),'</p>';
 			echo '<input type="hidden" name="courseselect" id="courseselect" value="0"/>';
@@ -774,12 +860,12 @@ switch($_GET['action']) {
 		echo '<span class="form"><label for="ekey">',_('Enrollment Key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey"/><br class="form"/>';
 		if ($doselfenroll) {
 			echo '</div>';
-			echo '<div id="selfenrollwarn" class=noticetext style="display:none;">',_('Warning: You have selected a non-credit self-study course. ');
-			echo sprintf(_('If you are using %s with an instructor-led course, this is NOT what you want; nothing you do in the self-study course will be viewable by your instructor or count towards your course. For an instructor-led course, you need to enter the course ID and key provided by your instructor.'),$installname);
-			echo '</div>';
+			echo '<div id="selfenrollwarn" class="noticetext" role="status" data-msg="',Sanitize::encodeStringForDisplay(_('Warning: You have selected a non-credit self-study course. '));
+			echo Sanitize::encodeStringForDisplay(sprintf(_('If you are using %s with an instructor-led course, this is NOT what you want; nothing you do in the self-study course will be viewable by your instructor or count towards your course. For an instructor-led course, you need to enter the course ID and key provided by your instructor.'),$installname));
+			echo '"></div>';
 		}
 		echo '<script type="text/javascript">
-		$("#pageform").validate({
+		$("#pageform").validate({errorElement: "span",
 			rules: {
 				cid: {
 					required: {depends: function(element) {return $("#courseselect").val()==0}}
@@ -810,15 +896,14 @@ switch($_GET['action']) {
 		}
 		echo '<div id="headerforms" class="pagetitle"><h1>',_('Reset Password'),'</h1></div>';
 		echo "<form id=\"pageform\" class=limitaftervalidate method=post action=\"actions.php?action=resetpw$gb\">\n";
-		echo '<div id="errorlive" aria-live="polite" class="sr-only"></div>';
-        if (isset($_GET['code'])) {
+        if (isset($_GET['code']) && is_string($_GET['code'])) {
             require_once './includes/passwordreset.php';
             // verify reset code
             $linkdata = verify_pwreset_link($_GET['code']);
 			if (!empty($linkdata['uid'])) {
 				echo '<input type="hidden" name="code" value="'.Sanitize::encodeStringForDisplay($_GET['code']).'"/>';
 				echo '<p>',_('Please select a new password'),':</p>';
-				echo '<p>',_('Enter new password'),':  <input type="password" size="25" id=pw1 name="pw1"/><br/>';
+				echo '<p>',_('Enter new password'),':',getPasswordHintHtml(),'<br/><input type="password" size="25" id=pw1 name="pw1"/><br/>';
 				echo '<p>',_('Verify new password'),':  <input type="password" size="25" id=pw2 name="pw2"/></p>';
 
 				if ($linkdata['recoverylink']) {
@@ -837,9 +922,9 @@ switch($_GET['action']) {
 			}
 		} else {
 			echo "<p>",_('Enter your User Name below and click Submit.  An email will be sent to your email address on file.  A link in that email will reset your password.'),"</p>";
-			echo "<p><label for=username>",_('User Name'),"</label>: <input type=text class=\"pii-username\" name=\"username\" id=username /></p>";
+			echo "<p><label for=username>",_('User Name'),"</label>: <input type=text class=\"pii-username\" name=\"username\" id=username aria-required=true /></p>";
 			echo '<script type="text/javascript">
-			$("#pageform").validate({
+			$("#pageform").validate({errorElement: "span",
 				rules: {
 					username: { required: true}
 				},
@@ -847,7 +932,7 @@ switch($_GET['action']) {
 			);
 			</script>';
             echo '<p class="sr-only"><label aria-hidden=true>Do not fill this out <input name=terms tabindex="-1" autocomplete="off" /></label></p>';
-            $_SESSION['challenge'] = uniqid();
+            $_SESSION['challenge'] = bin2hex(random_bytes(16));
             echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['challenge']).'"/>';
             $_SESSION['resetpwstart'] = time();    
 			echo "<p><input type=submit value=\"",_('Submit'),"\" /></p>";
@@ -862,9 +947,9 @@ switch($_GET['action']) {
 		echo '<div id="headerforms" class="pagetitle"><h1>',_('Lookup Username'),'</h1></div>';
 		echo "<form id=\"pageform\" method=post action=\"actions.php?action=lookupusername$gb\">\n";
 		echo _("If you can't remember your username, enter your email address below.  An email will be sent to your email address with your username. ");
-		echo "<p><label for=email>",_('Email'),"</label>: <input type=text class=\"pii-email\" name=\"email\" id=email /></p>";
+		echo "<p><label for=email>",_('Email'),"</label>: <input type=text class=\"pii-email\" name=\"email\" id=email aria-required=true /></p>";
 		echo '<script type="text/javascript">
-		$("#pageform").validate({
+		$("#pageform").validate({errorElement: "span",
 			rules: {
 				email: { required: true, email: true}
 			},
@@ -872,7 +957,7 @@ switch($_GET['action']) {
 		);
 		</script>';
         echo '<p class="sr-only"><label aria-hidden=true>Do not fill this out <input name=terms tabindex="-1" autocomplete="off" /></label></p>';
-        $_SESSION['challenge'] = uniqid();
+        $_SESSION['challenge'] = bin2hex(random_bytes(16));
         echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['challenge']).'"/>';
         $_SESSION['lookupusernamestart'] = time();    
 
@@ -894,7 +979,7 @@ switch($_GET['action']) {
 		$stm->execute(array(':userid'=>$userid));
 		$row = $stm->fetch(PDO::FETCH_NUM);
 		if ($row !== false) {
-			echo '<p><b>',_('Courses you\'re teaching'),':</b> ',_('Check'),': <a href="#" onclick="$(\'.teaching\').prop(\'checked\',true);return false;">',_('All'),'</a> <a href="#" onclick="$(\'.teaching\').prop(\'checked\',false);return false;">',_('None'),'</a>';
+			echo '<p><b>',_('Courses you\'re teaching'),':</b> ',_('Check'),': <button type="button" class="linkbutton" onclick="$(\'.teaching\').prop(\'checked\',true);return false;">',_('All'),'</button> <button type="button" class="linkbutton" onclick="$(\'.teaching\').prop(\'checked\',false);return false;">',_('None'),'</button>';
 			do {
 				$allcourses[] = $row[0];
 				echo '<br/><input type="checkbox" name="checked[]" class="teaching" value="'.Sanitize::encodeStringForDisplay($row[0]).'" id="c'.Sanitize::encodeStringForDisplay($row[0]).'"';
@@ -907,7 +992,7 @@ switch($_GET['action']) {
 		$stm->execute(array(':userid'=>$userid));
 		$row = $stm->fetch(PDO::FETCH_NUM);
 		if ($row !== false) {
-			echo '<p><b>',_('Courses you\'re tutoring'),':</b> ',_('Check'),': <a href="#" onclick="$(\'.tutoring\').prop(\'checked\',true);return false;">',_('All'),'</a> <a href="#" onclick="$(\'.tutoring\').prop(\'checked\',false);return false;">',_('None'),'</a>';
+			echo '<p><b>',_('Courses you\'re tutoring'),':</b> ',_('Check'),': <button type="button" class="linkbutton" onclick="$(\'.tutoring\').prop(\'checked\',true);return false;">',_('All'),'</button> <button type="button" class="linkbutton" onclick="$(\'.tutoring\').prop(\'checked\',false);return false;">',_('None'),'</button>';
 			do {
 				$allcourses[] = Sanitize::encodeStringForDisplay($row[0]);
 				echo '<br/><input type="checkbox" name="checked[]" class="tutoring" value="'.Sanitize::encodeStringForDisplay($row[0]).'" id="c'.Sanitize::encodeStringForDisplay($row[0]).'"';
@@ -920,7 +1005,7 @@ switch($_GET['action']) {
 		$stm->execute(array(':userid'=>$userid));
 		$row = $stm->fetch(PDO::FETCH_NUM);
 		if ($row !== false) {
-			echo '<p><b>',_('Courses you\'re taking'),':</b> ',_('Check'),': <a href="#" onclick="$(\'.taking\').prop(\'checked\',true);return false;">',_('All'),'</a> <a href="#" onclick="$(\'.taking\').prop(\'checked\',false);return false;">',_('None'),'</a>';
+			echo '<p><b>',_('Courses you\'re taking'),':</b> ',_('Check'),': <button type="button" class="linkbutton" onclick="$(\'.taking\').prop(\'checked\',true);return false;">',_('All'),'</button> <button type="button" class="linkbutton" onclick="$(\'.taking\').prop(\'checked\',false);return false;">',_('None'),'</button>';
 			do {
 				$allcourses[] = $row[0];
 				echo '<br/><input type="checkbox" name="checked[]" class="taking" value="'.Sanitize::encodeStringForDisplay($row[0]).'" id="c'.Sanitize::encodeStringForDisplay($row[0]).'"';

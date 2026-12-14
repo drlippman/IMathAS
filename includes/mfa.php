@@ -72,8 +72,8 @@ function mfa_checkCode(&$mfadata, $code, $uid = 0, $save = true) {
         $mfadata['failcnt'] = ($mfadata['failcnt'] ?? 0) + 1;
         $stm = $DBH->prepare("UPDATE imas_users SET mfa = :mfa WHERE id = :uid");
         $stm->execute(array(':uid'=>$uid, ':mfa'=>json_encode($mfadata)));
-        if (isset($CFG['cloudwatch_loginlog'])) {
-            require_once __DIR__.'/CloudWatchLogger.php';
+        if (isset($CFG['keep_loginlog'])) {
+            require_once __DIR__.'/LoginLogger.php';
             addLoginLog('login_failure', $uid, [
                 'reason' => 'bad_mfa',
                 'mfafailcnt' => $mfadata['failcnt']
@@ -83,6 +83,43 @@ function mfa_checkCode(&$mfadata, $code, $uid = 0, $save = true) {
     return false;
 }
 
+/**
+ * Does the cookie value match one of the stored trusted-device tokens?
+ */
+function mfa_tokenTrusted($tokens, $cookie) {
+    if (!is_array($tokens) || !is_string($cookie) || $cookie === '') {
+        return false;
+    }
+    foreach ($tokens as $token) {
+        if (is_string($token) && hash_equals($token, $cookie)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Forgets all "do not ask again" devices (login and admin) for a user. Call when the
+ * password is changed or reset, so a device trusted by someone else doesn't keep skipping MFA.
+ */
+function mfa_clearTrustedDevices($uid) {
+    global $DBH;
+    $stm = $DBH->prepare("SELECT mfa FROM imas_users WHERE id=:uid");
+    $stm->execute(array(':uid'=>$uid));
+    $mfa = $stm->fetchColumn(0);
+    if (empty($mfa)) {
+        return;
+    }
+    $mfadata = json_decode($mfa, true);
+    if (!is_array($mfadata) || (!isset($mfadata['trusted']) && !isset($mfadata['logintrusted']))) {
+        return;
+    }
+    unset($mfadata['trusted']);
+    unset($mfadata['logintrusted']);
+    $stm = $DBH->prepare("UPDATE imas_users SET mfa=:mfa WHERE id=:uid");
+    $stm->execute(array(':uid'=>$uid, ':mfa'=>json_encode($mfadata)));
+}
+
 function mfa_verify($mfadata, $formaction, $uid = 0, $showtrust = true, $admin = false) {
     global $DBH, $imasroot, $CFG;
     $error = '';
@@ -90,7 +127,7 @@ function mfa_verify($mfadata, $formaction, $uid = 0, $showtrust = true, $admin =
         echo _("Too many failed attempts.  Wait a minute and try again");
         exit;
     }
-    if (mfa_checkCode($mfadata, $_POST['mfatoken'], $uid, false)) {
+    if (mfa_checkCode($mfadata, Sanitize::onlyString($_POST['mfatoken'] ?? ''), $uid, false)) {
         if ($uid > 0) {
             require_once __DIR__.'/GoogleAuthenticator.php';
             $MFA = new GoogleAuthenticator();

@@ -61,9 +61,12 @@
     return a;
   }
 
+  var MAX_BIG = BigInt('1' + '0'.repeat(300));
+
   /* Build a normalized fraction: denominator positive, terms coprime. */
   function mk(n, d) {
     if (d === Z0) { throw DIV0; }
+    if (abs(n) > MAX_BIG || abs(d) > MAX_BIG) { throw BAD; }
     if (d < Z0) { n = -n; d = -d; }
     var g = gcd(n, d);
     if (g === Z0) { g = Z1; }
@@ -268,6 +271,7 @@
     asin: Math.asin, acos: Math.acos, atan: Math.atan
   };
   function numTokens(s) {
+    if (typeof s !== 'string') { return null; }
     var t = [], i = 0;
     while (i < s.length) {
       var c = s.charAt(i);
@@ -391,6 +395,7 @@
      side is undefined are skipped, so x/x and 1 come out equivalent. An
      expression that will not parse is never treated as equivalent. */
   function ratEquiv(aStr, bStr) {
+    if (typeof aStr !== 'string' || typeof bStr !== 'string') { return false; }
     var a = numParse(aStr), b = numParse(bStr);
     if (!a || !b) { return false; }
     var seen = {};

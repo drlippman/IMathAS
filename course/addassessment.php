@@ -11,6 +11,7 @@ if (isset($courseUIver) && $courseUIver > 1) {
 	if (!isset($_GET['id'])) {
 		header(sprintf('Location: %s/course/addassessment2.php?cid=%s&r=' .Sanitize::randomQueryStringParam() ,
 			$GLOBALS['basesiteurl'], $cid));
+			exit;
 	}
 }
 
@@ -20,21 +21,22 @@ if (isset($courseUIver) && $courseUIver > 1) {
 $overwriteBody = 0;
 $body = "";
 $useeditor = "summary,intro";
+$editorpublicids = "summary,intro"; //editors for course-page text: uploads stored publicly (instructors only)
 $pagetitle = "Assessment Settings";
-$cid = Sanitize::courseId($_GET['cid']);
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
 if (isset($_GET['from'])) {
-	$from = $_GET['from'];
+	$from = Sanitize::onlyString($_GET['from']);
 } else {
 	$from = 'cp';
 }
 if (isset($_GET['tb'])) {
-	$totb = $_GET['tb'];
+	$totb = Sanitize::onlyString($_GET['tb']);
 } else {
 	$totb = 'b';
 }
 
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 if ($from=='gb') {
 	$curBreadcrumb .= "&gt; <a href=\"gradebook.php?cid=$cid\">Gradebook</a> ";
 } else if ($from=='mcd') {
@@ -48,10 +50,11 @@ if (isset($_GET['id'])) {
 }
 
 if (isset($_GET['id'])) {
+	$assessmentId = Sanitize::onlyInt($_GET['id']);
 	$stm = $DBH->prepare("SELECT courseid,ver FROM imas_assessments WHERE id=?");
-	$stm->execute(array(intval($_GET['id'])));
+	$stm->execute(array($assessmentId));
 	$row = $stm->fetch(PDO::FETCH_ASSOC);
-	if ($row === false || $row['courseid'] != $_GET['cid']) {
+	if ($row === false || $row['courseid'] != $cid) {
 		echo "Invalid ID";
 		exit;
 	} else if ($row['ver']>1) {
@@ -60,7 +63,8 @@ if (isset($_GET['id'])) {
 			exit;
 		}
 		header(sprintf('Location: %s/course/addassessment2.php?cid=%s&id=%d&r=' .Sanitize::randomQueryStringParam() ,
-			$GLOBALS['basesiteurl'], $cid, Sanitize::onlyInt($_GET['id'])));
+			$GLOBALS['basesiteurl'], $cid, $assessmentId));
+			exit;
 	}
 }
 
@@ -71,11 +75,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;
 	$body = "You need to access this page from the course page menu";
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
-        $cid = Sanitize::courseId($_GET['cid']);
         $block = $_GET['block'] ?? '';
 
         if (isset($_GET['id'])) {
-            $assessmentId = Sanitize::onlyInt($_GET['id']);
             $query = "SELECT COUNT(ias.id) FROM imas_assessment_sessions AS ias,imas_students WHERE ";
             $query .= "ias.assessmentid=:assessmentid AND ias.userid=imas_students.userid AND imas_students.courseid=:courseid";
             $stm = $DBH->prepare($query);
@@ -167,12 +169,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 if ($_POST['sdatetype']=='0') {
                     $startdate = 0;
                 } else {
-                    $startdate = parsedatetime($_POST['sdate'],$_POST['stime'],0);
+                    $startdate = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '',0);
                 }
                 if ($_POST['edatetype']=='2000000000') {
                     $enddate = 2000000000;
                 } else {
-                    $enddate = parsedatetime($_POST['edate'],$_POST['etime'],2000000000);
+                    $enddate = parsedatetime($_POST['edate'] ?? '',$_POST['etime'] ?? '',2000000000);
                 }
 
                 if (empty($_POST['doreview'])) {
@@ -186,7 +188,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 $reviewdate = 0;
             }
             if (isset($_POST['dolpcutoff']) && trim($_POST['lpdate']) != '' && trim($_POST['lptime']) != '') {
-            	$LPcutoff = parsedatetime($_POST['lpdate'],$_POST['lptime'],0);
+            	$LPcutoff = parsedatetime($_POST['lpdate'] ?? '',$_POST['lptime'] ?? '',0);
             	if (tzdate("m/d/Y",$GLOBALS['courseenddate']) == tzdate("m/d/Y", $LPcutoff) || $LPcutoff<$enddate) {
             		$LPcutoff = 0; //don't really set if it matches course end date or is before
             	}
@@ -289,26 +291,28 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         if (!empty($copyFromId)) {
                 $stm = $DBH->prepare("SELECT timelimit,minscore,displaymethod,defpoints,defattempts,defpenalty,deffeedback,shuffle,gbcategory,password,cntingb,tutoredit,showcat,intro,summary,startdate,enddate,reviewdate,isgroup,groupmax,groupsetid,showhints,reqscorejson,reqscoretype,noprint,allowlate,eqnhelper,endmsg,caltag,calrtag,deffeedbacktext,showtips,exceptionpenalty,ltisecret,msgtoinstr,posttoforum,istutorial,defoutcome,extrefs FROM imas_assessments WHERE id=:id");
                 $stm->execute(array(':id'=>$copyFromId));
-
-                list($timelimit,$_POST['minscore'],$displayMethod,$defpoints,$defattempts,$defpenalty,$deffeedback,$shuffle,$grdebkcat,$assmpassword,$cntingb_int,$tutoredit,$shwqcat,$cpintro,$cpsummary,$cpstartdate,$cpenddate,$cpreviewdate,$isgroup,$grpmax,$grpsetid,$showhints,$reqscorejson,$reqscoretype,$_POST['noprint'],$allowlate,$eqnhelper,$endmsg,$_POST['caltagact'],$_POST['caltagrev'],$deffb,$showtips,$exceptpenalty,$ltisecret,$msgtoinstr,$posttoforum,$istutorial,$defoutcome,$extrefencoded) = $stm->fetch(PDO::FETCH_NUM);
-                if (isset($_POST['copyinstr'])) {
-                    if (($introjson=json_decode($cpintro))!==null) { //is json intro
-                        $_POST['intro'] = $introjson[0];
-                    } else {
-                        $_POST['intro'] = $cpintro;
+                $copyrow = $stm->fetch(PDO::FETCH_NUM);
+                if ($copyrow !== false) {
+                    list($timelimit,$_POST['minscore'],$displayMethod,$defpoints,$defattempts,$defpenalty,$deffeedback,$shuffle,$grdebkcat,$assmpassword,$cntingb_int,$tutoredit,$shwqcat,$cpintro,$cpsummary,$cpstartdate,$cpenddate,$cpreviewdate,$isgroup,$grpmax,$grpsetid,$showhints,$reqscorejson,$reqscoretype,$_POST['noprint'],$allowlate,$eqnhelper,$endmsg,$_POST['caltagact'],$_POST['caltagrev'],$deffb,$showtips,$exceptpenalty,$ltisecret,$msgtoinstr,$posttoforum,$istutorial,$defoutcome,$extrefencoded) = $copyrow;
+                    if (isset($_POST['copyinstr'])) {
+                        if (($introjson=json_decode($cpintro))!==null) { //is json intro
+                            $_POST['intro'] = $introjson[0];
+                        } else {
+                            $_POST['intro'] = $cpintro;
+                        }
                     }
-                }
-                if (isset($_POST['copysummary'])) {
-                    $_POST['summary'] = $cpsummary;
-                }
-                if (isset($_POST['copydates'])) {
-                    $startdate = $cpstartdate;
-                    $enddate = $cpenddate;
-                    $reviewdate = $cpreviewdate;
-                }
-                if (isset($_POST['removeperq'])) {
-                    $stm = $DBH->prepare("UPDATE imas_questions SET points=9999,attempts=9999,penalty=9999,regen=0,showans=0 WHERE assessmentid=:assessmentid");
-                    $stm->execute(array(':assessmentid'=>$assessmentId));
+                    if (isset($_POST['copysummary'])) {
+                        $_POST['summary'] = $cpsummary;
+                    }
+                    if (isset($_POST['copydates'])) {
+                        $startdate = $cpstartdate;
+                        $enddate = $cpenddate;
+                        $reviewdate = $cpreviewdate;
+                    }
+                    if (isset($_POST['removeperq'])) {
+                        $stm = $DBH->prepare("UPDATE imas_questions SET points=9999,attempts=9999,penalty=9999,regen=0,showans=0 WHERE assessmentid=:assessmentid");
+                        $stm->execute(array(':assessmentid'=>$assessmentId));
+                    }
                 }
             }
             if ($deffeedback=="Practice") {
@@ -369,7 +373,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 						if (isset($_GET['id'])) {  //already have id; update
 							$stm = $DBH->prepare("SELECT * FROM imas_assessments WHERE id=:id");
-							$stm->execute(array(':id'=>$_GET['id']));
+							$stm->execute(array(':id'=>$assessmentId));
 							$curassess = $stm->fetch(PDO::FETCH_ASSOC);
 
                 if ($isgroup==0) { //set agroupid=0 if switching from groups to not groups
@@ -448,7 +452,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				//update ptsposs field
 				if (isset($_POST['defpoints'])) {
 					require_once "../includes/updateptsposs.php";
-					updatePointsPossible($_GET['id'], $curassess['itemorder'], $_POST['defpoints']);
+					updatePointsPossible($assessmentId, $curassess['itemorder'], $_POST['defpoints']);
 				}
 			}
 
@@ -456,7 +460,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				//removed default feedback text; remove it from existing attempts
 				$updatefb = $DBH->prepare("UPDATE imas_assessment_sessions SET feedback=? WHERE id=?");
 				$stm = $DBH->prepare("SELECT id,feedback FROM imas_assessment_sessions WHERE assessmentid=?");
-				$stm->execute(array($_GET['id']));
+				$stm->execute(array($assessmentId));
 				while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 					$fbjson = json_decode($row['feedback'], true);
 					if ($fbjson === null) {
@@ -546,7 +550,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 $blocktree = explode('-',$block);
                 $sub =& $items;
                 for ($i=1;$i<count($blocktree);$i++) {
-                    $sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+                    $bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+                    if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+                        break;
+                    }
+                    $sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
                 }
                 if ($totb=='b') {
                     $sub[] = $itemid;
@@ -992,10 +1000,9 @@ if ($overwriteBody==1) {
 			<input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,"0",0); ?>/>
 			Always until end date<br/>
 			<input type=radio name="sdatetype" value="sdate" <?php writeHtmlChecked($startdate,"0",1); ?>/>
-			<input type=text size=10 name="sdate" value="<?php echo $sdate;?>">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=8 name=stime value="<?php echo $stime;?>">
+			<input type=text class=dateinput name="sdate" value="<?php echo $sdate;?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>">
 		</span><BR class=form>
 
 		<span class=form>Available Until:</span>
@@ -1006,10 +1013,9 @@ if ($overwriteBody==1) {
 			 	 echo 'until the course end date, '.tzdate("n/j/Y", $courseenddate);
 			 }?><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,"2000000000",1); ?>/>
-			<input type=text size=10 name="edate" value="<?php echo $edate;?>">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></A>
-			at <input type=text size=8 name=etime value="<?php echo $etime;?>">
+			<input type=text class=dateinput name="edate" value="<?php echo $edate;?>">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>">
 		</span><BR class=form>
 <?php
 	} else { //dates_by_lti is on
@@ -1180,8 +1186,8 @@ if ($overwriteBody==1) {
 ?>
 			</span><br class=form>
 
-		 <div><a href="#" onclick="groupToggleAll(1);return false;">Expand All</a>
-		<a href="#" onclick="groupToggleAll(0);return false;">Collapse All</a></div>
+		 <div><button type="button" class="linkbutton" onclick="groupToggleAll(1);return false;">Expand All</button>
+		<button type="button" class="linkbutton" onclick="groupToggleAll(0);return false;">Collapse All</button></div>
 		 <div class="block grouptoggle">
 		   <img class="mida" src="<?php echo $staticroot;?>/img/expand.svg" alt="Expand" />
 		   Additional Display Options
@@ -1253,10 +1259,9 @@ if ($overwriteBody==1) {
 				</label>
 				<span id=lpcutoffwrap <?php if ($line['LPcutoff']==0) {echo 'style="display: none;"';}?>>
 				<label for=lpcutoff>No extensions past</label>
-				<input type=text size=10 name="lpdate" value="<?php echo $lpdate;?>">
-				<a href="#" onClick="displayDatePicker('lpdate', this, 'edate', 'due date'); return false">
-				<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-				at <input type=text size=8 name=lptime value="<?php echo $lptime;?>">
+				<input type=text class=dateinput name="lpdate" value="<?php echo $lpdate;?>">
+				<button type="button" class="linkbutton" onClick="displayDatePicker('lpdate', this, 'edate', 'due date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+				at <input type=text class=timeinput name=lptime value="<?php echo $lptime;?>">
 				</span>
 			</span><BR class=form>
 
@@ -1265,7 +1270,7 @@ if ($overwriteBody==1) {
 				<input type="checkbox" name="timelimitkickout" <?php if ($timelimit<0) echo 'checked="checked"';?> /> Kick student out at timelimit</span><BR class=form>
 
 			<span class=form>Require Password (blank for none):</span>
-			<span class=formright><input type="password" name="assmpassword" id="assmpassword" value="<?php echo Sanitize::encodeStringForDisplay($line['password']); ?>" autocomplete="new-password"> <a href="#" onclick="apwshowhide(this);return false;">Show</a></span><br class=form />
+			<span class=formright><input type="password" name="assmpassword" id="assmpassword" value="<?php echo Sanitize::encodeStringForDisplay($line['password']); ?>" autocomplete="new-password"> <button type="button" class="linkbutton" onclick="apwshowhide(this);return false;">Show</button></span><br class=form />
 
 			<span class=form>Show based on another assessment: </span>
 			<span class=formright>

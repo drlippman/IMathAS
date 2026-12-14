@@ -33,11 +33,13 @@ function generatemoveselect($count,$num) {
 $overwriteBody = 0;
 $body = "";
 $useeditor = "text";
-$cid = Sanitize::courseId($_GET['cid']);
+$editorpublicids = "text"; //editors for course-page text: uploads stored publicly (instructors only)
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 
 
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 if (isset($_GET['id'])) {
+	$gid = Sanitize::onlyInt($_GET['id']);
 	$curBreadcrumb .= "&gt; Modify Inline Text\n";
 	$pagetitle = "Modify Inline Text";
 } else {
@@ -52,9 +54,9 @@ if (isset($_GET['tb'])) {
 
 if (isset($_GET['id'])) {
 	$stm = $DBH->prepare("SELECT courseid FROM imas_inlinetext WHERE id=?");
-	$stm->execute(array(intval($_GET['id'])));
+	$stm->execute(array($gid));
 	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row === false || $row[0] != $_GET['cid']) {
+	if ($row === false || $row[0] != $cid) {
 		echo "Invalid ID";
 		exit;
 	}
@@ -67,7 +69,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;
 	$body = "You need to access this page from the course page menu";
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
-	$cid = Sanitize::courseId($_GET['cid']);
 	$block = Sanitize::encodeStringForDisplay($_GET['block'] ?? '0');
 	$page_formActionTag = "addinlinetext.php?" . Sanitize::generateQueryStringFromMap(array('block' => $block,
             'cid' => $cid, 'folder' => ($_GET['folder'] ?? 0)));
@@ -80,12 +81,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			if ($_POST['sdatetype']=='0') {
 				$startdate = 0;
 			} else {
-				$startdate = parsedatetime($_POST['sdate'],$_POST['stime'],0);
+				$startdate = parsedatetime($_POST['sdate'] ?? '',$_POST['stime'] ?? '',0);
 			}
 			if ($_POST['edatetype']=='2000000000') {
 				$enddate = 2000000000;
 			} else {
-				$enddate = parsedatetime($_POST['edate'],$_POST['etime'],2000000000);
+				$enddate = parsedatetime($_POST['edate'] ?? '',$_POST['etime'] ?? '',2000000000);
 			}
 			$oncal = Sanitize::onlyInt($_POST['oncal']);
 		} else if ($_POST['avail']==2) {
@@ -93,7 +94,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$startdate = 0;
 				$oncal = 0;
 			} else {
-				$startdate = parsedatetime($_POST['cdate'],"12:00 pm",0);
+				$startdate = parsedatetime($_POST['cdate'] ?? '',"12:00 pm",0);
 				$oncal = ($startdate>0)?1:0;
 				$caltag = Sanitize::stripHtmlTags($_POST['altcaltag']);
 			}
@@ -128,7 +129,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		$filestoremove = array();
 		if (isset($_GET['id'])) {  //already have id; update
 			$available = Sanitize::onlyInt($_POST['avail']);
-			$gid = Sanitize::onlyInt($_GET['id']);
 			$query = "UPDATE imas_inlinetext SET title=:title,text=:text,startdate=:startdate,enddate=:enddate,avail=:avail,";
 			$query .= "oncal=:oncal,caltag=:caltag,outcomes=:outcomes,isplaylist=:isplaylist ";
 			$query .= "WHERE id=:id";
@@ -166,6 +166,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm->execute(array(':courseid'=>$cid, ':title'=>$_POST['title'], ':text'=>$_POST['text'], ':startdate'=>$startdate, ':enddate'=>$enddate,
 				':avail'=>$_POST['avail'], ':oncal'=>$oncal, ':caltag'=>$caltag, ':outcomes'=>$outcomes, ':isplaylist'=>$isplaylist));
 			$newtextid = $DBH->lastInsertId();
+			$gid = $newtextid;
 			$_GET['id'] = $newtextid;
 			$query = "INSERT INTO imas_items (courseid,itemtype,typeid) VALUES ";
 			$query .= "(:courseid, 'InlineText', :typeid);";
@@ -180,7 +181,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$blocktree = explode('-',$block);
 			$sub =& $items;
 			for ($i=1;$i<count($blocktree);$i++) {
-				$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
+				$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
+				if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
+					break;
+				}
+				$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
 			}
 			if ($totb=='b') {
 				$sub[] = $itemid;
@@ -193,7 +198,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 		}
 		$DBH->commit();
-		if ($_FILES['userfile']['name']!='') {
+		if (!empty($_FILES['userfile']['name'])) {
 			$uploaddir = rtrim(dirname(__FILE__), '/\\') .'/files/';
 			$userfilename = Sanitize::sanitizeFilenameAndCheckBlacklist(basename(str_replace('\\','/',$_FILES['userfile']['name'])));
 			$filename = $userfilename;
@@ -274,10 +279,13 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	}
 
 	if (isset($_GET['id'])) {
-		$gid = Sanitize::onlyInt($_GET['id']);
 		$stm = $DBH->prepare("SELECT * FROM imas_inlinetext WHERE id=:id");
 		$stm->execute(array(':id'=>$gid));
 		$line = $stm->fetch(PDO::FETCH_ASSOC);
+		if ($line === false) {
+			echo "Invalid ID";
+			exit;
+		}
 		if ($line['title']=='##hidden##') {
 			$hidetitle = true;
 			$line['title']='';
@@ -353,6 +361,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$filenames[$row[0]] = $row[2];
 			} while ($row = $stm->fetch(PDO::FETCH_NUM));
 			foreach ($fileorder as $k=>$fid) {
+				if (!isset($filenames[$fid])) { continue; }
 				$page_FileLinks[$k]['link'] = $filenames[$fid];
 				$page_FileLinks[$k]['desc'] = $filedescr[$fid];
 				$page_FileLinks[$k]['fid'] = $fid;
@@ -377,7 +386,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$stm = $DBH->prepare("SELECT outcomes FROM imas_courses WHERE id=:id");
 	$stm->execute(array(':id'=>$cid));
 	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row[0]=='') {
+	if ($row === false || $row[0]=='') {
 		$outcomearr = array();
 	} else {
 		$outcomearr = unserialize($row[0]);
@@ -507,10 +516,9 @@ $(function() { chghidetitle(); });
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
 			 Always until end date</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php writeHtmlChecked($startdate,'0',1) ?> aria-label="Available after a date"/>
-			<input type=text size=10 name=sdate value="<?php echo $sdate;?>" aria-label="available after date">
-			<a href="#" onClick="displayDatePicker('sdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=10 name=stime value="<?php echo $stime;?>" aria-label="available after time">
+			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="available after date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="available after time">
 		</span><BR class=form>
 
 		<span class=form>Available Until:</span>
@@ -518,10 +526,9 @@ $(function() { chghidetitle(); });
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/>
 			Always after start date</label><br/>
 			<input type=radio name="edatetype" value="edate" <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="available until a date"/>
-			<input type=text size=10 name=edate value="<?php echo $edate;?>" aria-label="available until date">
-			<a href="#" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a>
-			at <input type=text size=10 name=etime value="<?php echo $etime;?>" aria-label="available until time">
+			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="available until date">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>" aria-label="available until time">
 		</span><BR class=form>
 
 		<span class=form>Place on Calendar?</span>
@@ -537,9 +544,8 @@ $(function() { chghidetitle(); });
 		<span class=formright>
 			<label><input type=radio name="altoncal" value="0" <?php writeHtmlChecked($altoncal,0); ?> /> No</label><br/>
 			<label><input type=radio name="altoncal" value="1" <?php writeHtmlChecked($altoncal,1); ?> /> Yes, on</label>
-			<input type=text size=10 name="cdate" value="<?php echo $sdate;?>" aria-label="date on calendar">
-			<a href="#" onClick="displayDatePicker('cdate', this); return false">
-			<img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></a> <br/>
+			<input type=text class=dateinput name="cdate" value="<?php echo $sdate;?>" aria-label="date on calendar">
+			<button type="button" class="linkbutton" onClick="displayDatePicker('cdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button> <br/>
 			<label>With tag: <input name="altcaltag" type=text size=8 value="<?php echo Sanitize::encodeStringForDisplay($line['caltag']); ?>"/></label>
 		</span><BR class=form>
 		</div>

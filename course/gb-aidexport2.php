@@ -7,12 +7,12 @@ require_once "../assess2/AssessInfo.php";
 require_once "../assess2/AssessRecord.php";
 
 $isteacher = isset($teacherid);
-$cid = Sanitize::courseId($_GET['cid']);
-$aid = Sanitize::onlyInt($_GET['aid']);
 if (!$isteacher) {
 	echo "This page not available to students";
 	exit;
 }
+$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $doemail = $dopts = $doptpts = $doraw = $doptraw = $doba = $dobaraw = $dobca = $dola = $doqsid = $dotime = $includelocked = false;
 if (isset($_POST['options'])) {
 	//ready to output
@@ -193,9 +193,9 @@ if (isset($_POST['options'])) {
         $r = $sturow[$row['userid']];
 
         // Get question objects.  This returns a lot more than we need.
-        // The 2 for generate_html tells it to tack on the 'ans' and 'stuans'
+        // When $dobca, include_correct tells it to tack on the 'ans' and 'stuans'
         // to jsparams.
-        $question_objects = $assess_record->getAllQuestionObjects(true, true, $dobca ? 2 : false, 'scored');
+        $question_objects = $assess_record->getAllQuestionObjects(true, true, $dobca, 'scored', 'last', $dobca);
         list($questionIds, $toloadqids) = $assess_record->getQuestionIds(range(0,count($question_objects)-1), 'scored');
         if (!$dobca && ($doba || $dobaraw)) {
             list($stuanswers, $stuanswersval) = $assess_record->getStuanswers('scored');

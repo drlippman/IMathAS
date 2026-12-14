@@ -6,13 +6,13 @@ div.mainbody {
 	height:auto;
 }
 /*Link styles*/
-a:link {
+a:link, button.linkbutton {
 	text-decoration: none;
 }
 a:visited {
 	text-decoration: none;
 }
-a:hover {
+a:hover, button.linkbutton:hover {
 	text-decoration: underline;
 }
 
@@ -90,7 +90,7 @@ table thead th {
 }
 
 /*Tables */
-table.gb thead th, table.gbl thead th, table.gbl thead th.locked {
+table.gb thead th, table.gb thead td, table.gbl thead th, table.gbl thead th.locked {
 	border-bottom: 2px solid #00f;
 	background-color: #eef;
 }

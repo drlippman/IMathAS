@@ -12,13 +12,12 @@ require_once "../init.php";
 $overwriteBody = 0;
 $body = "";
 $pagetitle = "Course Reports";
-$cid = Sanitize::courseId($_GET['cid']);
 
 if (!isset($teacherid) && !isset($tutorid)) { // loaded by a NON-teacher
 	$overwriteBody=1;
 	$body = _("You are not authorized to view this page");
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
-
+	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
 }
 
 /******* begin html output ********/

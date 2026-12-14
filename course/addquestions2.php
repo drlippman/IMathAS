@@ -15,9 +15,9 @@ $overwriteBody = 0;
 $body = "";
 $pagetitle = _("Add/Remove Questions");
 
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=" . Sanitize::courseId($_GET['cid']) . "\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=" . Sanitize::courseId($_GET['cid'] ?? 0) . "\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 if (isset($_GET['clearattempts']) || isset($_GET['clearqattempts']) || isset($_GET['withdraw'])) {
-	$curBreadcrumb .= "&gt; <a href=\"addquestions2.php?cid=" . Sanitize::courseId($_GET['cid']) . "&aid=" . Sanitize::onlyInt($_GET['aid']) . "\">"._("Add/Remove Questions")."</a> &gt; Confirm\n";
+	$curBreadcrumb .= "&gt; <a href=\"addquestions2.php?cid=" . Sanitize::courseId($_GET['cid'] ?? 0) . "&aid=" . Sanitize::onlyInt($_GET['aid'] ?? 0) . "\">"._("Add/Remove Questions")."</a> &gt; Confirm\n";
 	//$pagetitle = "Modify Inline Text";
 } else {
 	$curBreadcrumb .= "&gt; "._("Add/Remove Questions")."\n";
@@ -92,7 +92,19 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				exit;
 			}
 		} else {
-			$checked = $_POST['nchecked'];
+			// keep only positive ints that correspond to existing questions
+			$checked = array_values(array_unique(array_filter(array_map('intval', (array) $_POST['nchecked']))));
+			if (count($checked) > 0) {
+				$stm = $DBH->prepare('SELECT id FROM imas_questionset WHERE deleted=0 AND id IN ('.Sanitize::generateQueryPlaceholders($checked).')');
+				$stm->execute($checked);
+				$validids = array_flip($stm->fetchAll(PDO::FETCH_COLUMN, 0));
+				$checked = array_values(array_filter($checked, function($v) use ($validids) { return isset($validids[$v]); }));
+			}
+			if (count($checked) == 0) {
+				header('Location: ' . $GLOBALS['basesiteurl'] . "/course/addquestions2.php?cid=$cid&aid=$aid&r=" .Sanitize::randomQueryStringParam());
+				exit;
+			}
+			$qids = [];
 			foreach ($checked as $qsetid) {
 				$query = "INSERT INTO imas_questions (assessmentid,points,attempts,penalty,questionsetid,showhints) ";
 				$query .= "VALUES (:assessmentid, :points, :attempts, :penalty, :questionsetid, :showhints);";
@@ -198,13 +210,13 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	
 	if (isset($_GET['withdraw'])) {
 		if (isset($_POST['withdrawtype'])) {
-			if (strpos($_GET['withdraw'],'-')!==false) {
+			if (is_string($_GET['withdraw']) && strpos($_GET['withdraw'],'-')!==false) {
 				$isingroup = true;
 				$loc = explode('-',$_GET['withdraw']);
-				$toremove = $loc[0];
+				$toremove = Sanitize::onlyInt($loc[0]);
 			} else {
 				$isingroup = false;
-				$toremove = $_GET['withdraw'];
+				$toremove = Sanitize::onlyInt($_GET['withdraw']);
 			}
 			$stm = $DBH->prepare("SELECT itemorder,defpoints FROM imas_assessments WHERE id=:id");
 			$stm->execute(array(':id'=>$aid));
@@ -378,17 +390,20 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 	$address = $GLOBALS['basesiteurl'] . "/course/$addassess?cid=$cid&aid=$aid";
 	$testqpage = ($courseUIver>1) ? 'testquestion2.php' : 'testquestion.php';
-	$placeinhead = "<script type=\"text/javascript\">
+	require_once "../includes/userprefs.php";
+	$qscolmask = getQsearchColMask('addq');
+	$placeinhead ="<script type=\"text/javascript\">
         var previewqaddr = '$imasroot/course/$testqpage?cid=$cid';
         var qsearchaddr = '$imasroot/course/qsearch.php?cid=$cid&aid=$aid';
         var aselectaddr = '$imasroot/course/assessselect.php?cid=$cid&aid=$aid';
         var qsettingsaddr = '$imasroot/course/embedmodquestiongrid2.php?cid=$cid&aid=$aid';
 		var addqaddr = '$address';
         var assessver = '$aver';
+        var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=083126\"></script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=062526\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=120926\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111026\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
@@ -470,7 +485,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     require_once '../includes/questionsearch.php';
     $search_parsed = parseSearchString($searchterms);
     $search_results = searchQuestions($search_parsed, $userid, $searchtype, $searchin, [
-        'existing' => $existingq
+        'existing' => $existingq,
+        'includelastmod' => ($qscolmask & 32) ? 1 : 0
     ]);
 }
 
@@ -506,7 +522,7 @@ if ($overwriteBody==1) {
     echo '<a href="'.$addassess.'?id='.$aid.'&amp;cid='.$cid.'">'._('Assessment Settings').'</a>';
     echo '<br><a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Categorize Questions').'</a>';
     echo '<br><a href="';
-    if (isset($CFG['GEN']['pandocserver'])) {
+    if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {
         echo 'printlayoutword.php?cid='.$cid.'&aid='.$aid;
     } else {
         echo 'printlayoutbare.php?cid='.$cid.'&aid='.$aid;
@@ -540,8 +556,8 @@ if ($overwriteBody==1) {
     echo '<div id="noqs"'. (count($jsarr)==0?'':' style="display:none;"') . '>';
     echo "<p>"._("No Questions currently in assessment")."</p>\n";
 
-    echo '<a href="#" onclick="this.style.display=\'none\';document.getElementById(\'helpwithadding\').style.display=\'block\';return false;">';
-    echo _('How do I find questions to add?'),'</a>';
+    echo '<button type="button" class="linkbutton" onclick="this.style.display=\'none\';document.getElementById(\'helpwithadding\').style.display=\'block\';return false;">';
+    echo _('How do I find questions to add?'),'</button>';
     echo '<div id="helpwithadding" style="display:none">';
     echo '<p>',_('Under Potential Questions below, use the selector on the left to decide whether you want to select specific libraries, search all libraries, or select assessments to choose from.'),'</p>';
     
@@ -579,7 +595,7 @@ if ($overwriteBody==1) {
 		*/
 ?>
 
-		<?php echo _('Check:') ?> <a href="#" onclick="return chkAllNone('curqform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('curqform','checked[]',false)"><?php echo _('None') ?></a>
+		<?php echo _('Check:') ?> <button type="button" class="linkbutton" onclick="return chkAllNone('curqform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('curqform','checked[]',false)"><?php echo _('None') ?></button>
 		<?php
 			echo '<span class="dropdown">';
 			echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
@@ -599,7 +615,7 @@ if ($overwriteBody==1) {
 	</form>
 	<p><?php echo _('Assessment points total:') ?> <span id="pttotal"></span><br>
 	   <?php echo _('Estimated average time:') ?> <span id="avgtimetotal"></span> <?php echo _('min'); ?>. 
-		<span class="nowrap" onmouseover="tipshow(this,'<?php echo _('95th percentile: 95&percnt; of past students would take this long or less to complete 1 try at each question') ?>')" onmouseout="tipout()">P<sub>95</sub>: <span id="p95timetotal"></span> <?php echo _('min'); ?>.</span>
+		<span class="nowrap" data-tip="<?php echo Sanitize::encodeStringForDisplay(_('95th percentile: 95% of past students would take this long or less to complete 1 try at each question')) ?>">P<sub>95</sub>: <span id="p95timetotal"></span> <?php echo _('min'); ?>.</span>
 		<span id="avgtimemissing" class="small" style="display:none;"><br><em><?php echo _('Not all questions have time data yet, so this estimate will be inaccurate.');?></em></span>
 		<?php if ($showtimewarning) {
 			echo '<br><span class="small">'._('Your assessment allows multiple attempts or tries on questions, so keep in mind the estimate is for a single try at each question.').'</span>';
