@@ -335,7 +335,7 @@
 		echo '</span></p>';
 	}
 
-    echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+    echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121426\"></script>\n";
     
     
     if ($isteacher || ($istutor && ($tutoredit&1) == 1)) {

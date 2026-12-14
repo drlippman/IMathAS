@@ -25,7 +25,7 @@ END;
 	}
 	if (isset($coursetheme)) {
 		$coursetheme = str_replace('_fw','',$coursetheme);
-		echo '<link rel="stylesheet" href="'."$staticroot/themes/$coursetheme?v=012810\" type=\"text/css\" />";
+		echo '<link rel="stylesheet" href="'."$staticroot/themes/$coursetheme?v=121426\" type=\"text/css\" />";
 	}
 	echo <<<END
 <link rel="stylesheet" href="$staticroot/course/libtree.css" type="text/css" />

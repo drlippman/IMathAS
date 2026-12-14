@@ -466,8 +466,8 @@ if ($overwriteBody==1) {
 	// WebAssembly, self-hosted in javascript/weavon/. See javascript/weavon/README.md.
 	// Enabled unless $CFG['GEN']['pandocwasm'] = false (name kept for existing configs).
 	$usewasm = (($CFG['GEN']['pandocwasm'] ?? true) !== false);
-	$weavonjs = $staticroot . '/javascript/weavon/weavon.js?v=20261211';
-	$weavonwasm = $staticroot . '/javascript/weavon/weavon_wasm.wasm?v=20261211';
+	$weavonjs = $staticroot . '/javascript/weavon/weavon.js?v=121426';
+	$weavonwasm = $staticroot . '/javascript/weavon/weavon_wasm.wasm?v=121426';
 
 	require_once "../header.php";
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";

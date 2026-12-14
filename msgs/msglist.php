@@ -739,7 +739,7 @@ if (isset($_GET['removeid'])) {
 }
 
 $pagetitle = "Messages";
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/msg.js?v=121026\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/msg.js?v=121426\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var AHAHsaveurl = '" . $GLOBALS['basesiteurl'] . "/msgs/savetagged.php?cid=$cid';</script>";
 $placeinhead .= '<style type="text/css"> tr.tagged {background-color: #dff;}
 		.pagelist { display: inline-block; margin:0; padding: 0}

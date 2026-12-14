@@ -50,7 +50,7 @@ $allowedmacros[] = "jsxSetChild";
 
 // also used by assess2/jsxframe.php
 function jsx_getlibrarylink() {
-	return $GLOBALS['staticroot'] . '/assessment/libs/jsxgraphcore.js?v=100626';
+	return $GLOBALS['staticroot'] . '/assessment/libs/jsxgraphcore.js?v=121426';
 	//return "https://cdn.jsdelivr.net/npm/jsxgraph@1.12.2/distrib/jsxgraphcore.js";
 }
 function jsx_getcsslink() {

@@ -25,14 +25,14 @@ END;
 
 	if (isset($coursetheme)) {
 		$coursetheme = str_replace('_fw','',$coursetheme);
-		echo '<link rel="stylesheet" href="'."$staticroot/themes/$coursetheme?v=012810\" type=\"text/css\" />";
+		echo '<link rel="stylesheet" href="'."$staticroot/themes/$coursetheme?v=121426\" type=\"text/css\" />";
 	}
 	echo <<<END
 <script type="text/javascript">var imasroot = "$imasroot";var staticroot = "$staticroot";</script>
-<link rel="stylesheet" href="$staticroot/course/libtree.css?v=090317" type="text/css" />
+<link rel="stylesheet" href="$staticroot/course/libtree.css?v=121426" type="text/css" />
 <script type="text/javascript" src="$staticroot/javascript/jquery.min.js"></script>
-<script type="text/javascript" src="$staticroot/javascript/general.js?v=120926b"></script>
-<script type="text/javascript" src="$staticroot/javascript/libtree2.js?v=041422"></script>
+<script type="text/javascript" src="$staticroot/javascript/general.js?v=121426b"></script>
+<script type="text/javascript" src="$staticroot/javascript/libtree2.js?v=121426"></script>
 </head>
 <body>
 <form id="libselectform">

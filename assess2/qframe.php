@@ -79,18 +79,18 @@ $mathjaxshim = (($_GET['mjsvg'] ?? '') === '1' &&
 
 $placeinhead = '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/assess2/vue/css/style.css?v=' . $lastvueupdate . '" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/assess2/print.css?v=' . $lastvueupdate . '" media="print">';
-$placeinhead .= '<script src="' . $staticroot . '/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
+$placeinhead .= '<script src="' . $staticroot . '/mathquill/mathquill.min.js?v=121426" type="text/javascript"></script>';
 if (!empty($CFG['assess2-use-vue-dev'])) {
-    $placeinhead .= '<script src="' . $staticroot . '/javascript/drawing.js?v=041920" type="text/javascript"></script>';
-    $placeinhead .= '<script src="' . $staticroot . '/javascript/AMhelpers2.js?v=052120" type="text/javascript"></script>';
-    $placeinhead .= '<script src="' . $staticroot . '/javascript/eqntips.js?v=041920" type="text/javascript"></script>';
-    $placeinhead .= '<script src="' . $staticroot . '/mathquill/AMtoMQ.js?v=052120" type="text/javascript"></script>';
-    $placeinhead .= '<script src="' . $staticroot . '/mathquill/mqeditor.js?v=041920" type="text/javascript"></script>';
-    $placeinhead .= '<script src="' . $staticroot . '/mathquill/mqedlayout.js?v=041920" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/javascript/drawing.js?v=121426" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/javascript/AMhelpers2.js?v=121426" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/javascript/eqntips.js?v=121426" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/mathquill/AMtoMQ.js?v=121426" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/mathquill/mqeditor.js?v=121426" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/mathquill/mqedlayout.js?v=121426" type="text/javascript"></script>';
 } else {
     $placeinhead .= '<script src="' . $staticroot . '/javascript/assess2_min.js?v=' . $lastvueupdate . '" type="text/javascript"></script>';
 }
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=112226">
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=121426">
   <link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mqeditor.css?v=' . $lastvueupdate . '">';
 /* the page sizes the frame to fit, so no vertical scrolling; wide content
      can scroll sideways */
@@ -137,5 +137,5 @@ echo '<span class="sr-only" id="statusmsg" aria-live="polite" aria-atomic="true"
 // script to load before running it, and the last of them (the theme) come
 // after every script in the head. Without a script after them, the frame
 // could say it's ready, and lay out and measure the question, unstyled.
-echo '<script src="' . $staticroot . '/javascript/qsandboxframe.js?v=120826b" type="text/javascript"></script>';
+echo '<script src="' . $staticroot . '/javascript/qsandboxframe.js?v=121426b" type="text/javascript"></script>';
 echo '</body></html>';

@@ -43,7 +43,7 @@
     var endpoint   = editor.getParam('mathquill_latex_endpoint', '/render-latex');
     var paletteUrl = editor.getParam(
       'mathquill_palette_url',
-      tinymce.baseURL + '/plugins/mathquill/palette/index.html?v=120726'
+      tinymce.baseURL + '/plugins/mathquill/palette/index.html?v=121426'
     );
 
     // track the window reference so we can focus it if already open

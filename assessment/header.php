@@ -47,7 +47,7 @@ initstack = new Array();
 window.onload = init;
 var imasroot = '<?php echo $imasroot; ?>'; var cid = <?php echo (isset($cid) && is_numeric($cid))?$cid:0; ?>;
 </script>
-<link rel="stylesheet" href="<?php echo $staticroot . "/assessment/mathtest.css?ver=111826";?>" type="text/css"/>
+<link rel="stylesheet" href="<?php echo $staticroot . "/assessment/mathtest.css?v=121426";?>" type="text/css"/>
 <?php
 
 //if (!empty($CFG['GEN']['uselocaljs'])) {
@@ -81,9 +81,9 @@ if (isset($_SESSION['coursetheme'])) {
 			$coursetheme = str_replace(array('_fw1000','_fw'),'',$coursetheme);
 		}
 	}
-	echo "<link rel=\"stylesheet\" type=\"text/css\" href=\"$staticroot/themes/$coursetheme?v=042217\"/>\n";
+	echo "<link rel=\"stylesheet\" type=\"text/css\" href=\"$staticroot/themes/$coursetheme?v=121426\"/>\n";
 }
-echo '<link rel="stylesheet" href="'.$staticroot.'/handheld.css?v=101817" media="handheld,only screen and (max-width:480px)"/>';
+echo '<link rel="stylesheet" href="'.$staticroot.'/handheld.css?v=121426" media="handheld,only screen and (max-width:480px)"/>';
 if (!empty($isdiag)) {
 	echo "<link rel=\"stylesheet\" type=\"text/css\" href=\"$staticroot/diag/print.css\" media=\"print\"/>\n";
 } else {
@@ -98,16 +98,16 @@ if (!empty($CFG['use_csrfp']) && class_exists('csrfProtector')) {
 	echo csrfProtector::output_header_code();
 }
 
-echo '<script src="' . $staticroot . '/javascript/assessment_min.js?v=120926" type="text/javascript"></script>';
+echo '<script src="' . $staticroot . '/javascript/assessment_min.js?v=121426" type="text/javascript"></script>';
 
 //assessment_min.js bundles: general.js, mathparser.js, AMhelpers.js, confirmsubmit.js, drawing.js, and eqntips.js
 /*
-echo '<script src="' . $imasroot . '/javascript/general.js?v=120926b" type="text/javascript"></script>';
-echo '<script src="' . $imasroot . '/javascript/mathparser.js?v=081925" type="text/javascript"></script>';
-echo '<script src="' . $imasroot . '/javascript/AMhelpers.js?v=060920" type="text/javascript"></script>';
-echo '<script src="' . $imasroot . '/javascript/confirmsubmit.js?v=031018" type="text/javascript"></script>';
-echo '<script src="' . $imasroot . '/javascript/drawing.js?v=042920" type="text/javascript"></script>';
-echo '<script src="' . $imasroot . '/javascript/eqntips.js?v=082616" type="text/javascript"></script>';
+echo '<script src="' . $imasroot . '/javascript/general.js?v=121426b" type="text/javascript"></script>';
+echo '<script src="' . $imasroot . '/javascript/mathparser.js?v=121426" type="text/javascript"></script>';
+echo '<script src="' . $imasroot . '/javascript/AMhelpers.js?v=121426" type="text/javascript"></script>';
+echo '<script src="' . $imasroot . '/javascript/confirmsubmit.js?v=121426" type="text/javascript"></script>';
+echo '<script src="' . $imasroot . '/javascript/drawing.js?v=121426" type="text/javascript"></script>';
+echo '<script src="' . $imasroot . '/javascript/eqntips.js?v=121426" type="text/javascript"></script>';
 */
 
 
@@ -128,10 +128,10 @@ if (!isset($_SESSION['mathdisp'])) {
 	} else {
 		echo '<script type="text/javascript" async src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=AM_CHTML-full"></script>';
 	}
-	echo "<script src=\"$staticroot/javascript/mathgraphcheck.js?v=021215\" type=\"text/javascript\"></script>\n";
+	echo "<script src=\"$staticroot/javascript/mathgraphcheck.js?v=121426\" type=\"text/javascript\"></script>\n";
 } else if ($_SESSION['mathdisp']==1 || $_SESSION['mathdisp']==3 || $_SESSION['mathdisp']==7 || $_SESSION['mathdisp']==8 || $_SESSION['mathdisp']==9) {
 	echo '<script type="text/javascript">var AMTcgiloc = "'.$mathimgurl.'";</script>';
-	echo "<script src=\"$staticroot/javascript/ASCIIMathTeXImg_min.js?ver=030726\" type=\"text/javascript\"></script>\n";
+	echo "<script src=\"$staticroot/javascript/ASCIIMathTeXImg_min.js?v=121426\" type=\"text/javascript\"></script>\n";
 	echo '<script type="text/x-mathjax-config">
 		MathJax.Hub.Config({"messageStyle": "none", asciimath2jax: {ignoreClass:"skipmathrender"}});
 		MathJax.Ajax.config.path["Local"] = "'.$staticroot.'/javascript/mathjax";
@@ -147,7 +147,7 @@ if (!isset($_SESSION['mathdisp'])) {
 } else if ($_SESSION['mathdisp']==6) {
 	//Katex experimental
 	echo '<script type="text/javascript">var AMTcgiloc = "'.$mathimgurl.'";</script>';
-	echo "<script src=\"$staticroot/javascript/ASCIIMathTeXImg_min.js?ver=030726\" type=\"text/javascript\"></script>\n";
+	echo "<script src=\"$staticroot/javascript/ASCIIMathTeXImg_min.js?v=121426\" type=\"text/javascript\"></script>\n";
 	// removed MathJax fallback since Katex covers pretty much everything now, and MathJax load was slowing display.
 	/*echo '<script type="text/x-mathjax-config">
 		MathJax.Hub.Config({"messageStyle": "none", asciimath2jax: {ignoreClass:"skipmathrender"}, skipStartupTypeset: true});
@@ -169,7 +169,7 @@ if (!isset($_SESSION['mathdisp'])) {
 		echo '<script src="https://cdn.jsdelivr.net/npm/katex@0.11.1/dist/katex.min.js" integrity="sha384-y23I5Q6l+B6vatafAwxRu/0oK/79VlbSz7Q9aiSZUvyWYIYsd+qj+o24G5ZU2zJz" crossorigin="anonymous"></script>';
 		//echo '<script type="text/javascript" async src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=AM_CHTML-full"></script>';
 	}
-	echo '<script type="text/javascript" src="'.$staticroot.'/katex/auto-render.js?v=121326b"></script>';
+	echo '<script type="text/javascript" src="'.$staticroot.'/katex/auto-render.js?v=121426b"></script>';
 	echo '<script type="text/javascript">setupKatexAutoRender();</script>';
 	// re-route MathJax render requests to katex. Allows jsxgraph to work.
 	echo '<script type="text/javascript">
@@ -179,22 +179,22 @@ if (!isset($_SESSION['mathdisp'])) {
 	//echo '<style type="text/css">span.AM { font-size: 105%;}</style>';
 } else if ($_SESSION['mathdisp']==2) {
 	echo '<script type="text/javascript">var AMTcgiloc = "'.$mathimgurl.'";</script>';
-	echo "<script src=\"$staticroot/javascript/ASCIIMathTeXImg_min.js?v=030726\" type=\"text/javascript\"></script>\n";
+	echo "<script src=\"$staticroot/javascript/ASCIIMathTeXImg_min.js?v=121426\" type=\"text/javascript\"></script>\n";
 	echo "<script type=\"text/javascript\">var usingASCIIMath = false;var MathJaxCompatible = false;var mathRenderer = \"img\";function rendermathnode(el) {AMprocessNode(el);}</script>";
 	// for scripts that typeset math with MathJax, like jsxgraph's
-	echo "<script src=\"$staticroot/javascript/mathimgshim.js?v=121326\" type=\"text/javascript\"></script>\n";
+	echo "<script src=\"$staticroot/javascript/mathimgshim.js?v=121426\" type=\"text/javascript\"></script>\n";
 } else if ($_SESSION['mathdisp']==0) {
 	echo '<script type="text/javascript">var noMathRender = true; var usingASCIIMath = false; var MathJaxCompatible = false; var mathRenderer = "none";function rendermathnode(el) {}</script>';
 }
 if (isset($_SESSION['graphdisp']) && $_SESSION['graphdisp']==0) {
     echo "<script type=\"text/javascript\">var usingASCIISvg = false;</script>";
 } else {
-	echo "<script src=\"$staticroot/javascript/ASCIIsvg_min.js?v=070426\" type=\"text/javascript\"></script>\n";
+	echo "<script src=\"$staticroot/javascript/ASCIIsvg_min.js?v=121426\" type=\"text/javascript\"></script>\n";
 	echo "<script type=\"text/javascript\">var usingASCIISvg = true;</script>";
 }
 
 if (isset($useeditor) && !empty($_SESSION['useed'])) {
-	echo '<script type="text/javascript" src="'.$staticroot.'/tinymce8/tinymce.min.js?v=073125"></script>';
+	echo '<script type="text/javascript" src="'.$staticroot.'/tinymce8/tinymce.min.js?v=121426"></script>';
 	echo "\n";
 	echo '<script type="text/javascript">';
 	echo 'var usingTinymceEditor = true;';
@@ -211,19 +211,19 @@ if (isset($useeditor) && !empty($_SESSION['useed'])) {
 	echo '<script type="text/javascript">var usingTinymceEditor = false;</script>';
 }
 if (isset($loadiconfont)) {
-	echo '<link rel="stylesheet" href="'.$staticroot . '/iconfonts/imathasfont.css?v=013118" type="text/css" />';
+	echo '<link rel="stylesheet" href="'.$staticroot . '/iconfonts/imathasfont.css?v=121426" type="text/css" />';
 }
 if (!isset($useeqnhelper)) { $useeqnhelper = 0; }
 
 if ($useeqnhelper==1 || $useeqnhelper==2) {
 	echo '<script type="text/javascript">var eetype='.$useeqnhelper.'</script>';
-	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/eqnhelper.js?v=062216\"></script>";
+	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/eqnhelper.js?v=121426\"></script>";
 	echo '<style type="text/css"> div.question input.btn { margin-left: 10px; } </style>';
 
 } else if ($useeqnhelper==3 || $useeqnhelper==4) {
-	echo "<link rel=\"stylesheet\" href=\"$staticroot/assessment/mathquill.css?v=111826\" type=\"text/css\" />";
+	echo "<link rel=\"stylesheet\" href=\"$staticroot/assessment/mathquill.css?v=121426\" type=\"text/css\" />";
 	//This bundles mathquill.js, mathquilled.js, and AMtoMQ.js
-	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/MQbundle_min.js?v=021920\"></script>";
+	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/MQbundle_min.js?v=121426\"></script>";
 	echo '<style type="text/css"> div.question input.btn { margin-left: 10px; } </style>';
 }
 

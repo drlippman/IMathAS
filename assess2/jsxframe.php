@@ -85,12 +85,12 @@ echo '<!DOCTYPE html><html><head><meta charset="utf-8">';
 echo '<title>' . Sanitize::encodeStringForDisplay(_('Interactive graph')) . '</title>';
 if ($math === 'mj') {
     // as header.php
-    $mj4 = $mjbase . 'startup.js' . ($uselocaljs ? '?ver=020426' : '');
+    $mj4 = $mjbase . 'startup.js' . ($uselocaljs ? '?v=121426' : '');
     echo '<script>var mathjaxdisp = 9; var uselocaljs = ' . ($uselocaljs ? 'true' : 'false') .
         '; var staticroot = ' . json_encode($staticroot, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) .
         '; function sendLTIresizemsg() {}</script>';
     echo '<script nomodule>mathjaxdisp = 8;</script>';
-    echo jsxframe_src($staticroot . '/javascript/mathjaxconfig.js?v=121326');
+    echo jsxframe_src($staticroot . '/javascript/mathjaxconfig.js?v=121426');
     echo '<script type="module" src="' . Sanitize::encodeStringForDisplay($mj4) . '" id="MathJax-script"></script>';
     echo '<script nomodule id="MathJax-script-fb" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/startup.js"></script>';
 } else if ($math === 'katex') {
@@ -99,20 +99,20 @@ if ($math === 'mj') {
     // as header.php
     echo '<script>var AMTcgiloc = ' . json_encode($abs($mathimgurl ?? ''), JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) .
         ';</script>';
-    echo jsxframe_src($staticroot . '/javascript/ASCIIMathTeXImg_min.js?ver=061426');
-    echo jsxframe_src($staticroot . '/javascript/mathimgshim.js?v=121326');
+    echo jsxframe_src($staticroot . '/javascript/ASCIIMathTeXImg_min.js?v=121426');
+    echo jsxframe_src($staticroot . '/javascript/mathimgshim.js?v=121426');
 }
 if ($math === 'shim' || $math === 'katex') {
-    echo jsxframe_src($staticroot . '/javascript/mathjaxshim.js?v=121326');
+    echo jsxframe_src($staticroot . '/javascript/mathjaxshim.js?v=121426');
 }
 echo jsxframe_css(jsx_getcsslink());
 echo '<style>html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#fff}</style>';
 echo jsxframe_src(jsx_getlibrarylink());
-echo jsxframe_src($staticroot . '/javascript/mathparser_min.js?v=120526');
+echo jsxframe_src($staticroot . '/javascript/mathparser_min.js?v=121426');
 echo '</head><body>';
 // jsxframe.js reads the box snapshot and the page's origin when it loads, so
 // it's loaded once the board has come
-$frameJs = json_encode($staticroot . '/javascript/jsxframe.js?v=121326', JSON_HEX_TAG | JSON_UNESCAPED_SLASHES);
+$frameJs = json_encode($staticroot . '/javascript/jsxframe.js?v=121426', JSON_HEX_TAG | JSON_UNESCAPED_SLASHES);
 echo <<<HTML
 <script>
 (function () {
