@@ -32,6 +32,7 @@ if (isset($_POST['go'])) {
 							AND imas_students.courseid = :courseid FOR UPDATE";
 	$stm = $DBH->prepare($query);
 	$stm->execute(array(':courseid'=>$cid, ':assessmentid'=>$aid));
+	$changesToLog = array();
 	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 		$GLOBALS['assessver'] = $row['ver'];
 
@@ -39,9 +40,26 @@ if (isset($_POST['go'])) {
 		$assess_record->setRecord($row);
 		$assess_record->setTeacherInGb(true);
 		// do the rescore
-        $assess_record->regradeQuestion($qid, $trytouse);
+        $changes = $assess_record->regradeQuestion($qid, $trytouse);
         $assess_record->updateLTIscore(true, false);
 		$assess_record->saveRecord();
+
+		if (!empty($changes)) {
+			$changesToLog[$row['userid']] = $changes;
+		}
+	}
+	if (!empty($changesToLog)) {
+		TeacherAuditLog::addTracking(
+			$cid,
+			"Change Grades",
+			$aid,
+			array(
+				'qid'=>$qid,
+				'via'=>'gb-rescoreq2',
+				'trytouse'=>$trytouse,
+				'changes'=>$changesToLog
+			)
+		);
 	}
 	$DBH->commit();
 

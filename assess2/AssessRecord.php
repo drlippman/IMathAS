@@ -3464,7 +3464,7 @@ class AssessRecord
    *
    * @param  int $qid    Question ID
    * @param  string $try Try to regrade: 'first' or 'last'
-   * @return void
+   * @return array  score changes, keyed by "$av-$qn", each ['old'=>, 'new'=>]
    */
   public function regradeQuestion($qid, $try='first') {
     $by_question = ($this->assess_info->getSetting('submitby') == 'by_question');
@@ -3472,6 +3472,7 @@ class AssessRecord
 
     $this->parseData();
     $qnsAffected = array();
+    $oldScores = array();
     // loop through all the assessment versions
     for ($av = 0; $av < count($this->data['assess_versions']); $av++) {
       $curAver = &$this->data['assess_versions'][$av];
@@ -3480,6 +3481,7 @@ class AssessRecord
       }
       // loop through the question numbers
       for ($qn = 0; $qn < count($curAver['questions']); $qn++) {
+        $oldScore = $curAver['questions'][$qn]['score'] ?? 0;
         // loop through the question versions
         for ($qv = 0; $qv < count($curAver['questions'][$qn]['question_versions']); $qv++) {
           $curQver = &$curAver['questions'][$qn]['question_versions'][$qv];
@@ -3487,6 +3489,7 @@ class AssessRecord
             continue;
           }
           $qnsAffected[] = $qn;
+          $oldScores["$av-$qn"] = $oldScore;
           // regrade it.
           $_POST = array(); // total hack job here.
           $partattemptn = array();
@@ -3563,7 +3566,18 @@ class AssessRecord
         }
       }
     }
+    unset($curAver, $curQver);
     $this->reTotalAssess();
+
+    $changes = array();
+    foreach ($oldScores as $key => $oldScore) {
+      list($av, $qn) = explode('-', $key);
+      $newScore = $this->data['assess_versions'][$av]['questions'][$qn]['score'] ?? 0;
+      if (floatval($newScore) != floatval($oldScore)) {
+        $changes[$key] = ['old'=>$oldScore, 'new'=>$newScore];
+      }
+    }
+
     if ($by_question) {
 
       $qnsAffected = array_unique($qnsAffected);
@@ -3577,6 +3591,7 @@ class AssessRecord
         $curQuestions[$qn]['scored_version'] = 0;
       }
     }
+    return $changes;
   }
 
   /**
