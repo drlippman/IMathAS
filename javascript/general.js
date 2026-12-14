@@ -63,23 +63,15 @@ function tipshow(el,tip, e) {
 	}
 	curtipel = el;
 	// data-tip is plain text (it may come from user-authored content); newlines are kept.
-	// data-tiptemplate shows a copy of the element's child <template>.  That
-	// content is already in the page (and went through whatever sanitizing the
-	// page did), so copying it can't add anything new; scripts are dropped to
-	// match innerHTML behavior.
+	// data-tiphtml is shown as HTML.  In user-authored content it's only safe
+	// because the server-side sanitizer (htmLawed.php) sanitizes its value, so
+	// only that content and trusted code may set it.
 	// HTML is otherwise only allowed via the tip argument, which must come from trusted code.
 	tipobj.style.whiteSpace = "pre-line";
-	var tiptpl = el.hasAttribute("data-tiptemplate") ? el.querySelector(":scope > template") : null;
 	if (el.hasAttribute("data-tip")) {
 		tipobj.textContent = el.getAttribute("data-tip");
-	} else if (tiptpl) {
-		var tipfrag = document.importNode(tiptpl.content, true);
-		var tipscripts = tipfrag.querySelectorAll("script");
-		for (var i = 0; i < tipscripts.length; i++) {
-			tipscripts[i].parentNode.removeChild(tipscripts[i]);
-		}
-		tipobj.textContent = '';
-		tipobj.appendChild(tipfrag);
+	} else if (el.hasAttribute("data-tiphtml")) {
+		tipobj.innerHTML = el.getAttribute("data-tiphtml");
 	} else {
 		tipobj.innerHTML = tip;
 	}
@@ -152,10 +144,10 @@ function tipout(e) {
 	}
 	curtipel = null;
 }
-// set up tip show/hide listeners on elements with data-tip or data-tiptemplate within base.
+// set up tip show/hide listeners on elements with data-tip or data-tiphtml within base.
 // Skips form fields (data-tip there is used by the question entry tips)
 function setupTooltips(base) {
-	jQuery(base || 'body').find('[data-tip], [data-tiptemplate]')
+	jQuery(base || 'body').find('[data-tip], [data-tiphtml]')
 		.not('input, textarea, select, .tipready')
 		.addClass('tipready')
 		.on('mouseenter focus', function() { tipshow(this); })

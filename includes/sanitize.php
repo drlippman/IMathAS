@@ -735,14 +735,7 @@ class Sanitize
 	 * @return string The sanitized content.
 	 */
 	public static function outgoingQuestionHtml($unsafeContent) {
-		return signfileurls(myhtmLawed($unsafeContent, [
-			'deny_attribute' => 'on*',
-			// htmLawed's default drops an id it has already seen in this
-			// request, in any call: the solution would lose the ids the
-			// question text uses, as would a question generated twice
-			'unique_ids' => 0,
-			'hook_tag' => 'imas_htmlawed_tag_hook_question'
-		]));
+		return signfileurls(myhtmLawed($unsafeContent, imas_question_htmlawed_config()));
 	}
 
 

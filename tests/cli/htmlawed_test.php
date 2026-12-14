@@ -708,6 +708,49 @@ foreach (['qn5', 'QN5', 'qn1002-3', 'qnwrap5', 'qstem5', 'qstem1002', 'questionw
     t_ok('reserved: ' . json_encode($id), !imas_question_id_allowed($id));
 }
 
+t_section('data-tiphtml is sanitized like the content around it');
+$wrap = function ($tip) {
+    return '<p><span data-tiphtml="' . imas_encode_tiphtml($tip) . '">H</span> after</p>';
+};
+$general = $fns['general'];
+foreach (['general', 'outgoing', 'question'] as $mode) {
+    // table and list in an inline element, with script removed
+    t_eq("$mode: hostile tip", $fns[$mode]($wrap(
+        '<table><tbody><tr><td>a</td></tr></tbody></table><ul><li>b</li></ul>'
+        . '<img src="a.png" alt="a" onerror="alert(1)">'
+        . '<a href="javascript:alert(1)">c</a><div style="position:fixed">d</div>'
+    )), $wrap(
+        '<table><tbody><tr><td>a</td></tr></tbody></table><ul><li>b</li></ul>'
+        . '<img src="a.png" alt="a" />'
+        . '<a href="denied:javascript:alert(1)">c</a><div>d</div>'
+    ));
+    t_eq("$mode: tip in a tip", $fns[$mode]($wrap($wrap('<b onclick="alert(1)">b</b>'))),
+        $wrap($wrap('<b>b</b>')));
+    t_eq("$mode: uppercase attribute name",
+        $fns[$mode]('<span DATA-TIPHTML="&lt;b onclick=alert(1)&gt;b&lt;/b&gt;">H</span>'),
+        '<span data-tiphtml="&lt;b&gt;b&lt;/b&gt;">H</span>');
+}
+t_eq('backticks and newlines stay encoded', $q('<span data-tiphtml="&#96;x&#96;&#10;y">H</span>'),
+    '<span data-tiphtml="&#96;x&#96;&#10;y">H</span>');
+t_eq('question: allowed id kept, reserved id removed',
+    $q($wrap('<i id="myfig">a</i><i id="qn5">b</i>')), $wrap('<i id="myfig">a</i><i>b</i>'));
+t_eq('general: ids removed', $general($wrap('<i id="myfig">a</i>')), $wrap('<i>a</i>'));
+t_eq('strict: attribute removed', $fns['strict']($wrap('<b>b</b>')), '<p><span>H</span> after</p>');
+
+// private file URLs in a tip, pre-signed or already signed by filter() in
+// formhoverover, must come out signed for the viewer
+$CFG['GEN']['filepresecret'] = str_repeat('p', 32);
+$CFG['GEN']['filesigsecret'] = str_repeat('s', 32);
+$pre = '<img src="' . str_replace('&', '&amp;', filesig_presignedurl('ufiles/5/a.png', '')) . '" alt="a" />';
+foreach (['pre-signed' => $pre, 'signed' => signfileurls($pre)] as $form => $img) {
+    foreach (['general' => 'outgoing', 'question' => 'question'] as $label => $mode) {
+        preg_match('/data-tiphtml="([^"]*)"/', $fns[$mode]($wrap($img)), $m);
+        $tip = html_entity_decode($m[1] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        t_ok("$label: $form file URL comes out signed",
+            preg_match('~src="/getfile\.php\?u=5&(amp;)?e=\d+&(amp;)?s=\w+&(amp;)?k=ufiles/5/a\.png"~', $tip) === 1, $tip);
+    }
+}
+
 t_section('strict iframe hosts');
 foreach ([
     'https://www.youtube.com/embed/x' => true,
