@@ -358,7 +358,7 @@
             window.addEventListener('message', onDialogMessage);
             editor.windowManager.openUrl({
                 title: "Math Symbols",
-                url: url + '/amcharmap.htm?v=121426',
+                url: url + '/amcharmap.html?v=121426',
                 width: 720,
                 height: 420,
                 onClose: function() {
