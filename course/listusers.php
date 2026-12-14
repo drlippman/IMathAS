@@ -875,8 +875,8 @@ if ($overwriteBody==1) {
 	?>
 	<form id="qform" method=post action="listusers.php?cid=<?php echo $cid ?>">
 	<?php
-	echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('All'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Non-locked'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('None'), '</button> ';
-	echo '<span class="dropdown">';
+	echo '<span class=nowrap>', _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('All'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Non-locked'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('None'), '</button></span> ';
+	echo '<span class="dropdown nowrap">';
 	echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
 	echo _('With Selected').'</a>';
 	echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">';

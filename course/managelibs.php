@@ -568,7 +568,7 @@ if ($myrights<20) {
 			$page_AdminModeMsg = "";
 		}
 		
-		$page_appliesToMsg = (!$isadmin) ? "(Only applies to your libraries)" : "";
+		$page_appliesToMsg = (!$isadmin) ? "<span class=nowrap>(Only applies to your libraries)</span>" : "";
 	}
 }
 

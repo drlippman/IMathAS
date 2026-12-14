@@ -790,22 +790,22 @@ if ($cansendmsgs) {
 	$actbar[] = "<button type=\"button\" onclick=\"window.location.href='msglist.php?page=$page&cid=$cid&filtercid=$filtercid&filteruid=$filteruid&add=new'\">" . _('Send New Message') . "</button>";
 }
 if ($page == -2) {
-	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Show All</a>";
-	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to New</a>";
+	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Show All</a>";
+	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Limit to New</a>";
 } else if ($page == -1) {
-	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Show All</a>";
-	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to Tagged</a>";
+	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Show All</a>";
+	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Limit to Tagged</a>";
 } else {
-	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to Tagged</a>";
-	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to New</a>";
+	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Limit to Tagged</a>";
+	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Limit to New</a>";
 }
-$actbar[] = "<a href=\"sentlist.php?cid=$cid\">Sent Messages</a>";
+$actbar[] = "<a href=\"sentlist.php?cid=$cid\" class=nowrap>Sent Messages</a>";
 
 if ($isteacher && $filtercid > 0 && $msgmonitor == 1) {
-	$actbar[] = "<a href=\"allstumsglist.php?cid=$cid\">Student Messages</a>";
+	$actbar[] = "<a href=\"allstumsglist.php?cid=$cid\" class=nowrap>Student Messages</a>";
 }
 $actbar[] = '<input type="button" value="Pictures" onclick="rotatepics()" title="View/hide student pictures, if available" />';
-$actbar[] = '<a href="cleanupmsgs.php?cid=' . $cid . '">' . _('Delete old messages') . '</a>';
+$actbar[] = '<a href="cleanupmsgs.php?cid=' . $cid . '" class=nowrap>' . _('Delete old messages') . '</a>';
 echo '<div class="cpmid">' . implode(' | ', $actbar) . '</div>';
 
 $query = "SELECT COUNT(id) FROM imas_msgs WHERE msgto=:msgto AND deleted<2";
