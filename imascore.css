@@ -1518,6 +1518,7 @@ iframe.scaleresponsive { transform-origin: 0 0; }
 }
 .dropdown-toggle {
 	cursor: pointer;
+	white-space:nowrap;
 }
 .dropdown-toggle:focus {
   /*outline: 0;*/
