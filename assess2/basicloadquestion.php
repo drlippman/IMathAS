@@ -19,7 +19,8 @@
  *  hidescoremarkers Optional. 1 to hide correct/incorrect markers
  *
  * Returns: html, jsparams, answeights, useda11yalt, errors, the updated
- * server_state slice, qid, seed and, on regen, the new question's settings.
+ * server_state slice (including trylimit, the question writer's per-part
+ * try limits in effect), qid, seed and, on regen, the new question's settings.
  */
 
 require_once __DIR__ . '/basic_common.php';
@@ -85,8 +86,15 @@ $a2 = new AssessStandalone($DBH);
 $a2->setState($state);
 $a2->setQuestionData($qsid, $assess_info->getQuestionSetData($qsid));
 
+// per-part try limits ($trylimit): once there are tries, the ones recorded
+// at scoring; before that, the ones the question generates (below).
+// Mirrors AssessRecord::getQuestionObject.
+$hastries = !empty($slice['partattemptn']);
+$trylimit = $hastries ? basic_normalize_trylimit($slice['trylimit'] ?? array()) : array();
+
 $options = array(
     'maxtries' => intval($assess_info->getQuestionSetting($qid, 'tries_max')),
+    'maxtries_parts' => $trylimit,
     'hidescoremarkers' => !empty($_POST['hidescoremarkers'])
 );
 $showhints = $assess_info->getQuestionSetting($qid, 'showhints');
@@ -118,6 +126,8 @@ $state['useda11yalt'][$qn] = $disp['useda11yalt'];
 $out['qid'] = $qid;
 $out['seed'] = $seed;
 $out['server_state'] = basic_state_to_slice($state, $qn);
+$out['server_state']['trylimit'] = $hastries ? $trylimit : basic_normalize_trylimit($disp['trylimit'] ?? array());
+unset($disp['trylimit']);
 $out += $disp;
 
 echo json_encode($out, JSON_INVALID_UTF8_IGNORE);

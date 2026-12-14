@@ -16,7 +16,8 @@
  * Returns: {questions: {qn: {scores, raw, answeights, allans, errors,
  *   scoreMethod, server_state, disp}}}, where disp is the re-displayed
  *   question (html, jsparams, ...) reflecting the new score.
- * No tries enforcement here; the client enforces tries_max.
+ * No tries enforcement here; the client enforces tries_max, and the per-part
+ * limits from the question writer's $trylimit (server_state.trylimit).
  */
 
 require_once __DIR__ . '/basic_common.php';
@@ -72,7 +73,12 @@ foreach ($toscoreqn as $qn => $parts) {
     $a2->setQuestionData($qsid, $assess_info->getQuestionSetData($qsid));
 
     $res = $a2->scoreQuestion($qn, $parts_to_score);
+    // the question writer's per-part try limits, as of this scoring, are
+    // what later tries are checked against; see AssessRecord::setPartTryLimits
+    $trylimit = basic_normalize_trylimit($res['trylimit'] ?? array());
+    unset($res['trylimit']);
     $res['server_state'] = basic_state_to_slice($a2->getState(), $qn);
+    $res['server_state']['trylimit'] = $trylimit;
 
     // redisplay the scored question, so no second request is needed.  Which
     // answers show is decided here from the updated state.
@@ -83,6 +89,7 @@ foreach ($toscoreqn as $qn => $parts) {
     $anyshown = in_array(true, $showansparts, true);
     $options = array(
         'maxtries' => intval($qsettings['tries_max']),
+        'maxtries_parts' => $trylimit,
         'hidescoremarkers' => empty($_POST['showscores']),
         'showansparts' => $showansparts,
         'includeans' => $anyshown
@@ -96,6 +103,8 @@ foreach ($toscoreqn as $qn => $parts) {
     $st = $a2->getState();
     $st['useda11yalt'][$qn] = $res['disp']['useda11yalt'];
     $res['server_state'] = basic_state_to_slice($st, $qn);
+    $res['server_state']['trylimit'] = $trylimit;
+    unset($res['disp']['trylimit']);
     $out['questions'][$qn] = $res;
 }
 

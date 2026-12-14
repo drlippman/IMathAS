@@ -162,7 +162,9 @@ function basic_json_param($name) {
  * unanswered / -1 to any cross-question reference).
  *
  * Slice keys: seed, qsid, useda11yalt, stuanswers, stuanswersval,
- *  scorenonzero, scoreiscorrect, partattemptn, rawscore, wrongfmt
+ *  scorenonzero, scoreiscorrect, partattemptn, rawscore, wrongfmt, and
+ *  trylimit (per-part try limits; not part of the state, so the endpoints
+ *  handle it, not this)
  */
 function basic_slice_to_state($slice, $qn) {
     $state = array(
@@ -224,6 +226,40 @@ function basic_state_to_slice($state, $qn) {
 }
 
 /**
+ * Normalize a list of the question writer's per-part try limits ($trylimit),
+ * pn => limit, as it comes from a display or score result, or back from the
+ * client in a state slice: int keys and values, only limits of at least 1.
+ */
+function basic_normalize_trylimit($trylimit) {
+    $out = array();
+    if (is_array($trylimit)) {
+        foreach ($trylimit as $pn => $v) {
+            if (is_numeric($pn) && is_numeric($v) && intval($v) >= 1) {
+                $out[intval($pn)] = intval($v);
+            }
+        }
+        ksort($out);
+    }
+    return $out;
+}
+
+/**
+ * Try limit for part $pn: the question writer's $trylimit for the part, if
+ * any, capped at tries_max; otherwise tries_max.
+ * Mirrors AssessRecord::getPartTriesMax.
+ * @param array $trylimit  pn => limit, from the state slice
+ * @param int $tries_max   the question's tries_max setting
+ * @param int $pn          part number
+ * @return int
+ */
+function basic_part_tries_max($trylimit, $tries_max, $pn) {
+    if (is_array($trylimit) && isset($trylimit[$pn])) {
+        return min(intval($trylimit[$pn]), intval($tries_max));
+    }
+    return intval($tries_max);
+}
+
+/**
  * Load an AssessInfo for $aid with no user/availability handling, and verify
  * that question $qid (an imas_questions id) belongs to it.
  * Returns array($assess_info, $qsid) ; exits with an error if invalid.
@@ -246,7 +282,7 @@ function basic_load_question_info($aid, $qid) {
  * AssessRecord::getQuestionHtml.
  * @param array $qsettings  from AssessInfo::getQuestionSettings
  * @param array $answeights part weights
- * @param array $slice      state slice (partattemptn, rawscore)
+ * @param array $slice      state slice (partattemptn, rawscore, trylimit)
  * @param bool $showscores  whether scores are visible yet
  * @param bool $force       show all answers
  * @param bool $jumped      jump-to-answer was used
@@ -254,10 +290,11 @@ function basic_load_question_info($aid, $qid) {
  */
 function basic_compute_showansparts($qsettings, $answeights, $slice, $showscores, $force, $jumped) {
     $out = array();
-    $trylimit = $qsettings['tries_max'];
     $jumped = $jumped && !empty($qsettings['jump_to_answer']);
     $showans = $qsettings['showans'];
+    $partlimits = basic_normalize_trylimit($slice['trylimit'] ?? array());
     foreach (array_keys($answeights) as $pn) {
+        $trylimit = basic_part_tries_max($partlimits, $qsettings['tries_max'], $pn);
         $n = intval($slice['partattemptn'][$pn] ?? 0);
         $lastraw = $slice['rawscore'][$pn] ?? null;
         if ($force || $jumped) {

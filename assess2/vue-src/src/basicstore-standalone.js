@@ -12,6 +12,7 @@ import { reactive, nextTick } from 'vue';
 import Router from './router';
 import { mapInterquestionTexts, mapInterquestionPages } from '@/mixins/maptexts';
 import { scoreQuestion, totalScore } from './scoring';
+import { partTriesMax, detailParts } from '@/partTries';
 import { newDrill, startRun, stopRun, recordCompletion, timedOut, processProgress, drillCredit } from './drill';
 
 export const store = reactive({
@@ -26,7 +27,6 @@ export const store = reactive({
   autoSaving: false,
   errorMsg: null,
   confirmObj: null,
-  lastLoaded: [],
   inProgress: false,
   attemptEnded: false,
   autosaveQueue: {},
@@ -36,15 +36,11 @@ export const store = reactive({
   initValues: {},
   initTimes: {},
   work: {},
-  autosaveTimer: null,
   somethingDirty: false,
   noUnload: false,
-  timelimit_timer: null,
   timelimit_expired: false,
   timelimit_grace_expired: false,
   timelimit_restricted: 0,
-  enddate_timer: null,
-  showwork_timer: null,
   showwork_expired: false,
   show_enddate_dialog: false,
   inPrintView: false,
@@ -53,8 +49,14 @@ export const store = reactive({
   livepollServer: '',
   livepollSettings: {},
   livepollStuCnt: 0,
-  livepollResults: {}
+  livepollResults: {},
+  // no single-session claim here; App.vue and the router check these
+  claimOffline: false,
+  claimLost: false
 });
+
+// non-reactive state: nothing renders or watches these
+let timelimitTimer = null;
 
 /*
  * Client-held question state, not reactive. Per question number:
@@ -214,7 +216,7 @@ export const actions = {
         }
         store.inProgress = false;
         store.timelimit_expired = false;
-        clearTimeout(store.timelimit_timer);
+        clearTimeout(timelimitTimer);
         response = this.initAssessInfo(response);
         response = this.processSettings(response);
         store.assessInfo = response;
@@ -420,8 +422,9 @@ export const actions = {
     forceAnswers = forceAnswers || (store.attemptEnded && q.showans === 'after_take');
     const showansparts = {};
     let hasAny = false;
-    const trylimit = q.tries_max;
     for (let pn = 0; pn < numParts; pn++) {
+      // the question writer's $trylimit for the part, if any
+      const trylimit = partTriesMax(q, pn);
       const t = ver.tries[pn] || [];
       const n = t.length;
       const lastraw = n > 0 ? t[n - 1].raw : null;
@@ -659,6 +662,22 @@ export const actions = {
     if (ver.answeights) {
       q.answeights = ver.answeights;
     }
+    // per-part try limits from the question writer's $trylimit, capped at
+    // tries_max, as the server tracks them in the slice.  Mirrors
+    // AssessRecord::getPartTriesMaxList
+    const partlimits = {};
+    let haslimits = false;
+    if (ver.slice && ver.slice.trylimit) {
+      for (const pn in ver.slice.trylimit) {
+        partlimits[pn] = Math.min(parseInt(ver.slice.trylimit[pn]), q.tries_max);
+        haslimits = true;
+      }
+    }
+    if (haslimits) {
+      q.tries_max_parts = partlimits;
+    } else {
+      delete q.tries_max_parts;
+    }
     if (ver.jumped && q.jump_to_answer) {
       q.try = q.tries_max;
       q.status = 'attempted';
@@ -724,15 +743,29 @@ export const actions = {
   submitWork () {
     Router.push('/summary');
   },
-  submitQuestion (qns, endattempt, force) {
+  submitQuestion (qns, endattempt, force, sandboxFlushed) {
     store.somethingDirty = false;
     if (store.inTransit) {
-      window.setTimeout(() => this.submitQuestion(qns, endattempt, force), 20);
+      window.setTimeout(() => this.submitQuestion(qns, endattempt, force, sandboxFlushed), 20);
       return;
     }
     if (typeof qns !== 'object') {
       qns = [qns];
     }
+
+    // questions in the question sandbox (iframes) send their final values first
+    if (!sandboxFlushed && window.imathasAssess.flushSandboxes) {
+      const flush = window.imathasAssess.flushSandboxes(qns);
+      if (flush) {
+        store.inTransit = true;
+        flush.then(() => {
+          store.inTransit = false;
+          this.submitQuestion(qns, endattempt, force, true);
+        });
+        return;
+      }
+    }
+
     this.prepForSave(qns);
 
     const changedQuestions = this.getChangedQuestions(qns);
@@ -882,7 +915,7 @@ export const actions = {
   },
   finishAttempt () {
     const ai = store.assessInfo;
-    clearTimeout(store.timelimit_timer);
+    clearTimeout(timelimitTimer);
     store.attemptEnded = true;
     store.inProgress = false;
     clearSaved(store.aid);
@@ -996,6 +1029,24 @@ export const actions = {
       return store.initValues[qn][fieldname];
     }
   },
+  /*
+   * Compare two HTML strings by parsed DOM, so differences in entity
+   * encoding (&amp;), attribute order, and self-closing slashes are ignored.
+   */
+  htmlEquivalent (a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string' ||
+      a.indexOf('<') === -1 || b.indexOf('<') === -1
+    ) {
+      return false;
+    }
+    // DOMParser gives an inert document: no scripts run, no resources load
+    const parser = new DOMParser();
+    const d1 = parser.parseFromString(a.trim(), 'text/html').body;
+    const d2 = parser.parseFromString(b.trim(), 'text/html').body;
+    d1.normalize();
+    d2.normalize();
+    return d1.isEqualNode(d2);
+  },
   clearInitValue (qn) {
     store.initValues[qn] = {};
   },
@@ -1034,7 +1085,10 @@ export const actions = {
           } else if (el.type === 'file') {
             thisChanged = false;
           } else {
-            if (el.value.trim() !== actions.getInitValue(qn, el.name) && el.value.trim() !== '') {
+            const curVal = el.value.trim();
+            if (curVal !== '' && curVal !== actions.getInitValue(qn, el.name) &&
+              !(el.tagName === 'TEXTAREA' && actions.htmlEquivalent(curVal, actions.getInitValue(qn, el.name)))
+            ) {
               thisChanged = true;
             }
           }
@@ -1125,16 +1179,26 @@ export const actions = {
         data.questions[i].canretry = (thisq.try < thisq.tries_max);
         data.questions[i].canretry_primary = data.questions[i].canretry;
         data.questions[i].tries_remaining = thisq.tries_max - thisq.try;
+        delete data.questions[i].tries_remaining_range;
+        // whether any part with value has been tried; question-level try
+        // is the min over parts, so is 0 until all parts are tried
+        data.questions[i].some_parts_tried = false;
         if (!data.questions[i].did_jump_to_ans && thisq.hasOwnProperty('parts')) {
           let trymin = 1e10;
           let trymax = 0;
           let canretrydet = false;
-          for (const pn in thisq.parts) {
-            const remaining = thisq.tries_max - thisq.parts[pn].try;
+          let canretryany = false;
+          let sometried = false;
+          // before any tries, parts only has part 0; with per-part try
+          // limits, this includes the untried parts too
+          const parts = detailParts(thisq);
+          for (const pn in parts) {
+            const part = parts[pn];
+            const remaining = partTriesMax(thisq, pn) - part.try;
             const parthasnoval = (thisq.hasOwnProperty('answeights') &&
              parseFloat(thisq.answeights[pn]) === 0) ||
-              (thisq.parts[pn].hasOwnProperty('points_possible') &&
-              parseFloat(thisq.parts[pn].points_possible) === 0);
+              (part.hasOwnProperty('points_possible') &&
+              parseFloat(part.points_possible) === 0);
             // fixed for if answeights[0] = 0 on first load
             if (remaining < trymin && (!parthasnoval || (parseInt(pn) === 0 && parseInt(thisq.try) === 0))) {
               trymin = remaining;
@@ -1142,16 +1206,29 @@ export const actions = {
             if (remaining > trymax && (!parthasnoval || (parseInt(pn) === 0 && parseInt(thisq.try) === 0))) {
               trymax = remaining;
             }
+            if (remaining > 0 && !parthasnoval) {
+              canretryany = true;
+            }
+            if (part.try > 0 && !parthasnoval) {
+              sometried = true;
+            }
             if (remaining > 0 &&
-              (!thisq.parts[pn].hasOwnProperty('rawscore') ||
-                thisq.parts[pn].rawscore < 1 ||
-                thisq.parts[pn].req_manual
+              (!part.hasOwnProperty('rawscore') ||
+                part.rawscore < 1 ||
+                part.req_manual
               )
             ) {
               canretrydet = true;
             }
           }
           data.questions[i].canretry_primary = canretrydet;
+          data.questions[i].some_parts_tried = sometried;
+          if (thisq.tries_max_parts) {
+            // per-part try limits: question-level try (the min over parts)
+            // can't be compared against tries_max
+            data.questions[i].canretry = canretryany;
+            data.questions[i].tries_remaining = trymax;
+          }
           if (trymin !== trymax) {
             data.questions[i].tries_remaining_range = [trymin, trymax];
           }
@@ -1164,7 +1241,7 @@ export const actions = {
           data.questions[i].regens_remaining = 0;
         }
         data.questions[i].has_details = (thisq.hasOwnProperty('parts') && (
-          thisq.parts.length > 1 || (
+          detailParts(thisq).length > 1 || (
             thisq.parts[0].hasOwnProperty('penalties') &&
             thisq.parts[0].penalties.length > 0
           ))
@@ -1183,16 +1260,13 @@ export const actions = {
         ) {
           data.questions[i].jsparams.hasseqnext = false;
         }
-        if (!store.lastLoaded[i]) {
-          store.lastLoaded[i] = new Date();
-        }
       }
     }
     if (data.hasOwnProperty('showscores')) {
       data.show_scores_during = (data.showscores === 'during');
     }
     if (data.hasOwnProperty('timelimit_expiresin')) {
-      window.clearTimeout(store.timelimit_timer);
+      window.clearTimeout(timelimitTimer);
       const now = new Date().getTime();
       const expires = data.timelimit_expiresin * 1000;
       const grace = data.timelimit_gracein * 1000;
@@ -1202,14 +1276,14 @@ export const actions = {
       data.timelimit_local_grace = grace > 0 ? now + grace : 0;
       store.timelimit_restricted = 0;
       if (expires > 0) {
-        store.timelimit_timer = setTimeout(() => { this.handleTimelimitUp(); }, grace > 0 ? grace : expires);
+        timelimitTimer = setTimeout(() => { this.handleTimelimitUp(); }, grace > 0 ? grace : expires);
         store.timelimit_expired = false;
         store.timelimit_grace_expired = false;
       } else {
         store.timelimit_expired = true;
         store.timelimit_grace_expired = true;
         if (grace > 0) {
-          store.timelimit_timer = setTimeout(() => { this.handleTimelimitUp(); }, grace);
+          timelimitTimer = setTimeout(() => { this.handleTimelimitUp(); }, grace);
           store.timelimit_grace_expired = false;
         }
       }
