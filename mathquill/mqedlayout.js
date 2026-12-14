@@ -1,672 +1,495 @@
 /*
-  This object contains the layouts we'll be using. These are exposed by the
-  getLayoutstyle and getLayout functions it returns.
-  We'll pass those functions to the MQeditor in the config.
+  Builds the MathQuill equation editor palette layouts exposed via myMQeditor
+  and registered with MQeditor.setConfig below.
+
+  Structure:
+    1. B              - Single catalog of reusable button definitions.
+    2. Layout helpers - spacer(), btn(), key(), plain(), rowGroup(), makeTab().
+    3. parseContext() - Parses data-mq / data-mq-vars / layoutstyle once.
+    4. Section & tab builders - Compose each tab/group cleanly from context
+       instead of cloning a monolithic layout and patching by array index.
  */
 var myMQeditor = (function($) {
-  var mobileLayout3 = {
-    tabs: [
-      {
-        p: 'Basic',
-        enabled: true,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 2,
-            contents: [
-              {l:'\\left(\\right)', c:'i', w:'()',a:_('parentheses'), pr:'<span class="mq-non-leaf"><span class="mq-scaled mq-paren" style="transform: scale(1, 1.2);">(</span><span class="mq-non-leaf mq-empty"></span><span class="mq-scaled mq-paren" style="transform: scale(1, 1.2);">)</span></span>'},
-              {l:'x^{}', c:'t', w:'^', nb:1, a:_('exponent'), pr:'<var>x</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup mq-empty"></span></span>'},
-              {l:'\\pi', nb:1, a:_('pi'),pr:'<span class="mq-nonSymbola">π</span>'},
-              {l:'\\sqrt{}', c:'c', w:'sqrt', nb:1, a:_('square root'),pr:'<span class="mq-non-leaf mq-sqrt-container"><span class="mq-scaled mq-sqrt-prefix"><svg preserveAspectRatio="none" viewBox="0 0 32 54"><path d="M0 33 L7 27 L12.5 47 L13 47 L30 0 L32 0 L13 54 L11 54 L4.5 31 L0 33"></path></svg></span><span class="mq-non-leaf mq-sqrt-stem mq-empty"></span></span>'},
-              {l:'x_{}', c:'t', w:'_', nb:1, a:_('subscript'), pr:'<var>x</var><span class="mq-supsub mq-non-leaf"><span class="mq-sub mq-empty"></span></span>'},
-              {l:'\\sqrt[n]{}', c:'c', w:'nthroot', nb:1, a:_('nth root'),pr:'<span class="mq-nthroot-container mq-non-leaf"><sup class="mq-nthroot mq-non-leaf"><var>n</var></sup><span class="mq-scaled mq-sqrt-container"><span class="mq-sqrt-prefix mq-scaled"><svg preserveAspectRatio="none" viewBox="0 0 32 54"><path d="M0 33 L7 27 L12.5 47 L13 47 L30 0 L32 0 L13 54 L11 54 L4.5 31 L0 33"></path></svg></span><span class="mq-sqrt-stem mq-non-leaf mq-empty"></span></span></span>'},
-              {p:'DNE', 'sm':2},
-              {l:'\\left|\\right|', c:'i', w:'||', a:_('absolute value')},
-            ]
-          },
-          {s:.1},
-          {
-            flow: 'row',
-            s:4,
-            contents: [
-              {b:'7'},
-              {b:'8'},
-              {b:'9'},
-              {l:'\\frac{}{}', c:'t', w:'/', a:_('fraction'),pr:'<span class="mq-fraction mq-non-leaf"><span class="mq-numerator mq-empty"></span><span class="mq-denominator mq-empty"></span><span style="display:inline-block;width:0">&#8203;</span></span>'},
-              {b:'4'},
-              {b:'5'},
-              {b:'6'},
-              {b:'*'},
-              {b:'1'},
-              {b:'2'},
-              {b:'3'},
-              {b:'-'},
-              {b:'0'},
-              {b:'.'},
-              {s:1},
-              {b:'+'},
-            ]
-          },
-          {s:.1},
-          {
-            flow: 'row',
-            s:2,
-            contents: [
-              {s:.5},
-              {b:'&uarr;', c:'k', w:'Up', a:_('Move up')},
-              {s:.5},
-              {b:'&larr;', c:'k', w:'Left', a:_('Move left')},
-              {b:'&rarr;', c:'k', w:'Right', a:_('Move right')},
-              {s:.5},
-              {b:'&darr;', c:'k', w:'Down', a:_('Move down')},
-              {s:.5},
-              {b:'&#x232B;', s:2, c:'k', w:'Backspace', a:_('Backspace')},
-            ]
-          }
-        ]
-      },
-      {
-        p:'Funcs',
-        enabled: false,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 4,
-            contents: [
-              {l:'\\log', c:'f', op:1, a:_('log')},
-              {l:'\\ln', c:'f', op:1, a:_('natural log')},
-              {l:'\\log_{}', c:'f', a:_('log with base'),  pr:'<var class="mq-operator-name">log</var><span class="mq-supsub mq-non-leaf"><span class="mq-sub mq-empty"></span></span>'},
-              {l:'e^{}', c:'t', w:'e^', a:_('e to power'), pr:'<var>e</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup mq-empty"></span></span>'},
-            ]
-          }
-        ]
-      },
-      {
-        p:'Trig',
-        enabled: false,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 6,
-            contents: [
-              {l:'\\sin', c:'f', op:1, a:_('sine')},
-              {l:'\\cos', c:'f', op:1, a:_('cosine')},
-              {l:'\\tan', c:'f', op:1, a:_('tangent')},
-              {l:'\\sec', c:'f', op:1, a:_('secant')},
-              {l:'\\csc', c:'f', op:1, a:_('cosecant')},
-              {l:'\\cot', c:'f', op:1, a:_('cotangent')},
-              {l:'\\sin^{-1}', c:'f', a:_('arc sine'), pr:'<var class="mq-operator-name">sin</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup">−1</span></span>'},
-              {l:'\\cos^{-1}', c:'f', a:_('arc cosine'), pr:'<var class="mq-operator-name">cos</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup">−1</span></span>'},
-              {l:'\\tan^{-1}', c:'f', a:_('arc tangent'), pr:'<var class="mq-operator-name">tan</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup">−1</span></span>'},
-              {l:'\\sinh', c:'f', a:_('hyperbolic sin'), op:1},
-              {l:'\\cosh', c:'f', a:_('hyperbolic cosine'), op:1},
-              {l:'\\tanh', c:'f', a:_('hyperbolic tangent'), op:1},
-              {l:'\\pi', nb:1, a:_('pi'), pr:'<span class="mq-nonSymbola">π</span>'},
-              {s:1},
-              {s:4}
-            ]
-          }
-        ]
-      },
-      {
-        p:'Inequality',
-        enabled: false,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 4,
-            contents: [
-              {l:'\\lt', a:_('less than'), pr:'<span class="mq-binary-operator">&lt;</span>'},
-              {l:'\\gt', a:_('greater than'), pr:'<span class="mq-binary-operator">&gt;</span>'},
-              {l:'\\le', a:_('less than or equal'), pr:'<span class="mq-binary-operator">&le;</span>'},
-              {l:'\\ge', a:_('greater than or equal'), pr:'<span class="mq-binary-operator">&ge;</span>'},
-              {l:'\\ne', a:_('not equal'), pr:'<span class="mq-binary-operator">&ne;</span>'},
-              {p:'or', c:'w', w:'\\text{ or }'},
-              {p:'DNE', 'sm':2},
-              {p:'all reals', c:'w', w:'\\text{all reals}', 'sm':2}
-            ]
-          }
-        ]
-      },
-      {
-        p:'Interval',
-        enabled: false,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 4,
-            contents: [
-              {l:'\\left(\\right)', c:'i', a:_('left and right parentheses'), w:'()'},
-              {l:'\\left[\\right]', c:'i', a:_('left and right brackets'), w:'[]'},
-              {l:'\\left(\\right]', c:'i', a:_('left parenthesis, right bracket'), w:'(]'},
-              {l:'\\left[\\right)', c:'i', a:_('left bracket, right parenthesis'), w:'[)'},
-              {l:'\\infty', a:_('infinity'),pr:'<span>∞</span>'},
-              {l:'-\\infty', c:'w', w:'-\\infty', a:_('negative infinity'),pr:'<span>−∞</span>'},
-              {l:'\\cup', a:_('union'),pr:'<span class="mq-binary-operator">∪</span>'},
-              {s:1}
-            ]
-          }
-        ]
-      },
-      {
-        p:'Matrix',
-        sm: 1,
-        enabled: false,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 6,
-            contents: [
-              {p:'2×1', c:'w', a:_('2 by 1 matrix'), w:'\\begin{bmatrix}\\\\\\end{bmatrix}'},
-              {p:'2×2', c:'w', a:_('2 by 2 matrix'),w:'\\begin{bmatrix}&\\\\&\\end{bmatrix}'},
-              {p:'2×3', c:'w', a:_('2 by 3 matrix'),w:'\\begin{bmatrix}&&\\\\&&\\end{bmatrix}'},
-              {p:'3×1', c:'w', a:_('3 by 1 matrix'),w:'\\begin{bmatrix}\\\\\\\\\\end{bmatrix}'},
-              {p:'3×3', c:'w', a:_('3 by 3 matrix'),w:'\\begin{bmatrix}&&\\\\&&\\\\&&\\end{bmatrix}'},
-              {p:'3×4', c:'w', a:_('3 by 4 matrix'),w:'\\begin{bmatrix}&&&\\\\&&&\\\\&&&\\end{bmatrix}'},
-              {p:'+Col', c:'m', a:_('add column'),w:'addColumn'},
-              {p:'-Col', c:'m', a:_('delete column'),w:'deleteColumn'},
-              {p:'+Row', c:'m', a:_('add row'),w:'addRow'},
-              {p:'-Row', c:'m', a:_('add column'),w:'deleteRow'}
-            ]
-          }
-        ]
-      },
-      {
-        p:'=<%',
-        enabled: true,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 5,
-            contents: [
-              {p:'[', a:_('left bracket'),s:.5},
-              {p:']', a:_('right bracket'),s:.5},
-              {p:'{', a:_('left brace'),s:.5},
-              {p:'}', a:_('right brace'),s:.5},
-              {p:'(', a:_('left parenthesis'),s:.5},
-              {p:')', a:_('right parenthesis'),s:.5},
-              {l:'\\left\\langle\\right\\rangle', c:'i', a:_('vector brackets'),w:['\\left\\langle','\\right\\rangle']},
-              {l:'\\left|\\right|', c:'i', a:_('absolute value'),w:'||'},
-              {p:'='},
-              {l:'\\lt', a:_('less than'),pr:'<span class="mq-binary-operator">&lt;</span>'},
-              {l:'\\gt', a:_('greater than'),pr:'<span class="mq-binary-operator">&gt;</span>'},
-              {l:'\\le', a:_('less than or equal'),pr:'<span class="mq-binary-operator">&le;</span>'},
-              {l:'\\ge', a:_('greater than or equal'),pr:'<span class="mq-binary-operator">&ge;</span>'},
-              {p:'%', a:_('percent')},
-              {p:',', a:_('comma')},
-              {l:'\\infty',a:_('infinity'),pr:'<span>∞</span>'},
-              {p:'!', a:_('exclamation point')},
-              {p:'?', a:_('question mark')}
-            ]
-          }
-        ]
-      },
-      {
-        p:'ABC',
-        enabled: true,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 10,
-            contents: [
-              {p:'q'},{p:'w'},{p:'e'},{p:'r'},{p:'t'},
-              {p:'y'},{p:'u'},{p:'i'},{p:'o'},{p:'p'},
-              {s:.5},{p:'a'},{p:'s'},{p:'d'},{p:'f'},{p:'g'},
-              {p:'h'},{p:'j'},{p:'k'},{p:'l'},{s:.5},
-              {b:'&#8679;', c:'shift', a:_('capitalize'),  s:1.5},
-              {p:'z'},{p:'x'},{p:'c'},{p:'v'},{p:'b'},
-              {p:'n'},{p:'m'},
-              {b:'&#x232B;', c:'k', w:'Backspace', a:_('backspace'), s:1.5},
-              {p:'%', a:_('percent')},
-              {p:',', a:_('comma')},
-              {p:'Space', s:5, c:'t', w:' '},
-              {p:'.'},
-              {b:'&larr;', c:'k', w:'Left', a:_('move left')},
-              {b:'&rarr;', c:'k', w:'Right', a:_('move right')}
-            ]
-          }
-        ]
-      }
-    ]
+  var SVG_SQRT = '<svg preserveAspectRatio="none" viewBox="0 0 32 54"><path d="M0 33 L7 27 L12.5 47 L13 47 L30 0 L32 0 L13 54 L11 54 L4.5 31 L0 33"></path></svg>';
+
+  var B = {
+    // Core math structures & symbols
+    frac:        { l: '\\frac{}{}', c: 't', w: '/', a: _('fraction'), pr: '<span class="mq-fraction mq-non-leaf"><span class="mq-numerator mq-empty"></span><span class="mq-denominator mq-empty"></span><span style="display:inline-block;width:0">&#8203;</span></span>' },
+    fracN:       { l: '\\frac{n}{}', c: 't', w: '/', a: _('fraction'), pr: '<span class="mq-fraction mq-non-leaf"><span class="mq-numerator"><var>n</var></span><span class="mq-denominator mq-empty"></span><span style="display:inline-block;width:0">&#8203;</span></span>' },
+    fracNew:     { l: '\\frac{}{}', c: 'c', w: '\\frac', a: _('new fraction'), pr: '<span class="mq-fraction mq-non-leaf"><span class="mq-numerator mq-empty"></span><span class="mq-denominator mq-empty"></span><span style="display:inline-block;width:0">&#8203;</span></span>' },
+    exp:         { l: 'x^{}', c: 't', w: '^', a: _('exponent'), pr: '<var>x</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup mq-empty"></span></span>' },
+    sub:         { l: 'x_{}', c: 't', w: '_', a: _('subscript'), pr: '<var>x</var><span class="mq-supsub mq-non-leaf"><span class="mq-sub mq-empty"></span></span>' },
+    sqrt:        { l: '\\sqrt{}', c: 'c', w: 'sqrt', a: _('square root'), pr: '<span class="mq-non-leaf mq-sqrt-container"><span class="mq-scaled mq-sqrt-prefix">' + SVG_SQRT + '</span><span class="mq-non-leaf mq-sqrt-stem mq-empty"></span></span>' },
+    nthroot:     { l: '\\sqrt[n]{}', c: 'c', w: 'nthroot', a: _('nth root'), pr: '<span class="mq-nthroot-container mq-non-leaf"><sup class="mq-nthroot mq-non-leaf"><var>n</var></sup><span class="mq-scaled mq-sqrt-container"><span class="mq-sqrt-prefix mq-scaled">' + SVG_SQRT + '</span><span class="mq-sqrt-stem mq-non-leaf mq-empty"></span></span></span>' },
+    parens:      { l: '\\left(\\right)', c: 'i', w: '()', a: _('parentheses'), pr: '<span class="mq-non-leaf"><span class="mq-scaled mq-paren" style="transform: scale(1, 1.2);">(</span><span class="mq-non-leaf mq-empty"></span><span class="mq-scaled mq-paren" style="transform: scale(1, 1.2);">)</span></span>' },
+    abs:         { l: '\\left|\\right|', c: 'i', w: '||', a: _('absolute value') },
+    braces:      { l: '\\lbrace{\\rbrace}', c: 'i', w: ['\\left\\{', '\\right\\}'], a: _('braces') },
+    vecBrackets: { l: '\\left\\langle\\right\\rangle', c: 'i', w: ['\\left\\langle', '\\right\\rangle'], a: _('vector brackets') },
+    pi:          { l: '\\pi', a: _('pi'), pr: '<span class="mq-nonSymbola">π</span>' },
+    inf:         { l: '\\infty', a: _('infinity'), pr: '<span>∞</span>' },
+    negInf:      { l: '-\\infty', c: 'w', w: '-\\infty', a: _('negative infinity'), pr: '<span>−∞</span>' },
+    dne:         { p: 'DNE', sm: 2 },
+    pm:          { l: '\\pm', a: _('plus or minus'), pr: '<span class="mq-binary-operator">&plusmn;</span>' },
+    degree:      { l: '\\degree', a: _('degrees') },
+
+    // Navigation & editing
+    up:    { b: '&uarr;', c: 'k', w: 'Up', a: _('move up') },
+    down:  { b: '&darr;', c: 'k', w: 'Down', a: _('move down') },
+    left:  { b: '&larr;', c: 'k', w: 'Left', a: _('move left') },
+    right: { b: '&rarr;', c: 'k', w: 'Right', a: _('move right') },
+    bksp:  { b: '&#x232B;', c: 'k', w: 'Backspace', a: _('backspace') },
+    shift: { b: '&#8679;', c: 'shift', a: _('capitalize'), s: 1.5 },
+
+    // Functions
+    log:     { l: '\\log', c: 'f', op: 1, a: _('log') },
+    ln:      { l: '\\ln', c: 'f', op: 1, a: _('natural log') },
+    logBase: { l: '\\log_{}', c: 'f', a: _('log with base'), pr: '<var class="mq-operator-name">log</var><span class="mq-supsub mq-non-leaf"><span class="mq-sub mq-empty"></span></span>' },
+    expE:    { l: 'e^{}', c: 't', w: 'e^', a: _('e to a power'), pr: '<var>e</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup mq-empty"></span></span>' },
+
+    // Trig
+    sin:  { l: '\\sin', c: 'f', op: 1, a: _('sine') },
+    cos:  { l: '\\cos', c: 'f', op: 1, a: _('cosine') },
+    tan:  { l: '\\tan', c: 'f', op: 1, a: _('tangent') },
+    sec:  { l: '\\sec', c: 'f', op: 1, a: _('secant') },
+    csc:  { l: '\\csc', c: 'f', op: 1, a: _('cosecant') },
+    cot:  { l: '\\cot', c: 'f', op: 1, a: _('cotangent') },
+    asin: { l: '\\sin^{-1}', c: 'f', a: _('arcsine'), pr: '<var class="mq-operator-name">sin</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup">−1</span></span>' },
+    acos: { l: '\\cos^{-1}', c: 'f', a: _('arccosine'), pr: '<var class="mq-operator-name">cos</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup">−1</span></span>' },
+    atan: { l: '\\tan^{-1}', c: 'f', a: _('arctangent'), pr: '<var class="mq-operator-name">tan</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup">−1</span></span>' },
+    sinh: { l: '\\sinh', c: 'f', op: 1, a: _('hyperbolic sine') },
+    cosh: { l: '\\cosh', c: 'f', op: 1, a: _('hyperbolic cosine') },
+    tanh: { l: '\\tanh', c: 'f', op: 1, a: _('hyperbolic tangent') },
+
+    // Inequalities
+    lt:       { l: '\\lt', a: _('less than'), pr: '<span class="mq-binary-operator">&lt;</span>' },
+    gt:       { l: '\\gt', a: _('greater than'), pr: '<span class="mq-binary-operator">&gt;</span>' },
+    le:       { l: '\\le', a: _('less than or equal'), pr: '<span class="mq-binary-operator">&le;</span>' },
+    ge:       { l: '\\ge', a: _('greater than or equal'), pr: '<span class="mq-binary-operator">&ge;</span>' },
+    ne:       { l: '\\ne', a: _('not equal'), pr: '<span class="mq-binary-operator">&ne;</span>' },
+    orWord:   { p: 'or', c: 'w', w: '\\text{ or }' },
+    allReals: { p: 'all reals', c: 'w', w: '\\text{all reals}', sm: 2 },
+
+    // Intervals
+    intOO: { l: '\\left(\\right)', c: 'i', w: '()', a: _('left and right parentheses') },
+    intCC: { l: '\\left[\\right]', c: 'i', w: '[]', a: _('left and right brackets') },
+    intOC: { l: '\\left(\\right]', c: 'i', w: '(]', a: _('left parenthesis, right bracket') },
+    intCO: { l: '\\left[\\right)', c: 'i', w: '[)', a: _('left bracket, right parenthesis') },
+    cup:   { l: '\\cup', a: _('union'), pr: '<span class="mq-binary-operator">∪</span>' },
+
+    // Matrices
+    mat2x1: { p: '2×1', c: 'w', a: _('2 by 1 matrix'), w: '\\begin{bmatrix}\\\\\\end{bmatrix}' },
+    mat2x2: { p: '2×2', c: 'w', a: _('2 by 2 matrix'), w: '\\begin{bmatrix}&\\\\&\\end{bmatrix}' },
+    mat2x3: { p: '2×3', c: 'w', a: _('2 by 3 matrix'), w: '\\begin{bmatrix}&&\\\\&&\\end{bmatrix}' },
+    mat3x1: { p: '3×1', c: 'w', a: _('3 by 1 matrix'), w: '\\begin{bmatrix}\\\\\\\\\\end{bmatrix}' },
+    mat3x3: { p: '3×3', c: 'w', a: _('3 by 3 matrix'), w: '\\begin{bmatrix}&&\\\\&&\\\\&&\\end{bmatrix}' },
+    mat3x4: { p: '3×4', c: 'w', a: _('3 by 4 matrix'), w: '\\begin{bmatrix}&&&\\\\&&&\\\\&&&\\end{bmatrix}' },
+    addCol: { p: '+Col', c: 'm', a: _('add column'), w: 'addColumn' },
+    delCol: { p: '-Col', c: 'm', a: _('delete column'), w: 'deleteColumn' },
+    addRow: { p: '+Row', c: 'm', a: _('add row'), w: 'addRow' },
+    delRow: { p: '-Row', c: 'm', a: _('delete row'), w: 'deleteRow' },
+
+    // Logic
+    vee:     { l: '\\vee', a: _('or'), pr: '<span class="mq-binary-operator">∨</span>' },
+    wedge:   { l: '\\wedge', a: _('and'), pr: '<span class="mq-binary-operator">∧</span>' },
+    oplus:   { l: '\\oplus', a: _('exclusive or'), pr: '<span class="mq-binary-operator">⊕</span>' },
+    neg:     { l: '\\neg', a: _('negation'), pr: '¬' },
+    tilde:   { b: '~', a: _('tilde') },
+    implies: { l: '\\implies', a: _('implies'), pr: '<span class="mq-binary-operator">⇒</span>' },
+    iff:     { l: '\\iff', a: _('if and only if'), pr: '<span class="mq-binary-operator">⇔</span>' },
+
+    // Set expressions
+    cap:        { l: '\\cap', a: _('intersection'), pr: '<span class="mq-binary-operator">∩</span>' },
+    complement: { l: '\\^c', c: 'w', a: _('complement'), pr: '<span class="mq-non-leaf mq-empty mq-empty-box"></span><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sub"><var>c</var></span></span>' },
+    ominus:     { l: '\\ominus', a: _('symmetric difference'), pr: '<span class="mq-binary-operator">⊖</span>' },
+
+    // Chemistry & arrows
+    toArrow: { l: '\\to', a: _('arrow right'), pr: '<span class="mq-binary-operator">→</span>' },
+    eqArrow: { l: '\\rightleftharpoons', a: _('arrow left and right'), pr: '<span class="mq-binary-operator">⇌</span>' },
+
+    // Calculus
+    integral: { l: '\\int', a: _('Integral'), pr: '<span>∫</span>' },
+    defint:   { l: '\\defint', a: _('Definite Integral'), pr: '<span class="mq-int">∫</span><span class="mq-supsub mq-non-leaf mq-int-limits" style="vertical-align:4px;margin-left:1px;"><span class="mq-sup mq-empty" style="height:9px;width:5px;"></span><span class="mq-sub mq-empty" style="margin-top:4px;height:9px;width:5px;margin-left:-.25em"></span></span>' },
+    sum:      { l: '\\sum', a: _('Summation'), pr: '<span>∑</span>' },
+    partial:  { l: '\\partial', a: _('Partial'), pr: '<span>∂</span>' },
+    nabla:    { l: '\\nabla', a: _('Nabla'), pr: '<span>∇</span>' },
+    delta:    { l: '\\Delta', a: _('Delta'), pr: '<span>Δ</span>' },
+    limit:    { l: '\\lim_{}', c: 'f', a: _('Limit'), pr: '<span>lim</span>' },
+    prime:    { b: '\'', a: _('Prime'), r: '<span class="mq-math-mode">′</span>' },
+    cross:    { l: '\\times', a: _('Cross times'), pr: '<span>×</span>' },
+    norm:     { l: '\\left\\lVert\\right\\rVert', c: 'i', a: _('Norm'), w: ['\\left\\lVert', '\\right\\rVert'] }
   };
 
-  var underLayout3 = {
-    tabs: [
-      {
-        p: 'Basic',
-        enabled: true,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 5,
-            contents: [
-              {l:'\\frac{}{}', c:'t', w:'/', a:_('fraction'), pr:'<span class="mq-fraction mq-non-leaf"><span class="mq-numerator mq-empty"></span><span class="mq-denominator mq-empty"></span><span style="display:inline-block;width:0">&#8203;</span></span>'},
-              {l:'x^{}', c:'t', w:'^', nb:1, a:_('exponent'), pr:'<var>x</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup mq-empty"></span></span>'},
-              {l:'x_{}', c:'t', w:'_', nb:1, a:_('subscript'),pr:'<var>x</var><span class="mq-supsub mq-non-leaf"><span class="mq-sub mq-empty"></span></span>'},
-              {l:'\\sqrt{}', c:'c', w:'sqrt', nb:1, a:_('square root'),pr:'<span class="mq-non-leaf mq-sqrt-container"><span class="mq-scaled mq-sqrt-prefix"><svg preserveAspectRatio="none" viewBox="0 0 32 54"><path d="M0 33 L7 27 L12.5 47 L13 47 L30 0 L32 0 L13 54 L11 54 L4.5 31 L0 33"></path></svg></span><span class="mq-non-leaf mq-sqrt-stem mq-empty"></span></span>'},
-              {l:'\\sqrt[n]{}', c:'c', w:'nthroot', nb:1, a:_('nth root'),pr:'<span class="mq-nthroot-container mq-non-leaf"><sup class="mq-nthroot mq-non-leaf"><var>n</var></sup><span class="mq-scaled mq-sqrt-container"><span class="mq-sqrt-prefix mq-scaled"><svg preserveAspectRatio="none" viewBox="0 0 32 54"><path d="M0 33 L7 27 L12.5 47 L13 47 L30 0 L32 0 L13 54 L11 54 L4.5 31 L0 33"></path></svg></span><span class="mq-sqrt-stem mq-non-leaf mq-empty"></span></span></span>'},
-              {l:'\\left(\\right)', c:'i', a:_('parentheses'),w:'()'},
-              {l:'\\left|\\right|', c:'i', a:_('absolute value'),w:'||'},
-              {l:'\\pi', nb:1, a:_('pi'),pr:'<span class="mq-nonSymbola">π</span>'},
-              {l:'\\infty',a:_('infinity'),pr:'<span>∞</span>'},
-              {p:'DNE', 'sm':2}
-            ]
-          },
-          {s:.1},
-          {
-            flow: 'row',
-            s:2,
-            contents: [
-              {b:'&uarr;', c:'k', a:_('move up'),w:'Up'},
-              {b:'&darr;', c:'k', a:_('move down'),w:'Down'},
-              {b:'&larr;', c:'k', a:_('move left'),w:'Left'},
-              {b:'&rarr;', c:'k', a:_('move right'),w:'Right'},
-              {b:'&#x232B;', s:2, c:'k', a:_('backspace'),w:'Backspace'},
-            ]
-          }
-        ]
-      },
-      {
-        p:'Funcs',
-        enabled: false,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 4,
-            contents: [
-              {l:'\\log', c:'f', op:1},
-              {l:'\\ln', c:'f', a:_('natural log'),op:1},
-              {l:'\\log_{}', c:'f', a:_('log with base'),pr:'<var class="mq-operator-name">log</var><span class="mq-supsub mq-non-leaf"><span class="mq-sub mq-empty"></span></span>'},
-              {l:'e^{}', c:'t', w:'e^', a:_('e to a power'),pr:'<var>e</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup mq-empty"></span></span>'},
-            ]
-          }
-        ]
-      },
-      {
-        p:'Trig',
-        enabled: false,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 6,
-            contents: [
-              {l:'\\sin', c:'f', a:_('sine'),op:1},
-              {l:'\\cos', c:'f', a:_('cosine'),op:1},
-              {l:'\\tan', c:'f', a:_('tangent'),op:1},
-              {l:'\\sec', c:'f', a:_('secant'),op:1},
-              {l:'\\csc', c:'f', a:_('cosecant'),op:1},
-              {l:'\\cot', c:'f', a:_('cotangent'),op:1},
-              {l:'\\sin^{-1}', c:'f', a:_('arcsine'),pr:'<var class="mq-operator-name">sin</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup">−1</span></span>'},
-              {l:'\\cos^{-1}', c:'f', a:_('arccosine'),pr:'<var class="mq-operator-name">cos</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup">−1</span></span>'},
-              {l:'\\tan^{-1}', c:'f', a:_('arctangent'),pr:'<var class="mq-operator-name">tan</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup">−1</span></span>'},
-              {l:'\\sinh', c:'f', a:_('hyperbolic sine'),op:1},
-              {l:'\\cosh', c:'f', a:_('hyperbolic cosine'),op:1},
-              {l:'\\tanh', c:'f', a:_('hyperbolic tangent'),op:1},
-              {l:'\\pi', nb:1, a:_('pi'),pr:'<span class="mq-nonSymbola">π</span>'},
-              {s:1},
-              {s:4}
-            ]
-          }
-        ]
-      },
-      {
-        p:'Inequality',
-        enabled: false,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 4,
-            contents: [
-                {l:'\\lt', a:_('less than'), pr:'<span class="mq-binary-operator">&lt;</span>'},
-                {l:'\\gt', a:_('greater than'), pr:'<span class="mq-binary-operator">&gt;</span>'},
-                {l:'\\le', a:_('less than or equal'), pr:'<span class="mq-binary-operator">&le;</span>'},
-                {l:'\\ge', a:_('greater than or equal'), pr:'<span class="mq-binary-operator">&ge;</span>'},
-                {l:'\\ne', a:_('not equal'), pr:'<span class="mq-binary-operator">&ne;</span>'},
-                {p:'or', c:'w', w:'\\text{ or }'},
-                {p:'DNE', 'sm':2},
-                {p:'all reals', c:'w', w:'\\text{all reals}', 'sm':2}  
-            ]
-          }
-        ]
-      },
-      {
-        p:'Interval',
-        enabled: false,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 4,
-            contents: [
-              {l:'\\left(\\right)', c:'i', a:_('left and right parentheses'), w:'()'},
-              {l:'\\left[\\right]', c:'i', a:_('left and right brackets'), w:'[]'},
-              {l:'\\left(\\right]', c:'i', a:_('left parenthesis, right bracket'), w:'(]'},
-              {l:'\\left[\\right)', c:'i', a:_('left bracket, right parenthesis'), w:'[)'},
-              {l:'\\infty', a:_('infinity'),pr:'<span>∞</span>'},
-              {l:'-\\infty', c:'w', w:'-\\infty', a:_('negative infinity'),pr:'<span>−∞</span>'},
-              {l:'\\cup', a:_('union'),pr:'<span class="mq-binary-operator">∪</span>'},
-              {s:1}
-            ]
-          }
-        ]
-      },
-      {
-        p:'Matrix',
-        sm: 1,
-        enabled: false,
-        tabcontent: [
-          {
-            flow: 'row',
-            s: 6,
-            contents: [
-              {p:'2×1', c:'w', a:_('2 by 1 matrix'), w:'\\begin{bmatrix}\\\\\\end{bmatrix}'},
-              {p:'2×2', c:'w', a:_('2 by 2 matrix'),w:'\\begin{bmatrix}&\\\\&\\end{bmatrix}'},
-              {p:'2×3', c:'w', a:_('2 by 3 matrix'),w:'\\begin{bmatrix}&&\\\\&&\\end{bmatrix}'},
-              {p:'3×1', c:'w', a:_('3 by 1 matrix'),w:'\\begin{bmatrix}\\\\\\\\\\end{bmatrix}'},
-              {p:'3×3', c:'w', a:_('3 by 3 matrix'),w:'\\begin{bmatrix}&&\\\\&&\\\\&&\\end{bmatrix}'},
-              {p:'3×4', c:'w', a:_('3 by 4 matrix'),w:'\\begin{bmatrix}&&&\\\\&&&\\\\&&&\\end{bmatrix}'},
-              {p:'+Col', c:'m', a:_('add column'),w:'addColumn'},
-              {p:'-Col', c:'m', a:_('delete column'),w:'deleteColumn'},
-              {p:'+Row', c:'m', a:_('add row'),w:'addRow'},
-              {p:'-Row', c:'m', a:_('add column'),w:'deleteRow'}
-            ]
-          }
-        ]
-      }
-    ]
-  };
-  var underLayout2 = {
-    flow: 'row',
-    contents: [
-      {
-        flow: 'col',
-        s: 2,
-        contents: [
-        ]
-      },
-      {s:.1},
-      {
-        flow: 'row',
-        s: 5,
-        contents: [
-          {l:'\\frac{}{}', c:'t', w:'/', a:_('fraction'), pr:'<span class="mq-fraction mq-non-leaf"><span class="mq-numerator mq-empty"></span><span class="mq-denominator mq-empty"></span><span style="display:inline-block;width:0">&#8203;</span></span>'},
-          {l:'x^{}', c:'t', w:'^', nb:1, a:_('exponent'), pr:'<var>x</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup mq-empty"></span></span>'},
-          {l:'x_{}', c:'t', w:'_', nb:1, a:_('subscript'),pr:'<var>x</var><span class="mq-supsub mq-non-leaf"><span class="mq-sub mq-empty"></span></span>'},
-          {l:'\\sqrt{}', c:'c', w:'sqrt', nb:1, a:_('square root'),pr:'<span class="mq-non-leaf mq-sqrt-container"><span class="mq-scaled mq-sqrt-prefix"><svg preserveAspectRatio="none" viewBox="0 0 32 54"><path d="M0 33 L7 27 L12.5 47 L13 47 L30 0 L32 0 L13 54 L11 54 L4.5 31 L0 33"></path></svg></span><span class="mq-non-leaf mq-sqrt-stem mq-empty"></span></span>'},
-          {l:'\\sqrt[n]{}', c:'c', w:'nthroot', nb:1, a:_('nth root'),pr:'<span class="mq-nthroot-container mq-non-leaf"><sup class="mq-nthroot mq-non-leaf"><var>n</var></sup><span class="mq-scaled mq-sqrt-container"><span class="mq-sqrt-prefix mq-scaled"><svg preserveAspectRatio="none" viewBox="0 0 32 54"><path d="M0 33 L7 27 L12.5 47 L13 47 L30 0 L32 0 L13 54 L11 54 L4.5 31 L0 33"></path></svg></span><span class="mq-sqrt-stem mq-non-leaf mq-empty"></span></span></span>'},
-          {l:'\\left(\\right)', c:'i', a:_('parentheses'),w:'()'},
-          {l:'\\left|\\right|', c:'i', a:_('absolute value'),w:'||'},
-          {l:'\\pi', nb:1, a:_('pi'),pr:'<span class="mq-nonSymbola">π</span>'},
-          {l:'\\infty',a:_('infinity'),pr:'<span>∞</span>'},
-          {p:'DNE', 'sm':2}
-        ]
-      },
-      {s:.1},
-      {
-        flow: 'row',
-        s:2,
-        contents: [
-          {b:'&uarr;', c:'k', a:_('move up'),w:'Up'},
-          {b:'&darr;', c:'k', a:_('move down'),w:'Down'},
-          {b:'&larr;', c:'k', a:_('move left'),w:'Left'},
-          {b:'&rarr;', c:'k', a:_('move right'),w:'Right'},
-          {b:'&#x232B;', s:2, c:'k', a:_('backspace'),w:'Backspace'},
-        ]
-      }
-    ]
-  };
-
-
-  function getLayout(el, layoutstyle) {
-    var baseid = el.id.substring(8);
-    var textel = $('#'+baseid);
-    //TODO: fix this - need to get from params
-    var vars = textel.attr("data-mq-vars") || '';
-    vars = (vars=='') ? [] : vars.split(/,/);
-    var calcformat = textel.attr("data-mq") || '';
-    var qtype = calcformat.split(/,/)[0];
-    var baselayout = [];
-    if (layoutstyle === 'OSK') {
-      baselayout = $.extend(true, [], mobileLayout3);
-      if (calcformat.match(/\bdecimal/) && qtype != 'numfunc') {
-        baselayout.tabs[0].tabcontent[0].s = 1;
-        baselayout.tabs[0].tabcontent[0].contents = [
-          {l:'\\infty',pr:'<span>∞</span>',a:_('infinity')},
-          {p:'DNE', 'sm':2},
-        ];
-        baselayout.tabs[0].tabcontent[2] = {
-          flow:'row',
-          s:4,
-          contents: [
-            {b:'7'},
-            {b:'8'},
-            {b:'9'},
-            {s:1},
-            {b:'4'},
-            {b:'5'},
-            {b:'6'},
-            {s:1},
-            {b:'1'},
-            {b:'2'},
-            {b:'3'},
-            {b:'-'},
-            {b:'0'},
-            {'b':'.'},
-            (calcformat.match(/(list|set\b)/) ||
-            qtype.match(/(ntuple|interval)/)) ? {'b':','} : {s:1},
-            ((qtype === 'calcntuple' && !calcformat.match(/vector/)) ||
-              calcformat.match(/point/)) ? {l:'\\left(\\right)', c:'t', w:'(',a:_('parentheses')} : {s:1}
-          ]
-        };
-      } else if (calcformat.match(/(fraction|mixednumber|fracordec)/) && qtype != 'numfunc') {
-        baselayout.tabs[0].tabcontent[0].s = 1;
-        baselayout.tabs[0].tabcontent[0].contents = [
-          {l:'\\frac{n}{}', c:'t', w:'/',a:_('fraction'), pr:'<span class="mq-fraction mq-non-leaf"><span class="mq-numerator"><var>n</var></span><span class="mq-denominator mq-empty"></span><span style="display:inline-block;width:0">&#8203;</span></span>'},
-          {l:'\\frac{}{}', c:'c', w:'\\frac',a:_('new fraction'), pr:'<span class="mq-fraction mq-non-leaf"><span class="mq-numerator mq-empty"></span><span class="mq-denominator mq-empty"></span><span style="display:inline-block;width:0">&#8203;</span></span>'},
-          {l:'\\infty',a:_('infinity'),pr:'<span>∞</span>'},
-          {p:'DNE', 'sm':2},
-        ];
-        baselayout.tabs[0].tabcontent[2] = {
-          flow:'row',
-          s:4,
-          contents: [
-            {b:'7'},
-            {b:'8'},
-            {b:'9'},
-            {s:1},
-            {b:'4'},
-            {b:'5'},
-            {b:'6'},
-            {s:1},
-            {b:'1'},
-            {b:'2'},
-            {b:'3'},
-            {b:'-'},
-            {b:'0'},
-            calcformat.match(/fracordec/) ? {'b':'.'} : {s:1},
-            (calcformat.match(/(list|set\b)/) ||
-             qtype.match(/(ntuple|interval)/)) ? {'b':','} : {s:1},
-            ((qtype === 'calcntuple' && !calcformat.match(/vector/)) ||
-              calcformat.match(/point/)) ? {l:'\\left(\\right)', c:'t', w:'(',a:_('parentheses')} :
-              (qtype.match(/complex/) ? {b:'+'} : {s:1})
-          ]
-        };
-      } else {
-        if (calcformat.match(/(list|set\b)/) || qtype.match(/(interval|string|ntuple)/)) {
-          baselayout.tabs[0].tabcontent[2].contents[14] = {'b':','};
-        } else if (calcformat.match(/equation/)) { // replace , with =
-          baselayout.tabs[0].tabcontent[2].contents[14] = {'b':'='};
-        }
-        if (calcformat.match(/nodecimal/)) {
-          baselayout.tabs[0].tabcontent[2].contents[13] = {s:1};
-        }
-      }
-      if (calcformat.match(/allowplusminus/)) {
-        baselayout.tabs[6].tabcontent[0].contents[17] = {l:'\\pm',a:_('plus or minus'), pr:'<span class="mq-binary-operator">&plusmn;</span>'};
-      }
-      if (calcformat.match(/inequality/)) {
-        //baselayout.tabs[6].tabcontent[0].contents[8].s = 0.5;
-        //baselayout.tabs[6].tabcontent[0].contents.splice(9,0,  {l:'\\ne', s:0.5, pr:'<span class="mq-binary-operator">&ne;</span>'});
-        baselayout.tabs[3].p = 'Ineq';
-      }
-    } else {
-      baselayout = $.extend(true, [], underLayout3);
-      if (calcformat.match(/\bdecimal/)) {
-        baselayout.tabs[0].tabcontent[0].s = 3;
-        baselayout.tabs[0].tabcontent[0].contents = [
-          {l:'\\infty',pr:'<span>∞</span>',a:_('infinity')},
-          {p:'DNE', 'sm':2},
-          ((qtype === 'calcntuple' && !calcformat.match(/vector/)) ||
-            calcformat.match(/point/)) ? {l:'\\left(\\right)', c:'t', w:'(',a:_('parentheses')} : {s:1}
-        ];
-      } else if (calcformat.match(/(fraction|mixednumber|fracordec)/)) {
-        baselayout.tabs[0].tabcontent[0].s = 4;
-        baselayout.tabs[0].tabcontent[0].contents = [
-          {l:'\\frac{n}{}', c:'t', w:'/',a:_('fraction'), pr:'<span class="mq-fraction mq-non-leaf"><span class="mq-numerator"><var>n</var></span><span class="mq-denominator mq-empty"></span><span style="display:inline-block;width:0">&#8203;</span></span>'},
-          {l:'\\frac{}{}', c:'c', w:'\\frac',a:_('new fraction'), pr:'<span class="mq-fraction mq-non-leaf"><span class="mq-numerator mq-empty"></span><span class="mq-denominator mq-empty"></span><span style="display:inline-block;width:0">&#8203;</span></span>'},
-          {l:'\\infty',a:_('infinity'),pr:'<span>∞</span>'},
-          {p:'DNE', 'sm':2},
-        ];
-        if ((qtype === 'calcntuple' && !calcformat.match(/vector/)) ||
-          calcformat.match(/point/)) {
-          baselayout.tabs[0].tabcontent[0].contents.push(
-            {l:'\\left(\\right)', c:'t', w:'(',a:_('parentheses')},
-            {s: 3}
-          );
-        }
-      }
-      
-    }
-    if (qtype=='numfunc' && calcformat.match(/inequality/)) {
-      baselayout.tabs[3].enabled = true;
-      baselayout.tabs[3].tabcontent[0].contents.splice(5,3);
-      baselayout.tabs[3].tabcontent[0].s = 5;
-    } else if (qtype=='string' && calcformat.match(/inequality/)) {
-      baselayout.tabs[3].enabled = true;
-    }
-    if (!calcformat.match(/(fraction|mixednumber|fracordec|\bdecimal|logic|setexp|chemeqn)/)) {
-      baselayout.tabs[1].enabled = true;
-      if (!calcformat.match(/notrig/)) {
-        baselayout.tabs[2].enabled = true;
-        if (calcformat.match(/allowdegrees/)) {
-            baselayout.tabs[2].tabcontent[0].contents[13] = {l:'\\degree'};
-        }
-      } else if (calcformat.match(/allowdegrees/)) {
-        baselayout.tabs[2].enabled = true;
-        baselayout.tabs[2].tabcontent[0].contents[13] = {l:'\\degree'};
-        baselayout.tabs[2].tabcontent[0].contents.splice(0,12); // only show pi and degrees
-      }
-    }
-    if (qtype.match(/interval/)) {
-      if (calcformat.match(/inequality/)) {
-        baselayout.tabs[3].enabled = true;
-      } else {
-        baselayout.tabs[4].enabled = true;
-      }
-    } else if ((qtype.match(/matrix/) || calcformat.match(/matrix/)) && !calcformat.match(/matrixsized/)) {
-      baselayout.tabs[5].enabled = true;
-    } else if (calcformat.match(/set\b/)) {
-      baselayout.tabs[0].tabcontent.unshift({
-        flow: 'row',
-        s: 1,
-        contents: [{l:'\\lbrace{\\rbrace}', c:'i', w:['\\left\\{','\\right\\}'],a:_('braces')}]
-      }, {s:.1});
-    } else if (qtype.match(/complex/)) {
-      baselayout.tabs[0].tabcontent.unshift({
-        flow: 'row',
-        s: 1,
-        contents: [{b: calcformat.match(/allowjcomplex/)?'j':'i', v:1}]
-      }, {s:.1});
-    } else if (calcformat.match(/vector/)) {
-      baselayout.tabs[0].tabcontent.unshift({
-        flow: 'row',
-        s: 1,
-        contents: [{l:'\\left\\langle\\right\\rangle', c:'i', w:['\\left\\langle','\\right\\rangle'],a:_('vector brackets')}]
-      }, {s:.1});
-    }
-    if (calcformat.match(/logic/)) {
-        baselayout.tabs[0].p = "Logic";
-        baselayout.tabs[0].tabcontent[0].contents = [
-            {l:'\\vee',pr:'<span class="mq-binary-operator">∨</span>'},
-            {l:'\\wedge',pr:'<span class="mq-binary-operator">∧</span>'},
-            {l:'\\oplus',pr:'<span class="mq-binary-operator">⊕</span>'},
-            {l:'\\left(\\right)',a:_('parentheses'), c:'i', w:'()',pr:'<span class="mq-non-leaf"><span class="mq-scaled mq-paren" style="transform: scale(1, 1.2);">(</span><span class="mq-non-leaf mq-empty"></span><span class="mq-scaled mq-paren" style="transform: scale(1, 1.2);">)</span></span>'},
-            {l:'\\neg',pr:'¬',a:_('negation')},
-            {b:'~',a:_('tilde')},
-            {l:'\\implies',pr:'<span class="mq-binary-operator">⇒</span>'},
-            {l:'\\iff',a:_('if and only if'),pr:'<span class="mq-binary-operator">⇔</span>'}
-        ];
-        if (layoutstyle !== 'OSK') {
-            baselayout.tabs[0].tabcontent[0].s = 4;
-        }
-    }
-    if (calcformat.match(/setexp/)) {
-      baselayout.tabs[0].p = "Set Exp";
-      baselayout.tabs[0].tabcontent[0].contents = [
-          {l:'\\cup',pr:'<span class="mq-binary-operator">∪</span>'},
-          {l:'\\cap',pr:'<span class="mq-binary-operator">∩</span>'},
-          {l:'\\^c',a:_('complement'),c:"w",pr:'<span class="mq-non-leaf mq-empty mq-empty-box"></span><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sub"><var>c</var></span></span>'},
-          {l:'\\ominus',pr:'<span class="mq-binary-operator">⊖</span>'},
-          {l:'\\left(\\right)',a:_('parentheses'), c:'i', w:'()',pr:'<span class="mq-non-leaf"><span class="mq-scaled mq-paren" style="transform: scale(1, 1.2);">(</span><span class="mq-non-leaf mq-empty"></span><span class="mq-scaled mq-paren" style="transform: scale(1, 1.2);">)</span></span>'}
-      ];
-      if (layoutstyle !== 'OSK') {
-          baselayout.tabs[0].tabcontent[0].s = 3;
-      }
-    }
-    if (qtype=='chemeqn') {
-        baselayout.tabs[0].tabcontent[0].contents = [
-            {l:'x_{}', c:'t', w:'_', nb:1,a:_('subscript'), pr:'<var>x</var><span class="mq-supsub mq-non-leaf"><span class="mq-sub mq-empty"></span></span>'},
-            {l:'x^{}', c:'t', w:'^', nb:1,a:_('superscript'), pr:'<var>x</var><span class="mq-supsub mq-non-leaf mq-sup-only"><span class="mq-sup mq-empty"></span></span>'},
-            {l:'\\left(\\right)', c:'i', w:'()',a:_('parentheses'),pr:'<span class="mq-non-leaf"><span class="mq-scaled mq-paren" style="transform: scale(1, 1.2);">(</span><span class="mq-non-leaf mq-empty"></span><span class="mq-scaled mq-paren" style="transform: scale(1, 1.2);">)</span></span>'},
-        ];
-        if (calcformat.match(/reaction/)) {
-            baselayout.tabs[0].tabcontent[0].contents.push(
-                {l:'\\to',a:_('arrow right'),pr:'<span class="mq-binary-operator">→</span>'},
-                {l:'\\rightleftharpoons',a:_('arrow left and right'),pr:'<span class="mq-binary-operator">⇌</span>'}
-            );
-        }
-        if (layoutstyle !== 'OSK') {
-            baselayout.tabs[0].tabcontent[0].s = 3;
-        }
-    }
-
-    // for both
-    if (vars.length > 0) {
-        var varbtns = getVarsButtons2(vars,layoutstyle);
-        if (varbtns.format == 'basic') {
-          baselayout.tabs[0].tabcontent.unshift({
-            flow: 'row',
-            s: 1,
-            contents: varbtns.btns
-          }, {s:.1});
-        } else {
-          baselayout.tabs.splice(1, 0, {
-            p: (qtype=='chemeqn') ? 'Atoms' : 'Vars',
-            enabled: true,
-            tabcontent: [{
-              flow: 'row',
-              s: varbtns.perrow,
-              contents: varbtns.btns
-            }]
-          });
-        }
-    }
-    return baselayout;
+  // Layout primitives
+  function spacer(s) {
+    return { s: s === undefined ? 1 : s };
+  }
+  function btn(base, overrides) {
+    return Object.assign({}, base, overrides);
+  }
+  function key(ch) {
+    return { b: ch };
+  }
+  function plain(ch, a, s) {
+    var o = { p: ch };
+    if (a) { o.a = a; }
+    if (s) { o.s = s; }
+    return o;
   }
 
-  function getVarsButtons2(vars,layoutstyle) {
+  // Builds a row-flowing button group; opts.pad fills any trailing partial row with a spacer
+  function rowGroup(cols, items, opts) {
+    var contents = items.filter(Boolean);
+    if (opts && opts.pad) {
+      var total = contents.reduce(function(acc, item) {
+        return acc + (item.s || 1);
+      }, 0);
+      var rem = total % cols;
+      if (rem > 1e-6 && cols - rem > 1e-6) {
+        contents.push(spacer(cols - rem));
+      }
+    }
+    return { flow: 'row', s: cols, contents: contents };
+  }
+
+  // Joins non-null sub-groups with standard 0.1 spacers into an enabled tab definition
+  function makeTab(label, groups, opts) {
+    var tabcontent = [];
+    groups.filter(Boolean).forEach(function(g, idx) {
+      if (idx > 0) {
+        tabcontent.push(spacer(0.1));
+      }
+      tabcontent.push(g);
+    });
+    return Object.assign({ p: label, enabled: true, tabcontent: tabcontent }, opts);
+  }
+
+  // Parse question attributes & layout mode once into a normalized context object
+  function parseContext(el, layoutstyle) {
+    var baseid = el.id.substring(8);
+    var textel = $('#' + baseid);
+    //TODO: fix this - need to get from params
+    var rawVars = textel.attr('data-mq-vars') || '';
+    var vars = (rawVars === '') ? [] : rawVars.split(/,/);
+    var fmt = textel.attr('data-mq') || '';
+    var qtype = fmt.split(/,/)[0];
+    var has = function(re) { return re.test(fmt); };
+
+    var isNumfunc = (qtype === 'numfunc');
+    var isDecimal = has(/\bdecimal/);// && !isNumfunc;
+    var isFraction = has(/(fraction|mixednumber|fracordec)/);// && !isNumfunc;
+
+    var mode = 'standard';
+    if (qtype === 'chemeqn') {
+      mode = 'chemeqn';
+    } else if (has(/setexp/)) {
+      mode = 'setexp';
+    } else if (has(/logic/)) {
+      mode = 'logic';
+    } else if (isDecimal) {
+      mode = 'decimal';
+    } else if (isFraction) {
+      mode = 'fraction';
+    }
+
+    return {
+      isOSK: layoutstyle === 'OSK',
+      layoutstyle: layoutstyle,
+      qtype: qtype,
+      vars: vars,
+      mode: mode,
+
+      fracOrDec:        has(/fracordec/),
+      noDecimal:        has(/nodecimal/),
+      allowComma:       has(/(list|set\b)/) || /(interval|string|ntuple)/.test(qtype),
+      isEquation:       has(/equation/),
+      needsPointParens: (qtype === 'calcntuple' && !has(/vector/)) || has(/point/),
+      allowPlusMinus:   has(/allowplusminus/),
+      inequality:       has(/inequality/),
+      noTrig:           has(/notrig/),
+      allowDegrees:     has(/allowdegrees/),
+      isInterval:       /interval/.test(qtype),
+      isMatrix:         (/matrix/.test(qtype) || has(/matrix/)) && !has(/matrixsized/),
+      isSet:            has(/set\b/),
+      isComplex:        /complex/.test(qtype),
+      useJComplex:      has(/allowjcomplex/),
+      isVector:         has(/vector/),
+      isReaction:       has(/reaction/),
+      isCalculus:       has(/calculus/),
+      allowFuncsTrig:   !has(/(fraction|mixednumber|fracordec|\bdecimal|logic|setexp|chemeqn)/)
+    };
+  }
+
+  // --- Basic tab section builders ---
+
+  function buildInlineVarsGroup(varbtns) {
+    if (!varbtns || varbtns.format !== 'basic') {
+      return null;
+    }
+    return rowGroup(1, varbtns.btns);
+  }
+
+  function buildPrefixGroup(ctx) {
+    if (ctx.isInterval || ctx.isMatrix) {
+      return null;
+    }
+    if (ctx.isSet) {
+      return rowGroup(1, [B.braces]);
+    }
+    if (ctx.isComplex) {
+      return rowGroup(1, [{ b: ctx.useJComplex ? 'j' : 'i', v: 1 }]);
+    }
+    if (ctx.isVector) {
+      return rowGroup(1, [B.vecBrackets]);
+    }
+    return null;
+  }
+
+  function buildPrimaryOpsGroup(ctx) {
+    switch (ctx.mode) {
+      case 'decimal':
+        return ctx.isOSK
+          ? rowGroup(1, [B.inf, B.dne])
+          : rowGroup(3, [B.inf, B.dne, ctx.needsPointParens ? B.parens : null], { pad: true });
+
+      case 'fraction':
+        return ctx.isOSK
+          ? rowGroup(1, [B.fracN, B.fracNew, B.inf, B.dne])
+          : rowGroup(4, [B.fracN, B.fracNew, B.inf, B.dne, ctx.needsPointParens ? B.parens : null], { pad: true });
+
+      case 'logic':
+        return rowGroup(ctx.isOSK ? 2 : 4, [
+          B.vee, B.wedge, B.oplus, B.parens,
+          B.neg, B.tilde, B.implies, B.iff
+        ]);
+
+      case 'setexp':
+        return rowGroup(ctx.isOSK ? 2 : 3, [
+          B.cup, B.cap, B.complement, B.ominus, B.parens
+        ]);
+
+      case 'chemeqn':
+        return rowGroup(ctx.isOSK ? 2 : 3, [
+          B.sub,
+          btn(B.exp, { a: _('superscript') }),
+          B.parens,
+          ctx.isReaction ? B.toArrow : null,
+          ctx.isReaction ? B.eqArrow : null
+        ]);
+
+      default: // 'standard'
+        return ctx.isOSK
+          ? rowGroup(2, [B.parens, B.exp, B.pi, B.sqrt, B.sub, B.nthroot, B.dne, B.abs])
+          : rowGroup(5, [B.frac, B.exp, B.sub, B.sqrt, B.nthroot, B.parens, B.abs, B.pi, B.inf, B.dne]);
+    }
+  }
+
+  function buildNumpadGroup(ctx) {
+    var simple = (ctx.mode === 'decimal' || ctx.mode === 'fraction');
+    var decKey = (ctx.mode === 'fraction' && !ctx.fracOrDec) || (!simple && ctx.noDecimal)
+      ? spacer(1) : key('.');
+    var midKey = ctx.allowComma ? key(',')
+      : (!simple && ctx.isEquation) ? key('=')
+      : spacer(1);
+    var bottomRight = !simple ? key('+')
+      : ctx.needsPointParens ? B.parens
+      : (ctx.mode === 'fraction' && ctx.isComplex) ? key('+')
+      : spacer(1);
+
+    return rowGroup(4, [
+      key('7'), key('8'), key('9'), simple ? spacer(1) : B.frac,
+      key('4'), key('5'), key('6'), simple ? spacer(1) : key('*'),
+      key('1'), key('2'), key('3'), key('-'),
+      key('0'), decKey,   midKey,   bottomRight
+    ]);
+  }
+
+  function buildNavGroup(ctx) {
+    if (ctx.isOSK) {
+      return rowGroup(2, [
+        spacer(0.5), B.up, spacer(0.5),
+        B.left, B.right,
+        spacer(0.5), B.down, spacer(0.5),
+        btn(B.bksp, { s: 2 })
+      ]);
+    }
+    return rowGroup(2, [
+      B.up, B.down,
+      B.left, B.right,
+      btn(B.bksp, { s: 2 })
+    ]);
+  }
+
+  // --- Tab builders ---
+
+  function buildBasicTab(ctx, varbtns) {
+    var label = ctx.mode === 'logic' ? 'Logic'
+      : ctx.mode === 'setexp' ? 'Set Exp'
+      : 'Basic';
+
+    return makeTab(label, [
+      buildInlineVarsGroup(varbtns),
+      buildPrefixGroup(ctx),
+      buildPrimaryOpsGroup(ctx),
+      ctx.isOSK ? buildNumpadGroup(ctx) : null,
+      buildNavGroup(ctx)
+    ]);
+  }
+
+  function buildVarsTab(ctx, varbtns) {
+    if (!varbtns || varbtns.format !== 'tab') {
+      return null;
+    }
+    var label = (ctx.qtype === 'chemeqn') ? 'Atoms' : 'Vars';
+    return makeTab(label, [rowGroup(varbtns.perrow, varbtns.btns, { pad: true })]);
+  }
+
+  function buildFuncsTab(ctx) {
+    if (!ctx.allowFuncsTrig) {
+      return null;
+    }
+    return makeTab('Funcs', [
+      rowGroup(4, [B.log, B.ln, B.logBase, B.expE])
+    ]);
+  }
+
+  function buildTrigTab(ctx) {
+    if (!ctx.allowFuncsTrig || (ctx.noTrig && !ctx.allowDegrees)) {
+      return null;
+    }
+    var items = ctx.noTrig ? [] : [
+      B.sin, B.cos, B.tan, B.sec, B.csc, B.cot,
+      B.asin, B.acos, B.atan, B.sinh, B.cosh, B.tanh
+    ];
+    items.push(B.pi, ctx.allowDegrees ? B.degree : null);
+    return makeTab('Trig', [rowGroup(6, items, { pad: true })]);
+  }
+
+  function buildInequalityTab(ctx) {
+    var show = ctx.inequality && (
+      ctx.qtype === 'numfunc' || ctx.qtype === 'string' || ctx.isInterval
+    );
+    if (!show) {
+      return null;
+    }
+    var items = [B.lt, B.gt, B.le, B.ge, B.ne];
+    var cols = 5;
+    if (ctx.qtype !== 'numfunc') {
+      items.push(B.orWord, B.dne, B.allReals);
+      cols = 4;
+    }
+    return makeTab(ctx.isOSK ? 'Ineq' : 'Inequality', [rowGroup(cols, items)]);
+  }
+
+  function buildIntervalTab(ctx) {
+    if (!ctx.isInterval || ctx.inequality) {
+      return null;
+    }
+    return makeTab('Interval', [
+      rowGroup(4, [B.intOO, B.intCC, B.intOC, B.intCO, B.inf, B.negInf, B.cup], { pad: true })
+    ]);
+  }
+
+  function buildMatrixTab(ctx) {
+    if (ctx.isInterval || !ctx.isMatrix) {
+      return null;
+    }
+    return makeTab('Matrix', [
+      rowGroup(6, [
+        B.mat2x1, B.mat2x2, B.mat2x3, B.mat3x1, B.mat3x3, B.mat3x4,
+        B.addCol, B.delCol, B.addRow, B.delRow
+      ])
+    ], { sm: 1 });
+  }
+
+  function buildSymbolsTab(ctx) {
+    return makeTab('=<%', [
+      rowGroup(5, [
+        plain('[', _('left bracket'), 0.5),
+        plain(']', _('right bracket'), 0.5),
+        plain('{', _('left brace'), 0.5),
+        plain('}', _('right brace'), 0.5),
+        plain('(', _('left parenthesis'), 0.5),
+        plain(')', _('right parenthesis'), 0.5),
+        B.vecBrackets,
+        B.abs,
+        plain('='), B.lt, B.gt, B.le, B.ge,
+        plain('%', _('percent')),
+        plain(',', _('comma')),
+        B.inf,
+        plain('!', _('exclamation point')),
+        ctx.allowPlusMinus ? B.pm : plain('?', _('question mark'))
+      ])
+    ]);
+  }
+
+  function buildAlphaTab() {
+    var letters = function(str) {
+      return str.split('').map(function(ch) { return plain(ch); });
+    };
+    return makeTab('ABC', [
+      rowGroup(10, [].concat(
+        letters('qwertyuiop'),
+        [spacer(0.5)], letters('asdfghjkl'), [spacer(0.5)],
+        [B.shift], letters('zxcvbnm'), [btn(B.bksp, { s: 1.5 })],
+        [
+          plain('%', _('percent')),
+          plain(',', _('comma')),
+          { p: 'Space', s: 5, c: 't', w: ' ' },
+          plain('.'),
+          B.left,
+          B.right
+        ]
+      ))
+    ]);
+  }
+
+  // Reserved for future use
+  function buildCalcTab(ctx) {
+    if (!ctx.isCalculus) {
+      return null;
+    }
+    return makeTab('∫', [
+      rowGroup(6, [
+        B.integral, B.defint, B.sum, B.partial, B.nabla, B.delta, B.limit,
+        B.toArrow, B.prime, B.cross, B.norm, B.vecBrackets
+      ])
+    ], { a: _('Calculus') });
+  }
+
+  function getLayout(el, layoutstyle) {
+    var ctx = parseContext(el, layoutstyle);
+    var varbtns = ctx.vars.length > 0 ? getVarsButtons(ctx.vars, layoutstyle) : null;
+
+    var tabs = [
+      buildBasicTab(ctx, varbtns),
+      buildVarsTab(ctx, varbtns),
+      buildFuncsTab(ctx),
+      buildTrigTab(ctx),
+      buildInequalityTab(ctx),
+      buildIntervalTab(ctx),
+      buildMatrixTab(ctx),
+      buildCalcTab(ctx),
+      ctx.isOSK ? buildSymbolsTab(ctx) : null,
+      ctx.isOSK ? buildAlphaTab() : null
+    ].filter(Boolean);
+
+    return { tabs: tabs };
+  }
+
+  function getVarsButtons(vars, layoutstyle) {
     var maxlen = 1;
     var btns = [];
-    var maxbasic = (layoutstyle=='OSK' ? 4 : 2);
-    var varpts
-    for (var i=0; i<vars.length; i++) {
+    var maxbasic = (layoutstyle === 'OSK' ? 4 : 2);
+    var varpts;
+    for (var i = 0; i < vars.length; i++) {
       let varlen = 0;
       varpts = vars[i].split(/_/);
-      for (var j=0; j<varpts.length; j++) {
+      for (var j = 0; j < varpts.length; j++) {
         varpts[j] = varpts[j].replace(/\b(alpha|beta|chi|delta|epsilon|gamma|varphi|phi|psi|sigma|rho|theta|lambda|mu|nu|omega|tau)\b/i,
           '\\$&');
-        if (varpts[j].charAt(0)=='\\') {
+        if (varpts[j].charAt(0) === '\\') {
           varlen++;
-        } else if (varpts[j].charAt(0)=='(') {
+        } else if (varpts[j].charAt(0) === '(') {
           varlen += varpts[j].length - 2;
         } else if (varpts[j].match(/^(hat|bar|vec)\(([^\(]*?)\)$/)) {
           varlen += varpts[j].length - 5;
@@ -679,22 +502,24 @@ var myMQeditor = (function($) {
       if (varlen > maxlen) {
         maxlen = varlen;
       }
-      vars[i] = vars[i].replace(/_(\w{2,})/,"_{$1}");
-      vars[i] = vars[i].replace(/_\(([^\(]*?)\)/,"_{$1}");
-      vars[i] = vars[i].replace(/^(hat|bar|vec)\(([^\(]*?)\)/,"\\$1{$2}");
+      vars[i] = vars[i].replace(/_(\w{2,})/, '_{$1}');
+      vars[i] = vars[i].replace(/_\(([^\(]*?)\)/, '_{$1}');
+      vars[i] = vars[i].replace(/^(hat|bar|vec)\(([^\(]*?)\)/, '\\$1{$2}');
 
-      if (vars[i].length == 1) {
-        btns.push({'b':vars[i], c:'w', v:1});
+      if (vars[i].length === 1) {
+        btns.push({ b: vars[i], c: 'w', v: 1 });
       } else {
-        btns.push({'l':vars[i].replace(/(\\)?([a-zA-Z0-9]{2,})/g, function(m,p1,p2) {
-            return p1 ? m : "\\text{"+p2+"}";
-        }), 'w':vars[i], c:'w', r:1});
+        btns.push({
+          l: vars[i].replace(/(\\)?([a-zA-Z0-9]{2,})/g, function(m, p1, p2) {
+            return p1 ? m : '\\text{' + p2 + '}';
+          }),
+          w: vars[i],
+          c: 'w',
+          r: 1
+        });
       }
     }
-    var perrow = Math.min(8,Math.max(4, Math.ceil(vars.length/4)));
-    if (vars.length%perrow !== 0) {
-      btns.push({'s': perrow - vars.length%perrow});
-    }
+    var perrow = Math.min(8, Math.max(4, Math.ceil(vars.length / 4)));
     return {
       format: (vars.length <= maxbasic && maxlen < 4) ? 'basic' : 'tab',
       btns: btns,
