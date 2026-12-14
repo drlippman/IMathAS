@@ -113,8 +113,8 @@ for ($i=2;$i<26;$i++) {
 echo '</select> weeks.</label> ';
 echo '<button type=button onclick="setcalview(1);" class="sr-only showonfocus cala11y">'._('For improved accessibility, please use the Agenda view').'</button>';
 echo '<div role=group aria-label="Calendar view">';
-echo '<button type=button onclick="setcalview(0);" aria-selected="true" class="calview0">Calendar</button>';
-echo '<button type=button onclick="setcalview(1);" aria-selected="false" class="calview1">Agenda</button>';
+echo '<button type=button onclick="setcalview(0);" aria-pressed="true" class="calview0">Calendar</button>';
+echo '<button type=button onclick="setcalview(1);" aria-pressed="false" class="calview1">Agenda</button>';
 echo '</div>';
 echo $toprightheader;
 echo '</div> ';
