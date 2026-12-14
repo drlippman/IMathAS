@@ -39,12 +39,15 @@ function diffeq_slopefield($func,$options=[]) {
     
 
     $vs = array_map('trim', explode(',',$vars));
-    $ystretch = ($ymax-$ymin)/($xmax-$xmin);
-    $len = min($dx,$dy/$ystretch)*$len;
-    if ($xmin > $xmax || $ymin > $ymax || $dx<=0 || $dy <= 0 || count($vs) != 2) {
+    if (!is_finite($xmin) || !is_finite($xmax) || !is_finite($ymin) || !is_finite($ymax) ||
+        !is_finite($dx) || !is_finite($dy) ||
+        $xmin >= $xmax || $ymin >= $ymax || $dx<=0 || $dy <= 0 || count($vs) != 2 ||
+        ($xmax - $xmin) / $dx > 200 || ($ymax - $ymin) / $dy > 200) {
         echo 'invalid options to draw_slopefield';
         return '';
     }
+    $ystretch = ($ymax-$ymin)/($xmax-$xmin);
+    $len = min($dx,$dy/$ystretch)*$len;
     $xrnd = max(0,intval(floor(-log10(abs($xmax-$xmin))-1e-12))+5);
 	$yrnd = max(0,intval(floor(-log10(abs($ymax-$ymin))-1e-12))+5);
 
@@ -53,16 +56,18 @@ function diffeq_slopefield($func,$options=[]) {
     if ($issystem) {
         $xfunc = makeMathFunction($funcparts[0], $vars);
         $yfunc = makeMathFunction($funcparts[1], $vars);
+        if ($xfunc === false || $yfunc === false) { return ''; }
     } else {
         $yfunc = makeMathFunction($funcparts[0], $vars);
+        if ($yfunc === false) { return ''; }
         $vx = 1;
     }
 
     
     $xs = [];
     $ys = [];
-    for ($i = 0; $xmin + $i*$dx < $xmax + $dx/2; $i++) { $xs[] = $xmin + $i*$dx; }
-    for ($i = 0; $ymin + $i*$dy < $ymax + $dy/2; $i++) { $ys[] = $ymin + $i*$dy; }
+    for ($i = 0; $xmin + $i*$dx < $xmax + $dx/2 && $i < 1000; $i++) { $xs[] = $xmin + $i*$dx; }
+    for ($i = 0; $ymin + $i*$dy < $ymax + $dy/2 && $i < 1000; $i++) { $ys[] = $ymin + $i*$dy; }
 
     // The table is only needed when graphs aren't displayed; otherwise the graph is explorable.
     $explorable = true;

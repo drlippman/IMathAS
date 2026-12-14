@@ -165,7 +165,8 @@ function chem_diffrandelementsbyfamily($f, $n) {
 	$c = count($chem_families[$f]);
 	$i = diffrands(0,$c-1,$n);
 	$out = array();
-	for ($j=0;$j<$n;$j++) {
+	$cnt = is_array($i) ? count($i) : 0;
+	for ($j=0;$j<$cnt;$j++) {
 		$out[] = $chem_families[$f][$i[$j]];
 	}
 	return $out;
@@ -178,12 +179,22 @@ function chem_diffrandelementsbyfamily($f, $n) {
 function chem_getrandcompound($type="twobasic,twosub,threeplus,parens") {
 	global $chem_compounds, $RND;
 	$types = explode(',',$type);
+	$validtypes = array();
 	$n = array();
 	foreach ($types as $v) {
-		$n[] = count($chem_compounds[$v]);
+		$v = trim($v);
+		if (isset($chem_compounds[$v]) && is_array($chem_compounds[$v]) && count($chem_compounds[$v]) > 0) {
+			$validtypes[] = $v;
+			$n[] = count($chem_compounds[$v]);
+		}
 	}
-	$r = $RND->rand(0,array_sum($n)-1);
-	foreach ($types as $i=>$v) {
+	$total = array_sum($n);
+	if ($total <= 0) {
+		echo "Invalid compound type";
+		return array('', '');
+	}
+	$r = $RND->rand(0,$total-1);
+	foreach ($validtypes as $i=>$v) {
 		if ($r<$n[$i]) {
 			return $chem_compounds[$v][$r];
 		} else {
@@ -199,13 +210,22 @@ function chem_getrandcompound($type="twobasic,twosub,threeplus,parens") {
 function chem_getdiffrandcompounds($c, $type="twobasic,twosub,threeplus,parens") {
 	global $chem_compounds;
 	$types = explode(',',$type);
+	$validtypes = array();
 	$n = array();
 	foreach ($types as $v) {
-		$n[] = count($chem_compounds[$v]);
+		$v = trim($v);
+		if (isset($chem_compounds[$v]) && is_array($chem_compounds[$v]) && count($chem_compounds[$v]) > 0) {
+			$validtypes[] = $v;
+			$n[] = count($chem_compounds[$v]);
+		}
 	}
-	$r = diffrands(0, array_sum($n)-1, $c);
+	$total = array_sum($n);
+	if ($total <= 0 || !is_numeric($c) || $c <= 0) {
+		return array();
+	}
+	$r = diffrands(0, $total-1, $c);
 	$out = array();
-	foreach ($types as $i=>$v) {
+	foreach ($validtypes as $i=>$v) {
 		foreach ($r as $k=>$rv) {
 			if ($rv<$n[$i]) {
 				$out[] = $chem_compounds[$v][$rv];
@@ -329,7 +349,10 @@ function chem_balancereaction($reactants,$products) {
 		$coeffs[$c] = [];
 		$d = 1;
 		for ($r = 0; $r < $compoundcnt; $r++) {
-			$coeffs[$c][$r] = fractionparse($m[$r][$colcnt - $freevars + $c]);
+			$coeffs[$c][$r] = isset($m[$r][$colcnt - $freevars + $c]) ? fractionparse($m[$r][$colcnt - $freevars + $c]) : [0, 1];
+			if (empty($coeffs[$c][$r][1])) {
+				return array_fill(0, $colcnt, 0);
+			}
 			// find lcm of denominators - that'll be our free variable value
 			$d = lcm($d, $coeffs[$c][$r][1]);
 		}
@@ -339,6 +362,9 @@ function chem_balancereaction($reactants,$products) {
 	for ($r=0; $r < $colcnt - $freevars; $r++) {
 		$out[$r] = 0;
 		for ($c = 0; $c < $freevars; $c++) {
+			if (!isset($coeffs[$c][$r]) || empty($coeffs[$c][$r][1])) {
+				return array_fill(0, $colcnt, 0);
+			}
 			$out[$r] -= $coeffs[$c][$r][0]*$freevarvals[$c]/$coeffs[$c][$r][1];
 		}
 	}
@@ -509,10 +535,13 @@ function chem_makeioniccompound($cation,$anion) {
 			echo "Anion not found.";
 		}
 	}
-    if (!isset($cation) || !isset($anion)) {
+    if (!isset($cation) || !isset($anion) || !isset($cation[1]) || !isset($anion[1]) || !is_numeric($cation[1]) || !is_numeric($anion[1]) || $cation[1] == 0 || $anion[1] == 0) {
         return false;
     }
 	$lcm = lcm($cation[1],$anion[1]);
+	if ($lcm == 0) {
+		return false;
+	}
 	$catsub = $lcm/$cation[1];
 	if ($catsub==1) {
 		$formula = $cation[0];

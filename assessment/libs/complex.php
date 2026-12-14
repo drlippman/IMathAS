@@ -411,6 +411,7 @@ function cx_pow(array $num, $pow, int $roundto=12) {
 function cx_root(array $num, int $root, int $roundto=12) {
     
     if (!cx_is_ok($num)) { echo "cx_root expects 1 complex number as an input in the form [Re,Im]"; return "";}
+    if ($root <= 0 || $root > 1000) { echo "cx_root expects a positive integer root <= 1000"; return "";}
     
     $r1= cx_modul($num);
     $th1= cx_arg($num);
@@ -490,19 +491,26 @@ function cx_div(array $num, int $roundto=12) {
 // An array of roots (either real or complex) of the quadratic equation.
 
 function cx_quadRoot(float $a, float $b, float $c, int $roundto = 12, $disp = False){
-    $d=$b**2 - 4*$a*$c;
-    if ($d<0){
-
-        $re= round(-$b/(2*$a),$roundto);
-        $im= round(sqrt(abs($d))/(2*$a),$roundto);
-        $im2=-$im;
-        $st=array([$re,$im],[$re,$im2]);
-    }
-        else {
-            $r1=round(((-$b-sqrt($d))/(2*$a)),$roundto);
-            $r2=round(((-$b+sqrt($d))/(2*$a)),$roundto);
-            $st=array([$r1],[$r2]);
+    if ($a == 0) {
+        if ($b == 0) {
+            return array();
         }
+        $st = array([round(-$c/$b, $roundto)]);
+    } else {
+        $d=$b**2 - 4*$a*$c;
+        if ($d<0){
+
+            $re= round(-$b/(2*$a),$roundto);
+            $im= round(sqrt(abs($d))/(2*$a),$roundto);
+            $im2=-$im;
+            $st=array([$re,$im],[$re,$im2]);
+        }
+            else {
+                $r1=round(((-$b-sqrt($d))/(2*$a)),$roundto);
+                $r2=round(((-$b+sqrt($d))/(2*$a)),$roundto);
+                $st=array([$r1],[$r2]);
+            }
+    }
 
     if ($disp == True){
         $st=cx_format2std($st,$roundto);
@@ -931,7 +939,7 @@ function cx_is_ok(&$v) {
         } else {
             return false;
         }
-    } else if (count($v)==1) {
+    } else if (count($v)==1 && is_numeric($v[0])) {
         $v = [$v[0],0];
         return true;
     } else if (count($v)==2 && is_numeric($v[0]) && is_numeric($v[1])) {

@@ -83,7 +83,11 @@ function formpoly3fromstring($variable, $polynomialstring, $IsFraction=TRUE)
 		for ($i = 0; $i < count($parts); $i++) {
 			$monoreturn = poly3_breakmonomial($variable,$parts[$i]);
 			$rawcoefficientreturn = $monoreturn[0];
-			$powers[$i] = $monoreturn[1];
+			if (!is_numeric($monoreturn[1]) || !is_finite($monoreturn[1]) || $monoreturn[1] < 0 || $monoreturn[1] > 1000) {
+				echo "formpoly3fromstring - invalid exponent - FAIL.<br/>\r\n";
+				return null;
+			}
+			$powers[$i] = intval($monoreturn[1]);
 			$coefficients[$i] = array();
 			if($highestpower<$powers[$i]) {
 				$highestpower=$powers[$i];
@@ -132,6 +136,10 @@ function formpoly3fromstring($variable, $polynomialstring, $IsFraction=TRUE)
 			else {
 				$results[$i]=0;
 				if (isset($monoresults[$i])) {
+					if ($monoresults[$i][1] == 0) {
+						echo "formpoly3fromstring - division by zero in coefficient - FAIL.<br/>\r\n";
+						return null;
+					}
 					$results[$i]=$monoresults[$i][0]/$monoresults[$i][1];
 				}
 			}
@@ -166,7 +174,12 @@ function formpoly3fromresults($results, $IsFraction=TRUE)
         return null;
 	}
 
-    $power = $results[0];
+    if (!is_array($results) || !isset($results[0]) || !is_numeric($results[0]) || !is_finite($results[0]) || $results[0] < 0 || $results[0] > 1000) {
+        echo "formpoly3fromresults - invalid power - FAIL.<br/>\r\n";
+        return null;
+    }
+    $power = intval($results[0]);
+    $returnval = array();
     for ($i = 0; $i < $power; $i++) {
         $returnval[$i] = array(0,1);
     }
@@ -228,6 +241,7 @@ function writepoly3($poly3, $variable="x", $IsFraction=TRUE, $HideZero=TRUE)
 {
 	if(is_null($poly3)) {
 		echo "writepoly3 - the polynomial is null - FAIL.<br/>\r\n";
+		return null;
 	}
 
 	if(is_array($poly3) and count($poly3)>0) {
@@ -245,6 +259,9 @@ function writepoly3($poly3, $variable="x", $IsFraction=TRUE, $HideZero=TRUE)
 					}
 
 					if($i==$start) {
+						if (!is_array($poly3[$i]) || empty($poly3[$i][1])) {
+							return "";
+						}
 						$coef = $poly3[$i][0]/$poly3[$i][1];
 						if($coef == 1) {
 							$results .= poly3_variablepower($i,$variable);
@@ -534,8 +551,14 @@ function dividepoly3($dividend, $divisor, $IsFraction=TRUE) {
 // internal only
 function poly3_dividefractions($dividendstart, $divisor) {
 
+	if (!is_array($dividendstart) || !is_array($divisor) || count($dividendstart) == 0 || count($divisor) == 0) {
+		return array();
+	}
 	$power = count($dividendstart)-1;
 	$divisorposition = count($divisor)-1;
+	if (!is_array($divisor[$divisorposition]) || empty($divisor[$divisorposition][0]) || empty($divisor[$divisorposition][1])) {
+		return array();
+	}
 	$results[0][0] = $dividendstart;
 	$resultindex = 0;
 	// now start the loop
@@ -583,8 +606,14 @@ function poly3_dividefractions($dividendstart, $divisor) {
 // internal only
 function poly3_dividedecimal($dividendstart, $divisor) {
 
+	if (!is_array($dividendstart) || !is_array($divisor) || count($dividendstart) == 0 || count($divisor) == 0) {
+		return array();
+	}
 	$power = count($dividendstart)-1;
 	$divisorposition = count($divisor)-1;
+	if ($divisor[$divisorposition] == 0) {
+		return array();
+	}
 	$results[0][0] = $dividendstart;
 	$resultindex = 0;
 	// now start the loop
@@ -745,6 +774,10 @@ function longdivisionpoly3($dividend, $divisor, $variable="x", $IsFraction=1, $d
 	$divisor = poly3_conformformat($divisor, $IsFraction);
 
 	$TableResults = dividepoly3($dividend, $divisor, $IsFraction);  // this does the polynomial long division
+	if (!is_array($TableResults) || count($TableResults) == 0 || !isset($TableResults[0][1][0])) {
+		echo "longdivisionpoly3 - invalid divisor or division failed.<br/>\r\n";
+		return "";
+	}
 
 	// ---------------------------------------------------------------------------------------------------------------
 	// quotient ------------------------------------------------------------------------------------------------------
@@ -768,7 +801,7 @@ function longdivisionpoly3($dividend, $divisor, $variable="x", $IsFraction=1, $d
 		if(!is_null($quotientPower)) {
 			if($IsFraction){
 				$coefarray = $TableResults[$index][1][1];
-				$coef = $coefarray[0]/$coefarray[1];
+				$coef = empty($coefarray[1]) ? 0 : $coefarray[0]/$coefarray[1];
 			}
 			else {
 				$coefarray = NULL;
@@ -813,7 +846,7 @@ function longdivisionpoly3($dividend, $divisor, $variable="x", $IsFraction=1, $d
 		// elements
 		if($IsFraction){
 			$coefarray = $dividend[$i];
-			$coef = $coefarray[0]/$coefarray[1];
+			$coef = empty($coefarray[1]) ? 0 : $coefarray[0]/$coefarray[1];
 		}
 		else {
 			$coefarray = NULL;

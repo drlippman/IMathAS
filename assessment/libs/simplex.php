@@ -405,16 +405,18 @@ function simplexcreateanswerboxentrytable() {
         return "";
     }
     $rows = $args[0];
-    if($rows<1) {
-        echo "You must have at least one row.<br/>\r\n";
+    if(!is_numeric($rows) || !is_finite($rows) || $rows<1 || $rows>500) {
+        echo "You must have between 1 and 500 rows.<br/>\r\n";
         return "";
     }
+    $rows = (int)$rows;
 
     $cols  = $args[1];
-    if($cols<1) {
-        echo "You must have at least one column.<br/>\r\n";
+    if(!is_numeric($cols) || !is_finite($cols) || $cols<1 || $cols>500) {
+        echo "You must have between 1 and 500 columns.<br/>\r\n";
         return "";
     }
+    $cols = (int)$cols;
 
     if((count($args)>2)&&(!is_null($args[2]))) {
         $startnumber = $args[2];
@@ -546,6 +548,7 @@ function simplexcreateinequalities() {
 	}
 	else {
 		$constraints =verifyconstraints($type,$args[3]);
+		if (is_null($constraints)) { return $simplexestring; }
 	}
 
 	// OPTIONAL
@@ -781,6 +784,7 @@ function simplexcreatelatexinequalities() {
 	}
 	else {
 		$constraints =verifyconstraints($type,$args[3]);
+		if (is_null($constraints)) { return $simplexestring; }
 	}
 
 	// OPTIONAL
@@ -1102,12 +1106,11 @@ function simplexdisplaycolortable() {
 
 	$sm = $args[0];
 
-	$rows = count($sm);
-	if($rows==1) {
-		// only 1 row
+	if (!is_array($sm) || count($sm) < 2 || !is_array($sm[0])) {
 		echo "Error - a simplex matrix must have at least two rows.<br/>\r\n";
 		return "";
 	}
+	$rows = count($sm);
 	$cols = count($sm[0]);
 
 	// simplex matrixname
@@ -1144,6 +1147,7 @@ function simplexdisplaycolortable() {
 		$pivots = $args[5];
 		for ($r=0; $r<count($pivots); $r++) {
 			$currentpoint = $pivots[$r];
+			if(!is_array($currentpoint)) { continue; }
 			if((count($currentpoint)>0)&&(!is_null($currentpoint[0]))&&($currentpoint[0]>=0)) {
                 $prow = $currentpoint[0];
 			}
@@ -1399,17 +1403,12 @@ function simplexdisplaylatex() {
 	//   this function CANNOT use
 	// as it will mess up when a string is sent to this procedure and is to be displayed
 	$sm = $args[0];
-	if(is_null($sm)){
-		echo "Simplex is NULL - nothing to display.<br/>\r\n";
+	if(is_null($sm) || !is_array($sm) || count($sm) < 2 || !is_array($sm[0])){
+		echo "Simplex is invalid - nothing to display.<br/>\r\n";
 		return "";
 	}
 
 	$rows = count($sm);
-	if($rows==1)  {
-		// only 1 row
-		echo "Error - a simplex matrix must have at least two rows.<br/>\r\n";
-		return "";
-	}
 	$cols = count($sm[0]);
 
     // simplex matrixname
@@ -1484,7 +1483,7 @@ function simplexdisplaylatex() {
 				}
 
 			} else {
-				$Element = $sm[$rloop][$cloop][0]/$sm[$rloop][$cloop][1]; // convert to decimal
+				$Element = empty($sm[$rloop][$cloop][1]) ? 0 : $sm[$rloop][$cloop][0]/$sm[$rloop][$cloop][1]; // convert to decimal
 			}
 
 			// allow multiple items to be circled
@@ -2278,8 +2277,14 @@ function simplexgetentry($sm,$r,$c) {
 function simplexpivot($sm,$pivotpoint) {
 
     if (!is_array($pivotpoint)) { $pivotpoint=explode(',',$pivotpoint); }
-    $Pivotrow = $pivotpoint[0];
-    $Pivotcol = $pivotpoint[1];
+    $Pivotrow = $pivotpoint[0] ?? -1;
+    $Pivotcol = $pivotpoint[1] ?? -1;
+
+    if (!is_array($sm) || !isset($sm[$Pivotrow][$Pivotcol]) || !is_array($sm[$Pivotrow][$Pivotcol]) ||
+        empty($sm[$Pivotrow][$Pivotcol][0]) || empty($sm[$Pivotrow][$Pivotcol][1])) {
+        echo "Invalid pivot point in simplexpivot.<br/>\r\n";
+        return $sm;
+    }
 
     $PivotValue = $sm[$Pivotrow][$Pivotcol];
 
@@ -2292,8 +2297,10 @@ function simplexpivot($sm,$pivotpoint) {
             $bot*=-1;  // must be positive
         }
         $gcf = gcd($top,$bot);
-        $top /= $gcf;
-        $bot /= $gcf;
+        if ($gcf != 0) {
+            $top /= $gcf;
+            $bot /= $gcf;
+        }
         $sm[$Pivotrow][$j]= array($top,$bot);  // divide by $PivotValue
     }
 
@@ -2314,8 +2321,10 @@ function simplexpivot($sm,$pivotpoint) {
                     $bot*=-1;  // must be positive
                 }
                 $gcf = gcd($top,$bot);
-                $top /= $gcf;
-                $bot /= $gcf;
+                if ($gcf != 0) {
+                    $top /= $gcf;
+                    $bot /= $gcf;
+                }
                 $sm[$r][$c]= array($top,$bot);
             }
         }
@@ -3041,8 +3050,12 @@ function createsimplexelement($value) {
 // array in the form of (numerator, denominator)
 // then returns the verified simplex matrix.
 function simplextoarray($sm){
+	if (!is_array($sm) || count($sm) == 0 || !is_array($sm[0])) {
+		return array();
+	}
 
 	for($r=0,$sizerow = count($sm);$r<$sizerow;$r++) {
+		if (!is_array($sm[$r])) { return array(); }
 		for($c=0,$sizecol = count($sm[$r]);$c<$sizecol;$c++) {
 			$sm[$r][$c] = fractionparse($sm[$r][$c]);
 		}
@@ -3130,8 +3143,16 @@ function verifyconstraints($type,$constraints) {
 
     $type = verifytype("verifyconstraints",$type,null);
     if(is_null($type)) return null;
+    if(!is_array($constraints) || count($constraints)==0) {
+        echo "ERROR constraints must be a non-empty array.<br/>\r\n";
+        return null;
+    }
 
 	for ($r=0;$r<count($constraints);$r++)  {
+		if (!is_array($constraints[$r]) || count($constraints[$r]) < 3) {
+			echo "ERROR invalid constraint entry at index $r.<br/>\r\n";
+			return null;
+		}
 		// make the first part an array if it was given as a list
 		if (!is_array($constraints[$r][0])) {
             $constraints[$r][0]=explode(',',$constraints[$r][0]);
@@ -3144,8 +3165,8 @@ function verifyconstraints($type,$constraints) {
 		{
 			// compare the number of constraints
 			if($constraintscount!=count($constraintscoeff)) {
-				echo "The number of constraints for constraint[".($r-1)."] is $constraintscount and constraint[$r] is ".count($constraintscoeff[$r]).".   The number of constraints MUST be equal for all items.  Pad with 0 if variables are missing.<br/>\r\n";
-				$constraintscount = max($constraintscount,count($constraintscoeff[$r]));
+				echo "The number of constraints for constraint[".($r-1)."] is $constraintscount and constraint[$r] is ".count($constraintscoeff).".   The number of constraints MUST be equal for all items.  Pad with 0 if variables are missing.<br/>\r\n";
+				$constraintscount = max($constraintscount,count($constraintscoeff));
 				return null;  // throw an error
 			}
 		}
@@ -3257,8 +3278,10 @@ function simplexfindsolutioninlist($solutionlist,$solution) {
     }
 
     // convert all $solutionlist  array values into decimals
+	$solutionlistdecimal = array();
+	$numcols = count($solutiondecimal);
 	for($r=0; $r< count($solutionlist); $r++) {
-		for($c=0;$c<count($solutionlistdecimal[0])-1;$c++) {
+		for($c=0;$c<$numcols;$c++) {
 			if(is_array($solutionlist[$r][$c]) && is_numeric($solutionlist[$r][$c][0]) && is_numeric($solutionlist[$r][$c][1])) {
                 // not checking for division by zero as this is instructor supplied
                 $answerdec = $solutionlist[$r][$c][0]/$solutionlist[$r][$c][1];
@@ -3272,7 +3295,7 @@ function simplexfindsolutioninlist($solutionlist,$solution) {
     for($r=0,$sizerow = count($solutionlistdecimal);$r<$sizerow;$r++) {
         $match = 1;  // set to found a solution
 
-        for($c=0,$sizecol = count($solutionlistdecimal[0])-1;$c<$sizecol;$c++) {
+        for($c=0;$c<$numcols;$c++) {
 
 			$dec1 = $solutionlistdecimal[$r][$c];
             $dec2 = $solutiondecimal[$c];
@@ -3337,12 +3360,11 @@ function simplexdisplaytable() {
 
 	$sm = $args[0];
 
-	$rows = count($sm);
-	if($rows==1) {
-		// only 1 row
+	if (!is_array($sm) || count($sm) < 2 || !is_array($sm[0])) {
 		echo "Error - a simplex matrix must have at least two rows.<br/>\r\n";
 		return "";
 	}
+	$rows = count($sm);
 	$cols = count($sm[0]);
 
 	// simplex matrixname
@@ -3379,6 +3401,7 @@ function simplexdisplaytable() {
 		$pivots = $args[5];
 		for ($r=0; $r<count($pivots); $r++) {
 			$currentpoint = $pivots[$r];
+			if(!is_array($currentpoint)) { continue; }
 			if((count($currentpoint)>0)&&(!is_null($currentpoint[0]))&&($currentpoint[0]>=0)) {
                 $prow = $currentpoint[0];
 			}
@@ -3576,6 +3599,9 @@ function simplexsolve($sm,$type,$showfractions=1) {
 	$smlist = array();				  // simplex list of matricies
 	$pivotlist = array();			   // pivot point list of points
 	$sm = simplextoarray($sm);		  // make sure that all elements are fraction arrays
+	if (!is_array($sm) || count($sm) == 0 || !is_array($sm[0])) {
+		return null;
+	}
 	$smlist[0] = $sm;				   // save the initial matrix
 
 	// flag for simplexreadsolutionarray

@@ -53,6 +53,8 @@ function getJSXscript () {
 # Set up a board. Auxillary functions
 function JSXG_setUpBoard($label, $width=350, $height=350, $centered=true){
   $cntrd = $centered===true ? "margin:auto;" : "";
+  $width = (is_numeric($width) && $width > 0) ? $width : 350;
+  $height = (is_numeric($height) && $height > 0) ? $height : 350;
   $ratio = 100*($height/$width);
   // Start output string by getting script
   $out = getJSXscript();
@@ -213,9 +215,7 @@ function JSXG_createAxes($label, $ops=array()){
 # Therefore, slider will stay fixed as the board zooms/pans
 function JSXG_addSlider($board, $sname, $ops=array()){
   // Get Label string - so we know how to link elements
-  $labStart = strpos($board, "jxgboard_") + 9;
-  $labEnd = strpos($board, "'", $labStart);
-  $label = substr($board, $labStart, $labEnd - $labStart);
+  $label = JSXG_getLabel($board);
 
   // Some position values
   $x1 = isset($ops['position'][0]) ? $ops['position'][0] : 0.05;
@@ -263,7 +263,7 @@ function JSXG_addSlider($board, $sname, $ops=array()){
     }
 
     // If answerbox option provided, link the point to the answerbox
-    if(isset($ops['answerbox']) ){
+    if(isset($ops['answerbox']) && is_array($ops['answerbox']) && count($ops['answerbox']) > 0){
       if (count($ops['answerbox'])==1){
         $box = $ops['answerbox'][0] - 1;
       } else {
@@ -316,9 +316,7 @@ function JSXG_addSlider($board, $sname, $ops=array()){
 
 function JSXG_addFunction($board, $ops=array(), $ref=null){
   // Get Label string - so we know how to link elements
-  $labStart = strpos($board, "jxgboard_") + 9;
-  $labEnd = strpos($board, "'", $labStart);
-  $label = substr($board, $labStart, $labEnd - $labStart);
+  $label = JSXG_getLabel($board);
 
   // Make some default values
   $inpVar = isset($ops['inputVariable']) ? $ops['inputVariable'] : "x"; // input variable
@@ -328,7 +326,7 @@ function JSXG_addFunction($board, $ops=array(), $ref=null){
   $dash = isset($ops['dash']) ? $ops['dash'] : 0; // Dash for the graph
 
   // Determine if bounds are properly set for the function (setting domain of func)
-  $isBounds = (isset($ops['bounds']) && count($ops['bounds'])==2) ? true : false;
+  $isBounds = (isset($ops['bounds']) && is_array($ops['bounds']) && count($ops['bounds'])==2) ? true : false;
   $out = '';
   // If $ref provided, then give the function a name
   if ($ref!==null){
@@ -414,9 +412,7 @@ function JSXG_addFunction($board, $ops=array(), $ref=null){
 # Add a parametric curve to an existing board/axes
 function JSXG_addParametric($board, $ops=array()){
   // Get Label string -- so we know how to link elements
-  $labStart = strpos($board, "jxgboard_") + 9;
-  $labEnd = strpos($board, "'", $labStart);
-  $label = substr($board, $labStart, $labEnd - $labStart);
+  $label = JSXG_getLabel($board);
 
   // Make some default values
   $inpVar = isset($ops['inputVariable']) ? $ops['inputVariable'] : "t"; // input variable
@@ -504,9 +500,7 @@ function JSXG_addParametric($board, $ops=array()){
 ######### JSXG_addText ##########
 function JSXG_addText($board, $ops=array()){
   // Get Label string -- so we know how to link elements
-  $labStart = strpos($board, "jxgboard_") + 9;
-  $labEnd = strpos($board, "'", $labStart);
-  $label = substr($board, $labStart, $labEnd - $labStart);
+  $label = JSXG_getLabel($board);
 
   // Make some default values
   $text = isset($ops['text']) ? $ops['text'] : "Something happened..."; // text to display
@@ -608,6 +602,16 @@ function JSXG_createPolarAxes($label, $ops=array()){
    $rInc = isset($ops['r'][1]) ? (float) $ops['r'][1] : 1;
    $thetaType = isset($ops['theta'][0]) ? $ops['theta'][0] : "radian";
    $thetaInc = isset($ops['theta'][1]) ? (float) $ops['theta'][1] : 1;
+   if (!is_finite($rmax) || $rmax <= 0) { $rmax = 5; }
+   if (!is_finite($rInc) || $rInc <= 0 || ($rmax / $rInc) > 500) { $rInc = max(1, $rmax / 5); }
+   if (!is_finite($thetaInc) || $thetaInc == 0) { $thetaInc = 1; }
+   if ($thetaType == "pi" || $thetaType == "custom") {
+     if ($thetaInc < 0 || $thetaInc > 360) { $thetaInc = 1; }
+   } else if ($thetaType == "degrees") {
+     if (360 / abs($thetaInc) > 500) { $thetaInc = 15; }
+   } else {
+     if (6.283185307 / abs($thetaInc) > 500) { $thetaInc = 1; }
+   }
 
    $rMaxBoard = 1.2 * $rmax;
    $rMaxLabel = 1.1 * $rmax;
@@ -802,9 +806,7 @@ function JSXG_createPolarAxes($label, $ops=array()){
 # Add a polar curve to an existing board
 function JSXG_addPolar($board, $ops=array()){
   // Get Label string -- so we know how to link elements
-  $labStart = strpos($board, "jxgboard_") + 9;
-  $labEnd = strpos($board, "'", $labStart);
-  $label = substr($board, $labStart, $labEnd - $labStart);
+  $label = JSXG_getLabel($board);
 
   // Make some default values
   $inpVar = isset($ops['inputVariable']) ? $ops['inputVariable'] : "t"; // input variable
@@ -1010,9 +1012,7 @@ function JSXG_createBlankBoard($label, $ops){
   ######### JSXG_addPoint ##########
   function JSXG_addPoint($board, $ops=array(), $ref = null){
     // Get Label string -- so we know how to link elements
-    $labStart = strpos($board, "jxgboard_") + 9;
-    $labEnd = strpos($board, "'", $labStart);
-    $label = substr($board, $labStart, $labEnd - $labStart);
+    $label = JSXG_getLabel($board);
 
     // Make some default values
     $x = isset($ops['position'][0]) ? $ops['position'][0] : 0;
@@ -1028,7 +1028,7 @@ function JSXG_createBlankBoard($label, $ops){
     $face = isset($ops['face']) ? $ops['face'] : 'circle';
 
     // If answerbox option provided, set up box number
-    if(isset($ops['answerbox']) ){
+    if(isset($ops['answerbox']) && is_array($ops['answerbox']) && count($ops['answerbox']) > 0){
       if (count($ops['answerbox'])==1){
         $box = $ops['answerbox'][0] - 1;
       } else {
@@ -1086,7 +1086,7 @@ function JSXG_createBlankBoard($label, $ops){
       $out .= ".setAttribute({$ops['attributes']})";
     }
     // If answerbox option provided, link the point to the answerbox
-    if(isset($ops['answerbox']) ){
+    if(isset($box)){
       $out .= ".on('up',function(){
         $('#qn{$box}, #tc{$box}').val('('+this.X().toFixed(4)+','+this.Y().toFixed(4)+')')
             .trigger('change').trigger('input');
@@ -1132,9 +1132,7 @@ function JSXG_createBlankBoard($label, $ops){
   ######### JSXG_addSegment ##########
   function JSXG_addSegment($board, $ops=array(), $ref=null){
     // Get Label string -- so we know how to link elements
-    $labStart = strpos($board, "jxgboard_") + 9;
-    $labEnd = strpos($board, "'", $labStart);
-    $label = substr($board, $labStart, $labEnd - $labStart);
+    $label = JSXG_getLabel($board);
 
     $p1 = isset($ops['position'][0]) ? $ops['position'][0] : [0,0];
     $p2 = isset($ops['position'][1]) ? $ops['position'][1] : [3,3];
@@ -1243,9 +1241,7 @@ function JSXG_createBlankBoard($label, $ops){
   ######### JSXG_addArrow ##########
   function JSXG_addArrow($board, $ops=array(), $ref=null){
     // Get Label string -- so we know how to link elements
-    $labStart = strpos($board, "jxgboard_") + 9;
-    $labEnd = strpos($board, "'", $labStart);
-    $label = substr($board, $labStart, $labEnd - $labStart);
+    $label = JSXG_getLabel($board);
 
     // Make some default values
     $p1 = isset($ops['position'][0]) ? $ops['position'][0] : 0;
@@ -1354,9 +1350,7 @@ function JSXG_createBlankBoard($label, $ops){
   ######### JSXG_addLine ##########
   function JSXG_addLine($board, $ops=array(), $ref=null){
     // Get Label string -- so we know how to link elements
-    $labStart = strpos($board, "jxgboard_") + 9;
-    $labEnd = strpos($board, "'", $labStart);
-    $label = substr($board, $labStart, $labEnd - $labStart);
+    $label = JSXG_getLabel($board);
 
     $p1 = isset($ops['position'][0]) ? $ops['position'][0] : [0,0];
     $p2 = isset($ops['position'][1]) ? $ops['position'][1] : [3,3];
@@ -1464,9 +1458,7 @@ function JSXG_createBlankBoard($label, $ops){
   ######### JSXG_addRay ##########
   function JSXG_addRay($board, $ops=array(), $ref=null){
     // Get Label string -- so we know how to link elements
-    $labStart = strpos($board, "jxgboard_") + 9;
-    $labEnd = strpos($board, "'", $labStart);
-    $label = substr($board, $labStart, $labEnd - $labStart);
+    $label = JSXG_getLabel($board);
 
     $p1 = isset($ops['position'][0]) ? $ops['position'][0] : [0,0];
     $p2 = isset($ops['position'][1]) ? $ops['position'][1] : [3,3];
@@ -1576,9 +1568,7 @@ function JSXG_createBlankBoard($label, $ops){
   ######### JSXG_addAngle ##########
   function JSXG_addAngle($board, $ops=array(), $ref=null){
     // Get Label string -- so we know how to link elements
-    $labStart = strpos($board, "jxgboard_") + 9;
-    $labEnd = strpos($board, "'", $labStart);
-    $label = substr($board, $labStart, $labEnd - $labStart);
+    $label = JSXG_getLabel($board);
 
     $p1 = isset($ops['position'][0]) ? $ops['position'][0] : [3,0];
     $p2 = isset($ops['position'][1]) ? $ops['position'][1] : [0,0];
@@ -1777,9 +1767,7 @@ function JSXG_createBlankBoard($label, $ops){
   ######### JSXG_addCircle ##########
   function JSXG_addCircle($board, $ops=array(), $ref=null){
     // Get Label string -- so we know how to link elements
-    $labStart = strpos($board, "jxgboard_") + 9;
-    $labEnd = strpos($board, "'", $labStart);
-    $label = substr($board, $labStart, $labEnd - $labStart);
+    $label = JSXG_getLabel($board);
 
     $p1 = isset($ops['position'][0]) ? $ops['position'][0] : [3,0];
     $p2 = isset($ops['position'][1]) ? $ops['position'][1] : [0,0];
@@ -1901,9 +1889,7 @@ function JSXG_createBlankBoard($label, $ops){
   ######### JSXG_addPolygon ##########
   function JSXG_addPolygon($board, $ops=array(), $ref=null){
     // Get Label string -- so we know how to link elements
-    $labStart = strpos($board, "jxgboard_") + 9;
-    $labEnd = strpos($board, "'", $labStart);
-    $label = substr($board, $labStart, $labEnd - $labStart);
+    $label = JSXG_getLabel($board);
 
     $points = isset($ops['position']) ? $ops['position'] : [[-1,-1],[1,-1],[1,1],[-1,1]];
 
@@ -1925,12 +1911,12 @@ function JSXG_createBlankBoard($label, $ops){
       var poly_{$label}_{$ref} = ";
     }
     $out .= "board_{$label}.create('polygon', [";
-    $numPoints = count($points);
+    $numPoints = is_array($points) ? count($points) : 0;
     for ($i=0; $i<$numPoints; $i++){
       $point = $points[$i];
       if (!is_array($point)){ // draggable point provided
         $out .= $point;
-      } else {  // point with coordinates specified
+      } else if (count($point) >= 2) {  // point with coordinates specified
         $x1 = $point[0]; $y1 = $point[1];
         $out .= "[";
         // x1 value
@@ -2000,9 +1986,7 @@ function JSXG_createBlankBoard($label, $ops){
   ######### JSXG_addGlider ##########
   function JSXG_addGlider($board, $ops=array(), $ref=null){
     // Get Label string -- so we know how to link elements
-    $labStart = strpos($board, "jxgboard_") + 9;
-    $labEnd = strpos($board, "'", $labStart);
-    $label = substr($board, $labStart, $labEnd - $labStart);
+    $label = JSXG_getLabel($board);
 
     $x = isset($ops['position'][0]) ? $ops['position'][0] : 0;
     $y = isset($ops['position'][1]) ? $ops['position'][1] : 0;
@@ -2020,7 +2004,7 @@ function JSXG_createBlankBoard($label, $ops){
     $out = '';
 
     // If answerbox option provided, set up box number
-    if(isset($ops['answerbox']) ){
+    if(isset($ops['answerbox']) && is_array($ops['answerbox']) && count($ops['answerbox']) > 0){
       if (count($ops['answerbox'])==1){
         $box = $ops['answerbox'][0] - 1;
       } else {
@@ -2052,7 +2036,7 @@ function JSXG_createBlankBoard($label, $ops){
     }
 
       // // If answerbox option provided, link the point to the answerbox
-      if(isset($ops['answerbox']) ){
+      if(isset($box)){
         $out .= ".on('up',function(){
           $('#qn{$box}, #tc{$box}').val('('+this.X().toFixed(4)+','+this.Y().toFixed(4)+')')
             .trigger('change').trigger('input');
@@ -2098,9 +2082,7 @@ function JSXG_createBlankBoard($label, $ops){
 	function JSXG_addTangent($board, $ops=array(), $ref=null) {
 	
 		// Get Label string -- so we know how to link elements
-		$labStart = strpos($board, "jxgboard_") + 9;
-		$labEnd = strpos($board, "'", $labStart);
-		$label = substr($board, $labStart, $labEnd - $labStart);
+		$label = JSXG_getLabel($board);
 	
 		 // Defaults for visual apperance/name
 		$color = isset($ops['color']) ? $ops['color'] : 'blue';
@@ -2158,9 +2140,7 @@ function JSXG_createBlankBoard($label, $ops){
 	function JSXG_setAttribute($board, $obj, $parameters) {
 	
 		// Get Label string -- so we know how to link elements
-		$labStart = strpos($board, "jxgboard_") + 9;
-		$labEnd = strpos($board, "'", $labStart);
-		$label = substr($board, $labStart, $labEnd - $labStart);
+		$label = JSXG_getLabel($board);
 			
 		$out = "{$obj}.setAttribute( ".$parameters." );";
 	
@@ -2170,9 +2150,19 @@ function JSXG_createBlankBoard($label, $ops){
 	}
 
   function JSXG_getLabel($board) {
-    $labStart = strpos($board, "jxgboard_") + 9;
-		$labEnd = strpos($board, "'", $labStart);
-		$label = substr($board, $labStart, $labEnd - $labStart);
+    if (!is_string($board)) {
+      return '';
+    }
+    $pos = strpos($board, "jxgboard_");
+    if ($pos === false) {
+      return '';
+    }
+    $labStart = $pos + 9;
+    $labEnd = strpos($board, "'", $labStart);
+    if ($labEnd === false) {
+      return '';
+    }
+    $label = substr($board, $labStart, $labEnd - $labStart);
     return $label;
   }
 

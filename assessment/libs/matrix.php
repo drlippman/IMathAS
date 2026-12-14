@@ -146,14 +146,14 @@ function matrixdisplaytable() {
     }
     $m = $args[0];
 
-    // counts
-    $rows = count($m);
-    $cols = count($m[0]);
-
     if (!isMatrix($m)) {
         if (!empty($GLOBALS['inQuestionTesting'])) { echo 'error: matrixdisplaytable input not a valid matrix'; }
         return '';
     }
+
+    // counts
+    $rows = count($m);
+    $cols = count($m[0]);
 
     // matrixname
     if(isset($args[1])) {
@@ -513,34 +513,36 @@ function matrixgetcol($m,$c, $asArray=false) {
 //with format:  "start:end".  ":" to select all
 function matrixgetsubmatrix($m,$rs,$cs) {
 	if (!isMatrix($m)) { if ($GLOBALS['myrights']>10) { echo 'error: matrixgetsubmatrix input not a valid matrix'; } return '';}
+	$maxr = count($m)-1;
+	$maxc = count($m[0])-1;
 	$rsp = explode(':',$rs);
 	if (count($rsp)<2) {
-		$rstart = 0;  $rend = count($m)-1;
+		$rstart = 0;  $rend = $maxr;
 	} else {
 		if ($rsp[0]!='') {
-			$rstart = intval($rsp[0]);
+			$rstart = max(0, min($maxr, intval($rsp[0])));
 		} else {
 			$rstart = 0;
 		}
 		if ($rsp[1]!='') {
-			$rend = intval($rsp[1]);
+			$rend = max(0, min($maxr, intval($rsp[1])));
 		} else {
-			$rend = count($m)-1;
+			$rend = $maxr;
 		}
 	}
 	$csp = explode(':',$cs);
 	if (count($csp)<2) {
-		$cstart = 0;  $cend = count($m[0])-1;
+		$cstart = 0;  $cend = $maxc;
 	} else {
 		if ($csp[0]!='') {
-			$cstart = intval($csp[0]);
+			$cstart = max(0, min($maxc, intval($csp[0])));
 		} else {
 			$cstart = 0;
 		}
 		if ($csp[1]!='') {
-			$cend = intval($csp[1]);
+			$cend = max(0, min($maxc, intval($csp[1])));
 		} else {
-			$cend = count($m[0])-1;
+			$cend = $maxc;
 		}
 	}
 	$o = array();
@@ -688,6 +690,11 @@ function matrixrowcombine3($m,$r1,$a,$r2,$b,$r3,$c,$s) {
 //matrixidentity(n)
 //Creates an n x n identity matrix
 function matrixidentity($n) {
+	if (!is_numeric($n) || !is_finite($n) || $n < 0 || $n > 200) {
+		echo 'error: matrixidentity size out of range';
+		return array();
+	}
+	$n = (int)$n;
 	$m = array();
 	for ($i=0; $i< $n; $i++) {
 		$m[$i] = array();
@@ -735,6 +742,12 @@ function matrixrandinvertible($n) {
 //matrixrandunreduce(m,n)
 //Randomizes the matrix m by applying n random row combinations
 function matrixrandunreduce($m,$c) {
+	if (!isMatrix($m) || count($m) == 0) { if ($GLOBALS['myrights']>10) { echo 'error: matrixrandunreduce input not a valid matrix'; } return '';}
+	if (!is_numeric($c) || !is_finite($c) || $c < 0 || $c > 1000) {
+		echo 'error: matrixrandunreduce iteration count out of range';
+		return $m;
+	}
+	$c = (int)$c;
 	$n = count($m);
 	for ($i=0;$i<$c; $i++) {
         if ($n == 2) {
@@ -807,7 +820,7 @@ function matrixinversefrac($m) {
 //A is nxn, b is nxm
 //returns nxm matrix x so Ax = b
 function matrixsolve($A, $b, $silenterror=false) {
-	if (!isMatrix($A)) { if ($GLOBALS['myrights']>10) { echo 'error: matrixsolve input not a valid matrix'; } return '';}
+	if (!isMatrix($A) || !isMatrix($b)) { if ($GLOBALS['myrights']>10) { echo 'error: matrixsolve input not a valid matrix'; } return $silenterror ? false : $b;}
 	if (count($A) != count($A[0])) {
 		echo "can only solve for square matrices A, sorry";  return $b;
 	}
@@ -880,7 +893,7 @@ function matrixsolve($A, $b, $silenterror=false) {
 //entries may be fractions (as strings), so don't
 //try to use the result in calculations.
 function matrixsolvefrac($A, $b, $asString=true) {
-	if (!isMatrix($A)) { if ($GLOBALS['myrights']>10) { echo 'error: matrixsolvefrac input not a valid matrix'; } return '';}
+	if (!isMatrix($A) || !isMatrix($b)) { if ($GLOBALS['myrights']>10) { echo 'error: matrixsolvefrac input not a valid matrix'; } return '';}
 	if (count($A) != count($A[0])) {
 		echo "can only solve for square matrices A, sorry";  return $b;
 	}
@@ -900,9 +913,15 @@ function matrixsolvefrac($A, $b, $asString=true) {
     for ($r=0;$r<$N;$r++) {
     	    for ($c=0;$c<$N;$c++) {
     	    	    $A[$r][$c] = fractionparse($A[$r][$c]);
+    	    	    if (!is_numeric($A[$r][$c][0]) || !is_numeric($A[$r][$c][1]) || $A[$r][$c][1] == 0) {
+    	    	    	    return $b;
+    	    	    }
     	    }
     	    for ($c=0;$c<$M;$c++) {
     	    	    $b[$r][$c] = fractionparse($b[$r][$c]);
+    	    	    if (!is_numeric($b[$r][$c][0]) || !is_numeric($b[$r][$c][1]) || $b[$r][$c][1] == 0) {
+    	    	    	    return $b;
+    	    	    }
     	    }
     }
 
@@ -985,7 +1004,13 @@ function matrixreduce($A, $rref = false, $frac = false) {
 		$usefraccalc = true;
 		for ($r=0;$r<$N;$r++) {
 	    for ($c=0;$c<$M;$c++) {
-				if (floor($A[$r][$c]) != $A[$r][$c]) {
+				if (!is_numeric($A[$r][$c])) {
+					$p = fractionparse($A[$r][$c]);
+					if (!is_numeric($p[0]) || !is_numeric($p[1]) || $p[1] == 0) {
+						$usefraccalc = false;
+						break 2;
+					}
+				} else if (floor((float)$A[$r][$c]) != $A[$r][$c]) {
 					$usefraccalc = false;
 					break 2;
 				}
@@ -996,6 +1021,9 @@ function matrixreduce($A, $rref = false, $frac = false) {
 	    for ($r=0;$r<$N;$r++) {
 	    	    for ($c=0;$c<$M;$c++) {
 	    	    	    $A[$r][$c] = fractionparse($A[$r][$c]);
+	    	    	    if (empty($A[$r][$c][1])) {
+	    	    	    	    $A[$r][$c][1] = 1;
+	    	    	    }
 	    	    }
 	    }
 		}
@@ -1119,6 +1147,11 @@ function matrixround($m,$d) {
 //x,y arrays of data
 //returns an array (intercept, linear coeff, quad coeff, ...)
 function polyregression($x,$y,$n) {
+	if (!is_array($x) || !is_array($y) || count($x) == 0 || count($x) != count($y) || !is_numeric($n) || !is_finite($n) || $n < 0 || $n > 50) {
+		echo 'error: invalid inputs to polyregression';
+		return array();
+	}
+	$n = (int)$n;
 	$m = array();
 	for ($i=0;$i<count($x);$i++) {
 		$m[$i][0] = 1;
@@ -1372,21 +1405,53 @@ function matrixDet($A){
 	if (!isMatrix($A)) { if ($GLOBALS['myrights']>10) { echo 'error: matrixDet input not a valid matrix'; } return '';}
 	if(count($A)!=count($A[0])){
 		echo("A must be a square matrix");
+		return '';
 	}
-	//return(matrixDetMinor($A[0][0]));
-	if(count($A)==1){
+	$n = count($A);
+	if ($n > 200) {
+		echo("Matrix too large for matrixDet");
+		return '';
+	}
+	if($n==1){
 		return($A[0][0]);
-	} else if (count($A)==2) {
+	} else if ($n==2) {
 		return ($A[0][0]*$A[1][1] - $A[0][1]*$A[1][0]);
-	}
-	else{
+	} else if ($n <= 4) {
         $retVal = 0;
-		for($i=0;$i<count($A);$i++){
+		for($i=0;$i<$n;$i++){
 			if ($A[0][$i]!=0) {
 				$retVal += pow(-1,$i)*$A[0][$i]*matrixDet(matrixGetMinor($A,0,$i));
 			}
 		}
 		return($retVal);
+	} else {
+		// Gaussian elimination with partial pivoting for O(N^3) scaling
+		$det = 1;
+		for ($i = 0; $i < $n; $i++) {
+			$pivot = $i;
+			for ($r = $i + 1; $r < $n; $r++) {
+				if (abs($A[$r][$i]) > abs($A[$pivot][$i])) {
+					$pivot = $r;
+				}
+			}
+			if (abs($A[$pivot][$i]) == 0) {
+				return 0;
+			}
+			if ($pivot != $i) {
+				$tmp = $A[$i];
+				$A[$i] = $A[$pivot];
+				$A[$pivot] = $tmp;
+				$det *= -1;
+			}
+			$det *= $A[$i][$i];
+			for ($r = $i + 1; $r < $n; $r++) {
+				$factor = $A[$r][$i] / $A[$i][$i];
+				for ($c = $i + 1; $c < $n; $c++) {
+					$A[$r][$c] -= $factor * $A[$i][$c];
+				}
+			}
+		}
+		return $det;
 	}
 }
 //matrixRandomMatrix(max values,minimum,number of rows,number of columns)

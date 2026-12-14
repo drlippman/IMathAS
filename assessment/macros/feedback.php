@@ -116,6 +116,13 @@ function getfeedbacktxtnumber($stu, $partial, $fbtxt, $deffb = 'Incorrect', $tol
         return '';
     }
 
+    if (!is_array($partial)) {
+        $partial = listtoarray($partial);
+    }
+    if (!is_array($fbtxt)) {
+        $fbtxt = listtoarray($fbtxt);
+    }
+
     if ($stu === null || !is_scalar($stu)) {
         return " ";
     } else {
@@ -125,15 +132,16 @@ function getfeedbacktxtnumber($stu, $partial, $fbtxt, $deffb = 'Incorrect', $tol
             if ($stu == '+oo') {
                 $stu = 'oo';
             }
-            for ($i = 0; $i < count($partial); $i += 2) {
+            for ($i = 0; $i + 1 < count($partial); $i += 2) {
                 if ($partial[$i] === '+oo') {
                     $partial[$i] = 'oo';
                 }
                 if ($stu === $partial[$i]) {
+                    $txt = $fbtxt[$i / 2] ?? $deffb;
                     if ($partial[$i + 1] < 1) {
-                        return '<div class="feedbackwrap incorrect"><img src="' . $staticroot . '/img/redx.gif" alt="Incorrect"/> ' . $fbtxt[$i / 2] . '</div>';
+                        return '<div class="feedbackwrap incorrect"><img src="' . $staticroot . '/img/redx.gif" alt="Incorrect"/> ' . $txt . '</div>';
                     } else {
-                        return '<div class="feedbackwrap correct"><img src="' . $staticroot . '/img/gchk.gif" alt="Correct"/> ' . $fbtxt[$i / 2] . '</div>';
+                        return '<div class="feedbackwrap correct"><img src="' . $staticroot . '/img/gchk.gif" alt="Correct"/> ' . $txt . '</div>';
                     }
                 }
             }

@@ -17,6 +17,10 @@ array_push($allowedmacros,"plot3d","spacecurve","replace3dalttext","CalcPlot3Dem
 function plot3d($func,$umin=-2,$umax=2,$vmin=-2,$vmax=2,$disc=20,$width=300,$height=300,$axes=1) {
 	global $imasroot, $staticroot;
 	if ($GLOBALS['inquestiondisplay'] == false) {return '';}
+	if (!is_numeric($disc) || !is_finite($disc) || $disc < 2 || $disc > 200) {
+		$disc = 20;
+	}
+	$disc = (int)$disc;
 
 	$alt = '';
 	if (func_num_args()>14) {
@@ -137,12 +141,13 @@ function spacecurve($func,$tmin,$tmax) {
 	if ($GLOBALS['inquestiondisplay'] == false) {return '';}
 	if (func_num_args()>3) {
 		$disc = func_get_arg(3);
-		if (!is_numeric($disc)) {
+		if (!is_numeric($disc) || !is_finite($disc) || $disc < 2 || $disc > 2000) {
 			$disc = 50;
 		}
 	} else {
 		$disc = 50;
 	}
+	$disc = (int)$disc;
 	if (func_num_args()>5) {
 		$width = func_get_arg(4);
 		$height = func_get_arg(5);
@@ -206,6 +211,8 @@ function replace3dalttext($plot, $alttext) {
 //CalcPlot3Dembed(functions, [width, height, xmin, xmax, ymin, ymax, zmin, zmax, xscale, yscale, zscale, zclipmin, zclipmax])
 //funcs is array of function strings
 function CalcPlot3Dembed($funcs, $width=500, $height=500, $xmin=-2, $xmax=2, $ymin=-2, $ymax=2, $zmin=-2, $zmax=2, $xscl=1, $yscl=1, $zscl=1, $zclipmin=null,$zclipmax=null,$showbox=true,$scaleaxes=false) {
+	$width = (is_numeric($width) && $width > 0) ? $width : 500;
+	$height = (is_numeric($height) && $height > 0) ? $height : 500;
 	$querystring = CalcPlot3Dquerystring($funcs, $xmin, $xmax, $ymin, $ymax, $zmin, $zmax, $xscl, $yscl, $zscl, $zclipmin, $zclipmax,$showbox);
 	$out = '<div class="video-wrapper-wrapper" style="max-width: '.Sanitize::onlyInt($width).'px">';
 	$aspectRatio = round(100*$height/$width,2);
@@ -245,9 +252,9 @@ function CalcPlot3Dquerystring($funcs, $xmin, $xmax, $ymin, $ymax, $zmin, $zmax,
 	$win = "type=window;xmin=$xmin;xmax=$xmax;ymin=$ymin;ymax=$ymax;zmin=$zmin;zmax=$zmax;";
 	$win .= "xscale=$xscl;yscale=$yscl;zscale=$zscl;zcmin=$zclipmin;zcmax=$zclipmax";
     $win .= ";showbox=" . ($showbox ? 'true' : 'false').';';
-    $xd = $xmax-$xmin;
-    $yd = $ymax-$ymin;
-    $zd = $zmax-$zmin;
+    $xd = ($xmax-$xmin != 0) ? abs($xmax-$xmin) : 1;
+    $yd = ($ymax-$ymin != 0) ? abs($ymax-$ymin) : 1;
+    $zd = ($zmax-$zmin != 0) ? abs($zmax-$zmin) : 1;
     $maxwidth = max($xd, $yd, $zd);
     if ($scaleaxes) {
         $xf = $maxwidth/$xd;
@@ -255,7 +262,8 @@ function CalcPlot3Dquerystring($funcs, $xmin, $xmax, $ymin, $ymax, $zmin, $zmax,
         $zf = $maxwidth/$zd;
         $win .= "xscalefactor=$xf;yscalefactor=$yf;zscalefactor=$zf;";
     }
-    $zoom = 0.0000055/atan(0.00000198669*$maxwidth);
+    $denom = atan(0.00000198669*$maxwidth);
+    $zoom = ($denom != 0) ? 0.0000055/$denom : 1;
     $win .= ';zoom='.$zoom;
 	$out[] = $win;
 	return implode('&', array_map('Sanitize::encodeUrlParam', $out));

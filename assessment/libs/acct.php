@@ -962,7 +962,9 @@ function makeaccttable3($headers, $coltypes, $fixedrows, $cols, $sn, &$anstypes,
 	$maxsize = array();  $hasdecimals = false;  $rowcnt = 0;
 	// handle sparse arrays
 	for ($i=0;$i<count($cols);$i++) {
-		$rowcnt = max($rowcnt, max(array_keys($cols[$i]))+1);
+		if (is_array($cols[$i]) && count($cols[$i]) > 0) {
+			$rowcnt = max($rowcnt, max(array_keys($cols[$i]))+1);
+		}
 	}
 	for ($j=0;$j<count($coltypes);$j++) {
 		if ($coltypes[$j]==false) {continue;} //fixed column
@@ -1605,8 +1607,10 @@ function makeinventory($invs, $type, $rowper, $sn, &$anstypes, &$questions, &$an
 			}*/
 		} else if ($inv[0]=='purch') {
 			if ($type=='WA') {
-				$newq = $inv[2] + $str[0][0];
-				$newu = ($inv[2]*$inv[3] + $str[0][0]*$str[0][1])/$newq;
+				$curq = isset($str[0][0]) ? $str[0][0] : 0;
+				$curu = isset($str[0][1]) ? $str[0][1] : 0;
+				$newq = $inv[2] + $curq;
+				$newu = ($newq != 0) ? ($inv[2]*$inv[3] + $curq*$curu)/$newq : 0;
 				$str[0] = array($newq, $newu);
 			} else {
 				$str[] = array($inv[2],$inv[3]);
@@ -1687,6 +1691,13 @@ function makeinventory($invs, $type, $rowper, $sn, &$anstypes, &$questions, &$an
 						$str[0][0] -= $q;
 						$q -= $q;
 						$thiscalc .= $q.' units @ '.round($str[0][1],2);
+					} else {
+						echo "Invalid inventory type";
+						break;
+					}
+					if (!is_numeric($q) || !is_finite($q)) {
+						echo "Invalid sale quantity";
+						break;
 					}
 				}
 			}

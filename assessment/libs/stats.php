@@ -26,6 +26,10 @@ function nCr($n,$r){
      return false;
    if (($n-$r) < $r)
      return nCr($n,($n-$r));
+   if ($r > 10000) {
+     echo 'input too large to nCr';
+     return false;
+   }
    $return = 1;
    for ($i=0;$i < $r;$i++){
      $return *= ($n-$i)/($i+1);
@@ -42,12 +46,18 @@ function nPr($n,$r){
    }
    if ($r > $n)
      return false;
+   if ($r > 1000) {
+     echo 'input too large to nPr';
+     return false;
+   }
    if ($r==0)
      return 1;
    $return = 1;
-   $i = $n-$r;
-   while ($i<$n) {
-     $return *= ++$i;
+   for ($i = 0; $i < $r; $i++) {
+     $return *= ($n - $i);
+     if (!is_finite($return)) {
+       break;
+     }
    }
    return $return;
 }
@@ -106,9 +116,9 @@ function stdev($a,$w=null) {
 //absmeandev(array)
 //the absolute mean deviation of an array of numbers
 function absmeandev($a) {
-	if (!is_array($a)) {
-		echo 'absmeandev expects an array';
-		return false;
+	if (!is_array($a) || count($a) == 0) {
+		echo 'absmeandev expects a non-empty array';
+		return 0;
 	}
 	$v = 0;
 	$mean = mean($a);
@@ -398,8 +408,8 @@ function median($a) {
 }
 
 function modes($arr) {
-  if (!is_array($arr)) {
-    echo "mode expects an array";
+  if (!is_array($arr) || count($arr) == 0) {
+    echo "mode expects a non-empty array";
     return 'DNE';
   }
   $arr = array_map('strval', $arr);
@@ -442,19 +452,30 @@ function forceonemode(&$arr) {
 // start: first lower class limit
 // classwidth: width of the classes
 function freqdist($a,$label,$start,$cw) {
-	if (!is_array($a)) {
-		echo 'freqdist expects an array';
+	if (!is_array($a) || count($a) == 0) {
+		echo 'freqdist expects a nonempty array';
+		return false;
+	}
+	if (!is_nicenumber($start) || !is_nicenumber($cw)) {
+		echo 'freqdist expects finite numeric start and classwidth';
 		return false;
 	}
 	if ($cw<0) { $cw *= -1;} else if ($cw==0) { echo "Error - classwidth cannot be 0"; return 0;}
 	sort($a, SORT_NUMERIC);
+	if (!is_nicenumber($a[count($a)-1])) {
+		echo 'freqdist expects finite numeric data';
+		return false;
+	}
 	$x = $start;
 	$curr = 0;
 	$eps = $cw/1e8;
 	$out = "<table class=stats><thead><tr><th>$label</th><th>Freq</th></tr></thead>\n<tbody>\n";
+	$iter = 0;
 	while ($x < $a[count($a)-1]+$eps) {
 		$out .= "<tr><td>`$x <= x < ";
-		$x += $cw;
+		$nextx = $x + $cw;
+		if ($nextx <= $x || ++$iter > 10000) { break; }
+		$x = $nextx;
 		$out .= "$x`</td><td>";
 		$i = $curr;
 		while (($i < count($a) && ($a[$i] < $x-$eps))) {
@@ -473,17 +494,30 @@ function freqdist($a,$label,$start,$cw) {
 // start: first lower class limit
 // classwidth: width of the classes
 function frequency($a,$start,$cw,$end=null) {
-	if (!is_array($a)) {
-		echo 'frequency expects an array';
+	if (!is_array($a) || ($end === null && count($a) == 0)) {
+		echo 'frequency expects a nonempty array';
+		return false;
+	}
+	if (!is_nicenumber($start) || !is_nicenumber($cw) || ($end !== null && !is_nicenumber($end))) {
+		echo 'frequency expects finite numeric bounds';
 		return false;
 	}
 	if ($cw<0) { $cw *= -1;} else if ($cw==0) { echo "Error - classwidth cannot be 0"; return 0;}
 	sort($a, SORT_NUMERIC);
+	$limit = ($end!==null ? $end : $a[count($a)-1]+($cw/1e8));
+	if (!is_finite($limit)) {
+		echo 'frequency expects finite numeric data';
+		return false;
+	}
 	$x = $start;
 	$curr = 0;
 	$eps = $cw/1e8;
-	while ($x <= ($end!==null ? $end : $a[count($a)-1]+$eps)) {
-		$x += $cw;
+	$out = array();
+	$iter = 0;
+	while ($x <= $limit) {
+		$nextx = $x + $cw;
+		if ($nextx <= $x || ++$iter > 10000) { break; }
+		$x = $nextx;
 		$i = $curr;
 		while (($i < count($a)) && ($a[$i] < $x-$eps)) {
 			$i++;
@@ -546,12 +580,20 @@ function countif($a,$ifcond) {
 // stroke (optional) = the color of the bin line; default is black
 
 function histogram($a,$label,$start,$cw,$startlabel=false,$upper=false,$width=300,$height=200,$showgrid=true,$fill='blue',$stroke='black') {
-	if (!is_array($a)) {
-		echo 'histogram expects an array';
+	if (!is_array($a) || count($a) == 0) {
+		echo 'histogram expects a nonempty array';
+		return false;
+	}
+	if (!is_nicenumber($start) || !is_nicenumber($cw) || ($upper !== false && !is_nicenumber($upper)) || ($startlabel !== false && !is_nicenumber($startlabel))) {
+		echo 'histogram expects finite numeric bounds';
 		return false;
 	}
 	if ($cw<0) { $cw *= -1;} else if ($cw==0) { echo "Error - classwidth cannot be 0"; return 0;}
 	sort($a, SORT_NUMERIC);
+	if (!is_nicenumber($a[count($a)-1])) {
+		echo 'histogram expects finite numeric data';
+		return false;
+	}
 	$x = $start;
 	$curr = 0;
 	$eps = $cw/1e8;
@@ -564,7 +606,12 @@ function histogram($a,$label,$start,$cw,$startlabel=false,$upper=false,$width=30
 		$dx = $upper - $start;
 		$dxdiff = $cw-$dx;
 	}
+	if ($dx <= 0) {
+		echo 'Error - upper class limit must be greater than start';
+		return false;
+	}
     $st = '';
+	$iter = 0;
 	while ($x < $a[count($a)-1]+$eps) {
 		$alt .= "<tr><td>$x</td>";
 		$st .= "rect([$x,0],";
@@ -578,7 +625,9 @@ function histogram($a,$label,$start,$cw,$startlabel=false,$upper=false,$width=30
 		$alt .= "<td>" . ($i-$curr) . "</td></tr>\n";
 		$st .= ($i-$curr) . "]);";
 		$curr = $i;
-		$x += $dxdiff;
+		$nextx = $x + $dxdiff;
+		if ($nextx <= $x - $dx || ++$iter > 10000) { break; }
+		$x = $nextx;
 	}
 	$alt .= "</tbody></table>\n";
 	if ($_SESSION['graphdisp']==0) {
@@ -608,9 +657,12 @@ function histogram($a,$label,$start,$cw,$startlabel=false,$upper=false,$width=30
 		$x = $startlabel;
 		$tm = -.02*$maxfreq;
 		$tx = .02*$maxfreq;
+		$iter = 0;
 		while ($x <= $a[count($a)-1]+$cw) {
 			$outst .= "line([$x,$tm],[$x,$tx]); text([$x,0],\"$x\",\"below\");";
-			$x+= $cw;
+			$nextx = $x + $cw;
+			if ($nextx <= $x || ++$iter > 10000) { break; }
+			$x = $nextx;
 		}
 	//}
 	$outst .= "textabs([0,". ($height/2+15)  ."],\"Frequency\",\"right\",90);";
@@ -1221,10 +1273,11 @@ function normalcdf($z,$dec=4) {
 //to the left of the t-value t
 //based on code from www.math.ucla.edu/~tom/distributions/tDist.html
 function tcdf($X, $df, $dec=4) {
-	if (!is_nicenumber($X) || !is_nicenumber($df)) {
+	if (!is_nicenumber($X) || !is_nicenumber($df) || !is_nicenumber($dec)) {
 		echo 'invalid inputs to tcdf';
 		return 0;
 	}
+	$dec = min(15, max(0, (int)$dec));
 	if ($df<=0) {
 		echo "Degrees of freedom must be positive";
 		return false;
@@ -1248,6 +1301,10 @@ function tcdf($X, $df, $dec=4) {
 }
 
 function Betinc($X,$A,$B, $dec) {
+	if (!is_nicenumber($X) || !is_nicenumber($A) || !is_nicenumber($B) || !is_nicenumber($dec)) {
+		return NAN;
+	}
+	$dec = min(15, max(0, (int)$dec));
 	$A0=0;
 	$B0=1;
 	$A1=1;
@@ -1256,7 +1313,9 @@ function Betinc($X,$A,$B, $dec) {
 	$A2=0;
 	//an epsilon of .00001 seems to give tcdf accurate to 9 decimal places
 	$eps = pow(10, -1*$dec);
-	while (abs(($A1-$A2)/$A1)>$eps) {
+	$iter = 0;
+	while (abs(($A1-$A2)/$A1)>$eps && $iter < 1000) {
+		$iter++;
 		$A2=$A1;
 		$C9=-($A+$M9)*($A+$B+$M9)*$X/($A+2*$M9)/($A+2*$M9+1);
 		$A0=$A1+$C9*$A0;
@@ -1265,6 +1324,7 @@ function Betinc($X,$A,$B, $dec) {
 		$C9=$M9*($B-$M9)*$X/($A+2*$M9-1)/($A+2*$M9);
 		$A1=$A0+$C9*$A1;
 		$B1=$B0+$C9*$B1;
+		if ($B1 == 0 || !is_finite($A1) || !is_finite($B1)) { break; }
 		$A0=$A0/$B1;
 		$B0=$B0/$B1;
 		$A1=$A1/$B1;
@@ -1438,8 +1498,8 @@ function invtrefine($t,$p,$ndf,$dec) {
 function linreg($xarr,$yarr) {
 	if (!is_array($xarr)) { $xarr = explode(',',$xarr);}
 	if (!is_array($yarr)) { $yarr = explode(',',$yarr);}
-	if (count($xarr)!=count($yarr)) {
-		echo "Error: linreg requires xarray length = yarray length";
+	if (count($xarr)!=count($yarr) || count($xarr)<2) {
+		echo "Error: linreg requires matching xarray and yarray with at least 2 points";
 		return false;
 	}
 	$sx = array_sum($xarr);
@@ -1451,13 +1511,19 @@ function linreg($xarr,$yarr) {
 		$sxy += $xarr[$i]*$yarr[$i];
 	}
 	$n = count($xarr);
-    $rd = (sqrt($n*$sxx-$sx*$sx)*sqrt($n*$syy-$sy*$sy));
+    $sxx_den = $n*$sxx - $sx*$sx;
+    $syy_den = max(0, $n*$syy - $sy*$sy);
+    if ($sxx_den <= 1e-15) {
+        echo "Error: linreg cannot compute slope when all x values are identical";
+        return false;
+    }
+    $rd = sqrt($sxx_den) * sqrt($syy_den);
     if ($rd == 0) {
         $r = 1; // perfect horizontal data
     } else {
 	    $r = ($n*$sxy - $sx*$sy)/$rd;
     }
-	$m = ($n*$sxy - $sx*$sy)/($n*$sxx - $sx*$sx);
+	$m = ($n*$sxy - $sx*$sy)/$sxx_den;
 	$b = ($sy - $sx*$m)/$n;
 	return array($r,$m,$b);
 }
@@ -1545,7 +1611,7 @@ function checklineagainstdata($xarr,$yarr,$line,$var="x",$alpha=.05) {
 	$sdiv = $sxx - $sx*$sx/$n;
 	$tcrit = abs(invtcdf($alpha/2,$n-2));
 	$xbar = $sx/$n;
-	for ($x = $xmin;$x<$xmax*1.02;$x+=$dx) {
+	for ($x = $xmin, $stepi = 0; $x<$xmax*1.02 && $stepi < 100; $stepi++) {
 		$ypred = $m*$x+$b;
 		$yline = $linefunc([$var=>$x]);
 		$yconf = $tcrit*$sqres*sqrt(1+1/$n+($x-$xbar)*($x-$xbar)/$sdiv);
@@ -1553,6 +1619,9 @@ function checklineagainstdata($xarr,$yarr,$line,$var="x",$alpha=.05) {
 			$isinbounds = false;
 			break;
 		}
+		$nextx = $x + $dx;
+		if ($nextx <= $x) { break; }
+		$x = $nextx;
 	}
 	if ($isinbounds) {
 		return array($line,makepretty("$m $var + $b"));
@@ -1752,12 +1821,18 @@ function hypgeompdf($k, $N, $m, $n) {
     // m = number of successes in population
     // n = number of items drawn from population
 
+    if (!is_nicenumber($k) || !is_nicenumber($N) || !is_nicenumber($m) || !is_nicenumber($n) || $N <= 0 || $m < 0 || $n < 0 || $m > $N || $n > $N) {
+        return false;
+    }
     if ($k !== (int)$k) {
         return false;
     } elseif ($k < 0 || $k < $m - ($N - $n)) {
         return 0;
     } elseif ($k > $n || $k > $m) {
         return 0;
+    } elseif (min($n, $N - $n, $m, $N - $m) > 100000) {
+        echo 'input too large to hypgeompdf';
+        return false;
     } elseif ($m * 2 > $N) {
         if ($n * 2 > $N) {
             return hypgeompdf($N - $m - $n + $k, $N, $N - $m, $N - $n);
@@ -1795,10 +1870,16 @@ function hypgeomcdf($x, $N, $m, $n) {
     // m = number of successes in population
     // n = number of items drawn from population
 
+    if (!is_nicenumber($x) || !is_nicenumber($N) || !is_nicenumber($m) || !is_nicenumber($n) || $N <= 0 || $m < 0 || $n < 0 || $m > $N || $n > $N) {
+        return false;
+    }
     if ($x < 0 || $x < $m - ($N - $n)) {
         return 0;
     } elseif ($x >= $n || $x >= $m) {
         return 1;
+    } elseif (min($n, $N - $n, $m, $N - $m) > 100000) {
+        echo 'input too large to hypgeomcdf';
+        return false;
     } elseif ($m * 2 > $N) {
         if ($n * 2 > $N) {
             return hypgeomcdf($N - $m - $n + $x, $N, $N - $m, $N - $n);
@@ -1836,7 +1917,7 @@ function hypgeomcdf($x, $N, $m, $n) {
 //chi2teststat(m)
 //Computes the test stat sum((E-O)^2/E) given a matrix of values
 function chi2teststat($m) {
-	if (!is_array($m) || !is_array($m[0])) {
+	if (!is_array($m) || count($m) == 0 || !is_array($m[0]) || count($m[0]) == 0) {
 		echo 'invalid inputs to chi2teststat';
 		return 0;
 	}
@@ -1851,10 +1932,16 @@ function chi2teststat($m) {
 		}
 	}
 	$tottot = array_sum($rowtot);
+	if ($tottot == 0) {
+		return 0;
+	}
 	$teststat = 0;
 	for ($r=0;$r<$rows;$r++) {
 		for ($c=0;$c<$cols;$c++) {
 			$E = $rowtot[$r]*$coltot[$c]/$tottot;
+			if ($E == 0) {
+				return 0;
+			}
 			$teststat += ($E-$m[$r][$c])*($E-$m[$r][$c])/$E;
 		}
 	}
@@ -2003,6 +2090,9 @@ function gamma_cdf($x, $shape, $scale=1, $offset=0) {
     return gamma_inc($shape, ($x-$offset)/$scale);
 }
 function gamma_inc($p,$x,$dec=4) {
+	if (!is_numeric($p) || !is_finite($p) || !is_numeric($x) || !is_finite($x)) {
+		return NAN;
+	}
 	$exp_arg_min = -88.0;
 	$overflow = 1e37;
 	$plimit = 1000;
@@ -2019,12 +2109,18 @@ function gamma_inc($p,$x,$dec=4) {
 		return 1.0;
 	}
 	if ($x<=1.0 || $x<$p) {
+		if ($x <= 0 || $p <= 0) {
+			return 0.0;
+		}
 		$arg = $p*log($x) - $x - gamma_log($p+1.0);
 		$c = 1.0;
 		$value = 1.0;
 		$a = $p;
-		while ($c>$tol) {
+		$iter = 0;
+		while ($c>$tol && $iter < 10000) {
+			$iter++;
 			$a += 1.0;
+			if ($a == 0) { break; }
 			$c = $c*$x/$a;
 			$value += $c;
 		}
@@ -2035,6 +2131,9 @@ function gamma_inc($p,$x,$dec=4) {
 			$value = 0.0;
 		}
 	} else {
+		if ($p <= 0) {
+			return 1.0;
+		}
 		$arg = $p*log($x)-$x-gamma_log($p);
 		$a = 1.0 - $p;
 		$b = $a+$x+1.0;
@@ -2044,7 +2143,9 @@ function gamma_inc($p,$x,$dec=4) {
 		$pn3 = $x+1.0;
 		$pn4 = $x*$b;
 		$value = $pn3/$pn4;
-		while (1) {
+		$iter = 0;
+		while ($iter < 10000) {
+			$iter++;
 			$a += 1.0;
 			$b += 2.0;
 			$c += 1.0;
@@ -2525,6 +2626,9 @@ function invfcdf($p,$df1,$df2) {
 //  rowlabel[1] and columnlabel[5]
 //width and height are optional, default to 300 by 300.  Does not include labels
 function mosaicplot($rlbl,$clbl,$m, $w = 300, $h=300) {
+	if (!is_array($m) || count($m) == 0 || !is_array($m[0]) || count($m[0]) == 0) {
+		return '';
+	}
 	$out = '<div>';
 	$nrow = count($m);
 	$ncol = count($m[0]);
@@ -2536,6 +2640,9 @@ function mosaicplot($rlbl,$clbl,$m, $w = 300, $h=300) {
 		}
 	}
 	$ctot = array_sum($ccnt);
+	if ($ctot <= 0) {
+		return '';
+	}
 	$widths = array();
 
 	for ($i=0;$i<$ncol;$i++) {
@@ -2545,14 +2652,16 @@ function mosaicplot($rlbl,$clbl,$m, $w = 300, $h=300) {
 	$out .= '<table style="float:left;"><tbody>';
 	$out .= '<tr><td style="height: 3em;">&nbsp;</td></tr>';
 	for ($j=0;$j<$nrow;$j++) {
-		$out .= '<tr><td style="height: '.round($h*$m[$j][0]/$ccnt[0]).'px; text-align: right;">'.$rlbl[$j].'</td></tr>';
+		$rh = ($ccnt[0] > 0) ? round($h*$m[$j][0]/$ccnt[0]) : 0;
+		$out .= '<tr><td style="height: '.$rh.'px; text-align: right;">'.$rlbl[$j].'</td></tr>';
 	}
 	$out .= '</tbody></table>';
 	for ($i=0;$i<$ncol;$i++) {
 		$out .= '<table style="table-layout: fixed; float:left;"><tbody>';
 		$out .= '<tr style="line-height: 1px;"><td style="text-align: center; width: '.$widths[$i].'px; height: 3em;">'.$clbl[$i].'</td></tr>';
 		for ($j=0;$j<$nrow;$j++) {
-			$out .= '<tr style="line-height: 1px;"><td style="height: '.round($h*$m[$j][$i]/$ccnt[$i]).'px; background-color: '.$cols[$j].';">&nbsp;</td></tr>';
+			$ch = ($ccnt[$i] > 0) ? round($h*$m[$j][$i]/$ccnt[$i]) : 0;
+			$out .= '<tr style="line-height: 1px;"><td style="height: '.$ch.'px; background-color: '.$cols[$j % count($cols)].';">&nbsp;</td></tr>';
 		}
 		$out .= '</tbody></table>';
 	}
@@ -2612,18 +2721,22 @@ function csvdownloadlink() {
 // axis spacing: spacing of axis labels (defaults to dot spacing) 
 // width,height (optional): width and height in pixels of graph
 function dotplot($a,$label,$dotspace=1,$labelspace=null,$width=300,$height=150) {
-	if (!is_array($a)) {
-		echo 'dotplot expects an array';
+	if (!is_array($a) || count($a) == 0) {
+		echo 'dotplot expects a nonempty array';
 		return false;
     }
-    if ($dotspace <= 0) {
+    if (!is_nicenumber($dotspace) || $dotspace <= 0) {
         $dotspace = 1;
     }
-    if ($labelspace === null || $labelspace <= 0) {
+    if ($labelspace === null || !is_nicenumber($labelspace) || $labelspace <= 0) {
         $labelspace = $dotspace;
     }
 
 	sort($a, SORT_NUMERIC);
+	if (!is_nicenumber($a[0]) || !is_nicenumber($a[count($a)-1])) {
+		echo 'dotplot expects finite numeric data';
+		return false;
+	}
 
     $start = round($a[0]/$dotspace)*$dotspace;
 	
@@ -2637,6 +2750,7 @@ function dotplot($a,$label,$dotspace=1,$labelspace=null,$width=300,$height=150) 
 
     $st = '';
     $i = 0;
+    $iter = 0;
     // Create the stack of dots 
 	while ($i < count($a)) {
 		$alt .= "<tr><td>$x</td>";
@@ -2649,7 +2763,9 @@ function dotplot($a,$label,$dotspace=1,$labelspace=null,$width=300,$height=150) 
 			$st .= "dot([$x,$j]);";
 		}
 		
-		$x += $dx;
+		$nextx = $x + $dx;
+		if ($nextx <= $x || ++$iter > 10000) { break; }
+		$x = $nextx;
 		
 		if (($i-$curr)>$maxfreq) { 
 			$maxfreq = $i-$curr;
@@ -2681,17 +2797,25 @@ function dotplot($a,$label,$dotspace=1,$labelspace=null,$width=300,$height=150) 
     $startlabel = floor($start/$labelspace+1e-12)*$labelspace;
     $maxx = round($a[count($a)-1]/$dotspace)*$dotspace;
     $endlabel = ceil($maxx/$labelspace-1e-12)*$labelspace;
-    for ($x=$startlabel; $x <=$endlabel; $x+=$labelspace) {
+    $iter = 0;
+    for ($x=$startlabel; $x <=$endlabel; ) {
         if ($dotspace >= $labelspace) {
             $outst .= "line([$x,$tm],[$x,$tx]);";
         }
         $outst .= "text([$x,0],\"$x\",\"below\");";
+        $nextx = $x + $labelspace;
+        if ($nextx <= $x || ++$iter > 10000) { break; }
+        $x = $nextx;
     }  
     if ($dotspace < $labelspace) {
         $startdot = min(floor($start/$dotspace+1e-12),floor($start/$labelspace+1e-12)*$labelspace/$dotspace)*$dotspace;
         $enddot = max(ceil($maxx/$dotspace-1e-12)*$dotspace, $endlabel);
-        for ($x=$startdot; $x<=$enddot; $x+=$dotspace) {
+        $iter = 0;
+        for ($x=$startdot; $x<=$enddot; ) {
             $outst .= "line([$x,$tm],[$x,$tx]);";
+            $nextx = $x + $dotspace;
+            if ($nextx <= $x || ++$iter > 10000) { break; }
+            $x = $nextx;
         }
     }
 	
@@ -3144,10 +3268,15 @@ function stats_randg($shape,$n) {
     // from jStat, Returns a Gamma deviate by the method of Marsaglia and Tsang
     // limited to case where $shape >= 1
     global $RND;
-    if ($shape < 1) {
+    if (!is_nicenumber($shape) || $shape < 1) {
         echo 'Invalid input to randg: ' . $shape;
         return 0;
     }
+    if (!is_nicenumber($n) || $n <= 0 || $n > 2500) {
+        echo 'Invalid n to randg';
+        return [];
+    }
+    $n = (int)$n;
     $a1 = $shape - 1/3;
     $a2 = 1/sqrt(9*$a1);
     // get norm rand data, with extras
@@ -3156,6 +3285,9 @@ function stats_randg($shape,$n) {
     for ($i=0;$i<$n;$i++) {
         do {
             do {
+                if (count($d) == 0) {
+                    $d = normrand(0,1,max(10, $n));
+                }
                 $x = array_pop($d);
                 $v = 1 + $a2 * $x;
             } while ($v <= 0);
@@ -3195,6 +3327,14 @@ function stats_randt($mu,$sig,$df,$n) {
 
 function stats_randpoisson($l,$n) {
     global $RND;
+    if (!is_nicenumber($l) || $l < 0 || !is_nicenumber($n) || $n <= 0 || $n > 10000) {
+        echo 'invalid input to stats_randpoisson';
+        return [];
+    }
+    $n = floor($n);
+    if ($l == 0) {
+        return array_fill(0, (int)$n, 0);
+    }
     $out = [];
     if ($l < 10) {
         $L = exp(-1*$l);
@@ -3218,10 +3358,13 @@ function stats_randpoisson($l,$n) {
         $invalpha = 1.1239 + 1.1328/($b - 3.4);
         $vr = 0.9277 - 3.6224 / ($b-2);
 
-        while (count($out) < $n) {
+        $tries = 0;
+        while (count($out) < $n && $tries < $n * 1000) {
+            $tries++;
             $u = rrand(0,.999999,.000001) - 0.5;
             $v = rrand(0,.999999,.000001); 
             $us = 0.5 - abs($u);
+            if ($us == 0) { continue; }
             $k = floor((2*$a/$us + $b)*$u + $lam + 0.43);
             if ($us >= 0.07 && $v < $vr) {
                 $out[] = $k;
@@ -3469,12 +3612,28 @@ function cluster_bargraph($var1,$var2,$freq,$label,$width=450,$height=300,$optio
 */
 function stem_plot($data,$options=array()) {
 	
-	if (!is_array($data)) {
-		echo 'stem_plot expects an array of numerical data';
+	if (!is_array($data) || count($data) == 0) {
+		echo 'stem_plot expects a nonempty array of numerical data';
 		return 0;
     } else {
-		
-		$data = array_map(function($v){return round($v,0);}, $data) ;
+		foreach ($data as $v) {
+			if (!is_numeric($v) || !is_finite((float)$v)) {
+				echo 'stem_plot expects finite numerical data';
+				return 0;
+			}
+			$rounded = round((float)$v, 0);
+			if ($rounded <= -PHP_INT_MAX || $rounded >= PHP_INT_MAX) {
+				echo 'stem_plot data exceeds the supported integer range';
+				return 0;
+			}
+		}
+		$data = array_map(function($v){return (int)round((float)$v,0);}, $data) ;
+	}
+	$minval = min($data);
+	$maxval = max($data);
+	if (intdiv($maxval, 10) - intdiv($minval, 10) > 1000) {
+		echo 'stem_plot supports a maximum of 1000 stems';
+		return 0;
 	}
 	
 	if (isset($options['split'])){
@@ -3657,7 +3816,7 @@ function poissonpdf($lambda,$x) {
 	return exp(-$lambda + $x*log($lambda) - gamma_log($x+1));
 }
 function poissoncdf($lambda,$x) {
-	if ($x < 0 || $lambda < 0 || !is_nicenumber($lambda) || !is_nicenumber($x) || floor($x) != $x) {
+	if ($x < 0 || $lambda < 0 || !is_nicenumber($lambda) || !is_nicenumber($x) || floor($x) != $x || $x > 100000) {
 		echo 'invalid input to poissoncdf';
 		return false;
 	}

@@ -86,8 +86,8 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
     $winxmax = is_numeric($settings[1]) ? $settings[1] : 5;
     $ymin = is_numeric($settings[2]) ? $settings[2] : -5;
     $ymax = is_numeric($settings[3]) ? $settings[3] : 5;
-    $plotwidth = is_numeric($settings[6]) ? $settings[6] : 200;
-    $plotheight = is_numeric($settings[7]) ? $settings[7] : 200;
+    $plotwidth = (is_numeric($settings[6]) && $settings[6] > 0) ? $settings[6] : 200;
+    $plotheight = (is_numeric($settings[7]) && $settings[7] > 0) ? $settings[7] : 200;
     $noyaxis = false;
     $noxaxis = false;
     if (is_numeric($ymin) && is_numeric($ymax) && $ymin == 0 && $ymax == 0) {
@@ -534,7 +534,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                 continue;
             } else if (($xmax - $xmin > 2 && $xmax==(int)$xmax && $xmin==(int)$xmin) || $xmax == $xmin) {
                 $dx = 1;
-                $stopat = ($xmax - $xmin) + 1;
+                $stopat = min(10000, ($xmax - $xmin) + 1);
             } else {
                 $dx = ($xmax - $xmin) / 10;
                 $stopat = 11; //($domainlimited?10:11);
@@ -553,10 +553,10 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
         }
         if ($xmax == $xmin) {
             $xrnd = 6;
-            $yrnd = 6;
+            $yrnd = ($ymax == $ymin) ? 6 : max(0, intval(floor(-log10(abs($ymax - $ymin)) - 1e-12)) + 5);
         } else {
             $xrnd = max(0, intval(floor(-log10(abs($xmax - $xmin)) - 1e-12)) + 5);
-            $yrnd = max(0, intval(floor(-log10(abs($ymax - $ymin)) - 1e-12)) + 5);
+            $yrnd = ($ymax == $ymin) ? 6 : max(0, intval(floor(-log10(abs($ymax - $ymin)) - 1e-12)) + 5);
         }
 
         $lasty = 0;
@@ -675,7 +675,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                             $y = $yymin - .5 * ($ymax - $ymin);
                         }
                     }
-                    $ix = round(($x - $px) * ($iy - $py) / ($y - $py) + $px, $xrnd);
+                    $ix = ($y != $py) ? round(($x - $px) * ($iy - $py) / ($y - $py) + $px, $xrnd) : round(($x + $px) / 2, $xrnd);
                     if ($lastl == 0) {
                         $pathstr .= "path([";
                     } else {
@@ -712,7 +712,7 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
                             $py = $yymin - .5 * ($ymax - $ymin);
                         }
                     }
-                    $ix = round(($x - $px) * ($iy - $py) / ($y - $py) + $px, $xrnd);
+                    $ix = ($y != $py) ? round(($x - $px) * ($iy - $py) / ($y - $py) + $px, $xrnd) : round(($x + $px) / 2, $xrnd);
                     if ($lastl == 0) {
                         $pathstr .= "path([";
                     } else {
@@ -975,6 +975,8 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
 */
 function adaptiveplotsamples($f, $xa, $xb, $pxperx, $pxpery, $ylo, $yhi, $nseed = 47, $maxdepth = 7, $tol = 0.25, $maxpts = 2500, $jumppx = 3) {
     // odd seed count so the grid is unlikely to line up with a function's period
+    $nseed = is_nicenumber($nseed) ? min(1000, max(1, (int)$nseed)) : 47;
+    $maxdepth = is_nicenumber($maxdepth) ? min(20, max(0, (int)$maxdepth)) : 7;
     $xs = [$xa];
     $ys = [$f(['x' => $xa])];
     $brk = [];
@@ -987,6 +989,11 @@ function adaptiveplotsamples($f, $xa, $xb, $pxperx, $pxpery, $ylo, $yhi, $nseed 
         $gap = ($nan0 || $nan1) ? 0 : abs($screeny($y1) - $screeny($y0));
         if ($d < $maxdepth && count($xs) < $maxpts) {
             $xm = ($x0 + $x1) / 2;
+            if ($xm == $x0 || $xm == $x1) {
+                $xs[] = $x1;
+                $ys[] = $y1;
+                return;
+            }
             $ym = $f(['x' => $xm]);
             $nanm = isNaN($ym);
             if ($nan0 && $nan1 && $nanm) {
@@ -1154,7 +1161,7 @@ function addfractionaxislabels($plot, $step, $axis = "x") {
             $num = 1;
         }
     }
-    if (!is_numeric($num) || !is_numeric($den)) {
+    if (!is_numeric($num) || !is_numeric($den) || $den == 0) {
         echo 'invalid step in addfractionaxislabels';
         return $plot;
     }
@@ -1196,6 +1203,10 @@ function addfractionaxislabels($plot, $step, $axis = "x") {
     $tx = .02 * $crossrange;
     $step = ceil($min / $stepn);
     $totstep = ceil(($max - $min) / $stepn);
+    if (!is_finite($totstep) || $totstep > 1000) {
+        echo "error: too many steps in addfractionaxislabels";
+        return $plot;
+    }
 
     $outst = 'fontfill="black";strokewidth=0.5;stroke="black";';
     for ($i = 0; $i < $totstep; $i++) {

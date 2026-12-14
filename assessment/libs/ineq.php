@@ -19,6 +19,13 @@ function ineqplot($funcs) {
 	for ($i = 1; $i < func_num_args(); $i++) {
 		$settings[$i-1] = func_get_arg($i);
 	}
+	if (!is_numeric($settings[0]) || !is_numeric($settings[1]) || $settings[0] >= $settings[1] ||
+		!is_numeric($settings[2]) || !is_numeric($settings[3]) || $settings[2] >= $settings[3]) {
+		echo "Invalid window in ineqplot";
+		return '';
+	}
+	if (!is_numeric($settings[6]) || $settings[6] <= 0) { $settings[6] = 200; }
+	if (!is_numeric($settings[7]) || $settings[7] <= 0) { $settings[7] = 200; }
 	$outstr = array();
 	foreach ($funcs as $k=>$function) {
 		$of = array_fill(0,6,'');
@@ -64,6 +71,13 @@ function ineqbetweenplot($funcs) {
 	for ($i = 1; $i < func_num_args(); $i++) {
 		$settings[$i-1] = func_get_arg($i);
 	}
+	if (!is_numeric($settings[0]) || !is_numeric($settings[1]) || $settings[0] >= $settings[1] ||
+		!is_numeric($settings[2]) || !is_numeric($settings[3]) || $settings[2] >= $settings[3]) {
+		echo "Invalid window in ineqbetweenplot";
+		return '';
+	}
+	if (!is_numeric($settings[6]) || $settings[6] <= 0) { $settings[6] = 200; }
+	if (!is_numeric($settings[7]) || $settings[7] <= 0) { $settings[7] = 200; }
 
 	$mins = array(); $maxs = array();
 	$xmin = $settings[0];
@@ -112,6 +126,7 @@ function ineqbetweenplot($funcs) {
 			}
 		} else {
 			$xfunc = makeMathFunction(makepretty($function[0]), "x");
+			if ($xfunc === false) { continue; }
 			for ($i = 0; $i<$stopat;$i++) {
 				$x = $xmin + $dx*$i;
 				$y = $xfunc(["x"=>$x]);
@@ -161,9 +176,12 @@ function ineqbetweenplot($funcs) {
 					$maxidx = array_search($max, $maxs[$i]);
 					//find intersection between (i-1, mins[i-1][minidx]) to (i,min)
 					// and (i-1,maxs[i-1][maxidx]), (i,max)
-					$ti = ($mins[$i-1][$minidx] - $maxs[$i-1][$maxidx])/($max-$maxs[$i-1][$maxidx]-$min+$mins[$i-1][$minidx]);
-					$yi = ($max-$maxs[$i-1][$maxidx])*$ti + $maxs[$i-1][$maxidx];
-					$shape[$shapecnt][] = array($i-1+$ti,$yi);
+					if ($minidx !== false && $maxidx !== false) {
+						$denom = $max-$maxs[$i-1][$maxidx]-$min+$mins[$i-1][$minidx];
+						$ti = ($denom != 0) ? ($mins[$i-1][$minidx] - $maxs[$i-1][$maxidx])/$denom : 0.5;
+						$yi = ($max-$maxs[$i-1][$maxidx])*$ti + $maxs[$i-1][$maxidx];
+						$shape[$shapecnt][] = array($i-1+$ti,$yi);
+					}
 				}
 			} else {
 				$shape[$shapecnt][] = array($i,$min,$max);
@@ -178,9 +196,12 @@ function ineqbetweenplot($funcs) {
 					$maxidx = array_search($max, $maxs[$i]);
 					//find intersection between (i-1, mins[i-1][minidx]) to (i,min)
 					// and (i-1,maxs[i-1][maxidx]), (i,max)
-					$ti = ($mins[$i-1][$minidx] - $maxs[$i-1][$maxidx])/($max-$maxs[$i-1][$maxidx]-$min+$mins[$i-1][$minidx]);
-					$yi = ($max-$maxs[$i-1][$maxidx])*$ti + $maxs[$i-1][$maxidx];
-					$shape[$shapecnt][] = array($i-1+$ti,$yi);
+					if ($minidx !== false && $maxidx !== false) {
+						$denom = $max-$maxs[$i-1][$maxidx]-$min+$mins[$i-1][$minidx];
+						$ti = ($denom != 0) ? ($mins[$i-1][$minidx] - $maxs[$i-1][$maxidx])/$denom : 0.5;
+						$yi = ($max-$maxs[$i-1][$maxidx])*$ti + $maxs[$i-1][$maxidx];
+						$shape[$shapecnt][] = array($i-1+$ti,$yi);
+					}
 				} else {
 					//exiting shape by hitting x=
 					$ti = $skipi[$i];
