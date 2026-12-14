@@ -398,6 +398,7 @@ summary-viewwork_work_after_lp = You can view your work in the gradebook after t
 summary-viewwork_after_lp = You can view your work and scores in the gradebook after the LatePass period.
 summary-viewwork_never = { " " }
 summary-score = Score
+summary-practicescore = Practice Score
 summary-recordedscore = Recorded Score
 summary-use_override = Instructor grade override is recorded
 summary-scorepts = 

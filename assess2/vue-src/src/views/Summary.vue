@@ -46,7 +46,7 @@
         </div>
       </div>
       <div v-if="ainfo.hasOwnProperty('prev_attempts') && ainfo.prev_attempts.length > 0">
-        <summary-gb-score />
+        <summary-gb-score v-if="!ainfo.standalone" />
         <previous-attempts :caption = "$t('prev-all_attempts')" />
       </div>
     </div>

@@ -265,7 +265,7 @@ export const actions = {
       : (data.prev_attempts && data.prev_attempts.length > 0
         ? data.prev_attempts : loadHistory(store.aid));
     Object.assign(data, {
-      in_practice: false,
+      in_practice: true,
       has_active_attempt: false,
       prev_attempts: hist,
       scored_attempt: hist.length > 0 ? { score: hist[hist.length - 1].score } : {},

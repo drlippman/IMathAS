@@ -1,8 +1,8 @@
 <template>
   <div v-if="showGBScore" class="pane-header">
     <strong>{{ $t('summary-recordedscore') }}: {{ gbScore }}%</strong>
-    <br/>
-    <span class="small subdued">
+    <br v-if = "!ainfo.in_practice" />
+    <span class="small subdued" v-if = "!ainfo.in_practice">
       {{ scoreUsed }}
     </span>
   </div>

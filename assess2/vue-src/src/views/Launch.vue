@@ -134,7 +134,7 @@
       </p>
     </div>
     <div v-if="aInfo.hasOwnProperty('prev_attempts') && aInfo.prev_attempts.length > 0" >
-      <summary-gb-score />
+      <summary-gb-score v-if = "!aInfo.standalone" />
       <previous-attempts :caption = "$t('prev-previous_attempts')" />
     </div>
     <div v-else-if="showGbLink" class="pane-body">
