@@ -1773,6 +1773,12 @@ input.dateinput + button.linkbutton {
     margin-left: 0.025em;
     font-size: 70.7%;
 }
+.sectiondatebox {
+	border:1px solid #ccc; 
+	padding:6px; 
+	margin-bottom:6px;
+	line-height:1.4;
+}
 
 fieldset.plain {
 	border: 0;

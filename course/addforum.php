@@ -610,8 +610,8 @@ if ($overwriteBody==1) {
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
 			Always until end date</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php  writeHtmlChecked($startdate,'0',1) ?> aria-label="Available after a date"/>
-			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="Available after date">
-			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" 
+			aria-label="Available after date"><button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="Available after time">
 		</span><BR class=form>
 
@@ -620,8 +620,8 @@ if ($overwriteBody==1) {
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/>
 			 Always after start date</label><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="Available until a date"/>
-			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="Available until date">
-			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" 
+			aria-label="Available until date"><button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>" aria-label="Available until time">
 		</span><BR class=form>
 		</div>
@@ -667,7 +667,7 @@ if ($overwriteBody==1) {
 	}
 	function addRow(data) {
 		var n = counter++;
-		var box = el('div', {'class':'sectiondatebox', 'style':'border:1px solid #999; padding:6px; margin-bottom:6px'});
+		var box = el('div', {'class':'sectiondatebox'});
 		var sel = el('select', {id:'sf_' + n + '_section', 'data-k':'section'}); box.appendChild(el('label', {'for':'sf_' + n + '_section'}, L.section + ': '));
 		sel.appendChild(el('option', {value:'', disabled:'disabled'}, L.select));
 		var found = false;
@@ -692,7 +692,7 @@ if ($overwriteBody==1) {
 		sel.addEventListener('change', function() { newname.style.display = (sel.value === '__new__') ? '' : 'none'; updFields(); });
 		newname.addEventListener('input', updFields);
 		var rm = el('button', {type:'button', 'class':'secondarybtn'}, L.remove);
-		rm.addEventListener('click', function() { list.removeChild(box); });
+		rm.addEventListener('click', function() { if (sel.value === '' || confirm(_('Are you sure you want to remove these dates?'))) {list.removeChild(box); }});
 		box.appendChild(sel); box.appendChild(document.createTextNode(' '));
 		box.appendChild(newname); box.appendChild(document.createTextNode(' '));
 		box.appendChild(rm);
@@ -706,15 +706,15 @@ if ($overwriteBody==1) {
 			m.value = data[f.m] || 'inherit';
 			var wrap = el('span', {style:'display:none'});
 			var dname = 'sf_' + n + '_' + f.d;
-			var di = el('input', {type:'text', size:10, name:dname, 'data-k':f.d, 'aria-label':f.label + ' ' + L.datelbl});
+			var di = el('input', {type:'text', size:10, name:dname, class:'dateinput', 'data-k':f.d, 'aria-label':f.label + ' ' + L.datelbl});
 			di.value = data[f.d] || defs[f.d];
-			var a = el('a', {href:'#'});
-			a.appendChild(el('img', {src:staticroot + '/img/cal.svg', alt:'Calendar'}));
-			a.addEventListener('click', function(ev) { ev.preventDefault(); displayDatePicker(dname, a); });
+			var button = el('button', {type:'button', class:'linkbutton'});
+			button.appendChild(el('img', {src:staticroot + '/img/cal.svg', alt:'Calendar'}));
+			button.addEventListener('click', function(ev) { ev.preventDefault(); displayDatePicker(dname, button); });
 			var ti = el('input', {type:'text', size:8, 'data-k':f.t, 'aria-label':f.label + ' ' + L.timelbl});
 			ti.value = data[f.t] || defs[f.t];
 			wrap.appendChild(document.createTextNode(' '));
-			wrap.appendChild(di); wrap.appendChild(document.createTextNode(' ')); wrap.appendChild(a);
+			wrap.appendChild(di); wrap.appendChild(button);
 			wrap.appendChild(document.createTextNode(' ' + L.at + ' ')); wrap.appendChild(ti);
 			function upd() { wrap.style.display = (m.value === 'date') ? '' : 'none'; }
 			m.addEventListener('change', upd); upd();
@@ -866,8 +866,8 @@ if ($overwriteBody==1) {
 			<label><input type=radio name="postby" value="Always" <?php if ($postby==2000000000) { echo "checked=1";}?>/>Always</label><br/>
 			<label><input type=radio name="postby" value="Never" <?php if ($postby==0) { echo "checked=1";}?>/>Never</label><br/>
 			<label><input type=radio name="postby" value="Date" <?php if ($postby<2000000000 && $postby>0) { echo "checked=1";}?>/>Before</label>:
-			<input type=text class=dateinput name="postbydate" value="<?php echo $postbydate;?>" aria-label="post before date">
-			<button type="button" class="linkbutton" onClick="displayDatePicker('postbydate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			<input type=text class=dateinput name="postbydate" value="<?php echo $postbydate;?>" 
+			aria-label="post before date"><button type="button" class="linkbutton" onClick="displayDatePicker('postbydate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			at <input type=text class=timeinput name=postbytime value="<?php echo $postbytime;?>" aria-label="post before time">
 		</span><br class="form"/>
 
@@ -876,8 +876,8 @@ if ($overwriteBody==1) {
 			<label><input type=radio name="replyby" value="Always" <?php if ($replyby==2000000000) { echo "checked=1";}?>/>Always</label><br/>
 			<label><input type=radio name="replyby" value="Never" <?php if ($replyby==0) { echo "checked=1";}?>/>Never</label><br/>
 			<label><input type=radio name="replyby" value="Date" <?php if ($replyby<2000000000 && $replyby>0) { echo "checked=1";}?>/>Before</label>:
-			<input type=text class=dateinput name="replybydate" value="<?php echo Sanitize::encodeStringForDisplay($replybydate);?>" aria-label="reply before date">
-			<button type="button" class="linkbutton" onClick="displayDatePicker('replybydate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
+			<input type=text class=dateinput name="replybydate" value="<?php echo Sanitize::encodeStringForDisplay($replybydate);?>" 
+			aria-label="reply before date"><button type="button" class="linkbutton" onClick="displayDatePicker('replybydate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			at <input type=text class=timeinput name=replybytime value="<?php echo Sanitize::encodeStringForDisplay($replybytime);?>" aria-label="reply before time">
 		</span><br class="form" />
 		<label for=allowlate class=form>Allow use of LatePasses?: </label>
