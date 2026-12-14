@@ -285,6 +285,27 @@ $placeinhead .= '<style type="text/css">
 table td {
 	border-bottom: 1px solid #ccf;
 }
+@media screen and (max-width: 600px) {
+	table.gb, table.gb > tbody, table.gb > tbody > tr, table.gb > tbody > tr > td {
+		display: block;
+		width: 100%;
+		border-bottom: 0;
+	}
+	table.gb > thead {
+		display: none;
+	}
+	table.gb > tbody > tr {
+		border: 1px solid #ccc;
+		margin-bottom: 12px;
+	}
+	table.gb > tbody > tr > td:first-child::before {
+		content: "Change? ";
+		font-weight: bold;
+	}
+	table.gb td.r {
+		text-align: left;
+	}
+}
 </style>
 <script type="text/javascript">
 function valform() {
@@ -337,7 +358,7 @@ foreach($forumitems as $id=>$name) {
 <p>With selected, make changes below
 <fieldset>
 <legend>Forum Options</legend>
-<table class=gb>
+<table class="gb">
 <caption class="sr-only">Settings</caption>
 <thead>
 <tr><th>Change?</th><th>Option</th><th>Setting</th></tr>

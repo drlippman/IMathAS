@@ -233,6 +233,36 @@ function updateColors(e) {
 }
 </script>";
 $placeinhead .= "<style type=\"text/css\">img {	behavior:	 url(\"$imasroot/javascript/pngbehavior.htc\");} table td {border-bottom: 1px solid #ccf;}</style>";
+$placeinhead .= '<style type="text/css">
+@media screen and (max-width: 600px) {
+	table.gb, table.gb > tbody, table.gb > tbody > tr, table.gb > tbody > tr > td {
+		display: block;
+		width: 100%;
+		border-bottom: 0;
+	}
+	table.gb > thead {
+		display: none;
+	}
+	table.gb > tbody > tr {
+		border: 1px solid #ccc;
+		margin-bottom: 12px;
+	}
+	table.gb > tbody > tr > td:first-child::before {
+		content: "Change? ";
+		font-weight: bold;
+	}
+	table.gb td.r {
+		text-align: left;
+	}
+	table[role=presentation], table[role=presentation] tr, table[role=presentation] td {
+		display: block;
+	}
+	.multiselect-dropdown {
+		max-width: 400px;
+		width: auto !important;
+	}
+}
+</style>';
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/colorpicker.js?v=111825\"></script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/contrastcheck.js\"></script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
@@ -265,6 +295,9 @@ foreach ($existblocks as $pos=>$name) {
 }
 ?>
 </ul>
+<p>With selected, make changes below
+<fieldset>
+<legend>Block Options</legend>
 <table class="gb" id="opttable">
 <caption class="sr-only">Settings</caption>
 <thead>
