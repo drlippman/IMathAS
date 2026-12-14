@@ -52,7 +52,7 @@ foreach (array('graphdisp', 'mathdisp', 'useed') as $key) {
 
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";';
 $placeinhead .= 'var basicApp = true; var inTreeReader = 0; var exiturl = "";</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue-basic/css/style.css?v=D7mYZJUt" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue-basic/css/style.css?v=D2RdWe8F" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
@@ -79,8 +79,8 @@ if (!empty($_SERVER['HTTP_REFERER']) && basename((string) parse_url($_SERVER['HT
   <strong>We're sorry but <?php echo $installname; ?> doesn't work properly without JavaScript enabled. Please enable it to continue.</strong>
 </noscript>
 <div id="app"></div>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic.js?v=Bm-gIWeG"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic-legacy.js?v=BCuB5RDs"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic.js?v=CNgZWCdI"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic-legacy.js?v=DcnTH3Vs"></script>
 <?php
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">
   <span id="ehddtext"></span>
