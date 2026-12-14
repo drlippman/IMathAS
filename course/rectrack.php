@@ -19,6 +19,7 @@ forummod	modify form post/reply		imas_forum_posts.id,  info has imas_forums.id ;
 
 $init_skip_csrfp = true;
 require_once "../init.php";
+require_once "../includes/ContentTrack.php";
 if (isset($studentid) && !$inInstrStuView) {
 	$now = time();
 	if (isset($_POST['unloadinglinked'])) {
@@ -32,10 +33,7 @@ if (isset($studentid) && !$inInstrStuView) {
 		}
 	}
 	if (isset($_POST['type'])) {
-		$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES ";
-		$query .= "(:userid, :courseid, :type, :typeid, :viewtime, :info)";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>Sanitize::simpleString($_POST['type']), ':typeid'=>Sanitize::onlyInt($_POST['typeid'] ?? 0), ':viewtime'=>$now, ':info'=>Sanitize::onlyString($_POST['info'] ?? '')));
+		ContentTrack::add($userid, $cid, Sanitize::simpleString($_POST['type']), Sanitize::onlyInt($_POST['typeid'] ?? 0), Sanitize::onlyString($_POST['info'] ?? ''), $now);
 	}
 }
 

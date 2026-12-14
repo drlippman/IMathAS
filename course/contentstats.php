@@ -3,6 +3,7 @@
 //(c) 2013 David Lippman for Lumen Learning
 
 require_once "../init.php";
+require_once "../includes/ContentTrack.php";
 
 
 $overwritebody = false;
@@ -34,8 +35,9 @@ if (!isset($teacherid) && !isset($tutorid)) {
 		$stm = $DBH->prepare("SELECT userid,type,info FROM imas_content_track WHERE courseid=:courseid AND type IN ('wiki','wikiintext') AND typeid=:typeid");
 		$stm2 = $DBH->prepare("SELECT name FROM imas_wikis WHERE id=:id");
 	} else if ($stype=='F') {
-		$stm = $DBH->prepare("SELECT userid,type,info FROM imas_content_track WHERE courseid=:courseid AND ((type='forumpost' AND info=:typeid) OR (type='forumreply' AND info LIKE :likeid))");
+		$stm = $DBH->prepare("SELECT userid,type,info FROM imas_content_track WHERE courseid=:courseid AND ((type='forumpost' AND (info=:typeid OR info LIKE :emuid)) OR (type='forumreply' AND info LIKE :likeid))");
 		$qarr[':likeid'] = "$typeid;%";
+		$qarr[':emuid'] = $typeid . ContentTrack::EMULATED_SEP . '%';
 		$stm2 = $DBH->prepare("SELECT name FROM imas_forums WHERE id=:id");
 	} else if ($stype=='D') {
 		$stm = $DBH->prepare("SELECT userid,type,info FROM imas_content_track WHERE courseid=:courseid AND type='drill' AND typeid=:typeid");
@@ -43,6 +45,7 @@ if (!isset($teacherid) && !isset($tutorid)) {
 	}
 	$stm->execute($qarr);
 	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+		$row['info'] = ContentTrack::parseInfo($row['info'])[0];
 		$type = $row['type'];
 		if ($type=='linkedviacal') {
 			$type = 'linkedlink';

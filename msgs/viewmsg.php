@@ -3,6 +3,7 @@
 	//(c) 2006 David Lippman
 
 	require_once "../init.php";
+	require_once "../includes/ContentTrack.php";
 
 
 	if ($cid!=0 && !isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
@@ -280,13 +281,7 @@
 		(($msgmonitor&1) == 1 || $line['stuid'] == null)	
 	) {
 		// regular view and probably a student
-		$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-		$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':userid'=>$userid, ':courseid'=>$line['courseid'],
-			':type'=>'msgview',
-			':typeid'=>$msgid, ':viewtime'=>time()
-		));
+		ContentTrack::add($userid, $line['courseid'], 'msgview', $msgid);
 	}
 	echo '<p>&nbsp;</p>';
 	require_once "../footer.php";

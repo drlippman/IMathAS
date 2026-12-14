@@ -30,6 +30,7 @@ header('P3P: CP="ALL CUR ADM OUR"');
 $init_skip_csrfp = true;
 require_once "init_without_validate.php";
 unset($init_skip_csrfp);
+require_once "includes/ContentTrack.php";
 
 // If the request came in on a hostname that won't share a session cookie with
 // basesiteurl's, re-send it there before starting a session on this one.
@@ -397,8 +398,7 @@ if (isset($_GET['launch'])) {
 			reporterror(_("This assignment does not appear to exist anymore.")." $diaginfo");
 		}
 		if ($_SESSION['ltirole'] == 'learner') {
-			$stm = $DBH->prepare('INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES (:userid,:courseid,\'assesslti\',:typeid,:viewtime,\'\')');
-			$stm->execute(array(':userid'=>$userid,':courseid'=>$cid,':typeid'=>$aid,':viewtime'=>$now));
+			ContentTrack::add($userid, $cid, 'assesslti', $aid, '', $now);
 		}
 		if ($aver > 1) {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid");
@@ -2094,8 +2094,7 @@ if (!$promptforsettings && !$createnewsession && !($linkparts[0]=='aid' && $tlwr
 
 	if ($linkparts[0]=='aid') { //is aid
 		if ($_SESSION['ltirole'] == 'learner') {
-			$stm = $DBH->prepare("INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES (:userid, :courseid, :type, :typeid, :viewtime, :info)");
-			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'assesslti', ':typeid'=>$aid, ':viewtime'=>$now, ':info'=>''));
+			ContentTrack::add($userid, $cid, 'assesslti', $aid, '', $now);
 		}
 		if ($aver > 1) {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid");
@@ -2174,8 +2173,7 @@ if (isset($_GET['launch'])) {
 			reporterror(_("This assignment does not appear to exist anymore.")." $diaginfo");
 		}
 		if ($_SESSION['ltirole'] == 'learner') {
-			$stm = $DBH->prepare("INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES (:userid, :courseid, :type, :typeid, :viewtime, :info)");
-			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'assesslti', ':typeid'=>$aid, ':viewtime'=>$now, ':info'=>''));
+			ContentTrack::add($userid, $cid, 'assesslti', $aid, '', $now);
 		}
 		if ($aver > 1) {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid");
@@ -3527,10 +3525,7 @@ if ($_SESSION['lti_keytype']=='cc-vf' || (!$promptforsettings && !$createnewsess
 
 	if ($keyparts[0]=='aid') { //is aid
 		if ($_SESSION['ltirole'] == 'learner') {
-			$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES ";
-			$query .= "(:userid, :courseid, :type, :typeid, :viewtime, :info)";
-			$stm = $DBH->prepare($query);
-			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'assesslti', ':typeid'=>$aid, ':viewtime'=>$now, ':info'=>''));
+			ContentTrack::add($userid, $cid, 'assesslti', $aid, '', $now);
 		}
 		if ($aver > 1) {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid");

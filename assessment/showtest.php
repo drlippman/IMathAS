@@ -4,6 +4,7 @@
 
 	$init_csrfp_scope = 'question';
 	require_once "../init.php";
+	require_once "../includes/ContentTrack.php";
 
 	//Look to see if a hook file is defined, and include if it is
 	if (isset($CFG['hooks']['assessment/showtest'])) {
@@ -320,10 +321,7 @@
 
 		//log assessment access
 		if ($isRealStudent) {
-			$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime) VALUES ";
-			$query .= "(:userid, :courseid, :type, :typeid, :viewtime)";
-			$stm = $DBH->prepare($query);
-			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>$isreview?'assessreview':'assess', ':typeid'=>$aid, ':viewtime'=>$now));
+			ContentTrack::add($userid, $cid, $isreview?'assessreview':'assess', $aid, '', $now);
 		}
 
 		//get latepass info

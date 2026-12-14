@@ -3,6 +3,7 @@
 //(c) 2013 David Lippman
 
 require_once "../init.php";
+require_once "../includes/ContentTrack.php";
 
 
 $cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
@@ -17,7 +18,7 @@ if (isset($studentid)) {
 $stm = $DBH->prepare("SELECT iu.LastName,iu.FirstName FROM imas_users AS iu
 	JOIN imas_students AS istu ON istu.userid=iu.id WHERE iu.id=:id AND istu.courseid=:cid");
 $stm->execute(array(':id'=>$uid, ':cid'=>$cid));
-$userrow = $stm->fetch(PDO::FETCH_NUM);
+$userrow = $stm->fetch(PDO::FETCH_ASSOC);
 if ($userrow === false) {
 	echoSimplePage(_('Invalid user'), _('Error'));
 	exit;
@@ -45,31 +46,35 @@ echo "<div class=\"breadcrumb\">$curBreadcrumb</div>";
 echo '<div id="headerloginlog" class="pagetitle"><h1>'.$pagetitle. '</h1></div>';
 
 echo '<div class="cpmid"><a href="viewloginlog.php?cid='.$cid.'&uid='.$uid.$from.'">View Login Log</a></div>';
-echo '<h2>Activity Log for <span class="pii-full-name">'.Sanitize::encodeStringForDisplay($userrow[0]).', '.Sanitize::encodeStringForDisplay($userrow[1]).'</span></h2>';
+echo '<h2>Activity Log for <span class="pii-full-name">'.Sanitize::encodeStringForDisplay($userrow['LastName']).', '.Sanitize::encodeStringForDisplay($userrow['FirstName']).'</span></h2>';
 
 
 $actions = array();
-$lookups = array('as'=>[], 'in'=>[], 'li'=>[], 'ex'=>[], 'wi'=>[], 'fo'=>[], 'forums'=>[], 'dr'=>array(), 'og'=>[], 'ms'=>[]);
+$lookups = array('as'=>[], 'in'=>[], 'li'=>[], 'ex'=>[], 'wi'=>[], 'fo'=>[], 'forums'=>[], 'dr'=>array(), 'og'=>[], 'ms'=>[], 'emu'=>[]);
 $stm = $DBH->prepare("SELECT type,typeid,viewtime,info FROM imas_content_track WHERE userid=:userid AND courseid=:courseid");
 $stm->execute(array(':userid'=>$uid, ':courseid'=>$cid));
-while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+	// split off the id of an admin emulating the student, if any
+	list($row['info'], $row['emulatedby']) = ContentTrack::parseInfo($row['info']);
+	if ($row['emulatedby'] > 0) {
+		$lookups['emu'][] = $row['emulatedby'];
+	}
 	$actions[] = $row;
-	$t = substr($row[0],0,2);
+	$t = substr($row['type'],0,2);
     if ($t == 'gb') {
         $t = 'as'; // gradebook view, need to look up assess
     }
-    if ($row[0] == 'foviewfb') {
+    if ($row['type'] == 'foviewfb') {
         $t = 'forums'; // typeid is a forum id, not a post id
     }
-	$lookups[$t][] = intval($row[1]);
+	$lookups[$t][] = intval($row['typeid']);
 	if ($t=='fo') {
-		$ip = explode(';',$row[3]);
-		$lookups['forums'][] = $ip[0];
+		$lookups['forums'][] = explode(';',$row['info'])[0]; // info is forumid, maybe ;threadid
 	}
 }
 //sort by viewtime desc
-usort($actions, function ($a,$b) { 
-	return $b[2] <=> $a[2];
+usort($actions, function ($a,$b) {
+	return $b['viewtime'] <=> $a['viewtime'];
 });
 $asnames = array();
 if (count($lookups['as'])>0) {
@@ -77,9 +82,7 @@ if (count($lookups['as'])>0) {
 	$query_placeholders = Sanitize::generateQueryPlaceholders($lookuplist);
 	$stm = $DBH->prepare("SELECT id,name FROM imas_assessments WHERE id IN ($query_placeholders)");
 	$stm->execute(array_values($lookuplist));
-	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		$asnames[$row[0]] = $row[1];
-	}
+	$asnames = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 $innames = array();
 if (count($lookups['in'])>0) {
@@ -87,9 +90,7 @@ if (count($lookups['in'])>0) {
 	$query_placeholders = Sanitize::generateQueryPlaceholders($lookuplist);
 	$stm = $DBH->prepare("SELECT id,title FROM imas_inlinetext WHERE id IN ($query_placeholders)");
 	$stm->execute(array_values($lookuplist));
-	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		$innames[$row[0]] = $row[1];
-	}
+	$innames = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 $linames = array();
 if (count($lookups['li'])>0) {
@@ -97,9 +98,7 @@ if (count($lookups['li'])>0) {
 	$query_placeholders = Sanitize::generateQueryPlaceholders($lookuplist);
 	$stm = $DBH->prepare("SELECT id,title FROM imas_linkedtext WHERE id IN ($query_placeholders)");
 	$stm->execute(array_values($lookuplist));
-	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		$linames[$row[0]] = $row[1];
-	}
+	$linames = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 $winames = array();
 if (count($lookups['wi'])>0) {
@@ -107,9 +106,7 @@ if (count($lookups['wi'])>0) {
 	$query_placeholders = Sanitize::generateQueryPlaceholders($lookuplist);
 	$stm = $DBH->prepare("SELECT id,name FROM imas_wikis WHERE id IN ($query_placeholders)");
 	$stm->execute(array_values($lookuplist));
-	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		$winames[$row[0]] = $row[1];
-	}
+	$winames = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 $exnames = array();
 if (count($lookups['ex'])>0) {
@@ -117,9 +114,7 @@ if (count($lookups['ex'])>0) {
 	$query_placeholders = Sanitize::generateQueryPlaceholders($lookuplist);
 	$stm = $DBH->prepare("SELECT iq.id,ia.name FROM imas_questions AS iq JOIN imas_assessments AS ia ON iq.assessmentid=ia.id WHERE iq.id IN ($query_placeholders)");
 	$stm->execute(array_values($lookuplist));
-	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		$exnames[$row[0]] = $row[1];
-	}
+	$exnames = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 $fpnames = array();
 if (count($lookups['fo'])>0) {
@@ -127,9 +122,7 @@ if (count($lookups['fo'])>0) {
 	$query_placeholders = Sanitize::generateQueryPlaceholders($lookuplist);
 	$stm = $DBH->prepare("SELECT id,subject FROM imas_forum_posts WHERE id IN ($query_placeholders)");
 	$stm->execute(array_values($lookuplist));
-	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		$fpnames[$row[0]] = $row[1];
-	}
+	$fpnames = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 $forumnames = array();
 if (count($lookups['forums'])>0) {
@@ -137,9 +130,7 @@ if (count($lookups['forums'])>0) {
 	$query_placeholders = Sanitize::generateQueryPlaceholders($lookuplist);
 	$stm = $DBH->prepare("SELECT id,name FROM imas_forums WHERE id IN ($query_placeholders)");
 	$stm->execute(array_values($lookuplist));
-	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		$forumnames[$row[0]] = $row[1];
-	}
+	$forumnames = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 $drnames = array();
 if (count($lookups['dr'])>0) {
@@ -147,9 +138,7 @@ if (count($lookups['dr'])>0) {
 	$query_placeholders = Sanitize::generateQueryPlaceholders($lookuplist);
 	$stm = $DBH->prepare("SELECT id,name FROM imas_drillassess WHERE id IN ($query_placeholders)");
 	$stm->execute(array_values($lookuplist));
-	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		$drnames[$row[0]] = $row[1];
-	}
+	$drnames = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 $ognames = array();
 if (count($lookups['og'])>0) {
@@ -157,9 +146,7 @@ if (count($lookups['og'])>0) {
 	$query_placeholders = Sanitize::generateQueryPlaceholders($lookuplist);
 	$stm = $DBH->prepare("SELECT id,name FROM imas_gbitems WHERE id IN ($query_placeholders)");
 	$stm->execute(array_values($lookuplist));
-	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		$ognames[$row[0]] = $row[1];
-	}
+	$ognames = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 $msgnames = array();
 if (count($lookups['ms'])>0) {
@@ -167,55 +154,64 @@ if (count($lookups['ms'])>0) {
 	$query_placeholders = Sanitize::generateQueryPlaceholders($lookuplist);
 	$stm = $DBH->prepare("SELECT id,title FROM imas_msgs WHERE id IN ($query_placeholders)");
 	$stm->execute(array_values($lookuplist));
-	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		$msgnames[$row[0]] = $row[1];
+	$msgnames = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+$emunames = array();
+if (count($lookups['emu'])>0 && !isset($studentid)) { // students aren't shown who emulated them
+	$lookuplist = array_map('intval', array_unique($lookups['emu']));
+	$query_placeholders = Sanitize::generateQueryPlaceholders($lookuplist);
+	$stm = $DBH->prepare("SELECT id,FirstName,LastName FROM imas_users WHERE id IN ($query_placeholders)");
+	$stm->execute(array_values($lookuplist));
+	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+		$emunames[$row['id']] = $row['FirstName'] . ' ' . $row['LastName'];
 	}
 }
 
 echo '<table><thead><tr><th>Date</th><th>Action</th></tr></thead><tbody>';
-foreach ($actions as $r) {
-	if ($r[0] !== 'assess') {
-		$info = $r[3] ?? '';
-		if ($r[0] == 'linkedlink') {
+foreach ($actions as $action) {
+	if ($action['type'] !== 'assess') {
+		$info = $action['info'] ?? '';
+		if ($action['type'] == 'linkedlink') {
 			// rectrack.php appends ::timestamp when the student leaves the page
 			$info = preg_replace('/(::\d{10})+$/', '', $info);
 		}
-		$r3pts = explode('::', $info, 2); // link text may itself contain ::
-		if (count($r3pts)==2) {
-			$thelink = '<a href="'.Sanitize::url($r3pts[0]).'" target="_blank">'.Sanitize::encodeStringForDisplay($r3pts[1]).'</a>';
-			$href = Sanitize::url($r3pts[0]);
+		// info is url, optionally followed by ::link text (which may itself contain ::)
+		$linkparts = explode('::', $info, 2);
+		$linkurl = $linkparts[0];
+		$href = Sanitize::url($linkurl);
+		if (isset($linkparts[1])) {
+			$thelink = '<a href="'.$href.'" target="_blank">'.Sanitize::encodeStringForDisplay($linkparts[1]).'</a>';
 		} else {
-			$thelink = Sanitize::url($info);
-			$href = Sanitize::url($info);
+			$thelink = $href;
 		}
 	}
 	$actionmsg = '';
-	switch ($r[0]) {
+	switch ($action['type']) {
 	case 'inlinetext':
-		$actionmsg =  'In inline text item '.Sanitize::encodeStringForDisplay($innames[$r[1]] ?? '(deleted)').', clicked link to '.$thelink;
+		$actionmsg =  'In inline text item '.Sanitize::encodeStringForDisplay($innames[$action['typeid']] ?? '(deleted)').', clicked link to '.$thelink;
 		break;
 	case 'linkedsum':
-		$actionmsg =  'From linked item '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').' summary, clicked link to '.$thelink;
+		$actionmsg =  'From linked item '.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)').' summary, clicked link to '.$thelink;
 		break;
 	case 'linkedlink':
-		if ($r3pts[0]==$r[1] ||(strpos($href,'showlinkedtext')!==false && strpos($href,'id='.$r[1])!==false)) {
-			$actionmsg =  'Opened linked text item '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)');
+		if ($linkurl==$action['typeid'] ||(strpos($href,'showlinkedtext')!==false && strpos($href,'id='.$action['typeid'])!==false)) {
+			$actionmsg =  'Opened linked text item '.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)');
 		} else {
-			$actionmsg =  'Clicked linked item <a target="_blank" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').'</a>';
+			$actionmsg =  'Clicked linked item <a target="_blank" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)').'</a>';
 		}
 		break;
 	case 'linkedintext':
-		$actionmsg =  'In linked text '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').', clicked link to '.$thelink;
+		$actionmsg =  'In linked text '.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)').', clicked link to '.$thelink;
 		break;
 	case 'linkedviacal':
-		if ($r3pts[0]==$r[1] ||(strpos($href,'showlinkedtext')!==false && strpos($href,'id='.$r[1])!==false)) {
-			$actionmsg =  'Via calendar, opened linked text item '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)');
+		if ($linkurl==$action['typeid'] ||(strpos($href,'showlinkedtext')!==false && strpos($href,'id='.$action['typeid'])!==false)) {
+			$actionmsg =  'Via calendar, opened linked text item '.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)');
 		} else {
-			$actionmsg =  'Via calendar, clicked linked item <a target="_blank" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').'</a>';
+			$actionmsg =  'Via calendar, clicked linked item <a target="_blank" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)').'</a>';
 		}
 		break;
 	case 'extref':
-		$parts = explode('::', $r[3], 2); // info, button text
+		$parts = explode('::', $action['info'], 2); // info, button text
 		$p = explode(': ', $parts[0], 2);
 		$btntext = trim($parts[1] ?? '');
 		if ($btntext === '' || $btntext === 'undefined') { // recclick called without text
@@ -223,19 +219,19 @@ foreach ($actions as $r) {
 		}
 		$label = isset($p[1]) ? $p[0] : $btntext;
 		$url = $p[1] ?? $p[0];
-		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($exnames[$r[1]] ?? '(deleted)').', clicked help for <a target="_blank" href="'.Sanitize::url($url).'">'.Sanitize::encodeStringForDisplay($label).'</a>';
+		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($exnames[$action['typeid']] ?? '(deleted)').', clicked help for <a target="_blank" href="'.Sanitize::url($url).'">'.Sanitize::encodeStringForDisplay($label).'</a>';
 		break;
 	case 'assessintro':
-		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)').' intro, clicked link to '.$thelink;
+		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($asnames[$action['typeid']] ?? '(deleted)').' intro, clicked link to '.$thelink;
 		break;
 	case 'assesssum':
-		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)').' summary, clicked link to '.$thelink;
+		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($asnames[$action['typeid']] ?? '(deleted)').' summary, clicked link to '.$thelink;
 		break;
 	case 'assess':
-		$actionmsg =  'Started/resumed assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
-		if ($r[3] !== '') {
+		$actionmsg =  'Started/resumed assessment '.Sanitize::encodeStringForDisplay($asnames[$action['typeid']] ?? '(deleted)');
+		if ($action['info'] !== '') {
 			// info is IP identifier, optionally followed by :attempt number
-			$infoparts = explode(':', $r[3]);
+			$infoparts = explode(':', $action['info']);
 			$actionmsg .= ' <span class=small>(from ' . Sanitize::encodeStringForDisplay($infoparts[0]);
 			if (isset($infoparts[1])) {
 				$actionmsg .= ', ' . sprintf(_('attempt %d'), $infoparts[1]);
@@ -245,69 +241,78 @@ foreach ($actions as $r) {
 		break;
     case 'assessreview':
     case 'assessreviewub':
-		$actionmsg =  'Opened in review mode assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Opened in review mode assessment '.Sanitize::encodeStringForDisplay($asnames[$action['typeid']] ?? '(deleted)');
 		break;
 	case 'viewallfb':
 		$actionmsg =  'Viewed feedback for all items via gradebook';
 		break;
 	case 'gbviewfb':
-		$actionmsg =  'Viewed feedback for assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Viewed feedback for assessment '.Sanitize::encodeStringForDisplay($asnames[$action['typeid']] ?? '(deleted)');
 		break;
 	case 'liviewfb':
-		$actionmsg =  'Viewed feedback for external assignment '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Viewed feedback for external assignment '.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)');
 		break;
 	case 'ogviewfb':
-		$actionmsg =  'Viewed feedback for offline grade '.Sanitize::encodeStringForDisplay($ognames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Viewed feedback for offline grade '.Sanitize::encodeStringForDisplay($ognames[$action['typeid']] ?? '(deleted)');
 		break;
 	case 'foviewfb':
-		$actionmsg =  'Viewed feedback via gradebook for forum posts in '.Sanitize::encodeStringForDisplay($forumnames[$r[1]] ?? '(deleted)');	
+		$actionmsg =  'Viewed feedback via gradebook for forum posts in '.Sanitize::encodeStringForDisplay($forumnames[$action['typeid']] ?? '(deleted)');	
 		break;
 	case 'gbviewassess':
 	case 'gbviewsafe':
 	case 'gbviewasid':
-		$actionmsg =  'Viewed in gradebook assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Viewed in gradebook assessment '.Sanitize::encodeStringForDisplay($asnames[$action['typeid']] ?? '(deleted)');
 		break;
 	case 'assesslti':
-		$actionmsg =  'Opened assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)').' via LTI';
+		$actionmsg =  'Opened assessment '.Sanitize::encodeStringForDisplay($asnames[$action['typeid']] ?? '(deleted)').' via LTI';
 		break;
 	case 'assessviacal':
-		$actionmsg =  'Via calendar, opened assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Via calendar, opened assessment '.Sanitize::encodeStringForDisplay($asnames[$action['typeid']] ?? '(deleted)');
 		break;
 	case 'wiki':
-		$actionmsg =  'Opened wiki '.Sanitize::encodeStringForDisplay($winames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Opened wiki '.Sanitize::encodeStringForDisplay($winames[$action['typeid']] ?? '(deleted)');
 		break;
 	case 'wikiintext':
-		$actionmsg =  'In wiki '.Sanitize::encodeStringForDisplay($winames[$r[1]] ?? '(deleted)').', clicked link to '.$thelink;
+		$actionmsg =  'In wiki '.Sanitize::encodeStringForDisplay($winames[$action['typeid']] ?? '(deleted)').', clicked link to '.$thelink;
 		break;
 	case 'forumpost':
-		if (!preg_match('/^\d+(;|$)/', $r[3] ?? '')) { break; } // skip malformed
-		$fp = explode(';',$r[3]);
-		$actionmsg =  'New post <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($fp[0]).'&thread='.Sanitize::encodeUrlParam($r[1]).'">'.Sanitize::encodeStringForDisplay($fpnames[$r[1]] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$fp[0]] ?? '(deleted)');
+		if (!preg_match('/^\d+(;|$)/', $action['info'] ?? '')) { break; } // skip malformed
+		$forumid = explode(';',$action['info'])[0];
+		$actionmsg =  'New post <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($forumid).'&thread='.Sanitize::encodeUrlParam($action['typeid']).'">'.Sanitize::encodeStringForDisplay($fpnames[$action['typeid']] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$forumid] ?? '(deleted)');
 		break;
 	case 'forumreply':
-		if (!preg_match('/^\d+;\d+$/', $r[3] ?? '')) { break; } // skip malformed
-		$fp = explode(';',$r[3]);
-		$actionmsg =  'New reply <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($fp[0]).'&thread='.Sanitize::encodeUrlParam($fp[1]).'">'.Sanitize::encodeStringForDisplay($fpnames[$r[1]] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$fp[0]] ?? '(deleted)');
+		if (!preg_match('/^\d+;\d+$/', $action['info'] ?? '')) { break; } // skip malformed
+		list($forumid, $threadid) = explode(';',$action['info']);
+		$actionmsg =  'New reply <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($forumid).'&thread='.Sanitize::encodeUrlParam($threadid).'">'.Sanitize::encodeStringForDisplay($fpnames[$action['typeid']] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$forumid] ?? '(deleted)');
 		break;
 	case 'forummod':
-		if (!preg_match('/^\d+;\d+$/', $r[3] ?? '')) { break; } // skip malformed
-		$fp = explode(';',$r[3]);
-		$actionmsg =  'Modified post/reply <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($fp[0]).'&thread='.Sanitize::encodeUrlParam($fp[1]).'">'.Sanitize::encodeStringForDisplay($fpnames[$r[1]] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$fp[0]] ?? '(deleted)');
+		if (!preg_match('/^\d+;\d+$/', $action['info'] ?? '')) { break; } // skip malformed
+		list($forumid, $threadid) = explode(';',$action['info']);
+		$actionmsg =  'Modified post/reply <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($forumid).'&thread='.Sanitize::encodeUrlParam($threadid).'">'.Sanitize::encodeStringForDisplay($fpnames[$action['typeid']] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$forumid] ?? '(deleted)');
 		break;
 	case 'drill':
-		$actionmsg =  'Opened Drill '.Sanitize::encodeStringForDisplay($drnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Opened Drill '.Sanitize::encodeStringForDisplay($drnames[$action['typeid']] ?? '(deleted)');
 		break;
 	case 'msgview':
-		$actionmsg =  'Viewed Message '.Sanitize::encodeStringForDisplay($msgnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Viewed Message '.Sanitize::encodeStringForDisplay($msgnames[$action['typeid']] ?? '(deleted)');
 		break;
 	default:
 		if (isset($_GET['showall'])) {
-			$actionmsg = 'Type: '.Sanitize::encodeStringForDisplay($r[0]).'. Type ID: '.Sanitize::encodeStringForDisplay($r[1]).'. Info: '.Sanitize::encodeStringForDisplay($r[3]);
+			$actionmsg = 'Type: '.Sanitize::encodeStringForDisplay($action['type']).'. Type ID: '.Sanitize::encodeStringForDisplay($action['typeid']).'. Info: '.Sanitize::encodeStringForDisplay($action['info']);
 		}
+	}
+	if ($actionmsg != '' && $action['emulatedby'] > 0) {
+		if (isset($studentid)) {
+			$emunote = _('emulated');
+		} else {
+			$emunote = sprintf(_('emulated by %s'), Sanitize::encodeStringForDisplay(
+				$emunames[$action['emulatedby']] ?? sprintf(_('user %d'), $action['emulatedby'])));
+		}
+		$actionmsg .= ' <span class="small">(' . $emunote . ')</span>';
 	}
 	if ($actionmsg != '') {
 		echo '<tr>';
-		echo '<td>'.tzdate("l, F j, Y, g:i a",$r[2]).'</td>';
+		echo '<td>'.tzdate("l, F j, Y, g:i a",$action['viewtime']).'</td>';
 		echo '<td>', $actionmsg, '</td>';
 		echo '</tr>';
 	}

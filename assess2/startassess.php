@@ -285,14 +285,8 @@ if (!$assess_record->hasUnsubmittedAttempt()) {
 
 // log access, with the attempt number so multiple IPs can be checked per attempt
 if ($isRealStudent) {
-  $query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES ";
-  $query .= "(:userid, :courseid, :type, :typeid, :viewtime, :info)";
-  $stm = $DBH->prepare($query);
-  $stm->execute(array(':userid'=>$uid, ':courseid'=>$cid,
-    ':type'=>$in_practice?'assessreview':'assess',
-    ':typeid'=>$aid, ':viewtime'=>time(),
-    ':info'=>AssessClaim::trackInfo($in_practice ? 0 : $assess_record->getCurrentAttemptNum())
-  ));
+  ContentTrack::add($uid, $cid, $in_practice ? 'assessreview' : 'assess', $aid,
+    AssessClaim::trackInfo($in_practice ? 0 : $assess_record->getCurrentAttemptNum()));
 }
 
 // update lti_sourcedid if needed

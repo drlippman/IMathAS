@@ -3,6 +3,7 @@
 //(c) 2006 David Lippman
 
 require_once __DIR__ . "/../includes/sanitize.php";
+require_once __DIR__ . "/../includes/ContentTrack.php";
 
 
 ini_set("max_execution_time", "60");
@@ -115,10 +116,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			$sendemail = true;
 
 			if (isset($studentid)) {
-				$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES ";
-				$query .= "(:userid, :courseid, :type, :typeid, :viewtime, :info)";
-				$stm = $DBH->prepare($query);
-				$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'forumpost', ':typeid'=>$threadid, ':viewtime'=>$now, ':info'=>$forumid));
+				ContentTrack::add($userid, $cid, 'forumpost', $threadid, $forumid, $now);
 			}
 			if (isset($studentid) && $autoscore != '' && strlen(Sanitize::stripBlankLines($_POST['message']))>1) {
 				$autoscore = explode(',',$autoscore);
@@ -162,10 +160,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				$stm->execute(array(':lastposttime'=>$now, ':lastpostuser'=>$userid, ':id'=>$threadid));
 
 				if (isset($studentid)) {
-					$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES ";
-					$query .= "(:userid, :courseid, :type, :typeid, :viewtime, :info)";
-					$stm = $DBH->prepare($query);
-					$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'forumreply', ':typeid'=>$tomodify, ':viewtime'=>$now, ':info'=>"$forumid;$threadid"));
+					ContentTrack::add($userid, $cid, 'forumreply', $tomodify, "$forumid;$threadid", $now);
 				}
 				if (isset($studentid) && $autoscore != '' && strlen(Sanitize::stripBlankLines($_POST['message']))>1) {
 					$autoscore = explode(',',$autoscore);
@@ -244,10 +239,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			}
 
 			if (isset($studentid)) {
-				$query = "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES ";
-				$query .= "(:userid, :courseid, :type, :typeid, :viewtime, :info)";
-				$stm = $DBH->prepare($query);
-				$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':type'=>'forummod', ':typeid'=>$tomodify, ':viewtime'=>$now, ':info'=>"$forumid;$threadid"));
+				ContentTrack::add($userid, $cid, 'forummod', $tomodify, "$forumid;$threadid", $now);
 
 			}
 
