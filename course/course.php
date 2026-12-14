@@ -786,21 +786,21 @@ function makeTopMenu() {
 		echo 'View: ';
 		echo "<a href=\"course.php?cid=$cid&quickview=off&teachview=1\" ";
 		if (!$inInstrStuView && $quickview != 'on') {
-			echo 'class="buttonactive buttoncurveleft"';
+			echo 'class="buttonactive buttoncurveleft" aria-current="page"';
 		} else {
 			echo 'class="buttoninactive buttoncurveleft"';
 		}
 		echo '>', _('Instructor'), '</a>';
 		echo "<a href=\"course.php?cid=$cid&quickview=off&stuview=on\" ";
 		if ($inInstrStuView && $quickview != 'on') {
-			echo 'class="buttonactive"';
+			echo 'class="buttonactive" aria-current="page"';
 		} else {
 			echo 'class="buttoninactive"';
 		}
 		echo '>', _('Student'), '</a>';
 		echo "<a href=\"course.php?cid=$cid&quickview=on&teachview=1\" ";
 		if (!$inInstrStuView && $quickview == 'on') {
-			echo 'class="buttonactive buttoncurveright"';
+			echo 'class="buttonactive buttoncurveright" aria-current="page"';
 		} else {
 			echo 'class="buttoninactive buttoncurveright"';
 		}
