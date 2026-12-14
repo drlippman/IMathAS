@@ -148,30 +148,9 @@ function imas_question_id_allowed($id) {
 }
 
 /**
- * Encode HTML for use as a data-tiphtml value, which general.js shows as an
- * HTML tooltip. Backticks and newlines are encoded too, so that filter()'s
- * math handling and htmLawed's newline handling leave them alone.
- */
-function imas_encode_tiphtml($html) {
-	$value = htmlspecialchars($html, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-	return str_replace(['`', "\n"], ['&#96;', '&#10;'], $value);
-}
-
-/**
- * Sanitize a data-tiphtml value (as htmLawed outputs it, entity-encoded), with
- * the rules for the content around it: question rules if $keepIds.
- */
-function imas_sanitize_tiphtml($value, $keepIds) {
-	$html = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-	$config = $keepIds ? imas_question_htmlawed_config() : 1;
-	return imas_encode_tiphtml(myhtmLawed($html, $config));
-}
-
-/**
  * htmLawed hook_tag callback: builds tags as htmLawed does by default, after
- * filtering any style attribute through imas_filter_style_attr, sanitizing any
- * data-tiphtml, and removing ids (unless $keepIds) and the attributes that tie
- * a control to a form.
+ * filtering any style attribute through imas_filter_style_attr, and removing
+ * ids (unless $keepIds) and the attributes that tie a control to a form.
  */
 function imas_htmlawed_tag_hook($ele, $attrs = 0, $keepIds = false) {
 	static $emptyEleAr = array('area'=>1, 'br'=>1, 'col'=>1, 'command'=>1, 'embed'=>1, 'hr'=>1, 'img'=>1, 'input'=>1, 'isindex'=>1, 'keygen'=>1, 'link'=>1, 'meta'=>1, 'param'=>1, 'source'=>1, 'track'=>1, 'wbr'=>1);
@@ -199,10 +178,6 @@ function imas_htmlawed_tag_hook($ele, $attrs = 0, $keepIds = false) {
 		if ($attrs['style'] === '') {
 			unset($attrs['style']);
 		}
-	}
-	// HTML inside an attribute, which htmLawed doesn't look into
-	if (isset($attrs['data-tiphtml'])) {
-		$attrs['data-tiphtml'] = imas_sanitize_tiphtml($attrs['data-tiphtml'], $keepIds);
 	}
 	$attrStr = '';
 	foreach ($attrs as $k=>$v) {

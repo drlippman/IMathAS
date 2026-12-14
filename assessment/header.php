@@ -102,7 +102,7 @@ echo '<script src="' . $staticroot . '/javascript/assessment_min.js?v=121426" ty
 
 //assessment_min.js bundles: general.js, mathparser.js, AMhelpers.js, confirmsubmit.js, drawing.js, and eqntips.js
 /*
-echo '<script src="' . $imasroot . '/javascript/general.js?v=121426b" type="text/javascript"></script>';
+echo '<script src="' . $imasroot . '/javascript/general.js?v=121426c" type="text/javascript"></script>';
 echo '<script src="' . $imasroot . '/javascript/mathparser.js?v=121426" type="text/javascript"></script>';
 echo '<script src="' . $imasroot . '/javascript/AMhelpers.js?v=121426" type="text/javascript"></script>';
 echo '<script src="' . $imasroot . '/javascript/confirmsubmit.js?v=121426" type="text/javascript"></script>';

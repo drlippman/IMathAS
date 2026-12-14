@@ -708,34 +708,52 @@ foreach (['qn5', 'QN5', 'qn1002-3', 'qnwrap5', 'qstem5', 'qstem1002', 'questionw
     t_ok('reserved: ' . json_encode($id), !imas_question_id_allowed($id));
 }
 
-t_section('data-tiphtml is sanitized like the content around it');
-$wrap = function ($tip) {
-    return '<p><span data-tiphtml="' . imas_encode_tiphtml($tip) . '">H</span> after</p>';
+t_section('formhoverover tip survives sanitizing, and is sanitized');
+// formhoverover puts its tip in a <template> inside a <span>. template is a
+// block element to htmLawed, so this relies on the block_in_inline option:
+// without it the template tags are stripped and the tip shows inline.
+$GLOBALS['allowedmacros'] = [];
+require_once IMAS_ROOT . '/assessment/macros/html.php';
+$hover = function ($tip) {
+    return '<p>' . formhoverover('H', $tip) . ' after</p>';
+};
+// formhoverover's output as the sanitizer gives it back, for a tip that's
+// already clean
+$hoverOut = function ($tip) {
+    return '<p><span role="button" tabindex="0" class="link" data-tiptemplate="">H<template>'
+        . $tip . '</template></span> after</p>';
 };
 $general = $fns['general'];
 foreach (['general', 'outgoing', 'question'] as $mode) {
+    t_eq("$mode: plain tip", $fns[$mode]($hover('a <b>b</b>')), $hoverOut('a <b>b</b>'));
     // table and list in an inline element, with script removed
-    t_eq("$mode: hostile tip", $fns[$mode]($wrap(
-        '<table><tbody><tr><td>a</td></tr></tbody></table><ul><li>b</li></ul>'
+    t_eq("$mode: hostile tip", $fns[$mode]($hover(
+        '<table><tbody><tr><td>a</td></tr></tbody></table><ul><li>b</li></ul><p>p</p>'
         . '<img src="a.png" alt="a" onerror="alert(1)">'
         . '<a href="javascript:alert(1)">c</a><div style="position:fixed">d</div>'
-    )), $wrap(
-        '<table><tbody><tr><td>a</td></tr></tbody></table><ul><li>b</li></ul>'
+    )), $hoverOut(
+        '<table><tbody><tr><td>a</td></tr></tbody></table><ul><li>b</li></ul><p>p</p>'
         . '<img src="a.png" alt="a" />'
         . '<a href="denied:javascript:alert(1)">c</a><div>d</div>'
     ));
-    t_eq("$mode: tip in a tip", $fns[$mode]($wrap($wrap('<b onclick="alert(1)">b</b>'))),
-        $wrap($wrap('<b>b</b>')));
-    t_eq("$mode: uppercase attribute name",
-        $fns[$mode]('<span DATA-TIPHTML="&lt;b onclick=alert(1)&gt;b&lt;/b&gt;">H</span>'),
-        '<span data-tiphtml="&lt;b&gt;b&lt;/b&gt;">H</span>');
+    t_eq("$mode: template in tip is sanitized",
+        $fns[$mode]($hover('<template><b onclick="alert(1)">b</b></template>')),
+        $hoverOut('<template><b>b</b>&lt;/template&gt;</template>'));
+    // a </template> in the tip can't end the template early: any one is
+    // escaped, even one closing a template in the tip (so a formhoverover in
+    // a tip shows a stray </template>; tips aren't interactive, so it
+    // couldn't work anyway)
+    t_eq("$mode: closing template tag in tip", $fns[$mode]($hover('a</template><b>x</b>')),
+        $hoverOut('a&lt;/template&gt;<b>x</b>'));
+    t_eq("$mode: closing template tag, other case", $fns[$mode]($hover('a</TEMPLATE><b>x</b>')),
+        $hoverOut('a&lt;/template&gt;<b>x</b>'));
 }
-t_eq('backticks and newlines stay encoded', $q('<span data-tiphtml="&#96;x&#96;&#10;y">H</span>'),
-    '<span data-tiphtml="&#96;x&#96;&#10;y">H</span>');
+t_eq('backticks stay encoded', $q($hover('`x^2`')), $hoverOut('&#96;x^2&#96;'));
 t_eq('question: allowed id kept, reserved id removed',
-    $q($wrap('<i id="myfig">a</i><i id="qn5">b</i>')), $wrap('<i id="myfig">a</i><i>b</i>'));
-t_eq('general: ids removed', $general($wrap('<i id="myfig">a</i>')), $wrap('<i>a</i>'));
-t_eq('strict: attribute removed', $fns['strict']($wrap('<b>b</b>')), '<p><span>H</span> after</p>');
+    $q($hover('<i id="myfig">a</i><i id="qn5">b</i>')), $hoverOut('<i id="myfig">a</i><i>b</i>'));
+t_eq('general: ids removed', $general($hover('<i id="myfig">a</i>')), $hoverOut('<i>a</i>'));
+t_eq('strict: tip not shown', $fns['strict']($hover('<b>b</b>')),
+    '<p><span role="button" class="link">H<template><b>b</b></template></span> after</p>');
 
 // private file URLs in a tip, pre-signed or already signed by filter() in
 // formhoverover, must come out signed for the viewer
@@ -744,8 +762,8 @@ $CFG['GEN']['filesigsecret'] = str_repeat('s', 32);
 $pre = '<img src="' . str_replace('&', '&amp;', filesig_presignedurl('ufiles/5/a.png', '')) . '" alt="a" />';
 foreach (['pre-signed' => $pre, 'signed' => signfileurls($pre)] as $form => $img) {
     foreach (['general' => 'outgoing', 'question' => 'question'] as $label => $mode) {
-        preg_match('/data-tiphtml="([^"]*)"/', $fns[$mode]($wrap($img)), $m);
-        $tip = html_entity_decode($m[1] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        preg_match('~<template>(.*)</template>~s', $fns[$mode]($hover($img)), $m);
+        $tip = $m[1] ?? '';
         t_ok("$label: $form file URL comes out signed",
             preg_match('~src="/getfile\.php\?u=5&(amp;)?e=\d+&(amp;)?s=\w+&(amp;)?k=ufiles/5/a\.png"~', $tip) === 1, $tip);
     }

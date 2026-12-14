@@ -14,9 +14,15 @@ function formhoverover($label, $tip) {
         $tip = filter($tip);
     }
     // tip may contain HTML (instructor-authored), which data-tip would show as
-    // plain text, so it goes in data-tiphtml. If the question is sanitized,
-    // the htmLawed hook sanitizes the tip too
-    return '<span role="button" tabindex="0" class="link" data-tiphtml="' . imas_encode_tiphtml((string) $tip) . '">' . $label . '</span>';
+    // plain text, so it goes in a <template> that tipshow copies into the tip.
+    // Template content isn't displayed or math-rendered until the tip is shown,
+    // and a sanitizer sees it as ordinary markup. It relies on htmLawed's
+    // block_in_inline option to keep the template (a block element) in the span.
+    // &#96; keeps a later filter() pass on the whole question from treating
+    // backticks here as math delimiters; the browser decodes it back to `
+    $tip = str_replace('`', '&#96;', (string) $tip);
+    $tip = str_ireplace('</template', '&lt;/template', $tip);
+    return '<span role="button" tabindex="0" class="link" data-tiptemplate>' . $label . '<template>' . $tip . '</template></span>';
 }
 
 function formpopup($label, $content, $width = 600, $height = 400, $type = 'link', $scroll = 'null', $id = 'popup', $ref = '', $presanitized = false) {

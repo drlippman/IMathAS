@@ -31,7 +31,7 @@ END;
 <script type="text/javascript">var imasroot = "$imasroot";var staticroot = "$staticroot";</script>
 <link rel="stylesheet" href="$staticroot/course/libtree.css?v=121426" type="text/css" />
 <script type="text/javascript" src="$staticroot/javascript/jquery.min.js"></script>
-<script type="text/javascript" src="$staticroot/javascript/general.js?v=121426b"></script>
+<script type="text/javascript" src="$staticroot/javascript/general.js?v=121426c"></script>
 <script type="text/javascript" src="$staticroot/javascript/libtree2.js?v=121426"></script>
 </head>
 <body>
