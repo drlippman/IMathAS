@@ -56,6 +56,9 @@ foreach ($toscoreqn as $qn => $parts) {
         basic_error('invalid_qid');
     }
     $qsid = intval($assess_info->getQuestionSetting($qid, 'questionsetid'));
+    if (count(basic_blocked_qsids(array($qsid), $cid)) > 0) {
+        basic_error('question_unavailable');
+    }
 
     $slice = $slices[$qn];
     $slice['qsid'] = $qsid;

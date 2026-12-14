@@ -55,6 +55,12 @@ $isdrill = ($assess_info->getSetting('displaymethod') === 'drill');
 $itemorder = $assess_info->getSetting('itemorder');
 $dispnames = $assess_info->getSetting('drillsettings')['dispnames'];
 
+$qsids = array();
+foreach ($qids as $qid) {
+    $qsids[] = $assess_info->getQuestionSetting($qid, 'questionsetid');
+}
+$blocked = basic_blocked_qsids($qsids, $cid);
+
 $questions = array();
 foreach ($qids as $qn => $qid) {
     $q = $assess_info->getQuestionSettings($qid);
@@ -72,6 +78,14 @@ foreach ($qids as $qn => $qid) {
     $q['regens_max'] = $q['regens_max'] ?? $assess_info->getQuestionSetting($qid, 'regens_max');
     if ($isdrill) {
         $q['dispname'] = basic_drill_dispname($qid, $qn, $qids, $itemorder, $dispnames);
+    }
+    if (in_array($q['questionsetid'], $blocked)) {
+        // and take it out of the points possible
+        if (empty($q['extracredit'])) {
+            $out['points_possible'] -= $q['points_possible'];
+        }
+        $q = basic_blocked_settings($q);
+        $q['points_possible'] = 0;
     }
     $questions[] = $q;
 }

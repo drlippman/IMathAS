@@ -63,6 +63,23 @@ if (!empty($_POST['regen'])) {
 $slice['seed'] = $seed;
 $slice['qsid'] = $qsid;
 
+// private questions show a notice in place of the question
+if (count(basic_blocked_qsids(array($qsid), intval($_POST['cid']))) > 0) {
+    if (isset($out['question'])) {
+        $out['question'] = basic_blocked_settings($out['question']);
+    }
+    $out['qid'] = $qid;
+    $out['seed'] = $seed;
+    $out['server_state'] = $slice;
+    $out['html'] = '<p class="noticetext">' . _('This question is not available for public practice.') . '</p>';
+    $out['jsparams'] = array('helps' => array());
+    $out['answeights'] = array(1);
+    $out['useda11yalt'] = false;
+    $out['errors'] = array();
+    echo json_encode($out, JSON_INVALID_UTF8_IGNORE);
+    exit;
+}
+
 $state = basic_slice_to_state($slice, $qn);
 $a2 = new AssessStandalone($DBH);
 $a2->setState($state);

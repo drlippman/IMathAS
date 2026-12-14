@@ -109,6 +109,42 @@ function basic_check_public($aid) {
 }
 
 /**
+ * Find questions that can't be shown in public practice: private (userights=0)
+ * questions not owned by the course owner or any teacher of the course.
+ * @param array $qsids  imas_questionset ids
+ * @param int $cid      course id
+ * @return array  the blocked ids, as ints
+ */
+function basic_blocked_qsids($qsids, $cid) {
+    global $DBH;
+    if (count($qsids) == 0) {
+        return array();
+    }
+    $qsids = array_values(array_map('intval', $qsids));
+    $ph = Sanitize::generateQueryPlaceholders($qsids);
+    $stm = $DBH->prepare("SELECT id FROM imas_questionset WHERE id IN ($ph) AND userights=0
+        AND ownerid NOT IN (SELECT ownerid FROM imas_courses WHERE id=?)
+        AND ownerid NOT IN (SELECT userid FROM imas_teachers WHERE courseid=?)");
+    $stm->execute(array_merge($qsids, array($cid, $cid)));
+    return array_map('intval', $stm->fetchAll(PDO::FETCH_COLUMN, 0));
+}
+
+/**
+ * Question settings for a blocked question: with no tries or versions, the
+ * front-end offers no submit, jump to answer, or retry buttons.
+ */
+function basic_blocked_settings($q) {
+    // keep penalties on earlier versions unchanged when tries_max is zeroed
+    if (($q['retry_penalty_after'] ?? '') === 'last') {
+        $q['retry_penalty_after'] = $q['tries_max'];
+    }
+    $q['tries_max'] = 0;
+    $q['regens_max'] = 0;
+    $q['jump_to_answer'] = 0;
+    return $q;
+}
+
+/**
  * Decode a JSON POST parameter to an array (empty array if missing/invalid)
  */
 function basic_json_param($name) {
