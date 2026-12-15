@@ -1270,6 +1270,8 @@ switch($_POST['action']) {
 				$stm->execute(array(':userid'=>$uid));
 				$stm = $DBH->prepare("DELETE FROM imas_google WHERE user_id=:userid");
 				$stm->execute(array(':userid'=>$uid));
+				$stm = $DBH->prepare("DELETE FROM imas_ltiusers WHERE userid=:userid");
+				$stm->execute(array(':userid'=>$uid));
 				//these could break parent structure for forums!
 				//$query = "DELETE FROM imas_forum_posts WHERE forumid='{$row[0]}' AND posttype=0";
 				//mysql_query($query) or die("Query failed : " . mysql_error());
@@ -1282,6 +1284,8 @@ switch($_POST['action']) {
 			$stm = $DBH->prepare("DELETE FROM imas_passkeys WHERE user_id IN (SELECT id FROM imas_users WHERE lastaccess<:old AND rights<100)");
 			$stm->execute(array(':old'=>$old));
 			$stm = $DBH->prepare("DELETE FROM imas_google WHERE user_id IN (SELECT id FROM imas_users WHERE lastaccess<:old AND rights<100)");
+			$stm->execute(array(':old'=>$old));
+			$stm = $DBH->prepare("DELETE FROM imas_ltiusers WHERE userid IN (SELECT id FROM imas_users WHERE lastaccess<:old AND rights<100)");
 			$stm->execute(array(':old'=>$old));
 			$stm = $DBH->prepare("DELETE FROM imas_users WHERE lastaccess<:old AND rights<100");
 			$stm->execute(array(':old'=>$old));

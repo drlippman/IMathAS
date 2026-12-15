@@ -58,8 +58,10 @@ function lti11_resolve_user_from_launch(
         // Instructors must be linked to a teacher-level IMathAS account
         $query .= "AND iu.rights>19 ";
     }
-    // If multiple accounts exist, prefer student account first (for learners), then earliest record
-    $query .= "ORDER BY iu.rights, lti.id";
+    // If multiple accounts exist, prefer ones whose imas_users row still exists (MySQL sorts
+    // NULLs first, so a stale link would otherwise always win), then student account first
+    // (for learners), then earliest record
+    $query .= "ORDER BY (iu.id IS NULL), iu.rights, lti.id";
     $stm = $DBH->prepare($query);
     $stm->execute(array(':org' => $orglike, ':ltiuserid' => $ltiuserid));
     $userrow = $stm->fetch(PDO::FETCH_ASSOC);

@@ -20,7 +20,6 @@ function lti11_resolve_target(int $userid): array {
     $contextid = $_SESSION['lti_context_id'] ?? '';
     $linkid = $_SESSION['lti_resource_link_id'] ?? '';
     $ltirole = $_SESSION['ltirole'] ?? 'learner';
-    $keyinfo = lti11_parse_key($_SESSION['lti_origkey'] ?? '');
 
     // 1. Deep linking / Canvas content selection -> always send instructors to ltihome.php.
     //    If a course connection already exists for this context, enroll the instructor there;
@@ -37,7 +36,7 @@ function lti11_resolve_target(int $userid): array {
 
     // 2. Folder launch (custom_open_folder=<cid>-<folderid>)
     if ($mode === 'open_folder') {
-        return lti11_resolve_open_folder($userid, $ltiorg, $orglike, $contextid, $ltirole, $keyinfo);
+        return lti11_resolve_open_folder($userid, $ltiorg, $orglike, $contextid, $ltirole);
     }
 
     // 3. Assessment placement (custom_place_aid=<aid>) or bare launch:
@@ -111,8 +110,7 @@ function lti11_resolve_open_folder(
     string $ltiorg,
     string $orglike,
     string $contextid,
-    string $ltirole,
-    array $keyinfo
+    string $ltirole
 ): array {
     global $DBH;
 
@@ -123,12 +121,9 @@ function lti11_resolve_open_folder(
     $linkcid = intval($openFolder[0]);
     $folderid = (string) $openFolder[1];
 
-    // Course-level keys may only open folders in the course the key belongs to
-    if ($keyinfo['type'] === 'course' && $keyinfo['courseid'] !== $linkcid) {
-        lti11_report_error(_('Not authorized to open folders in this course.'));
-    }
-
-    // Verify or establish imas_lti_courses connection
+    // Verify or establish imas_lti_courses connection. For whole-course launches
+    // (folderid === '0'), follow the linked course if already established; for specific
+    // folders, the folder's course must match the linked course.
     $stm = $DBH->prepare("SELECT courseid FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org");
     $stm->execute(array(':contextid' => $contextid, ':org' => $orglike));
     $courselinkcid = $stm->fetchColumn(0);
@@ -164,7 +159,11 @@ function lti11_resolve_open_folder(
             ]
         );
     } else if (intval($courselinkcid) !== $linkcid) {
-        lti11_report_error(_('This course in the LMS is not associated with the course this link is pointing to.'));
+        if ($folderid === '0') {
+            $linkcid = intval($courselinkcid);
+        } else {
+            lti11_report_error(_('This course in the LMS is not associated with the course this link was originally created for, so folder links cannot work. Recreated the link.'));
+        }
     }
 
     // Look up course and locate target folder
