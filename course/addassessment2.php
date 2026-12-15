@@ -644,7 +644,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 if (!empty($_SESSION['ltiver']) && $_SESSION['ltiver'] == '1.3') {
 				    header(sprintf('Location: %s/assess2/?cid=%s&aid=%s', $GLOBALS['basesiteurl'], $cid, $assessmentId));
                 } else {
-				    header(sprintf('Location: %s/ltihome.php?showhome=true', $GLOBALS['basesiteurl']));
+				    header(sprintf('Location: %s/lti11/ltihome.php?showhome=true', $GLOBALS['basesiteurl']));
                 }
 			} else {
 				$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';

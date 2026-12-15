@@ -26,6 +26,11 @@
 //    lis_person_name_family
 //    lis_person_contact_email_primary
 
+// use new code; old kept retained for now for quick-switch if something goes wrong
+require __DIR__ . '/lti11/launch.php';
+exit;
+
+
 header('P3P: CP="ALL CUR ADM OUR"');
 $init_skip_csrfp = true;
 require_once "init_without_validate.php";

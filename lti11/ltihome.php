@@ -2,8 +2,8 @@
 //IMathAS: LTI instructor home page
 //(c) 2011 David Lippman
 
-require_once "init.php";
-require_once __DIR__ . "/lti/helpers.php";
+require_once __DIR__ . "/../init.php";
+require_once __DIR__ . "/../lti/helpers.php";
 if (!isset($_SESSION['ltirole']) || $_SESSION['ltirole']!='instructor') {
 	echo _("Not authorized to view this page");
 	exit;
@@ -153,7 +153,7 @@ if (!empty($createcourse)) {
 		//}
 		$useweights = intval(isset($CFG['GBS']['useweights'])?$CFG['GBS']['useweights']:0);
 		$orderby = intval(isset($CFG['GBS']['orderby'])?$CFG['GBS']['orderby']:0);
-		require_once __DIR__ . '/includes/gbmode.php';
+		require_once __DIR__ . '/../includes/gbmode.php';
 		$defgbmode = gbmodeDefault();
 		$usersort = intval(isset($CFG['GBS']['usersort'])?$CFG['GBS']['usersort']:0);
 		$stm = $DBH->prepare("INSERT INTO imas_gbscheme (courseid,useweights,orderby,defgbmode,usersort) VALUES (:courseid, :useweights, :orderby, :defgbmode, :usersort)");
@@ -182,7 +182,7 @@ if (!empty($createcourse)) {
 		$items = unserialize($stm->fetchColumn(0));
 		$newitems = array();
         $_POST['ctc'] = $createcourse;
-		require_once "includes/copyiteminc.php";
+		require_once __DIR__ . "/../includes/copyiteminc.php";
 		copyallsub($items,'0',$newitems,$gbcats);
 		$itemorder = serialize($newitems);
 		$stm = $DBH->prepare("UPDATE imas_courses SET itemorder=:itemorder WHERE id=:id");
@@ -195,7 +195,7 @@ if (!empty($createcourse)) {
 			onAddCourse($cid, $userid);
 		}
 
-		require_once 'includes/TeacherAuditLog.php';
+		require_once __DIR__ . '/../includes/TeacherAuditLog.php';
 		TeacherAuditLog::addTracking(
 			$cid,
 			"Course Settings Change",
@@ -294,8 +294,8 @@ if (!empty($createcourse)) {
 			echo 'Invalid return URL';
 			exit;
 		}
-		require_once 'includes/OAuth.php';
-		require_once 'includes/ltioauthstore.php';
+		require_once __DIR__ . '/../includes/OAuth.php';
+		require_once __DIR__ . '/../includes/ltioauthstore.php';
 		if ($placementtype=='assess') {
 			$stm = $DBH->prepare("SELECT name,summary,ptsposs FROM imas_assessments WHERE id=:id");
 			$stm->execute(array(':id'=>$typeid));
@@ -413,7 +413,7 @@ if ($hasplacement && $placementtype=='course') {
 
 //HTML Output
 $pagetitle = "LTI Home";
-require_once "header.php";
+require_once __DIR__ . "/../header.php";
 if (!$hascourse || isset($_GET['chgcourselink'])) {
 	echo '<script type="text/javscript">
 	function updateCourseSelector(el) {
@@ -427,7 +427,7 @@ if (!$hascourse || isset($_GET['chgcourselink'])) {
 	}
 	</script>';
 	echo '<h2>'._('Link courses').'</h2>';
-	echo '<form method="post" action="ltihome.php">';
+	echo '<form method="post" action="'.$imasroot.'/lti11/ltihome.php">';
 	echo "<p>".sprintf(_("This course on your LMS has not yet been linked to a course on %s. "),$installname);
 	echo _('Select a course to link with.  If it is a template course, a copy will be created for you:').'<br/> <select name="createcourse" onchange="updateCourseSelector(this)"> ';
 	$stm = $DBH->prepare("SELECT ic.id,ic.name FROM imas_courses AS ic,imas_teachers WHERE imas_teachers.courseid=ic.id AND imas_teachers.userid=:userid AND ic.available<4 ORDER BY ic.name");
@@ -482,7 +482,7 @@ if (!$hascourse || isset($_GET['chgcourselink'])) {
 	} else {
 		echo '<h2>'._('Link Resource').'</h2>';
 	}
-	echo '<form method="post" action="ltihome.php">';
+	echo '<form method="post" action="'.$imasroot.'/lti11/ltihome.php">';
 	echo "<p>".sprintf(_("This placement on your LMS has not yet been linked to content on %s. "),$installname);
 	if (isset($_SESSION['lti_selection_type']) && $_SESSION['lti_selection_type']=='assn') {
 		echo _('Select the assessment you\'d like to use: ');
@@ -519,12 +519,12 @@ if (!$hascourse || isset($_GET['chgcourselink'])) {
 	echo "<p>".sprintf(_('If you want to create new assessments, log directly into %s'),$installname)."</p>";
     echo "<p>".sprintf(_('Your LMS course is currently linked with %s course ID %d. '),$installname, $cid);
     echo sprintf(_("If your LMS course is linked with the wrong course on %s, "),$installname);
-	echo '<a href="ltihome.php?chgcourselink=true" onclick="return confirm(\''._('Are you SURE you want to do this? This may break existing placements.').'\');">'._('Change course link').'</a></p>';
+	echo '<a href="'.$imasroot.'/lti11/ltihome.php?chgcourselink=true" onclick="return confirm(\''._('Are you SURE you want to do this? This may break existing placements.').'\');">'._('Change course link').'</a></p>';
 	echo '</form>';
 } else if ($placementtype=='course') {
 	echo '<h2>'._('LTI Placement of whole course').'</h2>';
-	echo "<p><a href=\"course/course.php?cid=" . Sanitize::courseId($cid) . "\">"._("Enter course")."</a></p>";
-	echo '<p><a href="ltihome.php?chgplacement=true">'._('Change placement').'</a></p>';
+	echo "<p><a href=\"$imasroot/course/course.php?cid=" . Sanitize::courseId($cid) . "\">"._("Enter course")."</a></p>";
+	echo '<p><a href="'.$imasroot.'/lti11/ltihome.php?chgplacement=true">'._('Change placement').'</a></p>';
 } else if ($placementtype=='assess') {
 	$stm = $DBH->prepare("SELECT name,avail,startdate,enddate,date_by_lti,ver FROM imas_assessments WHERE id=:id");
 	$stm->execute(array(':id'=>$typeid));
@@ -535,16 +535,16 @@ if (!$hascourse || isset($_GET['chgcourselink'])) {
     }
 	echo "<h2>".sprintf(_("LTI Placement of %s"), Sanitize::encodeStringForDisplay($line['name'])) . "</h2>";
 	if ($line['ver'] > 1) {
-		echo "<p><a href=\"assess2/?cid=" . Sanitize::courseId($cid) . "&aid=" . Sanitize::encodeUrlParam($typeid) . "\">"._("Preview assessment")."</a> | ";
-		echo "<a href=\"course/isolateassessgrade.php?cid=" . Sanitize::courseId($cid) . "&aid=" . Sanitize::encodeUrlParam($typeid) . "\">"._("Grade list")."</a> ";
+		echo "<p><a href=\"$imasroot/assess2/?cid=" . Sanitize::courseId($cid) . "&aid=" . Sanitize::encodeUrlParam($typeid) . "\">"._("Preview assessment")."</a> | ";
+		echo "<a href=\"$imasroot/course/isolateassessgrade.php?cid=" . Sanitize::courseId($cid) . "&aid=" . Sanitize::encodeUrlParam($typeid) . "\">"._("Grade list")."</a> ";
 		if ($role == 'teacher') {
-			echo "| <a href=\"course/gb-itemanalysis2.php?cid=" . Sanitize::courseId($cid) . "&aid=" . Sanitize::encodeUrlParam($typeid) . "\">"._("Item Analysis")."</a>";
+			echo "| <a href=\"$imasroot/course/gb-itemanalysis2.php?cid=" . Sanitize::courseId($cid) . "&aid=" . Sanitize::encodeUrlParam($typeid) . "\">"._("Item Analysis")."</a>";
 		}
 	} else {
-		echo "<p><a href=\"assessment/showtest.php?cid=" . Sanitize::courseId($cid) . "&id=" . Sanitize::encodeUrlParam($typeid) . "\">"._("Preview assessment")."</a> | ";
-		echo "<a href=\"course/isolateassessgrade.php?cid=" . Sanitize::courseId($cid) . "&aid=" . Sanitize::encodeUrlParam($typeid) . "\">"._("Grade list")."</a> ";
+		echo "<p><a href=\"$imasroot/assessment/showtest.php?cid=" . Sanitize::courseId($cid) . "&id=" . Sanitize::encodeUrlParam($typeid) . "\">"._("Preview assessment")."</a> | ";
+		echo "<a href=\"$imasroot/course/isolateassessgrade.php?cid=" . Sanitize::courseId($cid) . "&aid=" . Sanitize::encodeUrlParam($typeid) . "\">"._("Grade list")."</a> ";
 		if ($role == 'teacher') {
-			echo "| <a href=\"course/gb-itemanalysis.php?cid=" . Sanitize::courseId($cid) . "&asid=average&aid=" . Sanitize::encodeUrlParam($typeid) . "\">"._("Item Analysis")."</a>";
+			echo "| <a href=\"$imasroot/course/gb-itemanalysis.php?cid=" . Sanitize::courseId($cid) . "&asid=average&aid=" . Sanitize::encodeUrlParam($typeid) . "\">"._("Item Analysis")."</a>";
 		}
 	}
 	echo "</p>";
@@ -579,19 +579,19 @@ if (!$hascourse || isset($_GET['chgcourselink'])) {
 		} else {
 			$addassess = 'addassessment.php';
 		}
-		echo "<p><a href=\"course/$addassess?cid=" . Sanitize::courseId($cid) . "&id=" . Sanitize::encodeUrlParam($typeid) . "&from=lti\">"._("Settings")."</a> | ";
-		echo "<a href=\"course/addquestions2.php?cid=" . Sanitize::courseId($cid) . "&aid=" . Sanitize::encodeUrlParam($typeid) . "&from=lti\">"._("Questions")."</a></p>";
+		echo "<p><a href=\"$imasroot/course/$addassess?cid=" . Sanitize::courseId($cid) . "&id=" . Sanitize::encodeUrlParam($typeid) . "&from=lti\">"._("Settings")."</a> | ";
+		echo "<a href=\"$imasroot/course/addquestions2.php?cid=" . Sanitize::courseId($cid) . "&aid=" . Sanitize::encodeUrlParam($typeid) . "&from=lti\">"._("Questions")."</a></p>";
 		if ($_SESSION['ltiitemtype']==-1) {
-			echo '<p><a href="ltihome.php?chgplacement=true">'._('Change placement').'</a></p>';
+			echo '<p><a href="'.$imasroot.'/lti11/ltihome.php?chgplacement=true">'._('Change placement').'</a></p>';
 		}
 		echo '<p>&nbsp;</p><p class=small>'.sprintf(_('This assessment is housed in course ID %s'),Sanitize::courseId($cid)).'. ';
         if (empty($CFG['LTI']['hideSelfServiceLink'])) {
-            echo '<a href="admin/userlti.php">'._('Edit course link').'</a>';
+            echo '<a href="'.$imasroot.'/admin/userlti.php">'._('Edit course link').'</a>';
         }
         echo '</p>';
 	}
 }
-require_once "footer.php";
+require_once __DIR__ . "/../footer.php";
 
 function formatdate($date) {
 	if ($date==0 || $date==2000000000) {

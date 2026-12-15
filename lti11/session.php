@@ -304,7 +304,7 @@ function lti11_redirect_to_target(int $itemtype, $itemid, int $userid, int $now,
         header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?{$extra}cid=$cid&folder=" . urlencode($folder));
     } else {
         // Instructors only (content selection / deep linking / unplaced launch)
-        header('Location: ' . $GLOBALS['basesiteurl'] . '/ltihome.php');
+        header('Location: ' . $GLOBALS['basesiteurl'] . '/lti11/ltihome.php');
     }
     exit;
 }

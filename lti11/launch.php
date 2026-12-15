@@ -14,16 +14,24 @@
 //       or selection_directive=select_link
 //   - Bare launch (no query string): resolves existing imas_lti_placements, or
 //       sends instructors to ltihome.php
+//
+// This file is not requested directly: it is loaded by a stub in the site root
+// (bltilaunch.php), since self-URLs and form actions are built from that script's URL.
+
+if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(404);
+    exit;
+}
 
 header('P3P: CP="ALL CUR ADM OUR"');
 $init_skip_csrfp = true;
-require_once __DIR__ . '/init_without_validate.php';
+require_once __DIR__ . '/../init_without_validate.php';
 unset($init_skip_csrfp);
 
-require_once __DIR__ . '/lti11/helpers.php';
-require_once __DIR__ . '/lti11/user.php';
-require_once __DIR__ . '/lti11/placement.php';
-require_once __DIR__ . '/lti11/session.php';
+require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/user.php';
+require_once __DIR__ . '/placement.php';
+require_once __DIR__ . '/session.php';
 
 // If the request came in on a hostname that won't share a session cookie with
 // basesiteurl's, re-send it there via 307 before starting a session on this host.
@@ -99,8 +107,8 @@ if (isset($_GET['userinfo']) && isset($_SESSION['ltiuserid']) && isset($_SESSION
     $ltikey = $_REQUEST['oauth_consumer_key'];
 
     // Verify OAuth 1.0 signature (HMAC-SHA1 and HMAC-SHA256) and nonce
-    require_once __DIR__ . '/includes/OAuth.php';
-    require_once __DIR__ . '/lti11/OAuthStore.php';
+    require_once __DIR__ . '/../includes/OAuth.php';
+    require_once __DIR__ . '/OAuthStore.php';
 
     $store = new LTI11OAuthDataStore();
     $server = new OAuthServer($store);

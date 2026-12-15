@@ -770,7 +770,7 @@ if ($hasusername) {
                 . _('Loading...') . '</div></div> ';
                 //$breadcrumbbase = "<a id=ltihomelink href=\"$imasroot/lti/ltihome.php\">LTI Home</a> &gt; ";
             } else {
-                $breadcrumbbase = "<a href=\"$imasroot/ltihome.php?showhome=true\">LTI Home</a> &gt; ";
+                $breadcrumbbase = "<a href=\"$imasroot/lti11/ltihome.php?showhome=true\">LTI Home</a> &gt; ";
             }
         } else {
             $breadcrumbbase = '';

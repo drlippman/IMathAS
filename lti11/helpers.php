@@ -3,8 +3,8 @@
 // key parsing, CSRF postback tokens, LTI 1.1.2 relaunch, and misc utilities)
 
 /**
- * Relative path (including $imasroot) to the active LTI 1.1 launch script,
- * so form actions work both before and after renaming bltilaunch_new.php to bltilaunch.php.
+ * Relative path (including $imasroot) to the active LTI 1.1 launch script: the root-level
+ * stub (e.g. bltilaunch.php) that loads lti11/launch.php, so form actions post back to it.
  */
 function lti11_self_path(): string {
     global $imasroot;
