@@ -1709,6 +1709,25 @@ function setupCopyTableButtons(base) {
 		});
 	});
 }
+// handler for dataarrays to reformat
+document.addEventListener('copy', event => {
+  const selection = getSelection();
+  const squash = s => s.replace(/\s/g, '');
+
+  for (const list of document.querySelectorAll('ul.dataarray')) {
+    const picked = [...list.children].filter(li => selection.containsNode(li, true));
+    const values = picked.map(li => li.textContent.trim());
+
+    // Leave normal copy alone for a single value, or if the
+    // selection includes text from outside this list
+    if (values.length < 2) continue;
+    if (!squash(values.join('')).includes(squash(selection.toString()))) continue;
+
+    event.clipboardData.setData('text/plain', values.join('\n'));
+    event.preventDefault();
+    return;
+  }
+});
 
 function initlinkmarkup(base) {
 	if (typeof isImathasAssessment != 'undefined') {
