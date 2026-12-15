@@ -255,6 +255,7 @@ private function getAssessQids($arr) {
 	$qs = array();
 	foreach ($arr as $v) {
 		if (is_array($v)) {
+			$v = array_values($v); // don't assume group is 0-indexed
 			for ($i=(strpos($v[0],'|')!==false)?1:0;$i<count($v);$i++) {
 				$qs[] = $v[$i];
 			}
@@ -333,7 +334,7 @@ private function importGBsetup() {
 		//unset any fields we don't have
 		$db_fields['gbcats'] = explode(',', $db_fields['gbcats']);
 		//only keep values in db_fields that are also keys of first gb_cat
-		$db_fields['gbcats'] = array_values(array_intersect($db_fields['gbcats'], array_keys($this->data['gbcats'][1])));
+		$db_fields['gbcats'] = array_values(array_intersect($db_fields['gbcats'], array_keys(reset($this->data['gbcats']))));
 		$exarr = array();
 		foreach ($this->data['gbcats'] as $i=>$row) {
 			$exarr[] = $this->cid;
@@ -345,9 +346,14 @@ private function importGBsetup() {
 		$stm = $DBH->prepare("INSERT INTO imas_gbcats (courseid,".implode(',',$db_fields['gbcats']).") VALUES $ph");
 		$stm->execute($exarr);
 		$firstgbcat = $DBH->lastInsertId();
-		//first gbcat has an index of 1 to distinguish it from default, so need to offset incrementer
+		//map by insertion order rather than assuming keys are 1,2,3...
+		//export keys start at 1 since 0 means the default category; never remap 0
+		$pos = 0;
 		foreach ($this->data['gbcats'] as $i=>$row) {
-			$this->gbmap[$i] = $firstgbcat+($i-1);
+			if ($i != 0) {
+				$this->gbmap[$i] = $firstgbcat+$pos;
+			}
+			$pos++;
 		}
 	}
 
@@ -602,8 +608,11 @@ private function importQuestionSet() {
 			function($matches) {
 				  return "includeqtextfrom(".$this->qsmap[$matches[1]].")";
 			}, $this->data['questionset'][$exportqid]['qtext']);
-		if ($this->data['questionset'][$exportqid]['a11yalt'] > 0) {
-			$a11yalt = $this->qsmap[$this->data['questionset'][$exportqid]['a11yalt']];
+		// a11yalt is an export index (0 is valid), so key off a11yalttype rather than a11yalt>0
+		if (($this->data['questionset'][$exportqid]['a11yalttype'] ?? 0) > 0 &&
+			isset($this->data['questionset'][$exportqid]['a11yalt'])
+		) {
+			$a11yalt = $this->qsmap[$this->data['questionset'][$exportqid]['a11yalt']] ?? 0;
 		} else {
 			$a11yalt = 0;
 		}
@@ -647,6 +656,7 @@ private function insertInline() {
 	foreach ($toresolve as $tohandle) {
 		$inlinefilecnt[$tohandle] = 0;
 		foreach($this->data['items'][$tohandle]['data']['fileorder'] as $filearr) {
+			$filearr = array_values($filearr); // [description, filename]
 			//rehost file
 			$newfn = rehostfile($filearr[1], 'cfiles/'.$this->cid);
 			if ($newfn!==false) {
@@ -996,7 +1006,8 @@ private function insertAssessment() {
         $newitems = [];
 		foreach ($aitems as $i=>$q) {
 			if (is_array($q)) {
-                $newsub = []; 
+                $q = array_values($q); // don't assume group is 0-indexed
+                $newsub = [];
                 $haspreamble = false;
 				foreach ($q as $k=>$subq) {
                     if ($k==0 && strpos($subq,'|')!==false) { // is start of group marker
@@ -1064,6 +1075,7 @@ private function addStickyPosts() {
 		}
 		//rehost files
 		if (is_array($toimport['files'])) {
+			$toimport['files'] = array_values($toimport['files']); // alternating description, filename
 			$newfiles = array();
 			for ($i=0;$i<count($toimport['files'])/2;$i++) {
 				$newfn = rehostfile($toimport['files'][2*$i+1], 'ffiles/'.$toimport['forumid']); // forumid already remapped above
