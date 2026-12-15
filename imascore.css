@@ -322,6 +322,9 @@ div#tbl-container {
 	height:auto;
 
 }
+table thead th {
+	background-color: #eee;
+}
 table.gb {
 	border-collapse: collapse;
 	margin: 0px;
