@@ -102,9 +102,6 @@ function lti11_finalize_session_and_redirect(
     } else {
         $_SESSION['ltiitemtype'] = -1;
         unset($_SESSION['ltiitemid']);
-        if (!empty($target['launch_get_cid'])) {
-            $_SESSION['lti_launch_get']['cid'] = intval($target['launch_get_cid']);
-        }
     }
 
     // Copy verified LTI context into the authenticated session

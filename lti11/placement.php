@@ -9,7 +9,7 @@
  *   - ['type' => 'aid', 'aid' => int]
  *   - ['type' => 'cid', 'cid' => int]
  *   - ['type' => 'folder', 'cid' => int, 'folderid' => string, 'loc' => string]
- *   - ['type' => 'ltihome', 'enroll_cid' => ?int, 'launch_get_cid' => ?int]
+ *   - ['type' => 'ltihome', 'enroll_cid' => ?int]
  */
 function lti11_resolve_target(int $userid): array {
     global $DBH;
@@ -22,22 +22,16 @@ function lti11_resolve_target(int $userid): array {
     $ltirole = $_SESSION['ltirole'] ?? 'learner';
     $keyinfo = lti11_parse_key($_SESSION['lti_origkey'] ?? '');
 
-    // 1. Deep linking / Canvas content selection -> always send instructors to ltihome.php
+    // 1. Deep linking / Canvas content selection -> always send instructors to ltihome.php.
+    //    If a course connection already exists for this context, enroll the instructor there;
+    //    otherwise leave it unlinked so ltihome.php prompts for a course connection (matching LTI 1.3).
     if ($mode === 'selection') {
         if ($ltirole !== 'instructor') {
             lti11_report_error(_('You are not authorized to select content.'));
         }
-        $enrollCid = null;
-        $launchGetCid = null;
-        if ($keyinfo['type'] === 'course') {
-            $enrollCid = $keyinfo['courseid'];
-            $launchGetCid = $keyinfo['courseid'];
-            lti11_verify_course_access($enrollCid, $ltirole);
-        }
         return [
             'type' => 'ltihome',
-            'enroll_cid' => $enrollCid,
-            'launch_get_cid' => $launchGetCid,
+            'enroll_cid' => lti11_get_linked_course_id($contextid, $orglike),
         ];
     }
 
@@ -76,18 +70,21 @@ function lti11_resolve_target(int $userid): array {
     if ($ltirole !== 'instructor') {
         lti11_report_error(_('This placement is not yet set up'));
     }
-    $enrollCid = null;
-    $launchGetCid = null;
-    if ($keyinfo['type'] === 'course') {
-        $enrollCid = $keyinfo['courseid'];
-        $launchGetCid = $keyinfo['courseid'];
-        lti11_verify_course_access($enrollCid, $ltirole);
-    }
     return [
         'type' => 'ltihome',
-        'enroll_cid' => $enrollCid,
-        'launch_get_cid' => $launchGetCid,
+        'enroll_cid' => lti11_get_linked_course_id($contextid, $orglike),
     ];
+}
+
+/**
+ * Look up the IMathAS course ID already linked to an LMS context, or null if none.
+ */
+function lti11_get_linked_course_id(string $contextid, string $orglike): ?int {
+    global $DBH;
+    $stm = $DBH->prepare("SELECT courseid FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org");
+    $stm->execute(array(':contextid' => $contextid, ':org' => $orglike));
+    $cid = $stm->fetchColumn(0);
+    return ($cid !== false) ? intval($cid) : null;
 }
 
 /**
