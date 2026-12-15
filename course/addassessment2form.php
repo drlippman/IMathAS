@@ -189,7 +189,7 @@ $vueData = array(
 					<option value="__new__"><?php echo _('Add new section...');?></option>
 				</select>
 				<input type=text size=20 maxlength=40 v-if="sd.section=='__new__'" v-model="sd.newsection" aria-label="<?php echo _('new section name');?>">
-				<button type=button class="secondarybtn" @click="removeSectionDates(i)"><?php echo _('Remove');?></button>
+				<button type=button class="secondarybtn slim" @click="removeSectionDates(i)"><?php echo _('Remove');?></button>
 				<!-- date fields stay hidden until a section is chosen (or a new section name is typed) -->
 				<div v-show="sd.section !== '' && (sd.section !== '__new__' || sd.newsection.trim() !== '')">
 				<label :for="'sd_smode'+i"><?php echo _('Available After');?>: </label>
@@ -229,7 +229,7 @@ $vueData = array(
 				</div>
 				<div v-if="sectionHasNoStudents(sd.section)" class="noticetext"><?php echo _('This section currently has no students.');?></div>
 			</div>
-			<button type=button class="secondarybtn" @click="addSectionDates"><?php echo _('Add section dates');?></button>
+			<button type=button class="secondary" @click="addSectionDates"><?php echo _('Add section dates');?></button>
 			<input type=hidden name="sectiondates_json" :value="JSON.stringify(sectionDates)">
 			<br/><span class="small"><?php echo _('Section dates override the default dates for students in that section.');?></span>
 		</span><br class="form"/>

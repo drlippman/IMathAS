@@ -87,7 +87,7 @@
         <br/>
         <button
           type="button"
-          class="secondary"
+          class="secondarybtn"
           @click="doReset"
         >
           {{ $t('launch-doreset') }}

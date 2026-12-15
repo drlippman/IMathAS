@@ -440,7 +440,7 @@ $(function() {
         } else {
           // stays disabled until a different course is selected
           $status.text(_("Copied successfully.") + " ");
-          $("<button>", {type: "button", "class": "secondarybtn", text: _("Done")})
+          $("<button>", {type: "button", "class": "secondary", text: _("Done")})
             .on("click", function() { window.parent.GB_hide(); })
             .appendTo($status).focus();
         }

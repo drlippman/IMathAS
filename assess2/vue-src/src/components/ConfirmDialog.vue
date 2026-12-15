@@ -25,7 +25,7 @@
             <button
               v-if="cancelMessage !== ''"
               @click="doCancel"
-              class="secondary"
+              class="secondarybtn"
             >
               {{ cancelMessage }}
             </button>

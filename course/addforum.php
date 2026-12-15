@@ -632,7 +632,7 @@ if ($overwriteBody==1) {
 		<span class=form><?php echo _('Section dates');?>:</span>
 		<span class=formright>
 			<div id="sectiondatelist"></div>
-			<button type=button class="secondarybtn" id="addsectiondates"><?php echo _('Add section dates');?></button>
+			<button type=button class="secondary" id="addsectiondates"><?php echo _('Add section dates');?></button>
 			<input type=hidden name="sectiondates_json" id="sectiondates_json" value="">
 			<br/><span class="small"><?php echo _('Section dates override the default dates for students in that section.');?></span>
 		</span><br class="form"/>
@@ -691,7 +691,7 @@ if ($overwriteBody==1) {
 		}
 		sel.addEventListener('change', function() { newname.style.display = (sel.value === '__new__') ? '' : 'none'; updFields(); });
 		newname.addEventListener('input', updFields);
-		var rm = el('button', {type:'button', 'class':'secondarybtn'}, L.remove);
+		var rm = el('button', {type:'button', 'class':'secondarybtn slim'}, L.remove);
 		rm.addEventListener('click', function() { if (sel.value === '' || confirm(_('Are you sure you want to remove these dates?'))) {list.removeChild(box); }});
 		box.appendChild(sel); box.appendChild(document.createTextNode(' '));
 		box.appendChild(newname); box.appendChild(document.createTextNode(' '));
