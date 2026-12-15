@@ -756,7 +756,7 @@ if ($hasusername) {
                 }
                 exit;
             }
-        } else if ($_SESSION['ltirole'] == 'instructor') {
+        } else if ($_SESSION['ltirole'] == 'instructor' && $_SESSION['ltiitemtype'] != 3) {
             if (!empty($_SESSION['ltiver']) && $_SESSION['ltiver'] == '1.3') {
                 $breadcrumbbase = '<div class="dropdown inlinediv"><a href="#"
                   role="button"
