@@ -51,8 +51,9 @@ if ($_SESSION['ltiitemtype']==0) {
 		if (isset($_SESSION['lti_launch_get']) && isset($_SESSION['lti_launch_get']['cid'])) {
 			$cid = intval($_SESSION['lti_launch_get']['cid']);
 			if ($cid>0) {
-				$stm = $DBH->prepare("INSERT INTO imas_lti_courses (org,contextid,courseid) VALUES (:org, :contextid, :courseid)");
-				$stm->execute(array(':org'=>$_SESSION['ltiorg'], ':contextid'=>$_SESSION['lti_context_id'], ':courseid'=>$cid));
+				$stm = $DBH->prepare("INSERT INTO imas_lti_courses (org,contextid,courseid,contextlabel) VALUES (:org, :contextid, :courseid, :contextlabel)");
+				$stm->execute(array(':org'=>$_SESSION['ltiorg'], ':contextid'=>$_SESSION['lti_context_id'], ':courseid'=>$cid,
+					':contextlabel'=>$_SESSION['lti_context_label'] ?? $_SESSION['lti_context_id']));
 				$hascourse = true;
 			}
 		}
@@ -93,6 +94,7 @@ if ($_SESSION['ltiitemtype']==0) {
 //handle form postbacks
 $createcourse = Sanitize::onlyInt($_POST['createcourse'] ?? 0);
 if (!empty($createcourse)) {
+	$copiedfrom = 0; // set to the template course id if a copy is made below
 	$stm = $DBH->prepare("SELECT courseid FROM imas_teachers WHERE courseid=:courseid AND userid=:userid");
 	$stm->execute(array(':courseid'=>$createcourse, ':userid'=>$userid));
 	if ($stm->fetch(PDO::FETCH_NUM) !== false) {
@@ -144,6 +146,7 @@ if (!empty($createcourse)) {
 			':allowunenroll'=>$allowunenroll, ':copyrights'=>$copyrights, ':msgset'=>$msgset, ':showlatepass'=>$showlatepass, ':itemorder'=>$itemorder,
 			':available'=>$avail, ':theme'=>$theme, ':ltisecret'=>$ltisecret, ':blockcnt'=>$blockcnt));
 		$cid = $DBH->lastInsertId();
+		$copiedfrom = $createcourse;
 		//if ($myrights==40) {
 			$stm = $DBH->prepare("INSERT INTO imas_teachers (userid,courseid) VALUES (:userid, :courseid)");
 			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
@@ -212,16 +215,30 @@ if (!empty($createcourse)) {
     $stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>$orglike));
     $oldcourseid = $stm->fetchColumn(0);
     if ($oldcourseid === false) { // no existing course connection
-		$stm = $DBH->prepare("INSERT INTO imas_lti_courses (org,contextid,courseid) VALUES (:org, :contextid, :courseid)");
-		$stm->execute(array(':org'=>$_SESSION['ltiorg'], ':contextid'=>$_SESSION['lti_context_id'], ':courseid'=>$cid));
+		$stm = $DBH->prepare("INSERT INTO imas_lti_courses (org,contextid,courseid,copiedfrom,contextlabel) VALUES (:org, :contextid, :courseid, :copiedfrom, :contextlabel)");
+		$stm->execute(array(':org'=>$_SESSION['ltiorg'], ':contextid'=>$_SESSION['lti_context_id'], ':courseid'=>$cid,
+			':copiedfrom'=>$copiedfrom, ':contextlabel'=>$_SESSION['lti_context_label'] ?? $_SESSION['lti_context_id']));
     } else if (!empty($cid) && $oldcourseid != $cid) {
-        $stm = $DBH->prepare("UPDATE imas_lti_courses SET courseid=:courseid WHERE org LIKE :org AND contextid=:contextid");
-        $stm->execute(array(':courseid'=>$cid, ':org'=>$orglike, ':contextid'=>$_SESSION['lti_context_id']));
+        $stm = $DBH->prepare("UPDATE imas_lti_courses SET courseid=:courseid,copiedfrom=:copiedfrom,contextlabel=:contextlabel WHERE org LIKE :org AND contextid=:contextid");
+        $stm->execute(array(':courseid'=>$cid, ':copiedfrom'=>$copiedfrom, ':contextlabel'=>$_SESSION['lti_context_label'] ?? $_SESSION['lti_context_id'],
+            ':org'=>$orglike, ':contextid'=>$_SESSION['lti_context_id']));
         // if we're changing courses, we should delete any existing placements.
         $stm = $DBH->prepare("DELETE FROM imas_lti_placements WHERE contextid=:contextid AND org LIKE :org");
         $stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>$orglike));
 	} // otherwise, same course; do nothing
 	$hascourse = true;
+
+	// A whole-course folder launch (custom_open_folder=<cid>-0) made before the LMS course
+	// was linked: now that it is, open the linked course just as a relaunch of the link would.
+	if (($_SESSION['lti_launch_mode'] ?? '') === 'open_folder' &&
+		isset($_SESSION['open_folder'][1]) && (string) $_SESSION['open_folder'][1] === '0' &&
+		$_SESSION['ltiitemtype'] == -1
+	) {
+		$_SESSION['ltiitemtype'] = 3;
+		$_SESSION['ltiitemid'] = array('0', '0', intval($cid));
+		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=" . Sanitize::courseId($cid) . "&folder=0&r=" . Sanitize::randomQueryStringParam());
+		exit;
+	}
 
 } else if (isset($_POST['setplacement'])) {
 	if (empty($hascourse) || empty($cid)) {
