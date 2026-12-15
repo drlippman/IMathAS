@@ -390,8 +390,12 @@ private function importQuestionSet() {
 		if ($this->data['items'][$item]['type']=='Assessment') {
 			$qids = $this->getAssessQids($this->data['items'][$item]['data']['itemorder']);
 			foreach ($qids as $qid) {
-                $qsid = $this->data['questions'][$qid]['questionsetid'] ?? 0;
-                if (empty($qsid) || !isset($this->data['questionset'][$qsid])) {
+                // note: questionsetid here is an index into the export's questionset array, so 0 is valid
+                if (!isset($this->data['questions'][$qid]['questionsetid'])) {
+                    continue; // malformed export: missing question
+                }
+                $qsid = $this->data['questions'][$qid]['questionsetid'];
+                if (!isset($this->data['questionset'][$qsid])) {
                     continue; // malformed export: question references a missing questionset
                 }
                 if ($this->data['questionset'][$qsid]['license'] == 0 && $this->options['skipcopyrighted']) {
@@ -908,8 +912,9 @@ private function insertAssessment() {
 	//now, insert questions
 	$db_fields['questions'] = explode(',', $db_fields['questions']);
 	//only keep values in db_fields that are also keys of first question
-	if (count($this->data['questions'])>0) {
-		$db_fields['questions'] = array_values(array_intersect($db_fields['questions'], array_keys($this->data['questions'][0])));
+	if (!empty($this->data['questions']) && is_array($this->data['questions'])) {
+		// use first question; don't assume index 0 exists
+		$db_fields['questions'] = array_values(array_intersect($db_fields['questions'], array_keys(reset($this->data['questions']))));
 	}
 	$this->qmap = array();
 	$qpoints = array();
@@ -919,7 +924,8 @@ private function insertAssessment() {
 		$qids = $this->getAssessQids($this->data['items'][$toimport]['data']['itemorder']);
 		$exarr = array();
 		foreach ($qids as $qid) {
-            if (empty($this->data['questions'][$qid]['questionsetid']) ||
+            // questionsetid is an export index (0 is valid); qsmap values are real ids
+            if (!isset($this->data['questions'][$qid]['questionsetid']) ||
                 empty($this->qsmap[$this->data['questions'][$qid]['questionsetid']])) {
                 // if question was skipped in import, skip here too
                 continue;
@@ -1042,8 +1048,9 @@ private function addStickyPosts() {
 
 	$db_fields['forum_posts'] = explode(',', $db_fields['forum_posts']);
 	//only keep values in db_fields that are also keys of first question
-	$db_fields['forum_posts'] = array_values(array_intersect($db_fields['forum_posts'], array_keys($this->data['stickyposts'][0])));
+	$db_fields['forum_posts'] = array_values(array_intersect($db_fields['forum_posts'], array_keys(reset($this->data['stickyposts']))));
 	$exarr = array();
+	$insertedforumids = array(); // new forumid of each post actually inserted, in insert order
 	foreach ($this->data['stickyposts'] as $toimport) {
 		//skip if didn't import forum
 		if (!isset($this->typemap['Forum'][$toimport['forumid']])) {
@@ -1059,7 +1066,7 @@ private function addStickyPosts() {
 		if (is_array($toimport['files'])) {
 			$newfiles = array();
 			for ($i=0;$i<count($toimport['files'])/2;$i++) {
-				$newfn = rehostfile($toimport['files'][2*$i+1], 'ffiles/'.$this->typemap['Forum'][$toimport['forumid']]);
+				$newfn = rehostfile($toimport['files'][2*$i+1], 'ffiles/'.$toimport['forumid']); // forumid already remapped above
 				if ($newfn!==false) {
 					$newfiles[2*$i] = $toimport['files'][2*$i];
 					$newfiles[2*$i+1] = $newfn;
@@ -1075,6 +1082,7 @@ private function addStickyPosts() {
 		foreach ($db_fields['forum_posts'] as $field) {
 			$exarr[] = $toimport[$field];
 		}
+		$insertedforumids[] = $toimport['forumid'];
 	}
 	if (count($exarr)==0) {
 		return;
@@ -1086,8 +1094,8 @@ private function addStickyPosts() {
 
 	//now insert corresponding imas_forum_threads entries
 	$exarr = array();
-	foreach ($this->data['stickyposts'] as $k=>$toimport) {
-		array_push($exarr, $firstinsid+$k, $this->typemap['Forum'][$toimport['forumid']], $this->now, $this->importowner);
+	foreach ($insertedforumids as $k=>$newforumid) {
+		array_push($exarr, $firstinsid+$k, $newforumid, $this->now, $this->importowner);
 	}
 	$ph = Sanitize::generateQueryPlaceholdersGrouped($exarr, 4);
 	$stm = $DBH->prepare("INSERT INTO imas_forum_threads (id,forumid,lastposttime,lastpostuser) VALUES $ph");
@@ -1102,7 +1110,7 @@ private function addOffline() {
 
 	$db_fields['offline'] = explode(',', $db_fields['offline']);
 	//only keep values in db_fields that are also keys of first question
-	$db_fields['offline'] = array_values(array_intersect($db_fields['offline'], array_keys($this->data['offline'][0])));
+	$db_fields['offline'] = array_values(array_intersect($db_fields['offline'], array_keys(reset($this->data['offline']))));
 	$exarr = array();
 	foreach ($this->data['offline'] as $toimport) {
 		//remap gbcat
@@ -1125,7 +1133,7 @@ private function addCalitems() {
 	global $DBH, $db_fields;
 	$db_fields['calitems'] = explode(',', $db_fields['calitems']);
 	//only keep values in db_fields that are also keys of first question
-	$db_fields['calitems'] = array_values(array_intersect($db_fields['calitems'], array_keys($this->data['calitems'][0])));
+	$db_fields['calitems'] = array_values(array_intersect($db_fields['calitems'], array_keys(reset($this->data['calitems']))));
 	$exarr = array();
 	foreach ($this->data['calitems'] as $toimport) {
 		$exarr[] = $this->cid;
