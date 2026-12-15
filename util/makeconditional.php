@@ -62,7 +62,7 @@ if (isset($_POST['aidorder'])) {
 	}
 	echo '</tbody></table>';
 	echo '<input type="hidden" name="aidorder" value="'.implode(',',$aids).'"/>';
-	echo '<input type="submit"/>';
+	echo '<input type="submit" class="primary"/>';
 	echo '</form>';
 
 	require_once "../footer.php";

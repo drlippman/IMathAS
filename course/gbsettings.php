@@ -535,7 +535,7 @@
 	//echo "<p><input type=submit name=addnew value=\"Add New Category\"/></p>";
 	echo '<p><input type="button" value="' . _('Add New Category') . '" onclick="addcat()" /></p>';
 	echo '</fieldset>';
-	echo '<div class="submit"><input type=submit name=submit value="'._('Save Changes').'"/></div>';
+	echo '<div class="submit"><input type=submit class="primary" name=submit value="'._('Save Changes').'"/></div>';
 	echo "</form>";
 	echo '<p class="small"><sup>*</sup>' . _('When a category is set to Expanded, both the category total and all items in the category are displayed.') . '<br/> ';
 	echo _('When a category is set to Collapsed, only the category total is displayed, but all the items are still counted normally.') . '<br/>';

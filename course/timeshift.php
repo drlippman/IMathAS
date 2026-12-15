@@ -240,7 +240,7 @@ if ($overwriteBody==1) {
 			<input type=text class=dateinput name="sdate" id="sdate" value="<?php echo $sdate ?>">
 			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 		</span><br class=form>
-		<div class=submit><input type=submit value="Change Dates"></div>
+		<div class=submit><input type=submit class="primary" value="Change Dates"></div>
 	</form>
 <?php
 }

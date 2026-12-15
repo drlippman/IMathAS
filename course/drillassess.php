@@ -404,7 +404,7 @@ if ($curitem == -1) {
 		$page_formAction = "drillassess.php?cid=$cid&daid=$daid";
 		if ($showans) {
 			echo "<form id=\"qform\" method=\"post\" enctype=\"multipart/form-data\" action=\"$page_formAction\"\">\n";
-			echo "<p>" . _("Displaying last question with solution") . "<button type=\"submit\" name=\"next\" value=\"New Question\"/>" . _("New Question") . "</button></p>\n";
+			echo "<p>" . _("Displaying last question with solution") . "<button type=\"submit\" name=\"next\" value=\"New Question\" class=\"primary\">" . _("New Question") . "</button></p>\n";
             echo "</form>\n";
             if ($courseUIver > 1) {
                 $state = array(

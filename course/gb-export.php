@@ -98,7 +98,7 @@
 			echo '<p>Using the Download for Excel button will generate an HTML file that Excel can open, preserving coloring and other formatting. ';
 			echo 'Excel may show a "File format and extension don\'t match" warning. This is expected; hit Yes to open the file.</p>';
 		} else {
-			echo '<div class="submit"><input type=submit value="Email Gradebook" /></div>';
+			echo '<div class="submit"><input type=submit class="primary" value="Email Gradebook" /></div>';
 		}
 		echo '</form>';
 		require_once "../footer.php";

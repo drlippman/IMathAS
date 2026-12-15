@@ -108,7 +108,7 @@ foreach ($gbcats as $k=>$v) {
     echo '>'.Sanitize::encodeStringForDisplay($v).'</option>';
 }
 echo '</select></p>';
-echo '<p><button type=submit>'._('Update').'</button></p>';
+echo '<p><button type=submit class="primary">'._('Update').'</button></p>';
 
 if ($stm->rowCount()==0) {
     echo '<p>'._('Nothing has been submitted in the specified time interval').'</p>';

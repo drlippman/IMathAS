@@ -55,7 +55,7 @@ if (!$publicmode && isset($_POST['mathdisp'])) {
 		$secure = ($_SERVER['HTTP_HOST'] == 'localhost') ? '' : '; Secure; SameSite=None;';
 		echo '<form id="pageform" onsubmit="savepref(); return false;">';
 		showUserPrefsForm(true);
-		echo '<div class=submit><input type=submit value="'._('Update Info').'"></div>';
+		echo '<div class=submit><input type=submit class="primary" value="'._('Update Info').'"></div>';
 		echo '</form>';
 		echo '<div id="savenote" aria-live="polite"></div>';
 		echo '<div id="donebtn" style="display:none"><button type="button" onclick="parent.GB_hide()">'._('Done').'</div>';
@@ -80,7 +80,7 @@ if (!$publicmode && isset($_POST['mathdisp'])) {
 	} else {
 		echo "<form id=\"pageform\" enctype=\"multipart/form-data\" method=post action=\"$action\">\n";
 		showUserPrefsForm();
-		echo "<div class=submit><input type=submit value='Update Info'></div>\n";
+		echo "<div class=submit><input type=submit class=\"primary\" value='Update Info'></div>\n";
 		echo "</form>\n";
 		echo '<script>function doSubmit() { document.getElementById("pageform").submit(); parent.$("#GB_footer button.primary").hide();}</script>';
 	}

@@ -420,7 +420,7 @@ if ($overwriteBody==1) { //NO AUTHORITY
 <?php
 		}
 
-		echo '<input type=submit value="Continue">';
+		echo '<input type=submit class="primary" value="Continue">';
 		echo '</form>';
 
 	} elseif (isset($_GET['step']) && $_GET['step']==3) {  //STEP 3 DISPLAY
@@ -645,7 +645,7 @@ if ($overwriteBody==1) { //NO AUTHORITY
 ?>
 	</p>
 
-	<p><input type=submit value="Continue Setup"/></p>
+	<p><input type=submit class="primary" value="Continue Setup"/></p>
 	</form>
 <?php
 	}

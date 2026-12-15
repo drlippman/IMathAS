@@ -123,7 +123,7 @@ if (empty($_POST['docopy'])) {
 		echo isset($_GET['noappend']) ? '' : 'checked';
 		echo ' /> ' . _('Append (Copy) to items in the block') . '</label></p>';
 	}
-	echo '<p><button type="submit" name="docopy" value="1">' . _('Make Copy') . '</button> ';
+	echo '<p><button type="submit" class="primary" name="docopy" value="1">' . _('Make Copy') . '</button> ';
 	echo '<button type="button" class="secondarybtn" onclick="window.location=\'' . Sanitize::encodeStringForJavascript($returnurl) . '\'">' . _('Cancel') . '</button></p>';
 	echo '</form>';
 

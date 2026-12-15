@@ -426,7 +426,7 @@ function setlib() {
 </script>';
 
 if (isset($_GET['libtree']) && $_GET['libtree']=="popup") {
-    echo '<button type=button onclick="setlib()">'._('Use Libraries').'</button>';
+    echo '<button type=button class="primary" onclick="setlib()">'._('Use Libraries').'</button>';
 }
 
 $colorcode ="<p><b>Color Code</b></p><ul class=nomark>";

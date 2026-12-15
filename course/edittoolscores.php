@@ -257,7 +257,7 @@
 
 
 ?>
-<div class=submit><input type=submit value="Submit"></div></div>
+<div class=submit><input type=submit class="primary" value="Submit"></div></div>
 </form>
 
 <?php

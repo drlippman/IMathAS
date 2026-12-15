@@ -275,7 +275,7 @@ require_once "includes/sanitize.php";
 				echo '<p> </p>';
 				echo '<p>',_('It appears an account already exists with the same email address you just entered'),'. ';
 				echo sprintf(_('If you are creating an account because you forgot your username, you can %s look up your username %s instead.'),'<a href="forms.php?action=lookupusername">','</a>'),'</p>';
-				echo '<input type="submit" value="',_('Create new account anyways'),'"/>';
+				echo '<input type="submit" class="primary" value="',_('Create new account anyways'),'"/>';
 				echo '</form>';
 				require_once "footer.php";
 				exit;

@@ -401,7 +401,7 @@ if ($aVer > 1) { // only for new assess
 <?php
 }
 ?>
-        <div class=submit><input type=submit value="<?php echo $savetitle;?>"></div>
+        <div class=submit><input type=submit class="primary" value="<?php echo $savetitle;?>"></div>
 	</form>
 
 <?php

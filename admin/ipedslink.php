@@ -300,7 +300,7 @@ if ($myrights == 100 || empty($ipeds)) {
         });
     });
     </script>
-    <button type=submit>Update Association</button>
+    <button type=submit class="primary">Update Association</button>
     <input type=hidden name=postback value=1>
     </form>
     <?php

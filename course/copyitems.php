@@ -537,7 +537,7 @@ if ($overwriteBody==1) {
 		</tbody>
 	</table>
 	<p><label><input type="checkbox" name="clearexisting" value="1" /> Remove all existing calendar items?</label></p>
-	<p><input type=submit value="Copy Calendar Items"></p>
+	<p><input type=submit class="primary" value="Copy Calendar Items"></p>
 	</form>
 
 <?php
@@ -752,7 +752,7 @@ writeHtmlSelect ("addto",$page_blockSelect['val'],$page_blockSelect['label'],$se
 		echo '<p class="noticetext">',_('Note: The course you are copying from is using	an older version of assessments. They will be auto-converted to the current	version, but you should review the settings after they are copied.'),'</p>';
 	}
 ?>
-	<p><input type=submit value="Copy Items"></p>
+	<p><input type=submit class="primary" value="Copy Items"></p>
 	</form>
 <?php
 	} else { //DEFAULT DISPLAY BLOCK
@@ -784,7 +784,7 @@ writeHtmlSelect ("addto",$page_blockSelect['val'],$page_blockSelect['label'],$se
 
 	writeEkeyField()
 ?>
-		<input type=submit value=<?php echo '"'._('Select Course Items').'"'; ?>>
+		<input type=submit class="primary" value=<?php echo '"'._('Select Course Items').'"'; ?>>
 		<p>&nbsp;</p>
 	</form>
 

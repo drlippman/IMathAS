@@ -412,7 +412,7 @@
 	}
 	echo "<script>var bcnt = $cnt;</script>";
 	if ($caneditscore && $haspoints) {
-		echo "<div><button type=\"submit\">"._('Save Grades')."</button></div>";
+		echo "<div><button type=\"submit\" class=\"primary\">"._('Save Grades')."</button></div>";
 		echo "</form>";
 	}
 

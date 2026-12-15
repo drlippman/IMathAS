@@ -558,7 +558,7 @@ $(function() { chghidetitle(); });
 ?>
 
 	</div>
-	<div class=submit><button type=submit name="submitbtn" value="Submit"><?php echo $savetitle; ?></button></div>
+	<div class=submit><button type=submit class="primary" name="submitbtn" value="Submit"><?php echo $savetitle; ?></button></div>
 	</form>
 	<p><sup>*</sup>Avoid quotes in the filename</p>
 <?php

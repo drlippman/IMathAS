@@ -220,7 +220,7 @@ createApp({
 </script>
 <?php
 
-echo '<p><button type=submit>'._('Submit').'</button></p>';
+echo '<p><button type=submit class="primary">'._('Submit').'</button></p>';
 
 echo '</form>';
 

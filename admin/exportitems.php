@@ -445,7 +445,7 @@ if ($overwriteBody==1) {
 ?>
 		</tbody>
 		</table>
-		<p><input type=submit name="export" value="Export Items"></p>
+		<p><input type=submit class="primary" name="export" value="Export Items"></p>
 	</form>
 
 	<p>If you were wanting to export this course to a different Learning Management System, you can try the <a href="ccexport.php?cid=<?php echo $cid;?>">

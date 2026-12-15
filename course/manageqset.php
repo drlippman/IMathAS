@@ -773,7 +773,7 @@ if (isset($searchtype)) {
 			</p>
 
 			<p>
-				<input type=submit value="Transfer">
+				<input type=submit class="primary" value="Transfer">
 				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
@@ -831,7 +831,7 @@ if (isset($searchtype)) {
 
 
 			<p>
-				<input type=submit value="Make Changes">
+				<input type=submit class="primary" value="Make Changes">
 				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
@@ -899,7 +899,7 @@ if (isset($searchtype)) {
 			Additional Attribution: <input type="text" size="80" name="addattr" />
 		</p>
 
-			<input type=submit value="Change License / Attribution">
+			<input type=submit class="primary" value="Change License / Attribution">
 			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 		</p>
 	</form>
@@ -924,7 +924,7 @@ if (isset($searchtype)) {
 
 
 			<p>
-				<input type=submit value="Change Rights">
+				<input type=submit class="primary" value="Change Rights">
 				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
@@ -953,7 +953,7 @@ if (isset($searchtype)) {
                 generateUserLookupForm(_('Transfer question ownership to:'), 'newowner', '', false);
             ?>
 			<p>
-				<input type=submit value="Transfer">
+				<input type=submit class="primary" value="Transfer">
 				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>

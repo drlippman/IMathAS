@@ -830,7 +830,7 @@ if ($caneditscore && $haspoints) {
 }
 printchildren(0);
 if ($caneditscore && $haspoints) {
-	echo '<div><button type="submit" name="save" value="save">'._('Save Grades').'</button></div>';
+	echo '<div><button type="submit" class="primary" name="save" value="save">'._('Save Grades').'</button></div>';
 	if ($forumscoped) {
 		//Hidden by default; forumthreadcache.js populates the hidden
 		//thread-id inputs and unhides these buttons when it finds a

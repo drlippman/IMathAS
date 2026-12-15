@@ -20,7 +20,7 @@ function mfa_showLoginEntryForm($redir, $error = '', $showtrust = true) {
         if ($k == 'mfatoken') { continue; }
         echo '<input type=hidden name="'.Sanitize::encodeStringForDisplay($k).'" value="'.Sanitize::encodeStringForDisplay($v).'" />';
     }
-    echo '<p><button type=submit>'._('Verify Code').'</button></p>';
+    echo '<p><button type=submit class="primary">'._('Verify Code').'</button></p>';
     echo '</form>';
     require_once __DIR__.'/../footer.php';
 }

@@ -325,7 +325,7 @@ if ($overwriteBody==1) {
 	echo '<span class="formright"><input type="text" size="3" name="breakpercent" id=breakpercent value="'.$breakpercent.'"/>%</span>';
 	echo '<br class="form"/>';
 
-	echo '<div class="submit"><input type="submit" value="Update"/></div>';
+	echo '<div class="submit"><input type="submit" class="primary" value="Update"/></div>';
 
 	echo '</form></fieldset>';
 

@@ -712,11 +712,11 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				echo '<input type="text" size="4" name="points" id="points" value="'.Sanitize::encodeStringForDisplay($points).'" /></span><br class="form" />';
 			}
 			if ($tomodify=='reply') {
-				echo "<div class=submit><input type=submit value='Post Reply'></div>\n";
+				echo "<div class=submit><input type=submit class=\"primary\" value='Post Reply'></div>\n";
 			} else if ($tomodify=='new') {
-				echo "<div class=submit><input type=submit value='Post Thread'></div>\n";
+				echo "<div class=submit><input type=submit class=\"primary\" value='Post Thread'></div>\n";
 			} else {
-				echo "<div class=submit><input type=submit value='Save Changes'></div>\n";
+				echo "<div class=submit><input type=submit class=\"primary\" value='Save Changes'></div>\n";
 			}
 
 			if ($tomodify=='reply') {
@@ -1040,7 +1040,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 		}
 		echo '</fieldset>';
 
-		echo "<p><input type=submit value=\"Move\">\n";
+		echo "<p><input type=submit class=\"primary\" value=\"Move\">\n";
 		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='$returnurl'\"></p>\n";
 		echo "</form>";
 		require_once "../footer.php";

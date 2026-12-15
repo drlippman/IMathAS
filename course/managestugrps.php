@@ -600,7 +600,7 @@ if ($overwriteBody==1) {
 		echo '<h3>Add new set of student groups</h3>';
 		echo "<form method=\"post\" action=\"managestugrps.php?cid=$cid&addgrpset=true\">";
 		echo '<p><label>New group set name: <input name="grpsetname" type="text" /></label></p>';
-		echo '<p><input type="submit" value="Create" />';
+		echo '<p><input type="submit" class="primary" value="Create" />';
 		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid'\" /></p>";
 		echo '</form>';
 	} else if (isset($_GET['delgrpset'])) {
@@ -638,7 +638,7 @@ if ($overwriteBody==1) {
 		echo '<h3>Rename student group set</h3>';
 		echo "<form method=\"post\" action=\"managestugrps.php?cid=$cid&rengrpset=" . Sanitize::encodeUrlParam($_GET['rengrpset']) . "\">";
 		echo '<p><label>New group set name: <input name="grpsetname" type="text" value="'.Sanitize::encodeStringForDisplay($page_grpsetname).'"/></label></p>';
-		echo '<p><input type="submit" value="Rename" />';
+		echo '<p><input type="submit" class="primary" value="Rename" />';
 		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid'\" /></p>";
 		echo '</form>';
 	} else if (isset($_GET['addgrp'])) {
@@ -649,7 +649,7 @@ if ($overwriteBody==1) {
 			echo "<input type=\"hidden\" name=\"stutoadd\" value=\"" . Sanitize::encodeStringForDisplay($stulist) . "\" />";
 		}
 		echo '<p><label>New group name: <input name="grpname" type="text" /></label></p>';
-		echo '<p><input type="submit" value="Create" />';
+		echo '<p><input type="submit" class="primary" value="Create" />';
 		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></p>";
 		echo '</form>';
 	} else if (isset($_GET['delgrp'])) {
@@ -669,7 +669,7 @@ if ($overwriteBody==1) {
 		echo '<h3>Rename student group</h3>';
 		echo "<form method=\"post\" action=\"managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeUrlParam($grpsetid) . "&rengrp=" . Sanitize::encodeUrlParam($_GET['rengrp']) . "\">";
 		echo '<p><label>New group name: <input name="grpname" type="text" value="'.Sanitize::encodeStringForDisplay($page_grpname).'"/></label></p>';
-		echo '<p><input type="submit" value="Rename" />';
+		echo '<p><input type="submit" class="primary" value="Rename" />';
 		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></p>";
 		echo '</form>';
 	} else if (isset($_GET['removeall'])) {
@@ -700,7 +700,7 @@ if ($overwriteBody==1) {
             echo '<span class=form>'._('Sections:').'</span>';
             echo '<span class=formright><label><input type=checkbox name=sepsections checked />'._('Group members should have same section').'</label></span><br class=form />';
         }
-		echo '<div class=submit><input type="submit" value="Create" />';
+		echo '<div class=submit><input type="submit" class="primary" value="Create" />';
 		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></div>";
 		echo '</form>';
 	} else if (isset($_GET['remove']) && $_GET['grpid']) {

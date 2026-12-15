@@ -118,7 +118,7 @@ if ($overwriteBody==1) {
         echo '<p>'._('This will find all usages of a question in this course.').'</p>';
         echo '<p><label>'._('Search for Question ID').': <input name=qsetid size=10 /></label></p>';
         echo '<p><label><input type=checkbox name=allcourses> '._('Search in all my courses').'</label></p>';
-        echo '<p><button type="submit">'._('Search').'</button>';
+        echo '<p><button type="submit" class="primary">'._('Search').'</button>';
     } else {
         if ($didreplace) {
             echo '<p>'.sprintf(_('Replace changed %d questions'), $chgcnt).'<p>';
@@ -156,7 +156,7 @@ if ($overwriteBody==1) {
             echo '<input type=hidden name=qsetid value="'.$qsetid.'" />';
             echo '<p><label>'. _('In selected assessments, replace with question ID');
             echo ': <input name=replaceid size=10 /></label></p>';
-            echo '<p><button type="submit">'._('Replace').'</button>';
+            echo '<p><button type="submit" class="primary">'._('Replace').'</button>';
             echo '<p>'._('Note: assessments that students have already started are disabled, as replacing questions in those will cause problems if the questions have different types or number of parts. ');
             echo sprintf(_('If you are absolutely sure you know what you are doing, you can %s enable %s them.'),
                 '<button type="button" class="linkbutton" onclick="$(\'.q-taken\').prop(\'disabled\', false); return false;">', '</button>');

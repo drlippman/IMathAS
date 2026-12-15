@@ -340,7 +340,7 @@ if (isset($_POST['checked'])) { //modifying existing
 			echo '<input type=hidden name="qids" value="'.Sanitize::encodeStringForDisplay(implode(',',$qids)).'" />';
 			echo '<input type=hidden name="mod" value="true" />';
 
-			echo '<div class="submit"><input type="submit" value="'._('Save Settings').'"></div>';
+			echo '<div class="submit"><input type="submit" class="primary" value="'._('Save Settings').'"></div>';
 
         } else { //adding new questions
 			if (isset($_GET['toaddqs'])) {
@@ -419,7 +419,7 @@ if (isset($_POST['checked'])) { //modifying existing
 
 			echo '<p><label><input type=checkbox name="addasgroup" value="1" onclick="chgisgrouped()"/> Add as a question group?</label></p>';
 			echo '<p><label><input type=checkbox name="pointsforparts" value="1" /> Set the points equal to the number of parts for multipart?</label></p>';
-			echo '<div class="submit"><input type="submit" value="'._('Add Questions').'"></div>';
+			echo '<div class="submit"><input type="submit" class="primary" value="'._('Add Questions').'"></div>';
 		}
 		echo '</form>';
 		require_once "../footer.php";

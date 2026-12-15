@@ -60,7 +60,7 @@ echo '<p>This will replace video links or question button links anywhere on the 
 echo '<p class="noticetext">This process is slow and bogs down the system. Please run this at night.</p>';
 echo '<form method="post">';
 echo '<p>Replace video ID <input type="text" name="from" size="11"/> with video ID <input type="text" name="to" size="11"/></p>';
-echo '<p><input type="submit" value="Replace"/></p>';
+echo '<p><input type="submit" class="primary" value="Replace"/></p>';
 echo '</form>';
 require_once "../footer.php";
 ?>

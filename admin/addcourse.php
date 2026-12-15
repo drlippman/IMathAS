@@ -70,5 +70,5 @@ $cid = 0;
 require_once "../includes/coursecopylist.php";
 echo '</div>';
 writeEkeyField();
-echo '<button type=submit id=continuebutton disabled style="display:none">'._('Continue').'</button>';
+echo '<button type=submit id=continuebutton class="primary" disabled style="display:none">'._('Continue').'</button>';
 echo '</form>';

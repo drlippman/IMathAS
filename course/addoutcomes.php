@@ -271,7 +271,7 @@ echo "<div id=\"headercourse\" class=\"pagetitle\"><h1>"._("Course Outcomes")."<
 
 echo '<div class="cpmid"><a href="outcomemap.php?cid='.$cid.'">'._('View Outcomes Map').'</a> | <a href="outcomereport.php?cid='.$cid.'">'._('View Outcomes Report').'</a></div>';
 
-echo '<div class="breadcrumb">'._('Use colored boxes to drag-and-drop order and move outcomes inside groups. Click a title to edit in place. Hover-over or click on an element to show links.').' <input type="button" id="recchg" disabled="disabled" value="', _('Save Changes'), '" onclick="submitChanges(\'json\',\'all\')"/><span id="submitnotice" class=noticetext></span></div>';
+echo '<div class="breadcrumb">'._('Use colored boxes to drag-and-drop order and move outcomes inside groups. Click a title to edit in place. Hover-over or click on an element to show links.').' <input type="button" id="recchg" class="primary" disabled="disabled" value="', _('Save Changes'), '" onclick="submitChanges(\'json\',\'all\')"/><span id="submitnotice" class=noticetext></span></div>';
 
 echo '<input type="button" onclick="addoutcomegrp()" value="'._('Add Outcome Group').'"/> ';
 echo '<input type="button" onclick="addoutcome()" value="'._('Add Outcome').'"/> ';

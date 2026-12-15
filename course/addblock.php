@@ -606,7 +606,7 @@ if ($overwriteBody==1) {
 	</span>
 	<br class="form"/>
 	</div>
-	<div class=submit><input type=submit value="<?php echo $savetitle?>"></div>
+	<div class=submit><input type=submit class="primary" value="<?php echo $savetitle?>"></div>
 </form>
 <p class="small"><sup>*</sup>If a parent block is set to be publicly accessible, this block will automatically be publicly accessible, regardless of your selection here.<br/>
 Items from publicly accessible blocks can viewed without logging in at <?php echo $GLOBALS['basesiteurl'] ?>/course/public.php?cid=<?php echo $cid; ?>.<br/>

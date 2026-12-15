@@ -60,7 +60,7 @@ if ($foundUserId) {
 <input type="hidden" name="googleLoginToken" value="<?php echo Sanitize::encodeStringForDisplay($token); ?>">
 <input type="hidden" id="tzoffset" name="tzoffset" value="">
 <input type="hidden" id="tzname" name="tzname" value="">
-<noscript><button type="submit"><?php echo _('Continue'); ?></button></noscript>
+<noscript><button type="submit" class="primary"><?php echo _('Continue'); ?></button></noscript>
 </form>
 <script type="text/javascript">
 var thedate = new Date();

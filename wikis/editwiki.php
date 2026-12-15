@@ -245,7 +245,7 @@ if (isset($lasteditedby)) {
 	<?php echo htmlentities($revisiontext);?></textarea>
 	</div>
 
-	<div class=submit><input type=submit value="<?php echo _("Save Revision");?>"></div>
+	<div class=submit><input type=submit class="primary" value="<?php echo _("Save Revision");?>"></div>
 	</form>
 <?php
 }

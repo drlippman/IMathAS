@@ -934,7 +934,7 @@ function gbstudisp($stu) {
 	echo "<form method=\"post\" id=\"qform\" action=\"gradebook.php?".Sanitize::fullQueryString($_SERVER['QUERY_STRING'])."&uid=" . Sanitize::onlyInt($stu) . "\">";
 	//echo "<input type='button' onclick='conditionalColor(\"myTable\",1,50,80);' value='Color'/>";
 	if ($isteacher && $stu>0) {
-		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
+		echo '<button type="submit" class="primary" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
 		echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',false)">', _('None'), '</button> ';
 		echo _('With selected:');
 		echo ' <button type="submit" value="Make Exception" name="posted">',_('Make Exception'),'</button> ';
@@ -1543,7 +1543,7 @@ function gbstudisp($stu) {
 	}
 
 	if ($hidepast && $isteacher && $stu>0) {
-		echo '<p><button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button>';
+		echo '<p><button type="submit" class="primary" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button>';
 		echo '<button type="submit" value="Make Exception" name="massexception" >', _('Make Exception'), '</button> ', _('for selected assessments'), '</p>';
 	}
 

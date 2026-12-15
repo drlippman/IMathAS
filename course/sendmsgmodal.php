@@ -296,9 +296,9 @@ if (isset($_POST['message'])) {
 		echo '</label><br/>';
 	}
 	if ($sendtype=='msg') {
-		echo '<div class="submit"><input type="submit" value="'._('Send Message').'"></div>';
+		echo '<div class="submit"><input type="submit" class="primary" value="'._('Send Message').'"></div>';
 	} else {
-		echo '<div class="submit"><input type="submit" value="'._('Send Email').'"></div>';
+		echo '<div class="submit"><input type="submit" class="primary" value="'._('Send Email').'"></div>';
 	}
 	echo '</form>';
 	require_once "../footer.php";

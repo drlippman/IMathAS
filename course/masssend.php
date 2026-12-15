@@ -354,7 +354,7 @@ require_once '../includes/checkdata.php';
 		echo "<input type=hidden name=\"tolist\" value=\""
 	. Sanitize::encodeStringForDisplay(implode(',',$_POST['checked'])) . "\">\n";
 		echo "</span><br class=form />\n";
-		echo "<div class=submit><input type=submit value=\"Send ".Sanitize::encodeStringForDisplay($sendtype)."\"></div>\n";
+		echo "<div class=submit><input type=submit class=\"primary\" value=\"Send ".Sanitize::encodeStringForDisplay($sendtype)."\"></div>\n";
 		echo "</form>\n";
 		$tolist = implode(',', array_map('intval', $_POST['checked']));
 		$stm = $DBH->prepare("SELECT iu.LastName,iu.FirstName,iu.SID FROM imas_users AS iu

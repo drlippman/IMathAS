@@ -41,7 +41,7 @@ if (empty($_REQUEST['basecourse'])) {
 	echo '<p>Base Course ID: <input name=basecourse size=10 /></p>';
 	echo '<p>Include copies of this course with students active in the last <input name=days value=30 size=3 /> days</p>';
 	echo '<p>Output format: <select name=output><option value=html selected>Online</option><option value=csv>CSV download</option></select></p>';
-	echo '<p><button type=submit>Generate</button></p>';
+	echo '<p><button type=submit class="primary">Generate</button></p>';
 	echo '</form>';
 	require_once "../footer.php";
 	exit;

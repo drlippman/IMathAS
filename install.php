@@ -183,7 +183,7 @@ if ($c6 && $c7 && $c8) {
 <form method="post" action="setupdb.php">
 <input type="hidden" name="dbsetup" value="true" />
 
-<input type="submit" value="Continue to creating database tables"/>
+<input type="submit" class="primary" value="Continue to creating database tables"/>
 </form>
 </body>
 </html>
@@ -373,7 +373,7 @@ Amazon S3 Secret:<input type="password" name="AWSsecret" value=""/><br/>
 Amazon S3 Bucket:<input type="text" name="AWSbucket" value=""/><br/>
 </p>
 
-<input type="submit" value="Create Config, set up Database" />
+<input type="submit" class="primary" value="Create Config, set up Database" />
 <input type="reset" value="Reset Defaults"/>
 </form>
 

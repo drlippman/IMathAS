@@ -694,7 +694,7 @@ if (isset($_GET['add'])) {
 		if ($msgmonitor == 1) {
 			echo '<span class="red form">Note:</span><span class=formright>' . _('Student-to-student messages may be monitored by your instructor') . '</span><br class=form>';
 		}
-		echo '<div class="submit"><button type="submit" name="submit" value="send">' . _('Send Message') . '</button></div>';
+		echo '<div class="submit"><button type="submit" class="primary" name="submit" value="send">' . _('Send Message') . '</button></div>';
 
 		echo '</form>';
 		require_once "../footer.php";

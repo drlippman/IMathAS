@@ -272,7 +272,7 @@ if (isset($_GET['ekey'])) {
 	echo '<span class=form><label for="ekey">',_('Course Enrollment Key'),':</label></span><input class=form type=text size=12 name="ekey" id="ekey" value="' . (isset($_REQUEST['ekey']) ? Sanitize::encodeStringForDisplay($_REQUEST['ekey']) : "") . '"/><BR class=form>';
 }
 ?>
-<div class=submit><input type="submit" value=<?php echo "\"",_("Login and Enroll"),"\"" ?>></div>
+<div class=submit><input type="submit" class="primary" value=<?php echo "\"",_("Login and Enroll"),"\"" ?>></div>
 <?php
 if (!empty($CFG['allow_passkeys'])) {
 ?>
@@ -370,7 +370,7 @@ if (isset($_GET['getsid'])) {
 <?php
 	}
 ?>
-<div class=submit><input type="submit" name="submit" value="Sign Up"></div>
+<div class=submit><input type="submit" class="primary" name="submit" value="Sign Up"></div>
 </fieldset>
 <?php
 	}

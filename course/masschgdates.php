@@ -647,7 +647,7 @@ if ($overwriteBody==1) {
 		<option value="2">Always/By Dates</option>
 		</select>';
 	echo ' <input type="button" value="Go" onclick="MCDtoggleselected(this.form)" /> &nbsp;';
-	echo ' <button type="button" onclick="submittheform()">'._("Save Changes").'</button></p>';
+	echo ' <button type="button" class="primary" onclick="submittheform()">'._("Save Changes").'</button></p>';
 
 	echo '<table class=gb><thead><tr><th><span class="sr-only">Select</span></th><th>Name</th><th>Show</th><th>Start Date</th><th>End Date</th><th class=mca>Review</th><th class=mca>LatePass Cutoff</th><th class="mcf">Post By Date</th><th class="mcf">Reply By Date</th><th>Send Changes</th></thead><tbody>';
 	$prefix = array();
@@ -1122,7 +1122,7 @@ if ($overwriteBody==1) {
 	echo '</form>';
 	echo "<form id=\"realform\" method=post action=\"masschgdates.php?cid=$cid$mcdsecq\" onsubmit=\"prepforsubmit(this)\">";
 	echo "<input type=hidden id=\"chgcnt\" name=\"chgcnt\" value=\"$cnt\" />";
-	echo '<p><input type=submit value="Save Changes"/></p>';
+	echo '<p><input type=submit class="primary" value="Save Changes"/></p>';
 	echo '</form><p>&nbsp;</p>';
 	echo '<div class="fixedbottomright">';
 	echo '<button type="button" id="quicksavebtn" onclick="quicksave()">'._('Quick Save').'</button><br/>';

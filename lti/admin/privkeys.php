@@ -67,6 +67,6 @@ while ($row !== false) {
   $row = $stm->fetch(PDO::FETCH_ASSOC);
 }
 echo '</ul>';
-echo '<p><button type=submit name="newkey" value=1>'._('Add New Key').'</button></p>';
+echo '<p><button type=submit class="primary" name="newkey" value=1>'._('Add New Key').'</button></p>';
 echo '</form>';
 require_once '../../footer.php';

@@ -53,7 +53,7 @@ if (!empty($_POST['from']) && !empty($_POST['to'])) {
 		echo '<form method="post">';
 		echo '<input type="hidden" name="from" value="'.Sanitize::encodeStringForDisplay($_POST['from']).'">';
 		echo '<input type="hidden" name="to" value="'.Sanitize::encodeStringForDisplay($_POST['to']).'">';
-		echo '<input type="submit" name="confirm" value="Make Changes"/> (this will be slow)';
+		echo '<input type="submit" class="primary" name="confirm" value="Make Changes"/> (this will be slow)';
 		echo '</form>';
 	}
 	exit;
@@ -100,7 +100,7 @@ if (!empty($_POST['from']) && !empty($_POST['to'])) {
 		echo '</table>';
 		echo '<form method="post">';
 		echo '<input type="hidden" name="list" value="'.Sanitize::encodeStringForDisplay($out).'">';
-		echo '<input type="submit" name="confirm" value="Make Changes"/> (this will be slow)';
+		echo '<input type="submit" class="primary" name="confirm" value="Make Changes"/> (this will be slow)';
 		echo '</form>';
 	}
 	exit;
@@ -111,7 +111,7 @@ echo '<p>This will replace URLS in linkedtext summaries and text, inlinetext sum
 echo '<form method="post">';
 echo '<p>Replace URL: <input type="text" name="from" size="50"/><br/>with URL: <input type="text" name="to" size="50"/></p>';
 echo '<p>Or, paste from a spreadsheet (current URL in first column, replacement in second column)<br/><textarea cols=80 rows=6 name="list"></textarea></p>';
-echo '<p><input type="submit" value="Replace"/></p>';
+echo '<p><input type="submit" class="primary" value="Replace"/></p>';
 echo '</form>';
 require_once "../footer.php";
 ?>

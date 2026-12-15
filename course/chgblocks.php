@@ -411,7 +411,7 @@ foreach ($existblocks as $pos=>$name) {
 	</tr>
 </tbody>
 </table>
-<div class=submit><input type=submit value="<?php echo _('Apply Changes')?>"></div>
+<div class=submit><input type=submit class="primary" value="<?php echo _('Apply Changes')?>"></div>
 </form>
 <?php
 }

@@ -343,7 +343,7 @@ if ($overwriteBody==1) {
 		foreach($_POST as $k=>$v) {
 			echo "<input type=hidden name=\"" . Sanitize::encodeStringForDisplay($k) . "\" value=\"".Sanitize::encodeStringForDisplay($v)."\">\n";
 		}
-		echo "<p><input type=submit name=\"process\" value=\"Accept and Enroll\"></p>\n";
+		echo "<p><input type=submit class=\"primary\" name=\"process\" value=\"Accept and Enroll\"></p>\n";
 	} else { //STEP 1 DISPLAY
 ?>
 		<div id="headerimportstu" class="pagetitle"><h1>Import Students from File</h1></div>
@@ -425,7 +425,7 @@ if ($overwriteBody==1) {
 ?>
 		</span><br class=form>
 
-		<div class=submit><input type=submit value="Submit and Review"></div>
+		<div class=submit><input type=submit class="primary" value="Submit and Review"></div>
 
 <?php
 	}

@@ -89,7 +89,7 @@ if (isset($_POST['go'])) {
 	echo _('The last try. Recommended for multi-part questions, to preserve the score on working parts.').'</label></p>';
 
 	echo '<p>'._('Are you SURE you want to proceed?').'</p>';
-	echo '<p><button type="submit">'._('Rescore Question').'</button></p>';
+	echo '<p><button type="submit" class="primary">'._('Rescore Question').'</button></p>';
 	echo '</form>';
 
 	echo '<p>'._('Please be patient - it may take a minute or two').'</p>';

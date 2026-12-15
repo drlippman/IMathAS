@@ -93,7 +93,7 @@ function show_postback_form($launch, $db, $err='') {
     echo ' <input class=form type=text size=12 id="curSID" name="curSID"><BR class=form>';
     echo '<span class=form><label for="curPW">'._('Password').':</label></span>';
     echo ' <input class=form type=password size=20 id="curPW" name="curPW"><BR class=form>';
-    echo '<div class=submit><button type=submit>'._('Sign In').'</button></div>';
+    echo '<div class=submit><button type=submit'.($promptForAcctCreation?'':' class="primary"').'>'._('Sign In').'</button></div>';
     if ($promptForAcctCreation) {
       echo '<p>'.sprintf(_('If you do not already have an account on %s, provide the information below to create an account and enable automated signon'),$installname).'</p>';
       echo '<span class=form><label for="SID">'.Sanitize::encodeStringForDisplay($GLOBALS['longloginprompt']).':</label></span> <input class=form type=text size=12 id=SID name=SID><BR class=form>';
@@ -156,7 +156,7 @@ function show_postback_form($launch, $db, $err='') {
     if ($needTOS) {
       echo getStudentTOSAgreeRow(true);
     }
-    echo '<div class=submit><button type=submit>'._('Continue').'</button></div>';
+    echo '<div class=submit><button type=submit class="primary">'._('Continue').'</button></div>';
     echo '<script type="text/javascript"> $(function() {
       $("#postbackform").validate({errorElement: "span",
         rules: {

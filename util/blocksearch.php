@@ -19,7 +19,7 @@ function getstr($items,$str,$parent) {
 }
 $pagetitle = _('Block Search');
 require_once "../header.php";
-echo '<form method="post"><p>Search: <input type="text" name="search" size="40" value="'.Sanitize::encodeStringForDisplay($_POST['search']).'"> <input type="submit" value="Search"/></p>';
+echo '<form method="post"><p>Search: <input type="text" name="search" size="40" value="'.Sanitize::encodeStringForDisplay($_POST['search']).'"> <input type="submit" class="primary" value="Search"/></p>';
 echo '</form>';
 if (isset($_POST['search'])) {
 	echo '<p>';

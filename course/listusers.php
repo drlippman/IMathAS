@@ -656,7 +656,7 @@ if ($overwriteBody==1) {
 ?>
 			</tbody>
 		</table>
-		<button type=submit name=submit value=submit><?php echo _('Submit'); ?></button>
+		<button type=submit class="primary" name=submit value=submit><?php echo _('Submit'); ?></button>
 	</form>
 <?php
 	} elseif (isset($_GET['enroll']) && ($myrights==100 || (isset($CFG['GEN']['allowinstraddbyusername']) && $CFG['GEN']['allowinstraddbyusername']==true))) {
@@ -668,7 +668,7 @@ if ($overwriteBody==1) {
 		<span class=formright><input type="text" name="section"></span><br class=form>
 		<span class=form><?php echo _('Code (optional):'); ?></span>
 		<span class=formright><input type="text" name="code"></span><br class=form>
-		<div class=submit><input type="submit" value="<?php echo _('Enroll'); ?>"></div>
+		<div class=submit><input type="submit" class="primary" value="<?php echo _('Enroll'); ?>"></div>
 	</form>
 <?php
 	} elseif (isset($_GET['newstu']) && $CFG['GEN']['allowinstraddstus']) {
@@ -684,7 +684,7 @@ if ($overwriteBody==1) {
 		<span class=formright><input type="text" name="section"></span><br class=form>
 	<span class=form><?php echo _('Code (optional):'); ?></span>
 		<span class=formright><input type="text" name="code"></span><br class=form>
-	<div class=submit><input type=submit value="<?php echo _('Create and Enroll'); ?>"></div>
+	<div class=submit><input type=submit class="primary" value="<?php echo _('Create and Enroll'); ?>"></div>
 	</form>
 
 <?php
@@ -750,7 +750,7 @@ if ($overwriteBody==1) {
 				<span id="newpwwrap" style="display:none"><label for="pw1"><?php echo _('Set temporary password to:'); ?></label>
 				<input type=text size=20 name="pw1" id="pw1" /></span>
 			</span><br class=form />
-			<div class=submit><input type=submit value="<?php echo _('Update Info'); ?>"></div>
+			<div class=submit><input type=submit class="primary" value="<?php echo _('Update Info'); ?>"></div>
 		</form>
 
 <?php
@@ -796,7 +796,7 @@ if ($overwriteBody==1) {
 		}
 		echo '</tbody></table>';
 
-		echo '<p><button type=submit name=submit value=submit>'._('Submit').'</button></p>';
+		echo '<p><button type=submit class="primary" name=submit value=submit>'._('Submit').'</button></p>';
 		echo '</form>';
 	} else {
 ?>

@@ -70,7 +70,7 @@ if ($overwriteBody==1) {
 		echo "<p>Longer questions, such as those with graphs, may appear cut off in the print layout page.  Be sure to resize those questions ";
 		echo "to show the entire question.</p>\n";
 		echo '<p>Be warned that this feature does not work well for long assessments.</p>';
-		echo "<input type=submit value=\"Continue\">\n";
+		echo "<input type=submit class=\"primary\" value=\"Continue\">\n";
 		echo "<p><sup>*</sup><em>Note: FireFox prints high-quality math, but has a bug that prevents it from printing graphs with text (such as axes labels) correctly</em></p>\n";
 		echo "</form>\n";
 	} else {
@@ -105,7 +105,7 @@ if ($overwriteBody==1) {
 		echo "<p>Print answer keys? <input type=radio name=keys value=0>No <input type=radio name=keys value=1 checked=1>Yes <input type=radio name=keys value=2>Yes, one per page</p>\n";
 		echo "<p>When you press Continue, your print-ready version of the test will display.  You may wish to go into the File menu of ";
 		echo "your browser and select Page Setup to change the default headers and footers printed by your browser</p>\n";
-		echo "<p><input type=submit value=\"Continue\"></p>\n";
+		echo "<p><input type=submit class=\"primary\" value=\"Continue\"></p>\n";
 		echo '</form>';
 	}
 }

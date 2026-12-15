@@ -126,7 +126,7 @@ if (!$hasusername && !$haslogin && isset($CFG['GEN']['guesttempaccts']) &&
         echo '<input type=hidden name=challenge value="' . Sanitize::encodeStringForDisplay($_SESSION['challenge']) . '" />';
         echo '<p>' . _('You have requested guest access to a course.') . '</p>';
         echo '<p><button type=button onclick="location.href=\'' . $imasroot . '/index.php\'">', _('Nevermind'), '</button> ';
-        echo '<button type=submit>' . _('Continue') . '</button>';
+        echo '<button type=submit class="primary">' . _('Continue') . '</button>';
         echo '<input type=hidden id=tzname name=tzname />';
         echo '<script type="text/javascript">
      $(function() {

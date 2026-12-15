@@ -192,7 +192,7 @@ if ($type=='take') {
 }
 echo "</h1></div>\n";
 
-echo '<div class="breadcrumb">'._('Use colored boxes to drag-and-drop order and move courses inside groups. Click a title to edit in place. Hover-over or click on an element to show links.').' <input type="button" id="recchg" disabled="disabled" value="', _('Save Changes'), '" onclick="submitChanges(\'json\',\'all\')"/><span id="submitnotice" class=noticetext></span></div>';
+echo '<div class="breadcrumb">'._('Use colored boxes to drag-and-drop order and move courses inside groups. Click a title to edit in place. Hover-over or click on an element to show links.').' <input type="button" id="recchg" class="primary" disabled="disabled" value="', _('Save Changes'), '" onclick="submitChanges(\'json\',\'all\')"/><span id="submitnotice" class=noticetext></span></div>';
 
 echo '<input type="button" onclick="addcoursegrp()" value="'._('Add Course Group').'"/> ';
 

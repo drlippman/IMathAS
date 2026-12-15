@@ -129,7 +129,7 @@ function connect_course(LTI\LTI_Message_Launch $launch, LTI\Database $db, int $u
             Sanitize::encodeStringForDisplay($contexttitle)
         ), '</p>';
   }
-  echo '<button type=submit>'._('Continue').'</button>';
+  echo '<button type=submit class="primary">'._('Continue').'</button>';
   echo '</form>';
   echo '<script>
   $(function() {

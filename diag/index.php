@@ -491,7 +491,7 @@ for ($i=0;$i<count($sel1);$i++) {
   var tz = jstz.determine();
   document.getElementById("tzname").value = tz.name();
 </script>
-<div id="submit" class="submit" style="display:none"><input type=submit value='<?php echo _('Access Diagnostic'); ?>'></div>
+<div id="submit" class="submit" style="display:none"><input type=submit class="primary" value='<?php echo _('Access Diagnostic'); ?>'></div>
 
 <?php
 $allowreentry = ($line['public']&4);

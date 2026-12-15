@@ -192,7 +192,7 @@ if (isset($_POST['tname'])) {
 			echo '<label><input type="radio" name="scope" value="1" '. (($grp>0)?'checked="checked"':'') . '> Group</label>';
 			echo '</span><br class="form" />';
 		}
-		echo '<div class="submit"><input type="submit" value="Save"></div>';
+		echo '<div class="submit"><input type="submit" class="primary" value="Save"></div>';
 		echo '</form>';
 
 	} else {

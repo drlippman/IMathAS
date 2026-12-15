@@ -660,7 +660,7 @@
 		}
 
 		if ($gbItem!='new') {
-			printf("<br class=form /><div class=\"submit\"><input type=submit value=\"Submit\"/> <a href=\"addgrades.php?stu=%s&gbmode=%s&cid=%s&del=%s\">Delete Item</a> </div><br class=form />",
+			printf("<br class=form /><div class=\"submit\"><input type=submit class=\"primary\" value=\"Submit\"/> <a href=\"addgrades.php?stu=%s&gbmode=%s&cid=%s&del=%s\">Delete Item</a> </div><br class=form />",
                 Sanitize::encodeUrlParam($_GET['stu'] ?? ''), Sanitize::encodeUrlParam($_GET['gbmode'] ?? ''), $cid, Sanitize::encodeUrlParam($gbItem));
 		} else {
 			echo "<span class=form>Upload</span><span class=formright>";
@@ -896,7 +896,7 @@
 
 
 ?>
-<div class=submit><input type=submit value="Submit"></div></div>
+<div class=submit><input type=submit class="primary" value="Submit"></div></div>
 </form>
 <p>To Excuse a grade, enter X in the grade column</p>
 

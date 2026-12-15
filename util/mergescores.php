@@ -122,7 +122,7 @@ if (isset($_POST['assess'])) {
         echo '<input type="text" size="1" name="assess['.Sanitize::encodeStringForDisplay($row[0]).']" />'.Sanitize::encodeStringForDisplay($row[1]).'<br/>';
     }
     echo '</p>';
-    echo '<p><input type="submit" value="Submit"/></p>';
+    echo '<p><input type="submit" class="primary" value="Submit"/></p>';
     echo '</form>';
 }
 require_once "../footer.php";

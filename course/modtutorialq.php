@@ -1566,7 +1566,7 @@ echo 'enter <b>$feedback[0]</b> to indicate where the feedback for Part 0 should
 <textarea cols="60" rows="6" id="popuptxt" name="popuptxt" style="width: 100%"></textarea>
 <input type="button" value="Save" onclick="popuptxtsave()"/>
 </div>
-<p><input type="submit" value="Save and Test"/></p>
+<p><input type="submit" class="primary" value="Save and Test"/></p>
 <p>&nbsp;</p>
 
 </form>

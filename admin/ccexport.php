@@ -227,7 +227,7 @@ $alt = 0;
 			<span class="small">This option can also be set on the Course Settings page.</span></li>
 		</ul>
 		</fieldset>
-		<p><button type="submit">Download Export Cartridge</button></p>
+		<p><button type="submit" class="primary">Download Export Cartridge</button></p>
 		<p><a href="../help.php?section=lticanvas" target="_blank">Canvas Setup Instructions</a></p>
 		<?php echo $groupLTInote; ?>
 		<li>Launch URL: <?php echo $GLOBALS['basesiteurl'] . '/bltilaunch.php'; ?></li>
@@ -247,26 +247,26 @@ $alt = 0;
 		  <li><label><input type=checkbox name=includeduedates value=1 checked /> Include <?php echo $installname; ?> due dates for assessments</label></li>
 		</ul>
 		</fieldset>
-		<p><button type="submit" name="carttype" value="bb">Download BlackBoard Cartridge</button></p>
+		<p><button type="submit" class="primary" name="carttype" value="bb">Download BlackBoard Cartridge</button></p>
 		<p><a href="../help.php?section=ltibb" target="_blank">BlackBoard Setup Instructions</a></p>
 		<?php echo $groupLTInote . '</ul>'; ?>
 	</div>
 	<div id="lmsmoodle" style="display:none" class="lmsblock">
-		<p><button type="submit">Download Export Cartridge</button></p>
+		<p><button type="submit" class="primary">Download Export Cartridge</button></p>
 		<p><a href="../help.php?section=ltimoodle" target="_blank">Moodle Setup Instructions</a></p>
 		<?php echo $groupLTInote; ?>
 		<li>Tool Base URL: <?php echo $GLOBALS['basesiteurl'] . '/bltilaunch.php'; ?> </li>
 		</ul>
 	</div>
 	<div id="lmsd2l" style="display:none" class="lmsblock">
-		<p><button type="submit">Download Export Cartridge</button></p>
+		<p><button type="submit" class="primary">Download Export Cartridge</button></p>
 		<p><a href="../help.php?section=ltid2l" target="_blank">Brightspace Setup Instructions</a></p>
 		<?php echo $groupLTInote; ?>
 		<li>Launch Point: <?php echo $GLOBALS['basesiteurl'] . '/bltilaunch.php'; ?> </li>
 		</ul>
 	</div>
 	<div id="lmsother" style="display:none" class="lmsblock">
-		<p><button type="submit">Download Export Cartridge</button></p>
+		<p><button type="submit" class="primary">Download Export Cartridge</button></p>
 		<p><a href="../help.php?section=ltiother" target="_blank">LMS Setup Instructions</a></p>
 		<?php echo $groupLTInote; ?>
 		<li>Launch URL: <?php echo $GLOBALS['basesiteurl'] . '/bltilaunch.php'; ?> </li>

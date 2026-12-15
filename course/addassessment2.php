@@ -1115,7 +1115,7 @@ if ($overwriteBody==1) {
 		require_once "addassessment2form.php";
 	?>
 
-	<div class=submit><input type=submit onclick="showinvalid(event)" value="<?php echo $savetitle;?>"></div>
+	<div class=submit><input type=submit class="primary" onclick="showinvalid(event)" value="<?php echo $savetitle;?>"></div>
 	</form>
 	<p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>
 <?php

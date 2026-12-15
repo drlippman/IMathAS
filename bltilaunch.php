@@ -437,7 +437,7 @@ if (isset($_GET['launch'])) {
             .Sanitize::encodeStringForJavascript($_SESSION['ltitlwrds'])
             .".  Click OK to start or continue working on the assessment.\")' >";
 		echo "<p class=noticetext>This assessment has a time limit of ".Sanitize::encodeStringForDisplay($_SESSION['ltitlwrds']).".</p>";
-		echo '<div class="textright"><input type="submit" value="Continue" /></div>';
+		echo '<div class="textright"><input type="submit" class="primary" value="Continue" /></div>';
 
 		if ($_SESSION['lticanuselatepass']) {
 			echo "<p><a href=\"$imasroot/course/redeemlatepass.php?from=ltitimelimit&cid=".Sanitize::encodeUrlParam($_SESSION['ltiitemcid'])."&aid=".Sanitize::encodeUrlParam($_SESSION['ltiitemid'])."\">", _('Use LatePass'), "</a></p>";
@@ -671,7 +671,7 @@ if (isset($_GET['launch'])) {
 			if ($needTOS) {
 				echo getStudentTOSAgreeRow(true);
 			}
-			echo "<div class=submit><input type=submit value='Submit'></div>\n";
+			echo "<div class=submit><input type=submit class=\"primary\" value='Submit'></div>\n";
 			echo '<script type="text/javascript"> $(function() {
 				$("#pageform").validate({errorElement: "span",
 					rules: {
@@ -720,7 +720,7 @@ if (isset($_GET['launch'])) {
 			}
 			echo "<span class=form><label for=\"curSID\">".Sanitize::encodeStringForDisplay($loginprompt).":</label></span> <input class=form type=text size=12 id=\"curSID\" name=\"curSID\"><BR class=form>\n";
 			echo "<span class=form><label for=\"curPW\">"._("Password:")."</label></span><input class=form type=password size=20 id=\"curPW\" name=\"curPW\"><BR class=form>\n";
-			echo "<div class=submit><input type=submit value='"._("Sign In")."'></div>\n";
+			echo "<div class=submit><input type=submit".($allow_acctcreation?'':' class="primary"')." value='"._("Sign In")."'></div>\n";
 			if ($allow_acctcreation) {
 				echo "<p>".sprintf(_("If you do not already have an account on %s, provide the information below to create an account and enable automated signon from %s"),$installname,Sanitize::encodeStringForDisplay($ltiorgname))."</p>";
                 echo "<span class=form><label for=\"SID\">".Sanitize::encodeStringForDisplay($longloginprompt).":</label></span> <input class=form type=text size=12 id=SID name=SID><BR class=form>\n";
@@ -2224,7 +2224,7 @@ if (isset($_GET['launch'])) {
 	if ($_SESSION['ltiitemtype']==0 && !empty($_SESSION['ltitlwrds'])) {
 		echo "onsubmit='return confirm(\"This assessment has a time limit of ".Sanitize::encodeStringForDisplay($_SESSION['ltitlwrds']).".  Click OK to start or continue working on the assessment.\")' >";
 		echo "<p class=noticetext>This assessment has a time limit of ".Sanitize::encodeStringForDisplay($_SESSION['ltitlwrds']).".</p>";
-		echo '<div class="textright"><input type="submit" value="Continue" /></div>';
+		echo '<div class="textright"><input type="submit" class="primary" value="Continue" /></div>';
 
 		if ($_SESSION['lticanuselatepass']) {
 			echo "<p><a href=\"$imasroot/course/redeemlatepass.php?from=ltitimelimit&cid=".Sanitize::encodeUrlParam($_SESSION['ltiitemcid'])."&aid=".Sanitize::encodeUrlParam($_SESSION['ltiitemid'])."\">", _('Use LatePass'), "</a></p>";
@@ -2446,7 +2446,7 @@ if (isset($_GET['launch'])) {
 			if ($needTOS) {
 				echo getStudentTOSAgreeRow(true);
 			}
-			echo "<div class=submit><input type=submit value='Submit'></div>\n";
+			echo "<div class=submit><input type=submit class=\"primary\" value='Submit'></div>\n";
 			echo '<script type="text/javascript"> $(function() {
 				$("#pageform").validate({errorElement: "span",
 					rules: {
@@ -2497,7 +2497,7 @@ if (isset($_GET['launch'])) {
 			}
             echo "<span class=form><label for=\"curSID\">".Sanitize::encodeStringForDisplay($loginprompt).":</label></span> <input class=form type=text size=12 id=\"curSID\" name=\"curSID\"><BR class=form>\n";
 			echo "<span class=form><label for=\"curPW\">Password:</label></span><input class=form type=password size=20 id=\"curPW\" name=\"curPW\"><BR class=form>\n";
-			echo "<div class=submit><input type=submit value='Sign In'></div>\n";
+			echo "<div class=submit><input type=submit".($allow_acctcreation?'':' class="primary"')." value='Sign In'></div>\n";
 			if ($allow_acctcreation) {
 				echo "<p>If you do not already have an account on $installname, provide the information below to create an account ";
 				echo "and enable automated signon from ".Sanitize::encodeStringForDisplay($ltiorgname)."</p>";

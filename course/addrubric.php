@@ -297,7 +297,7 @@ if (!isset($_GET['id'])) {//displaying "Manage Rubrics" page
 		echo '" aria-labelledby="l'.$i.'"/></td></tr>';
 	}
 	echo '</table>';
-	echo '<input type="submit" value="'.$savetitle.'"/>';
+	echo '<input type="submit" class="primary" value="'.$savetitle.'"/>';
 	echo '</form>';
 	echo '<script>$(imasrubric_chgtype);</script>';
 

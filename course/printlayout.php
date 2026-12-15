@@ -388,7 +388,7 @@ if ($overwriteBody==1) {
 			echo "<input type=hidden name=otherheader value=1>\n";
 			echo "<input type=hidden name=otherheadertext value=\"".Sanitize::encodeStringForDisplay($_POST['otherheadertext'])."\">\n";
 		}
-		echo "<div class=q><div class=m>&nbsp;</div><div class=cbutn><input type=submit value=\"Continue\"></div></div>\n";
+		echo "<div class=q><div class=m>&nbsp;</div><div class=cbutn><input type=submit class=\"primary\" value=\"Continue\"></div></div>\n";
 	} else if ($_POST['keys']>0) { //print answer keys
 		for ($j=0; $j<$copies; $j++) {
 			echo '<b>Key - Form ' . ($j+1) . "</b>\n";

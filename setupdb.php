@@ -47,7 +47,7 @@ if (isset($_POST['dbsetup'])) { //called from install script
 	echo "<span class=form>Email</span>";
 	echo "<span class=formright><input type=type name=email value=\"root@yourserver.com\"></span><br class=form>\n";
 	echo "</fieldset>\n";
-	echo "<div class=submit><input type=submit value=\"Set up database\"></div>\n";
+	echo "<div class=submit><input type=submit class=\"primary\" value=\"Set up database\"></div>\n";
 	echo "</form>\n";
 	echo "</body></html>\n";
 	exit;
@@ -67,7 +67,7 @@ if (isset($_POST['dbsetup'])) { //called from install script
 	echo "<span class=form>Email</span>";
 	echo "<span class=formright><input type=type name=email value=\"root@$dbserver\"></span><br class=form>\n";
 	echo "</fieldset>\n";
-	echo "<div class=submit><input type=submit value=\"Set up database\"></div>\n";
+	echo "<div class=submit><input type=submit class=\"primary\" value=\"Set up database\"></div>\n";
 	echo "</form>\n";
 	echo "<p><sup>*</sup>On some shared servers, your read/write MySQL user can only create new database users and databases ";
 	echo "through the provided web administration tool or control panel.  In this case, you will need to create the database and ";

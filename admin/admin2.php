@@ -390,7 +390,7 @@ if ($overwriteBody==1) {
       echo '<p>'._('New Rights:').'<br>';
       echo '<label><input type=radio name=newrights value=20> '._('Teacher').'</label><br>';
       echo '<label><input type=radio name=newrights value=40> '._('Course Creator').'</label></p>';
-      echo '<p><button type=submit>'._('Submit').'</button></p>';
+      echo '<p><button type=submit class="primary">'._('Submit').'</button></p>';
       echo '</form>';
     } else if ($page=='main') {
       //MAIN full admin view

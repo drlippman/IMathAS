@@ -970,7 +970,7 @@
 			echo '</p>';
 		}
 
-		echo '<button type="submit">';
+		echo '<button type="submit" class="primary">';
         if ($page == -1 || $page == count($stulist)-1) {
             echo _('Save Changes');
         } else {

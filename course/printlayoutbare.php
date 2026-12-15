@@ -104,7 +104,7 @@ if ($overwriteBody==1) {
 	echo '<span class="form">Hide text entry lines?</span><span class="formright"><input type=checkbox name=hidetxtboxes ></span><br class="form"/>';
 	echo '<span class="form">Include detailed solutions?</span><span class="formright"><input type=checkbox name=detsoln ></span><br class="form"/>';
 
-	echo '<div class="submit"><input type=submit value="Continue"></div></form>';
+	echo '<div class="submit"><input type=submit class="primary" value="Continue"></div></form>';
 
 } else {
     $useeqnhelper = 0;

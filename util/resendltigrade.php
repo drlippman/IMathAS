@@ -13,7 +13,7 @@ if (!isset($_POST['aid']) || !isset($_POST['uid'])) {
 	echo '<form method="post">';
 	echo 'Assessment ID: <input type="text" size="5" name="aid" /><br/>';
 	echo 'User ID: <input type="text" size="5" name="uid" /><br/>';
-	echo '<input type=submit value="Resend Grade" /></form>';
+	echo '<input type=submit class="primary" value="Resend Grade" /></form>';
 } else {
 	$aid = Sanitize::onlyInt($_POST['aid']);
   $uid = Sanitize::onlyInt($_POST['uid']);

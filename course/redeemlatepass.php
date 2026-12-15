@@ -336,7 +336,7 @@
 			echo '<p><input type="hidden" name="confirm" value="true" />';
 			echo '<input type="hidden" name="from" value="'.Sanitize::encodeStringForDisplay($from).'" />';
 			if ($timelimitstatus!='expired') {
-				echo "<input type=submit value=\"Yes, Redeem LatePass(es)\"/>";
+				echo "<input type=submit class=\"primary\" value=\"Yes, Redeem LatePass(es)\"/>";
 			}
 			if ($from=='ltitimelimit') {
 				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='../bltilaunch.php?accessibility=ask'\"/>";

@@ -332,7 +332,7 @@ if ($overwriteBody==1) {
 			<textarea name="packdescription" id="packdescription" rows=4 cols=60></textarea>
 		</span><br class=form>
 
-		<input type=submit name="submit" value="Export"><br/>
+		<input type=submit class="primary" name="submit" value="Export"><br/>
 
 	</form>
 

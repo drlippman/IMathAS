@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 			echo '<p><button type=submit>' . _('Yes, Delete') . '</button> ';
 		} else {
 			echo '<p>' . _('Add a calendar to this page?') . '</p>';
-			echo '<p><button type=submit>' . _('Add Calendar') . '</button> ';
+			echo '<p><button type=submit class="primary">' . _('Add Calendar') . '</button> ';
 		}
 		echo '<input type=button value="' . _('Nevermind') . '" class="secondarybtn" onClick="window.location=\'course.php?cid=' . $cid . '\'">';
 		echo '</p></form>';

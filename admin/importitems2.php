@@ -184,7 +184,7 @@ echo $curBreadcrumb;
 	<input type="hidden" name="MAX_FILE_SIZE" value="10000000" />
 	<span class=form><?php echo _('Import file:'); ?> </span>
 	<span class=formright><input name="userfile" type="file" /></span><br class=form>
-	<div class=submit><button type=submit><?php echo _('Submit'); ?></button></div>
+	<div class=submit><button type=submit class="primary"><?php echo _('Submit'); ?></button></div>
 
 <?php
 } else {
@@ -294,7 +294,7 @@ if ($hascourseopts || $hasgbsetup || $hasoffline || $hascalitems || $hasstickypo
                 }
                 echo '</tbody></table></fieldset>';
             }
-            echo '<p><input type=submit name="process" value="' . _('Import Items') . '"></p>';
+            echo '<p><input type=submit class="primary" name="process" value="' . _('Import Items') . '"></p>';
 
         }
         echo "</form>\n";
