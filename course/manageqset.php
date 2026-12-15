@@ -106,6 +106,26 @@ if ($myrights<20) {
 			if ($_POST['transfer']!='') {
 				$translist = implode(',', array_map('intval', explode(',',$_POST['transfer'])));
 
+				//throw on a failed query, so an uncommitted transaction gets rolled back
+				$DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+				$DBH->beginTransaction();
+
+				if (!empty($_POST['translibitems'])) {
+					//must run before changing question ownership, as it matches on the old owner
+					$query = "UPDATE imas_library_items AS ili JOIN imas_questionset AS iq ON ili.qsetid=iq.id AND ili.ownerid=iq.ownerid ";
+					$query .= "SET ili.ownerid=:newowner WHERE iq.id IN ($translist)";
+					$qarr = array(':newowner'=>$_POST['newowner']);
+					if ($isgrpadmin) {
+						$query .= " AND iq.ownerid IN (SELECT id FROM imas_users WHERE groupid=:groupid)";
+						$qarr[':groupid'] = $groupid;
+					} else if (!$isadmin) {
+						$query .= " AND iq.ownerid=:ownerid";
+						$qarr[':ownerid'] = $userid;
+					}
+					$stm = $DBH->prepare($query);
+					$stm->execute($qarr);
+				}
+
 				if ($isgrpadmin) {
 					$stm = $DBH->prepare("SELECT imas_questionset.id FROM imas_questionset,imas_users WHERE imas_questionset.ownerid=imas_users.id AND imas_questionset.id IN ($translist) AND imas_users.groupid=:groupid");
 					$stm->execute(array(':groupid'=>$groupid));
@@ -136,6 +156,7 @@ if ($myrights<20) {
 					}
 				}
 
+				$DBH->commit();
 			}
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/manageqset.php?cid=$cid" . "&r=" . Sanitize::randomQueryStringParam());
 
@@ -734,9 +755,22 @@ if (isset($searchtype)) {
 			<input type=hidden name=transfer value="<?php echo Sanitize::encodeStringForDisplay($tlist); ?>">
 
 			<?php //writeHtmlSelect("newowner",$page_transferUserList['val'],$page_transferUserList['label']); ?>
-            <?php require_once '../includes/userlookupform.php'; 
+            <?php require_once '../includes/userlookupform.php';
                 generateUserLookupForm(_('Transfer question ownership to:'), 'newowner', '', false);
             ?>
+
+			<p>
+				<label>
+					<input type=checkbox name=translibitems value=1>
+					<?php 
+					if (isset($_POST['transfer']) && count($_POST['nchecked'])>1) {
+						echo _('Also transfer library assignment ownership for these questions'); 	
+					} else {
+						echo _('Also transfer library assignment ownership for this question'); 	
+					}
+					?>
+				</label>
+			</p>
 
 			<p>
 				<input type=submit value="Transfer">
