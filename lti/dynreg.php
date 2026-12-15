@@ -86,11 +86,8 @@ if (!is_string($iss) || strpos($configurl, $iss) !== 0) {
     exit;
 }
 
-// check registration endpoint is safe and on the issuer's host
-$isshost = parse_url($iss, PHP_URL_HOST);
-if (!lti_is_safe_url($regurl) ||
-    empty($isshost) || strcasecmp(parse_url($regurl, PHP_URL_HOST) ?? '', $isshost) !== 0
-) {
+// check registration endpoint is safe (per LTI-DR spec, it may be on a different host from issuer)
+if (!lti_is_safe_url($regurl)) {
     regerror(_("Invalid registration endpoint"));
     exit;
 }
