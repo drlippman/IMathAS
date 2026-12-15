@@ -284,7 +284,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) { //loaded by 
 			}
 		}
 	</script>';
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121426\"></script>\n";
 }
 
 /******* begin html output ********/
@@ -325,7 +325,7 @@ if ($overwriteBody==1) {
 	echo '<span class="formright"><input type="text" size="3" name="breakpercent" id=breakpercent value="'.$breakpercent.'"/>%</span>';
 	echo '<br class="form"/>';
 
-	echo '<div class="submit"><input type="submit" value="Update"/></div>';
+	echo '<div class="submit"><input type="submit" class="primary" value="Update"/></div>';
 
 	echo '</form></fieldset>';
 

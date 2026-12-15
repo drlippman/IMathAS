@@ -25,7 +25,13 @@ $isActualTeacher = $isteacher && !isset($instrPreviewId);
 $isRealStudent = (isset($studentid) && !isset($_SESSION['stuview']));
 
 if (!$isRealStudent) {
-  $studentinfo = array('latepasses' => 0, 'timelimitmult' => 1);
+  // section whose dates apply (a section-limited tutor's, else none), so loadException can skip a lookup
+  require_once __DIR__ . '/../includes/sectiondates.php';
+  $studentinfo = array(
+    'latepasses' => 0,
+    'timelimitmult' => 1,
+    'section' => currentDateSection()
+  );
 }
 
 // If another session owns this attempt (timed/passworded assessments), refuse.

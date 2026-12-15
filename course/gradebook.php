@@ -321,7 +321,7 @@ $placeinhead .= '<style>
  button.prevnext { margin: 0; padding: 2px 6px;}
  </style>';	
 if ($canviewall) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=120326"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=121426"></script>';
 }
 
 if (isset($studentid) || $stu!=0) { //show student view
@@ -331,7 +331,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 		$includeduedate = true;
 	}
 	$pagetitle = _('Gradebook');
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121426\"></script>\n";
 	$placeinhead .= '<script type="text/javascript">
 		function showfb(id,type,uid,link) {
 			if (type=="all") {
@@ -487,12 +487,15 @@ if (isset($studentid) || $stu!=0) { //show student view
 	require_once "../footer.php";
 
 } else { //show instructor view
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121426\"></script>\n";
 	
 	$showwidthtoggle = (strpos($coursetheme, '_fw')!==false);
 
-	$placeinhead .= "<style type=\"text/css\"> table.gb { margin: 0px; } div.trld {display:table-cell;vertical-align:middle;white-space: nowrap;} </style>";
-	$placeinhead .= '<style type="text/css"> .dropdown-header, .dropdown-group {  font-size: inherit;  padding: 3px 10px;}</style>';
+	$placeinhead .= '<style type="text/css">table.gb { margin: 0px; } 
+		div.trld {display:table-cell;vertical-align:middle;white-space: nowrap;} 
+		.dropdown-header, .dropdown-group {  font-size: inherit;  padding: 3px 10px;}
+		.cpmid .flexgroup {gap:2px 12px;}
+		</style>';
 
 	require_once "../header.php";
     echo "<div class=breadcrumb>";
@@ -508,7 +511,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	if ($isdiag) {
 		echo "<a href=\"gb-testing.php?cid=$cid\">", _('View diagnostic gradebook'), "</a>";
 	}
-	echo "<div class=cpmid>";
+	echo '<div class="cpmid"><div class="flexgroup">';
 	$i = 0;
 
 	$togglehtml = '<span class="dropdown">';
@@ -556,8 +559,8 @@ if (isset($studentid) || $stu!=0) { //show student view
 		$togglehtml .= '<label><input type=radio name="newflag" value=1>'._('On').'</label>';
 		$togglehtml .= '</div></div>';
 	}
-	$togglehtml .= '</div>';
-	$togglehtml .= '<script>$(function() { $(".dropdown-menu").on("click", function(ev) { ev.stopPropagation();}); });</script>';
+	$togglehtml .= '</div></span>';
+	$togglehtml .= '<script>$(function() { $(".gbtoggle").on("click", function(ev) { ev.stopPropagation();}); });</script>';
 /*
 	$togglehtml = '<span class="dropdown">';
 	$togglehtml .= ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenu'.$i.'" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
@@ -605,13 +608,13 @@ if (isset($studentid) || $stu!=0) { //show student view
 		echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenu'.$i.'">';
 		echo " <li><a href=\"addgrades.php?cid=$cid&gbitem=new&grades=all\">", _('Add'), "</a></li>";
 		echo " <li><a href=\"chgoffline.php?cid=$cid\">", _('Manage'), "</a></li>";
-		echo '</ul></span> &nbsp; ';
+		echo '</ul></span> ';
 		$i++;
 
-		echo '<a href="gb-export.php?cid='.$cid.'&export=true">'._('Export').'</a> &nbsp; ';
-		echo "<a href=\"gbsettings.php?cid=$cid\">", _('Settings'), "</a> &nbsp; ";
-		echo "<a href=\"gbcomments.php?cid=$cid&stu=0\">", _('Comments'), "</a> &nbsp; ";
-		echo '<label>', _('Color:'), ' <select id="colorsel" onchange="updateColors(this)">';
+		echo '<a href="gb-export.php?cid='.$cid.'&export=true">'._('Export').'</a> ';
+		echo "<a href=\"gbsettings.php?cid=$cid\">", _('Settings'), "</a> ";
+		echo "<a href=\"gbcomments.php?cid=$cid&stu=0\">", _('Comments'), "</a> ";
+		echo '<label class=nowrap>', _('Color:'), ' <select id="colorsel" onchange="updateColors(this)">';
 		echo '<option value="0">', _('None'), '</option>';
 		for ($j=50;$j<90;$j+=($j<70?10:5)) {
 			for ($k=$j+($j<70?10:5);$k<100;$k+=($k<70?10:5)) {
@@ -628,15 +631,15 @@ if (isset($studentid) || $stu!=0) { //show student view
         echo '<option value="-2:-2" ';
 		if ($colorize == "-2:-2") { echo 'selected="selected" ';}
 		echo '>', _('NC'), '</option>';
-		echo '</select></label> &nbsp; ';
+		echo '</select></label> ';
 		//echo ' | <a href="#" onclick="chgnewflag(); return false;">', _('NewFlag'), '</a>';
 		//echo '<input type="button" value="Pics" onclick="rotatepics()" />';
 		echo $togglehtml;
-		echo "<br/>\n";
+		echo '</div><div class="flexgroup">';
 
 	}
 	echo '<span class="sr-only">Note changing these filters will reload the page</span>';
-	echo '<label>', _('Category:'), ' <select id="filtersel" onchange="chgfilter()">';
+	echo '<label class=nowrap>', _('Category:'), ' <select id="filtersel" onchange="chgfilter()">';
 	echo '<option value="-1" ';
 	if ($catfilter==-1) {echo "selected=1";}
 	echo '>', _('All'), '</option>';
@@ -653,24 +656,24 @@ if (isset($studentid) || $stu!=0) { //show student view
 	echo '<option value="-2" ';
 	if ($catfilter==-2) {echo "selected=1";}
 	echo '>', ('Category Totals'), '</option>';
-	echo '</select></label> &nbsp; ';
-	echo '<label>', _('Not Counted:'), " <select id=\"hidenc\" onchange=\"chggbfilters()\">";
+	echo '</select></label> ';
+	echo '<label class=nowrap>', _('Not Counted:'), " <select id=\"hidenc\" onchange=\"chggbfilters()\">";
 	echo "<option value=0 "; writeHtmlSelected($hidenc,0); echo ">", _('Show all'), "</option>";
 	echo "<option value=1 "; writeHtmlSelected($hidenc,1); echo ">", _('Show stu view'), "</option>";
 	echo "<option value=2 "; writeHtmlSelected($hidenc,2); echo ">", _('Hide all'), "</option>";
-	echo "</select></label> &nbsp; ";
-	echo '<label>', _('Show:'), " <select id=\"availshow\" onchange=\"chggbfilters()\">";
+	echo "</select></label> ";
+	echo '<label class=nowrap>', _('Show:'), " <select id=\"availshow\" onchange=\"chggbfilters()\">";
 	echo "<option value=0 "; writeHtmlSelected($availshow,0); echo ">", _('Past due'), "</option>";
 	echo "<option value=3 "; writeHtmlSelected($availshow,3); echo ">", _('Past &amp; Attempted'), "</option>";
 	echo "<option value=4 "; writeHtmlSelected($availshow,4); echo ">", _('Available Only'), "</option>";
 	echo "<option value=1 "; writeHtmlSelected($availshow,1); echo ">", _('Past &amp; Available'), "</option>";
-	echo "<option value=2 "; writeHtmlSelected($availshow,2); echo ">", _('All'), "</option></select></label> &nbsp; ";
+	echo "<option value=2 "; writeHtmlSelected($availshow,2); echo ">", _('All'), "</option></select></label> ";
 
 	if (!$isteacher) {
 		echo $togglehtml;
 	}
 
-	echo "</div>";
+	echo "</div></div>";
 	echo '<script type="text/javascript">
 	$(function() {
 		$("input[name=hdrs][value='.($headerslocked?1:0).']").prop("checked", true);
@@ -931,7 +934,7 @@ function gbstudisp($stu) {
 	echo "<form method=\"post\" id=\"qform\" action=\"gradebook.php?".Sanitize::fullQueryString($_SERVER['QUERY_STRING'])."&uid=" . Sanitize::onlyInt($stu) . "\">";
 	//echo "<input type='button' onclick='conditionalColor(\"myTable\",1,50,80);' value='Color'/>";
 	if ($isteacher && $stu>0) {
-		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
+		echo '<button type="submit" class="primary" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
 		echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',false)">', _('None'), '</button> ';
 		echo _('With selected:');
 		echo ' <button type="submit" value="Make Exception" name="posted">',_('Make Exception'),'</button> ';
@@ -1540,7 +1543,7 @@ function gbstudisp($stu) {
 	}
 
 	if ($hidepast && $isteacher && $stu>0) {
-		echo '<p><button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button>';
+		echo '<p><button type="submit" class="primary" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button>';
 		echo '<button type="submit" value="Make Exception" name="massexception" >', _('Make Exception'), '</button> ', _('for selected assessments'), '</p>';
 	}
 
@@ -1779,7 +1782,7 @@ function gbinstrdisp() {
 		array_splice($gbt,1,0,array($avgrow));
 	}
 	//print_r($gbt);
-	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js?v=120326\"></script>\n"; in placeinhead
+	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js?v=121426\"></script>\n"; in placeinhead
 	echo "<div id=\"tbl-container\">";
 	echo '<div id="bigcontmyTable">';
 	if ($headerslocked) {
@@ -1866,7 +1869,7 @@ function gbinstrdisp() {
 			} else if ($hidenc==2 && ($gbt[0][1][$i][4]==0 || $gbt[0][1][$i][4]==3)) {//skip all NC
 				continue;
 			}
-			if ($gbt[0][1][$i][3]>$equivavailshow) {
+			if (($gbt[0][1][$i][18] ?? $gbt[0][1][$i][3])>$equivavailshow) {
 				continue;
 			}
 			if ($hidepast && $gbt[0][1][$i][3]==0) {
@@ -1991,7 +1994,7 @@ function gbinstrdisp() {
 				} else if ($hidenc==2 && ($gbt[0][1][$j][4]==0 || $gbt[0][1][$j][4]==3)) {//skip all NC
 					continue;
 				}
-				if ($gbt[0][1][$j][3]>$equivavailshow) {
+				if (($gbt[0][1][$j][18] ?? $gbt[0][1][$j][3])>$equivavailshow) {
 					continue;
 				}
 				if ($hidepast && $gbt[0][1][$j][3]==0) {

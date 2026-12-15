@@ -54,7 +54,12 @@ export default {
       var out = [];
       var settings = store.assessInfo;
 
-      if (settings.in_practice) {
+      if (settings.standalone) {
+        out.push({
+          icon: 'alert',
+          str: this.$t('setlist-standalone')
+        });
+      } else if (settings.in_practice) {
         out.push({
           icon: 'alert',
           str: this.$t('setlist-practice')
@@ -69,7 +74,8 @@ export default {
         }
 
         // retakes
-        if (settings.submitby === 'by_assessment' && settings.allowed_attempts > 1) {
+        if (settings.submitby === 'by_assessment' && settings.allowed_attempts > 1 &&
+          settings.allowed_attempts < 9999) {
           out.push(this.getAttemptsObj());
         }
 

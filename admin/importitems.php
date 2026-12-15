@@ -754,7 +754,7 @@ function chkgrp(frm, arr, mark) {
 		<input type="hidden" name="MAX_FILE_SIZE" value="3000000" />
 		<span class=form><?php echo _('Import file:'); ?> </span>
 		<span class=formright><input name="userfile" type="file" /></span><br class=form>
-		<div class=submit><button type=submit ><?php echo _("Submit"); ?></button></div>
+		<div class=submit><button type=submit class="primary"><?php echo _("Submit"); ?></button></div>
 
 <?php
 	} else {
@@ -829,7 +829,7 @@ function chkgrp(frm, arr, mark) {
 ?>
 		</tbody>
 		</table>
-		<p><button type=submit name="process" ><?php echo _("Import Items"); ?></p>
+		<p><button type=submit class="primary" name="process" ><?php echo _("Import Items"); ?></p>
 <?php
 			}
 		}

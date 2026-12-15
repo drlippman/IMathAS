@@ -20,7 +20,7 @@ function loadAssess() {
 }
 $forumnames = [];
 function loadForum() {
-    global $assessnames,$DBH,$cid;
+    global $forumnames,$DBH,$cid;
     $stm = $DBH->prepare('SELECT id,name FROM imas_forums WHERE courseid=?');
     $stm->execute([$cid]);
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -29,7 +29,7 @@ function loadForum() {
 }
 $exttoolnames = [];
 function loadExttool() {
-    global $assessnames,$DBH,$cid;
+    global $exttoolnames,$DBH,$cid;
     $stm = $DBH->prepare('SELECT id,title FROM imas_linkedtext WHERE courseid=?');
     $stm->execute([$cid]);
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -38,7 +38,7 @@ function loadExttool() {
 }
 $offlinenames = [];
 function loadOffline() {
-    global $assessnames,$DBH,$cid;
+    global $offlinenames,$DBH,$cid;
     $stm = $DBH->prepare('SELECT id,name FROM imas_gbitems WHERE courseid=?');
     $stm->execute([$cid]);
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -166,6 +166,9 @@ function mapMetadata($action) {
     ) {
         if (count($assessnames)==0) { loadAssess(); }
         $action['itemname'] = $assessnames[$action['itemid']] ?? '';
+    } else if ($action['action'] == 'Forum Settings Change') {
+        if (count($forumnames)==0) { loadForum(); }
+        $action['itemname'] = $forumnames[$action['itemid']] ?? '';
     } else if ($action['action'] == 'Question Settings Change') {
         $data = json_decode($action['metadata'], true);
         if (isset($data['aid'])) {
@@ -239,7 +242,7 @@ function formatdate($date) {
 //BEGIN DISPLAY BLOCK
 
  /******* begin html output ********/
-//$placeinhead = "<script type=\"text/javascript\" src=\"$imasroot/javascript/DatePicker.js?v=080818\"></script>";
+//$placeinhead = "<script type=\"text/javascript\" src=\"$imasroot/javascript/DatePicker.js?v=121426\"></script>";
 
 require_once "../header.php";
 

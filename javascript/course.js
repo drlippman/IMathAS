@@ -128,8 +128,8 @@ function hidevisualcal() {
 }
 
 function setcalview(n, skipfocus, setcookie) {
-	$("button.calview0").attr("aria-selected",n==0);
-	$("button.calview1").attr("aria-selected",n==1);
+	$("button.calview0").attr("aria-pressed",n==0);
+	$("button.calview1").attr("aria-pressed",n==1);
 	if (n==0) {
 		$("table.cal").show();
 		$("#agendaheader").hide();

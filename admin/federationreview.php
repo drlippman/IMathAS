@@ -273,9 +273,9 @@ if (isset($_GET['id'])) {
 	if ($pending) {
 		echo '<p>';
 		if ($isconflict && $mine !== null) {
-			echo '<button type="submit" name="choice" value="merge">' . _('Apply my selections above') . '</button> ';
+			echo '<button type="submit" name="choice" value="merge" class="primary">' . _('Apply my selections above') . '</button> ';
 		}
-		echo '<button type="submit" name="choice" value="theirs">' . _('Take the peer\'s version') . '</button> ';
+		echo '<button type="submit" name="choice" value="theirs"' . (($isconflict && $mine !== null) ? '' : ' class="primary"') . '>' . _('Take the peer\'s version') . '</button> ';
 		echo '<button type="submit" name="choice" value="mine" class="secondarybtn">' . _('Keep my version') . '</button>';
 		echo '</p></form>';
 		if ($type == FED_TYPE_QUESTION) {
@@ -347,7 +347,7 @@ if (count($rows) == 0) {
 		printf('<td><a href="federationreview.php?peer=%d&id=%d%s">%s</a></td></tr>', $peerid, $row['id'], $keepq, $isconf ? _('Resolve') : _('View'));
 	}
 	echo '</tbody></table>';
-	echo '<p><button type="submit" name="action" value="approve">' . _('Approve selected') . '</button> ';
+	echo '<p><button type="submit" name="action" value="approve" class="primary">' . _('Approve selected') . '</button> ';
 	echo '<button type="submit" name="action" value="reject" class="secondarybtn">' . _('Keep my version of selected') . '</button></p>';
 	echo '<p class="small">' . _('Approving a question also approves the questions it refers to, and approving a library assignment also approves its library and question, if those are waiting. Conflicts have to be resolved one at a time with Resolve.') . '</p>';
 	echo '</form>';

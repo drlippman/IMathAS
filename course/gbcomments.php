@@ -146,7 +146,7 @@
 				<label>in column <input type=text size=4 name="fullnamecol" value="1" /></label>
 			</span><br class="form" />';
 
-		echo "<div class=submit><input type=submit value=\"Submit\"></div>\n";
+		echo "<div class=submit><input type=submit class=\"primary\" value=\"Submit\"></div>\n";
 
 		echo "</form>";
 
@@ -220,7 +220,7 @@
 		$stuid = Sanitize::encodeStringForDisplay($row[0]);
 		echo "<label for='c$stuid' class='form pii-full-name'>".Sanitize::encodeStringForDisplay($row[1]).", ". Sanitize::encodeStringForDisplay($row[2])."</label><span class=formright><textarea cols=50 rows=3 name=\"c$stuid\" id=\"c$stuid\">".Sanitize::encodeStringForDisplay($row[3], true)."</textarea></span><br class=form>";
 	}
-	echo '<div class="submit"><input type="submit" value="'._('Save Comments').'"/></div>';
+	echo '<div class="submit"><input type="submit" class="primary" value="'._('Save Comments').'"/></div>';
 	echo "</form>";
 	require_once "../footer.php";
 

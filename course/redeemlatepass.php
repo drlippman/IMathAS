@@ -8,6 +8,7 @@
 	$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 
 	require_once "../includes/exceptionfuncs.php";
+	require_once "../includes/sectiondates.php";
 	if (isset($studentid) && !isset($_SESSION['stuview'])) {
 		$exceptionfuncs = new ExceptionFuncs($userid, $cid, true, $studentinfo['latepasses'], $latepasshrs);
 	} else {
@@ -51,6 +52,7 @@
 				$stm = $DBH->prepare("SELECT enddate FROM imas_assessments WHERE id=:id");
 				$stm->execute(array(':id'=>$aid));
 				$enddate = $stm->fetchColumn(0);
+				$enddate = applySectionAssessDates($cid, $aid, currentDateSection(), array('enddate'=>$enddate))['enddate'];
 				//if it's past original due date and latepass is for less than latepasshrs past now, too late
 				if ($now > $enddate && $row['enddate'] < strtotime("+".$latepasshrs." hours", $now)) {
 					echo '<p>Too late to un-use this LatePass</p>';
@@ -98,6 +100,10 @@
 		$stm = $DBH->prepare("SELECT allowlate,enddate,startdate,LPcutoff,exceptionpenalty,exceptionpenaltyinterval FROM imas_assessments WHERE id=:id AND courseid=:cid");
 		$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 		list($allowlate,$enddate,$startdate,$LPcutoff,$exceptionpenalty,$exceptionpenaltyinterval) =$stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null,null,null];
+		if ($enddate !== null) {
+			$secv = applySectionAssessDates($cid, $aid, currentDateSection(), array('startdate'=>$startdate, 'enddate'=>$enddate, 'LPcutoff'=>$LPcutoff));
+			$startdate = $secv['startdate']; $enddate = $secv['enddate']; $LPcutoff = $secv['LPcutoff'];
+		}
 		if ($enddate === null || $enddate === false) {
 			echoSimplePage(_('Invalid assessment ID'), _('Error'));
 			exit;
@@ -197,6 +203,10 @@
 		$stm = $DBH->prepare("SELECT allowlate,enddate,startdate,timelimit,LPcutoff,ver,exceptionpenalty,exceptionpenaltyinterval FROM imas_assessments WHERE id=:id AND courseid=:cid");
 		$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 		list($allowlate,$enddate,$startdate,$timelimit,$LPcutoff,$aVer,$exceptionpenalty,$exceptionpenaltyinterval) =$stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null,null,null,null,null];
+		if ($enddate !== null) {
+			$secv = applySectionAssessDates($cid, $aid, currentDateSection(), array('startdate'=>$startdate, 'enddate'=>$enddate, 'LPcutoff'=>$LPcutoff));
+			$startdate = $secv['startdate']; $enddate = $secv['enddate']; $LPcutoff = $secv['LPcutoff'];
+		}
 		if ($enddate === null || $enddate === false) {
 			echoSimplePage(_('Invalid assessment ID'), _('Error'));
 			exit;
@@ -326,7 +336,7 @@
 			echo '<p><input type="hidden" name="confirm" value="true" />';
 			echo '<input type="hidden" name="from" value="'.Sanitize::encodeStringForDisplay($from).'" />';
 			if ($timelimitstatus!='expired') {
-				echo "<input type=submit value=\"Yes, Redeem LatePass(es)\"/>";
+				echo "<input type=submit class=\"primary\" value=\"Yes, Redeem LatePass(es)\"/>";
 			}
 			if ($from=='ltitimelimit') {
 				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='../bltilaunch.php?accessibility=ask'\"/>";

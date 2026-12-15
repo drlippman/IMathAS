@@ -9,18 +9,39 @@ global $allowedmacros;
 array_push($allowedmacros,"logisticregression", "logisticpredict", "logisticsolve");
 
 function logisticpredict($coeff, $x) {
+  if (!is_array($coeff) || count($coeff) < 3 || !is_numeric($x)) {
+    return 0;
+  }
   list($a,$b,$c) = $coeff;
-  return $c/(1+$a*exp(-$b*$x));
+  $denom = 1+$a*exp(-$b*$x);
+  if ($denom == 0) {
+    return 0;
+  }
+  return $c/$denom;
 }
 
 function logisticsolve($coeff, $y) {
+  if (!is_array($coeff) || count($coeff) < 3 || !is_numeric($y) || $y == 0) {
+    return false;
+  }
   list($a,$b,$c) = $coeff;
-  return log(($c/$y - 1)/$a)/(-$b);
+  if ($a == 0 || $b == 0) {
+    return false;
+  }
+  $inner = ($c/$y - 1)/$a;
+  if ($inner <= 0) {
+    return false;
+  }
+  return log($inner)/(-$b);
 }
 
 function logisticregression($x,$y) {
   $allplus = true;
   $allneg = true;
+  if (!is_array($x) || !is_array($y) || count($x) != count($y) || count($x) < 2) {
+    echo "Invalid input to logisticregression";
+    return;
+  }
   $data = array_combine($x,$y);
   ksort($data);
   $x = array_keys($data);
@@ -30,6 +51,10 @@ function logisticregression($x,$y) {
     if ($yval > 0) { $allneg = false; }
   }
   $n = count($x);
+  if ($n < 2) {
+    echo "Invalid input to logisticregression";
+    return;
+  }
 
   // find initial parameters
   $sign = 1;
@@ -38,6 +63,10 @@ function logisticregression($x,$y) {
   $y1 = $y[0];
   $x2 = $x[$n-1];
   $y2 = $y[$n-1];
+  if ($y1 == 0 || $y2 == 0) {
+    echo "Error in find parameters";
+    return;
+  }
   $ymult = $y1*$y2;
   $e1 = exp($x1);
   $e2 = exp($x2);
@@ -68,8 +97,13 @@ function logisticregression($x,$y) {
   $lambda = 0.01;
   $k = $k + $sign * $lambda;
   $err = $err_old + 1;
-  while (abs($err - $err_old) > 1e-6) {
+  $kiter = 0;
+  while (abs($err - $err_old) > 1e-6 && $kiter < 200) {
+    $kiter++;
     $err = lr_beta2k($x, $y, $k, $e1, $e2, $emult, $ydiff, $ymult, $y1, $y2);
+    if (!is_finite($err)) {
+      break;
+    }
     if ($err < $err_old) {
       $lambda *= 5;
       $err_old = $err;
@@ -77,6 +111,9 @@ function logisticregression($x,$y) {
     } else {
       $k = $k - $sign * $lambda;
       $lambda /= 5;
+    }
+    if ($lambda == 0) {
+      break;
     }
     $k += $sign * $lambda;
   }

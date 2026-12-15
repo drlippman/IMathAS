@@ -207,7 +207,7 @@ foreach ($tutorlist as $tutor) {
 	</tbody>
 	</table>
 	
-	<input type="submit" name="submit" value="Update" />
+	<input type="submit" class="primary" name="submit" value="Update" />
 	</form>
 
 <?php

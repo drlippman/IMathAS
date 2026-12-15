@@ -25,6 +25,7 @@ class QuestionParams
     private $lastRawScores;     // All of a student's scores on their last attempt.
     private $correctAnswerWrongFormat;
     private $printFormat = false;
+    private $noSandbox = false;
 
     // Orig: $doshowans - int, from displayq2.php
     private $showAnswer;    // @see ShowAnswer.php
@@ -589,6 +590,30 @@ class QuestionParams
     public function setPrintFormat(bool $printFormat): QuestionParams
     {
         $this->printFormat = $printFormat;
+        return $this;
+    }
+
+    /**
+     * Get whether the question sandbox can't be used, because the HTML won't
+     * be on a page that runs imathasAssess.init (like a question copied into
+     * a message). Scripts the sandbox would run are stripped instead.
+     *
+     * @return bool
+     */
+    public function getNoSandbox(): bool
+    {
+        return $this->noSandbox;
+    }
+
+    /**
+     * Set whether the question sandbox can't be used (see getNoSandbox).
+     *
+     * @param bool $noSandbox
+     * @return QuestionParams
+     */
+    public function setNoSandbox(bool $noSandbox): QuestionParams
+    {
+        $this->noSandbox = $noSandbox;
         return $this;
     }
 

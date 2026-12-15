@@ -5,6 +5,8 @@ namespace IMathAS\assess2\questions;
 require_once __DIR__ . '/answerboxes/AnswerBoxParams.php';
 require_once __DIR__ . '/answerboxes/AnswerBoxFactory.php';
 require_once __DIR__ . '/models/Question.php';
+require_once __DIR__ . '/CssScoper.php';
+require_once __DIR__ . '/../../includes/questionsandbox.php';
 
 use PDO;
 
@@ -64,9 +66,32 @@ class QuestionHtmlGenerator
         'defaults'
     );
 
+    // Answer types for which a question writer's $trylimit is honored.
+    const TRYLIMIT_ANSTYPES = array('choices', 'multans', 'matching');
+
     // Variables that need to be packed up and passed to the answerbox generator.
     const VARS_FOR_ANSWERBOX_GENERATOR = array(
         'answeights',   // Overridden by question writer if exists.
+    );
+
+    /*
+     * Local variables not checked for scripts when deciding whether to use the
+     * question sandbox: system values, and student answers (a student typing
+     * "<script>" shouldn't change how the question is shown).
+     */
+    const SANDBOX_SCAN_SKIP = array(
+        'stuanswers' => 1,
+        'stuanswersval' => 1,
+        'autosaves' => 1,
+        'stulastentry' => 1,
+        'scorenonzero' => 1,
+        'scoreiscorrect' => 1,
+        'partattemptn' => 1,
+        'quesData' => 1,
+        'toevalqtxt' => 1,
+        'toevalsoln' => 1,
+        'qtextvars' => 1,
+        'solnvars' => 1,
     );
 
     private $dbh;
@@ -419,6 +444,65 @@ class QuestionHtmlGenerator
         }
 
         /*
+         * What this question's owner may do; see includes/questionsandbox.php.
+         * Unless the owner's scripts may run on the page itself, question
+         * writer HTML is sanitized. These variables are output as raw HTML by
+         * answer boxes, show answer, and help text, outside the sanitized
+         * question text. The answer box markup itself is system generated, and
+         * needs its ids and handlers, so its question writer inputs are
+         * sanitized instead.
+         */
+        $_ownerid = $quesData['ownerid'] ?? 0;
+        $allowStyles = \qsandbox_owner_allowed('allow-question-style', true, $_ownerid);
+        // an owner whose scripts may run on the page may use scripts,
+        // whatever allow-question-script says
+        $stripScripts = !\qsandbox_owner_allowed('allow-question-script-unsandboxed', false, $_ownerid);
+        $allowScripts = !$stripScripts ||
+            \qsandbox_owner_allowed('allow-question-script', true, $_ownerid);
+        /*
+         * If the owner may use scripts, but not on the page, a question that
+         * uses scripts is not sanitized: it's shown in a sandboxed iframe
+         * instead (see sandboxPlaceholder). The rest are still sanitized and
+         * shown on the page. Detection only has to find scripts the writer
+         * meant to run: anything it misses is removed by the sanitizer, not
+         * run on the page. The question text isn't evaluated yet, so its
+         * interpreted source is checked (which has any included question text,
+         * and only the teacher notes and [if] blocks that will be shown),
+         * along with the values the question code computed (which hold the
+         * output of macros, like geogebra's). Print views can't use the frame,
+         * nor can HTML that won't be on a page that runs imathasAssess.init
+         * (noSandbox, like a question copied into a message).
+         */
+        $useSandbox = false;
+        if ($stripScripts && $allowScripts && !$printFormat && !$isbareprint &&
+            !$this->questionParams->getNoSandbox()
+        ) {
+            $useSandbox = $this->usesScripts([$toevalqtxt, $toevalsoln]) ||
+                $this->usesScripts(array_diff_key(get_defined_vars(), self::SANDBOX_SCAN_SKIP));
+            $stripScripts = !$useSandbox;
+        }
+        if ($stripScripts) {
+            foreach (['ansprompt', 'questionstem', 'questions','questiontitle', 'answertitle', 'showanswer', 'helptext'] as $_htmlvar) {
+                if (isset(${$_htmlvar})) {
+                    ${$_htmlvar} = $this->sanitizeWriterHtml(${$_htmlvar});
+                }
+            }
+            // $answers is displayed as HTML only by matching; for other types
+            // (like drawing) it's answer data that must not be altered
+            if (isset($answers)) {
+                if ($quesData['qtype'] == 'matching') {
+                    $answers = $this->sanitizeWriterHtml($answers);
+                } else if (isset($anstypes) && is_array($answers)) {
+                    foreach ($anstypes as $_pn => $_anstype) {
+                        if ($_anstype == 'matching' && isset($answers[$_pn])) {
+                            $answers[$_pn] = $this->sanitizeWriterHtml($answers[$_pn]);
+                        }
+                    }
+                }
+            }
+        }
+
+        /*
          * Package local variables for the answer box generator.
          */
 
@@ -646,6 +730,10 @@ class QuestionHtmlGenerator
                 $qnRef = ($this->questionParams->getDisplayQuestionNumber()+1)*1000 + $atIdx;
                 $jsParams[$qnRef] = $answerBoxGenerator->getJsParams();
                 $jsParams[$qnRef]['qtype'] = $anstype;
+                if ($stripScripts) {
+                    $entryTips[$atIdx] = $this->sanitizeWriterHtml($entryTips[$atIdx]);
+                    $jsParams[$qnRef] = $this->sanitizeTips($jsParams[$qnRef]);
+                }
                 if (!empty($disablePartsWhenCorrect[$atIdx]) || (!empty($disablePartsWhenCorrect) && !is_array($disablePartsWhenCorrect))) {
                     $jsParams[$qnRef]['disableoncorrect'] = 1;
                 }
@@ -735,6 +823,10 @@ class QuestionHtmlGenerator
                 $qnRef = $this->questionParams->getDisplayQuestionNumber();
                 $jsParams[$qnRef] = $answerBoxGenerator->getJsParams();
                 $jsParams[$qnRef]['qtype'] = $quesData['qtype'];
+                if ($stripScripts) {
+                    $entryTips[0] = $this->sanitizeWriterHtml($entryTips[0]);
+                    $jsParams[$qnRef] = $this->sanitizeTips($jsParams[$qnRef]);
+                }
                 $displayedAnswersForParts[0] = $answerBoxGenerator->getCorrectAnswerForPart();
                 $previewloc = $answerBoxGenerator->getPreviewLocation();
             } catch (\Throwable $t) {
@@ -805,6 +897,22 @@ class QuestionHtmlGenerator
         }
 
         /*
+         * When sanitizing, $answerbox and $previewloc in the question text
+         * become placeholders, filled in after sanitizing: their markup is
+         * system generated, with ids and handlers the sanitizer would strip.
+         */
+        if ($stripScripts) {
+            $_sysAnswerbox = $answerbox ?? null;
+            $_sysPreviewloc = $previewloc ?? null;
+            if (isset($answerbox)) {
+                $answerbox = $this->placeholdersFor($answerbox, 'AB');
+            }
+            if (isset($previewloc)) {
+                $previewloc = $this->placeholdersFor($previewloc, 'PREVIEWLOC');
+            }
+        }
+
+        /*
          * Eval the question code.
          *
          * Answer boxes are also added here, if $answerbox is defined in the
@@ -833,6 +941,7 @@ class QuestionHtmlGenerator
              throw new \RuntimeException($evalerr);
          }
          eval($evalcode); // This creates $evaledsoln.
+
        } catch (\Throwable $t) {
           $this->addError(
               _('Caught error while evaluating the text in this question: ')
@@ -845,14 +954,27 @@ class QuestionHtmlGenerator
         $evaledqtext = str_replace(['\\{','\\}'], ['{','}'], $evaledqtext);
         $evaledsoln = str_replace(['\\{','\\}'], ['{','}'], $evaledsoln);
 
-        // scope CSS
-        $evaledqtext = preg_replace_callback('/(<style[^>]*?>)(.*?)(<\/style>|$)/s', function($m) use ($thisq) {
-            return $m[1] . $this->scopeCssToParent($m[2], ".qscope$thisq") . '</style>';
-        }, $evaledqtext);
-        // scope CSS
-        $evaledsoln = preg_replace_callback('/(<style[^>]*?>)(.*?)(<\/style>|$)/s', function($m) use ($thisq) {
-            return $m[1] . $this->scopeCssToParent($m[2], ".qscope$thisq") . '</style>';
-        }, $evaledsoln);
+        // sanitize if not allowed
+        if ($stripScripts) {
+            // style blocks, if allowed, are kept, scoped to the question
+            $evaledqtext = $this->sanitizeWriterText($evaledqtext, $thisq, $allowStyles);
+            $evaledsoln = $this->sanitizeWriterText($evaledsoln, $thisq, $allowStyles);
+
+            // restore the system markup; [AB#] is filled in below
+            if (isset($_sysAnswerbox)) {
+                $answerbox = $_sysAnswerbox;
+            }
+            if (isset($_sysPreviewloc)) {
+                $previewloc = $_sysPreviewloc;
+            }
+            if (isset($previewloc) && strpos($evaledqtext, '[PREVIEWLOC') !== false) {
+                $evaledqtext = $this->fillPlaceholders($evaledqtext, $previewloc, 'PREVIEWLOC');
+            }
+        } else {
+            // scope CSS, or remove it if not allowed
+            $evaledqtext = $this->scopeStyleBlocks($evaledqtext, $thisq, $allowStyles, !$useSandbox);
+            $evaledsoln = $this->scopeStyleBlocks($evaledsoln, $thisq, $allowStyles, !$useSandbox);
+        }
 
         /*
          * Handle [SAB#-#] notation
@@ -923,6 +1045,12 @@ class QuestionHtmlGenerator
         /*
          * Get the "Show Answer" button location.
          */
+
+        // the displayed answers come from $showanswer or the answer boxes,
+        // which build them from question writer values like $answer
+        if ($stripScripts && isset($displayedAnswersForParts)) {
+            $displayedAnswersForParts = $this->sanitizeWriterHtml($displayedAnswersForParts);
+        }
 
         // This variable must be named $showanswerloc, as it may be used by
         // the question writer.
@@ -1121,6 +1249,11 @@ class QuestionHtmlGenerator
 
         $externalReferences = $this->getExternalReferences();
 
+        // question writer per-part try limits; notices shown in question testing
+        $partTryLimits = self::normalizeTryLimit($trylimit ?? null,
+            $quesData['qtype'], $anstypes ?? null,
+            !empty($GLOBALS['inQuestionTesting']));
+
         /*
 		 * All done!
 		 */
@@ -1128,6 +1261,43 @@ class QuestionHtmlGenerator
         $errors = ob_get_clean();
         if ($errors != '') {
           $this->addError($errors);
+        }
+
+        // system scripts, added after any sanitizing; in the sandbox they go
+        // to the frame with the rest of the question
+        $evaledqtext = $this->addPlot3dScripts($evaledqtext);
+
+        if ($useSandbox) {
+            // the page gets a placeholder; the question itself runs in the frame
+            $evaledqtext = $this->sandboxPlaceholder($evaledqtext, $jsParams);
+            // the page's copy of the params: only the frame shows the tips.
+            // The livepoll choices are shown on the page (livepoll results)
+            foreach ($jsParams as $kidx => $iidx) {
+                if (is_array($iidx)) {
+                    $jsParams[$kidx] = $this->sanitizeTips($iidx);
+                    if (isset($iidx['livepoll_choices'])) {
+                        $jsParams[$kidx]['livepoll_choices'] = $this->sanitizeWriterHtml($iidx['livepoll_choices']);
+                    }
+                }
+            }
+            // the choices captured for the gradebook's tries and autosaves
+            // (AssessRecord::getPreviousTries) are shown on the page. Go by
+            // the part refs, not $jsParams, which drops hidden sequential parts
+            if (!empty($GLOBALS['choicesdata'])) {
+                $qnBase = $this->questionParams->getDisplayQuestionNumber();
+                foreach ($GLOBALS['choicesdata'] as $ref => $choices) {
+                    if ($ref == $qnBase || intdiv((int) $ref, 1000) == $qnBase + 1) {
+                        $GLOBALS['choicesdata'][$ref] = $this->sanitizeWriterHtml($choices);
+                    }
+                }
+            }
+            // these are also shown outside the question, on the page
+            // (gradebook, showsoln), so they're sanitized
+            $evaledsoln = $this->sanitizeWriterText($evaledsoln, $thisq, $allowStyles);
+            $detailedSolutionContent = $this->getDetailedSolutionContent($evaledsoln);
+            if (isset($displayedAnswersForParts)) {
+                $displayedAnswersForParts = $this->sanitizeWriterHtml($displayedAnswersForParts);
+            }
         }
 
         $question = new Question(
@@ -1141,6 +1311,7 @@ class QuestionHtmlGenerator
         );
 
         $question->setQuestionLastMod($quesData['lastmoddate']);
+        $question->setPartTryLimits($partTryLimits);
 
         if (isset($onGetQuestion) && is_callable($onGetQuestion)) {
             $onGetQuestion();
@@ -1149,6 +1320,74 @@ class QuestionHtmlGenerator
         return $question;
     }
 
+    /**
+     * Normalize a question writer's $trylimit into per-part try limits.
+     * Only honored for choices, multans, and matching parts. A scalar
+     * (or a non-array in a multipart question) applies to all eligible
+     * parts. Not honored in conditional questions.
+     *
+     * @param mixed  $trylimit  The question writer's $trylimit, or null
+     * @param string $qtype     The question type
+     * @param mixed  $anstypes  The question writer's $anstypes (multipart)
+     * @param bool   $notify    True to echo a notice of the limits applied
+     *                          (for question testing). Default false.
+     * @return array  part number => try limit (int >= 1), only for parts
+     *                with a valid limit; empty if none.
+     */
+    public static function normalizeTryLimit($trylimit, string $qtype, $anstypes, bool $notify = false): array
+    {
+        if ($trylimit === null || $trylimit === '') {
+            return array();
+        }
+        if (is_string($trylimit) && strpos($trylimit, ',') !== false) {
+            $trylimit = explode(',', $trylimit);
+        }
+        $out = array();
+        if ($qtype === 'multipart') {
+            if (!is_array($anstypes)) {
+                return array();
+            }
+            if (!is_array($trylimit)) {
+                $trylimit = array_fill_keys(array_keys($anstypes), $trylimit);
+            }
+            foreach ($trylimit as $pn => $v) {
+                if (!is_int($pn) || !isset($anstypes[$pn]) ||
+                    !in_array($anstypes[$pn], self::TRYLIMIT_ANSTYPES, true)
+                ) {
+                    continue;
+                }
+                if (is_string($v)) {
+                    $v = trim($v);
+                }
+                if (!is_numeric($v) || intval($v) < 1) {
+                    continue;
+                }
+                $out[$pn] = intval($v);
+            }
+            ksort($out);
+        } else if (in_array($qtype, self::TRYLIMIT_ANSTYPES, true)) {
+            $v = is_array($trylimit) ? ($trylimit[0] ?? null) : $trylimit;
+            if (is_string($v)) {
+                $v = trim($v);
+            }
+            if (is_numeric($v) && intval($v) >= 1) {
+                $out[0] = intval($v);
+            }
+        }
+        if ($notify && count($out)>0) {
+            if ($qtype === 'multipart') {
+                echo _('Note: This question limits tries on some parts.'). ' ';
+            }
+            foreach ($out as $pn => $v) {
+                if ($qtype === 'multipart') {
+                    echo sprintf(_('Part index %d limits tries to %d.'), $pn, $v) . ' ';
+                } else {
+                    echo sprintf(_('Note: This question limits tries to %d.'), $v) . ' ';
+                }
+            }
+        }
+        return $out;
+    }
 
     /**
      * Determine if this question is a multi-part question.
@@ -1689,79 +1928,363 @@ class QuestionHtmlGenerator
         return $arr;
     }
 
-    /*
-     *  Scopes css styles to a parent selector
-     */ 
-    private function scopeCssToParent(string $css, string $prefix): string {
-        // Handle @rules with blocks (e.g. @media, @supports, @layer)
-        $css = preg_replace_callback(
-            '/(@(?:media|supports|layer|container)[^{]+)\{(.*)\}/s',
-            function (array $matches) use ($prefix): string {
-                $atRule     = trim($matches[1]);
-                $innerCss   = $matches[2];
-                // Recursively scope the contents
-                $innerScoped = $this->scopeCssToParent($innerCss, $prefix);
-                return "$atRule {\n$innerScoped}";
-            },
-            $css
-        );
-
-        // Match CSS rule blocks: selectors { declarations }
-        return preg_replace_callback(
-            '/([^{}]+)\{([^{}]*)\}/s',
-            function (array $matches) use ($prefix): string {
-                $selectors    = $matches[1];
-                $declarations = $matches[2];
-
-                // Split on commas, but only top-level ones (not inside parens)
-                $selectorList = $this->splitCSSSelectors($selectors);
-
-                $scoped = array_map(function (string $sel) use ($prefix): string {
-                    $sel = preg_replace('/^\s*(body|html|#questionwrap\d+)/', '', $sel);
-                    $sel = trim($sel);
-                    // If the selector already starts with the prefix, leave it alone
-                    if (str_starts_with($sel, $prefix)) {
-                        return $sel;
-                    }
-                    return "$prefix $sel";
-                }, $selectorList);
-
-                return implode(",\n  ", $scoped) . " {" . $declarations . "}\n";
-            },
-            $css
-        );
+    /**
+     * Whether question writer content has scripts meant to run: script tags,
+     * on* handlers, javascript: URLs, or iframe srcdoc. jsxgraph boards don't
+     * count: without scripts they still run, in their own sandboxed frame.
+     *
+     * @param mixed $val A string, or an array of them (nested arrays are
+     *                   checked a few levels deep). Other values are ignored.
+     */
+    private function usesScripts($val, int $depth = 0, int &$jsxcnt = 0): bool
+    {
+        if (is_array($val)) {
+            if ($depth > 4) {
+                return false;
+            }
+            foreach ($val as $v) {
+                if ($this->usesScripts($v, $depth + 1, $jsxcnt)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (!is_string($val) ||
+            (strpos($val, '<') === false && stripos($val, 'javascript') === false)
+        ) {
+            return false;
+        }
+        if (strpos($val,'data-jsxboard')!==false) {
+            $jsxcnt += substr_count($val,'data-jsxboard');
+            if ($jsxcnt > 1) {
+                return true;
+            }
+        }
+        $val = preg_replace('/<script\b[^>]*\bdata-jsx(board|lib)\b[^>]*>.*?<\/script>/is', '', $val) ?? $val;
+        return preg_match('/<script\b|<[a-z][^>]*\son[a-z]+\s*=|javascript\s*:|<iframe\b[^>]*\bsrcdoc\b/i', $val) === 1;
     }
 
     /**
-     * Split a CSS selector string on commas, respecting parentheses
-     * (e.g. :is(), :not(), calc()) so we don't split inside them.
+     * For a question shown in the question sandbox: the markup the page gets
+     * in place of the question. javascript/AMhelpers2.js (imathasAssess.init)
+     * turns it into a sandboxed iframe that runs assess2/qframe.php, and hands
+     * the frame the question HTML and its params from data-qsb.
+     *
+     * The frame's answer inputs are mirrored on the page by hidden inputs, made
+     * here so they're there right away, for code that reads or disables the
+     * inputs before init. The frame keeps their values up to date, and the
+     * page submits them as usual.
+     *
+     * Anyone can write a placeholder like this by hand into a question that
+     * is sanitized; that's fine, as its content only ever runs in the frame.
      */
-    function splitCSSSelectors(string $selectors): array {
-        $list  = [];
-        $depth = 0;
-        $current = '';
-
-        for ($i = 0, $len = strlen($selectors); $i < $len; $i++) {
-            $char = $selectors[$i];
-            if ($char === '(') {
-                $depth++;
-                $current .= $char;
-            } elseif ($char === ')') {
-                $depth--;
-                $current .= $char;
-            } elseif ($char === ',' && $depth === 0) {
-                $list[] = $current;
-                $current = '';
-            } else {
-                $current .= $char;
+    private function sandboxPlaceholder(string $html, array $jsParams): string
+    {
+        $qn = $this->questionParams->getDisplayQuestionNumber();
+        // the frame has no session, so private file links need session-less signatures
+        if (strpos($html, 'getfile.php?') !== false) {
+            require_once __DIR__ . '/../../includes/filehandler.php';
+            $html = sandboxfileurls($html);
+        }
+        $params = array();
+        foreach ($jsParams as $k => $v) {
+            if (is_int($k) || ctype_digit((string) $k)) {
+                $params[$k] = $v;
             }
         }
+        $data = json_encode(array(
+            'qn' => $qn,
+            'html' => $html,
+            'params' => (object) $params
+        ), JSON_INVALID_UTF8_IGNORE);
+        return '<div class="qsandboxsrc" data-qsb="' . base64_encode($data) . '">' .
+            '<div class="qsb-mirrors" hidden>' . $this->sandboxMirrors($html, $qn) . '</div>' .
+            '<p class="qsb-loading">' . _('Loading question...') . '</p>' .
+            '</div>';
+    }
 
-        if (trim($current) !== '') {
-            $list[] = $current;
+    /**
+     * Hidden inputs mirroring the question's answer inputs (names qnN, tcN,
+     * qsN in this question's numbering), with their starting values.
+     * Text inputs and selects become hidden inputs; radios, checkboxes,
+     * file inputs and textareas keep their kind, as the page's submit code
+     * treats those differently.
+     */
+    private function sandboxMirrors(string $html, int $qn): string
+    {
+        if (!preg_match('/<(input|select|textarea)\b/i', $html)) {
+            return '';
         }
+        $nameRegex = '/^(qn|tc|qs)(' . $qn . '\b|' . ($qn + 1) . '\d{3}(?!\d))/';
+        $idRegex = '/^(qn|tc|qs)[\w\-]*$/';
+        $prevErrors = libxml_use_internal_errors(true);
+        if (class_exists('\Dom\HTMLDocument')) {
+            $doc = \Dom\HTMLDocument::createFromString(
+                '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' . $html . '</body></html>',
+                LIBXML_NOERROR
+            );
+        } else {
+            $doc = new \DOMDocument();
+            $doc->loadHTML('<?xml encoding="utf-8"?><div>' . $html . '</div>',
+                LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NOERROR);
+        }
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevErrors);
 
-        return $list;
-}
+        $enc = function ($s) {
+            return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        };
+        $out = '';
+        foreach (['input', 'select', 'textarea'] as $tag) {
+            foreach ($doc->getElementsByTagName($tag) as $el) {
+                $name = $el->getAttribute('name') ?? '';
+                if (!preg_match($nameRegex, $name)) {
+                    continue;
+                }
+                $id = $el->getAttribute('id') ?? '';
+                $attrs = ' name="' . $enc($name) . '"';
+                // only this question's ids, like its names: qn0 can't take qn1's
+                if ($id !== '' && preg_match($idRegex, $id) && preg_match($nameRegex, $id)) {
+                    $attrs .= ' id="' . $enc($id) . '"';
+                }
+                if ($el->hasAttribute('disabled')) {
+                    $attrs .= ' disabled';
+                }
+                if ($tag == 'textarea') {
+                    $out .= '<textarea' . $attrs . '>' . $enc($el->textContent) . '</textarea>';
+                    continue;
+                }
+                if ($tag == 'select') {
+                    if ($el->hasAttribute('multiple')) {
+                        continue;
+                    }
+                    $value = null;
+                    foreach ($el->getElementsByTagName('option') as $opt) {
+                        $optval = $opt->hasAttribute('value') ? $opt->getAttribute('value') : trim($opt->textContent);
+                        if ($value === null || $opt->hasAttribute('selected')) {
+                            $value = $optval;
+                        }
+                        if ($opt->hasAttribute('selected')) {
+                            break;
+                        }
+                    }
+                    $out .= '<input type="hidden"' . $attrs . ' value="' . $enc($value ?? '') . '">';
+                    continue;
+                }
+                $type = strtolower($el->getAttribute('type') ?? '');
+                if ($type == 'radio' || $type == 'checkbox') {
+                    $value = $el->hasAttribute('value') ? $el->getAttribute('value') : 'on';
+                    $out .= '<input type="' . $type . '"' . $attrs . ' value="' . $enc($value) . '"' .
+                        ($el->hasAttribute('checked') ? ' checked' : '') . '>';
+                } else if ($type == 'file') {
+                    $out .= '<input type="file"' . $attrs . '>';
+                } else if (!in_array($type, ['button', 'submit', 'reset', 'image'])) {
+                    $out .= '<input type="hidden"' . $attrs . ' value="' . $enc($el->getAttribute('value') ?? '') . '">';
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * plot3d and spacecurve (assessment/libs/plot3d.php) output a canvas with
+     * its data in data-plot3d, and no script, so they work in questions whose
+     * scripts are removed. If the question has one, this adds the scripts that
+     * draw them: the viewer, and a call that sets up every such canvas. The
+     * page runs them like any other script in the question content.
+     *
+     * Anyone can write such a canvas by hand; that's fine, as the viewer only
+     * reads numbers from its data (see Viewer3D.initAll).
+     */
+    private function addPlot3dScripts(string $html): string
+    {
+        if (strpos($html, 'data-plot3d=') === false) {
+            return $html;
+        }
+        return $html .
+            '<script src="' . $GLOBALS['staticroot'] . '/javascript/3dviewer.js?v=121426"></script>' .
+            '<script>Viewer3D.initAll();</script>';
+    }
+
+    /*
+     * For when question scripts are disabled: turns each jsxgraph board script
+     * (assessment/libs/jsxgraph.php, marked data-jsxboard) into an inert,
+     * hidden placeholder, which javascript/AMhelpers2.js runs in a sandboxed
+     * iframe. Drops the library-loading scripts (marked data-jsxlib), which the
+     * iframe loads itself. Anyone can write such a placeholder by hand; that's
+     * fine, since its code only ever runs in the sandbox.
+     */
+    private function sandboxJsxBoards(string $html): string {
+        if (strpos($html, 'data-jsx') === false) {
+            return $html;
+        }
+        // on a regex failure (null), leave the html: its scripts just get stripped
+        $out = preg_replace('/<script\b[^>]*\bdata-jsxlib\b[^>]*>.*?<\/script>/is', '', $html);
+        if ($out === null) {
+            return $html;
+        }
+        $out2 = preg_replace_callback(
+            '/<script\b[^>]*\bdata-jsxboard=([\'"])(\w+)\1[^>]*>(.*?)<\/script>/is',
+            function ($m) {
+                return '<div hidden class="jxgsandboxsrc" data-board="' . $m[2] .
+                    '" data-code="' . base64_encode($m[3]) . '"></div>';
+            },
+            $out
+        );
+        return $out2 ?? $out;
+    }
+
+    /**
+     * Sanitize question writer HTML, for questions whose owner can't use
+     * scripts: removes scripts, on* handlers, style/link tags, and ids that
+     * look like the system's own (see Sanitize::outgoingQuestionHtml).
+     *
+     * @param mixed $html A string, or an array of them (nested arrays are
+     *                    handled). Values that aren't strings are left as is.
+     * @return mixed
+     */
+    private function sanitizeWriterHtml($html)
+    {
+        if (is_array($html)) {
+            foreach ($html as $k => $v) {
+                $html[$k] = $this->sanitizeWriterHtml($v);
+            }
+            return $html;
+        }
+        if (!is_string($html) || $html === '') {
+            return $html;
+        }
+        // on a regex failure (null), htmLawed still removes the script tags
+        $stripped = preg_replace('/<script.*?<\/script>/is', 'Scripts Disabled', $html);
+        return Sanitize::outgoingQuestionHtml($stripped ?? $html);
+    }
+
+    // a <style> block: 1 is its attributes, 2 its CSS
+    const STYLE_BLOCK_REGEX = '~<style\b([^>]*)>(.*?)(?:</style\b[^>]*>|$)~is';
+
+    /**
+     * Sanitize the question text or solution, like sanitizeWriterHtml, with
+     * jsxgraph boards moved to their sandboxed iframes. The sanitizer removes
+     * <style> blocks, so if the owner may use styles they're taken out first,
+     * and put back at the start afterwards, scoped to the question.
+     *
+     * @param int|string $thisq
+     */
+    private function sanitizeWriterText(string $html, $thisq, bool $allowStyles): string
+    {
+        $styles = '';
+        if ($allowStyles && stripos($html, '<style') !== false) {
+            $nostyles = preg_replace_callback(self::STYLE_BLOCK_REGEX, function ($m) use (&$styles, $thisq) {
+                $styles .= $this->safeStyleBlock($m[1], $m[2], $thisq);
+                return '';
+            }, $html);
+            if ($nostyles === null) {
+                // on a regex failure, the sanitizer removes the style blocks
+                $styles = '';
+            } else {
+                $html = $nostyles;
+            }
+        }
+        return $styles . $this->sanitizeWriterHtml($this->sandboxJsxBoards($html));
+    }
+
+    /**
+     * A <style> block that's safe to show on the page in a sanitized
+     * question: its rules only apply inside the question (see CssScoper),
+     * nothing in it can end the block, and the writer's attributes are
+     * dropped (media is rebuilt).
+     *
+     * @param int|string $thisq
+     */
+    private function safeStyleBlock(string $attrs, string $css, $thisq): string
+    {
+        $css = CssScoper::scope($css, ".qscope$thisq");
+        if ($css === '') {
+            return '';
+        }
+        // CssScoper doesn't write "</", which could end the block; make sure
+        $css = str_replace('</', '<\\/', $css);
+
+        $media = '';
+        if (preg_match('/\bmedia\s*=\s*(["\'])(.*?)\1/is', $attrs, $m)) {
+            $media = ' media="' . htmlspecialchars($m[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+        }
+        return '<style' . $media . '>' . $css . '</style>';
+    }
+
+    /**
+     * For a question that isn't sanitized: scope its <style> blocks to the
+     * question (see CssScoper), in place, or remove them if the owner can't
+     * use styles. Positioning isn't limited: the question is either in the
+     * sandbox, where it can't reach the page, or its owner is trusted with
+     * scripts on the page, which can do more than CSS.
+     *
+     * @param int|string $thisq
+     * @param bool $renameKeyframes  False in the question sandbox, where the
+     *   question has the page to itself, so its scripts can use its
+     *   keyframes by the names it gave them.
+     */
+    private function scopeStyleBlocks(string $html, $thisq, bool $allowStyles, bool $renameKeyframes): string
+    {
+        if (stripos($html, '<style') === false) {
+            return $html;
+        }
+        $out = preg_replace_callback(self::STYLE_BLOCK_REGEX, function ($m) use ($thisq, $allowStyles, $renameKeyframes) {
+            if (!$allowStyles) {
+                return '';
+            }
+            return '<style' . $m[1] . '>' . CssScoper::scope($m[2], ".qscope$thisq", $renameKeyframes, false) . '</style>';
+        }, $html);
+        return $out ?? ($allowStyles ? $html : '');
+    }
+
+    /**
+     * Sanitize the entry tips in an answer box's JS params, which can include
+     * question writer values (like $variables) and are shown as HTML.
+     */
+    private function sanitizeTips(array $params): array
+    {
+        foreach (['tip', 'longtip'] as $key) {
+            if (isset($params[$key])) {
+                $params[$key] = $this->sanitizeWriterHtml($params[$key]);
+            }
+        }
+        return $params;
+    }
+
+    /**
+     * Placeholders standing in for system markup in the question text:
+     * [PREFIX#] for each entry of an array, or [PREFIX] for a string.
+     *
+     * @param string|array $markup
+     * @return string|array
+     */
+    private function placeholdersFor($markup, string $prefix)
+    {
+        if (!is_array($markup)) {
+            return '[' . $prefix . ']';
+        }
+        $out = [];
+        foreach ($markup as $k => $v) {
+            $out[$k] = '[' . $prefix . $k . ']';
+        }
+        return $out;
+    }
+
+    /**
+     * Replace the placeholders made by placeholdersFor with the markup.
+     *
+     * @param string|array $markup
+     */
+    private function fillPlaceholders(string $html, $markup, string $prefix): string
+    {
+        if (!is_array($markup)) {
+            return str_replace('[' . $prefix . ']', (string) $markup, $html);
+        }
+        foreach ($markup as $k => $v) {
+            $html = str_replace('[' . $prefix . $k . ']', (string) $v, $html);
+        }
+        return $html;
+    }
 
 }

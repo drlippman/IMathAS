@@ -98,11 +98,16 @@ $showtips = 2;
 // load question data, dropping questions that don't exist or aren't shared
 $QS['id'] = array_values($QS['id']);
 $ph = Sanitize::generateQueryPlaceholders($QS['id']);
-$stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id IN ($ph)");
+$stm = $DBH->prepare("SELECT iq.*,il.name FROM imas_questionset AS iq
+    LEFT JOIN (imas_library_items AS ili
+        JOIN imas_libraries AS il ON ili.libid=il.id AND il.deleted=0
+            AND il.name REGEXP '^allow[[:space:]]*embeds*$')
+    ON iq.id=ili.qsetid AND iq.ownerid=ili.ownerid AND ili.libid>0 AND ili.deleted=0
+    WHERE iq.id IN ($ph)");
 $stm->execute($QS['id']);
 $qsdata = array();
 while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-    if ($row['userights'] == 0 || $row['deleted'] > 0) { continue; }
+    if (($row['userights'] == 0 && $row['name'] === null) || $row['deleted'] > 0) { continue; }
     $qsdata[$row['id']] = $row;
 }
 if (!isset($_POST['state'])) {
@@ -308,20 +313,20 @@ if (isset($_GET['theme'])) {
 
 $placeinhead = '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/assess2/vue/css/style.css?v=' . $lastvueupdate . '" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/assess2/print.css?v=' . $lastvueupdate . '" media="print">';
-$placeinhead .= '<script src="' . $staticroot . '/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
+$placeinhead .= '<script src="' . $staticroot . '/mathquill/mathquill.min.js?v=121426" type="text/javascript"></script>';
 if (!empty($CFG['assess2-use-vue-dev'])) {
-    $placeinhead .= '<script src="' . $staticroot . '/javascript/drawing.js?v=041920" type="text/javascript"></script>';
-    $placeinhead .= '<script src="' . $staticroot . '/javascript/AMhelpers2.js?v=052120" type="text/javascript"></script>';
-    $placeinhead .= '<script src="' . $staticroot . '/javascript/eqntips.js?v=041920" type="text/javascript"></script>';
-    $placeinhead .= '<script src="' . $staticroot . '/mathquill/AMtoMQ.js?v=052120" type="text/javascript"></script>';
-    $placeinhead .= '<script src="' . $staticroot . '/mathquill/mqeditor.js?v=041920" type="text/javascript"></script>';
-    $placeinhead .= '<script src="' . $staticroot . '/mathquill/mqedlayout.js?v=041920" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/javascript/drawing.js?v=121426" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/javascript/AMhelpers2.js?v=121426" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/javascript/eqntips.js?v=121426" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/mathquill/AMtoMQ.js?v=121426" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/mathquill/mqeditor.js?v=121426" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/mathquill/mqedlayout.js?v=121426" type="text/javascript"></script>';
 } else {
     $placeinhead .= '<script src="' . $staticroot . '/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
 }
 
-$placeinhead .= '<script src="' . $staticroot . '/javascript/assess2supp.js?v=092224" type="text/javascript"></script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=112226">
+$placeinhead .= '<script src="' . $staticroot . '/javascript/assess2supp.js?v=121426" type="text/javascript"></script>';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=121426">
   <link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 
 // setup resize message sender

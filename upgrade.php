@@ -210,7 +210,7 @@ unset($dbpassword);
 						echo "<p>Converting diagnostic ownership to userid.  Ambiguous situations exist.  Please select the ";
 						echo "appropriate owner for each diagnostic</p><p>";
 						echo $out;
-						echo '</p><input type="submit" value="Submit"/></form>';
+						echo '</p><input type="submit" class="primary" value="Submit"/></form>';
 						//exit - will continue on postback
 						//update counter to 8, so will continue at 9 on submit, but won't redo earlier ones
 						$handle = fopen("upgradecounter.txt",'w');

@@ -196,7 +196,7 @@ while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 	echo '</tr>';
 }
 echo '</tbody></table>';
-echo '<p><button type="submit" name="submit" value="Save">'._('Save Changes').'</button></p>';
+echo '<p><button type="submit" class="primary" name="submit" value="Save">'._('Save Changes').'</button></p>';
 echo '<h3>Add New Events</h3>';
 echo '<table class="gb" id="newEventsTable">
 <thead>
@@ -225,7 +225,7 @@ echo '<tr/>';
 </thead>
 </table>
 <button type="button" onclick="addnewevent()"><?php echo _('Add Event') ?></button>
-<button type="submit" name="submit" value="Save"><?php echo _('Save Changes') ?></button>
+<button type="submit" class="primary" name="submit" value="Save"><?php echo _('Save Changes') ?></button>
 </form>
 
 <?php

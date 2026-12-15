@@ -2,6 +2,7 @@
 
 require_once __DIR__.'/exceptionfuncs.php';
 require_once __DIR__.'/reqscorefuncs.php';
+require_once __DIR__.'/sectiondates.php';
 
 // light calendar data collection function
 // used in canvascalexport and calendarfeed
@@ -89,11 +90,24 @@ function getCalendarEventData($cid, $userid, $stuview = false) {
 
 	$calevents = array();
 
+	// section dates apply to students (including instructor student-view preview, which has no real section)
+	$secmap = array('A'=>array(), 'F'=>array());
+	if (isset($studentid) && !empty($studentinfo['section'])) {
+		$secmap = loadSectionDates($cid, $studentinfo['section']);
+	} else if (isset($tutorid) && !empty($tutorsection)) {
+		$secmap = loadSectionDates($cid, $tutorsection);
+	}
+	$secAids = array_map('intval', array_keys($secmap['A']));
+	$secFids = array_map('intval', array_keys($secmap['F']));
+	$secAor = count($secAids) > 0 ? ' OR id IN ('.implode(',', $secAids).')' : '';
+	$secFor = count($secFids) > 0 ? ' OR id IN ('.implode(',', $secFids).')' : '';
+
 	if (isset($itemlist['Assessment'])) {
 		$typeids = implode(',', array_keys($itemlist['Assessment']));
-		$stm = $DBH->query("SELECT id,name,startdate,enddate,reviewdate,LPcutoff,reqscorejson,reqscoretype,ptsposs FROM imas_assessments WHERE avail=1 AND date_by_lti<>1 AND id IN ($typeids) AND enddate<2000000000 ORDER BY name");
+		$stm = $DBH->query("SELECT id,name,startdate,enddate,reviewdate,LPcutoff,date_by_lti,reqscorejson,reqscoretype,ptsposs FROM imas_assessments WHERE avail=1 AND date_by_lti<>1 AND id IN ($typeids) AND (enddate<2000000000$secAor) ORDER BY name");
 		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 			require_once "../includes/exceptionfuncs.php";
+			$row = applySectionAssess($row, $secmap);
 			if (isset($exceptions[$row['id']])) {
 				$useexception = $exceptionfuncs->getCanUseAssessException($exceptions[$row['id']], $row, true);
 				if ($useexception) {
@@ -197,9 +211,10 @@ function getCalendarEventData($cid, $userid, $stuview = false) {
 
 	if (isset($itemlist['Forum'])) {
 		$typeids = implode(',', array_keys($itemlist['Forum']));
-		$query = "SELECT id,name,postby,replyby,startdate,enddate,allowlate FROM imas_forums WHERE enddate>0 AND ((postby>0 AND postby<2000000000) OR (replyby>0 AND replyby<2000000000)) AND avail>0 AND id IN ($typeids) ORDER BY name";
+		$query = "SELECT id,name,postby,replyby,startdate,enddate,allowlate,avail FROM imas_forums WHERE (enddate>0 AND ((postby>0 AND postby<2000000000) OR (replyby>0 AND replyby<2000000000))$secFor) AND avail>0 AND id IN ($typeids) ORDER BY name";
 		$stm = $DBH->query($query);
 		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+			$row = applySectionForum($row, $secmap);
 			if ($row['startdate']>$now && (!isset($teacherid) || $stuview)) {
 				continue;
 			}

@@ -18,58 +18,215 @@ function checkchgstatus(type,id) {
 		}
 	}
 }
-function toggleshow(butn) {
-	var forumgrp = $(butn).closest(".postwrap").nextAll(".forumgrp").first();
-	var img = butn.firstChild;
-	let newopen = true;
-	if (forumgrp.hasClass("hidden")) {
+var contextSavedState = null;
+
+function clearContextState() {
+	if (contextSavedState !== null || $(".ctxbtn[aria-pressed='true']").length > 0) {
+		$(".curactive").removeClass("curactive");
+	}
+	contextSavedState = null;
+	$(".ctxbtn[aria-pressed='true']").attr("aria-pressed", "false");
+}
+
+function setGroupExpanded(postwrap, expanded) {
+	var $pw = $(postwrap);
+	var forumgrp = $pw.nextAll(".forumgrp").first();
+	if (forumgrp.length === 0) {
+		return;
+	}
+	var expcol = $pw.children(".block").find(".expcol")[0];
+	if (expanded) {
 		forumgrp.removeClass("hidden");
-		img.src = staticroot+'/img/collapse.svg';
-		newopen = true;
+		if (expcol) {
+			expcol.src = staticroot + '/img/collapse.svg';
+			expcol.parentNode.setAttribute("aria-expanded", "true");
+		}
 	} else {
 		forumgrp.addClass("hidden");
-		img.src = staticroot+'/img/expand.svg';
-		newopen = false;
+		if (expcol) {
+			expcol.src = staticroot + '/img/expand.svg';
+			expcol.parentNode.setAttribute("aria-expanded", "false");
+		}
 	}
-	butn.setAttribute("aria-expanded", newopen);
 }
-function toggleitem(butn) {
-	var blockitems = $(butn).closest(".block").nextAll(".blockitems").first();
-	let newopen = true;
-	if (blockitems.hasClass("hidden")) {
+
+function setPostShown(postwrap, shown) {
+	var $pw = $(postwrap);
+	var blockitems = $pw.children(".blockitems").first();
+	var shbtn = $pw.children(".block").find(".shbtn")[0];
+	if (blockitems.length === 0 || !shbtn) {
+		return;
+	}
+	if (shown) {
 		blockitems.removeClass("hidden");
-		butn.textContent = _('Hide');
-		newopen = true;
+		shbtn.textContent = _('Hide');
+		shbtn.setAttribute("aria-expanded", "true");
 	} else {
 		blockitems.addClass("hidden");
-		butn.textContent = _('Show');
-		newopen = false;
+		shbtn.textContent = _('Show');
+		shbtn.setAttribute("aria-expanded", "false");
 	}
-	butn.setAttribute("aria-expanded", newopen);
+}
+
+function toggleshow(butn) {
+	clearContextState();
+	var $pw = $(butn).closest(".postwrap");
+	var forumgrp = $pw.nextAll(".forumgrp").first();
+	setGroupExpanded($pw, forumgrp.hasClass("hidden"));
+}
+function toggleitem(butn) {
+	clearContextState();
+	var $pw = $(butn).closest(".postwrap");
+	var blockitems = $pw.children(".blockitems").first();
+	setPostShown($pw, blockitems.hasClass("hidden"));
 }
 function expandall() {
-	$(".expcol").each(function(i) {
-		var forumgrp = $(this).closest(".postwrap").nextAll(".forumgrp").first().removeClass("hidden");
-		this.src = staticroot+'/img/collapse.svg';
+	clearContextState();
+	$(".expcol").each(function() {
+		setGroupExpanded($(this).closest(".postwrap"), true);
 	});
 }
 function collapseall() {
-	$(".expcol").each(function(i) {
-		var forumgrp = $(this).closest(".postwrap").nextAll(".forumgrp").first().addClass("hidden");
-		this.src = staticroot+'/img/expand.svg';
+	clearContextState();
+	$(".expcol").each(function() {
+		setGroupExpanded($(this).closest(".postwrap"), false);
 	});
 }
 function showall() {
-	$(".shbtn").each(function(i) {
-		var blockitems = $(this).closest(".block").nextAll(".blockitems").first().removeClass("hidden");
-		this.value = _('Hide');
+	clearContextState();
+	$(".shbtn").each(function() {
+		setPostShown($(this).closest(".postwrap"), true);
 	});
 }
 function hideall() {
-	$(".shbtn").each(function(i) {
-		var blockitems = $(this).closest(".block").nextAll(".blockitems").first().addClass("hidden");
-		this.value = _('Show');
+	clearContextState();
+	$(".shbtn").each(function() {
+		setPostShown($(this).closest(".postwrap"), false);
 	});
+}
+
+function getStickyOffset() {
+	var sticky = document.querySelector(".stickyonscroll");
+	return sticky ? sticky.getBoundingClientRect().height + 8 : 8;
+}
+
+function scrollToPost(target, smooth) {
+	var offset = getStickyOffset();
+	var targetTop = window.pageYOffset + target.getBoundingClientRect().top - offset;
+	window.scrollTo({
+		top: Math.max(0, targetTop),
+		behavior: smooth ? "smooth" : "auto"
+	});
+}
+
+function highlightPost(target) {
+	$(".curactive").removeClass("curactive");
+	$(target).addClass("curactive");
+	if (typeof target.focus === "function") {
+		try {
+			target.focus({ preventScroll: true });
+		} catch (e) {
+			target.focus();
+		}
+	}
+}
+
+function jumptopost(postid, skipPushState) {
+	var target = document.getElementById("post" + postid);
+	if (!target) {
+		return true;
+	}
+	$(target).parents(".forumgrp.hidden").each(function() {
+		setGroupExpanded($(this).prevAll(".postwrap").first(), true);
+	});
+	setPostShown(target, true);
+
+	if (!skipPushState && window.history && window.history.pushState) {
+		var newHash = "#post" + postid;
+		if (window.location.hash !== newHash) {
+			var curState = window.history.state ? Object.assign({}, window.history.state) : {};
+			curState.scrollY = window.pageYOffset;
+			window.history.replaceState(curState, "");
+			window.history.pushState({ postid: postid }, "", newHash);
+		}
+	}
+
+	scrollToPost(target, true);
+	highlightPost(target);
+	return false;
+}
+
+function saveThreadState() {
+	var state = [];
+	$(".postwrap").each(function() {
+		var $pw = $(this);
+		var grp = $pw.nextAll(".forumgrp").first();
+		var pb = $pw.children(".blockitems").first();
+		state.push({
+			el: this,
+			grpExpanded: grp.length ? !grp.hasClass("hidden") : null,
+			postShown: pb.length ? !pb.hasClass("hidden") : null
+		});
+	});
+	return state;
+}
+
+function focuschain(butn, postid) {
+	var target = document.getElementById("post" + postid);
+	if (!target) {
+		return;
+	}
+	var isActive = butn.getAttribute("aria-pressed") === "true";
+	var oldTop = target.getBoundingClientRect().top;
+
+	if (isActive) {
+		if (contextSavedState !== null) {
+			for (var i = 0; i < contextSavedState.length; i++) {
+				var entry = contextSavedState[i];
+				if (entry.grpExpanded !== null) {
+					setGroupExpanded(entry.el, entry.grpExpanded);
+				}
+				if (entry.postShown !== null) {
+					setPostShown(entry.el, entry.postShown);
+				}
+			}
+		} else {
+			expandall();
+			showall();
+		}
+		clearContextState();
+	} else {
+		if (contextSavedState === null) {
+			contextSavedState = saveThreadState();
+		}
+		$(".ctxbtn[aria-pressed='true']").attr("aria-pressed", "false");
+		butn.setAttribute("aria-pressed", "true");
+
+		var ancestorGrps = $(target).parents(".forumgrp");
+		var targetGrp = $(target).nextAll(".forumgrp").first();
+		var keepGrps = ancestorGrps.add(targetGrp).add(targetGrp.find(".forumgrp"));
+		var keepPosts = $(target).add(ancestorGrps.prev(".postwrap")).add(targetGrp.find(".postwrap"));
+
+		keepGrps.each(function() {
+			setGroupExpanded($(this).prev(".postwrap"), true);
+		});
+		$(".forumgrp").not(keepGrps).each(function() {
+			setGroupExpanded($(this).prev(".postwrap"), false);
+		});
+		keepPosts.each(function() {
+			setPostShown(this, true);
+		});
+		$(".postwrap").not(keepPosts).each(function() {
+			setPostShown(this, false);
+		});
+
+		$(".curactive").removeClass("curactive");
+		$(target).addClass("curactive");
+	}
+
+	var desiredTop = Math.max(getStickyOffset(), oldTop);
+	var newTop = target.getBoundingClientRect().top;
+	window.scrollBy(0, newTop - desiredTop);
 }
 
 function savelike(el) {
@@ -113,6 +270,24 @@ $(function() {
 	if (newposts.length > 0) {
 		$("#nextnew").show();
 	}
+	var m = window.location.hash.match(/^#post(\d+)$/);
+	if (m) {
+		setTimeout(function() {
+			jumptopost(m[1], true);
+		}, 0);
+	}
+	window.addEventListener("popstate", function(e) {
+		if (e.state && e.state.postid) {
+			jumptopost(e.state.postid, true);
+		} else {
+			var hm = window.location.hash.match(/^#post(\d+)$/);
+			if (hm) {
+				jumptopost(hm[1], true);
+			} else if (e.state && typeof e.state.scrollY === "number") {
+				window.scrollTo({ top: e.state.scrollY, behavior: "smooth" });
+			}
+		}
+	});
 });
 function shownextnew() {
 	$(".curactive").removeClass("curactive");

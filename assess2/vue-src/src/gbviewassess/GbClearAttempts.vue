@@ -67,7 +67,7 @@
         <button class="primary" @click="close">
           Cancel
         </button>
-        <button class="secondary" @click="doAction">
+        <button class="secondarybtn" @click="doAction">
           Continue
         </button>
       </div>

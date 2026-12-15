@@ -137,7 +137,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	echo '<div class=editor><textarea cols="50" rows="10" name="commonmsg" id="commonmsg" style="width: 100%">';
 	echo Sanitize::encodeStringForDisplay($endmsg['commonmsg']);
 	echo '</textarea></div>';
-	echo '<div class="submit"><input type="submit" value="'._('Save').'" /></div>';
+	echo '<div class="submit"><input type="submit" class="primary" value="'._('Save').'" /></div>';
 	echo '</form>';
 ?>
 <p>Order of entries is not important; the message with highest applicable score will be reported.

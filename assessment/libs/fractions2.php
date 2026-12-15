@@ -462,6 +462,7 @@ class MakeFractionParser {
     private $p = 0;
     private $ast = null;
     private $double = false;
+    private $depth = 0;
 
     public function __construct($expr) {
         $this->tokenize($expr);
@@ -470,6 +471,7 @@ class MakeFractionParser {
     public function parse() {
         if ($this->ast === null) {
             $this->p = 0;
+            $this->depth = 0;
             $e = $this->expr();
             if ($this->p !== count($this->t)) {
                 throw new MakeFractionError(MF_NOFRAC);
@@ -588,16 +590,23 @@ class MakeFractionParser {
     }
 
     private function unary() {
-        $k = $this->peek();
-        if ($this->isOp($k, '-')) {
-            $this->p++;
-            return array('neg', $this->unary());
+        if (++$this->depth > 200) {
+            throw new MakeFractionError(MF_NOFRAC);
         }
-        if ($this->isOp($k, '+')) {
-            $this->p++;
-            return array('pos', $this->unary());
+        try {
+            $k = $this->peek();
+            if ($this->isOp($k, '-')) {
+                $this->p++;
+                return array('neg', $this->unary());
+            }
+            if ($this->isOp($k, '+')) {
+                $this->p++;
+                return array('pos', $this->unary());
+            }
+            return $this->power();
+        } finally {
+            $this->depth--;
         }
-        return $this->power();
     }
 
     private function power() {
@@ -610,34 +619,41 @@ class MakeFractionParser {
     }
 
     private function primary() {
-        $k = $this->peek();
-        if ($k === null) {
+        if (++$this->depth > 200) {
             throw new MakeFractionError(MF_NOFRAC);
         }
-        if ($k[0] === 'num') {
-            $this->p++;
-            $digits = ltrim($k[1], '0');
-            if (strlen($digits) > 18) {
-                throw new MakeFractionError(MF_BIG);
-            }
-            return array('num', (int)$k[1]);
-        }
-        if ($k[0] === 'pi') {
-            $this->p++;
-            return array('pi');
-        }
-        if ($k[0] === 'open') {
-            $this->p++;
-            $e = $this->expr();
-            $c = $this->peek();
-            $match = array('(' => ')', '[' => ']', '{' => '}');
-            if ($c === null || $c[0] !== 'close' || $c[1] !== $match[$k[1]]) {
+        try {
+            $k = $this->peek();
+            if ($k === null) {
                 throw new MakeFractionError(MF_NOFRAC);
             }
-            $this->p++;
-            return array('grp', $e);
+            if ($k[0] === 'num') {
+                $this->p++;
+                $digits = ltrim($k[1], '0');
+                if (strlen($digits) > 18) {
+                    throw new MakeFractionError(MF_BIG);
+                }
+                return array('num', (int)$k[1]);
+            }
+            if ($k[0] === 'pi') {
+                $this->p++;
+                return array('pi');
+            }
+            if ($k[0] === 'open') {
+                $this->p++;
+                $e = $this->expr();
+                $c = $this->peek();
+                $match = array('(' => ')', '[' => ']', '{' => '}');
+                if ($c === null || $c[0] !== 'close' || $c[1] !== $match[$k[1]]) {
+                    throw new MakeFractionError(MF_NOFRAC);
+                }
+                $this->p++;
+                return array('grp', $e);
+            }
+            throw new MakeFractionError(MF_NOFRAC);
+        } finally {
+            $this->depth--;
         }
-        throw new MakeFractionError(MF_NOFRAC);
     }
 
     /* ------------------------------------------------------------------ */
@@ -734,7 +750,10 @@ class MakeFractionParser {
         return ($e < 0) ? self::pdiv(self::one(), $R) : $R;
     }
 
-    private function evalNode($n) {
+    private function evalNode($n, $depth = 0) {
+        if ($depth > 200) {
+            throw new MakeFractionError(MF_NOFRAC);
+        }
         switch ($n[0]) {
             case 'num':
                 return ($n[1] == 0) ? array() : array(0 => array($n[1], 1));
@@ -742,20 +761,20 @@ class MakeFractionParser {
                 return array(1 => array(1, 1));
             case 'grp':
             case 'pos':
-                return $this->evalNode($n[1]);
+                return $this->evalNode($n[1], $depth + 1);
             case 'neg':
-                return self::pneg($this->evalNode($n[1]));
+                return self::pneg($this->evalNode($n[1], $depth + 1));
             case 'add':
-                return self::padd($this->evalNode($n[1]), $this->evalNode($n[2]));
+                return self::padd($this->evalNode($n[1], $depth + 1), $this->evalNode($n[2], $depth + 1));
             case 'sub':
-                return self::padd($this->evalNode($n[1]), self::pneg($this->evalNode($n[2])));
+                return self::padd($this->evalNode($n[1], $depth + 1), self::pneg($this->evalNode($n[2], $depth + 1)));
             case 'mul':
-                return self::pmul($this->evalNode($n[1]), $this->evalNode($n[2]));
+                return self::pmul($this->evalNode($n[1], $depth + 1), $this->evalNode($n[2], $depth + 1));
             case 'div':
-                return self::pdiv($this->evalNode($n[1]), $this->evalNode($n[2]));
+                return self::pdiv($this->evalNode($n[1], $depth + 1), $this->evalNode($n[2], $depth + 1));
             case 'pow':
-                $b = $this->evalNode($n[1]);
-                $e = $this->evalNode($n[2]);
+                $b = $this->evalNode($n[1], $depth + 1);
+                $e = $this->evalNode($n[2], $depth + 1);
                 if (count($e) == 0) {
                     $k = 0;
                 } elseif (count($e) == 1 && isset($e[0]) && $e[0][1] == 1

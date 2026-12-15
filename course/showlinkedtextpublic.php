@@ -31,34 +31,7 @@
 		require_once "../init_without_validate.php";
 	}
 
-	function findinpublic($items,$id) {
-        if (!is_array($items)) { return false; }
-		foreach ($items as $k=>$item) {
-			if (is_array($item)) {
-				if ($item['public']==1) {
-					if (finditeminblock($item['items'],$id)) {
-						return true;
-					}
-				}
-			}
-		}
-		return false;
-	}
-	function finditeminblock($items,$id) {
-        if (!is_array($items)) { return false; }
-		foreach ($items as $k=>$item) {
-			if (is_array($item)) {
-				if (finditeminblock($item['items'],$id)) {
-					return true;
-				}
-			} else {
-				if ($item==$id) {
-					return true;
-				}
-			}
-		}
-		return false;
-	}
+	require_once "../includes/publicaccess.php";
 	$stm = $DBH->prepare("SELECT id FROM imas_items WHERE itemtype='LinkedText' AND typeid=:typeid AND courseid=:cid");
 	$stm->execute(array(':typeid'=>$id, ':cid'=>$cid));
 	$itemid = $stm->fetchColumn(0);
@@ -77,7 +50,7 @@
 		$breadcrumbbase = "$breadcrumbbase <a href=\"course.php?cid=$fcid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 	}
 
-	if (!findinpublic($items,$itemid)) {
+	if (publicLevelForItem($items,$itemid) < 1) {
 		require_once "../header.php";
 		echo "This page does not appear to be publically accessible.  Please return to the <a href=\"../index.php\">Home Page</a> and try logging in.\n";
 		require_once "../footer.php";

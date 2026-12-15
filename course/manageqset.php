@@ -106,6 +106,26 @@ if ($myrights<20) {
 			if ($_POST['transfer']!='') {
 				$translist = implode(',', array_map('intval', explode(',',$_POST['transfer'])));
 
+				//throw on a failed query, so an uncommitted transaction gets rolled back
+				$DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+				$DBH->beginTransaction();
+
+				if (!empty($_POST['translibitems'])) {
+					//must run before changing question ownership, as it matches on the old owner
+					$query = "UPDATE imas_library_items AS ili JOIN imas_questionset AS iq ON ili.qsetid=iq.id AND ili.ownerid=iq.ownerid ";
+					$query .= "SET ili.ownerid=:newowner WHERE iq.id IN ($translist)";
+					$qarr = array(':newowner'=>$_POST['newowner']);
+					if ($isgrpadmin) {
+						$query .= " AND iq.ownerid IN (SELECT id FROM imas_users WHERE groupid=:groupid)";
+						$qarr[':groupid'] = $groupid;
+					} else if (!$isadmin) {
+						$query .= " AND iq.ownerid=:ownerid";
+						$qarr[':ownerid'] = $userid;
+					}
+					$stm = $DBH->prepare($query);
+					$stm->execute($qarr);
+				}
+
 				if ($isgrpadmin) {
 					$stm = $DBH->prepare("SELECT imas_questionset.id FROM imas_questionset,imas_users WHERE imas_questionset.ownerid=imas_users.id AND imas_questionset.id IN ($translist) AND imas_users.groupid=:groupid");
 					$stm->execute(array(':groupid'=>$groupid));
@@ -136,6 +156,7 @@ if ($myrights<20) {
 					}
 				}
 
+				$DBH->commit();
 			}
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/manageqset.php?cid=$cid" . "&r=" . Sanitize::randomQueryStringParam());
 
@@ -647,11 +668,11 @@ require_once "../includes/userprefs.php";
 $qscolmask = getQsearchColMask('manageq');
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111026\"></script>";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=121426\"></script>";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=121426\"></script>";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=121426\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '" . $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=060823\" type=\"text/css\" />";
+$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=121426\" type=\"text/css\" />";
 $placeinhead .= "<script type=\"text/javascript\">
         var previewqaddr = '$imasroot/course/$testqpage?cid=$cid';
         var qsearchaddr = '$imasroot/course/qsearch.php?cid=$cid';
@@ -665,8 +686,8 @@ $placeinhead .= "<script type=\"text/javascript\">
         }
 		</script>";
 if (!empty($_POST['chglib'])) {
-	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=112926" type="text/css" />';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/accessibletree.js?v=112926"></script>';
+	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=121426" type="text/css" />';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/accessibletree.js?v=121426"></script>';
 }
 $placeinhead .= '<style>
   .qisprivate {
@@ -734,12 +755,25 @@ if (isset($searchtype)) {
 			<input type=hidden name=transfer value="<?php echo Sanitize::encodeStringForDisplay($tlist); ?>">
 
 			<?php //writeHtmlSelect("newowner",$page_transferUserList['val'],$page_transferUserList['label']); ?>
-            <?php require_once '../includes/userlookupform.php'; 
+            <?php require_once '../includes/userlookupform.php';
                 generateUserLookupForm(_('Transfer question ownership to:'), 'newowner', '', false);
             ?>
 
 			<p>
-				<input type=submit value="Transfer">
+				<label>
+					<input type=checkbox name=translibitems value=1>
+					<?php 
+					if (isset($_POST['transfer']) && count($_POST['nchecked'])>1) {
+						echo _('Also transfer library assignment ownership for these questions'); 	
+					} else {
+						echo _('Also transfer library assignment ownership for this question'); 	
+					}
+					?>
+				</label>
+			</p>
+
+			<p>
+				<input type=submit class="primary" value="Transfer">
 				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
@@ -797,7 +831,7 @@ if (isset($searchtype)) {
 
 
 			<p>
-				<input type=submit value="Make Changes">
+				<input type=submit class="primary" value="Make Changes">
 				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
@@ -865,7 +899,7 @@ if (isset($searchtype)) {
 			Additional Attribution: <input type="text" size="80" name="addattr" />
 		</p>
 
-			<input type=submit value="Change License / Attribution">
+			<input type=submit class="primary" value="Change License / Attribution">
 			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 		</p>
 	</form>
@@ -890,7 +924,7 @@ if (isset($searchtype)) {
 
 
 			<p>
-				<input type=submit value="Change Rights">
+				<input type=submit class="primary" value="Change Rights">
 				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
@@ -919,7 +953,7 @@ if (isset($searchtype)) {
                 generateUserLookupForm(_('Transfer question ownership to:'), 'newowner', '', false);
             ?>
 			<p>
-				<input type=submit value="Transfer">
+				<input type=submit class="primary" value="Transfer">
 				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
@@ -932,7 +966,7 @@ if (isset($searchtype)) {
 		require_once('../includes/questionsearch.php');
 		outputSearchUI($searchtype, $searchterms, $search_results);
 
-		echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+		echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121426\"></script>\n";
 		echo "<form id=\"selq\" method=post action=\"manageqset.php?cid=$cid\">\n";
 		//echo "Check/Uncheck All: <input type=\"checkbox\" name=\"ca2\" value=\"1\" onClick=\"chkAll(this.form, 'nchecked[]', this.checked)\">\n";
 		echo '<div class="stickyonscroll">Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'selq\',\'nchecked[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'selq\',\'nchecked[]\',false)">None</button> ';

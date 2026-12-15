@@ -102,7 +102,7 @@ $from = Sanitize::simpleString($_GET['from'] ?? '');
 // HTML display
 
 $pagetitle = _('Mass Change Prereqs');
-//$placeinhead = '<script type="text/javascript" src="'. $staticroot . '/javascript/tablesorter.js?v=120326"></script>';
+//$placeinhead = '<script type="text/javascript" src="'. $staticroot . '/javascript/tablesorter.js?v=121426"></script>';
 if (!empty($CFG['GEN']['uselocaljs'])) {
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/vue3-4-31.min.js"></script>';
 } else {
@@ -220,7 +220,7 @@ createApp({
 </script>
 <?php
 
-echo '<p><button type=submit>'._('Submit').'</button></p>';
+echo '<p><button type=submit class="primary">'._('Submit').'</button></p>';
 
 echo '</form>';
 

@@ -244,7 +244,7 @@ if (isset($_POST['snippets'])) {
     echo '<p>';
     echo '<button type="button" onclick="collapseallgrps()">'._('Collapse All').'</button> ';
     echo '<button type="button" onclick="expandallgrps()">'._('Expand All').'</button> ';
-    echo '<button type="button" class="savebtn" onclick="savesnippets()">'._('Save Changes').'</button> ';
+    echo '<button type="button" class="savebtn primary" onclick="savesnippets()">'._('Save Changes').'</button> ';
 	echo '<span class="submitnotice noticetext"></span></p>';
 	echo '<ul class="grouplist">';
 	$snipcnt = 0;
@@ -272,7 +272,7 @@ if (isset($_POST['snippets'])) {
 	}
 	echo '</ul>';
 	echo '<p><button type="button" onclick="addgrp()">'._('Add Group').'</button> ';
-	echo '<button type="button" class="savebtn" onclick="savesnippets()">'._('Save Changes').'</button> <span class="submitnotice noticetext"></span></p>';
+	echo '<button type="button" class="savebtn primary" onclick="savesnippets()">'._('Save Changes').'</button> <span class="submitnotice noticetext"></span></p>';
 
 	require_once "../footer.php";
 }

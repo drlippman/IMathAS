@@ -3086,6 +3086,8 @@ function makeanswerbox($anstype, $qn, $la, $options,$multi,$colorbox='') {
 			} else {
 				//$bg = getgraphfilename($plot);
 				$bg = preg_replace('/.*script=\'(.*?[^\\\\])\'.*/', '$1', $plot);
+				// the script attribute is HTML encoded; the JS sets it as an attribute value, so decode it
+				$bg = html_entity_decode((string) $bg, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 				$plot = str_replace('<embed','<embed data-nomag=1',$plot); //hide mag
 				//overlay canvas over SVG.
 				$out .= '<div class="drawcanvas" style="position:relative;width:'.$settings[6].'px;height:'.$settings[7].'px">';

@@ -24,6 +24,7 @@ class Question
     private $externalReferences;
     private $extraData;
     private $questionLastMod = 0;
+    private $partTryLimits = array();
 
     private $errors = array();
 
@@ -225,5 +226,27 @@ class Question
     public function setQuestionLastMod($time): void
     {
         $this->questionLastMod = intval($time);
+    }
+
+    /**
+     * Get per-part try limits set by the question writer ($trylimit).
+     *
+     * @return array  part number => try limit, only for parts with a limit
+     *                (empty if none)
+     */
+    public function getPartTryLimits(): array
+    {
+        return $this->partTryLimits;
+    }
+
+    /**
+     * Set per-part try limits, as normalized by
+     * QuestionHtmlGenerator::normalizeTryLimit.
+     *
+     * @param array $partTryLimits  part number => try limit
+     */
+    public function setPartTryLimits(array $partTryLimits): void
+    {
+        $this->partTryLimits = $partTryLimits;
     }
 }

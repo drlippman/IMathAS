@@ -375,24 +375,24 @@
 
 
 	$useeditor='review';
-	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=120926"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
+	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=121426"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=121426"></script>';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
     if (!empty($CFG['assess2-use-vue-dev'])) {
-        $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.js?v=112124" type="text/javascript"></script>';
-        $placeinhead .= '<script src="'.$staticroot.'/javascript/drawing.js?v=041920" type="text/javascript"></script>';
-        $placeinhead .= '<script src="'.$staticroot.'/javascript/AMhelpers2.js?v=052120" type="text/javascript"></script>';
-        $placeinhead .= '<script src="'.$staticroot.'/javascript/eqntips.js?v=041920" type="text/javascript"></script>';
-        $placeinhead .= '<script src="'.$staticroot.'/mathquill/AMtoMQ.js?v=052120" type="text/javascript"></script>';
-        $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqeditor.js?v=041920" type="text/javascript"></script>';
-        $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqedlayout.js?v=041920" type="text/javascript"></script>';
+        $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.js?v=121426" type="text/javascript"></script>';
+        $placeinhead .= '<script src="'.$staticroot.'/javascript/drawing.js?v=121426" type="text/javascript"></script>';
+        $placeinhead .= '<script src="'.$staticroot.'/javascript/AMhelpers2.js?v=121426" type="text/javascript"></script>';
+        $placeinhead .= '<script src="'.$staticroot.'/javascript/eqntips.js?v=121426" type="text/javascript"></script>';
+        $placeinhead .= '<script src="'.$staticroot.'/mathquill/AMtoMQ.js?v=121426" type="text/javascript"></script>';
+        $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqeditor.js?v=121426" type="text/javascript"></script>';
+        $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqedlayout.js?v=121426" type="text/javascript"></script>';
     } else {
-        $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
+        $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=121426" type="text/javascript"></script>';
         $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
     }
     
-	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=112226">
+	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=121426">
 	  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 
 	$placeinhead .= "<script type=\"text/javascript\">";
@@ -623,7 +623,7 @@
 
 	// load assessment data
 	$qarr = array(':courseid'=>$cid, ':assessmentid'=>$aid);
-	$query = "SELECT imas_users.LastName,imas_users.FirstName,imas_assessment_records.* FROM imas_users,imas_assessment_records,imas_students ";
+	$query = "SELECT imas_users.LastName,imas_users.FirstName,imas_students.section AS stusection,imas_assessment_records.* FROM imas_users,imas_assessment_records,imas_students ";
 	$query .= "WHERE imas_assessment_records.userid=imas_users.id AND imas_students.userid=imas_users.id AND imas_students.courseid=:courseid AND imas_assessment_records.assessmentid=:assessmentid ";
 	if ($hidelocked) {
 		$query .= "AND imas_students.locked=0 ";
@@ -651,6 +651,7 @@
     echo '<div id="qlistwrap">';
 	if ($stm->rowCount()>0) {
 	while($line=$stm->fetch(PDO::FETCH_ASSOC)) {
+		$assess_info->setSection($line['stusection'] ?? '');
 		if (isset($exceptionarr[$line['userid']])) {
 			$assess_info->setException($line['userid'], $exceptionarr[$line['userid']], true);
 		} else {
@@ -969,7 +970,7 @@
 			echo '</p>';
 		}
 
-		echo '<button type="submit">';
+		echo '<button type="submit" class="primary">';
         if ($page == -1 || $page == count($stulist)-1) {
             echo _('Save Changes');
         } else {

@@ -2,7 +2,7 @@
   <div>
     <p v-if="showTotal">
       <strong class="larger">
-        {{ $t("summary-score") }}:
+        {{ ainfo.in_practice ? $t("summary-practicescore") : $t("summary-score") }}:
         {{ scoreTotalPercent }}%
       </strong>
       <br/>

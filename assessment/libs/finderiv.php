@@ -47,9 +47,15 @@ function finderiv_payout($asset, $types, $possizes, $strikes){
 		return false;
 	}
 	if (is_numeric($asset)) {
+		$isScalarAsset = true;
 		$numLevels = 1;
 	} else {
+		$isScalarAsset = false;
+		$asset = array_values($asset);
 		$numLevels = count($asset);
+		if ($numLevels == 0) {
+			return array();
+		}
 	}
 	for ($j=0;$j<$numLevels;$j++) {
 		$total[$j] = 0;
@@ -69,10 +75,14 @@ function finderiv_payout($asset, $types, $possizes, $strikes){
 						return false;
 					}
 				}
-				if ($numLevels==1) {
+				if ($isScalarAsset) {
 					$price = $asset;
 				} else {
 					$price = $asset[$j];
+					if (!is_numeric($price)) {
+						echo "finderiv_payout: asset level must be numeric";
+						return false;
+					}
 				}
 			
 				if ($types[$i]=='call') {
@@ -90,7 +100,7 @@ function finderiv_payout($asset, $types, $possizes, $strikes){
 			}		
 		}
 	}
-	if ($numLevels == 1 ) {
+	if ($isScalarAsset) {
 		return $total[0];
 	} else {
 		return $total;
@@ -279,13 +289,17 @@ function finderiv_bsm($type, $strike, $mat, $today, $spot, $rf, $vol, $ans , $fm
 		return false;
 	}
 
-	if ($todaydate>$matdate) {
-		echo "finderiv_bsm:: Option maturity is in the past. Maturity date is less than today.";
+	if ($todaydate>=$matdate) {
+		echo "finderiv_bsm:: Option maturity must be in the future.";
 		return false;
 	}
 	$matdays = ($todaydate->diff($matdate))->format("%r%a");
 
 	$mat = $matdays/365;
+	if ($mat <= 0) {
+		echo "finderiv_bsm:: Option maturity must be in the future.";
+		return false;
+	}
 	$d1 = (log($spot/$strike)+($rf+pow($vol,2)/2)*$mat)/($vol*sqrt($mat));
 	$d2 = $d1-$vol*sqrt($mat);
 	require_once "stats.php";

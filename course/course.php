@@ -268,12 +268,14 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	//get exceptions
 	$now = time();
 	$exceptions = array();
+	$sectionExceptions = array(); // section dates, widen block windows like exceptions do
 	if (!isset($teacherid) && !isset($tutorid)) {
 		$exceptions = loadExceptions($cid, $userid);
+		$sectionExceptions = loadSectionItemDates($cid, currentDateSection());
         $excused = loadExcusals($cid, $userid);
 	}
 	//update block start/end dates to show blocks containing items with exceptions
-	if (count($exceptions)>0) {
+	if (count($exceptions)>0 || !empty($sectionExceptions)) {
 		upsendexceptions($items);
 	}
 
@@ -416,7 +418,8 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	$query = "SELECT imas_forums.id, COUNT(imas_forum_threads.id) FROM imas_forum_threads ";
 	$query .= "JOIN imas_forums ON imas_forum_threads.forumid=imas_forums.id AND imas_forums.courseid=:courseid ";
 	if (!isset($teacherid)) {
-		$query .= "AND (imas_forums.avail=2 OR (imas_forums.avail=1 AND imas_forums.startdate<$now && imas_forums.enddate>$now)) ";
+		require_once "../includes/sectiondates.php";
+		$query .= "AND " . forumOpenCondition($userid, [$cid], $now) . " ";
 	}
 	$query .= "LEFT JOIN imas_forum_views as mfv ON mfv.threadid=imas_forum_threads.id AND mfv.userid=:userid ";
 	$query .= "WHERE imas_forum_threads.lastposttime<:now AND imas_forum_threads.lastposttime>:old ";
@@ -461,7 +464,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	}
 }
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121026\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121426\"></script>";
 if (isset($tutorid) && isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype']==3) {
 	$placeinhead .= '<script type="text/javascript">$(function(){$(".instrdates").hide();});</script>';
 }
@@ -732,7 +735,7 @@ if ($overwriteBody==1) {
            echo 'var blockiconsrc="'.$staticroot.'/img/'.$CFG['CPS']['miniicons']['folder'].'";';
 		   echo 'var caneditallnames=true;';
 		   echo "</script>";
-		   echo "<script src=\"$staticroot/javascript/nestedjq.js?v=112926\"></script>";
+		   echo "<script src=\"$staticroot/javascript/nestedjq.js?v=121426\"></script>";
 		   echo '<p><button type="button" onclick="quickviewexpandAll()">'._("Expand All").'</button> ';
 		   echo '<button type="button" onclick="quickviewcollapseAll()">'._("Collapse All").'</button> ';
 		   echo '<button type="button" onclick="addnewblock()">'._("Add Block").'</button></p>';
@@ -786,21 +789,21 @@ function makeTopMenu() {
 		echo 'View: ';
 		echo "<a href=\"course.php?cid=$cid&quickview=off&teachview=1\" ";
 		if (!$inInstrStuView && $quickview != 'on') {
-			echo 'class="buttonactive buttoncurveleft"';
+			echo 'class="buttonactive buttoncurveleft" aria-current="page"';
 		} else {
 			echo 'class="buttoninactive buttoncurveleft"';
 		}
 		echo '>', _('Instructor'), '</a>';
 		echo "<a href=\"course.php?cid=$cid&quickview=off&stuview=on\" ";
 		if ($inInstrStuView && $quickview != 'on') {
-			echo 'class="buttonactive"';
+			echo 'class="buttonactive" aria-current="page"';
 		} else {
 			echo 'class="buttoninactive"';
 		}
 		echo '>', _('Student'), '</a>';
 		echo "<a href=\"course.php?cid=$cid&quickview=on&teachview=1\" ";
 		if (!$inInstrStuView && $quickview == 'on') {
-			echo 'class="buttonactive buttoncurveright"';
+			echo 'class="buttonactive buttoncurveright" aria-current="page"';
 		} else {
 			echo 'class="buttoninactive buttoncurveright"';
 		}
@@ -819,10 +822,10 @@ function makeTopMenu() {
 		echo '<span class="showinmobile"><b>'._('Quick Rearrange.'), "</b> <a href=\"course.php?cid=$cid&quickview=off\">", _('Back to regular view'), "</a>.</span> ";
 
 		if (isset($CFG['CPS']['miniicons'])) {
-			echo _('Use icons to drag-and-drop order.'),' ',_('Click the [+] or [-] next to a block to expand or collapse it. Click a title to edit in place. Hover-over or click on an element to show links (when there are not unsaved changes).'), '  <input type="button" id="recchg" disabled="disabled" value="', _('Save Changes'), '" onclick="submitChanges(\'json\',\'changed\')"/>';
+			echo _('Use icons to drag-and-drop order.'),' ',_('Click the [+] or [-] next to a block to expand or collapse it. Click a title to edit in place. Hover-over or click on an element to show links (when there are not unsaved changes).'), '  <input type="button" id="recchg" class="primary" disabled="disabled" value="', _('Save Changes'), '" onclick="submitChanges(\'json\',\'changed\')"/>';
 
 		} else {
-			echo _('Use colored boxes to drag-and-drop order.'),' ',_('Click the [+] or [-] next to a block to expand or collapse it. Click a title to edit in place. Hover-over or click on an element to show links.'), '  <input type="button" id="recchg" disabled="disabled" value="', _('Save Changes'), '" onclick="submitChanges(\'json\')"/>';
+			echo _('Use colored boxes to drag-and-drop order.'),' ',_('Click the [+] or [-] next to a block to expand or collapse it. Click a title to edit in place. Hover-over or click on an element to show links.'), '  <input type="button" id="recchg" class="primary" disabled="disabled" value="', _('Save Changes'), '" onclick="submitChanges(\'json\')"/>';
 		}
 		 echo '<span id="submitnotice" class=noticetext></span>';
 		 echo '<div class="clear"></div>';

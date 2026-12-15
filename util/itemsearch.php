@@ -11,7 +11,7 @@ if ((isset($_POST['submit']) && $_POST['submit']=="Message") || isset($_GET['mas
 $pagetitle = _('Search through inline and link text items');
 require_once "../header.php";
 echo '<h1>Search through inline and link text items</h1>';
-echo '<form method="post"><p>Search: <input type="text" name="search" size="40" value="'.Sanitize::encodeStringForDisplay($_POST['search']).'"> <input type="submit" value="Search"/></p>';
+echo '<form method="post"><p>Search: <input type="text" name="search" size="40" value="'.Sanitize::encodeStringForDisplay($_POST['search']).'"> <input type="submit" class="primary" value="Search"/></p>';
 if (isset($_POST['search'])) {
 	echo '<p>';
 	echo '<input type="submit" name="submit" value="Message"></p><p>';

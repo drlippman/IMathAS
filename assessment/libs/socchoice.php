@@ -87,6 +87,10 @@ function apportion_info($pop, $seats, $method) {
 	if (!is_array($pop)) {
 		$pop = explode(',',$pop);
 	}
+	$pop = array_values(array_filter($pop, 'is_numeric'));
+	if (count($pop) == 0 || !is_numeric($seats) || $seats <= 0 || array_sum($pop) <= 0) {
+		return array(0, array(), array(), array(), 'fail');
+	}
 	$divisor = array_sum($pop)/$seats;
 	$quotas = array();
 	foreach ($pop as $s=>$p) {
@@ -131,10 +135,16 @@ function apportion_info($pop, $seats, $method) {
 			foreach ($quotas as $s=>$q) {
 				$luq[$s] = floor($q);
 				//calculate divisor needed to lower to next whole value
-				if ($luq[$s]==0) { break;}
+				if ($luq[$s]==0) { continue;}
 				$tolowerdown[] = $pop[$s]/($luq[$s]);
 			}
-			$outdiv = '('.max($toraiseup).','.min($tolowerdown).']';
+			if (empty($toraiseup) || empty($tolowerdown)) {
+				$outdiv = 'fail';
+			} else {
+				$outdiv = '('.max($toraiseup).','.min($tolowerdown).']';
+			}
+		} else if ($toadd < 0 || !isset($moddivs[$toadd-1], $moddivs[$toadd])) {
+			$outdiv = "fail";
 		} else if ($moddivs[$toadd-1]==$moddivs[$toadd]) {
 			$outdiv = "fail";
 		} else {
@@ -161,10 +171,16 @@ function apportion_info($pop, $seats, $method) {
 			foreach ($quotas as $s=>$q) {
 				$luq[$s] = ceil($q);
 				//calculate divisor needed to lower to next whole value
-				if ($luq[$s]-1==0) { break;}
+				if ($luq[$s]-1==0) { continue;}
 				$toraiseup[] = $pop[$s]/($luq[$s]);
 			}
-			$outdiv = '['.max($toraiseup).','.min($tolowerdown).')';
+			if (empty($toraiseup) || empty($tolowerdown)) {
+				$outdiv = 'fail';
+			} else {
+				$outdiv = '['.max($toraiseup).','.min($tolowerdown).')';
+			}
+		} else if ($tosub < 0 || !isset($moddivs[$tosub-1], $moddivs[$tosub])) {
+			$outdiv = "fail";
 		} else if ($moddivs[$tosub-1]==$moddivs[$tosub]) {
 			$outdiv = "fail";
 		} else {
@@ -177,6 +193,7 @@ function apportion_info($pop, $seats, $method) {
 			//calculate divisor needed to lower to next whole value
 		}
 		$toadd = $seats - array_sum($luq);
+		$tochange = array();
 		if ($toadd>=0) {
 			//need to add seats.
 			foreach ($quotas as $s=>$q) {
@@ -206,8 +223,14 @@ function apportion_info($pop, $seats, $method) {
 		//if the next value is the same, then the divisor that adds $toadd additional
 		//seats would add $toadd+1 additional seats, so the method fails.
 		if ($toadd==0) {
-			$minq = min($tochange);
-			$outdiv = '('.$maxq.','.$minq.']';
+			if (empty($tochange)) {
+				$outdiv = 'fail';
+			} else {
+				$minq = min($tochange);
+				$outdiv = '('.$maxq.','.$minq.']';
+			}
+		} else if (!isset($moddivs[$toadd-1], $moddivs[$toadd])) {
+			$outdiv = "fail";
 		} else if ($moddivs[$toadd-1]==$moddivs[$toadd]) {
 			$outdiv = "fail";
 		} else {
@@ -232,7 +255,7 @@ function apportion_info($pop, $seats, $method) {
 				}
 			}
 			rsort($tochange);
-			$quotamin = $tochange[0];
+			$quotamin = !empty($tochange) ? $tochange[0] : 0;
             $tochange = array();
 			foreach ($quotas as $s=>$q) {
 				if (floor($q)==0) {continue;}
@@ -244,7 +267,7 @@ function apportion_info($pop, $seats, $method) {
 				}
             }
 			sort($tochange);
-			$quotamax = $tochange[0];
+			$quotamax = !empty($tochange) ? $tochange[0] : 0;
 		} else if ($toadd>0) {
 			//need to add seats, so lower the divisor
 			foreach ($quotas as $s=>$q) {
@@ -275,7 +298,9 @@ function apportion_info($pop, $seats, $method) {
 		$moddivs = array_values($tochange);
 		
 		if ($toadd==0) {
-			$outdiv = "($quotamin,$quotamax)";
+			$outdiv = ($quotamin > 0 && $quotamax > 0) ? "($quotamin,$quotamax)" : "fail";
+		} else if (!isset($moddivs[$toadd-1], $moddivs[$toadd])) {
+			$outdiv = "fail";
 		} else if ($moddivs[$toadd-1]==$moddivs[$toadd]) {
 			//if the next value is the same, then the divisor that adds $toadd additional
 			//seats would add $toadd+1 additional seats, so the method fails.
@@ -314,8 +339,26 @@ function apportion_info($pop, $seats, $method) {
 //
 // Based on http://www.hippasus.com/resources/socialsoftware/banzhaf.py (CC-BY)
 function banzhafpower($weight, $quota, $format = "decimal") {
-   			        
+    if (!is_array($weight)) {
+        $weight = explode(',', $weight);
+    }
+    if (count($weight) == 0 || !is_numeric($quota) || !is_finite($quota) || $quota < 0 || $quota > 10000) {
+        echo 'Invalid input to banzhafpower';
+        return array();
+    }
+    $quota = (int)$quota;
+    foreach ($weight as $idx => $w) {
+        if (!is_numeric($w) || !is_finite($w) || $w < 0) {
+            echo 'Invalid weight in banzhafpower';
+            return array();
+        }
+        $weight[$idx] = (int)$w;
+    }
     $max_order = array_sum($weight);		# compute the maximum order for our polynomial
+    if ($max_order > 10000) {
+        echo 'Total weight too large in banzhafpower';
+        return array();
+    }
     $polynomial = array_fill(0, $max_order+1,0);
     $polynomial[0] = 1;
     
@@ -330,22 +373,28 @@ function banzhafpower($weight, $quota, $format = "decimal") {
         $polynomial = array_values($aux_polynomial);
     }
     $banzhaf_power = array_fill(0, count($weight), 0);              # create a list to hold the Banzhaf Power for each voter
-    $swings = array_fill(0, $quota, 0);                             # create a list to compute the swings for each voter
-    
-    for ($i=0;$i<count($weight);$i++) {
-    	    for ($j=0;$j<$quota;$j++) {				 # fill the swings list
-    	    	    if ($j<$weight[$i]) {
-    	    	    	    $swings[$j] = $polynomial[$j];
-    	    	    } else {
-    	    	    	    $swings[$j] = $polynomial[$j] - $swings[$j - $weight[$i]];
-    	    	    }
-    	    }
-    	    for ($k=0;$k<$weight[$i];$k++) {
-    	    	    $banzhaf_power[$i] += $swings[$quota-1-$k];	# fill the Banzhaf Power vector
-    	    }
+    if ($quota > 0 && $quota <= $max_order) {
+        $swings = array_fill(0, $quota, 0);                             # create a list to compute the swings for each voter
+        
+        for ($i=0;$i<count($weight);$i++) {
+        	    for ($j=0;$j<$quota;$j++) {				 # fill the swings list
+        	    	    if ($j<$weight[$i]) {
+        	    	    	    $swings[$j] = $polynomial[$j];
+        	    	    } else {
+        	    	    	    $swings[$j] = $polynomial[$j] - $swings[$j - $weight[$i]];
+        	    	    }
+        	    }
+        	    $klim = min($weight[$i], $quota);
+        	    for ($k=0;$k<$klim;$k++) {
+        	    	    $banzhaf_power[$i] += $swings[$quota-1-$k];	# fill the Banzhaf Power vector
+        	    }
+        }
     }
     
     $total_power = array_sum($banzhaf_power);                       # compute the Total Banzhaf Power
+    if ($total_power == 0) {
+        return $banzhaf_power;
+    }
     
     if ($format=="frac") {
     	    foreach ($banzhaf_power as $i=>$c) {
@@ -368,13 +417,20 @@ function banzhafpower($weight, $quota, $format = "decimal") {
 // calculates the Shapley-Shubik power index for the voting system.
 // returns an array of power indexes 
 function shapleyshubikpower($weights, $quota, $format = "decimal") {
+	if (!is_array($weights)) {
+		$weights = explode(',', $weights);
+	}
+	$weights = array_values(array_filter(array_map('trim', $weights), 'is_numeric'));
 	$n = count($weights);
-	if ($n>7) {return "fail";}
+	if ($n==0 || $n>7 || !is_numeric($quota)) {return "fail";}
 	$pcnt = array_fill(0, $n, 0);
 	
 	shapleyshubikrecurse($pcnt, $weights, $quota, array_fill(0,$n,0), -1, 0, $n);
 	
 	$total_power = array_sum($pcnt);
+	if ($total_power <= 0) {
+		return array_fill(0, $n, ($format=="frac" ? "0/1" : 0));
+	}
 	
 	if ($format=="frac") {
 	 	 foreach ($pcnt as $i=>$c) {

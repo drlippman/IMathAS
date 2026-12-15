@@ -414,12 +414,14 @@ function adda11ydraw(tarnum,initmode,defval,defbounds) {
     html = numname;
     html += thistarg.moderef[mode].descr + '.<br/>';
 	html += '<label><span class="a11ydrawinstr"></span><br/>';
-    html += '<input type="text" class="a11ydrawpts" value="'+val+'" data-n="'+thistarg.moderef[mode].inN+'" ' + disabled;
+    html += '<input type="text" class="a11ydrawpts" data-n="'+thistarg.moderef[mode].inN+'" ' + disabled;
     html += 'onblur="imathasDraw.updatea11ydraw(this)" ';
     html += 'onkeydown="if(event.key===\'Enter\'){event.preventDefault();imathasDraw.updatea11ydraw(this,true);}"/></label>';
 	html += '<button type="button" class="imgbutton" onclick="imathasDraw.removea11ydraw(this)"' + disabled + '>';
 	html += _("Remove")+' '+numname+'</button>';
 	var li = $("<li>", {class:"a11ydrawrow", "data-mode":mode}).html(html);
+	// val is a saved student answer: set it as a value, never as markup
+	li.find("input.a11ydrawpts").val(val);
 	$(thistarg.el).append(li);
 	li.find(".a11ydrawinstr").text(thistarg.moderef[mode].input);
 	if (thistarg.piecewise && tpPiecewiseTypes.hasOwnProperty(mode)) {

@@ -664,6 +664,18 @@ function outcometable() {
 
 	//Get assessment scores
 	$assessidx = array_flip($assessments);
+
+	// section dates: per-student effective assessment dates
+	require_once "../includes/sectiondates.php";
+	$secDates = new CourseSectionDates($cid);
+	// returns array(startdate, enddate, LPcutoff) for assessment index $i and user $uid
+	$effAssessDates = function ($i, $uid) use (&$startdate, &$enddate, &$LPcutoff, &$assessments, $secDates) {
+		$vals = array('startdate'=>$startdate[$i], 'enddate'=>$enddate[$i], 'LPcutoff'=>$LPcutoff[$i]);
+		if (!$secDates->isEmpty() && isset($assessments[$i])) {
+			$vals = $secDates->assessDatesForUser($assessments[$i], $uid, $vals);
+		}
+		return array($vals['startdate'], $vals['enddate'], $vals['LPcutoff']);
+	};
 	$query = "SELECT ias.id,ias.assessmentid,ias.questions,ias.bestscores,ias.starttime,ias.endtime,ias.timeontask,ias.feedback,ias.userid FROM imas_assessment_sessions AS ias,imas_assessments AS ia ";
 	$query .= "WHERE ia.id=ias.assessmentid AND ia.courseid=:courseid ";
 	if ($limuser>0) {
@@ -712,15 +724,16 @@ function outcometable() {
 		} else {
 			$IP=0;
 		}
+		list($e_s, $e_e, $e_lp) = $effAssessDates($i, $l['userid']);
 		$useexception = false;
 		if (isset($exceptions[$l['assessmentid']][$l['userid']])) {
-			$useexception = $exceptionfuncs->getCanUseAssessException($exceptions[$l['assessmentid']][$l['userid']], array('startdate'=>$startdate[$i], 'enddate'=>$enddate[$i], 'allowlate'=>$allowlate[$i], 'LPcutoff'=>$LPcutoff[$i]), true);
+			$useexception = $exceptionfuncs->getCanUseAssessException($exceptions[$l['assessmentid']][$l['userid']], array('startdate'=>$e_s, 'enddate'=>$e_e, 'allowlate'=>$allowlate[$i], 'LPcutoff'=>$e_lp), true);
 		}
 
 		if ($useexception) {
-			if ($enddate[$i]>$exceptions[$l['assessmentid']][$l['userid']]['enddate'] && $assessmenttype[$i]=="NoScores") {
+			if ($e_e>$exceptions[$l['assessmentid']][$l['userid']]['enddate'] && $assessmenttype[$i]=="NoScores") {
 				//if exception set for earlier, and NoScores is set, use later date to hide score until later
-				$thised = $enddate[$i];
+				$thised = $e_e;
 			} else {
 				$thised = $exceptions[$l['assessmentid']][$l['userid']]['enddate'];
 				if ($limuser>0) {  //change $avail past/cur/future
@@ -735,7 +748,7 @@ function outcometable() {
 			}
 			$inexception = true;
 		} else {
-			$thised = $enddate[$i];
+			$thised = $e_e;
 			$inexception = false;
 		}
 
@@ -849,15 +862,16 @@ function outcometable() {
 			$ptsposs[$qoutcome[$qid]] += $qposs[$qid];
 		}
 
+		list($e_s, $e_e, $e_lp) = $effAssessDates($i, $l['userid']);
 		$useexception = false;
 		if (isset($exceptions[$l['assessmentid']][$l['userid']])) {
-			$useexception = $exceptionfuncs->getCanUseAssessException($exceptions[$l['assessmentid']][$l['userid']], array('startdate'=>$startdate[$i], 'enddate'=>$enddate[$i], 'allowlate'=>$allowlate[$i], 'LPcutoff'=>$LPcutoff[$i]), true);
+			$useexception = $exceptionfuncs->getCanUseAssessException($exceptions[$l['assessmentid']][$l['userid']], array('startdate'=>$e_s, 'enddate'=>$e_e, 'allowlate'=>$allowlate[$i], 'LPcutoff'=>$e_lp), true);
 		}
 
 		if ($useexception) {
-			if ($enddate[$i]>$exceptions[$l['assessmentid']][$l['userid']]['enddate'] && $sa[$i]=="never") {
+			if ($e_e>$exceptions[$l['assessmentid']][$l['userid']]['enddate'] && $sa[$i]=="never") {
 				//if exception set for earlier, and NoScores is set, use later date to hide score until later
-				$thised = $enddate[$i];
+				$thised = $e_e;
 			} else {
 				$thised = $exceptions[$l['assessmentid']][$l['userid']]['enddate'];
 				if ($limuser>0) {  //change $avail past/cur/future
@@ -872,7 +886,7 @@ function outcometable() {
 			}
 			$inexception = true;
 		} else {
-			$thised = $enddate[$i];
+			$thised = $e_e;
 			$inexception = false;
 		}
 

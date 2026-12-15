@@ -31,12 +31,12 @@ if (isset($_GET['greybox'])) {
 } else {
 	$gb = '';
 }
-$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
+$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=121426"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=121426"></script>';
 if (isset($CFG['locale'])) {
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jqvalidatei18n/messages_'.substr($CFG['locale'],0,2).'.min.js"></script>';
 }
 if ($_GET['action']=='chguserinfo') {
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=121426\" ></script>";
 }
 switch($_GET['action']) {
 	case "newuser":
@@ -201,7 +201,7 @@ switch($_GET['action']) {
         $_SESSION['newuserstart'] = time();
 		echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['challenge']).'"/>';
 		echo '<span class="sr-only"><label aria-hidden=true">Do not fill this out <input name=hval tabindex="-1"></label></span>';
-		echo "<div class=submit><input type=submit value='",_('Sign Up'),"'></div>\n";
+		echo "<div class=submit><input type=submit class=\"primary\" value='",_('Sign Up'),"'></div>\n";
 		echo "</form>\n";
 		if (isset($studentTOS)) {
 			require_once $studentTOS;
@@ -235,9 +235,9 @@ switch($_GET['action']) {
 		echo '<input type=hidden id=gltzname name=tzname value="">';
 		echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['challenge']).'">';
 		echo '<input type=hidden name=googlelinktoken value="'.Sanitize::encodeStringForDisplay($googlePending['linktoken']).'">';
-		echo '<div class=submit><input type=submit value="'._('Log In and Connect').'"></div>';
+		echo '<div class=submit><input type=submit class="primary" value="'._('Log In and Connect').'"></div>';
 		echo '</form>';
-		echo '<script type="text/javascript" src="'.$staticroot.'/javascript/jstz_min.js?v=102226"></script>';
+		echo '<script type="text/javascript" src="'.$staticroot.'/javascript/jstz_min.js?v=121426"></script>';
 		echo '<script type="text/javascript">
 		$(function() {
 			var thedate = new Date();
@@ -277,7 +277,7 @@ switch($_GET['action']) {
 
 		showNewUserValidation("pageform",array("oldpw"));
 
-		echo "<div class=submit><input type=submit value=",_('Submit'),"></div>";
+		echo "<div class=submit><input type=submit class=\"primary\" value=",_('Submit'),"></div>";
 		echo "</form>\n";
 		break;
 	case "chguserinfo":
@@ -674,7 +674,7 @@ switch($_GET['action']) {
 		);
 		showNewUserValidation("pageform", array('oldpw'), $requiredrules);
 
-		echo "<div class=submit><input type=submit value='",_('Update Info'),"'></div>\n";
+		echo "<div class=submit><input type=submit class=\"primary\" value='",_('Update Info'),"'></div>\n";
         echo '<script>function doSubmit() { document.getElementById("pageform").submit(); }</script>';
         
 		//echo '<p><a href="forms.php?action=googlegadget">Get Google Gadget</a> to monitor your messages and forum posts</p>';
@@ -703,7 +703,7 @@ switch($_GET['action']) {
 		if (!empty($usermfa)) {
 			echo '<label for="passkeyOldMfa" class="form">'._('Enter 2-factor authentication code:').'</label> <input type="text" id="passkeyOldMfa" name="passkeyOldMfa" size="8" /><br class=form>';
 		}
-		echo '<span class=form></span><span class=formright><button type="submit" id="registerPasskeyBtn">'._('Register Passkey').'</button>';
+		echo '<span class=form></span><span class=formright><button type="submit" class="primary" id="registerPasskeyBtn">'._('Register Passkey').'</button>';
 		echo ' <button type="button" id="cancelPasskeyBtn">'._('Cancel').'</button></span><div class=clear></div>';
 		echo '</form>';
 
@@ -874,7 +874,7 @@ switch($_GET['action']) {
 			invalidHandler: function() {setTimeout(function(){$("#pageform").removeClass("submitted").removeClass("submitted2");}, 100)}}
 		);
 		</script>';
-		echo '<div class=submit><input type=submit value="',_('Sign Up'),'"></div>';
+		echo '<div class=submit><input type=submit class="primary" value="',_('Sign Up'),'"></div>';
 		echo '</form>';
 		break;
 	case "unenroll":
@@ -915,7 +915,7 @@ switch($_GET['action']) {
 						Sanitize::encodeStringForDisplay($email) . '" /></p>';
 				}
 
-				echo "<p><input type=submit value=\"",_('Submit'),"\" /></p></form>";
+				echo "<p><input type=submit class=\"primary\" value=\"",_('Submit'),"\" /></p></form>";
 				showNewUserValidation("pageform");
 			} else {
 				echo '<p>',_('Invalid reset code.  If you have requested a password reset multiple times, you need the link from the most recent email.'),'</p>';
@@ -935,7 +935,7 @@ switch($_GET['action']) {
             $_SESSION['challenge'] = bin2hex(random_bytes(16));
             echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['challenge']).'"/>';
             $_SESSION['resetpwstart'] = time();    
-			echo "<p><input type=submit value=\"",_('Submit'),"\" /></p>";
+			echo "<p><input type=submit class=\"primary\" value=\"",_('Submit'),"\" /></p>";
 			echo "</form>";
 		}
 
@@ -961,7 +961,7 @@ switch($_GET['action']) {
         echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['challenge']).'"/>';
         $_SESSION['lookupusernamestart'] = time();    
 
-		echo "<p><input type=submit value=\"",_('Submit'),"\" /></p>";
+		echo "<p><input type=submit class=\"primary\" value=\"",_('Submit'),"\" /></p>";
 		echo "</form>";
 		break;
 	case "forumwidgetsettings":
@@ -1015,7 +1015,7 @@ switch($_GET['action']) {
 			echo '</p>';
 		}
 		echo '<input type="hidden" name="allcourses" value="'.Sanitize::encodeStringForDisplay(implode(',',$allcourses)).'"/>';
-		echo '<input type="submit" value="',_('Save Changes'),'"/>';
+		echo '<input type="submit" class="primary" value="',_('Save Changes'),'"/>';
 		echo '</form>';
         break;
     case "adminmfanotice":

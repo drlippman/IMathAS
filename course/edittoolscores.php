@@ -129,7 +129,7 @@
 		exit;
 	}
 
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addgrades.js?v=121213\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addgrades.js?v=121426\"></script>";
 
 
 	require_once "../header.php";
@@ -173,7 +173,7 @@
 		echo '<div id="gradeboxes">';
 		echo '<input type=button value="Expand Feedback Boxes" onClick="togglefeedback(this)"/> ';
 		if ($hassection) {
-			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121426\"></script>\n";
 		}
 		if ($_GET['uid']=='all') {
 			echo "<br/><span class=form>Add/Replace to all grades:</span><span class=formright><input type=text size=3 id=\"toallgrade\" onblur=\"this.value = doonblur(this.value);\"/>";
@@ -257,7 +257,7 @@
 
 
 ?>
-<div class=submit><input type=submit value="Submit"></div></div>
+<div class=submit><input type=submit class="primary" value="Submit"></div></div>
 </form>
 
 <?php

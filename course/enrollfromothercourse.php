@@ -186,7 +186,7 @@ if (!empty($overwriteBody)) {
 			echo '/> ' . Sanitize::encodeStringForDisplay($line['name']) . '</label><br/>';
 			$cnt++;
 		}
-		echo '<input type="submit" value="' . _('Choose Students') . '" />';
+		echo '<input type="submit" class="primary" value="' . _('Choose Students') . '" />';
 		echo '</form>';
 	} else {
 		echo '<input type="hidden" name="process" value="true" />';
@@ -214,7 +214,7 @@ if (!empty($overwriteBody)) {
 			}
 		}
 		echo '<p><label>' . _('Assign to section:') . ' <input type="text" name="section" />  ' . _('(optional)') . '</label></p>';
-		echo '<p><input type="submit" value="' . _('Enroll Selected Users') . '" /></p>';
+		echo '<p><input type="submit" class="primary" value="' . _('Enroll Selected Users') . '" /></p>';
 		echo '</form>';
 	}
 

@@ -291,8 +291,8 @@ if (!(isset($teacherid)) && $myrights<20) {
 }
 
 /******* begin html output ********/
-$placeinhead = '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=112926" type="text/css" />';
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/accessibletree.js?v=112926"></script>';
+$placeinhead = '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=121426" type="text/css" />';
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/accessibletree.js?v=121426"></script>';
 
 require_once "../header.php";
 
@@ -332,7 +332,7 @@ if ($overwriteBody==1) {
 			<textarea name="packdescription" id="packdescription" rows=4 cols=60></textarea>
 		</span><br class=form>
 
-		<input type=submit name="submit" value="Export"><br/>
+		<input type=submit class="primary" name="submit" value="Export"><br/>
 
 	</form>
 

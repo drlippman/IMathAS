@@ -81,7 +81,21 @@ the same as the 5.x default after upgrade.  If on a new install, it's better to 
 ### Security Config
 - `$CFG['GEN']['ratelimit']`: Set to a number of seconds (like 0.2) to limit the rate at
  which pages can be accessed/refreshed.
--  `$CFG['use_csrfp']`: Set this to true to enable cross-site request forgery protection.
+- `$CFG['use_csrfp']`: Set this to true to enable cross-site request forgery protection.
+- `$CFG['allow-question-script']`: Whether questions may use scripts. Defaults to true: questions that use
+  scripts are shown in a sandboxed iframe (the question sandbox). Set to false to remove scripts from all
+  questions, or to an array of owner userids to only allow scripts in those users' questions. See security.md
+  for details.
+- `$CFG['allow-question-script-unsandboxed']`: Whether question scripts run directly on the page, without
+  sanitizing or the sandbox. Defaults to false. Set to an array of trusted owner userids to allow it for those
+  users' questions, or to true to allow it for everyone (not recommended). This allows those users' questions
+  scripts even if `$CFG['allow-question-script']` doesn't.
+- `$CFG['allow-question-style']`: Whether questions may use `<style>` blocks, which are scoped to the question.
+  Defaults to true. Set to false to remove them from all questions, or to an array of owner userids to only
+  allow them in those users' questions.
+- `$CFG['sandbox-domain']`: Optional, with the question sandbox: a separate domain (like `https://sb.site.com`,
+  protocol and domain only) to serve the sandbox frame from, so questions can use localStorage. Point it at this
+  install, on a different host than the site's; that host will only serve the frame page.
 - `$CFG['reqadminmfa']`: Require admins to enable two-factor authentication.
 - `$CFG['allow_passkeys']`: Set to true to enable passkey registration. You'll also need to modify your login page to include a passkey option.
 - `$CFG['allow_google_login']`: Set to true to enable "Sign in with Google". Also requires `$CFG['GOOGLE']['client_id']` and `$CFG['GOOGLE']['client_secret']`, an OAuth 2.0 Client ID/secret from the Google Cloud Console. You must register `<basesiteurl>/googlecallback.php` as an authorized redirect URI in the Google Cloud Console - one entry per hostname your site is reachable under (www vs bare domain, staging vs production, etc), since Google matches the redirect URI exactly.
@@ -98,7 +112,7 @@ Many system defaults can be adjusted using config changes.
 
 ### Generally Useful Options
 
-- `$CFG['GEN']['domainlevel']`:  Used to set the appropriate specificity for cookies.  By default, only the last two parts of the domain are used for cookies, for example `sitename.com` would be used from `www.sitename.com`.  If you are running your site on a subdomain, you may need to include more parts.  Specify the number, with a negative, so `$CFG['GEN']['domainlevel'] = -3` to keep 3 parts.
+- `$CFG['GEN']['domainlevel']`:  Used to set the appropriate specificity for cookies.  By default, only the last two parts of the domain are used for cookies, for example `sitename.com` would be used from `www.sitename.com`.  If you are running your site on a subdomain, you may need to include more parts.  Specify the number, with a negative, so `$CFG['GEN']['domainlevel'] = -3` to keep 3 parts.  Set it to `'host'` to instead use a `__Host-` session cookie, which is only sent to the exact domain the site is on, and can't be set by any other subdomain.  This is recommended if `$CFG['sandbox-domain']` is a subdomain of the same domain as the site.  It requires https, and the cookie's path is `/` rather than the install's directory.  Changing this setting logs everyone out.
 - `$CFG['GEN']['doSafeCourseDelete']`: If set to true, deleting a course will hide it instead of actually deleting it.  An admin can un-delete it later if needed.
 - `$CFG['coursebrowser']`:  If you wish to use the course browser feature, copy `/javascript/coursebrowserprops.js.dist` to `/javascript/coursebrowserprops.js`, edit it, then set:
     - `$CFG['coursebrowser'] = 'coursebrowserprops.js'`.

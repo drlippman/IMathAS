@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/sectiondates.php';
+
 //the loadItemShowData function loads item data based on a course itemarray
 
 /***
@@ -15,6 +17,7 @@
 ***/
 
 function getitemstolookup($items,$inpublic,$viewall,&$tolookup,$onlyopen,$ispublic) {
+	 require_once __DIR__ . '/publicaccess.php';
 	 global $studentinfo,$openblocks,$firstload;
 	 $now = time();
 	 foreach ($items as $item) {
@@ -23,11 +26,11 @@ function getitemstolookup($items,$inpublic,$viewall,&$tolookup,$onlyopen,$ispubl
             if (!isset($item['avail'])) { //backwards compat
 				$item['avail'] = 1;
 			}
-			 $turnonpublic = false;
-			 if ($ispublic && !$inpublic) {
-			 	 if (isset($item['public']) && $item['public']==1) {
-			 	 	 $turnonpublic = true;
-			 	 } else {
+			 // $inpublic is the effective public level (0, 1, 2); see includes/publicaccess.php
+			 $newpublic = $inpublic;
+			 if ($ispublic) {
+			 	 $newpublic = publicNextLevel($inpublic, $item['public'] ?? 0);
+			 	 if ($newpublic == 0) {
 			 	 	 continue;
 			 	 }
 			 }
@@ -48,11 +51,15 @@ function getitemstolookup($items,$inpublic,$viewall,&$tolookup,$onlyopen,$ispubl
                             (strlen($item['SH'])==1 || ($item['SH'][1]!='T' && $item['SH'][1]!='F'))
                         )
                     ) {
-						getitemstolookup($item['items'],$inpublic||$turnonpublic,$viewall,$tolookup,$onlyopen,$ispublic);
+						getitemstolookup($item['items'],$newpublic,$viewall,$tolookup,$onlyopen,$ispublic);
 					}
 			 }
 		} else {
 			$tolookup[] = $item;
+			if ($ispublic && $inpublic == 2) {
+				// remember items where assessments may be offered (anonymous practice)
+				$GLOBALS['publicLevel2Items'][$item] = true;
+			}
 		}
 	}
 }
@@ -72,7 +79,13 @@ function getitemstolookup($items,$inpublic,$viewall,&$tolookup,$onlyopen,$ispubl
 *	$limited:	True to only return ids and names/summaries
 ***/
 function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=false,$limittype=false,$limited=false) {
-	global $DBH,$userid,$reqScoreData;
+	global $DBH,$userid,$reqScoreData,$cid;
+	// section dates overlay for students, and for section-limited tutors
+	$sectionMap = array('A'=>array(),'F'=>array());
+	$dateSection = currentDateSection();
+	if ($dateSection !== '' && !$ispublic && !$limited && !empty($cid)) {
+		$sectionMap = loadSectionDates($cid, $dateSection);
+	}
 	$itemshowdata = array();
 	if ($onlyopen===true) {$onlyopen = 1;} else if ($onlyopen===false) {$onlyopen = 0;}
 	$itemstolookup = array();
@@ -100,7 +113,26 @@ function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=fa
 		}
 	}
 	$assessPreReqsToLookup = array();
-	if (isset($typelookups['Assessment']) && !$ispublic) {
+	if (isset($typelookups['Assessment']) && $ispublic) {
+		// public view: only assessments in level 2 public blocks that can be taken
+		// anonymously (no password, available, current version)
+		$pubtypeids = array();
+		foreach ($typelookups['Assessment'] as $typeid=>$itemid) {
+			if (!empty($GLOBALS['publicLevel2Items'][$itemid])) {
+				$pubtypeids[] = $typeid;
+			}
+		}
+		if (count($pubtypeids) > 0) {
+			$placeholders = Sanitize::generateQueryPlaceholders($pubtypeids);
+			$stm = $DBH->prepare("SELECT id,name,summary,ver FROM imas_assessments WHERE id IN ($placeholders) 
+				AND ver>1 AND (avail=2 OR (avail=1 AND startdate<=? AND enddate>?) OR (avail=1 AND reviewdate=2000000000)) AND password=''");
+			$stm->execute(array_merge($pubtypeids, array(time(), time())));
+			while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
+				$line['itemtype'] = 'Assessment';
+				$itemshowdata[$typelookups['Assessment'][$line['id']]] = $line;
+			}
+		}
+	} else if (isset($typelookups['Assessment']) && !$ispublic) {
 		$placeholders = Sanitize::generateQueryPlaceholders($typelookups['Assessment']);
 		if ($limited) {
 			$tosel = 'id,name,summary,ver';
@@ -113,6 +145,7 @@ function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=fa
 		$newAssesses = array();
 		while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
 			$line['itemtype'] = 'Assessment';
+			$line = applySectionAssess($line, $sectionMap);
 			$itemshowdata[$typelookups['Assessment'][$line['id']]] = $line;
 			
 			if (!$limited && $line['reqscorejson'] !== '') {
@@ -236,6 +269,7 @@ function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=fa
 		$stm->execute(array_keys($typelookups['Forum']));
 		while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
 			$line['itemtype'] = 'Forum';
+			$line = applySectionForum($line, $sectionMap);
 			$itemshowdata[$typelookups['Forum'][$line['id']]] = $line;
 		}
 	}
@@ -291,7 +325,7 @@ function loadExceptions($cid, $userid) {
 }
 
 function upsendexceptions(&$items) {
-	   global $exceptions;
+	   global $exceptions, $sectionExceptions;
 	   $minsdate = 9999999999;
 	   $maxedate = 0;
 	   foreach ($items as $k=>$item) {
@@ -318,6 +352,17 @@ function upsendexceptions(&$items) {
 			   	   //extend due date if replyby or postby bigger than enddate
 			   	   if ($exceptions[$item]['startdate']>$maxedate) { $maxedate = $exceptions[$item]['startdate'];}
 			   	   if ($exceptions[$item]['enddate']>$maxedate) { $maxedate = $exceptions[$item]['enddate'];}
+			   }
+			   if (!empty($sectionExceptions[$item])) {
+				   $se = $sectionExceptions[$item];
+				   if ($se['itemtype']=='A') {
+					   if ($se['startdate']!==null && $se['startdate']<$minsdate) { $minsdate = $se['startdate'];}
+					   if ($se['enddate']!==null && $se['enddate']>$maxedate) { $maxedate = $se['enddate'];}
+				   } else {
+					   foreach (array('startdate','enddate','postby','replyby') as $f) {
+						   if ($se[$f]!==null && $se[$f]<2000000000 && $se[$f]>$maxedate) { $maxedate = $se[$f];}
+					   }
+				   }
 			   }
 		   }
 	   }

@@ -300,7 +300,7 @@ function processScript($script) {
         //$markerfill = 'green'; $gridcolor = 'gray'; $axescolor = 'black';
 	//$strokewidth = 1; $dotradius=8; $ticklength=4; $fontfill = ''; $fontsize = 12;
 	//$script = preg_replace('/&[^\s]*;
-	$script = html_entity_decode($script, ENT_COMPAT, 'UTF-8');
+	$script = html_entity_decode($script, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	$this->AScom = $this->splitCommands($script);
 	foreach ($this->AScom as $com) {
 		if (preg_match('/^\s*(?:var\s+)?(\w+)\s*=(?!=)(.+)$/s',$com,$matches)) { //is assignment operator
@@ -1664,9 +1664,27 @@ function pt2arr($pt) {
 function parseargs($str) {
 	$args = $this->splitTop($str);
 	for ($i=0;$i<count($args);$i++) {
-		$args[$i] = trim(str_replace(array('"','\''),'',$args[$i]));
+		$arg = trim($args[$i]);
+		$len = strlen($arg);
+		if ($len > 1 && ($arg[0] === '"' || $arg[0] === "'") && $arg[$len-1] === $arg[0] && strpos($arg, '\\') !== false) {
+			// a quoted string with backslash escapes, as showplot and addlabel write them
+			$args[$i] = $this->unescapeString(substr($arg, 1, -1));
+		} else {
+			$args[$i] = trim(str_replace(array('"','\''),'',$arg));
+		}
 	}
 	return $args;
+}
+// Replaces the backslash escapes of a JavaScript string literal
+function unescapeString($str) {
+	return preg_replace_callback('/\\\\(u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)/s', function($m) {
+		$c = $m[1];
+		if (strlen($c) > 1) {
+			return html_entity_decode('&#x'.substr($c, 1).';', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		}
+		$esc = array('n'=>"\n", 't'=>"\t", 'r'=>"\r");
+		return isset($esc[$c]) ? $esc[$c] : $c;
+	}, $str);
 }
 function outputimage() {
 	if (func_num_args()>0) {

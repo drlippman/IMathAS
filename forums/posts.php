@@ -158,6 +158,11 @@ if ($forumcourseid != $cid) {
 	exit;
 }
 
+// apply section dates for students
+require_once "../includes/sectiondates.php";
+$secrow = applySectionForumDates($cid, $forumid, currentDateSection(), ['enddate'=>$enddate, 'postby'=>$postby, 'replyby'=>$replyby, 'avail'=>$avail]);
+list($enddate, $postby, $replyby) = [$secrow['enddate'], $secrow['postby'], $secrow['replyby']];
+
 if (isset($_GET['markunread'])) {
 	$stm = $DBH->prepare("DELETE FROM imas_forum_views WHERE userid=:userid AND threadid=:threadid AND tagged=0");
 	$stm->execute(array(':userid'=>$userid, ':threadid'=>$threadid));
@@ -250,7 +255,7 @@ if ($groupsetid>0) {
 }
 $placeinhead = '';
 if ($haspoints && $caneditscore && $rubric != 0) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=120926"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=121426"></script>';
 	require_once "../includes/rubric.php";
 }
 
@@ -265,9 +270,9 @@ $caller = "posts";
 require_once "posthandler.php";
 
 $pagetitle = "Posts";
-$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/forums/forums.css?ver=011825" type="text/css" />';
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/posts.js?v=021326"></script>';
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/forumthreadcache.js?v=090226"></script>';
+$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/forums/forums.css?v=121426" type="text/css" />';
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/posts.js?v=121426c"></script>';
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/forumthreadcache.js?v=121426"></script>';
 //$placeinhead = "<style type=\"text/css\">\n@import url(\"$imasroot/forums/forums.css\");\n</style>\n";
 if ($caneditscore && $_SESSION['useed']!=0) {
 	$useeditor = "noinit";
@@ -585,7 +590,7 @@ function printchildren($base,$restricttoowner=false) {
 		if (!empty($userrole[$child])) {
 			echo ' postrole-'.$userrole[$child];
 		}
-		echo '" tabindex=-1>';
+		echo '" id="post'.$child.'" tabindex=-1>';
 		echo '<div class="block flexgroup">';
 		//echo '<span class=nowrap>';
 		if (isset($children[$child])) {
@@ -610,7 +615,11 @@ function printchildren($base,$restricttoowner=false) {
 		}
 		//echo '</span>';
 		echo '<span style="flex-grow:1">';
-		echo "<b>".$re[$child]. Sanitize::encodeStringForDisplay($subject[$child]) . "</b><br/>"._('Posted by').": ";
+		$rehtml = $re[$child];
+		if ($base > 0 && $rehtml !== '') {
+			$rehtml = '<a href="#post'.$base.'" onclick="return jumptopost('.$base.')" title="'._('Jump to parent post').'">'.rtrim($rehtml).'</a> ';
+		}
+		echo "<b>".$rehtml. Sanitize::encodeStringForDisplay($subject[$child]) . "</b><br/>"._('Posted by').": ";
 		//if ($isteacher && $ownerid[$child]!=0) {
 		//	echo "<a href=\"mailto:{$email[$child]}\">";
 		//} else if ($allowmsg && $ownerid[$child]!=0) {
@@ -709,6 +718,9 @@ function printchildren($base,$restricttoowner=false) {
 			echo "<button type=button class=\"shbtn\" onClick=\"toggleitem(this)\" aria-controls=\"pb$child\" aria-expanded=\"false\">"._('Show')."</button>\n";
 		} else {
 			echo "<button type=button class=\"shbtn\" onClick=\"toggleitem(this)\" aria-controls=\"pb$child\" aria-expanded=\"true\">"._('Hide')."</button>\n";
+		}
+		if ($base > 0) {
+			echo "<button type=button class=\"ctxbtn\" onClick=\"focuschain(this,$child)\" aria-pressed=\"false\" title=\""._('Collapse and hide all posts except this post, its ancestors, and its descendants')."\">"._('Context')."</button>\n";
 		}
 		if ($posttype[$child]!=2 && $myrights > 5 && $allowreply) {
 			$embedstr = isset($_GET['embed'])?'&embed=true':'';
@@ -818,7 +830,7 @@ if ($caneditscore && $haspoints) {
 }
 printchildren(0);
 if ($caneditscore && $haspoints) {
-	echo '<div><button type="submit" name="save" value="save">'._('Save Grades').'</button></div>';
+	echo '<div><button type="submit" class="primary" name="save" value="save">'._('Save Grades').'</button></div>';
 	if ($forumscoped) {
 		//Hidden by default; forumthreadcache.js populates the hidden
 		//thread-id inputs and unhides these buttons when it finds a

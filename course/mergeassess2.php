@@ -225,7 +225,7 @@ if (isset($_POST['mergefrom']) && is_array($_POST['mergefrom'])) {
 	echo '</ul>';
 	echo '<input type="hidden" name="mergetype" value="0"/>';
 
-	echo '<button type="submit">'._('Go').'</button>';
+	echo '<button type="submit" class="primary">'._('Go').'</button>';
 	echo '</form>';
 	require_once "../footer.php";
 }

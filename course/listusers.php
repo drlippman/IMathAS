@@ -6,6 +6,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/sectiondates.php";
 
 
 /*** pre-html data manipulation, including function code *******/
@@ -70,20 +71,26 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		$pagetitle = _('Assign Section/Code Numbers');
 
 		if (isset($_POST['submit'])) {
-			$keys = array_keys($_POST['sec'] ?? []);
+			$keys = (isset($_POST['sec']) && is_array($_POST['sec'])) ? array_keys($_POST['sec']) : [];
+			$secNewArr = is_array($_POST['sec_new'] ?? null) ? $_POST['sec_new'] : [];
+			$codeArr = is_array($_POST['code'] ?? null) ? $_POST['code'] : [];
+			$uidArr = is_array($_POST['uid'] ?? null) ? $_POST['uid'] : [];
+			$existingsections = getCourseSections($cid);
 			foreach ($keys as $stuid) {
+				$_POST['sec'][$stuid] = resolveSectionInput($cid, $_POST['sec'][$stuid], $secNewArr[$stuid] ?? '', $existingsections);
 				if ($_POST['sec'][$stuid]=='') {
 					$_POST['sec'][$stuid] = null;
 			  }
-				if ($_POST['code'][$stuid]=='') {
-					$_POST['code'][$stuid] = null;
-				}
+				$codeVal = Sanitize::onlyString($codeArr[$stuid] ?? '');
+				$codeArr[$stuid] = ($codeVal === '') ? null : $codeVal;
             }
             require_once '../includes/setSectionGroups.php';
 			foreach ($keys as $stuid) {
 				$stm = $DBH->prepare("UPDATE imas_students SET section=:section,code=:code WHERE id=:id AND courseid=:courseid ");
-                $stm->execute(array(':section'=>$_POST['sec'][$stuid], ':code'=>$_POST['code'][$stuid], ':id'=>$stuid, ':courseid'=>$cid));
-                setSectionGroups($_POST['uid'][$stuid], $cid, $_POST['sec'][$stuid]);
+                $stm->execute(array(':section'=>$_POST['sec'][$stuid], ':code'=>$codeArr[$stuid], ':id'=>$stuid, ':courseid'=>$cid));
+                if (isset($uidArr[$stuid])) {
+                    setSectionGroups(Sanitize::onlyInt($uidArr[$stuid]), $cid, $_POST['sec'][$stuid]);
+                }
 			}
 			require_once '../includes/validatesections.php';
 			validateSections($cid);
@@ -153,7 +160,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 	} elseif (isset($_GET['newstu']) && $CFG['GEN']['allowinstraddstus']) {
 		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Roster')."</a> &gt; "._('Enroll Students')."\n";
 		$pagetitle = _('Enroll a New Student');
-		$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
+		$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=121426"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=121426"></script>';
 
 		if (isset($_POST['SID'])) {
 			require_once "../includes/newusercommon.php";
@@ -214,7 +221,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 	} elseif (isset($_GET['chgstuinfo'])) {
 		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Roster')."</a> &gt; "._('Change User Info')."\n";
 		$pagetitle = _('Change Student Info');
-		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
+		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=121426"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=121426"></script>';
 		require_once "../includes/newusercommon.php";
 
 		$uidToUpdate = Sanitize::onlyInt($_GET['uid']);
@@ -306,10 +313,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 				$msgout = '<p>' . _('Username, name, email, and password left unchanged.') . '</p>';
 			}
 			$code = $_POST['code'];
-			$section = $_POST['section'];
-			if (trim($_POST['section'])==='') {
-				$section = null;
-			}
+			$section = resolveSectionInput($cid, $_POST['section'] ?? '', $_POST['section_new'] ?? '');
 			if (trim($_POST['code'])==='') {
 				$code = null;
 			}
@@ -624,6 +628,7 @@ if ($overwriteBody==1) {
 <?php
 
 	if (isset($_GET['assigncode'])) {
+		$coursesections = getCourseSections($cid);
 ?>
 	<form method=post action="listusers.php?cid=<?php echo $cid ?>&assigncode=1">
 		<table class=gb>
@@ -643,7 +648,7 @@ if ($overwriteBody==1) {
                 <td><span class="pii-full-name" id="n<?php echo $i;?>"><?php echo Sanitize::encodeStringForDisplay($line['LastName']) . ", " . Sanitize::encodeStringForDisplay($line['FirstName']); ?></span>
                     <input type="hidden" name="uid[<?php echo Sanitize::onlyInt($line['id']); ?>]" value="<?php echo Sanitize::encodeStringForDisplay($line['userid']); ?>" />
                 </td>
-				<td><input type=text name="sec[<?php echo Sanitize::onlyInt($line['id']); ?>]" value="<?php echo Sanitize::encodeStringForDisplay($line['section']); ?>" aria-labelledby="n<?php echo $i;?>"/></td>
+				<td><?php echo sectionSelectHtml('sec['.Sanitize::onlyInt($line['id']).']', $line['section'], $coursesections, 'aria-labelledby="n'.$i.'"'); ?></td>
 				<td><input type=text name="code[<?php echo Sanitize::onlyInt($line['id']); ?>]" value="<?php echo Sanitize::encodeStringForDisplay($line['code']); ?>" aria-labelledby="n<?php echo $i;?>"/></td>
 			</tr>
 <?php
@@ -651,7 +656,7 @@ if ($overwriteBody==1) {
 ?>
 			</tbody>
 		</table>
-		<button type=submit name=submit value=submit><?php echo _('Submit'); ?></button>
+		<button type=submit class="primary" name=submit value=submit><?php echo _('Submit'); ?></button>
 	</form>
 <?php
 	} elseif (isset($_GET['enroll']) && ($myrights==100 || (isset($CFG['GEN']['allowinstraddbyusername']) && $CFG['GEN']['allowinstraddbyusername']==true))) {
@@ -663,7 +668,7 @@ if ($overwriteBody==1) {
 		<span class=formright><input type="text" name="section"></span><br class=form>
 		<span class=form><?php echo _('Code (optional):'); ?></span>
 		<span class=formright><input type="text" name="code"></span><br class=form>
-		<div class=submit><input type="submit" value="<?php echo _('Enroll'); ?>"></div>
+		<div class=submit><input type="submit" class="primary" value="<?php echo _('Enroll'); ?>"></div>
 	</form>
 <?php
 	} elseif (isset($_GET['newstu']) && $CFG['GEN']['allowinstraddstus']) {
@@ -679,7 +684,7 @@ if ($overwriteBody==1) {
 		<span class=formright><input type="text" name="section"></span><br class=form>
 	<span class=form><?php echo _('Code (optional):'); ?></span>
 		<span class=formright><input type="text" name="code"></span><br class=form>
-	<div class=submit><input type=submit value="<?php echo _('Create and Enroll'); ?>"></div>
+	<div class=submit><input type=submit class="primary" value="<?php echo _('Create and Enroll'); ?>"></div>
 	</form>
 
 <?php
@@ -725,8 +730,8 @@ if ($overwriteBody==1) {
 		}
 		?>
 			<br/><input type="file" name="stupic"/></span><br class="form" />
-			<span class=form><?php echo _('Section (optional):'); ?></span>
-			<span class=formright><input type="text" name="section" value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['section']); ?>"/></span><br class=form>
+			<span class=form><label for="section"><?php echo _('Section (optional):'); ?></label></span>
+			<span class=formright><?php echo sectionSelectHtml('section', $lineStudent['section'], getCourseSections($cid), 'id="section"'); ?></span><br class=form>
 			<span class=form><?php echo _('Code (optional):'); ?></span>
 			<span class=formright><input type="text" name="code" value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['code']); ?>"/></span><br class=form>
 			<span class=form><?php echo _('Time Limit Multiplier:'); ?></span>
@@ -745,7 +750,7 @@ if ($overwriteBody==1) {
 				<span id="newpwwrap" style="display:none"><label for="pw1"><?php echo _('Set temporary password to:'); ?></label>
 				<input type=text size=20 name="pw1" id="pw1" /></span>
 			</span><br class=form />
-			<div class=submit><input type=submit value="<?php echo _('Update Info'); ?>"></div>
+			<div class=submit><input type=submit class="primary" value="<?php echo _('Update Info'); ?>"></div>
 		</form>
 
 <?php
@@ -791,7 +796,7 @@ if ($overwriteBody==1) {
 		}
 		echo '</tbody></table>';
 
-		echo '<p><button type=submit name=submit value=submit>'._('Submit').'</button></p>';
+		echo '<p><button type=submit class="primary" name=submit value=submit>'._('Submit').'</button></p>';
 		echo '</form>';
 	} else {
 ?>
@@ -831,7 +836,7 @@ if ($overwriteBody==1) {
 		window.location = "listusers.php?cid="+cid+"&rmode="+rmode;
 	}
 	</script>
-	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=120326"></script>
+	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=121426"></script>
 	<div class="cpmid">
 	<?php
 	echo '<span class="column" style="width:auto;">';
@@ -875,8 +880,8 @@ if ($overwriteBody==1) {
 	?>
 	<form id="qform" method=post action="listusers.php?cid=<?php echo $cid ?>">
 	<?php
-	echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('All'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Non-locked'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('None'), '</button> ';
-	echo '<span class="dropdown">';
+	echo '<span class=nowrap>', _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('All'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Non-locked'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('None'), '</button></span> ';
+	echo '<span class="dropdown nowrap">';
 	echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
 	echo _('With Selected').'</a>';
 	echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">';

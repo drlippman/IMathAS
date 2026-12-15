@@ -151,7 +151,7 @@ if ($overwriteBody==1) { //NO AUTHORITY
 			echo "<form method=\"post\" action=\"diagonetime.php?from=$from&id=" . Sanitize::encodeUrlParam($diag) . "&generate=true\">";
 			echo '<p>Generate <input type="text" size="1" value="1" name="n" /> passwords <br/>';
 			echo 'Allow multi-use within <input type="text" size="1" value="0" name="multi" /> minutes (0 for one-time-only use)</p>';
-			echo '<input type="submit" value="Go" />';
+			echo '<input type="submit" class="primary" value="Go" />';
 			echo '</form>';
 		}
 	} else if (isset($_GET['delete'])) {

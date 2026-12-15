@@ -13,7 +13,7 @@ if (isset($CFG['hooks']['admin/forms'])) {
 	require_once $CFG['hooks']['admin/forms'];
 }
 
-$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
+$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=121426"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=121426"></script>';
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
 
 //call hook, if defined
@@ -458,7 +458,7 @@ switch($action) {
 		$_SESSION['secchallenge'] = bin2hex(random_bytes(16));
 		echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['secchallenge']).'"/>';
 
-		echo "<div class=submit><input type=submit value=Save></div></form>\n";
+		echo "<div class=submit><input type=submit class=\"primary\" value=Save></div></form>\n";
 		if ($action == "newadmin") {
 			require_once "../includes/newusercommon.php";
 			showNewUserValidation("userform", ['group'], ['group' => 'true, min: -1']);
@@ -1508,7 +1508,7 @@ switch($action) {
 		*/
 
 
-		echo "<div class=submit><input type=submit value=",_("Submit"),"></div></form>\n";
+		echo "<div class=submit><input type=submit class=\"primary\" value=",_("Submit"),"></div></form>\n";
 		if ($myrights==100 && $action=='modify' && $line['ancestors'] != '') {
 			echo '<p class=small>'._('Course Ancestors').': '.Sanitize::encodeStringForDisplay($line['ancestors']).'</p>';
 		}
@@ -1567,7 +1567,7 @@ switch($action) {
 			printf('<option value="%d">%s</option>', Sanitize::encodeStringForDisplay($row[0]), Sanitize::encodeStringForDisplay($row[1]));
 		}
 		echo '</select><br/>';
-		echo "<input type=submit value=\"Add LTI Credentials\"></p>\n";
+		echo "<input type=submit class=\"primary\" value=\"Add LTI Credentials\"></p>\n";
 		echo "</form>\n";
 		break;
 	case "delltidomaincred":
@@ -1621,7 +1621,7 @@ switch($action) {
 			echo '>'.Sanitize::encodeStringForDisplay($r[1]).'</option>';
 		}
 		echo '</select><br/>';
-		echo "<input type=submit value=\"Update LTI Credentials\">\n";
+		echo "<input type=submit class=\"primary\" value=\"Update LTI Credentials\">\n";
 		echo "</form>\n";
 		break;
 
@@ -1665,7 +1665,7 @@ switch($action) {
 		echo "Root URL: <input type=text name=\"url\" size=50><br/>\n";
 		require_once "../includes/federationfuncs.php";
 		echo "Secret: <input type=text name=\"secret\" size=40 maxlength=64> ".sprintf(_('(%d to %d characters; use a long random value)'), FED_MIN_SECRET_LENGTH, FED_MAX_SECRET_LENGTH)."<br/>\n";
-		echo "<input type=submit value=\"Add Federation Peer\"></p>\n";
+		echo "<input type=submit class=\"primary\" value=\"Add Federation Peer\"></p>\n";
 		echo "</form>\n";
 		break;
 	case "modfedpeers":
@@ -1693,7 +1693,7 @@ switch($action) {
 		printf("Secret: <input type=text name=\"secret\"  value=\"%s\" size=40 maxlength=64> ",
 			Sanitize::encodeStringForDisplay($row['secret']));
 		echo sprintf(_('(a changed secret must be %d to %d characters)'), FED_MIN_SECRET_LENGTH, FED_MAX_SECRET_LENGTH) . "<br/>\n";
-		echo "<input type=submit value=\"Update Federation Peer\">\n";
+		echo "<input type=submit class=\"primary\" value=\"Update Federation Peer\">\n";
 		echo "</form>\n";
 		break;
 
@@ -1729,7 +1729,7 @@ switch($action) {
 		printf("<form method=post action=\"actions.php?from=%s\">\n", Sanitize::encodeUrlParam($from));
 		echo '<input type=hidden name=action value="addgroup" />';
 		echo "Add new group: <input type=text name=gpname id=gpname size=50><br/>\n";
-		echo "<input type=submit value=\"Add Group\">\n";
+		echo "<input type=submit class=\"primary\" value=\"Add Group\">\n";
 		echo "</form>\n";
 		break;
 	case "delgroup":
@@ -1797,7 +1797,7 @@ switch($action) {
 		echo ' <button type=button onclick="searchgrps()">'._('Search').'</button><br/>';
 		echo '<label for="group">'._('Move teachers to:').'</label> ';
 		echo '<select name="group" id="group" ></select>';
-		echo '<p><button type=submit>'._('Submit').'</button></p>';
+		echo '<p><button type=submit class="primary">'._('Submit').'</button></p>';
 		echo '</form>';
 		break;
 	case "modgroup":
@@ -1832,7 +1832,7 @@ switch($action) {
 			getModGroupForm($id, $grptype, $myrights);
 		}
 
-		echo "<input type=submit value=\"Update Group\">\n";
+		echo "<input type=submit class=\"primary\" value=\"Update Group\">\n";
 		echo "</form>\n";
 		echo '<p></p><p>';
 		printf("<a href=\"forms.php?from=%s&action=mergegroups&id=%d\">%s</a></p>",
@@ -1857,7 +1857,7 @@ switch($action) {
 		echo '<input type=hidden name=action value="entermfa" />';
 		echo '<p><label>Code: <input size=8 name=mfatoken /></label></p>';
 		echo '<p><label><input type=checkbox name=mfatrust /> Do not ask again on this device</label></p>';
-		echo '<p><input type=submit value="Verify Code" /></p>';
+		echo '<p><input type=submit class="primary" value="Verify Code" /></p>';
 		echo '</form>';
 		break;
 	case "findstudent":
@@ -1866,7 +1866,7 @@ switch($action) {
 		echo '<form method="post" action="forms.php?from='.Sanitize::encodeUrlParam($from).'&action=findstudent">';
 		echo '<p><label>',_('Enter all or part of the name, email, or username:'),' ';
 		echo '<input type=text class="pii-mixed" size=20 name=userinfo value="'.Sanitize::encodeStringForDisplay($_POST['userinfo'] ?? '').'"/></label></p>';
-		echo '<input type="submit">';
+		echo '<input type="submit" class="primary">';
 		echo '</form>';
 		if (!empty($_POST['userinfo']) && is_string($_POST['userinfo'])) {
 			$words = preg_split('/\s+/', str_replace(',',' ',trim($_POST['userinfo'])));

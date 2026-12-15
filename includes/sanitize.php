@@ -500,6 +500,23 @@ class Sanitize
 	}
 
 	/**
+	 * Sanitize a width or height, like for an iframe's attributes: a whole
+	 * number, with % if it has one. A px unit is dropped, as are spaces
+	 * (including &nbsp;) around it.
+	 *
+	 * @param $data mixed A variable containing a size, like 600, 100% or 300px.
+	 * @return string|false The sanitized size, or false if it isn't one.
+	 */
+	public static function sizeStyle($data)
+	{
+		$data = trim(str_replace(array('&nbsp;', "\xC2\xA0"), '', (string) $data));
+		if (preg_match('/^(\d{1,5})(%|px)?$/i', $data, $m)) {
+			return $m[1] . ((isset($m[2]) && $m[2] === '%') ? '%' : '');
+		}
+		return false;
+	}
+
+	/**
 	 * Ensure data is a scalar string (guards against array/null inputs).
 	 *
 	 * @param $data mixed A variable expected to be a string.
@@ -706,6 +723,19 @@ class Sanitize
 		if (!is_scalar($unsafeContent)) { return ''; }
 		// pre-signed private file URLs -> URLs signed for the current viewer
 		return signfileurls(myhtmLawed((string)$unsafeContent));
+	}
+
+	/**
+	 * Sanitize OUTGOING question writer HTML, for a question shown on the page
+	 * without its scripts. Like outgoingHtml, but keeps ids, so the question's
+	 * CSS can use them, unless they look like ids the system generates (see
+	 * imas_question_id_allowed).
+	 *
+	 * @param $unsafeContent string The content to sanitize.
+	 * @return string The sanitized content.
+	 */
+	public static function outgoingQuestionHtml($unsafeContent) {
+		return signfileurls(myhtmLawed($unsafeContent, imas_question_htmlawed_config()));
 	}
 
 

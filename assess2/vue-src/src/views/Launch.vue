@@ -83,11 +83,11 @@
         </button>
       </p>
       <p v-if="showReset">
-        {{ $t('launch-resetmsg') }}
+        {{ aInfo.standalone ? $t('launch-resetmsg_stored') : $t('launch-resetmsg') }}
         <br/>
         <button
           type="button"
-          class="secondary"
+          class="secondarybtn"
           @click="doReset"
         >
           {{ $t('launch-doreset') }}
@@ -134,7 +134,7 @@
       </p>
     </div>
     <div v-if="aInfo.hasOwnProperty('prev_attempts') && aInfo.prev_attempts.length > 0" >
-      <summary-gb-score />
+      <summary-gb-score v-if = "!aInfo.standalone" />
       <previous-attempts :caption = "$t('prev-previous_attempts')" />
     </div>
     <div v-else-if="showGbLink" class="pane-body">
@@ -236,7 +236,7 @@ export default {
       return store.assessInfo.can_view_all && !this.aInfo.view_as_stu;
     },
     showReset () {
-      return this.aInfo.is_teacher &&
+      return (this.aInfo.is_teacher || this.aInfo.standalone) &&
         !this.aInfo.view_as_stu &&
         (this.aInfo.has_active_attempt ||
           this.aInfo.prev_attempts.length > 0 ||
@@ -310,7 +310,15 @@ export default {
       actions.endAssess();
     },
     doReset () {
-      actions.loadAssessData(null, true);
+      if (this.aInfo.standalone) {
+        store.confirmObj = {
+          body: 'launch-resetconfirm',
+          ok: 'launch-doreset',
+          action: () => actions.loadAssessData(null, true)
+        };
+      } else {
+        actions.loadAssessData(null, true);
+      }
     },
     updateNewGroup (newMembers) {
       this.newGroupMembers = newMembers;
@@ -321,7 +329,8 @@ export default {
     showUserPrefs () {
       window.GB_show(
         this.$t('lti-userprefs'),
-        store.APIbase + '../admin/ltiuserprefs.php?cid=' + store.cid + '&greybox=true',
+        store.APIbase + '../admin/ltiuserprefs.php?' +
+          (window.basicApp ? 'public=1' : 'cid=' + store.cid) + '&greybox=true',
         800, 'auto', true, 0, 0,
         { label: 'Update Info', func: 'doSubmit' }
       );

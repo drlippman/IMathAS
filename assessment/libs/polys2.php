@@ -171,6 +171,14 @@ function scalepoly2($poly,$c) {
 //polypower2(poly,power)
 //Calculates poly^power
 function polypower2($p,$pow) {
+	if (!is_numeric($pow) || !is_finite($pow) || $pow < 0 || $pow > 100) {
+		echo 'invalid power to polypower2';
+		return array();
+	}
+	$pow = intval($pow);
+	if ($pow == 0) {
+		return array(array(1, 0, 0));
+	}
 	$op = $p;
 	for ($i=1;$i<$pow;$i++) {
 		$op = multpolys2($op,$p);

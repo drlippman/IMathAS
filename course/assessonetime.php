@@ -115,7 +115,7 @@ if (count($allcodes) > 0) {
 echo '<form method=post>';
 echo '<p>'._('Generate new codes').': ';
 echo '<label><input type=text name=genn size=3 /> '._('new codes').'</label>';
-echo '<button type=submit>'._('Generate').'</button>';
+echo '<button type=submit class="primary">'._('Generate').'</button>';
 echo '</form>';
 
 require '../footer.php';

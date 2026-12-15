@@ -81,14 +81,14 @@
         </button>
         <button
           v-if = "canViewScored"
-          class = "secondarybtn"
+          class = "secondary"
           @click = "handleViewScored"
         >
           {{ $t('closed-view_scored') }}
         </button>
         <button
           v-if = "secondaryButton != ''"
-          class = "secondarybtn"
+          class = "secondary"
           @click = "handleSecondary"
         >
           {{ secondaryButton }}

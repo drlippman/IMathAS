@@ -164,7 +164,7 @@ echo '<ul class=nomark>';
 echo ' <li><label><input type=radio name=feature value=none checked />' . _('No work submitted anywhere (work on one question is sufficient)') . '</label>';
 echo ' <li><label><input type=radio name=feature value=allq />' . _('No work submitted on a question that allows it (work required on every question)') . '</label>';
 echo '</ul>';
-echo '<p><button type=button onclick="getresults()">'._('Search').'</button>';
+echo '<p><button type=button class="primary" onclick="getresults()">'._('Search').'</button>';
 echo '<span id=spinner style="display:none;"><img alt="" src="../img/updating.gif"/></span></p>';
 
 echo '<div id="results"></div>';

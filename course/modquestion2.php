@@ -418,7 +418,7 @@ echo '<b>' . Sanitize::encodeStringForDisplay($qdescrip) . '</b> ';
 </p>
 <form method=post action="modquestion2.php?process=true&<?php echo "cid=$cid&aid=" . Sanitize::encodeUrlParam($aid) . "&from=$from";if (isset($_GET['id'])) {echo "&id=" . Sanitize::encodeUrlParam($_GET['id']);}if (isset($_GET['qsetid'])) {echo "&qsetid=" . Sanitize::encodeUrlParam($_GET['qsetid']);} ?>">
 <p><?php echo _("Leave items blank to use the assessment's default values."); ?>
-<input type="submit" value="<?php echo _('Save Settings'); ?>"></p>
+<input type="submit" class="primary" value="<?php echo _('Save Settings'); ?>"></p>
 <?php
 if (!isset($_GET['id']) || $beentaken) {
         ?>
@@ -537,7 +537,7 @@ if (isset($_GET['qsetid'])) { //adding new question
         echo '</div>';
     }
 
-    echo '<div class="submit"><input type="submit" value="' . _('Save Settings') . '"></div>';
+    echo '<div class="submit"><input type="submit" class="primary" value="' . _('Save Settings') . '"></div>';
     echo '</form>';
 }
 

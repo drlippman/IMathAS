@@ -455,7 +455,7 @@ function sizeToCSS($size) {
 	if (is_numeric($size)) {
 		return (1.2*$size + 1) . 'ch';
 	} else {
-		return $size;
+		return Sanitize::sizeStyle($size);
 	}
 }
 

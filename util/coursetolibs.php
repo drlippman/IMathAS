@@ -237,7 +237,7 @@ echo '<p>Rights for new libraries: <select name="librights">
 		<option value="8">Open to all</option>
 		</select></p>';
 
-echo '<input type="submit" value="Go">';
+echo '<input type="submit" class="primary" value="Go">';
 echo '</form>';
 
 require_once "../footer.php";

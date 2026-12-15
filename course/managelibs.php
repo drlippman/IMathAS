@@ -568,12 +568,12 @@ if ($myrights<20) {
 			$page_AdminModeMsg = "";
 		}
 		
-		$page_appliesToMsg = (!$isadmin) ? "(Only applies to your libraries)" : "";
+		$page_appliesToMsg = (!$isadmin) ? "<span class=nowrap>(Only applies to your libraries)</span>" : "";
 	}
 }
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/accessibletree.js?v=112926\"></script>\n";
-$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=112926" type="text/css" />';
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/accessibletree.js?v=121426\"></script>\n";
+$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=121426" type="text/css" />';
 
 /******* begin html output ********/
 require_once "../header.php";
@@ -653,7 +653,7 @@ if ($overwriteBody==1) {
         ?>
 
 		<p>
-			<input type=submit value="Transfer">
+			<input type=submit class="primary" value="Transfer">
 			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
 		</p>
 	</form>
@@ -678,7 +678,7 @@ if ($overwriteBody==1) {
     }
     ?>
 		<p>
-			<input type=submit value="Change Rights">
+			<input type=submit class="primary" value="Change Rights">
 			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
 		</p>
 	</form>
@@ -696,7 +696,7 @@ if ($overwriteBody==1) {
 			<label><input type="radio" name="sortorder" value="1"/> Alphabetical</label>
 		</span><br class=form>
 		<p>
-			<input type=submit value="Change Sort Order">
+			<input type=submit class="primary" value="Change Sort Order">
 			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
 		</p>
 	</form>
@@ -716,7 +716,7 @@ if ($overwriteBody==1) {
 		</span><br class=form>
 
 		<p>
-			<input type=submit value="Set Parent">
+			<input type=submit class="primary" value="Set Parent">
 			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
 		</p>
 	</form>
@@ -758,7 +758,7 @@ if ($overwriteBody==1) {
 			<input type=button value="Select Library" onClick="libselect()">
 		</span><br class=form>
 		<div class=submit>
-			<input type=submit value="Save Changes">
+			<input type=submit class="primary" value="Save Changes">
 			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
 		</div>
 	</form>

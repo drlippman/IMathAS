@@ -119,6 +119,7 @@ import Icons from '@/components/widgets/Icons.vue';
 import QuestionHelps from '@/components/question/QuestionHelps.vue';
 import ShowworkInput from '@/components/ShowworkInput.vue';
 import { pauseVideos } from '@/components/pauseVideos';
+import { partTriesMax } from '@/partTries';
 
 export default {
   name: 'Question',
@@ -199,7 +200,7 @@ export default {
          this.questionData.status === 'attempted'
         ) &&
         (this.questionData.try > 0 ||
-          this.questionData.hasOwnProperty('tries_remaining_range')) &&
+          this.questionData.some_parts_tried) &&
         this.questionData.withdrawn === 0
       );
     },
@@ -330,7 +331,6 @@ export default {
         });
     },
     disableOutOfTries () {
-      const trymax = this.questionData.tries_max;
       let qpartcount = 0;
       for (const pkey in this.questionData.jsparams) {
         if (pkey.match(/^\d+$/)) {
@@ -339,7 +339,7 @@ export default {
       }
       for (const pn in this.questionData.parts) {
         var regex;
-        if (this.questionData.parts[pn].try >= trymax && this.questionData.answeights[pn] > 0) {
+        if (this.questionData.parts[pn].try >= partTriesMax(this.questionData, pn) && this.questionData.answeights[pn] > 0) {
           // out of tries - disable inputs
           if (Object.keys(this.questionData.parts).length === 1 && qpartcount > 1) {
             // Only one "part" listed, but multiple input boxes.
@@ -432,7 +432,7 @@ export default {
               const pn = match[2] % 1000;
               if (!qData.parts.hasOwnProperty(pn) || qData.parts[pn].try === 0) {
                 hasuntried = true;
-              } else if (qData.parts[pn].try < qData.tries_max &&
+              } else if (qData.parts[pn].try < partTriesMax(qData, pn) &&
                 qData.parts[pn].hasOwnProperty('rawscore') &&
                 qData.parts[pn].rawscore < 1
               ) {

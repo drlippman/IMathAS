@@ -42,7 +42,7 @@ export default {
         store.assessInfo.hasOwnProperty('questions') &&
         this.qdata.hasOwnProperty('score') &&
         (this.qdata.try > 0 ||
-          this.qdata.hasOwnProperty('tries_remaining_range')) &&
+          this.qdata.some_parts_tried) &&
         this.qdata.withdrawn === 0
       );
     },

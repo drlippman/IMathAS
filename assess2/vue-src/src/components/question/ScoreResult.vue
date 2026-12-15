@@ -79,6 +79,7 @@
 <script>
 import { store, actions } from '@/basicstore';
 import Icons from '@/components/widgets/Icons.vue';
+import { partTriesMax } from '@/partTries';
 
 export default {
   name: 'ScoreResult',
@@ -137,7 +138,7 @@ export default {
               incorrect++; // only count as totally incorrect if 0
             }
             if (firstincorrect < 0 && !this.qdata.parts[i].req_manual) {
-              if (this.qdata.parts[i].try < this.qdata.tries_max) {
+              if (this.qdata.parts[i].try < partTriesMax(this.qdata, i)) {
                 firstincorrect = i;
               } else {
                 firstincorrect = -1; // note there's an incorrect part, but don't indicate specific part

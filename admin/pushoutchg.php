@@ -67,7 +67,7 @@ if ($myrights==100) {
    	   echo '<p><input type="checkbox" name="quesset" value="1"/> Push out individual question settings (points and attempts).  Does not affect defaults, or overwrite questions that already have per-question points or attempts set.</p>';
    	   echo '<p><input type="checkbox" name="instr" value="1"/> Push out assessment intro/instructions</p>';
 	   echo '<p><input type="checkbox" name="caltag" value="1"/> Push out calendar tags</p>';
-   	   echo '<p><input type="submit" name="submit" value="Submit"/></p>';
+   	   echo '<p><input type="submit" class="primary" name="submit" value="Submit"/></p>';
    	   echo '</form>';
    }
 } else {

@@ -328,9 +328,18 @@ function numfuncGenerateTestpoints($variables, $domain = '') {
                 $tps[$i][$j] = $fromto[$j][0];
             }
         } else if (!empty($fromto[$j][2])) { // integers
-            if ($fromto[$j][1] - $fromto[$j][0] > 200) {
+            if ($fromto[$j][0] > $fromto[$j][1]) {
+                $tmp = $fromto[$j][0];
+                $fromto[$j][0] = $fromto[$j][1];
+                $fromto[$j][1] = $tmp;
+            }
+            if (!is_nicenumber($fromto[$j][0]) || !is_nicenumber($fromto[$j][1])) {
                 for ($i = 0; $i < 20; $i++) {
-                    $tps[$i][$j] = rand($fromto[$j][0], $fromto[$j][1]);
+                    $tps[$i][$j] = 0;
+                }
+            } else if ($fromto[$j][1] - $fromto[$j][0] > 200) {
+                for ($i = 0; $i < 20; $i++) {
+                    $tps[$i][$j] = rand((int)$fromto[$j][0], (int)$fromto[$j][1]);
                 }
             } else {
                 $allbetween = range($fromto[$j][0], $fromto[$j][1]);

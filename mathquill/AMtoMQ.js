@@ -218,10 +218,10 @@ var AMQsymbols = [
 //commands with argument
 AMQsqrt, AMQroot, AMQfrac, AMQdiv, AMQover, AMQsub, AMQsup,
 {input:"Sqrt", tag:"msqrt", output:"sqrt", ttype:UNARY},
-{input:"hat", tag:"mover", ttype:UNARY, acc:true},
+{input:"hat", tag:"mover", ttype:UNARY, tex:"widehat", acc:true},
 {input:"bar", tag:"mover", tex:"overline", ttype:UNARY, acc:true},
 {input:"vec", tag:"mover", ttype:UNARY, acc:true},
-{input:"tilde", tag:"mover", ttype:UNARY, acc:true},
+{input:"tilde", tag:"mover", ttype:UNARY, tex:"widetilde", acc:true},
 {input:"dot", tag:"mover",  ttype:UNARY, acc:true},
 {input:"mathbb", tag:"mstyle", ttype:UNARY},
 {input:"ddot", tag:"mover", ttype:UNARY, acc:true},
@@ -862,7 +862,7 @@ function MQtoAM(tex,display) {
 	tex = tex.replace(/\\cdot/g,'*');
 	tex = tex.replace(/\\infty/g,' oo ').replace(/-\s+oo/g, '-oo');
 	tex = tex.replace(/\\nthroot/g,'root');
-  tex = tex.replace(/\\overline/g,'bar');
+  tex = tex.replace(/\\overline/g,'bar').replace(/\\widehat/g,'hat').replace(/\\widetilde/g,'tilde');
   tex = tex.replace(/\\mid/g,'|');
 	tex = tex.replace(/\\/g,' ');
 	tex = tex.replace(/sqrt\[(.*?)\]/g,'root($1)');

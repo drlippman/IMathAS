@@ -53,14 +53,14 @@ if ($foundUserId) {
     ?>
 <!DOCTYPE html>
 <html lang="en"><head><title><?php echo _('Signing in...'); ?></title>
-<script type="text/javascript" src="<?php echo $staticroot; ?>/javascript/jstz_min.js?v=102226"></script>
+<script type="text/javascript" src="<?php echo $staticroot; ?>/javascript/jstz_min.js?v=121426"></script>
 </head>
 <body>
 <form id="googleLoginBridge" method="post" action="<?php echo Sanitize::encodeStringForDisplay($returnTo); ?>">
 <input type="hidden" name="googleLoginToken" value="<?php echo Sanitize::encodeStringForDisplay($token); ?>">
 <input type="hidden" id="tzoffset" name="tzoffset" value="">
 <input type="hidden" id="tzname" name="tzname" value="">
-<noscript><button type="submit"><?php echo _('Continue'); ?></button></noscript>
+<noscript><button type="submit" class="primary"><?php echo _('Continue'); ?></button></noscript>
 </form>
 <script type="text/javascript">
 var thedate = new Date();

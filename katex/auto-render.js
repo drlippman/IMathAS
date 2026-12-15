@@ -138,6 +138,18 @@ var normalizemathunicode = function(str) {
     str = str.replace(/degree\s+s\b/g,'degree');
 	return str;
 }
+// the TeX katex is given for math in format "asciimath" or "tex"
+var katexTeX = function(data, format) {
+    var math = normalizemathunicode(data);
+    if (format == "asciimath") {
+    	    math = "\\displaystyle "+AMTparseAMtoTeX(math);
+    } else if (math.indexOf("\\displaystyle")==-1) {
+    	    math = "\\displaystyle "+math;
+    }
+    math = math.replace(/\$/g,'\\$');
+    //bit of a hack since katex can't handle the alignment pieces of matrices
+    return math.replace(/matrix}{[clr]+}/,'matrix}');
+};
 var renderMathInText = function(text, delimiters) {
     var data = splitWithDelimiters(text, delimiters);
 
@@ -148,16 +160,8 @@ var renderMathInText = function(text, delimiters) {
             fragment.appendChild(document.createTextNode(data[i].data.replace("\\`","`")));
         } else {
             var span = document.createElement("span");
-            var math = normalizemathunicode(data[i].data);
-            if (data[i].format == "asciimath") {
-            	    math = "\\displaystyle "+AMTparseAMtoTeX(math);
-            } else if (math.indexOf("\\displaystyle")==-1) {
-            	    math = "\\displaystyle "+math;
-            }
-            math = math.replace(/\$/g,'\\$');
             try {
-            	//bit of a hack since katex can't handle the alignment pieces of matrices
-                katex.render(math.replace(/matrix}{[clr]+}/,'matrix}'), span, {
+                katex.render(katexTeX(data[i].data, data[i].format), span, {
                     displayMode: data[i].display
                 });
                 if (data[i].format == "asciimath") {
@@ -253,6 +257,11 @@ var renderMathInElement = function(elem, options) {
 };
 
 window.renderMathInElement = renderMathInElement;
+// AsciiMath to KaTeX's HTML, as the page shows it, for sandboxed jsxgraph
+// boards (qsbMath in AMhelpers2.js). Throws if it can't be rendered.
+window.katexAsciiMathToString = function (str) {
+  return katex.renderToString(katexTeX(String(str), "asciimath"), {displayMode: false});
+};
 window.rendermathnode = function (node, callback) {
   renderMathInElement(node);
   if(typeof callback=='function'){callback();}

@@ -286,7 +286,7 @@ echo '</select></label>';
 echo '</p>';
 echo '<p><button type="button" id="addnewrule">'._('Add Rule').'</button></p>';
 echo '<p class="noticetext" id="err"></p>';
-echo '<p><button type="submit">'._('Save Changes').'</button></p>';
+echo '<p><button type="submit" class="primary">'._('Save Changes').'</button></p>';
 echo '</form>';
 
 require_once '../footer.php';

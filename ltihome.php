@@ -370,7 +370,7 @@ if (!empty($createcourse)) {
 			$value = Sanitize::encodeStringForDisplay($value);
 			echo '<input type="hidden" name="'.$key.'" value="'.$value.'" />';
 		}
-		echo '<input type="submit" value="'._('Continue').'" />';
+		echo '<input type="submit" class="primary" value="'._('Continue').'" />';
 		echo '</form></body></html>';
 		exit;
 	}
@@ -456,7 +456,7 @@ if (!$hascourse || isset($_GET['chgcourselink'])) {
 
 	echo '</select>';
 	echo '<p id="termsbox" style="display:none;">'.sprintf(_('This course has special %s Terms of Use %s.  By copying this course, you agree to these terms.'),'<a id="termsurl">','</a>').'</p>';
-	echo '<input type="Submit" value="'._('Link Course').'"/>';
+	echo '<input type="Submit" class="primary" value="'._('Link Course').'"/>';
 	echo "<p>".sprintf(_("If you want to create a new course, log directly into %s to create new courses"),$installname)."</p>";
 	echo '</form>';
 } else if (!$hasplacement || isset($_GET['chgplacement'])) {
@@ -498,7 +498,7 @@ if (!$hascourse || isset($_GET['chgcourselink'])) {
 		echo '</optgroup>';
 	}
 	echo '</select>';
-	echo '<input type="Submit" value="'._('Make Placement').'"/>';
+	echo '<input type="Submit" class="primary" value="'._('Make Placement').'"/>';
 	echo "<p>".sprintf(_('If you want to create new assessments, log directly into %s'),$installname)."</p>";
     echo "<p>".sprintf(_('Your LMS course is currently linked with %s course ID %d. '),$installname, $cid);
     echo sprintf(_("If your LMS course is linked with the wrong course on %s, "),$installname);

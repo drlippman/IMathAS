@@ -165,9 +165,22 @@ function randsfrom($lst, $n, $ord = 'def') {
     if (!is_array($lst)) {
         $lst = listtoarray($lst);
     }
+    if (count($lst) == 0) {
+        echo "randsfrom: empty list";
+        return [];
+    }
+    if (!is_nicenumber($n)) {
+        echo "randsfrom: invalid n";
+        return [];
+    }
     $n = floor($n);
     if ($n <= 0) {
         echo "randsfrom: need n &gt; 0";
+        return [];
+    }
+    if ($n > 1e4) {
+        echo 'Error with randsfrom: $n too large';
+        return [];
     }
     $r = [];
     for ($i = 0; $i < $n; $i++) {
@@ -191,16 +204,22 @@ function randkeysfrom($lst, $n = 1) {
         echo "randkeysfrom expects an array";
         return 1;
     }
-    $n = floor($n);
-    if ($n <= 0) {
-        echo "randkeysfrom: need n &gt; 0";
-    }
-    if ($n > count($lst)) {
-        echo "randskeyfrom: need n &le; number of elements in array";
-    }
     if (count($lst) == 0) {
         echo 'cannot pick randkeysfrom empty array';
         return '';
+    }
+    if (!is_nicenumber($n)) {
+        echo "randkeysfrom: need n &gt; 0";
+        return [];
+    }
+    $n = floor($n);
+    if ($n <= 0) {
+        echo "randkeysfrom: need n &gt; 0";
+        return [];
+    }
+    if ($n > count($lst)) {
+        echo "randskeyfrom: need n &le; number of elements in array";
+        $n = count($lst);
     }
     return $GLOBALS['RND']->array_rand($lst, $n);
 }
@@ -260,8 +279,14 @@ function nonzerorand($min, $max) {
     if ($min == 0 && $max == 0) {
         return 0;
     }
+    $cnt = 0;
     do {
         $ret = $GLOBALS['RND']->rand($min, $max);
+        $cnt++;
+        if ($cnt > 1000) {
+            echo "Error in nonzerorand - not able to find valid value";
+            break;
+        }
     } while ($ret == 0);
     return $ret;
 }
@@ -321,8 +346,14 @@ function nonzerorands($min, $max, $n = 0, $ord = 'def') {
     }
     $r = [];
     for ($i = 0; $i < $n; $i++) {
+        $cnt = 0;
         do {
             $r[$i] = $GLOBALS['RND']->rand($min, $max);
+            $cnt++;
+            if ($cnt > 1000) {
+                echo "Error in nonzerorands - not able to find valid value";
+                break;
+            }
         } while ($r[$i] == 0);
     }
     if ($ord == 'inc') {
@@ -339,7 +370,19 @@ function nonzerorrands($min, $max, $p = 0, $n = 0, $ord = 'def') {
         echo "nonzerorrands expects 4 arguments";
         return $min;
     }
+    if (!is_nicenumber($n)) {
+        echo 'Error with nonzerorrands: invalid $n';
+        return [];
+    }
     $n = floor($n);
+    if ($n <= 0) {
+        echo "nonzerorrands: need n &gt; 0";
+        return [];
+    }
+    if ($n > 1e4) {
+        echo 'Error with nonzerorrands: $n too large';
+        return [];
+    }
     list($min, $max) = checkMinMax($min, $max, false, 'nonzerorrands');
 
     if ($p <= 0) {
@@ -352,15 +395,7 @@ function nonzerorrands($min, $max, $p = 0, $n = 0, $ord = 'def') {
     }
 
     $rn = max(0, getRoundNumber($p), getRoundNumber($min));
-    $n = floor($n);
     $r = [];
-    if ($n <= 0) {
-        echo "nonzerorrands: need n &gt; 0";
-    }
-    if ($n > 1e4) {
-        echo 'Error with nonzerorrands: $n too large';
-        return [];
-    }
     for ($i = 0; $i < $n; $i++) {
         $cnt = 0;
         do {
@@ -389,6 +424,19 @@ function diffrands($min, $max, $n = 0, $ord = 'def') {
         echo "diffrands expects 3 arguments";
         return $min;
     }
+    if (!is_nicenumber($n)) {
+        echo 'Error with diffrands: invalid $n';
+        return [];
+    }
+    $n = floor($n);
+    if ($n <= 0) {
+        echo "diffrands: need n &gt; 0";
+        return [];
+    }
+    if ($n > 1e4) {
+        echo 'Error with diffrands: $n too large';
+        return [];
+    }
     list($min, $max) = checkMinMax($min, $max, true, 'diffrands');
     if ($max == $min) {
         echo "diffrands: Need min&lt;max";
@@ -399,15 +447,6 @@ function diffrands($min, $max, $n = 0, $ord = 'def') {
 			echo "diffrands: min-max not far enough for n requested";
 		}
 	}*/
-
-    $n = floor($n);
-    if ($n <= 0) {
-        echo "diffrands: need n &gt; 0";
-    }
-    if ($n > 1e4) {
-        echo 'Error with diffrands: $n too large';
-        return [];
-    }
     if ($n < .1 * ($max - $min)) {
         $out = array();
         $cnt = 0;
@@ -444,8 +483,16 @@ function diffrrands($min, $max, $p = 0, $n = 0, $ord = 'def', $nonzero = false) 
         echo "diffrrands expects 4 arguments";
         return $min;
     }
+    if (!is_nicenumber($n)) {
+        echo 'Error with diffrrands: invalid $n';
+        return [];
+    }
     $n = floor($n);
     list($min, $max) = checkMinMax($min, $max, false, 'diffrrands');
+    if ($n <= 0) {
+        echo "diffrrands: need n &gt; 0";
+        return [];
+    }
     if ($n > 1e4) {
         echo 'Error with diffrrands: $n too large';
         return [];
@@ -454,10 +501,6 @@ function diffrrands($min, $max, $p = 0, $n = 0, $ord = 'def', $nonzero = false) 
     if ($p <= 0) {
         echo "Error with diffrrands: need to set positive step size";
         return array_fill(0, $n, $min);
-    }
-    $n = floor($n);
-    if ($n <= 0) {
-        echo "diffrrands: need n &gt; 0";
     }
 
     $maxi = floor(($max - $min) / $p + 1e-12);
@@ -521,23 +564,28 @@ function nonzerodiffrands($min, $max, $n = 0, $ord = 'def', $nowarn = false) {
         echo "nonzerodiffrands expects 3 arguments";
         return $min;
     }
+    if (!is_nicenumber($n)) {
+        echo 'Error with nonzerodiffrands: invalid $n';
+        return [];
+    }
+    $n = floor($n);
+    if ($n <= 0) {
+        echo "nonzerodiffrands: need n &gt; 0";
+        return [];
+    }
+    if ($n > 1e4) {
+        echo 'Error with nonzerodiffrands: $n too large';
+        return [];
+    }
     list($min, $max) = checkMinMax($min, $max, true, 'nonzerodiffrands');
     if ($max == $min) {
         echo "nonzerodiffrands: Need min&lt;max";
         return array_fill(0, $n, $min);
     }
-    $n = floor($n);
-    if ($n <= 0) {
-        echo "nonzerodiffrands: need n &gt; 0";
-    }
     if ($n > $max - $min + 1 || ($min * $max <= 0 && $n > $max - $min)) {
         if ($GLOBALS['myrights'] > 10 && !$nowarn) {
             echo "nonzerodiffrands: min-max not far enough for n requested";
         }
-    }
-    if ($n > 1e4) {
-        echo 'Error with nonzerodiffrands: $n too large';
-        return [];
     }
 
     if ($n < .1 * ($max - $min)) {
@@ -602,6 +650,9 @@ function jointshuffle($a1, $a2) {  //optional third & fourth params $n1 and $n2
     }
     if (count($a1) != count($a2)) {
         echo "jointshuffle should be called with two arrays of equal length";
+        return [$a1, $a2];
+    }
+    if (count($a1) == 0) {
         return [$a1, $a2];
     }
     $r = $GLOBALS['RND']->array_rand($a1, count($a1));
@@ -709,7 +760,15 @@ function randcountry() {
 
 function randnames($n = 1, $gender = 2) {
     global $namearray;
+    if (!is_nicenumber($n)) {
+        echo 'Error with randnames: invalid $n';
+        return [];
+    }
     $n = floor($n);
+    if ($n <= 0 || $n > 1e4) {
+        echo 'Error with randnames: invalid $n';
+        return [];
+    }
     if ($n == 1) {
         if ($gender == 2) {
             $gender = $GLOBALS['RND']->rand(0, 1);

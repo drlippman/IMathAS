@@ -582,9 +582,9 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		$_SESSION['coursetheme'] = $coursetheme;
 		$_SESSION['isteacher'] = $isteacher;
 		if ($isteacher || $istutor) {
-			$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=120926"></script>';
+			$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=121426"></script>';
 			require_once "../includes/rubric.php";
-			$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
+			$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=121426"></script>';
 			if ($_SESSION['useed']!=0) {
 				$placeinhead .= '<script type="text/javascript"> initeditor("divs","fbbox",null,true);</script>';
 			}
@@ -758,6 +758,11 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			}
 			echo '</p>';
 		}
+		// section dates are the base dates for this student
+		require_once "../includes/sectiondates.php";
+		$secv = applySectionAssessDates($cid, $line['assessmentid'], getStudentSection($cid, $get_uid),
+			array('startdate'=>$line['startdate'], 'enddate'=>$line['enddate'], 'LPcutoff'=>$line['LPcutoff']));
+		$line['startdate'] = $secv['startdate']; $line['enddate'] = $secv['enddate']; $line['LPcutoff'] = $secv['LPcutoff'];
 		$saenddate = $line['enddate'];
 		unset($exped);
 

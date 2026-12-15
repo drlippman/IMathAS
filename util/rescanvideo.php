@@ -48,6 +48,6 @@ echo _('If there is a video used in an assessment summary, assessment intro, or 
 echo _('Note that for videos added as help to questions, you should remove and re-add the video to trigger a re-scan and update the caption flag on the question.');
 echo '</p>';
 echo '<p><label>'._('Video to rescan:').' <input name=video size=30 /></label></p>';
-echo '<p><button type=submit>'._('Add Video to Queue').'</button></p>';
+echo '<p><button type=submit class="primary">'._('Add Video to Queue').'</button></p>';
 echo '</form>';
 require '../footer.php';

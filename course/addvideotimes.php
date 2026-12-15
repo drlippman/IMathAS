@@ -474,7 +474,7 @@ echo '<button type="button" class="linkbutton" onclick="addsegat(' . $n . '); re
 
 echo '<div class="vidsegblock">';
 echo '<label>'._('Remainder of video segment title (if any):').' <input type="text" size="20" name="finalseg" value="' . Sanitize::encodeStringForDisplay($finalsegtitle) . '"/></label></div>';
-echo '<p><button type="submit">'._('Submit').'</button></p>';
+echo '<p><button type="submit" class="primary">'._('Submit').'</button></p>';
 echo '<p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>';
 echo '<p><button type="submit" name="clearall" value=1 onclick="return confirm(\'Are you SURE? This will delete ALL defined cues.\')">Reset All Cues</button></p>';
 echo '</form>';

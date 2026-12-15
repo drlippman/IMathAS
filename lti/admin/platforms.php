@@ -186,7 +186,7 @@ echo '<li><label>'._('Token URL:').' <input name=other_tokenurl size=50/></label
 echo '<li><label>'._('Authentication / OIDC Authorization URL:').' <input name=other_authurl size=50/></label></li>';
 echo '<li><label>'._('The u= from the OpenID Connect URL from above put in the LMS:').' <input size=15 name=other_uniqid value="'.Sanitize::encodeStringForDisplay($uniqid).'" /></label></li>';
 echo '</ul>';
-echo '<button type=submit>'._('Add Platform').'</button></p>';
+echo '<button type=submit class="primary">'._('Add Platform').'</button></p>';
 echo '</div>';
 
 // Canvas
@@ -241,7 +241,7 @@ if (empty($CFG['LTI']['autoreg'])) {
 
     echo '<input type="hidden" name=canvas_uniqid value="" />';
 
-    echo '<button type=submit>'._('Add Platform').'</button></p>';
+    echo '<button type=submit class="primary">'._('Add Platform').'</button></p>';
 }
 echo '</div>';
 
@@ -268,7 +268,7 @@ if ($bbclientid === false && $myrights == 100) {
   echo '<li><label>'._('OIDC auth request endpoint:').' <input name=bb_authurl size=50/></label></li>';
   echo '<input type="hidden" name=bb_uniqid value="" />';
   echo '</ul>';
-  echo '<button type=submit>'._('Add Blackboard').'</button></p>';
+  echo '<button type=submit class="primary">'._('Add Blackboard').'</button></p>';
 } else if ($bbclientid === false) {
   echo '<p>'._('This site is not yet set up for BlackBoard integration').'</p>';
 } else {
@@ -409,7 +409,7 @@ echo '<li><label>'._('Access token URL:').' <input name=moodle_tokenurl size=50/
 echo '<li><label>'._('Authentication request URL:').' <input name=moodle_authurl size=50/></label></li>';
 echo '</ul>';
 echo '<input type="hidden" name=moodle_uniqid value="" />';
-echo '<button type=submit>'._('Add Platform').'</button></p>';
+echo '<button type=submit class="primary">'._('Add Platform').'</button></p>';
 echo '</div>';
 if ($myrights < 100) {
     echo '<p>'._('Note: Platforms are not associated with a group until the first launch from the LMS, so your added platform may not show your group name here until that happens.').'</p>';

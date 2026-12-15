@@ -14,7 +14,7 @@ if (viteMajorVersion < 8) {
   throw new Error(`This config requires Vite 8 or higher (found ${viteVersion}).`);
 }
 
-function stripHashes() {
+function stripHashes(outName = 'vue') {
   /*
   This is a stupid hack.  I want to use query string for cache busting
   rather than file names, so I can git commit the build files more easily.
@@ -25,8 +25,8 @@ function stripHashes() {
   return {
     name: 'strip-hashes',
     closeBundle(options, bundle) {
-      const distPath = path.resolve(__dirname, '../vue/');
-      const manifestPath = path.resolve(__dirname, '../vue/.vite/manifest.json');
+      const distPath = path.resolve(__dirname, '../' + outName + '/');
+      const manifestPath = path.resolve(__dirname, '../' + outName + '/.vite/manifest.json');
 
       if (!fs.existsSync(manifestPath)) {
         return;
@@ -104,7 +104,43 @@ function updatePhpFiles() {
   };
 }
 
+function updateBasicPhpFile() {
+  /*
+  The standalone basic app build: update basic.php with the new cache-breaking hashes
+  and remove the copied html entry file.
+  */
+  return {
+    name: 'update-basic-php-file',
+    closeBundle() {
+      const manifestPath = path.resolve(__dirname, '../vue-basic/.vite/manifest.json');
+      if (!fs.existsSync(manifestPath)) {
+        return;
+      }
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+      const jsFile = manifest['index-basic.html'].file;
+      const legacyJsFile = manifest['index-basic-legacy.html'].file;
+      const cssFile = manifest['style.css'].file;
+      const phpPath = path.resolve(__dirname, '../basic.php');
+      let phpContent = fs.readFileSync(phpPath, 'utf-8');
+      phpContent = phpContent.replace(/js\/(index-basic\.js\?v=[\w-]+|index-basic-[\w-]{8}\.js)/g, jsFile)
+                            .replace(/js\/(index-basic-legacy\.js\?v=[\w-]+|index-basic-legacy-[\w-]{8}\.js)/g, legacyJsFile)
+                            .replace(/css\/(style\.css\?v=[\w-]+|style-[\w-]{8}\.css)/g, cssFile);
+      fs.writeFileSync(phpPath, phpContent);
+      const html = path.resolve(__dirname, '../vue-basic/index-basic.html');
+      if (fs.existsSync(html)) {
+        fs.unlinkSync(html);
+      }
+      console.log('✓ basic.php updated with new asset hashes');
+    }
+  };
+}
+
 export default defineConfig(({ mode }) => {
+  // `vite build --mode basic` builds the standalone stateless practice app:
+  // same views/components, but with the store swapped for basicstore-standalone.js
+  if (mode === 'basic') {
+    return basicConfig();
+  }
   const isProduction = mode === 'production';
   const env = loadEnv(mode, process.cwd(), 'VUE_APP_');
 
@@ -136,6 +172,12 @@ export default defineConfig(({ mode }) => {
       dedupe: ['vue']
     },
     
+    // Only scan the real entry pages for dependencies; otherwise the dev server
+    // also crawls index-basic.html (the standalone app) and its store.
+    optimizeDeps: {
+      entries: ['index.html', 'gbviewassess.html']
+    },
+
     // Output directory
     build: {
       outDir: path.resolve(__dirname, '../vue'),
@@ -178,3 +220,51 @@ export default defineConfig(({ mode }) => {
     },
   };
 });
+
+function basicConfig() {
+  const env = loadEnv('basic', process.cwd(), 'VUE_APP_');
+  return {
+    envPrefix: "VUE_APP_",
+    plugins: [
+      vue(),
+      legacy({ targets: ["defaults", "not IE 11"] }),
+      updateBasicPhpFile(),
+      stripHashes('vue-basic')
+    ],
+    resolve: {
+      // order matters: the specific store alias must come before '@'
+      alias: [
+        { find: '@/basicstore', replacement: path.resolve(__dirname, './src/basicstore-standalone.js') },
+        { find: '@', replacement: path.resolve(__dirname, './src') }
+      ],
+      dedupe: ['vue']
+    },
+    build: {
+      outDir: path.resolve(__dirname, '../vue-basic'),
+      emptyOutDir: true,
+      cssCodeSplit: false,
+      manifest: true,
+      rolldownOptions: {
+        input: {
+          'index-basic': path.resolve(__dirname, 'index-basic.html')
+        },
+        output: {
+          entryFileNames: `js/[name].js?v=[hash]`,
+          chunkFileNames: `js/[name].js?v=[hash]`,
+          assetFileNames: `css/[name].[ext]?v=[hash]`
+        }
+      }
+    },
+    base: './',
+    server: {
+      port: 8080,
+      hmr: true,
+      proxy: env.VUE_APP_PROXY ? {
+        '^/(?!src|node_modules|@vite|@fs|@id|__|index-basic.html).*': {
+          target: env.VUE_APP_PROXY,
+          changeOrigin: true
+        }
+      } : undefined
+    }
+  };
+}

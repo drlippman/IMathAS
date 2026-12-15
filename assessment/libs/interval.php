@@ -85,7 +85,7 @@ function linegraph($intvs) {
 	if ($_SESSION['graphdisp']==0) {
 		return $alt;
 	} else {
-		return "<embed type='image/svg+xml' align='middle' width='$settings[3]' height='$settings[4]' src='{$GLOBALS['imasroot']}/javascript/d.svg' script='$commands' />\n";
+		return "<embed type='image/svg+xml' align='middle' width='" . (is_numeric($settings[3]) ? $settings[3] : 300) . "' height='" . (is_numeric($settings[4]) ? $settings[4] : 70) . "' src='{$GLOBALS['imasroot']}/javascript/d.svg' script='" . Sanitize::encodeStringForDisplay($commands) . "' />\n";
 	}
 
 }
@@ -106,6 +106,12 @@ function linegraphbrackets($intvs) {
 	$alt = "Line Graph from {$settings[0]} to {$settings[1]}. ";
 	$commands .= 'axes('.$settings[2].',1,1,0,0,1,"off"); stroke="blue"; strokewidth=2;';
 	foreach ($intvs as $intv) {
+		$intv = str_replace(' ','',$intv);
+		$parts = explode(',',$intv);
+		if (count($parts) != 2 || strlen($parts[0]) < 2 || strlen($parts[1]) < 2) { continue; }
+		$min = substr($parts[0],1);
+		$max = substr($parts[1],0,strlen($parts[1])-1);
+		if (($min!='-oo' && !is_numeric($min)) || ($max!='oo' && $max!='+oo' && !is_numeric($max))) { continue; }
 		$commands .= 'line([';
 		$intv = str_replace(' ','',$intv);
 		$parts = explode(',',$intv);
@@ -113,6 +119,7 @@ function linegraphbrackets($intvs) {
 		$min = substr($parts[0],1);
 		$esym = substr($parts[1],-1);
 		$max = substr($parts[1],0,strlen($parts[1])-1);
+
 		if ($min=='-oo' || $min<$settings[0]) {
 			$commands .= $settings[0];
 		} else {
@@ -126,6 +133,7 @@ function linegraphbrackets($intvs) {
 		}
 		$commands .= ',0]);';
 		$alt .= "Line from $min to $max";
+
 		if ($min=='-oo' || $min<$settings[0]) {
 			$offlitt = $settings[0] + .1;
 			$commands .= 'marker="arrow";';
@@ -161,7 +169,7 @@ function linegraphbrackets($intvs) {
 	if ($_SESSION['graphdisp']==0) {
 		return $alt;
 	} else {
-		return "<embed type='image/svg+xml' align='middle' width='$settings[3]' height='$settings[4]' src='{$GLOBALS['imasroot']}/javascript/d.svg' script='$commands' />\n";
+		return "<embed type='image/svg+xml' align='middle' width='" . (is_numeric($settings[3]) ? $settings[3] : 300) . "' height='" . (is_numeric($settings[4]) ? $settings[4] : 70) . "' src='{$GLOBALS['imasroot']}/javascript/d.svg' script='" . Sanitize::encodeStringForDisplay($commands) . "' />\n";
 	}
 
 }

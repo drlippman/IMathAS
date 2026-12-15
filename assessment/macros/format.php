@@ -278,15 +278,19 @@ function round_instring($str, $d = 0) {
     }, $str);
 }
 function prettysmallnumber($n, $space = false) {
-    if (abs($n) < .01) {
-        $a = explode("E", $n);
-        if (count($a) == 2) {
+    if (is_numeric($n) && abs($n) < .01) {
+        $a = explode("E", strtoupper((string)$n));
+        if (count($a) == 2 && is_numeric($a[0]) && is_numeric($a[1])) {
+            $zeros = (int)(-$a[1] - 1);
+            if ($zeros < 0 || $zeros > 1000) {
+                return $n;
+            }
             if ($n < 0) {
                 $sign = '-';
             } else {
                 $sign = '';
             }
-            $n = str_repeat("0", -$a[1] - 1) . str_replace('.', '', abs($a[0]));
+            $n = str_repeat("0", $zeros) . str_replace('.', '', abs($a[0]));
             if ($space) {
                 $n = preg_replace('/(\d{3})/', '$1&thinsp;', $n);
             }
@@ -344,10 +348,18 @@ function prettysigfig($aarr, $sigfig, $comma = ',', $choptrailing = false, $orsc
         } else {
             $sign = '';
         }
+        if (!is_nicenumber($sigfig) || $sigfig < -1000 || $sigfig > 100) {
+            $out[] = $a;
+            continue;
+        }
         $loga = log10($a);
         $v = floor(-$loga - 1e-12);
         if ($v + $sigfig <= 0) {
             $multof3 = floor(- ($v + $sigfig) / 3);
+            if ($multof3 > 1000) {
+                $out[] = $a;
+                continue;
+            }
             $tmp = round($a / pow(10, $multof3 * 3), $v + $sigfig + $multof3 * 3);
             $a = number_format($tmp, 0, '.', $comma) . str_repeat($comma . '000', $multof3);
             if ($sigfigbar) {
@@ -571,6 +583,9 @@ function fractowords($numer, $denom, $options = 'no') { //options can combine 'h
 
 
 function prettytime($time, $in, $out) {
+    if (!is_nicenumber($time)) {
+        return '';
+    }
     if ($in == 'm') {
         $time *= 60;
     } else if ($in == 'h') {
@@ -583,8 +598,11 @@ function prettytime($time, $in, $out) {
         $hrs = floor($hrs);
         $min = floor($min - 60 * $hrs);
         $sec = round($time - 60 * $min - 3600 * $hrs);
-        while ($hrs > 24) {
-            $hrs -= 24;
+        if ($hrs > 24) {
+            $hrs = fmod($hrs, 24);
+            if ($hrs == 0) {
+                $hrs = 24;
+            }
         }
         $ampm = ($hrs < 12 ? "am" : "pm");
         if ($hrs >= 13) {
@@ -658,6 +676,9 @@ function today($str = "F j, Y") {
 }
 
 function numtoroman($n, $uc = true) {
+    if (!is_nicenumber($n) || $n > 100000) {
+        return '';
+    }
     $n = intval($n);
     if ($uc) {
         $lookup = array('M' => 1000, 'CM' => 900, 'D' => 500, 'CD' => 400, 'C' => 100, 'XC' => 90, 'L' => 50, 'XL' => 40, 'X' => 10, 'IX' => 9, 'V' => 5, 'IV' => 4, 'I' => 1, '<span style="border-top:1px solid;">SS</span>' => 0.5);
@@ -903,6 +924,9 @@ function cleanbytoken($str, $funcs = array()) {
         return '';
     }
     $tokens = cleantokenize(trim($str), $funcs);
+    if ($tokens === false) {
+        return $str;
+    }
 
     // $out is now a list of [value, type] pairs -- same shape as $tokens entries --
     // so we never have to re-derive a type from the string later.
@@ -1129,8 +1153,8 @@ function cleantokenize($str, $funcs) {
     $lastsym = array();
     while ($i < $len) {
         $cnt++;
-        if ($cnt > 100) {
-            exit;
+        if ($cnt > 5000) {
+            return false;
         }
         $intype = 0;
         $out = '';
@@ -1378,15 +1402,23 @@ function cleantokenize($str, $funcs) {
 }
 
 function makeprettyarray($a) {
-    for ($i = 0; $i < count($a); $i++) {
-        $a = makepretty($a);
+    if (!is_array($a)) {
+        return makepretty($a);
     }
+    for ($i = 0; $i < count($a); $i++) {
+        $a[$i] = makepretty($a[$i]);
+    }
+    return $a;
 }
 
 function makeprettydisparray($a) {
-    for ($i = 0; $i < count($a); $i++) {
-        $a = "`" . makepretty($a) . "`";
+    if (!is_array($a)) {
+        return "`" . makepretty($a) . "`";
     }
+    for ($i = 0; $i < count($a); $i++) {
+        $a[$i] = "`" . makepretty($a[$i]) . "`";
+    }
+    return $a;
 }
 
 function simplifyexpr($str,$vars="x",$simplevel=0,$implicit=true,$complex=false) {

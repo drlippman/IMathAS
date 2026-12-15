@@ -147,7 +147,7 @@ if ($myrights < 75) {
 }
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121426\"></script>\n";
 $placeinhead .= '<style type="text/css">
 li.unhide {
   display: none;

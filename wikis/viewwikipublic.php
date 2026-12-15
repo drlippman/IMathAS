@@ -26,32 +26,7 @@ require_once __DIR__ . "/../includes/sanitize.php";
 	}
 	$id = Sanitize::onlyInt($_GET['id']);
 
-	function findinpublic($items,$id) {
-		foreach ($items as $k=>$item) {
-			if (is_array($item)) {
-				if ($item['public']==1) {
-					if (finditeminblock($item['items'],$id)) {
-						return true;
-					}
-				}
-			}
-		}
-		return false;
-	}
-	function finditeminblock($items,$id) {
-		foreach ($items as $k=>$item) {
-			if (is_array($item)) {
-				if (finditeminblock($item['items'],$id)) {
-					return true;
-				}
-			} else {
-				if ($item==$id) {
-					return true;
-				}
-			}
-		}
-		return false;
-	}
+	require_once "../includes/publicaccess.php";
 	$stm = $DBH->prepare("SELECT id FROM imas_items WHERE itemtype='Wiki' AND typeid=:typeid");
 	$stm->execute(array(':typeid'=>$id));
 	$itemid = $stm->fetchColumn(0);
@@ -71,7 +46,7 @@ require_once __DIR__ . "/../includes/sanitize.php";
 		$breadcrumbbase = "$breadcrumbbase <a href=\"$imasroot/course/course.php?cid=$fcid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 	}
 
-	if (!findinpublic($items,$itemid)) {
+	if (publicLevelForItem($items,$itemid) < 1) {
 		require_once "../header.php";
 		echo "This page does not appear to be publically accessible.  Please return to the <a href=\"../index.php\">Home Page</a> and try logging in.\n";
 		require_once "../footer.php";

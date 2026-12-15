@@ -83,7 +83,10 @@ row[1][1][0][13] = timelimit if requested through $includetimelimit
 row[0][1][0][14] = LP cutoff
 row[0][1][0][15] = assess UI version (online only)
 row[0][1][0][16] = accepts work after assess (and is within cutoff)
-row[0][1][0][17] = section limit, if any 
+row[0][1][0][17] = section limit, if any
+row[0][1][0][18] = lowest avail status (0 past, 1 cur, 2 future) of default dates and any
+                   section's dates, when unfiltered and section dates exist. Unset if same as [3].
+                   For instructor display only; totals still use [3].
 
 row[0][2] category totals
 row[0][2][0][0] = "Category Name"
@@ -341,6 +344,8 @@ function gbtable() {
 	$assessments = array();
 	$grades = array();
 	$discuss = array();
+	$fdef = array();
+	$availstuF = array();
 	$exttools = array();
 	$timelimits = array();
 	$minscores = array();
@@ -517,6 +522,7 @@ function gbtable() {
 			$line['startdate'] = 0;
 			$line['enddate'] = 2000000000;
 		}
+		$fdef[$kcnt] = array('startdate'=>$line['startdate'], 'enddate'=>$line['enddate'], 'postby'=>$line['postby'], 'replyby'=>$line['replyby'], 'avail'=>$line['avail']);
 		$enddate[$kcnt] = $line['enddate'];
 		$startdate[$kcnt] = $line['startdate'];
 		if ($now < $line['startdate']) {
@@ -1031,6 +1037,101 @@ function gbtable() {
 
 	$assessidx = array_flip($assessments);
 
+	// section dates: per-student effective assessment and forum dates
+	require_once "../includes/sectiondates.php";
+	$secDates = new CourseSectionDates($cid);
+	// array(startdate, enddate, LPcutoff) for assessment index $i, for user $uid
+	// (or for $section, if given)
+	$effAssessDates = function ($i, $uid, $section = null) use (&$startdate, &$enddate, &$LPcutoff, &$assessments, $secDates) {
+		$vals = array('startdate'=>$startdate[$i], 'enddate'=>$enddate[$i], 'LPcutoff'=>$LPcutoff[$i]);
+		if (!$secDates->isEmpty() && isset($assessments[$i])) {
+			$sec = ($section !== null) ? $section : $secDates->sectionOf($uid);
+			$vals = $secDates->assessDates($assessments[$i], $sec, $vals);
+		}
+		return array($vals['startdate'], $vals['enddate'], $vals['LPcutoff']);
+	};
+	// forum status (0 past, 1 current, 2 future) and effective due date for a set of forum dates
+	$forumStatus = function ($d) use ($now) {
+		$status = 0; $ed = $d['enddate'];
+		if ($now < $d['startdate']) {
+			$status = 2;
+		} else if ($now < $d['enddate']) {
+			$status = 1;
+			$hasr = ($d['replyby'] > 0 && $d['replyby'] < 2000000000);
+			$hasp = ($d['postby'] > 0 && $d['postby'] < 2000000000);
+			if ($hasr && $hasp) {
+				if ($now > $d['replyby'] && $now > $d['postby']) { $status = 0; $ed = max($d['replyby'], $d['postby']); }
+			} else if ($hasr) {
+				if ($now > $d['replyby']) { $status = 0; $ed = $d['replyby']; }
+			} else if ($hasp) {
+				if ($now > $d['postby']) { $status = 0; $ed = $d['postby']; }
+			}
+		}
+		return array($status, $ed);
+	};
+	$fidx = array_flip($discuss);
+	// by-student availability from section dates (individual exceptions below override)
+	if (!$secDates->isEmpty()) {
+		foreach ($secDates->studentSections() as $suid => $skey) {
+			if ($skey === '' || !isset($sturow[$suid])) { continue; }
+			// forums
+			foreach ($secDates->rowsFor($skey, 'F') as $sfid => $unused) {
+				if (!isset($fidx[$sfid]) || !isset($discusscol[$sfid])) { continue; }
+				$fi = $fidx[$sfid];
+				list($fst, $fed) = $forumStatus($secDates->forumDates($sfid, $skey, $fdef[$fi]));
+				$availstuF[$sturow[$suid]][$sfid] = $fst;
+				if ($limuser <= 0 && $secfilter == -1 && $fst < ($gb[0][1][$discusscol[$sfid]][18] ?? $gb[0][1][$discusscol[$sfid]][3])) {
+					$gb[0][1][$discusscol[$sfid]][18] = $fst; // lowest status in any section
+				}
+				if ($limuser > 0 && $suid == $limuser) { // single student view: show their dates
+					$avail[$fi] = $fst;
+					$gb[0][1][$discusscol[$sfid]][3] = $fst;
+					$gb[0][1][$discusscol[$sfid]][11] = $fed;
+				}
+			}
+			// assessments
+			foreach ($secDates->rowsFor($skey, 'A') as $said => $unused) {
+				if (!isset($assessidx[$said]) || !isset($assesscol[$said]) || $secDates->isLtiDated($said)) { continue; }
+				$si = $assessidx[$said];
+				list($es, $ee, $elp) = $effAssessDates($si, $suid);
+				$sst = ($now < $es) ? 2 : (($now < $ee) ? 1 : 0);
+				$availstu[$sturow[$suid]][$said] = $sst;
+				if ($limuser <= 0 && $secfilter == -1 && $sst < ($gb[0][1][$assesscol[$said]][18] ?? $gb[0][1][$assesscol[$said]][3])) {
+					$gb[0][1][$assesscol[$said]][18] = $sst; // lowest status in any section
+				}
+				if ($limuser > 0 && $suid == $limuser) { // single student view: show their dates
+					$avail[$si] = $sst;
+					$gb[0][1][$assesscol[$said]][3] = $sst;
+					$gb[0][1][$assesscol[$said]][11] = $ee;
+				}
+			}
+		}
+	}
+
+	// section filter set: show that section's dates in the column headers.
+	// $avail is set too: category possibles are built from it, and must match
+	// the header status for the per-student adjustments to work.
+	if ($secfilter != -1 && $limuser <= 0 && !$secDates->isEmpty()) {
+		foreach ($secDates->rowsFor($secfilter, 'A') as $said => $unused) {
+			if (!isset($assessidx[$said]) || !isset($assesscol[$said]) || $secDates->isLtiDated($said)) { continue; }
+			$si = $assessidx[$said];
+			$hc = $assesscol[$said];
+			list($es, $ee, $elp) = $effAssessDates($si, null, $secfilter);
+			$avail[$si] = ($now < $es) ? 2 : (($now < $ee) ? 1 : 0);
+			$gb[0][1][$hc][3] = $avail[$si];
+			if (isset($gb[0][1][$hc][11])) { $gb[0][1][$hc][11] = $ee; }
+			$gb[0][1][$hc][14] = $elp;
+		}
+		foreach ($secDates->rowsFor($secfilter, 'F') as $sfid => $unused) {
+			if (!isset($fidx[$sfid]) || !isset($discusscol[$sfid])) { continue; }
+			list($fst, $fed) = $forumStatus($secDates->forumDates($sfid, $secfilter, $fdef[$fidx[$sfid]]));
+			$hc = $discusscol[$sfid];
+			$avail[$fidx[$sfid]] = $fst;
+			$gb[0][1][$hc][3] = $fst;
+			if (isset($gb[0][1][$hc][11])) { $gb[0][1][$hc][11] = $fed; }
+		}
+	}
+
 	//pull exceptions
 	$exceptions = array();
 	$canuseexception = array();
@@ -1046,6 +1147,9 @@ function gbtable() {
 		if ($r['itemtype']=='A') {
 			if (!isset($assesscol[$r['typeid']])) {
 				continue; //assessment is hidden
+			}
+			if (isset($assessidx[$r['typeid']])) { // section dates are the base for exceptions
+				list($r['startdate'], $r['enddate'], $r['LPcutoff']) = $effAssessDates($assessidx[$r['typeid']], $r['userid']);
 			}
 			if ($r['exceptionenddate'] > $courseenddate && ($now > $courseenddate || $r['islatepass'] > 0)) { //for grading purposes, cutoff exceptions at courseenddate
 				$r['exceptionenddate'] = $courseenddate;
@@ -1165,19 +1269,20 @@ function gbtable() {
 			$gb[$row][1][$col][6] = ($exceptions[$l['assessmentid']][$l['userid']][1]>0)?2:1; //had exception
 		}
 		*/
+		list($e_s, $e_e, $e_lp) = $effAssessDates($i, $l['userid']);
 		$useexception = false; $canuselatepass = false;
 		if (isset($exceptions[$l['assessmentid']][$l['userid']])) {
-			list($useexception, $canundolatepass, $canuselatepass) = $exceptionfuncs->getCanUseAssessException($exceptions[$l['assessmentid']][$l['userid']], array('startdate'=>$startdate[$i], 'enddate'=>$enddate[$i], 'allowlate'=>$allowlate[$i], 'id'=>$l['assessmentid'], 'LPcutoff'=>$LPcutoff[$i]));
+			list($useexception, $canundolatepass, $canuselatepass) = $exceptionfuncs->getCanUseAssessException($exceptions[$l['assessmentid']][$l['userid']], array('startdate'=>$e_s, 'enddate'=>$e_e, 'allowlate'=>$allowlate[$i], 'id'=>$l['assessmentid'], 'LPcutoff'=>$e_lp));
 		} else {
-			$canuselatepass = $exceptionfuncs->getCanUseAssessLatePass(array('startdate'=>$startdate[$i], 'enddate'=>$enddate[$i], 'allowlate'=>$allowlate[$i], 'id'=>$l['assessmentid'], 'LPcutoff'=>$LPcutoff[$i]));
+			$canuselatepass = $exceptionfuncs->getCanUseAssessLatePass(array('startdate'=>$e_s, 'enddate'=>$e_e, 'allowlate'=>$allowlate[$i], 'id'=>$l['assessmentid'], 'LPcutoff'=>$e_lp));
 		}
-		//if (isset($exceptions[$l['assessmentid']][$l['userid']])) {// && $now>$enddate[$i] && $now<$exceptions[$l['assessmentid']][$l['userid']]) {
+		//if (isset($exceptions[$l['assessmentid']][$l['userid']])) {// && $now>$e_e && $now<$exceptions[$l['assessmentid']][$l['userid']]) {
 
 		if ($useexception) {
 			//TODO:  Does not change due date display in individual user gradebook view when no asid
-			if ($enddate[$i]>$exceptions[$l['assessmentid']][$l['userid']]['enddate'] && $assessmenttype[$i]=="NoScores") {
+			if ($e_e>$exceptions[$l['assessmentid']][$l['userid']]['enddate'] && $assessmenttype[$i]=="NoScores") {
 				//if exception set for earlier, and NoScores is set, use later date to hide score until later
-				$thised = $enddate[$i];
+				$thised = $e_e;
 			} else {
 				$thised = $exceptions[$l['assessmentid']][$l['userid']]['enddate'];
 				if ($limuser>0) {  //change $avail past/cur/future
@@ -1194,7 +1299,7 @@ function gbtable() {
 			}
 			$inexception = true;
 		} else {
-			$thised = $enddate[$i];
+			$thised = $e_e;
 			$inexception = false;
 		}
 		$gb[$row][1][$col][10] = $canuselatepass;
@@ -1380,23 +1485,24 @@ function gbtable() {
 			$gb[$row][1][$col][9] =	$l['lastchange'];
 		}
 
+		list($e_s, $e_e, $e_lp) = $effAssessDates($i, $l['userid']);
 		$useexception = false; $canuselatepass = false; $hastimeext = false;
 		if (isset($exceptions[$l['assessmentid']][$l['userid']])) {
-            list($useexception, $canundolatepass, $canuselatepass) = $exceptionfuncs->getCanUseAssessException($exceptions[$l['assessmentid']][$l['userid']], array('startdate'=>$startdate[$i], 'enddate'=>$enddate[$i], 'allowlate'=>$allowlate[$i], 'id'=>$l['assessmentid'], 'LPcutoff'=>$LPcutoff[$i]));
+            list($useexception, $canundolatepass, $canuselatepass) = $exceptionfuncs->getCanUseAssessException($exceptions[$l['assessmentid']][$l['userid']], array('startdate'=>$e_s, 'enddate'=>$e_e, 'allowlate'=>$allowlate[$i], 'id'=>$l['assessmentid'], 'LPcutoff'=>$e_lp));
             $hastimeext = ($exceptions[$l['assessmentid']][$l['userid']]['timeext'] > 0);
 		} else {
-			$canuselatepass = $exceptionfuncs->getCanUseAssessLatePass(array('startdate'=>$startdate[$i], 'enddate'=>$enddate[$i], 'allowlate'=>$allowlate[$i], 'id'=>$l['assessmentid'], 'LPcutoff'=>$LPcutoff[$i]));
+			$canuselatepass = $exceptionfuncs->getCanUseAssessLatePass(array('startdate'=>$e_s, 'enddate'=>$e_e, 'allowlate'=>$allowlate[$i], 'id'=>$l['assessmentid'], 'LPcutoff'=>$e_lp));
 		}
 		if (($l['status']&32)==32) { // out of attempts
 			$canuselatepass = 0;
 		}
-		//if (isset($exceptions[$l['assessmentid']][$l['userid']])) {// && $now>$enddate[$i] && $now<$exceptions[$l['assessmentid']][$l['userid']]) {
+		//if (isset($exceptions[$l['assessmentid']][$l['userid']])) {// && $now>$e_e && $now<$exceptions[$l['assessmentid']][$l['userid']]) {
 
 		if ($useexception) {
 			//TODO:  Does not change due date display in individual user gradebook view when no asid
-			if ($enddate[$i]>$exceptions[$l['assessmentid']][$l['userid']]['enddate'] && $assessmenttype[$i]=="never") { //TODO
+			if ($e_e>$exceptions[$l['assessmentid']][$l['userid']]['enddate'] && $assessmenttype[$i]=="never") { //TODO
 				//if exception set for earlier, and NoScores is set, use later date to hide score until later
-				$thised = $enddate[$i];
+				$thised = $e_e;
 			} else {
 				$thised = $exceptions[$l['assessmentid']][$l['userid']]['enddate'];
 				if ($limuser>0) {  //change $avail past/cur/future
@@ -1413,7 +1519,7 @@ function gbtable() {
 			}
 			$inexception = true;
 		} else {
-			$thised = $enddate[$i];
+			$thised = $e_e;
 			$inexception = false;
 		}
 		$gb[$row][1][$col][10] = $canuselatepass;
@@ -1657,6 +1763,7 @@ function gbtable() {
 				$i = $discussidx[$l['gradetypeid']];
 				$row = $sturow[$l['userid']];
 				$col = $discusscol[$l['gradetypeid']];
+				$fav = $availstuF[$row][$l['gradetypeid']] ?? $gb[0][1][$col][3]; // section dates may change past/current status
 
 				if (isset($forumexceptions[$l['gradetypeid']][$l['userid']])) {
 					$thised = max($forumexceptions[$l['gradetypeid']][$l['userid']]['postby'], $forumexceptions[$l['gradetypeid']][$l['userid']]['replyby']);
@@ -1703,18 +1810,18 @@ function gbtable() {
                     	$gb[$row][1][$col][0] = ' ';
 					}
                 } else if ($cntingb[$i] == 1) {
-					if ($gb[0][1][$col][3]<1) { //past
+					if ($fav<1) { //past
 						$cattotpast[$row][$category[$i]][$col] = $gb[$row][1][$col][0];
 					}
-					if ($gb[0][1][$col][3]<2) { //past or cur
+					if ($fav<2) { //past or cur
 						$cattotcur[$row][$category[$i]][$col] = $gb[$row][1][$col][0];
 					}
 					$cattotfuture[$row][$category[$i]][$col] = $gb[$row][1][$col][0];
 				} else if ($cntingb[$i]==2) {
-					if ($gb[0][1][$col][3]<1) { //past
+					if ($fav<1) { //past
 						$cattotpastec[$row][$category[$i]][$col] = $gb[$row][1][$col][0];
 					}
-					if ($gb[0][1][$col][3]<2) { //past or cur
+					if ($fav<2) { //past or cur
 						$cattotcurec[$row][$category[$i]][$col] = $gb[$row][1][$col][0];
 					}
 					$cattotfutureec[$row][$category[$i]][$col] = $gb[$row][1][$col][0];
@@ -1933,6 +2040,7 @@ function gbtable() {
 		foreach($discussidx as $aid=>$i) {
             if (!isset($discusscol[$aid])) { continue; }
 			$col = $discusscol[$aid];
+			$fav = $availstuF[$ln][$aid] ?? $gb[0][1][$col][3]; // section dates may change past/current status
 			if (!empty($gb[$ln][1][$col][14]) && $cntingb[$i] == 1) {
 				unset($cattotpast[$ln][$category[$i]][$col]);
 				unset($cattotattempted[$ln][$category[$i]][$col]);
@@ -1945,20 +2053,20 @@ function gbtable() {
                     continue; // don't zero out section limited
                 }
 				if ($cntingb[$i] == 1) {
-					if ($gb[0][1][$col][3]<1) { //past
+					if ($fav<1) { //past
 						$cattotpast[$ln][$category[$i]][$col] = 0;
 						$cattotattempted[$ln][$category[$i]][$col] = 0;
 					}
-					if ($gb[0][1][$col][3]<2) { //past or cur
+					if ($fav<2) { //past or cur
 						$cattotcur[$ln][$category[$i]][$col] = 0;
 					}
 					$cattotfuture[$ln][$category[$i]][$col] = 0;
 				} else if ($cntingb[$i]==2) {
-					if ($gb[0][1][$col][3]<1) { //past
+					if ($fav<1) { //past
 						$cattotpastec[$ln][$category[$i]][$col] = 0;
 						$cattotattemptedec[$ln][$category[$i]][$col] = 0;
 					}
-					if ($gb[0][1][$col][3]<2) { //past or cur
+					if ($fav<2) { //past or cur
 						$cattotcurec[$ln][$category[$i]][$col] = 0;
 					}
 					$cattotfutureec[$ln][$category[$i]][$col] = 0;
@@ -2228,6 +2336,27 @@ function gbtable() {
 		foreach($discussidx as $aid=>$i) {
             if (!isset($discusscol[$aid])) { continue; }
             $col = $discusscol[$aid];
+            if (isset($availstuF[$ln][$aid]) && $availstuF[$ln][$aid] != $gb[0][1][$col][3]) {
+                // per-student status from section dates: move between past/current/future possibles
+                // (same logic as for assessments with per-student availability, above)
+                $fcat = $category[$i];
+                if ($gb[0][1][$col][4] == 1 || $gb[0][1][$col][4] == 2) {
+                    if ($gb[0][1][$col][4] == 2) { $fposs = &$catpossstuec; } else { $fposs = &$catpossstu; }
+                    for ($k = $availstuF[$ln][$aid]; $k < $gb[0][1][$col][3]; $k++) {
+                        $fposs[$k][$fcat][$col] = $fposs[$gb[0][1][$col][3]][$fcat][$col];
+                    }
+                    if ($availstuF[$ln][$aid] == 1) { // also copy into attempted if now current
+                        $fposs[3][$fcat][$col] = $fposs[$gb[0][1][$col][3]][$fcat][$col];
+                    }
+                    for ($k = $gb[0][1][$col][3]; $k < $availstuF[$ln][$aid]; $k++) {
+                        unset($fposs[$k][$fcat][$col]);
+                    }
+                    if ($gb[0][1][$col][3] == 1 && $availstuF[$ln][$aid] > 1) {
+                        unset($fposs[3][$fcat][$col]);
+                    }
+                    unset($fposs);
+                }
+            }
             if (!empty($sectionlimit[$col]) && 
                 !in_array($stusection[$gb[$ln][4][0]], $sectionlimit[$col])
             ) {
@@ -2243,7 +2372,7 @@ function gbtable() {
 				}
 			}
 			// remove from attempted if cur but no stu score
-			if (!isset($gb[$ln][1][$col][0]) && $gb[0][1][$col][3]==1) {
+			if (!isset($gb[$ln][1][$col][0]) && ($availstuF[$ln][$aid] ?? $gb[0][1][$col][3])==1) {
 				if ($gb[0][1][$col][4]==1) {
 					unset($catpossstu[3][$category[$i]][$col]);
 				} else if ($gb[0][1][$col][4]==2) {

@@ -18,7 +18,7 @@ if (empty($_POST['from']) || empty($_POST['to'])) {
 	echo '<form method="post">';
 	echo 'Move everything from <select name="from">'.$ops.'</select><br/>';
 	echo 'to <select name="to">'.$ops.'</select><br/>';
-	echo '<input type="submit" value="Go"/>';
+	echo '<input type="submit" class="primary" value="Go"/>';
 	echo '</form>';
 	require_once "../footer.php";
 

@@ -43,7 +43,7 @@ if (isset($_POST['data'])) {
 	echoSimplePageStart(); 
 	echo '<b>Do NOT use this unless you know what you are doing.</b>';
 	echo '<form method="post"><textarea name="data" rows="30" cols="80"></textarea>';
-	echo '<input type="submit"></form>'; 
+	echo '<input type="submit" class="primary"></form>'; 
 	echoSimplePageEnd();
 }
 ?>

@@ -9,10 +9,13 @@
 //   usr|KEY|UID|EXP         user signature
 //   pub|KEY|EXP             public-page signature (no user)
 //   perm|KEY                permanent signature (CC export links)
+//   sbx|KEY|UID|EXP         short-lived signature for question sandbox frames, which
+//                           have no session; checked without one (see getfile.php)
 //   ctx|CONTEXT|CID|UID|EXP upload-context token (not used by getfile.php)
 
 define('FILESIG_USER_LIFETIME', 3*24*3600);
 define('FILESIG_EXPIRY_GRANULARITY', 3600); // round expiry so URLs are stable (cacheable) within an hour
+define('FILESIG_SANDBOX_LIFETIME', 6*3600);
 define('FILESIG_CTX_LIFETIME', 6*3600);
 define('FILESIG_CTX_ASSESS_LIFETIME', 48*3600); // assessment pages can stay open a long time
 
@@ -62,6 +65,10 @@ function filesig_publicsign($key, $exp, $secret = null) {
 	$secret = $secret ?? filesig_getsecrets('sig')[0];
 	return filesig_hmac('pub|' . $key . '|' . intval($exp), $secret);
 }
+function filesig_sandboxsign($key, $uid, $exp, $secret = null) {
+	$secret = $secret ?? filesig_getsecrets('sig')[0];
+	return filesig_hmac('sbx|' . $key . '|' . intval($uid) . '|' . intval($exp), $secret);
+}
 function filesig_permsign($key, $secret = null) {
 	$secret = $secret ?? filesig_getsecrets('sig')[0];
 	return filesig_hmac('perm|' . $key, $secret);
@@ -73,7 +80,7 @@ function filesig_ctxsign($context, $cid, $uid, $exp, $secret = null) {
 
 /**
  * Verify a signature against any configured sig secret
- * @param string $mode 'user','public','perm'
+ * @param string $mode 'user','public','perm','sandbox'
  * @param array $p  key, sig, and as needed uid, exp
  * @param int|null $now
  * @return bool
@@ -85,17 +92,19 @@ function filesig_verify($mode, $p, $now = null) {
 	if (!is_string($sig) || !is_string($key) || $sig === '' || $key === '') {
 		return false;
 	}
-	if ($mode === 'user' || $mode === 'public') {
+	if ($mode === 'user' || $mode === 'public' || $mode === 'sandbox') {
 		if (!isset($p['exp']) || !ctype_digit((string) $p['exp']) || intval($p['exp']) < $now) {
 			return false;
 		}
 	}
-	if ($mode === 'user' && (!isset($p['uid']) || !ctype_digit((string) $p['uid']))) {
+	if (($mode === 'user' || $mode === 'sandbox') && (!isset($p['uid']) || !ctype_digit((string) $p['uid']))) {
 		return false;
 	}
 	foreach (filesig_getsecrets('sig') as $secret) {
 		if ($mode === 'user') {
 			$expected = filesig_usersign($key, $p['uid'], $p['exp'], $secret);
+		} else if ($mode === 'sandbox') {
+			$expected = filesig_sandboxsign($key, $p['uid'], $p['exp'], $secret);
 		} else if ($mode === 'public') {
 			$expected = filesig_publicsign($key, $p['exp'], $secret);
 		} else if ($mode === 'perm') {
@@ -168,7 +177,7 @@ function filesig_presignedurl($key, $imasroot) {
 
 /**
  * Build a signed getfile.php URL
- * @param string $mode 'user','public','perm'
+ * @param string $mode 'user','public','perm','sandbox'
  */
 function filesig_signedurl($key, $mode, $imasroot, $uid = 0, $now = null) {
 	$k = '&k=' . Sanitize::rawurlencodePath($key);
@@ -176,6 +185,9 @@ function filesig_signedurl($key, $mode, $imasroot, $uid = 0, $now = null) {
 	if ($mode === 'user') {
 		$exp = filesig_expiry(FILESIG_USER_LIFETIME, $now);
 		return $url . 'u=' . intval($uid) . '&e=' . $exp . '&s=' . filesig_usersign($key, $uid, $exp) . $k;
+	} else if ($mode === 'sandbox') {
+		$exp = filesig_expiry(FILESIG_SANDBOX_LIFETIME, $now);
+		return $url . 'm=sbx&u=' . intval($uid) . '&e=' . $exp . '&s=' . filesig_sandboxsign($key, $uid, $exp) . $k;
 	} else if ($mode === 'public') {
 		$exp = filesig_expiry(FILESIG_USER_LIFETIME, $now);
 		return $url . 'm=pub&e=' . $exp . '&s=' . filesig_publicsign($key, $exp) . $k;
@@ -219,10 +231,10 @@ function filesig_presignhtml($html, $imasroot, $uid = 0) {
 			$key = $q['k'];
 			if (filesig_validkey($key) === false) { return $m[0]; }
 			$mode = $q['m'] ?? 'user';
-			$mode = ($mode === 'pub') ? 'public' : $mode;
-			if (!in_array($mode, ['user', 'public', 'perm'], true)) { return $m[0]; }
+			$mode = ($mode === 'pub') ? 'public' : (($mode === 'sbx') ? 'sandbox' : $mode);
+			if (!in_array($mode, ['user', 'public', 'perm', 'sandbox'], true)) { return $m[0]; }
 			if (isset($q['e']) && !ctype_digit($q['e'])) { return $m[0]; }
-			if ($mode === 'user' && (!isset($q['u']) || !ctype_digit($q['u']) || intval($uid) === 0 || intval($q['u']) !== intval($uid))) {
+			if (($mode === 'user' || $mode === 'sandbox') && (!isset($q['u']) || !ctype_digit($q['u']) || intval($uid) === 0 || intval($q['u']) !== intval($uid))) {
 				return $m[0]; // signed for someone else
 			}
 			$p = ['key' => $key, 'sig' => $q['s'], 'uid' => $q['u'] ?? null, 'exp' => $q['e'] ?? null];
@@ -234,9 +246,9 @@ function filesig_presignhtml($html, $imasroot, $uid = 0) {
 }
 
 /**
- * Rewrite pre-signed getfile.php URLs in HTML into user-, public-, or perm-signed ones.
+ * Rewrite pre-signed getfile.php URLs in HTML into user-, public-, perm- or sandbox-signed ones.
  * Pre-signatures that don't verify are left untouched (they grant nothing).
- * @param string $mode 'user', 'public' or 'perm'
+ * @param string $mode 'user', 'public', 'perm' or 'sandbox'
  * @param string $imasroot base the new URL is built on
  */
 function filesig_rewritehtml($html, $mode, $imasroot, $uid = 0) {

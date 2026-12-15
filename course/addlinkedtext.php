@@ -760,7 +760,7 @@ if ($overwriteBody==1) {
 		echo '<input type="hidden" name="hadpoints" value="true"/>';
 	}
 ?>
-		<div class=submit><input type=submit value="<?php echo $savetitle;?>"></div>
+		<div class=submit><input type=submit class="primary" value="<?php echo $savetitle;?>"></div>
 	</form>
 	<p>&nbsp;</p>
 <?php

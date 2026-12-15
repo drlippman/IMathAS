@@ -184,7 +184,7 @@ echo ' <li><label><input type=radio name=feature value=work />' . _('Assessment 
 echo ' <li><label><input type=radio name=feature value=qwork />' . _('Question has work added, but no question-level feedback') . '</label>';
 echo ' <li><label><input type=radio name=feature value=manual />' . _('Score not released on a manual-release assessment') . '</label>';
 echo '</ul>';
-echo '<p><button type=button onclick="getresults()">'._('Search').'</button>';
+echo '<p><button type=button class="primary" onclick="getresults()">'._('Search').'</button>';
 echo '<span id=spinner style="display:none;"><img alt="" src="../img/updating.gif"/></span></p>';
 
 echo '<div id="results"></div>';

@@ -61,7 +61,7 @@ if ($istutor) {
 }
 
 // get user info
-$query = 'SELECT iu.FirstName, iu.LastName, istu.latepass, istu.timelimitmult ';
+$query = 'SELECT iu.FirstName, iu.LastName, istu.latepass, istu.timelimitmult, istu.section ';
 $query .= 'FROM imas_users AS iu JOIN imas_students AS istu ON istu.userid=iu.id ';
 $query .= 'WHERE iu.id=? AND istu.courseid=?';
 $stm = $DBH->prepare($query);
@@ -71,7 +71,7 @@ if ($studata === false) {
   echo '{"error": "invalid_uid"}';
   exit;
 }
-$assess_info->loadException($uid, true, $studata['latepass'], $latepasshrs, $courseenddate);
+$assess_info->loadException($uid, true, $studata['latepass'], $latepasshrs, $courseenddate, $studata['section']);
 $assess_info->applyTimelimitMultiplier($studata['timelimitmult']);
 
 // load question settings

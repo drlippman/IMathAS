@@ -47,7 +47,7 @@ function deep_link_form(LTI\LTI_Message_Launch $launch, int $localuserid,
     lti_deeplink_options($localcourse);
   }
   echo '</select></p>';
-  echo '<button type=submit>'._('Create Link').'</button>';
+  echo '<button type=submit class="primary">'._('Create Link').'</button>';
   echo '</form>';
   require_once '../footer.php';
 }

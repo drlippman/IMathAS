@@ -6,7 +6,9 @@
 //   k  file key (e.g. ufiles/12/pic.png)
 //   s  signature
 //   u  userid (user-signed; must match the logged-in user)   e  expiry timestamp
-//   m  mode: pub or perm; omitted = user-signed
+//   m  mode: pub, perm or sbx; omitted = user-signed
+//      sbx: short-lived, for question sandbox frames, which have no session;
+//      u is part of the signature but isn't checked against a session
 //
 // A pre-signature (key only) is never accepted here; filter() converts those
 // into user/public signatures at render time.
@@ -17,6 +19,7 @@ if (!file_exists(__DIR__ . "/config.php")) {
 }
 require_once __DIR__ . "/config.php";
 require_once __DIR__ . "/includes/filehandler.php";
+require_once __DIR__ . "/includes/questionsandbox.php";
 
 function getfile_fail($code = 404) {
 	http_response_code($code);
@@ -60,6 +63,10 @@ try {
 		$params['uid'] = Sanitize::onlyString($_GET['u'] ?? '');
 		$params['exp'] = Sanitize::onlyString($_GET['e'] ?? '');
 		$ok = filesig_verify('user', $params);
+	} else if ($mode === 'sbx' && qsandbox_enabled()) {
+		$params['uid'] = $_GET['u'] ?? '';
+		$params['exp'] = $_GET['e'] ?? '';
+		$ok = filesig_verify('sandbox', $params);
 	} else {
 		$ok = false;
 	}

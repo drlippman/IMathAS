@@ -184,7 +184,7 @@ if (isset($_POST['message'])) {
             );
             $a2->setState($state);
             $a2->loadQuestionData();
-            $res = $a2->displayQuestion($parts[0], ['showhints'=>false]);
+            $res = $a2->displayQuestion($parts[0], ['showhints'=>false, 'nosandbox'=>true]);
             $message = $res['html'];
             $message = preg_replace('/<div class="question[^>]*>/','<div>', $message);
         } else {
@@ -296,9 +296,9 @@ if (isset($_POST['message'])) {
 		echo '</label><br/>';
 	}
 	if ($sendtype=='msg') {
-		echo '<div class="submit"><input type="submit" value="'._('Send Message').'"></div>';
+		echo '<div class="submit"><input type="submit" class="primary" value="'._('Send Message').'"></div>';
 	} else {
-		echo '<div class="submit"><input type="submit" value="'._('Send Email').'"></div>';
+		echo '<div class="submit"><input type="submit" class="primary" value="'._('Send Email').'"></div>';
 	}
 	echo '</form>';
 	require_once "../footer.php";

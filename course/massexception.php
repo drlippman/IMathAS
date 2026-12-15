@@ -571,11 +571,12 @@ require_once __DIR__."/../includes/checkdata.php";
 		}
 		echo '</ul>';
 
-		echo "<input type=submit value=\"" . _('Record Changes') . "\" />";
+		echo "<input type=submit class=\"primary\" value=\"" . _('Record Changes') . "\" />";
 	} else {
 		echo "<p>" . _('No exceptions currently exist for the selected students.') . "</p>";
 	}
 	echo '</fieldset>';
+	
     //start new form for new exceptions
     echo '</form>';
     echo str_replace('qform','qform2',$formtag);
@@ -698,7 +699,7 @@ require_once __DIR__."/../includes/checkdata.php";
 			echo "/>" . Sanitize::encodeStringForDisplay($val) . "</label></li>";
 		}
 		echo '</ul>';
-		echo "<input type=submit value=\"" . _('Record Changes') . "\" />";
+		echo "<input type=submit class=\"primary\" value=\"" . _('Record Changes') . "\" />";
 		echo '</fieldset>';
 	}
 
@@ -742,7 +743,7 @@ require_once __DIR__."/../includes/checkdata.php";
 			echo "/>" . Sanitize::encodeStringForDisplay($val) . "</label></li>";
 		}
 		echo '</ul>';
-		echo "<input type=submit value=\"" . _('Record Changes') . "\" />";
+		echo "<input type=submit class=\"primary\" value=\"" . _('Record Changes') . "\" />";
 		echo '</fieldset>';
 	}
 

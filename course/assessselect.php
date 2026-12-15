@@ -207,6 +207,6 @@ foreach ($page_assessmentList as $i=>$assess) {
 }
 echo '</tbody></table>';
 
-echo '<p><button type="button" onclick="setassess()">',_('Use Assessments'),'</button></p>';
+echo '<p><button type="button" class="primary" onclick="setassess()">',_('Use Assessments'),'</button></p>';
 
 require_once '../footer.php';

@@ -197,7 +197,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 //BEGIN DISPLAY BLOCK
 
 /******* begin html output ********/
-$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=120926"></script>';
+$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=121426"></script>';
 $placeinhead .= '<script type="text/javascript">$(function() {
   var html = \'<span class="dropdown"><a role="button" tabindex=0 class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><img src="'.$staticroot.'/img/gears.svg" alt="Options"/></a>\';
   html += \'<ul role="menu" class="dropdown-menu">\';
@@ -297,7 +297,7 @@ if (!isset($_GET['id'])) {//displaying "Manage Rubrics" page
 		echo '" aria-labelledby="l'.$i.'"/></td></tr>';
 	}
 	echo '</table>';
-	echo '<input type="submit" value="'.$savetitle.'"/>';
+	echo '<input type="submit" class="primary" value="'.$savetitle.'"/>';
 	echo '</form>';
 	echo '<script>$(imasrubric_chgtype);</script>';
 

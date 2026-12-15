@@ -312,7 +312,7 @@ echo _("for all uncategorized questions")."</label>: <input type=button value=\"
 
 	echo "<p><label for=newcat>"._("Add new category to lists")."</label>: <input type=text id=\"newcat\" size=40> ";
 	echo "<input type=button value=\""._("Add Category")."\" onclick=\"addcategory()\"></p>\n";
-	echo '<p><input type=submit value="'._('Record Categorizations').'"> '._('and return to the Add/Remove Questions page').'.  <input type="button" class="secondarybtn" value="'._('Reset').'" onclick="resetcat()"/></p>';
+	echo '<p><input type=submit class="primary" value="'._('Record Categorizations').'"> '._('and return to the Add/Remove Questions page').'.  <input type="button" class="secondarybtn" value="'._('Reset').'" onclick="resetcat()"/></p>';
 	echo "</form>\n";
 
 	require_once "../footer.php";

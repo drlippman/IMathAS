@@ -99,13 +99,79 @@ function imas_filter_style_attr($style) {
 }
 
 /**
- * htmLawed hook_tag callback: builds tags as htmLawed does by default,
- * after filtering any style attribute through imas_filter_style_attr.
+ * Whether an id a question writer gave an element (as htmLawed outputs it)
+ * may be kept in a sanitized question, where ids are allowed so the
+ * question's CSS can use them. It must be a plain token, and not look like an
+ * id the system generates: an element with such an id could be found in place
+ * of the real one, by getElementById or a #id selector, like a fake
+ * questionwrap3 holding its own inputs.
+ *
+ * The reserved ids are matched from the start, without regard to case, so
+ * most entries reserve everything starting with them; those ending in $ are
+ * whole ids. They cover more than is in use now, on purpose: a writer who
+ * hits one can pick another id. When adding ids to the question display or
+ * the pages that show questions, check they're covered here.
  */
-function imas_htmlawed_tag_hook($ele, $attrs = 0) {
+function imas_question_id_allowed($id) {
+	if (!is_string($id) || strlen($id) > 64 || !preg_match('/^[A-Za-z][\w-]*$/D', $id)) {
+		return false;
+	}
+	return !preg_match('~^(?:
+		# question inputs and wrappers, like qn5, qn1002-3, qnwrap5, questionwrap5, tc5, qs5, sw5
+		qn(?:\d|wrap\d|gbr|lp) | questionwrap\d | qwrap\d | qstem\d | qsb| qsandbox | qsep$ | qform$ | (?:tc|qs|sw|tr|trq)\d | swgen
+		# per-question UI: previews, tips, show answer, scores, feedback, help
+		| p\d | pbtn | preview | tip(?:s\d|id) | tooltip- | hovertips | ans\d | showans | score
+		| results\d | fb(?:\d|-|lbl) | q(?:help|htip|more|select|prev|next|nav|d[-_]) | dsbox
+		| seqgrp | writtenexample | (?:img|link|tab|lib|bi|cb)\d | liblist | togbtn | unhidelink
+		| numchked | (?:file|video)(?:embedbtn|iframe) | file(?:tog|del) | newfile
+		# equation editor, text editor and entry helpers
+		| mq | eh(?:dd(?:text)?)?$ | autosuggest$ | aria(?:live|status)$ | tiny | mce | editor
+		# drawing, graphs and applets
+		| canvas(?:\d|es$|gbr|lp) | drawtools | a(?:11|ll)ydraw | (?:cur|mousein|temp)target$
+		| shaderegions | slid\d | norm(?:left|right) | lpbuf | asfrac | asnewid | chem(?:draw|sa)
+		| jxg | jsx | ggb | geogebra | constructiframe | magglass | inplacecalc
+		# page layout, navigation and dialogs
+		| header | navlist | topnavmenu$ | centercontent$ | (?:page)?skipnav$ | skip-question
+		| ltimenu | app$ | gb_ | (?:claim|confirm|duedialog|error)_ | errorslist$ | assess | drill
+		| livepoll | resource- | timer | rub(?:ric|link|type) | breakdowninstr$ | embedspacer$
+		| fixedseed | use(?:check|infixed) | brokenmsg
+		| (?:state|seed|password|next|prev|remaining|warning|showopts|aftertext|excusedlist
+			|addtogroup|attach-upload|chkspan|toscoreqn|theform|points|pointsheader|statusmsg)$
+		# libraries, and names the page scripts test for as globals before using
+		# them: an element with an id is also a property of window by that name
+		| imas | imathas | mathjax | mjx | katex | goog | yt_ | player | init
+		| (?:jquery|zepto|yt|desmos|kekule|heicto|csrfp|io|mol|cid|callback|callbackstack
+			|drawla|drawpics|drawpictures|exiturl|staticroot|apibase|i18njs|usertype|uselocaljs
+			|mathrenderer|rendermathnode|nomathrender|usingasciimath|asnosvg|amnomathml
+			|gbassessdata|isimathasassessment|sendltiresizemsg|altfilesendpoint)$
+		)~xi', $id);
+}
+
+/**
+ * htmLawed hook_tag callback: builds tags as htmLawed does by default, after
+ * filtering any style attribute through imas_filter_style_attr, and removing
+ * ids (unless $keepIds) and the attributes that tie a control to a form.
+ */
+function imas_htmlawed_tag_hook($ele, $attrs = 0, $keepIds = false) {
 	static $emptyEleAr = array('area'=>1, 'br'=>1, 'col'=>1, 'command'=>1, 'embed'=>1, 'hr'=>1, 'img'=>1, 'input'=>1, 'isindex'=>1, 'keygen'=>1, 'link'=>1, 'meta'=>1, 'param'=>1, 'source'=>1, 'track'=>1, 'wbr'=>1);
 	if (!is_array($attrs)) { // closing tag
 		return "</$ele>";
+	}
+	// deny_attribute isn't enough for ids: htmLawed turns the deprecated name
+	// of an a, img, iframe or map into an id after applying it
+	if (!$keepIds) {
+		unset($attrs['id']);
+	}
+	// form elements aren't allowed, so form could only attach a control to one
+	// of the page's own forms, and formaction etc. change where and how that
+	// form submits
+	foreach (['form', 'formaction', 'formenctype', 'formmethod', 'formnovalidate', 'formtarget'] as $formattr) {
+		unset($attrs[$formattr]);
+	}
+	if ($ele == 'iframe') {
+		// srcdoc content runs same-origin with the page (unless sandboxed
+		// without allow-same-origin), bypassing script stripping
+		unset($attrs['srcdoc']);
 	}
 	if (isset($attrs['style'])) {
 		$attrs['style'] = imas_filter_style_attr($attrs['style']);
@@ -118,6 +184,42 @@ function imas_htmlawed_tag_hook($ele, $attrs = 0) {
 		$attrStr .= " {$k}=\"{$v}\"";
 	}
 	return "<{$ele}{$attrStr}". (isset($emptyEleAr[$ele]) ? ' /' : ''). '>';
+}
+
+/**
+ * myhtmLawed config for sanitized question content.
+ */
+function imas_question_htmlawed_config() {
+	return [
+		'deny_attribute' => 'on*',
+		// htmLawed's default drops an id it has already seen in this
+		// request, in any call: the solution would lose the ids the
+		// question text uses, as would a question generated twice
+		'unique_ids' => 0,
+		'hook_tag' => 'imas_htmlawed_tag_hook_question'
+	];
+}
+
+/**
+ * htmLawed hook_tag callback for sanitized question content: as
+ * imas_htmlawed_tag_hook, but keeps the ids imas_question_id_allowed allows.
+ * Use with a deny_attribute that doesn't list id.
+ *
+ * Also drops the qsandboxsrc class: the page (AMhelpers2.js) builds a
+ * question frame from any div.qsandboxsrc in the question, so one written by
+ * hand would run the scripts of an owner who may not use them.
+ */
+function imas_htmlawed_tag_hook_question($ele, $attrs = 0) {
+	if (is_array($attrs) && isset($attrs['id']) && !imas_question_id_allowed($attrs['id'])) {
+		unset($attrs['id']);
+	}
+	if (is_array($attrs) && isset($attrs['class']) && stripos($attrs['class'], 'qsandboxsrc') !== false) {
+		$attrs['class'] = trim(preg_replace('/(^|\s)qsandboxsrc(?=\s|$)/i', ' ', $attrs['class']));
+		if ($attrs['class'] === '') {
+			unset($attrs['class']);
+		}
+	}
+	return imas_htmlawed_tag_hook($ele, $attrs, true);
 }
 
 /**
@@ -208,6 +310,9 @@ function myhtmLawed($t, $NC=1, $NS='') {
 		// style/link: page-wide or remote CSS; meta: refresh redirects
 		'elements'=>'*-script-form-style-link-meta',
 		'direct_list_nest'=>1,
+		// keep block elements inside inline ones (a table in a span), as
+		// browsers do; an IMathAS addition to htmLawed
+		'block_in_inline'=>1,
 		'deny_attribute'=>'id,on*',
 		'cdata'=>0,
 		'comment'=>1,
@@ -216,7 +321,9 @@ function myhtmLawed($t, $NC=1, $NS='') {
 		'schemes'=>'href: aim, feed, file, ftp, gopher, http, https, irc, mailto, news, nntp, sftp, ssh, tel, telnet, ws, wss; *: file, http, https, ws, wss',
 		'hook_tag'=>'imas_htmlawed_tag_hook'
 		);
-	$S = "embed=sscr,alt";
+	// embed sscr/script: ASCIIsvg drawing commands (from the editor/showplot),
+	// run by ASCIIsvg's own interpreter, never as javascript
+	$S = "embed=sscr,script,alt";
 	if (is_array($NC)) { //overwrite or append new config
 		foreach ($NC as $k=>$v) {
 			$C[$k] = $v;
@@ -230,6 +337,15 @@ function myhtmLawed($t, $NC=1, $NS='') {
 	return unsignfileurls(htmLawed($t, $C, $S));
 }
 
+
+/*
+ * IMathAS modifications to htmLawed (redo these when updating it):
+ * - hl_balance(): added the block_in_inline config option, just after the
+ *   direct_list_nest check. When set (block_in_inline => 1), every element in
+ *   $inlineKidEleAr except p moves to $flowKidEleAr, so block elements inside
+ *   inline ones (a table in a span) are kept rather than having their tags
+ *   stripped. Unset or 0 gives htmLawed's own behavior.
+ */
 
 /**
  * htmLawed.php – Filter/sanitize HTML text.
@@ -572,6 +688,14 @@ function hl_balance($t, $act=1, $parentEle='div')
   $validMomKidAr = array('colgroup'=>array('col'=>1, 'template'=>1), 'datalist'=>array('option'=>1, 'script'=>1), 'dir'=>array('li'=>1), 'dl'=>array('dd'=>1, 'div'=>1, 'dt'=>1), 'hgroup'=>array('h1'=>1, 'h2'=>1, 'h3'=>1, 'h4'=>1, 'h5'=>1, 'h6'=>1), 'menu'=>array('li'=>1, 'script'=>1, 'template'=>1), 'ol'=>array('li'=>1, 'script'=>1, 'template'=>1), 'optgroup'=>array('option'=>1, 'script'=>1, 'template'=>1), 'option'=>array('#pcdata'=>1), 'picture'=>array('img'=>1, 'script'=>1, 'source'=>1, 'template'=>1), 'rbc'=>array('rb'=>1), 'rp'=>array('#pcdata'=>1), 'rtc'=>array('rp'=>1, 'rt'=>1), 'select'=>array('optgroup'=>1, 'option'=>1), 'script'=>array('#pcdata'=>1), 'table'=>array('caption'=>1, 'col'=>1, 'colgroup'=>1, 'script'=>1, 'tbody'=>1, 'tfoot'=>1, 'thead'=>1, 'tr'=>1, 'template'=>1), 'tbody'=>array('script'=>1, 'template'=>1, 'tr'=>1), 'tfoot'=>array('tr'=>1), 'textarea'=>array('#pcdata'=>1), 'thead'=>array('script'=>1, 'template'=>1, 'tr'=>1), 'tr'=>array('script'=>1, 'td'=>1, 'template'=>1, 'th'=>1), 'ul'=>array('li'=>1, 'script'=>1, 'template'=>1)); // Immediate parent-child relation
   if ($GLOBALS['C']['direct_list_nest']) {
     $validMomKidAr['ol'] = $validMomKidAr['ul'] = $validMomKidAr['menu'] += array('menu'=>1, 'ol'=>1, 'ul'=>1);
+  }
+  // IMathAS modification: block_in_inline option. Let elements that normally
+  // take only inline content (span, b, em, sub, h1, ...) hold block content
+  // too, as browsers do, instead of dropping the block elements' tags. p is
+  // left alone, since browsers close a p before a block element.
+  if (!empty($GLOBALS['C']['block_in_inline'])) {
+    $flowKidEleAr += array_diff_key($inlineKidEleAr, array('p'=>1));
+    $inlineKidEleAr = array('p'=>1);
   }
   $otherValidMomKidAr = array('address'=>array('p'=>1), 'applet'=>array('param'=>1), 'audio'=>array('source'=>1, 'track'=>1), 'blockquote'=>array('script'=>1), 'fieldset'=>array('legend'=>1, '#pcdata'=>1),  'figure'=>array('figcaption'=>1),'form'=>array('script'=>1), 'map'=>array('area'=>1), 'legend'=>array('h1'=>1, 'h2'=>1, 'h3'=>1, 'h4'=>1, 'h5'=>1, 'h6'=>1), 'object'=>array('param'=>1, 'embed'=>1), 'ruby'=>array('rb'=>1, 'rbc'=>1, 'rp'=>1, 'rt'=>1, 'rtc'=>1), 'summary'=>array('h1'=>1, 'h2'=>1, 'h3'=>1, 'h4'=>1, 'h5'=>1, 'h6'=>1, 'hgroup'=>1), 'video'=>array('source'=>1, 'track'=>1));
 

@@ -175,7 +175,14 @@ function sortarray($a) {
         ksort($a);
     } else if (isset($dir) && $dir == "keyfill") {
         if (empty($maxkey)) {
+            if (count($a) == 0) {
+                return $a;
+            }
             $maxkey = max(array_keys($a));
+        }
+        if (!is_nicenumber($maxkey) || $maxkey < 0 || $maxkey > 10000) {
+            echo 'invalid maxkey to sortarray';
+            return $a;
         }
         for ($i = 0; $i <= $maxkey; $i++) {
             if (!isset($a[$i])) {
@@ -203,13 +210,23 @@ function splicearray($a, $offset, $length = null, $replacement = []) {
 
 function consecutive($min, $max, $step = 1) {
     $a = array();
+    if (!is_nicenumber($min) || !is_nicenumber($max) || !is_nicenumber($step)) {
+        echo "Invalid inputs to consecutive";
+        return $a;
+    }
     if ($min < $max && $step > 0) {
-        for ($i = $min; $i < $max + $step / 100.0; $i += $step) {
+        for ($i = $min; $i < $max + $step / 100.0; ) {
             $a[] = $i;
+            $nexti = $i + $step;
+            if ($nexti <= $i || count($a) >= 10000) { break; }
+            $i = $nexti;
         }
     } else if ($min > $max && $step < 0) {
-        for ($i = $min; $i > $max + $step / 100.0; $i += $step) {
+        for ($i = $min; $i > $max + $step / 100.0; ) {
             $a[] = $i;
+            $nexti = $i + $step;
+            if ($nexti >= $i || count($a) >= 10000) { break; }
+            $i = $nexti;
         }
     } else if (abs($min - $max) < .9 * abs($step)) {
         $a[] = $min;
@@ -391,6 +408,9 @@ function unionarrays($a1, $a2) {
 }
 
 function subarray($a) {
+    if (func_num_args() < 2 || !is_array($a)) {
+        return array();
+    }
     if (is_array(func_get_arg(1))) {
         $args = func_get_arg(1);
     } else {
@@ -406,7 +426,7 @@ function subarray($a) {
         if (strpos($v, ':') !== false) {
             $p = explode(':', $v);
             $p = array_map('evalbasic', $p);
-            if (!is_numeric($p[0]) || !is_numeric($p[1])) {
+            if (count($p) < 2 || !is_numeric($p[0]) || !is_numeric($p[1])) {
                 echo "subarray index ranges need to be numeric or simple calculations";
                 continue;
             }
@@ -419,11 +439,14 @@ function subarray($a) {
 }
 
 function ABarray($s, $n) {
+    if (!is_nicenumber($s) || !is_nicenumber($n) || $n < 0 || $n > 10000) {
+        return array();
+    }
     $s = (int) $s;
     $n = (int) $n;
     $out = array();
-    for ($i = $s; $i < $s + $n; $i++) {
-        $out[] = '[AB' . $i . ']';
+    for ($i = 0; $i < $n; $i++) {
+        $out[] = '[AB' . ($s + $i) . ']';
     }
     return $out;
 }
@@ -432,7 +455,11 @@ function fillarray($v, $n, $s = 0) {
     if (is_array($n)) {
         return array_fill_keys($n, $v);
     } else {
-        return array_fill($s, $n, $v);
+        if (!is_nicenumber($n) || $n < 0 || $n > 10000) {
+            echo 'invalid size to fillarray';
+            return array();
+        }
+        return array_fill((int)$s, (int)$n, $v);
     }
 }
 

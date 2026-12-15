@@ -644,7 +644,7 @@ if ($overwriteBody==1) {
 			<input type="hidden" name="MAX_FILE_SIZE" value="9000000" />
 			<span class=form>Import file: </span>
 			<span class=formright><input name="userfile" type="file" /></span><br class=form>
-			<div class=submit><input type=submit value="Submit"></div>
+			<div class=submit><input type=submit class="primary" value="Submit"></div>
 <?php
 		} else {  //STEP 2 DISPLAY
 
@@ -709,7 +709,7 @@ if ($overwriteBody==1) {
 <?php printlist(0); ?>
 			</ul>
 
-			<p><input type=submit name="process" value="Import Libraries"></p>
+			<p><input type=submit class="primary" name="process" value="Import Libraries"></p>
 <?php
 			}
 		}

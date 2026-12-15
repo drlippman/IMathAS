@@ -62,7 +62,7 @@ class AssessStandalone {
    *  $arr['wrongfmt'] = array of qn=>pn=>wrongfmt
    */
   public function setState($arr) {
-      foreach (['stuanswers','stuanswersval','scorenonzero','scoreiscorrect','partattemptn','rawscore'] as $f) {
+      foreach (['stuanswers','stuanswersval','scorenonzero','scoreiscorrect','partattemptn','rawscores','wrongfmt'] as $f) {
           if (!isset($arr[$f])) {
               $arr[$f] = [];
           }
@@ -73,7 +73,7 @@ class AssessStandalone {
                 $arr[$f][$qn+1] = -1;
             }
         }
-        foreach (['partattemptn','rawscore'] as $f) {
+        foreach (['partattemptn','rawscores'] as $f) {
             if (!isset($arr[$f][$qn])) {
                 $arr[$f][$qn] = [];
             }
@@ -140,7 +140,17 @@ class AssessStandalone {
     $qsid = $this->state['qsid'][$qn];
     $attemptn = empty($this->state['partattemptn'][$qn]) ? 0 : max($this->state['partattemptn'][$qn]);
     $maxtries = $this->getOpVal($options, 'maxtries', 0);
-    $showansafter = $this->getOpVal($options, 'showansafter', 0); 
+    // optional per-part try limits, pn => limit (like from the question
+    // writer's $trylimit), capped at maxtries
+    $maxtriesParts = $this->getOpVal($options, 'maxtries_parts', []);
+    $partMaxTries = function ($pn) use ($maxtries, $maxtriesParts) {
+      if (is_array($maxtriesParts) && isset($maxtriesParts[$pn])) {
+        $v = intval($maxtriesParts[$pn]);
+        return ($maxtries > 0) ? min($v, $maxtries) : $v;
+      }
+      return $maxtries;
+    };
+    $showansafter = $this->getOpVal($options, 'showansafter', 0);
 
     $hidescoremarkers = !empty($this->getOpVal($options, 'hidescoremarkers', false));
 
@@ -164,7 +174,28 @@ class AssessStandalone {
     $showansparts = array();
     $showans = false;
 
-    if (!empty($options['showallparts'])) {
+    if (isset($options['showansparts']) && is_array($options['showansparts'])) {
+      // caller decides which parts show answers; skip showansafter derivation
+      $seqPartDone = array();
+      foreach ($this->state['rawscores'][$qn] ?? [] as $pn=>$sc) {
+        if ($hidescoremarkers || $sc == -2) {
+          $seqPartDone[$pn] = (($this->state['partattemptn'][$qn][$pn] ?? 0) > 0);
+        } else if ($partMaxTries($pn) > 0 &&
+          ($this->state['partattemptn'][$qn][$pn] ?? 0) >= $partMaxTries($pn)
+        ) {
+          $seqPartDone[$pn] = true;
+        } else {
+          $seqPartDone[$pn] = ($sc>.98);
+        }
+      }
+      foreach ($options['showansparts'] as $pn=>$v) {
+        if (!empty($v)) {
+          $showansparts[$pn] = true;
+        }
+      }
+      $showans = count($options['showansparts']) > 0 &&
+        count($showansparts) == count($options['showansparts']);
+    } else if (!empty($options['showallparts'])) {
       $seqPartDone = true;
       $showans = true;
     } else {
@@ -173,8 +204,8 @@ class AssessStandalone {
         foreach ($this->state['rawscores'][$qn] as $pn=>$sc) {
             if ($hidescoremarkers || $sc == -2) {
                 $seqPartDone[$pn] = ($this->state['partattemptn'][$qn][$pn] > 0);
-            } else if ($maxtries > 0 &&
-              $this->state['partattemptn'][$qn][$pn] >= $maxtries
+            } else if ($partMaxTries($pn) > 0 &&
+              $this->state['partattemptn'][$qn][$pn] >= $partMaxTries($pn)
             ) {
                 $seqPartDone[$pn] = true;
             } else {
@@ -243,6 +274,10 @@ class AssessStandalone {
     if (!empty($options['printformat'])) {
         $questionParams->setPrintFormat(true);
     }
+    // for HTML that won't be on a page that runs imathasAssess.init
+    if (!empty($options['nosandbox'])) {
+        $questionParams->setNoSandbox(true);
+    }
     if (!empty($options['showteachernotes'])) {
         $questionParams->setTeacherInGb(true);
     }
@@ -276,7 +311,7 @@ class AssessStandalone {
         $disabled[] = 'all';
       } else {
         foreach($this->state['partattemptn'][$qn] as $pn=>$att) {
-          if ($att >= $maxtries) {
+          if ($att >= $partMaxTries($pn)) {
             $disabled[] = $pn;
           }
         }
@@ -290,6 +325,9 @@ class AssessStandalone {
         'html' => $qout, 
         'jsparams' => $jsparams, 
         'useda11yalt' => $useda11yalt,
+        'answeights' => $answeights,
+        // question writer's per-part try limits ($trylimit), pn => limit
+        'trylimit' => $question->getPartTryLimits(),
         'errors'=>$question->getErrors()
     );
 
@@ -419,7 +457,10 @@ class AssessStandalone {
         'raw'=>$rawparts,
         'answeights'=>$scoreResult['answeights'],
         'errors'=>$scoreResult['errors'],
-        'allans'=>$allPartsAns
+        'allans'=>$allPartsAns,
+        'scoreMethod'=>$scoreResult['scoreMethod'] ?? false,
+        // question writer's per-part try limits ($trylimit), pn => limit
+        'trylimit'=>$scoreResult['trylimit'] ?? []
     ];
 
     if (isset($GLOBALS['CFG']['hooks']['assess2/assess_standalone'])) {

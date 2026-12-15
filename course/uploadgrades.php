@@ -169,7 +169,7 @@ if ($overwriteBody==1) {
 			<label>in column <input type=text size=4 name="fullnamecol" value="1" /></label>
 		</span><br class="form" />
 
-		<div class=submit><input type=submit value="Upload Grades"></div>
+		<div class=submit><input type=submit class="primary" value="Upload Grades"></div>
 
 	</form>
 

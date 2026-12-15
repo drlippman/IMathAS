@@ -23,6 +23,9 @@ function formpoly($coef,$deg) {
 	if (!is_array($coef)) {
 		$coef = explode(',',$coef);
 	}
+	if (count($coef) == 0) {
+		return $poly;
+	}
 	if (is_array($deg) || strpos($deg,',')!=false) {
 		if (!is_array($deg)) {
 			$deg = explode(',',$deg);
@@ -31,6 +34,10 @@ function formpoly($coef,$deg) {
             echo "formpoly: coef and deg should have equal lengths";
         }
         $max = max(array_keys($coef));
+		if (!is_int($max) || $max > 1000) {
+			echo "formpoly: invalid coefficient keys";
+			return $poly;
+		}
 		for ($i=0;$i<=$max;$i++) {
             if (!isset($coef[$i]) || !isset($deg[$i])) { continue; }
 			$poly[$i][0] = $coef[$i]*1;
@@ -38,6 +45,10 @@ function formpoly($coef,$deg) {
 		}
 	} else {
         $max = max(array_keys($coef));
+		if (!is_int($max) || $max > 1000) {
+			echo "formpoly: invalid coefficient keys";
+			return $poly;
+		}
 		for ($i=0;$i<=$max;$i++) {
             if (!isset($coef[$i])) { $deg--; continue; }
 			$poly[$i][0] = $coef[$i]*1;
@@ -220,12 +231,12 @@ function divpolys($p1,$p2) {
 		$d[$p2[$i][1]] = $p2[$i][0]*1;
     }
 
-    // remove tiny near-zero coefficients
+    // remove tiny near-zero or non-finite coefficients
     foreach ($r as $deg=>$coef) {
-        if (abs($coef) < 1e-12) { unset($r[$deg]); }
+        if (!is_finite($coef) || abs($coef) < 1e-12) { unset($r[$deg]); }
     }
     foreach ($d as $deg=>$coef) {
-        if (abs($coef) < 1e-12) { unset($d[$deg]); }
+        if (!is_finite($coef) || abs($coef) < 1e-12) { unset($d[$deg]); }
     }
 
     // division by zero: return empty quotient and original as remainder
@@ -239,11 +250,14 @@ function divpolys($p1,$p2) {
     $maxdeg_d = max(array_keys($d));
     $lead_d = $d[$maxdeg_d];
 
-    while (count($r)>0) {
+    $iter = 0;
+    while (count($r)>0 && $iter < 10000) {
+        $iter++;
         $maxdeg_r = max(array_keys($r));
         if ($maxdeg_r < $maxdeg_d) { break; }
         $lead_r = $r[$maxdeg_r];
         $qcoef = $lead_r / $lead_d;
+        if (!is_finite($qcoef)) { break; }
         $qdeg = $maxdeg_r - $maxdeg_d;
         if (isset($quot[$qdeg])) { $quot[$qdeg] += $qcoef; } else { $quot[$qdeg] = $qcoef; }
 
@@ -252,8 +266,9 @@ function divpolys($p1,$p2) {
             $td = $deg + $qdeg;
             if (isset($r[$td])) { $r[$td] -= $qcoef * $coef; }
             else { $r[$td] = -1 * $qcoef * $coef; }
-            if (abs($r[$td]) < 1e-12) { unset($r[$td]); }
+            if (!is_finite($r[$td]) || abs($r[$td]) < 1e-12) { unset($r[$td]); }
         }
+        unset($r[$maxdeg_r]);
     }
 
     // format quotient and remainder into polynomial objects (arrays of [coef,deg])
@@ -283,6 +298,14 @@ function scalepoly($poly,$c) {
 //polypower(poly,power)
 //Calculates poly^power
 function polypower($p,$pow) {
+	if (!is_numeric($pow) || !is_finite($pow) || $pow < 0 || $pow > 100) {
+		echo 'invalid power to polypower';
+		return array();
+	}
+	$pow = intval($pow);
+	if ($pow == 0) {
+		return array(array(1, 0));
+	}
 	$op = $p;
 	for ($i=1;$i<$pow;$i++) {
 		$op = multpolys($op,$p);
@@ -296,6 +319,13 @@ function polypower($p,$pow) {
 //Return an array of the two solutions, ordered smaller then larger
 //if no solution exists, an array of "DNE" strings is returned
 function quadroot($a,$b,$c) {
+	if ($a == 0) {
+		if ($b == 0) {
+			return array("DNE","DNE");
+		}
+		$x = -$c / $b;
+		return array($x, $x);
+	}
 	$disc = $b*$b - 4*$a*$c;
 	if ($disc<0) {
 		return (array("DNE","DNE"));

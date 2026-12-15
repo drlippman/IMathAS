@@ -1,6 +1,7 @@
 import { reactive, nextTick } from 'vue';
 import Router from './router';
 import { mapInterquestionTexts, mapInterquestionPages } from '@/mixins/maptexts';
+import { partTriesMax, detailParts } from '@/partTries';
 
 export const store = reactive({
   assessInfo: null,
@@ -458,16 +459,28 @@ export const actions = {
         store.inTransit = false;
       });
   },
-  submitQuestion (qns, endattempt, force) {
+  submitQuestion (qns, endattempt, force, sandboxFlushed) {
     store.somethingDirty = false;
     this.clearAutosaveTimer();
     if (store.inTransit) {
-      window.setTimeout(() => this.submitQuestion(qns, endattempt, force), 20);
+      window.setTimeout(() => this.submitQuestion(qns, endattempt, force, sandboxFlushed), 20);
       return;
     }
     store.inTransit = true;
     if (typeof qns !== 'object') {
       qns = [qns];
+    }
+
+    // questions in the question sandbox (iframes) send their final values first
+    if (!sandboxFlushed && window.imathasAssess.flushSandboxes) {
+      const flush = window.imathasAssess.flushSandboxes(qns);
+      if (flush) {
+        flush.then(() => {
+          store.inTransit = false;
+          this.submitQuestion(qns, endattempt, force, true);
+        });
+        return;
+      }
     }
 
     this.prepForSave(qns);
@@ -1436,16 +1449,25 @@ export const actions = {
         data.questions[i].canretry = (thisq.try < thisq.tries_max);
         data.questions[i].canretry_primary = data.questions[i].canretry;
         data.questions[i].tries_remaining = thisq.tries_max - thisq.try;
+        // whether any part with value has been tried; question-level try
+        // is the min over parts, so is 0 until all parts are tried
+        data.questions[i].some_parts_tried = false;
         if (!data.questions[i].did_jump_to_ans && thisq.hasOwnProperty('parts')) {
           let trymin = 1e10;
           let trymax = 0;
           let canretrydet = false;
-          for (const pn in thisq.parts) {
-            const remaining = thisq.tries_max - thisq.parts[pn].try;
+          let canretryany = false;
+          let sometried = false;
+          // before any tries, parts only has part 0; with per-part try
+          // limits, this includes the untried parts too
+          const parts = detailParts(thisq);
+          for (const pn in parts) {
+            const part = parts[pn];
+            const remaining = partTriesMax(thisq, pn) - part.try;
             const parthasnoval = (thisq.hasOwnProperty('answeights') &&
              parseFloat(thisq.answeights[pn]) === 0) ||
-              (thisq.parts[pn].hasOwnProperty('points_possible') &&
-              parseFloat(thisq.parts[pn].points_possible) === 0);
+              (part.hasOwnProperty('points_possible') &&
+              parseFloat(part.points_possible) === 0);
             // fixed for if answeights[0] = 0 on first load
             if (remaining < trymin && (!parthasnoval || (parseInt(pn) === 0 && parseInt(thisq.try) === 0))) {
               trymin = remaining;
@@ -1453,16 +1475,29 @@ export const actions = {
             if (remaining > trymax && (!parthasnoval || (parseInt(pn) === 0 && parseInt(thisq.try) === 0))) {
               trymax = remaining;
             }
+            if (remaining > 0 && !parthasnoval) {
+              canretryany = true;
+            }
+            if (part.try > 0 && !parthasnoval) {
+              sometried = true;
+            }
             if (remaining > 0 &&
-              (!thisq.parts[pn].hasOwnProperty('rawscore') ||
-                thisq.parts[pn].rawscore < 1 ||
-                thisq.parts[pn].req_manual
+              (!part.hasOwnProperty('rawscore') ||
+                part.rawscore < 1 ||
+                part.req_manual
               )
             ) {
               canretrydet = true;
             }
           }
           data.questions[i].canretry_primary = canretrydet;
+          data.questions[i].some_parts_tried = sometried;
+          if (thisq.tries_max_parts) {
+            // per-part try limits: question-level try (the min over parts)
+            // can't be compared against tries_max
+            data.questions[i].canretry = canretryany;
+            data.questions[i].tries_remaining = trymax;
+          }
           if (trymin !== trymax) {
             data.questions[i].tries_remaining_range = [trymin, trymax];
           }
@@ -1475,7 +1510,7 @@ export const actions = {
           data.questions[i].regens_remaining = 0;
         }
         data.questions[i].has_details = (thisq.hasOwnProperty('parts') && (
-          thisq.parts.length > 1 || (
+          detailParts(thisq).length > 1 || (
             thisq.parts[0].hasOwnProperty('penalties') &&
             thisq.parts[0].penalties.length > 0
           ))

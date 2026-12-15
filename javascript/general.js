@@ -769,7 +769,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		selector: selectorstr,
 		inline: inlinemode,
 		license_key: 'gpl',
-		cache_suffix: '?v=120926',
+		cache_suffix: '?v=121426',
 		plugins: "lists advlist autolink image charmap anchor searchreplace code link media table rollups asciimath asciisvg attach snippet emoticons accordion ableplayer drawing mathquill" + (usertype>0?" courselink":""),
 		menubar: false,
 		toolbar1: "myEdit myInsert styles | bold italic underline subscript superscript | forecolor backcolor | snippet code",
@@ -783,7 +783,8 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		file_picker_callback: filePickerCallBackFunc,
 		file_picker_types: 'file image',
 		a11y_advanced_options: true,
-		images_upload_handler: image_upload_handler,
+		// a question sandbox frame has no session, and proxies uploads through the page
+		images_upload_handler: (typeof window.editorUploadHandler === 'function') ? window.editorUploadHandler : image_upload_handler,
 		paste_data_images: true,
 		paste_postprocess: function (editor, args) {
 			const images = args.node.querySelectorAll('img');
@@ -839,7 +840,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 					dialogel.focus();
 				});
 			}
-			if (!inline) {
+			if (!editor.inline) {
 				var baseel = editor.getElement();
 				var textareaHeight = baseel.rows ? (baseel.rows-5)*16+108 : 400;
 				var desiredMinHeight = 150;
@@ -1002,7 +1003,10 @@ function getEditorUploadCtx() {
 	} catch (e) {}
 	return '';
 }
-const image_upload_handler = (blobInfo, progress, isattach) => new Promise((resolve, reject) => {
+// opts (for uploads proxied from a question sandbox frame, see AMhelpers2.js):
+//   ctx: upload context to use, in place of the active editor's
+//   sbx: ask for a URL the frame can load without a session
+const image_upload_handler = (blobInfo, progress, isattach, opts) => new Promise((resolve, reject) => {
   // Inline SVGs (e.g. asciimath plugin's rendered equations) must stay as data: URIs.
   // Resolving with the same data URI leaves the img src unchanged.
   if (!isattach && blobInfo.blob().type === 'image/svg+xml') {
@@ -1063,9 +1067,12 @@ const image_upload_handler = (blobInfo, progress, isattach) => new Promise((reso
 	if (isattach === true) {
 		formData.append('type', 'attach');
 	}
-	var uploadctx = getEditorUploadCtx();
+	var uploadctx = (opts && typeof opts.ctx === 'string') ? opts.ctx : getEditorUploadCtx();
 	if (uploadctx) {
 		formData.append('ctx', uploadctx);
+	}
+	if (opts && opts.sbx) {
+		formData.append('sbx', '1');
 	}
   	xhr.send(formData);
   });
@@ -1616,17 +1623,90 @@ function sendLTIresizemsg() {
 	}
 }
 
+// The element of this document whose frame holds the message sender src,
+// either as its own window or nested at any depth inside it. Returns null if
+// src is not inside this page (this window, an ancestor, an opener, a frame
+// of another page), and false if it is, or may be, but the holder can't be
+// found - callers must treat false as untrusted.
+// Walks up from the sender with no depth cap: parent is readable across
+// origins, and the chain always ends at top, whose parent is itself.
+function frameHoldingSource(src) {
+	try {
+		while (src && src !== window) {
+			var p = src.parent;
+			if (!p) { return false; } // discarded frame: can't tell where it was
+			if (p === window) {
+				// src is a child of this window; find the element holding it
+				var els = document.querySelectorAll('iframe,frame,object');
+				for (var i = 0; i < els.length; i++) {
+					if (els[i].contentWindow === src) { return els[i]; }
+				}
+				return false; // e.g. an <embed>, which has no contentWindow
+			}
+			if (p === src) { return null; } // reached top: not in this page
+			src = p;
+		}
+	} catch (e) {
+		return false;
+	}
+	return null;
+}
+
+// True if a message came from a question sandbox frame or a sandboxed
+// jsxgraph board's frame (see both in AMhelpers2.js), or a frame inside one.
+// Those run untrusted question script, and talk to the page only through
+// their own protocol, so the generic handlers - which resize frames,
+// or set answer box values - must ignore them.
+function isQuestionSandboxSource(src) {
+	var holder = frameHoldingSource(src);
+	if (holder === false) { return true; } // can't tell; treat as untrusted
+	return !!holder && jQuery(holder).is('.qsandbox-frame,.jsxsandbox-frame');
+}
+
+// May a message from src set the value of el (imathas.update)? A frame that
+// is in a question may only set inputs of that same question: what it shows
+// is up to the question's writer, who has no say over other questions.
+// Messages that aren't from a frame in a question (this page, the page
+// embedding it, frames in other content) may set any.
+function messageMaySetInput(src, el) {
+	var frame = frameHoldingSource(src);
+	if (frame === false) { return false; }
+	var qwrap = frame ? jQuery(frame).closest('[id^="questionwrap"]')[0] : null;
+	return !qwrap || jQuery.contains(qwrap, el);
+}
+
+// The element with this id, if it is the frame src itself is the window of.
+// Resize messages name the frame to resize by id; a sender may only resize
+// its own frame, not any element it can name.
+function senderFrameById(id, src) {
+	var el = document.getElementById(String(id));
+	return (el && src && el.contentWindow === src) ? el : null;
+}
+
 jQuery(document).ready(function($) {
 	$(window).on("message", function(e) {
+		if (isQuestionSandboxSource(e.originalEvent.source)) {
+			return;
+		}
 		if (typeof e.originalEvent.data=='string' && e.originalEvent.data.match(/lti\.frameResize/)) {
 			var edata = JSON.parse(e.originalEvent.data);
 			if ("frame_id" in edata) {
-                $("#"+edata["frame_id"]).height(edata.height);
-                if (edata.wrapheight) {
-                    $("#"+edata["frame_id"]+"wrap").height(edata.wrapheight);
-                }
+				var frame = senderFrameById(edata["frame_id"], e.originalEvent.source);
+				if (frame) {
+					$(frame).height(edata.height);
+					if (edata.wrapheight) {
+						// the wrapper div around an embedded question (see filter.php)
+						var wrap = frame.parentNode;
+						if (wrap && wrap.id === String(edata["frame_id"]) + "wrap") {
+							$(wrap).height(edata.wrapheight);
+						}
+					}
+				}
 			} else if ("iframe_resize_id" in edata) {
-				$("#"+edata["iframe_resize_id"]).height(edata.height);
+				var frame = senderFrameById(edata["iframe_resize_id"], e.originalEvent.source);
+				if (frame) {
+					$(frame).height(edata.height);
+				}
 			} else {
 				var frames = document.getElementsByTagName('iframe');
 				for (var i = 0; i < frames.length; i++) {
@@ -1640,19 +1720,27 @@ jQuery(document).ready(function($) {
 			}
 		} else if (typeof e.originalEvent.data=='string' && e.originalEvent.data.match(/\[iFrameSizer\]/)) {
 			var edata = e.originalEvent.data.substr("[iFrameSizer]".length).split(":");
-			$("#"+edata[0]).height(edata[1]);
+			var frame = senderFrameById(edata[0], e.originalEvent.source);
+			if (frame) {
+				$(frame).height(edata[1]);
+			}
 		} else if (typeof e.originalEvent.data=='string' && e.originalEvent.data.match(/imathas\.update/)) {
 			var edata = JSON.parse(e.originalEvent.data);
+			var target = null;
 			if ("qn" in edata) {
-				var qn = edata['qn'].replace(/[^\d]/, "");
+				var qn = String(edata['qn']).replace(/[^\d]/, "");
 				if (qn != "") {
-					$("#qn"+qn).val(edata['value']).trigger('change');
+					target = document.getElementById("qn"+qn);
 				}
 			} else {
-				var id = edata['id'].replace(/[^\w\-]/, "");
-				if ($("#"+id).hasClass("allowupdate")) {
-					$("#"+id).val(edata['value']).trigger('change');;
+				var id = String(edata['id']).replace(/[^\w\-]/, "");
+				target = document.getElementById(id);
+				if (target && !$(target).hasClass("allowupdate")) {
+					target = null;
 				}
+			}
+			if (target && messageMaySetInput(e.originalEvent.source, target)) {
+				$(target).val(edata['value']).trigger('change');
 			}
 		}
 	});
@@ -2339,6 +2427,15 @@ function setCookie(name, value, expires) {
       $parent
         .toggleClass('open')
           .trigger($.Event('shown.bs.dropdown', relatedTarget))
+
+	   // flip menu to right-aligned if it would overflow the viewport
+      var $menu = $this.next('.dropdown-menu').removeClass('pull-right')
+      if ($menu.length && !$menu.is('.dropdown-menu-right') &&
+        $menu[0].getBoundingClientRect().right > document.documentElement.clientWidth
+      ) {
+        $menu.addClass('pull-right')
+      }
+
     }
 
     return false

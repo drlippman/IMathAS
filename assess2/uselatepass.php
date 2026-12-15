@@ -36,7 +36,7 @@ $now = time();
 
 // load settings
 $assess_info = new AssessInfo($DBH, $aid, $cid, false);
-$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate);
+$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate, $studentinfo['section']);
 if ($isstudent) {
   $assess_info->applyTimelimitMultiplier($studentinfo['timelimitmult']);
 }
@@ -50,7 +50,7 @@ if (!$assess_info->redeemLatePass($uid, $latepasshrs, $courseenddate)) {
 $studentinfo['latepasses'] -= $assess_info->getSetting('can_use_latepass');
 
 // reload exception info (hacky, but this doesn't happen often)
-$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate);
+$assess_info->loadException($uid, $isstudent, $studentinfo['latepasses'] , $latepasshrs, $courseenddate, $studentinfo['section']);
 
 //check to see if prereq has been met
 if ($isstudent) {

@@ -392,9 +392,9 @@ if (count($map) > 0) {
 	}
 	echo '</ul>';
 	echo '<p><b>Back up first.</b> This deletes rows and repoints references, in one transaction.</p>';
-	echo '<button type="submit">Merge ' . count($map) . ' duplicate questions and apply selections</button>';
+	echo '<button type="submit" class="primary">Merge ' . count($map) . ' duplicate questions and apply selections</button>';
 } else if (count($differ) > 0) {
-	echo '<p><b>Back up first.</b></p><button type="submit">Apply selections</button>';
+	echo '<p><b>Back up first.</b></p><button type="submit" class="primary">Apply selections</button>';
 }
 echo '</form>';
 require_once "../footer.php";

@@ -25,7 +25,7 @@ END;
 	}
 	if (isset($coursetheme)) {
 		$coursetheme = str_replace('_fw','',$coursetheme);
-		echo '<link rel="stylesheet" href="'."$staticroot/themes/$coursetheme?v=012810\" type=\"text/css\" />";
+		echo '<link rel="stylesheet" href="'."$staticroot/themes/$coursetheme?v=121426\" type=\"text/css\" />";
 	}
 	echo <<<END
 <link rel="stylesheet" href="$staticroot/course/libtree.css" type="text/css" />
@@ -291,7 +291,7 @@ END;
 
 	if (isset($_GET['libtree']) && $_GET['libtree']=="popup") {
 		echo <<<END
-<input type=button value="Use Libraries" onClick="setlib(this.form)">
+<input type=button class="primary" value="Use Libraries" onClick="setlib(this.form)">
 $colorcode
 </form>
 </body>

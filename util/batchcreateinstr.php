@@ -300,7 +300,7 @@ if (isset($_POST['groupid']) && is_uploaded_file($_FILES['uploadedfile']['tmp_na
   }
   echo 'CSV file: <input type=file name=uploadedfile /><br/>';
   echo '<input type="hidden" name="from" value="'.Sanitize::encodeStringForDisplay($_GET['from']).'">';
-  echo '<input type="submit" value="Go"/>';
+  echo '<input type="submit" class="primary" value="Go"/>';
   echo '</form>';
   require_once "../footer.php";
 }

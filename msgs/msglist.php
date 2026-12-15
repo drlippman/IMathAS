@@ -472,7 +472,7 @@ if (isset($_GET['add'])) {
 				);
 				$a2->setState($state);
 				$a2->loadQuestionData();
-				$res = $a2->displayQuestion($parts[0], ['showhints' => false]);
+				$res = $a2->displayQuestion($parts[0], ['showhints' => false, 'nosandbox' => true]);
 				$message = $res['html'];
 				$message = preg_replace('/<div class="question[^>]*>/', '<div>', $message);
 			} else {
@@ -694,7 +694,7 @@ if (isset($_GET['add'])) {
 		if ($msgmonitor == 1) {
 			echo '<span class="red form">Note:</span><span class=formright>' . _('Student-to-student messages may be monitored by your instructor') . '</span><br class=form>';
 		}
-		echo '<div class="submit"><button type="submit" name="submit" value="send">' . _('Send Message') . '</button></div>';
+		echo '<div class="submit"><button type="submit" class="primary" name="submit" value="send">' . _('Send Message') . '</button></div>';
 
 		echo '</form>';
 		require_once "../footer.php";
@@ -739,7 +739,7 @@ if (isset($_GET['removeid'])) {
 }
 
 $pagetitle = "Messages";
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/msg.js?v=121026\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/msg.js?v=121426\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var AHAHsaveurl = '" . $GLOBALS['basesiteurl'] . "/msgs/savetagged.php?cid=$cid';</script>";
 $placeinhead .= '<style type="text/css"> tr.tagged {background-color: #dff;}
 		.pagelist { display: inline-block; margin:0; padding: 0}
@@ -790,22 +790,22 @@ if ($cansendmsgs) {
 	$actbar[] = "<button type=\"button\" onclick=\"window.location.href='msglist.php?page=$page&cid=$cid&filtercid=$filtercid&filteruid=$filteruid&add=new'\">" . _('Send New Message') . "</button>";
 }
 if ($page == -2) {
-	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Show All</a>";
-	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to New</a>";
+	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Show All</a>";
+	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Limit to New</a>";
 } else if ($page == -1) {
-	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Show All</a>";
-	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to Tagged</a>";
+	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Show All</a>";
+	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Limit to Tagged</a>";
 } else {
-	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to Tagged</a>";
-	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to New</a>";
+	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Limit to Tagged</a>";
+	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\" class=nowrap>Limit to New</a>";
 }
-$actbar[] = "<a href=\"sentlist.php?cid=$cid\">Sent Messages</a>";
+$actbar[] = "<a href=\"sentlist.php?cid=$cid\" class=nowrap>Sent Messages</a>";
 
 if ($isteacher && $filtercid > 0 && $msgmonitor == 1) {
-	$actbar[] = "<a href=\"allstumsglist.php?cid=$cid\">Student Messages</a>";
+	$actbar[] = "<a href=\"allstumsglist.php?cid=$cid\" class=nowrap>Student Messages</a>";
 }
 $actbar[] = '<input type="button" value="Pictures" onclick="rotatepics()" title="View/hide student pictures, if available" />';
-$actbar[] = '<a href="cleanupmsgs.php?cid=' . $cid . '">' . _('Delete old messages') . '</a>';
+$actbar[] = '<a href="cleanupmsgs.php?cid=' . $cid . '" class=nowrap>' . _('Delete old messages') . '</a>';
 echo '<div class="cpmid">' . implode(' | ', $actbar) . '</div>';
 
 $query = "SELECT COUNT(id) FROM imas_msgs WHERE msgto=:msgto AND deleted<2";

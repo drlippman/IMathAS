@@ -16,13 +16,15 @@
 		exit;
 	}
 
-	$stm = $DBH->prepare("SELECT allowlate,postby,replyby,enddate FROM imas_forums WHERE id=:id AND courseid=:cid");
+	$stm = $DBH->prepare("SELECT id,allowlate,postby,replyby,enddate,startdate,avail FROM imas_forums WHERE id=:id AND courseid=:cid");
 	$stm->execute(array(':id'=>$fid, ':cid'=>$cid));
 	$fdata = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($fdata === false) { 
 		echoSimplePage(_('Invalid forum'), _('Error'));
 		exit;
 	}
+	require_once "../includes/sectiondates.php";
+	$fdata = applySectionForumDates($cid, $fid, currentDateSection(), $fdata);
 	$allowlate = $fdata['allowlate'];
 	$postby = $fdata['postby'];
 	$replyby = $fdata['replyby'];
@@ -280,7 +282,7 @@
 					echo "$extendwhat for this forum assignment.";
 				}
 				echo "</p><p>Are you sure you want to redeem a LatePass?</p>";
-				echo "<input type=submit value=\"Yes, Redeem LatePass\"/> ";
+				echo "<input type=submit class=\"primary\" value=\"Yes, Redeem LatePass\"/> ";
 			} else {
 				echo "<p>Each LatePass gives a ".Sanitize::encodeStringForDisplay($latepasshrs)." hour extension.</p><p> ";
 				if (!$canuselatepasspost || !$canuselatepassreply || $LPneededP==$LPneededR) { //only one option
@@ -290,7 +292,7 @@
 						echo "You would need $LPneeded LatePasses to extend $extendwhat for this forum assignment. ";
 					}
 					echo "</p><p>Are you sure you want to redeem $LPneeded LatePasses?</p>";
-					echo "<input type=submit value=\"Yes, Redeem LatePasses\"/> ";
+					echo "<input type=submit class=\"primary\" value=\"Yes, Redeem LatePasses\"/> ";
 				} else {
 					if ($canuselatepasspost) {
 						if ($limitedByCourseEnd) {

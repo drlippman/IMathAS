@@ -195,7 +195,7 @@ function updatesec(el) {
 
 		echo "</tbody></table>";
 
-		echo '<div class="submit"><input type="submit" value="'._('Save Changes').'"></div>';
+		echo '<div class="submit"><input type="submit" class="primary" value="'._('Save Changes').'"></div>';
 
 ?>
 

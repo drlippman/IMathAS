@@ -287,7 +287,7 @@ if ($overwriteBody==1) {
 			echo '</tr>';
 		}
 		echo '</tbody></table>';
-		echo '<p><input type="submit" value="Upload" /></p>';
+		echo '<p><input type="submit" class="primary" value="Upload" /></p>';
 		echo '<p>Note:  If you choose to overwrite existing scores, it will replace existing scores with any non-blank scores in your upload.</p>';
 	} else {
 		//need file
@@ -306,7 +306,7 @@ if ($overwriteBody==1) {
 			<label><input type=radio name="headerrows" value="1" checked="checked">Yes, one</label><br/>
 			<label><input type=radio name="headerrows"  value="2">Yes, with second for points possible</label>
 		</span><br class=form />
-		<div class=submit><input type=submit value="Continue"></div>
+		<div class=submit><input type=submit class="primary" value="Continue"></div>
 		</p>
 
 	<?php

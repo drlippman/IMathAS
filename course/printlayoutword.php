@@ -223,7 +223,7 @@ if ($overwriteBody==1) {
 
 	echo '<p>'._('NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.').'</p>';
 
-	echo '<div class="submit"><input type="submit" value="'._('Continue').'"/></div></form>';
+	echo '<div class="submit"><input type="submit" class="primary" value="'._('Continue').'"/></div></form>';
 
 
 } else {
@@ -466,8 +466,8 @@ if ($overwriteBody==1) {
 	// WebAssembly, self-hosted in javascript/weavon/. See javascript/weavon/README.md.
 	// Enabled unless $CFG['GEN']['pandocwasm'] = false (name kept for existing configs).
 	$usewasm = (($CFG['GEN']['pandocwasm'] ?? true) !== false);
-	$weavonjs = $staticroot . '/javascript/weavon/weavon.js?v=20261211';
-	$weavonwasm = $staticroot . '/javascript/weavon/weavon_wasm.wasm?v=20261211';
+	$weavonjs = $staticroot . '/javascript/weavon/weavon.js?v=121426';
+	$weavonwasm = $staticroot . '/javascript/weavon/weavon_wasm.wasm?v=121426';
 
 	require_once "../header.php";
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
@@ -490,10 +490,10 @@ if ($overwriteBody==1) {
 
 	echo '<p>';
 	if ($usewasm) {
-		echo '<button type="button" id="convertwasm">'._("Convert to Word").'</button> ';
+		echo '<button type="button" id="convertwasm" class="primary">'._("Convert to Word").'</button> ';
 	}
 	if ($pandocurl !== '') {
-		echo '<input type="submit" value="'.($usewasm ? _("Convert to Word using server") : _("Convert to Word")).'"/> ';
+		echo '<input type="submit"'.($usewasm ? '' : ' class="primary"').' value="'.($usewasm ? _("Convert to Word using server") : _("Convert to Word")).'"/> ';
 	}
 	echo '<a href="printlayoutword.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Change print settings').'</a></p>';
 	if ($usewasm) {

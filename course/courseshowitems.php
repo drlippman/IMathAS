@@ -30,6 +30,25 @@ function beginitem($canedit, $aname = '', $greyed = false)
         echo "<div class=\"$class\">\n";
     }
 }
+/**
+ * For instructors: a note, shown after an item's default dates, listing the sections
+ * that have different dates for this assessment or forum. $itemid is imas_items.id.
+ * $br: start on a new line (use when no default date was printed before it).
+ */
+function sectionDatesNote($itemid, $canedit, $br = false)
+{
+    global $cid;
+    if (!$canedit || empty($cid)) {return '';}
+    require_once __DIR__ . "/../includes/sectiondates.php";
+    $marks = getSectionDateMarks($cid);
+    if (!isset($marks[$itemid])) {return '';}
+    $names = implode(', ', $marks[$itemid]);
+    $label = (count($marks[$itemid]) > 2) ? sprintf(_('%d sections'), count($marks[$itemid])) : $names;
+    return ($br ? '<br/>' : ' ') . '<span class="small sectiondatemark"' .
+        (count($marks[$itemid]) > 2 ? ' data-tip="' . Sanitize::encodeStringForDisplay(sprintf(_('Different dates for sections: %s'), $names)) . '"' : '')
+        .'>(' .
+        sprintf(_('Section dates: %s'), Sanitize::encodeStringForDisplay($label)) . ')</span>';
+}
 function enditem($canedit)
 {
     echo '<div class="clear"></div>';
@@ -223,7 +242,7 @@ $itemshowdata = null;
  * shown at one level, followed by a "show more" button that loads the next
  * set via getblockitems.php with start=
  */
-function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx = 0)
+function showitems($items, $parent, $inpublic = 0, $greyitems = 0, $startidx = 0)
 {
     global $DBH, $teacherid, $tutorid, $studentid, $cid, $imasroot, $userid, $openblocks, $firstload, $myrights, $courseenddate;
     global $itemicons, $exceptions, $latepasses, $ispublic, $studentinfo, $newpostcnts, $CFG, $latepasshrs, $toolset;
@@ -275,14 +294,13 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
             if (!isset($items[$i]['SH'])) { // hack fix
                 $items[$i]['SH'] = 'HO';
             }
-            $turnonpublic = false;
-            if ($ispublic && !$inpublic) {
-                if (isset($items[$i]['public']) && $items[$i]['public'] == 1) {
-                    $turnonpublic = true;
-                } else {
+            // $inpublic is the effective public level (0, 1 or 2); see includes/publicaccess.php
+            $newpublic = $inpublic;
+            if ($ispublic) {
+                $newpublic = publicNextLevel($inpublic, $items[$i]['public'] ?? 0);
+                if ($newpublic == 0) {
                     continue;
                 }
-
             }
             if (!empty($studentinfo) && isset($items[$i]['grouplimit']) && count($items[$i]['grouplimit']) > 0 && !$viewall) {
                 if (!in_array(strtolower('s-' . $studentinfo['section']), array_map('strtolower', $items[$i]['grouplimit']))) {
@@ -514,7 +532,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                     echo "id=\"block{$items[$i]['id']}\">";
                     if ($isopen) {
                         //if (isset($teacherid)) {echo generateadditem($parent.'-'.$bnum,'t');}
-                        showitems($items[$i]['items'], $parent . '-' . $bnum, $inpublic || $turnonpublic, $contentbehavior);
+                        showitems($items[$i]['items'], $parent . '-' . $bnum, $newpublic, $contentbehavior);
                         //if (isset($teacherid) && count($items[$i]['items'])>0) {echo generateadditem($parent.'-'.$bnum,'b');}
                     } else {
                         echo _('Loading content...');
@@ -700,7 +718,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                     echo "id=\"block{$items[$i]['id']}\">";
                     if ($isopen) {
                         //if (isset($teacherid)) {echo generateadditem($parent.'-'.$bnum,'t');}
-                        showitems($items[$i]['items'], $parent . '-' . $bnum, $inpublic || $turnonpublic, $contentbehavior);
+                        showitems($items[$i]['items'], $parent . '-' . $bnum, $newpublic, $contentbehavior);
 
                         //if (isset($teacherid) && count($items[$i]['items'])>0) {echo generateadditem($parent.'-'.$bnum,'b');}
                     } else {
@@ -765,7 +783,23 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
             showcalendar("course", $calmenu);
             enditem($canedit); // echo "</div>";
         } else if ($line['itemtype'] == "Assessment") {
-            if ($ispublic) {continue;}
+            if ($ispublic) {
+                if ($inpublic == 2) {
+                    // anonymous practice mode, available in level 2 public blocks
+                    beginitem(false);
+                    echo '<div class="itemhdr">';
+                    echo getItemIcon('assess', 'assessment', false);
+                    echo '<div class="title"><b><a href="' . $imasroot . '/assess2/basic.php?cid=' . $cid . '&aid=' . Sanitize::onlyInt($line['id']) . '">';
+                    echo Sanitize::encodeStringForDisplay($line['name']) . '</a></b>';
+                    echo '<br/><span class="small">' . _('Practice without saving scores') . '</span></div>';
+                    echo '</div>'; //itemhdr
+                    if (trim(strip_tags($line['summary'])) != '') {
+                        echo '<div class="itemsum">' . Sanitize::outgoingHtml(filter($line['summary'])) . '</div>';
+                    }
+                    enditem(false);
+                }
+                continue;
+            }
 
             //do time limit mult
             if (isset($studentinfo['timelimitmult'])) {
@@ -963,6 +997,9 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
 
                 if ($line['enddate'] != 2000000000) {
                     echo "<BR> $endname $enddate \n";
+                    echo sectionDatesNote($items[$i], $canedit);
+                } else {
+                    echo sectionDatesNote($items[$i], $canedit, true);
                 }
                 if ($canedit) {
 
@@ -1001,9 +1038,9 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                 echo "<div class=title><b><a href=\"$assessUrl\"";
 
                 if ($line['ver'] > 1) {
-                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Practice'), $enddate) . '.';
+                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Practice'), $enddate) . '.', sectionDatesNote($items[$i], $canedit);
                 } else {
-                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Review'), $enddate) . '.';
+                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Review'), $enddate) . '.', sectionDatesNote($items[$i], $canedit);
                 }
                 if ($line['reviewdate'] != 2000000000) {
                     echo " ", _('until'), " $reviewdate \n";
@@ -1133,7 +1170,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                     echo $preReqNote;
                 }
                 echo '<span class="instrdates">';
-                echo "<br/><i>$show</i>\n";
+                echo "<br/><i>$show</i>" . sectionDatesNote($items[$i], $canedit) . "\n";
                 echo '</span>';
                 if ($canedit) {
 
@@ -1614,6 +1651,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                 if ($viewall) {
                     echo '<span class="instrdates">';
                     echo "<br/>$show ";
+                    echo sectionDatesNote($items[$i], $canedit);
                     echo '</span>';
                 }
                 if ($canedit) {
@@ -1623,7 +1661,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                     }
                     echo '</span>';
                 }
-                if ($duedates != '') {echo "<br/>$duedates";}
+                if ($duedates != '') {echo "<br/>$duedates"; }
                 if ($line['allowlate'] > 0 && isset($_SESSION['stuview'])) {
                     echo _(' LatePass Allowed');
                 } else if (!$canedit) {
@@ -1671,7 +1709,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                 echo '<div class="itemhdr">';
                 echo getItemIcon('forum', 'forum', true);
                 echo "<div class=\"title grey\"><i>" . Sanitize::encodeStringForDisplay($line['name']) . "</i>";
-                echo "<br/><i>$show</i>\n";
+                echo "<br/><i>$show</i>" . sectionDatesNote($items[$i], $canedit) . "\n";
                 echo "<br/><i>$duedates</i>\n";
                 if (!$canedit) {
                     if ($canuselatepassP || $canuselatepassR) {
@@ -1722,10 +1760,10 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $startidx
                     echo " <a href=\"../forums/thread.php?cid=$cid&forum={$line['id']}&type=new\" class=noticetext>", sprintf(_('New Posts (%s)'), $newpostcnts[$line['id']]), "</a>";
                 }
                 echo '<span class="instrdates">';
-                echo "<br/><i>$show </i>";
+                echo "<br/><i>$show </i>" . sectionDatesNote($items[$i], $canedit);
                 if ($duedates != '') {
                     echo "<br/><i>$duedates </i>";
-                }
+                } 
                 echo '</span>';
 
                 if ($canedit) {

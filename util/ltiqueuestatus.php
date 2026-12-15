@@ -55,7 +55,7 @@ echo '<label for="aid">' . _('Assessment ID:') . '</label> ';
 echo '<input type="text" size="10" name="aid" id="aid" value="' . Sanitize::encodeStringForDisplay($_POST['aid'] ?? '') . '" /> ';
 echo '<label for="uid">' . _('User ID:') . '</label> ';
 echo '<input type="text" size="10" name="uid" id="uid" value="' . Sanitize::encodeStringForDisplay($_POST['uid'] ?? '') . '" /> ';
-echo '<button type="submit">' . _('Look up') . '</button></form>';
+echo '<button type="submit" class="primary">' . _('Look up') . '</button></form>';
 
 if (isset($_POST['aid']) && isset($_POST['uid'])) {
 	$aid = intval($_POST['aid']);
@@ -104,7 +104,7 @@ if (isset($_POST['aid']) && isset($_POST['uid'])) {
 			echo '<input type="hidden" name="aid" value="' . $aid . '" />';
 			echo '<input type="hidden" name="uid" value="' . $uid . '" />';
 			echo '<input type="hidden" name="resend" value="1" />';
-			echo '<button type="submit">' . _('Attempt immediate resend') . '</button></form>';
+			echo '<button type="submit" class="primary">' . _('Attempt immediate resend') . '</button></form>';
 		}
 
 		// 4) check token for LTI 1.3 failures

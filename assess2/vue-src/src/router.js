@@ -15,7 +15,9 @@ const Drill = () => import('./views/Drill.vue');
 
 const router = createRouter({
   history: createWebHashHistory(
-    process.env.NODE_ENV === 'production' ? window.imasroot + '/assess2/' : '/' // base
+    // the standalone basic app is served from its own page, so use the page URL
+    window.basicApp ? undefined
+      : (process.env.NODE_ENV === 'production' ? window.imasroot + '/assess2/' : '/') // base
   ),
   routes: [
     {
@@ -204,6 +206,18 @@ router.beforeEach((to, from, next) => {
     store.APIbase = window.APIbase;
   } else {
     store.APIbase = process.env.BASE_URL;
+  }
+  if (window.basicApp) {
+    // standalone: only an assessment id, no course
+    if (store.assessInfo === null) {
+      const params = new URLSearchParams(window.location.search);
+      store.aid = params.get('aid');
+      store.cid = params.get('cid');
+      actions.loadAssessData(() => next());
+    } else {
+      next();
+    }
+    return;
   }
   // if no assessinfo, or if cid/aid has changed, load data
   const querycid = window.location.search.replace(/^.*cid=(\d+).*$/, '$1');

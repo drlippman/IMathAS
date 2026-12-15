@@ -81,7 +81,7 @@ $placeinhead .= '<script>
         return false;
     }
 </script>';
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121426\"></script>\n";
 
 require_once "../header.php";
 echo '<div class="breadcrumb">'. $curBreadcrumb . '&gt; '.$pagetitle.'</div>';
@@ -108,7 +108,7 @@ foreach ($gbcats as $k=>$v) {
     echo '>'.Sanitize::encodeStringForDisplay($v).'</option>';
 }
 echo '</select></p>';
-echo '<p><button type=submit>'._('Update').'</button></p>';
+echo '<p><button type=submit class="primary">'._('Update').'</button></p>';
 
 if ($stm->rowCount()==0) {
     echo '<p>'._('Nothing has been submitted in the specified time interval').'</p>';

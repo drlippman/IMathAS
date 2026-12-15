@@ -330,7 +330,7 @@ if (isset($_POST['options'])) {
 	echo '<ul class=nomark>';
 	echo '<li><label><input type="checkbox" name="includelocked" value="1"/> Include locked students</label></li>';
 	echo '</ul>';
-	echo '<p><input type="submit" name="options" value="Export" /></p>';
+	echo '<p><input type="submit" class="primary" name="options" value="Export" /></p>';
 	echo '<p>Export will be a commas separated values (.CSV) file, which can be opened in Excel.</p>';
 	if ($displaymethod === 'skip') {
 		echo '<p><sup>*</sup> Note that time spent will be the total across all tries (and versions, if homework-style; for quiz-style it will only be for the scored version).</p>';

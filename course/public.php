@@ -34,7 +34,8 @@
 	if ($_GET['folder'] === '') {
 		$_GET['folder'] = '0';
 	}
-	$blockispublic = false;
+	require_once "../includes/publicaccess.php";
+	$blockispublic = 0;  // effective public level: 0, 1 or 2
 	if ($_GET['folder']!='0') {
 
 		$now = time();
@@ -56,9 +57,7 @@
 				break;
 			}
             $backtrack[] = array($items[$blocktree[$i]-1]['name'],implode('-',array_slice($blocktree,0,$i+1)));
-			if (!empty($items[$blocktree[$i]-1]['public'])) {
-				$blockispublic = true;
-			}
+			$blockispublic = publicNextLevel($blockispublic, $items[$blocktree[$i]-1]['public'] ?? 0);
 			$items = $items[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
 		}
 		if (!$blockispublic) {
@@ -103,7 +102,7 @@
 		$curname = $coursename;
 	}
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121026\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121426\"></script>";
 require_once "../header.php";
 ?>
 <script>

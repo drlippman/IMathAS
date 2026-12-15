@@ -13,7 +13,7 @@ if (!isset($_POST['sourcedid'])) {
 	echo '<form method="post">';
 	echo 'lti_sourcedid string: <input type="text" size="90" name="sourcedid" /><br/>';
 	echo 'Secret (blank ok if same system): <input type="text" size=15 name=secret /><br/>';
-	echo '<input type=submit /></form>';
+	echo '<input type=submit class="primary" /></form>';
 } else {
 	require_once "../includes/ltioutcomes.php";
 

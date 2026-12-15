@@ -5,6 +5,7 @@
 /*** master php includes *******/
 require_once "../init.php";
 require_once "../includes/htmlutil.php";
+require_once "../includes/TeacherAuditLog.php";
 
 if (!isset($teacherid)) {
 	echo "You need to log in as a teacher to access this page";
@@ -195,6 +196,21 @@ if (isset($_POST['checked']) && is_array($_POST['checked'])) { //form submitted
 		$setslist = implode(',',$sets);
 		$stm = $DBH->prepare("UPDATE imas_forums SET $setslist WHERE id IN ($checkedlist);");
 		$stm->execute($qarr);
+		if ($stm->rowCount()>0) {
+			$metadata = array('forums'=>array_map('intval', $checked));
+			foreach ($qarr as $k=>$v) {
+				$metadata[ltrim($k, ':')] = $v;
+			}
+			if (count($sops)>0) {
+				$metadata['settings_ops'] = $sops;
+			}
+			TeacherAuditLog::addTracking(
+				$cid,
+				"Mass Forum Settings Change",
+				null,
+				$metadata
+			);
+		}
 	}
 	if (isset($_POST['chgsubscribe'])) {
 
@@ -285,6 +301,27 @@ $placeinhead .= '<style type="text/css">
 table td {
 	border-bottom: 1px solid #ccf;
 }
+@media screen and (max-width: 600px) {
+	table.gb, table.gb > tbody, table.gb > tbody > tr, table.gb > tbody > tr > td {
+		display: block;
+		width: 100%;
+		border-bottom: 0;
+	}
+	table.gb > thead {
+		display: none;
+	}
+	table.gb > tbody > tr {
+		border: 1px solid #ccc;
+		margin-bottom: 12px;
+	}
+	table.gb > tbody > tr > td:first-child::before {
+		content: "Change? ";
+		font-weight: bold;
+	}
+	table.gb td.r {
+		text-align: left;
+	}
+}
 </style>
 <script type="text/javascript">
 function valform() {
@@ -337,7 +374,7 @@ foreach($forumitems as $id=>$name) {
 <p>With selected, make changes below
 <fieldset>
 <legend>Forum Options</legend>
-<table class=gb>
+<table class="gb">
 <caption class="sr-only">Settings</caption>
 <thead>
 <tr><th>Change?</th><th>Option</th><th>Setting</th></tr>
@@ -541,7 +578,7 @@ writeHtmlSelect ("gbcat",$page_gbcatSelect['val'],$page_gbcatSelect['label'],nul
 </tbody>
 </table>
 </fieldset>
-<div class="submit"><input type="submit" name="submit" value="<?php echo _('Apply Changes')?>" /></div>
+<div class="submit"><input type="submit" class="primary" name="submit" value="<?php echo _('Apply Changes')?>" /></div>
 </form>
 <?php
 require_once "../footer.php";

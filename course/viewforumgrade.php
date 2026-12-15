@@ -248,7 +248,7 @@
 	}
 	echo '</tbody></table>';
 	if ($caneditscore) {
-		echo '<p><input type="submit" value="Save Scores" /></p>';
+		echo '<p><input type="submit" class="primary" value="Save Scores" /></p>';
 		echo '</form>';
 	}
 	require_once "../footer.php";

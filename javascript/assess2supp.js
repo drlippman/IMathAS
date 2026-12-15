@@ -30,7 +30,14 @@ function showerrors(errors) {
     }
 }
 
-function submitq(qn) {
+function submitq(qn, flushed) {
+    // questions in the question sandbox send their final values first
+    var flush = (flushed || !window.imathasAssess.flushSandboxes) ? null :
+        window.imathasAssess.flushSandboxes([qn]);
+    if (flush) {
+        flush.then(function () { submitq(qn, true); });
+        return;
+    }
     $("#results"+qn).html(_('Submitting...'));
     var data = dopresubmit(qn, true);
     data.append('state', document.getElementById('state').value);
@@ -158,7 +165,8 @@ function loadquestionByJwt(qn, jwt) {
 $(function() {
     $(window).on('message', function(e) {
         var msg = e.originalEvent.data;
-        if (typeof msg != 'string') { return; }
+        // only the embedding page, not frames in this one, like question sandboxes
+        if (typeof msg != 'string' || e.originalEvent.source !== window.parent) { return; }
         if (msg == 'submit') {
             submitq(thisqn);
         } else if (msg.match(/imathas\.show/)) {
@@ -327,6 +335,32 @@ function disableInputs(qn, disabled) {
  function dopresubmit(qns, forbackground) {
    if (typeof qns !== 'object') {
      qns = [qns];
+   }
+   // For a form submit: questions in the question sandbox send their final
+   // values first, so cancel this submit, and submit again once they have.
+   if (!forbackground && !dopresubmit.flushed) {
+     var flush = window.imathasAssess.flushSandboxes ?
+       window.imathasAssess.flushSandboxes(qns) : null;
+     var form = $('#questionwrap' + qns[0]).closest('form')[0];
+     if (flush && form) {
+       var submitter = (window.event && window.event.submitter) || null;
+       if (submitter && submitter.form !== form) {
+         submitter = null;
+       }
+       flush.then(function () {
+         dopresubmit.flushed = true;
+         try {
+           if (form.requestSubmit) {
+             form.requestSubmit(submitter);
+           } else if (dopresubmit(qns, false)) {
+             form.submit();
+           }
+         } finally {
+           dopresubmit.flushed = false;
+         }
+       });
+       return false;
+     }
    }
    if (forbackground) {
      var data = new FormData();

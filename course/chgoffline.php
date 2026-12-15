@@ -245,7 +245,7 @@ writeHtmlSelect("tutoredit",$page_tutorSelect['val'],$page_tutorSelect['label'],
 </tbody>
 </table>
 </fieldset>
-<div class="submit"><input type="submit" name="submit" value="<?php echo _('Apply Changes')?>" /></div>
+<div class="submit"><input type="submit" class="primary" name="submit" value="<?php echo _('Apply Changes')?>" /></div>
 </form>
 <?php
 require_once "../footer.php";

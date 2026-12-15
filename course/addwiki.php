@@ -342,7 +342,7 @@ if ($started) {
 			at <input type=text class=timeinput name=rtime value="<?php echo $rtime;?>" aria-label="edit before time">
 		</span><br class="form" />
 
-		<div class=submit><input type=submit value="<?php echo $savetitle;?>"></div>
+		<div class=submit><input type=submit class="primary" value="<?php echo $savetitle;?>"></div>
 	</form>
 
 <?php

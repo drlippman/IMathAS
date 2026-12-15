@@ -32,48 +32,29 @@ var AsciisvgDialog = {
 		}
 		this.getsscr(this.sscr);
 		document.getElementById("alt").value = this.alt;
+		// from the plugin, in the window that opened this dialog
 		window.addEventListener('message', function (event) {
-			if (event.origin !== window.location.origin) {
-				console.warn("Blocked message from unexpected origin:", event.origin);
-    			return;
-  			}
-			if (event.data.action == 'insert') {
+			if (event.source !== window.parent) {
+				return;
+			}
+			if (event.data && event.data.action == 'insert') {
 				AsciisvgDialog.insert();
 			}
 		});
 	},
 
+	// The plugin inserts the graph and closes the dialog: this page can't
+	// always reach the editor (in a sandboxed question frame it's cross-origin)
 	insert : function() {
-		var ed = window.parent.tinymce.activeEditor;
-		// Insert the contents from the input into the document
 		this.alt = document.getElementById("alt").value;
-		if (this.isnew) {
-			if (this.alignm == "left" || this.alignm == "right") {
-				aligntxt = "vertical-align: middle; float: "+this.alignm+";";
-			} else {
-				aligntxt = "vertical-align: "+this.alignm+"; float: none;";
-			}
-			window.parent.tinymce.activeEditor.execCommand('mceInsertContent', false, '<img style="width:'+this.width+'px; height:'+this.height+'px; '+aligntxt+'" src="'+ this.AScgiloc + '?sscr='+encodeURIComponent(this.sscr)+'" data-sscr="'+this.sscr+'" data-asciisvg="1" data-mce-placeholder="1" script=" " alt="'+this.escapeHtml(this.alt)+'" />');
-		} else {
-			el = window.parent.tinymce.activeEditor.selection.getNode();
-			ed.dom.setAttrib(el,"sscr",this.sscr);
-            ed.dom.setAttrib(el,"data-sscr",this.sscr);
-			ed.dom.setAttrib(el,"src",this.AScgiloc + '?sscr='+encodeURIComponent(this.sscr));
-			ed.dom.setAttrib(el,"width",this.width);
-			ed.dom.setAttrib(el,"height",this.height);
-			ed.dom.setAttrib(el,"alt",this.alt);
-			ed.dom.setStyle(el,"width",this.width + 'px');
-			ed.dom.setStyle(el,"height",this.height + 'px');
-			if (this.alignm == "left" || this.alignm == "right") {
-				ed.dom.setStyle(el,"float",this.alignm);
-				ed.dom.setStyle(el,"vertical-align","middle");
-			} else {
-				ed.dom.setStyle(el,"float","none");
-				ed.dom.setStyle(el,"vertical-align",this.alignm);
-			}
-
-		}
-		window.parent.tinymce.activeEditor.windowManager.close();
+		window.parent.postMessage({
+			asciisvg: 'insert',
+			sscr: this.sscr,
+			width: this.width,
+			height: this.height,
+			alignm: this.alignm,
+			alt: this.alt
+		}, '*');
 	},
 
 	addgraph : function() {
@@ -139,7 +120,6 @@ var AsciisvgDialog = {
 	},
 
 	graphit : function() {
-		ed = window.parent.tinymce.activeEditor;
 		var commands;
 		commands = "";
 
@@ -195,8 +175,8 @@ var AsciisvgDialog = {
 		if (ASnoSVG) {
 			var pvimg = document.getElementById("previewimg");
 			pvimg.src = this.AScgiloc + '?sscr='+encodeURIComponent(commands);
-			ed.dom.setStyle(pvimg,"width",this.width + 'px');
-			ed.dom.setStyle(pvimg,"height",this.height + 'px');
+			pvimg.style.width = this.width + 'px';
+			pvimg.style.height = this.height + 'px';
 		} else {
             document.getElementById("previewsvg-embed").removeAttribute("data-failedrenders");
 			var pvsvg = document.getElementById("previewsvg");
@@ -384,15 +364,6 @@ var AsciisvgDialog = {
 	{
 		var cnode = document.getElementById(tag);
 		cnode.replaceChild(document.createTextNode(text),cnode.lastChild);
-	},
-
-	escapeHtml : function (str) {
-		return str
-			.replace(/&/g, '&amp;')
-			.replace(/"/g, '&quot;')
-			.replace(/'/g, '&#39;')
-			.replace(/</g, '&lt;')
-			.replace(/>/g, '&gt;');
 	}
 
 };

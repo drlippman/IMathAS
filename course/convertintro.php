@@ -111,7 +111,7 @@ if (isset($_POST['convert']) && $_POST['convert']=='all') {
 		echo '<p>'._('Do you want to convert this assessment?').'</p>';
 
 		echo '<form method="POST" action="'.sprintf('convertintro.php?cid=%d&aid=%d',$cid,$aid).'">';
-		echo '<p><button type=submit name="convert" value="one">'._('Convert').'</button>';
+		echo '<p><button type=submit class="primary" name="convert" value="one">'._('Convert').'</button>';
 		echo '<button type="button" class="secondarybtn" onClick="window.location=\''.sprintf('%s?cid=%d&aid=%d',$addassess,$cid,$aid).'\'">'._('Nevermind').'</button></p>';
 		echo '</form>';
 

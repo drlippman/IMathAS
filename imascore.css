@@ -1033,8 +1033,9 @@ input[type=submit],input[type=button], button, a.abutton, span.fakebutton {
 	padding: 3px 12px;
 	margin: 2px 3px;
 }
-button[aria-selected=true], button[aria-selected=true]:hover, button[aria-selected=true]:focus-visible {
-	background-color: #ddd;
+button[aria-pressed=true], button[aria-pressed=true]:hover, button[aria-pressed=true]:focus-visible {
+	background-color: #d0d0d0;
+	border-color: #b0b0b0;
 }
 input[type=submit]:hover, button:hover,input[type=button]:hover, a.abutton:hover,
 input[type=submit]:focus-visible, button:focus-visible,input[type=button]:focus-visible, a.abutton:focus-visible {
@@ -1771,6 +1772,12 @@ input.dateinput + button.linkbutton {
     vertical-align: 0.513em;
     margin-left: 0.025em;
     font-size: 70.7%;
+}
+.sectiondatebox {
+	border:1px solid #ccc; 
+	padding:6px; 
+	margin-bottom:6px;
+	line-height:1.4;
 }
 
 fieldset.plain {
