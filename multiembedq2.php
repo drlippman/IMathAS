@@ -98,11 +98,16 @@ $showtips = 2;
 // load question data, dropping questions that don't exist or aren't shared
 $QS['id'] = array_values($QS['id']);
 $ph = Sanitize::generateQueryPlaceholders($QS['id']);
-$stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id IN ($ph)");
+$stm = $DBH->prepare("SELECT iq.*,il.name FROM imas_questionset AS iq
+    LEFT JOIN (imas_library_items AS ili
+        JOIN imas_libraries AS il ON ili.libid=il.id AND il.deleted=0
+            AND il.name REGEXP '^allow[[:space:]]*embeds*$')
+    ON iq.id=ili.qsetid AND iq.ownerid=ili.ownerid AND ili.libid>0 AND ili.deleted=0
+    WHERE iq.id IN ($ph)");
 $stm->execute($QS['id']);
 $qsdata = array();
 while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-    if ($row['userights'] == 0 || $row['deleted'] > 0) { continue; }
+    if (($row['userights'] == 0 && $row['name'] === null) || $row['deleted'] > 0) { continue; }
     $qsdata[$row['id']] = $row;
 }
 if (!isset($_POST['state'])) {

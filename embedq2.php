@@ -121,10 +121,15 @@ $useeqnhelper = 4;
 $showtips = 2;
 
 // load question data and load/set state
-$stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id=:id");
+$stm = $DBH->prepare("SELECT iq.*,il.name FROM imas_questionset AS iq 
+    LEFT JOIN (imas_library_items AS ili
+        JOIN imas_libraries AS il ON ili.libid=il.id AND il.deleted=0
+            AND il.name REGEXP '^allow[[:space:]]*embeds*$')
+    ON iq.id=ili.qsetid AND iq.ownerid=ili.ownerid AND ili.libid>0 AND ili.deleted=0
+    WHERE iq.id=:id");
 $stm->execute(array(':id' => $qsid));
 $line = $stm->fetch(PDO::FETCH_ASSOC);
-if ($line === false || $line['userights'] == 0 || $line['deleted'] > 0) {
+if ($line === false || ($line['userights'] == 0 && $line['name'] === null) || $line['deleted'] > 0) {
     echo 'Question not available';
     exit;
 }

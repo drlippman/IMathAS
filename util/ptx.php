@@ -64,10 +64,15 @@ function mbxproc($qn,$qsetid,$seed) {
   global $DBH,$RND,$imasroot,$basesiteurl,$urlmode;
   $isbareprint = true;
   $RND->srand($seed);
-  $stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id=:id");
+  $stm = $DBH->prepare("SELECT iq.*,il.name FROM imas_questionset AS iq
+      LEFT JOIN (imas_library_items AS ili
+          JOIN imas_libraries AS il ON ili.libid=il.id AND il.deleted=0
+              AND il.name REGEXP '^allow[[:space:]]*embeds*$')
+      ON iq.id=ili.qsetid AND iq.ownerid=ili.ownerid AND ili.libid>0 AND ili.deleted=0
+      WHERE iq.id=:id");
   $stm->execute(array(':id'=>$qsetid));
   $qdata = $stm->fetch(PDO::FETCH_ASSOC);
-  if ($qdata['userights'] == 0) { return;}
+  if ($qdata === false || ($qdata['userights'] == 0 && $qdata['name'] === null) || $qdata['deleted'] > 0) { return;}
   if ($qdata['hasimg']>0) {
 		$stm = $DBH->prepare("SELECT var,filename,alttext FROM imas_qimages WHERE qsetid=:qsetid");
 		$stm->execute(array(':qsetid'=>$qsetid));
