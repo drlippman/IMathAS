@@ -112,7 +112,7 @@ $query = "SELECT STRAIGHT_JOIN ia.id,ilu.ltiuserid,ilu.org,ili.lineitem,iar.stat
     LEFT JOIN imas_assessment_records AS iar ON iar.userid=istu.userid AND
         iar.assessmentid=ia.id
     WHERE $effend < :now AND $effend > :lastrun AND
-        (ie.enddate IS NULL OR ie.is_lti=1 OR ie.enddate<$effend)
+        (ie.enddate IS NULL OR (ie.is_lti=1 AND ie.islatepass=0) OR ie.enddate<$effend)
     AND (iar.userid IS NULL OR iar.lastchange=0 OR 
         (ia.submitby='by_assessment' AND (iar.status&64)=0))";
 
@@ -154,7 +154,7 @@ $query = "SELECT STRAIGHT_JOIN ia.id,ilu.ltiuserid,ilu.org,ili.lineitem,iar.stat
     LEFT JOIN imas_assessment_records AS iar ON iar.userid=istu.userid AND
         iar.assessmentid=ia.id
     WHERE ie.enddate < :now AND ie.enddate > :lastrun AND 
-        ie.itemtype='A' AND ie.is_lti=0 AND ie.enddate>$effend
+        ie.itemtype='A' AND (ie.is_lti=0 OR ie.islatepass>0) AND ie.enddate>$effend
     AND (iar.userid IS NULL OR iar.lastchange=0 OR 
             (ia.submitby='by_assessment' AND (iar.status&64)=0))";
 
