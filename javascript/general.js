@@ -2427,6 +2427,15 @@ function setCookie(name, value, expires) {
       $parent
         .toggleClass('open')
           .trigger($.Event('shown.bs.dropdown', relatedTarget))
+
+	   // flip menu to right-aligned if it would overflow the viewport
+      var $menu = $this.next('.dropdown-menu').removeClass('pull-right')
+      if ($menu.length && !$menu.is('.dropdown-menu-right') &&
+        $menu[0].getBoundingClientRect().right > document.documentElement.clientWidth
+      ) {
+        $menu.addClass('pull-right')
+      }
+
     }
 
     return false
