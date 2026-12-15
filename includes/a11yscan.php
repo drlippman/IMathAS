@@ -19,11 +19,28 @@ public function scan($content, $field, $type, $itemname, $link='',$hasa11yalt=fa
     // ensure regex considers \" as well as " to account for encoding
     $content = str_replace(['\\\'','\\"', "'"], ['"','"','"'], $content);
     // look for empty text, or missing alt text.  sloppy, but works
-    if (preg_match('/(<img[^>]*?alt="(.*?)"[^>]*?>|<img[^>]*>)/', $content, $matches)) {
+    if (preg_match('/(<img[^>]*?alt="(.*?)"[^>]*?>|<img[^>]*>)/i', $content, $matches)) {
         if (!isset($matches[2])) { // used second pattern; missing alt text
             $this->adderror($errorlevel,_('Missing alt text'), $field, $type, $itemname, $link, $link2);
         } else if (trim($matches[2]) == '' && strpos($matches[0], 'role="presentation"') === false) {
             $this->adderror($errorlevel,_('Blank alt text'), $field, $type, $itemname, $link, $link2); 
+        }
+    }
+    // look for data tables with no header cells. Tables with role="presentation"
+    // (or role="none") are treated as layout tables and skipped.
+    // Content for each table runs from its opening tag to the next </table>
+    if (preg_match_all('/<table\b([^>]*)>/i', $content, $matches, PREG_SET_ORDER|PREG_OFFSET_CAPTURE)) {
+        foreach ($matches as $m) {
+            if (preg_match('/(?<![\w-])role\s*=\s*"?\s*(presentation|none)\b/i', $m[1][0])) {
+                continue;
+            }
+            $start = $m[0][1] + strlen($m[0][0]);
+            $end = stripos($content, '</table>', $start);
+            $tablecontent = ($end === false) ? substr($content, $start) : substr($content, $start, $end - $start);
+            if (!preg_match('/<th\b/i', $tablecontent)) {
+                $this->adderror($errorlevel,_('Table with no header cells (th). If this is a layout table, add role="presentation"'), $field, $type, $itemname, $link, $link2);
+                break; // report once per item
+            }
         }
     }
     // look for asciisvg call with undefined alt text.
