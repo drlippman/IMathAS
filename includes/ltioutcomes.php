@@ -141,18 +141,19 @@ function updateLTI1p1grade($action,$sourcedid,$aid,$uid,$grade=0,$sendnow=false,
 			$secret = $_SESSION[$ltikey.'-'.$aid.'-secret'];
 		} else {
 			if ($keytype=='a') {
-				if (isset($testsettings) && isset($testsettings['ltisecret'])) {
-					$secret = $testsettings['ltisecret'];
+				//aid_### keys are authenticated with the secret of the course
+				//containing the launched assessment (see ltioauthstore), so sign with that
+				$keyparts = explode('_',$ltikey);
+				$query = "SELECT ic.ltisecret FROM imas_courses AS ic JOIN imas_assessments AS ia ON ";
+				$query .= "ic.id=ia.courseid WHERE ia.id=:id";
+				$stm = $DBH->prepare($query);
+				$stm->execute(array(':id'=>intval($keyparts[1] ?? 0)));
+				$row = $stm->fetch(PDO::FETCH_NUM);
+				if ($row !== false) {
+					$secret = $row[0];
+					$_SESSION[$ltikey.'-'.$aid.'-secret'] = $secret;
 				} else {
-					$stm = $DBH->prepare("SELECT ltisecret FROM imas_assessments WHERE id=:id");
-					$stm->execute(array(':id'=>$aid));
-					$row = $stm->fetch(PDO::FETCH_NUM);
-					if ($row !== false) {
-						$secret = $row[0];
-						$_SESSION[$ltikey.'-'.$aid.'-secret'] = $secret;
-					} else {
-						$secret = '';
-					}
+					$secret = '';
 				}
 			} else if ($keytype=='c') {
 				/*if (!isset($testsettings)) {
