@@ -105,6 +105,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	if ($_POST['colors']=="def") {
 		$colors = '';
 	} else if ($_POST['colors']=="copy") {
+		$colors = '';
 		$blocktreecol = explode('-', Sanitize::onlyString($_POST['copycolors'] ?? ''));
 		$sub2 = $items;
 		for ($i=1;$i<count($blocktreecol);$i++) {
