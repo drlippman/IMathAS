@@ -36,7 +36,7 @@ function lti11_resolve_target(int $userid): array {
 
     // 2. Folder launch (custom_open_folder=<cid>-<folderid>)
     if ($mode === 'open_folder') {
-        return lti11_resolve_open_folder($userid, $ltiorg, $orglike, $contextid, $ltirole);
+        return lti11_resolve_open_folder($orglike, $contextid, $ltirole);
     }
 
     // 3. Assessment placement (custom_place_aid=<aid>) or bare launch:
@@ -104,10 +104,10 @@ function lti11_verify_course_access(int $cid, string $ltirole): void {
 
 /**
  * Handle custom_open_folder=<cid>-<folderid>.
+ * Returns a 'folder' target, or an 'ltihome' target when an instructor opens a
+ * whole-course (folderid 0) link before the LMS course is linked.
  */
 function lti11_resolve_open_folder(
-    int $userid,
-    string $ltiorg,
     string $orglike,
     string $contextid,
     string $ltirole
@@ -121,9 +121,10 @@ function lti11_resolve_open_folder(
     $linkcid = intval($openFolder[0]);
     $folderid = (string) $openFolder[1];
 
-    // Verify or establish imas_lti_courses connection. For whole-course launches
-    // (folderid === '0'), follow the linked course if already established; for specific
-    // folders, the folder's course must match the linked course.
+    // Folder launches never establish a course connection themselves. For whole-course
+    // launches (folderid === '0'), follow the linked course if already established, or send
+    // instructors to ltihome.php to link one (matching LTI 1.3); for specific folders, the
+    // folder's course must match the linked course.
     $stm = $DBH->prepare("SELECT courseid FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org");
     $stm->execute(array(':contextid' => $contextid, ':org' => $orglike));
     $courselinkcid = $stm->fetchColumn(0);
@@ -132,37 +133,15 @@ function lti11_resolve_open_folder(
         if ($ltirole !== 'instructor') {
             lti11_report_error(_('Course connection not established yet.  Notify your instructor they need to click this link to set it up.'));
         }
-        $stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE courseid=:courseid AND userid=:userid");
-        $stm->execute(array(':courseid' => $linkcid, ':userid' => $userid));
-        if ($stm->fetch(PDO::FETCH_NUM) === false) {
-            lti11_report_error(_('You are not an instructor on the course and folder this link is pointing to. Auto-copying is not currently supported for folder-level links.'));
+        if ($folderid !== '0') {
+            lti11_report_error(_('This course in the LMS is not associated with the course this link was originally created for, so folder links must be recreated.'));
         }
-        $stm = $DBH->prepare(
-            "INSERT INTO imas_lti_courses (org,contextid,courseid,contextlabel) "
-            . "VALUES (:org, :contextid, :courseid, :contextlabel)"
-        );
-        $stm->execute(array(
-            ':org' => $ltiorg,
-            ':contextid' => $contextid,
-            ':courseid' => $linkcid,
-            ':contextlabel' => $_SESSION['lti_context_label'] ?? $contextid,
-        ));
-        require_once __DIR__ . '/../includes/TeacherAuditLog.php';
-        TeacherAuditLog::addTracking(
-            $linkcid,
-            'Course Settings Change',
-            $linkcid,
-            [
-                'action' => 'Establish LTI course connection',
-                'type' => 'cc-of',
-                'contextid' => $contextid,
-            ]
-        );
+        return ['type' => 'ltihome', 'enroll_cid' => null];
     } else if (intval($courselinkcid) !== $linkcid) {
         if ($folderid === '0') {
             $linkcid = intval($courselinkcid);
         } else {
-            lti11_report_error(_('This course in the LMS is not associated with the course this link was originally created for, so folder links cannot work. Recreated the link.'));
+            lti11_report_error(_('This course in the LMS is not associated with the course this link was originally created for, so folder links must be recreated.'));
         }
     }
 
