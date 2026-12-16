@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accessible Table Fixer</title>
+<style>
+  body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1b1b1b; background: #fff; margin: 0; }
+  main { max-width: 60rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+  h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+  h2 { font-size: 1.2rem; margin: 1.75rem 0 .5rem; }
+  textarea { width: 100%; box-sizing: border-box; font: 14px/1.4 Consolas, Menlo, monospace; padding: .5rem; border: 1px solid #767676; border-radius: 4px; }
+  button { font: inherit; padding: .35rem .9rem; border: 1px solid #1d4f91; background: #1d4f91; color: #fff; border-radius: 4px; cursor: pointer; }
+  button.secondary { background: #fff; color: #1d4f91; }
+  button:hover { filter: brightness(1.15); }
+  fieldset { border: 1px solid #b5b5b5; border-radius: 4px; margin: 0 0 1rem; padding: .5rem .9rem .7rem; }
+  fieldset.tbl { border-color: #1d4f91; border-width: 2px; padding-bottom: .25rem; }
+  fieldset.tbl > legend { font-weight: 700; }
+  fieldset.item { background: #f8f9fb; }
+  fieldset.item > legend { font-weight: 600; }
+  .tag { font-size: .75rem; font-weight: 600; margin-left: .6rem; padding: .05rem .45rem; border-radius: 999px; border: 1px solid; }
+  .tag.Recommended { color: #8a3b00; border-color: #8a3b00; }
+  .tag.Optional { color: #4d4d4d; border-color: #4d4d4d; }
+  .found { margin: .1rem 0 .5rem; color: #333; }
+  .ok { color: #17642b; margin: .25rem 0 .6rem; }
+  .opt { margin: .25rem 0; }
+  .opt label { margin-left: .3rem; }
+  .opt input[type=text] { margin-left: .4rem; width: min(24rem, 90%); font: inherit; padding: .15rem .4rem; }
+  ul.notes { margin: .25rem 0 .75rem; padding-left: 1.25rem; color: #5a3d00; }
+  .summary { margin: 0 0 .5rem; color: #444; }
+  .row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .5rem 0; }
+  #status { min-height: 1.4em; color: #17642b; }
+  #preview, #orig { width: 100%; border: 1px solid #b5b5b5; border-radius: 4px; height: 80px; background: #fff; resize: vertical; }
+  .hint { color: #555; font-size: .9rem; margin: .25rem 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Accessible Table Fixer</h1>
+  <p>Paste an HTML table below. The page checks its header structure and suggests fixes: real <code>th</code> header cells, a <code>thead</code>, row headers, <code>scope</code> attributes and a caption. Choose the fixes you want, then copy the result.</p>
+
+  <h2><label for="input">1. Paste your HTML table or your whole question text</label></h2>
+  <textarea id="input" rows="10" spellcheck="false" placeholder="<table>…</table>"></textarea>
+  <div class="row">
+    <button type="button" class="secondary" id="clear">Clear</button>
+  </div>
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <section aria-labelledby="sugh">
+    <h2 id="sugh">2. Suggested fixes</h2>
+    <div id="origwrap" hidden>
+      <p class="hint">Your table as pasted (header cells are shaded; scripts are disabled):</p>
+      <iframe id="orig" title="Preview of the table as pasted" sandbox="allow-same-origin"></iframe>
+    </div>
+    <div id="sug"></div>
+  </section>
+
+  <section aria-labelledby="resh">
+    <h2 id="resh">3. Result</h2>
+    <p class="hint">Preview (header cells are shaded; scripts are disabled):</p>
+    <iframe id="preview" title="Preview of the fixed table" sandbox="allow-same-origin"></iframe>
+    <p><label for="output">Fixed HTML</label></p>
+    <textarea id="output" rows="12" readonly spellcheck="false"></textarea>
+    <div class="row">
+      <button type="button" id="copy">Copy to clipboard</button>
+      <label><input type="checkbox" id="tidy" checked> Re-indent table markup</label>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var input = $('input'), sug = $('sug'), out = $('output'), statusEl = $('status'), frame = $('preview'), origFrame = $('orig');
+
+  var src = '';        // the pasted source
+  var models = [];     // analysis of each table, in document order
+  var choices = {};    // 'tableIndex:key' -> chosen option value
+
+  /* ---------- small helpers ---------- */
+
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    props = props || {};
+    Object.keys(props).forEach(function (k) {
+      if (k === 'class') el.className = props[k];
+      else if (k === 'text') el.textContent = props[k];
+      else el.setAttribute(k, props[k]);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      if (arguments[i] != null && arguments[i] !== false) el.append(arguments[i]);
+    }
+    return el;
+  }
+
+  function parse(html) {
+    var tpl = document.createElement('template');   // inert: nothing in the pasted HTML runs or loads
+    tpl.innerHTML = html;
+    return tpl;
+  }
+  function getTables(tpl) { return Array.prototype.slice.call(tpl.content.querySelectorAll('table')); }
+  function rowsOf(t) { return Array.prototype.slice.call(t.rows); }
+  function cellsOf(r) { return Array.prototype.slice.call(r.cells); }
+  function text(el) { return el.textContent.replace(/\s+/g, ' ').trim(); }
+  function allTH(r) { return !!r && r.cells.length > 0 && cellsOf(r).every(function (c) { return c.tagName === 'TH'; }); }
+  function scopeCol(c) { return c.colSpan > 1 ? 'colgroup' : 'col'; }
+
+  // Map every grid position to the cell covering it (handles colspan/rowspan).
+  function buildGrid(t) {
+    var rows = rowsOf(t), grid = [], cols = 0;
+    rows.forEach(function (row, r) {
+      grid[r] = grid[r] || [];
+      var c = 0;
+      cellsOf(row).forEach(function (cell) {
+        while (grid[r][c]) c++;
+        var cs = Math.max(1, cell.colSpan || 1), rs = Math.max(1, cell.rowSpan || 1);
+        for (var i = 0; i < rs; i++) {
+          grid[r + i] = grid[r + i] || [];
+          for (var j = 0; j < cs; j++) grid[r + i][c + j] = cell;
+        }
+        c += cs;
+      });
+    });
+    for (var r = 0; r < rows.length; r++) cols = Math.max(cols, grid[r].length);
+    return { grid: grid, cols: cols };
+  }
+
+  // The rows currently acting as column headers.
+  function headerRows(t) {
+    if (t.tHead && t.tHead.rows.length) return rowsOf({ rows: t.tHead.rows });
+    var r0 = t.rows[0];
+    return allTH(r0) ? [r0] : [];
+  }
+
+  /* ---------- analysis ---------- */
+
+  function boldOnly(c) {
+    var k = c.children;
+    return k.length === 1 && /^(B|STRONG)$/.test(k[0].tagName) && text(k[0]) === text(c) && text(c) !== '';
+  }
+
+  function analyze(t) {
+    var m = { notes: [] };
+    var rows = rowsOf(t);
+    m.nrows = rows.length;
+    var g = buildGrid(t);
+    m.cols = g.cols;
+    m.empty = rows.length === 0;
+    m.layout = /^(presentation|none)$/i.test(t.getAttribute('role') || '');
+    var cap = t.caption;
+    m.cap = cap ? (text(cap) ? 'ok' : 'empty') : 'missing';
+    m.capText = cap ? text(cap).slice(0, 80) : '';
+    m.firstCell = rows.length && rows[0].cells.length ? text(rows[0].cells[0]).slice(0, 40) : '';
+
+    if (t.parentElement && t.parentElement.closest('table')) m.notes.push('This table is nested inside another table.');
+    if (m.layout) m.notes.push('This table has role="' + t.getAttribute('role') + '", so it is treated as a layout table and no header fixes are suggested.');
+    if (m.empty) { m.notes.push('This table has no rows.'); return m; }
+
+    var merged = rows.some(function (r) { return cellsOf(r).some(function (c) { return c.colSpan > 1 || c.rowSpan > 1; }); });
+    if (merged) m.notes.push('This table uses colspan/rowspan. Simple scope attributes may not be enough; check multi-level headers by hand (scope="colgroup"/"rowgroup", or id/headers attributes).');
+    var ragged = false;
+    for (var r = 0; r < rows.length; r++) for (var c = 0; c < m.cols; c++) if (!g.grid[r][c]) ragged = true;
+    if (ragged) m.notes.push('Rows have different numbers of cells.');
+
+    // column headers
+    var theadRows = t.tHead && t.tHead.rows.length ? rowsOf({ rows: t.tHead.rows }) : null;
+    if (theadRows) {
+      m.hasThead = true;
+      m.header = theadRows.some(function (r) { return cellsOf(r).some(function (c) { return c.tagName === 'TD'; }); }) ? 'thead-td' : 'ok';
+    } else {
+      m.hasThead = false;
+      m.header = allTH(rows[0]) ? 'th-no-thead' : 'none';
+      m.boldTop = m.header === 'none' && cellsOf(rows[0]).length > 0 && cellsOf(rows[0]).every(boldOnly);
+    }
+
+    // row headers: first cell of each body row
+    var hdrDet = m.hasThead ? theadRows : rows.slice(0, 1);
+    var thN = 0, tot = 0;
+    rows.forEach(function (row, ri) {
+      if (hdrDet.indexOf(row) >= 0) return;
+      var cell = g.grid[ri][0];
+      if (cell && cell.parentElement === row) { tot++; if (cell.tagName === 'TH') thN++; }
+    });
+    m.rowhdr = (m.cols < 2 || tot === 0) ? 'na' : thN === tot ? 'ok' : thN === 0 ? 'none' : 'partial';
+
+    // scope + empty headers
+    var allCells = rows.reduce(function (a, r) { return a.concat(cellsOf(r)); }, []);
+    var ths = allCells.filter(function (c) { return c.tagName === 'TH'; });
+    m.noScope = isSimple(t) ? 0 : ths.filter(function (c) { return !c.hasAttribute('scope'); }).length;   // simple tables don't need scope
+    var emptyTh = ths.filter(function (c) {
+      return !text(c) && !c.querySelector('img,svg,input,[aria-label]') && !c.hasAttribute('aria-label');
+    }).length;
+    if (emptyTh) m.notes.push(emptyTh + ' existing header cell' + (emptyTh > 1 ? 's are' : ' is') + ' empty. Screen reader users get no information from an empty header, so add text where you can.');
+    return m;
+  }
+
+  function itemsFor(m) {
+    var items = [];
+    if (m.layout || m.empty) return items;
+
+    if (m.cap === 'ok') {
+      items.push({ key: 'caption', title: 'Caption', status: 'ok', found: 'Caption present: “' + m.capText + '”.' });
+    } else {
+      items.push({
+        key: 'caption', title: 'Caption', level: 'Optional',
+        found: m.cap === 'empty' ? 'The caption element is empty.' : 'The table has no caption. A caption can serve as a title for the table.',
+        options: [{ v: 'none', label: 'Leave as is' }, { v: 'add', label: 'Add a caption:', input: true }],
+        def: 'none'
+      });
+    }
+
+    var none = { v: 'none', label: 'Leave as is' };
+    if (m.header === 'ok') {
+      items.push({ key: 'header', title: 'Column headers', status: 'ok', found: 'The thead contains only th cells.' });
+    } else if (m.header === 'thead-td') {
+      items.push({
+        key: 'header', title: 'Column headers', level: 'Recommended',
+        found: 'The table has a header section (thead), but some of its cells are td (regular cells) instead of th (header cells).',
+        options: [none, { v: 'th-in-thead', label: 'Change the td cells in the thead to th' }],
+        def: 'th-in-thead'
+      });
+    } else if (m.header === 'th-no-thead') {
+      items.push({
+        key: 'header', title: 'Column headers', level: 'Optional',
+        found: 'The top row uses th (header cells) cells, but there is no header section (thead).',
+        options: [none, { v: 'wrap-thead', label: 'Move the top row into a thead' }],
+        def: 'wrap-thead'
+      });
+    } else {
+      items.push({
+        key: 'header', title: 'Column headers', level: 'Recommended',
+        found: 'The table has header section (thead) and no th (header cells) in its top row.' + (m.boldTop ? ' The top row is all bold text, so it is probably meant to be a header.' : ' You probably should have column headers unless your table has row headers instead.'),
+        options: [
+          none,
+          { v: 'first-row', label: 'Make the top row the header: move it into a thead and change its cells to th' },
+          { v: 'blank-row', label: 'Add a new blank header row above the data (empty th cells; fill in the text afterward)' }
+        ],
+        def: m.nrows > 1 ? 'first-row' : 'none'   // a one-row table has nothing left for a body
+      });
+    }
+
+    if (m.rowhdr === 'ok') {
+      items.push({ key: 'rowhdr', title: 'Row headers', status: 'ok', found: 'The first cell of every body row is a th (header cell).' });
+    } else if (m.rowhdr !== 'na') {
+      items.push({
+        key: 'rowhdr', title: 'Row headers', level: 'Optional',
+        found: (m.rowhdr === 'partial' ? 'Only some body rows start with a th (header cell).' : 'No body row starts with a th (header cell).') +
+               ' Row headers should be used if the first cell of each row names that row (they are not needed for every table).',
+        options: [
+          none,
+          { v: 'first-col', label: (m.rowhdr === 'partial' ? 'Change the remaining first-column td cells to th' : 'Make the first column the row headers: change those td cells to th') + ' (with scope="row")' },
+          { v: 'blank-col', label: 'Add a new blank first column of row headers (empty th cells; fill in the text afterward)' }
+        ],
+        def: 'none'
+      });
+    }
+
+    if (m.noScope > 0) {
+      items.push({
+        key: 'scope', title: 'Scope attributes', level: 'Optional',
+        found: m.noScope + ' existing th cell' + (m.noScope > 1 ? 's have' : ' has') + ' no scope attribute.',
+        options: [none, { v: 'add', label: 'Add scope="col" to column headers and scope="row" to row headers' }],
+        def: 'add'
+      });
+    }
+    return items;
+  }
+
+  /* ---------- applying fixes ---------- */
+
+  // Column scopes we add are recorded, so they can be dropped again if the table
+  // turns out to be a simple one (see applyTable).
+  var addedColScope = [];
+  function addScope(el, scope) {
+    el.setAttribute('scope', scope);
+    if (scope !== 'row') addedColScope.push(el);
+  }
+
+  function toTH(cell, scope) {
+    var th = cell;
+    if (cell.tagName !== 'TH') {
+      th = document.createElement('th');
+      Array.prototype.forEach.call(cell.attributes, function (a) { th.setAttribute(a.name, a.value); });
+      while (cell.firstChild) th.appendChild(cell.firstChild);   // keeps nested tables intact
+      cell.replaceWith(th);
+    }
+    if (scope && !th.hasAttribute('scope')) addScope(th, scope);
+    return th;
+  }
+
+  function mk(tag, scope) {
+    var el = document.createElement(tag);
+    if (scope) addScope(el, scope);
+    return el;
+  }
+
+  // Simple table: a single header row (a one-row thead of th, or a top row of th)
+  // and no th anywhere else, i.e. no row headers. Browsers and screen readers work
+  // out the column headers without scope here.
+  function isSimple(t) {
+    var hdr = headerRows(t);
+    if (hdr.length !== 1) return false;
+    return !rowsOf(t).some(function (r) {
+      return r !== hdr[0] && cellsOf(r).some(function (c) { return c.tagName === 'TH'; });
+    });
+  }
+
+  function moveToHead(t, row, convert) {
+    var old = row.parentElement;
+    t.createTHead().appendChild(row);
+    if (old !== t && old.tagName === 'TBODY' && !old.children.length) old.remove();
+    if (convert) cellsOf(row).forEach(function (c) { if (c.tagName === 'TD') toTH(c, scopeCol(c)); });
+  }
+
+  function applyTable(t, i) {
+    var m = models[i];
+    if (!m || m.layout || m.empty) return;
+    var get = function (k) { return choices[i + ':' + k]; };
+    addedColScope = [];
+
+    if (get('caption') === 'add') {
+      var txt = (choices[i + ':captext'] || '').trim();
+      if (txt) (t.caption || t.createCaption()).textContent = txt;
+    }
+
+    var hf = get('header');
+    if (hf === 'th-in-thead') {
+      rowsOf({ rows: t.tHead.rows }).forEach(function (r) {
+        cellsOf(r).forEach(function (c) { if (c.tagName === 'TD') toTH(c, scopeCol(c)); });
+      });
+    } else if (hf === 'first-row') {
+      moveToHead(t, t.rows[0], true);
+    } else if (hf === 'wrap-thead') {
+      moveToHead(t, t.rows[0], false);
+    } else if (hf === 'blank-row') {
+      var tr = document.createElement('tr');
+      for (var k = 0; k < buildGrid(t).cols; k++) tr.appendChild(mk('th', 'col'));
+      t.createTHead().appendChild(tr);
+      t.tHead.insertBefore(tr, t.tHead.firstChild);
+    }
+
+    var rf = get('rowhdr');
+    if (rf === 'first-col' || rf === 'blank-col') {
+      var rows = rowsOf(t), hdr = headerRows(t), unmarkedTop = hdr.length === 0;
+      if (rf === 'first-col') {
+        var grid = buildGrid(t).grid;
+        rows.forEach(function (r, ri) {
+          if (hdr.indexOf(r) >= 0 || (unmarkedTop && ri === 0)) return;   // leave the (unfixed) top row alone
+          var c = grid[ri][0];
+          if (c && c.parentElement === r && c.tagName === 'TD') toTH(c, 'row');
+        });
+      } else {
+        rows.forEach(function (r, ri) {
+          var c = hdr.indexOf(r) >= 0 ? mk('th', 'col') : (unmarkedTop && ri === 0) ? mk('td') : mk('th', 'row');
+          r.insertBefore(c, r.firstChild);
+        });
+        var cg = Array.prototype.find.call(t.children, function (e) { return e.tagName === 'COLGROUP'; });
+        if (cg) { var ng = document.createElement('colgroup'); ng.appendChild(document.createElement('col')); t.insertBefore(ng, cg); }
+      }
+      // With row headers in place the table is no longer simple, so existing column
+      // headers now need scope="col" to be told apart from the row headers.
+      headerRows(t).forEach(function (r) {
+        cellsOf(r).forEach(function (c) { if (c.tagName === 'TH' && !c.hasAttribute('scope')) addScope(c, scopeCol(c)); });
+      });
+    }
+
+    if (get('scope') === 'add') {
+      var hdr2 = headerRows(t), grid2 = buildGrid(t).grid;
+      rowsOf(t).forEach(function (r, ri) {
+        cellsOf(r).forEach(function (c) {
+          if (c.tagName !== 'TH' || c.hasAttribute('scope')) return;
+          if (hdr2.indexOf(r) >= 0) addScope(c, scopeCol(c));
+          else if (grid2[ri][0] === c) addScope(c, 'row');
+          else if (cellsOf(r).every(function (x) { return x.tagName === 'TH'; })) addScope(c, scopeCol(c));
+        });
+      });
+    }
+
+    // One header row and no row headers: scope="col" adds nothing, so leave it off.
+    // (Scope attributes already in the pasted HTML are never removed.)
+    if (isSimple(t)) addedColScope.forEach(function (el) { el.removeAttribute('scope'); });
+  }
+
+  // Re-indent the table structure elements; cell contents are left untouched.
+  var NEST = { TABLE: 1, THEAD: 1, TBODY: 1, TFOOT: 1, TR: 1, COLGROUP: 1, TD: 1, TH: 1, CAPTION: 1 };
+  function depth(el) {
+    var d = 0;
+    for (var p = el.parentElement; p; p = p.parentElement) if (NEST[p.tagName]) d++;
+    return d;
+  }
+  function tidyAll(tpl) {
+    Array.prototype.slice.call(tpl.content.querySelectorAll('table,thead,tbody,tfoot,tr,colgroup')).forEach(function (el) {
+      var lvl = depth(el);
+      Array.prototype.slice.call(el.childNodes).forEach(function (n) {
+        if (n.nodeType === 3 && !n.nodeValue.trim()) n.remove();
+      });
+      if (!el.firstChild) return;
+      Array.prototype.slice.call(el.childNodes).forEach(function (n) {
+        el.insertBefore(document.createTextNode('\n' + '  '.repeat(lvl + 1)), n);
+      });
+      el.appendChild(document.createTextNode('\n' + '  '.repeat(lvl)));
+    });
+  }
+
+  /* ---------- UI ---------- */
+
+  var PREVIEW_CSS =
+    'body{font:14px system-ui,sans-serif;margin:8px}table{border-collapse:collapse;margin:0 0 12px}' +
+    'th,td{border:1px solid #888;padding:3px 8px}th{background:#dce8f7}th[scope=row]{background:#e6f1d8}' +
+    'caption{font-weight:700;text-align:left;padding:2px 0}';
+
+  // Show just the top-level tables of a parsed template in a sandboxed iframe.
+  function showTables(fr, tpl) {
+    var tops = getTables(tpl).filter(function (t) { return !(t.parentElement && t.parentElement.closest('table')); });
+    fr.srcdoc = '<!DOCTYPE html><style>' + PREVIEW_CSS + '</style>' + tops.map(function (t) { return t.outerHTML; }).join('');
+  }
+
+  function update() {
+    var tpl = parse(src);
+    getTables(tpl).forEach(applyTable);
+    if ($('tidy').checked) tidyAll(tpl);
+    out.value = tpl.innerHTML.trim();
+    showTables(frame, tpl);
+  }
+
+  [frame, origFrame].forEach(function (fr) {
+    fr.addEventListener('load', function () {
+      try { fr.style.height = Math.min(480, Math.max(60, fr.contentDocument.documentElement.scrollHeight + 6)) + 'px'; } catch (e) { /* ignore */ }
+    });
+  });
+
+  function renderItem(i, it) {
+    if (it.status === 'ok') return h('p', { class: 'ok', text: '✓ ' + it.title + ': ' + it.found });
+    var name = 't' + i + '-' + it.key, ckey = i + ':' + it.key;
+    var box = h('fieldset', { class: 'item' },
+      h('legend', {}, it.title, h('span', { class: 'tag ' + it.level, text: it.level })),
+      h('p', { class: 'found', text: it.found }));
+    it.options.forEach(function (o) {
+      var id = name + '-' + o.v;
+      var radio = h('input', { type: 'radio', name: name, id: id, value: o.v });
+      radio.checked = choices[ckey] === o.v;
+      radio.addEventListener('change', function () { choices[ckey] = o.v; update(); });
+      var row = h('div', { class: 'opt' }, radio, h('label', { for: id, text: o.label }));
+      if (o.input) {
+        var ti = h('input', { type: 'text', 'aria-label': 'Caption text' });
+        ti.value = choices[i + ':captext'] || '';
+        ti.addEventListener('input', function () {
+          choices[i + ':captext'] = ti.value;
+          choices[ckey] = o.v;
+          radio.checked = true;
+          update();
+        });
+        row.append(ti);
+      }
+      box.append(row);
+    });
+    return box;
+  }
+
+  function renderSuggestions() {
+    sug.textContent = '';
+    if (!models.length) {
+      sug.append(h('p', { text: src.trim() ? 'No table element was found in the pasted HTML.' : 'Paste a table above to see suggestions.' }));
+      return;
+    }
+    models.forEach(function (m, i) {
+      var label = 'Table ' + (i + 1) + (m.firstCell ? ' (starts “' + m.firstCell + '”)' : '');
+      var box = h('fieldset', { class: 'tbl' }, h('legend', { text: label }),
+        h('p', { class: 'summary', text: m.nrows + ' row' + (m.nrows === 1 ? '' : 's') + ' × ' + m.cols + ' column' + (m.cols === 1 ? '' : 's') }));
+      if (m.notes.length) box.append(h.apply(null, ['ul', { class: 'notes' }].concat(m.notes.map(function (n) { return h('li', { text: n }); }))));
+      m.items.forEach(function (it) { box.append(renderItem(i, it)); });
+      sug.append(box);
+    });
+  }
+
+  function load() {
+    src = input.value;
+    choices = {};
+    models = getTables(parse(src)).map(function (t) { var m = analyze(t); m.items = itemsFor(m); return m; });
+    models.forEach(function (m, i) { m.items.forEach(function (it) { if (it.def) choices[i + ':' + it.key] = it.def; }); });
+    statusEl.textContent = src.trim() ? (models.length + ' table' + (models.length === 1 ? '' : 's') + ' found.') : '';
+    $('origwrap').hidden = !models.length;
+    if (models.length) showTables(origFrame, parse(src));
+    renderSuggestions();
+    update();
+  }
+
+  var timer;
+  input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(load, 250); });
+  $('tidy').addEventListener('change', update);
+  $('clear').addEventListener('click', function () { input.value = ''; load(); input.focus(); });
+
+  var copyBtn = $('copy'), copyTimer;
+  copyBtn.addEventListener('click', function () {
+    function done(ok) {
+      clearTimeout(copyTimer);
+      if (!ok) { statusEl.textContent = 'Copy failed; select the text and copy it manually.'; return; }
+      copyBtn.textContent = 'Copied';
+      statusEl.textContent = 'Copied to clipboard.';   // announced to screen readers
+      copyTimer = setTimeout(function () { copyBtn.textContent = 'Copy to clipboard'; statusEl.textContent = ''; }, 1000);
+    }
+    function fallback() {
+      out.focus(); out.select();
+      try { done(document.execCommand('copy')); } catch (e) { done(false); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out.value).then(function () { done(true); }, fallback);
+    else fallback();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

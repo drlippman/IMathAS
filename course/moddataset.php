@@ -842,7 +842,12 @@
 	$errors = $a11yscan->geterrors();
 	$a11yerr = '';
 	foreach ($errors[1] as $err) {
-		$a11yerr .= Sanitize::encodeStringForDisplay($err[0]).'. ';
+		if ($err[0] == _('Table with no header cells (th). If this is a layout table, add role="presentation" or "none"')) {
+			$a11yerr .= Sanitize::encodeStringForDisplay(_('Table with no header cells (th). If this is a layout table, add role="presentation" or "none".')) . ' ' 
+			. sprintf(Sanitize::encodeStringForDisplay(_('If it is a data table, you can the %stable fixer%s to help adjust it.')), '<a href="../docs/helpers/tablefixer.html" target="_blank">', '</a>');
+		} else {
+			$a11yerr .= Sanitize::encodeStringForDisplay($err[0]).'. ';			
+		}
 	}
 	if (count($extref)>0) {
 		for ($i=0;$i<count($extref);$i++) {

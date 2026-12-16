@@ -38,7 +38,7 @@ public function scan($content, $field, $type, $itemname, $link='',$hasa11yalt=fa
             $end = stripos($content, '</table>', $start);
             $tablecontent = ($end === false) ? substr($content, $start) : substr($content, $start, $end - $start);
             if (!preg_match('/<th\b/i', $tablecontent)) {
-                $this->adderror($errorlevel,_('Table with no header cells (th). If this is a layout table, add role="presentation"'), $field, $type, $itemname, $link, $link2);
+                $this->adderror($errorlevel,_('Table with no header cells (th). If this is a layout table, add role="presentation" or "none"'), $field, $type, $itemname, $link, $link2);
                 break; // report once per item
             }
         }
