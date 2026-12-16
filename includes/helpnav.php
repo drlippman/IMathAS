@@ -2,7 +2,7 @@
 // IMathAS: Shared sticky navigation bar and TOC drawer for help pages.
 // Standalone helper (no database/session dependencies).
 
-function renderHelpTopbar(string $activeTab = '', string $basePath = '', bool $hasToc = false, bool $showTabs = true): void {
+function renderHelpTopbar(string $activeTab = '', string $basePath = '', bool $hasToc = false, bool $showTabs = true, bool $showDetailsToggle = false): void {
 	$tabs = [
 		'writingquestions' => ['label' => 'Writing Questions', 'href' => $basePath . 'help.php?section=writingquestions'],
 		'questiontypes'    => ['label' => 'Question Types',    'href' => $basePath . 'help.php?section=questiontypes'],
@@ -18,6 +18,9 @@ function renderHelpTopbar(string $activeTab = '', string $basePath = '', bool $h
 	echo '<button type="button" id="help-back-btn" class="help-util-btn" onclick="helpGoBack()" style="display:none"><span aria-hidden="true">&laquo;</span> Back</button>' . "\n";
 	if ($hasToc) {
 		echo '<button type="button" id="help-toc-toggle" class="help-util-btn" aria-expanded="false" aria-controls="help-toc-drawer"><span aria-hidden="true">&#9776;</span> Contents</button>' . "\n";
+	}
+	if ($showDetailsToggle) {
+		echo '<button type="button" id="help-details-toggle" class="help-util-btn" style="display:none" aria-pressed="false"><span aria-hidden="true">&#9656;</span> Show examples</button>' . "\n";
 	}
 	echo '</div>' . "\n";
 	echo '<div class="help-util-right">' . "\n";

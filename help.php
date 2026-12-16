@@ -318,7 +318,8 @@ if (!$bare) {
 </head>
 <body>
 <?php
-	renderHelpTopbar($activeTab, '', $tocHtml !== '', $showTabs);
+	$showDetailsToggle = ($activeTab === 'questiontypes' || $activeTab === 'coremacros');
+	renderHelpTopbar($activeTab, '', $tocHtml !== '', $showTabs, $showDetailsToggle);
 	$layoutClass = $tocHtml !== '' ? 'help-layout has-toc' : 'help-layout';
 	echo '<div class="' . $layoutClass . '">' . "\n";
 	renderHelpTocDrawer($tocHtml);

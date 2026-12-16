@@ -144,6 +144,42 @@
 		});
 	}
 
+	function initDetailsToggle() {
+		var btn = document.getElementById('help-details-toggle');
+		if (!btn) return;
+		var details = Array.prototype.slice.call(document.querySelectorAll('main details'));
+		if (details.length === 0) return;
+
+		function updateState() {
+			var allOpen = true;
+			for (var i = 0; i < details.length; i++) {
+				if (!details[i].open) {
+					allOpen = false;
+					break;
+				}
+			}
+			btn.innerHTML = allOpen
+				? '<span aria-hidden="true">&#9662;</span> Hide examples'
+				: '<span aria-hidden="true">&#9656;</span> Show examples';
+			btn.setAttribute('aria-pressed', allOpen ? 'true' : 'false');
+		}
+
+		btn.style.display = '';
+		updateState();
+
+		btn.addEventListener('click', function () {
+			var shouldOpen = btn.getAttribute('aria-pressed') !== 'true';
+			for (var i = 0; i < details.length; i++) {
+				details[i].open = shouldOpen;
+			}
+			updateState();
+		});
+
+		for (var i = 0; i < details.length; i++) {
+			details[i].addEventListener('toggle', updateState);
+		}
+	}
+
 	function initLibFilter() {
 		var filterInput = document.getElementById('libhelp-filter');
 		var libList = document.getElementById('libhelp-list');
@@ -154,6 +190,7 @@
 	function init() {
 		initBackButton();
 		initTocDrawer();
+		initDetailsToggle();
 		initAnchorFocus();
 		initLibFilter();
 	}
