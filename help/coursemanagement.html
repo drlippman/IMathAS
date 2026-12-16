@@ -6,13 +6,15 @@ Accessing a course as a teacher shows the course in management (edit) mode.
 <div class=h2>
 <h2 id="coursepagelayout">Course Page Layout</h2>
 
-The course page consists of a list of items.  There are six types of items:
+The course page consists of a list of items.  There are eight types of items:
 <ul>
-<li><strong>Blocks</strong>:  Groupings of items (Inline Text, Linked Text, Assessments)</li>
+<li><strong>Blocks</strong>:  Groupings of items (Inline Text, Links, Assessments, etc.)</li>
 <li><strong>Inline Text Items</strong>:  Text that displays on the course page</li>
-<li><strong>Linked Text Items</strong>:  A summary displays on the course page.  A link is provided
-    that can display text, an uploaded file, or a weblink</li>
+<li><strong>Link Items</strong>:  A summary displays on the course page.  A link is provided
+    that can display a page of text, an uploaded file, a weblink, or an External Tool</li>
 <li><strong>Forum Items</strong>: Basic discussion forum</li>
+<li><strong>Wiki Items</strong>: Collaborative wiki pages</li>
+<li><strong>Drill Items</strong>: Flashcard/practice drill activities (outdated - use Assessment's drill mode instead)</li>
 <li><strong>Assessments</strong>:  Tests or Practice questions</li>
 <li><strong>Calendar</strong>:  The course calendar, if you want to embed it on your course page</li>
 </ul>
@@ -21,21 +23,15 @@ name or the &quot;Expand&quot; button to view the block's contents.  If the bloc
 displayed as a folder (has a folder icon next to it), click the block name to view
 the block items.</p>
 
-<p>Text items are preceded with an information <span class=icon>!</span> icon, forums are preceded with an
-<span class=icon>F</span> icon, and assessments are preceded with a <span class=icon>?</span>
-icon.  The icons will be grey when the item is not available, and
-(depending upon install settings) may change color as a deadline approaches.  The color is
-green at two weeks, yellow at one week, and red on due date.</p>
-
-<p>The item order can be rearranged by using the number selector to the left of the
-item.  Items can also be moved into or out of blocks using this selector.</p>
+<p>Item order can be rearranged using the &quot;Move&quot; option in an item's gear menu
+or by switching to Quick Rearrange view.</p>
 
 </div> <!-- h2 -->
 <div class=h2>
 <h2 id="addingitems">Adding Items</h2>
 
-Add an item by selecting the item type from the &quot;Add Item&quot; pulldown.  Using the
-&quot;Add Item&quot; pulldown inside a block will add the item to that block.
+Add an item by selecting the item type from the &quot;Add An Item...&quot; pulldown.  Using the
+&quot;Add An Item...&quot; pulldown inside a block will add the item to that block.
 
 <div class=h3>
 <h3 id="blocks">Blocks</h3>
@@ -45,12 +41,11 @@ For Blocks, you will be asked to provide:
 <li><strong>Title</strong>:  The title of the block</li>
 <li><strong>Available after</strong>:  The first date for the item to display to students</li>
 <li><strong>Available until</strong>:  The last date for the item to display to students</li>
-<li><strong>When available</strong>: Whether you want to display the block Expanded, Collapsed, or as a folder when available</li>
+<li><strong>When available</strong>: Whether you want to display the block Expanded, Collapsed, as a folder, or as a TreeReader when available</li>
 <li><strong>When not available</strong>:  Whether you want to hide the block from students when not available, or show
    collapsed or as folder (depending on available setting).  Use the show collapsed/folder option if the block contains items that students still need to be
    able to access.</li>
 <li><strong>Colors</strong>: Allows you to specify colors other than the defaults for blocks</li>
-<li>
 </ul>
 
 </div> <!-- h3 -->
@@ -60,9 +55,9 @@ For Blocks, you will be asked to provide:
 For Inline Text items, you will be asked to provide:
 <ul>
 <li><strong>Title</strong>:  The title of the item</li>
-<li><strong>Hide title</strong>: If you want to hide the title and icon, and just display the text</li>
+<li><strong>Hide title and icon</strong>: If you want to hide the title and icon, and just display the text</li>
 <li><strong>Text</strong>:  The actual text (displays on course page)</li>
-<li><strong>Files</strong>:  You can attach one or more files to an inline text item.  For each file, provide a description
+<li><strong>Attached Files</strong>:  You can attach one or more files to an inline text item.  For each file, provide a description
 of the file.  A list of the descriptions, with links to the files, will display at the bottom of your text item.</li>
 <li><strong>Available after</strong>:  The first date for the item to display to students</li>
 <li><strong>Available until</strong>:  The last date for the item to display to students</li>
@@ -70,17 +65,18 @@ of the file.  A list of the descriptions, with links to the files, will display 
 
 </div> <!-- h3 -->
 <div class=h3>
-<h3 id="linkedtextitems">Linked Text Items</h3>
+<h3 id="linkedtextitems">Link Items</h3>
 
-For Linked Text items, you will be asked to provide:
+For Link items, you will be asked to provide:
 <ul>
 <li><strong>Title</strong>:  The title of the item</li>
 <li><strong>Summary</strong>:  A description of the link (displays on course page)</li>
-<li><strong>Text</strong>: Enter one of the following:
+<li><strong>Link type</strong>: Choose one of the following:
 	<ul>
-	<li>Type text in box provided.  The text will display when link is clicked</li>
-	<li>Enter a weblink (like http://www.google.com).  The link will take students to this weblink</li>
-	<li>Attach a file.  The link will open the file.  Note: Do not change the text on subsequent modifications</li>
+	<li><strong>Page of text</strong>: Type text in the box provided.  The text will display when the link is clicked</li>
+	<li><strong>Web link</strong>: Enter a weblink (like https://www.google.com).  The link will take students to this weblink</li>
+	<li><strong>File</strong>: Upload a file.  The link will open the file</li>
+	<li><strong>External Tool</strong>: Connect to an LTI external tool</li>
 	</ul></li>
 <li><strong>Available after</strong>:  The first date for the item to display to students</li>
 <li><strong>Available until</strong>:  The last date for the item to display to students</li>
@@ -96,13 +92,12 @@ For Forum items, you will be asked to provide:
 <li><strong>Description</strong>:  A description of the forum (displays on course page)</li>
 <li><strong>Available after</strong>:  The first date for the item to display to students</li>
 <li><strong>Available until</strong>:  The last date for the item to display to students</li>
-<li><strong>Group linked</strong>:  If you have a group assessment, you can link the forum to the groups of that assessment.  If you do this,
-   students viewing the forum will only see posts from their group members and instructors. Be aware that posts to group linked
-   forums often won't trigger the red "New Posts" flag on the home page.</li>
+<li><strong>Group forum?</strong>:  You can link the forum to a Student Group Set or use Course Sections.  If you do this,
+   students viewing the forum will only see posts from their group/section members and instructors.</li>
 <li><strong>Allow anonymous posts</strong>:  Whether you want to allow students to post anonymously</li>
 <li><strong>Allow students to modify posts</strong>:  Whether you want students to be able to modify their posts</li>
-<li><strong>Email notify</strong>:  Whether you want to receive an email whenever a new post is made on the forum</li>
-<li><strong>Default display</strong>:  Whether you want threads to display Expanded, Collapsed, or in Condensed format by default.
+<li><strong>New post notification</strong>:  Whether you want to receive an email whenever a new post is made on the forum</li>
+<li><strong>Default display</strong>:  Whether you want threads to display Expanded or in Condensed format by default.
     Users can change the display once they view the thread</li>
 <li><strong>Students can reply by</strong>:  Optionally set date restrictions for students replying to posts.  Can be overridden in individual threads.</li>
 <li><strong>Students can create new threads by</strong>:  Optionally set date restrictions for students creating new threads</li>
@@ -115,7 +110,7 @@ For Forum items, you will be asked to provide:
 <li>A regular post</li>
 <li>Always display at the top of the list</li>
 <li>Displayed at top and locked (no replies can be made)</li>
-<li>Displayed at top and replies are hidden from students</li>
+<li>Displayed at top and students can only see their own replies</li>
 
 </ul>
 <p>You can use the middle two options to, for example, post discussion instructions.  You can use the last option to post a question in
@@ -128,182 +123,136 @@ all posts in the forum, grouped by student name.  New threads are colored in bla
 <div class=h3>
 <h3 id="assessments">Assessments</h3>
 
-<strong>Warning:</strong> Making changes to an assessment after students have already taken it
-can seriously mess up those students' assessment results.  It is NOT safe to change:  Default points per problem or Default penalty.
-
+<p><strong>Warning:</strong> Be cautious when changing assessment settings after students have already started an assessment
+(especially converting between Homework-style and Quiz-style, which can cause earlier attempt data to be lost).</p>
 
 <div class=h4>
 <h4 id="assessmentsettings">Assessment Settings</h4>
 
-You need to set the assessment settings when you add an assessment.  You can
-change these settings by clicking the &quot;Modify Settings&quot; link next to the
-assessment in the course page.
+<p>You configure assessment settings when adding an assessment, or later by choosing &quot;Settings&quot; from the assessment's gear menu
+(or &quot;Assessment Settings&quot; on the Add/Remove Questions page).</p>
+
+<p>At the top of the form, set:</p>
 <ul>
-<li><strong>Name</strong>:  The name of the assessment</li>
-<li><strong>Summary</strong>:  A description of the summary (shows on course page)</li>
-<li><strong>Intro/Instructions</strong>:  Displays at the top of the test (see below for details on making question-specific instructions)</li>
-<li><strong>Available after</strong>:  The first date for the item to be available to students</li>
-<li><strong>Available until</strong>:  The last date for the item to be available to students.  Students must complete the assessment by this date - they will
-    be kicked out if they are in the middle of an assessment when this time is reached.</li>
-<li><strong>Available for review</strong>:  If the checkbox is clicked, the assessment will convert to review mode after the due date
-    until this date.  Review mode defaults to Skip Around display, unlimited attempts, answers shown always.  Scores are not
-    saved in Review mode.</li>
-<li><strong>Count</strong>:  Whether the assessment score should be counted in the gradebook, not counted in the grade total, or counted as extra credit.</li>
-<li><strong>Copy Options From</strong>:  If you have other assessments in your course already, you can select to copy the assessment settings
-   from another assessment.</li>
-<li><strong>Password</strong>:  If specified, this requires student to enter this password to access the assessment.  Leave blank to require no password.</li>
-<li><strong>Time Limit</strong>:  The time limit, in minutes, for the test (0 for none).  If the student exceeds the
-   time limit, their test will be recorded, and you can decide whether or not
-   to accept it in the gradebook detail.  Partial minutes are possible using decimal values.  If you check the
-   "Kick student out at timelimit" box, then the assessment will automatically finalize at the timelimit, and submission
-   attempts after the timelimit will be rejected.</li>
-<li><strong>Display method</strong>:
-	<ul>
-	<li><strong>Full test at once</strong>:  All questions are displayed on one page</li>
-	<li><strong>One question at a time</strong>:  One question is shown at a time.  Students
-	    must complete the questions in the order presented</li>
-	<li><strong>Full test, submit one at a time</strong>: Full test is displayed, but student submits
-	    answer to one question at a time.  Students can skip between questions.</li>
-	<li><strong>Skip around</strong>:  Students are provided with a navigation bar and can
-	    jump between questions and complete them in any order</li>
-	<li><strong>Embedded</strong>:  Similar to "Full test, submit one at a time", but all questions are
-	    always active, and any one can be submitted at any time.  Questions can be embedded into the
-	    Intro/Instructions using [QUESTION #] tags.</li>
-	</ul></li>
-<li><strong>Default points per problem</strong>:  How many points each problem should be worth by default.
-    This can be changed for individual problems.</li>
-<li><strong>Default attempts per problem</strong>:  How many attempts a student should have at each problem by default.
-    This can be changed for individual problems.  Enter 0 for unlimited attempts.</li>
-<li><strong>Reattempts different versions</strong>:  Reattempting a problem will regenerate the question with new numbers.  By default,
-    reattempts of problems receive the same version of the problem.  This option does not make sense to use with Homework mode.</li>
-<li><strong>Default penalty per missed attempt</strong>:  What percentage of points possible a student should lose
-    for an incorrect attempt.  This can be changed for individual problems.  You can select a penalty for
-    each missed attempt, to start after a certain number of missed attempts, or specify a penalty for the last possible attempt only.</li>
-<li><strong>Feedback method</strong>:  What detail the students should see
-	<ul>
-	<li><strong>No scores shown</strong>:  No scores, including the total, are shown to the student.  If reattempts are allowed,
-	    the student is forced to retake all questions (even ones they got right the first time).  With this
-	    mode, access to grade detail in the gradebook controlled by the Show Answers setting.</li>
-	<li><strong>Final score</strong>:  Only final (total) score is shown at the end.  If reattempts are allowed,
-	    the student is forced to retake all questions (even ones they got right the first time).  With this
-	    mode, access to grade detail in the gradebook controlled by the Show Answers setting.</li>
-	<li><strong>Show score on each at end</strong>:  At the end of the test, the student is shown their score on
-	    each question.  If reattempts are allowed, they are then allowed to go back and reattempt
-	    problems.</li>
-	<li><strong>Show as submitted</strong>:  As each question is submitted, the score is shown, and students are
-	    offered a chance to reattempt the problem (if allowed).  This method does not apply to the
-	    &quot;Full test at once&quot; display method.</li>
-	<li><strong>Practice Test</strong>:  Same as above, and the test can be regenerated (re-randomized) whenever the student wants.
-	    Students are given an opportunity to try similar problems to
-	    the one presented after completing each question (when not in Full test at once mode).  Scores are cleared each time
-	    the test is regenerated, and scores are not shown by default in the gradebook.  Answers can be shown after some number
-	    of attempts.</li>
-	<li><strong>Homework</strong>:  Like "Show as submitted", but students are given an opportunity to attempt a similar
-	    question if they miss a question.  Doing so resets attempts for that question (resetting attempt penalty as well).
-	    Also, show answers (see below) can be set to show answers during the homework after a number of attempts.  This is
-	    best used in conjunction with the attempt penalty.</li>
-	</ul></li>
-<li><strong>Show Answers</strong>:  When (if ever) students should be able to see answers.
-	<ul>
-	<li><strong>Practice Tests and Homework</strong>:  For practice tests and homework, you can set this to never, after 0,1,3,4,or 5 attempts are made,
-	    or after last attempt.  There is also an after last attempt option that will allow students to jump directly to the answer.</li>
-	<li><strong>Other Tests</strong>:  For other tests, you can set this to never, after the assessment due date, after the last last attempt (in Skip Around and Full
-	    test submitted one at time modes only), or immediately.
-	    Answers will be available in the gradebook review of a test.  <em>Note</em>:  Do not use the "Immediately" option if you
-	    are allowing multiple attempts per problem.  Doing so would allow a student to complete the test, view the answers, then
-	    reenter the test (since more attempts are allowed) and put in the correct answers.  Also be aware that if an assessment
-	    is set to allow review mode, that answers will be available to students in review mode.</li>
-	</ul></li>
-<li><strong>Show hints when available</strong>:  Whether or not to show hints if the question has them defined</li>
-<li><strong>Allow use of LatePasses</strong>:  If you have granted LatePasses to students, this will allow use of them on this assessment</li>
-<li><strong>Make hard to print</strong>:  Makes the assessment harder to print, for in-class tests</li>
-<li><strong>Shuffle item order</strong>:  Randomizes the order in which questions are presented</li>
-<li><strong>Gradebook Category</strong>:  If you have created gradebook categories, you can assign the assessment to one of those categories.</li>
-<li><strong>Count</strong>:  Whether to count the assessment in the gradebook</li>
-<li><strong>Allow tutors to edit</strong>:  Whether tutors should be able to change students' scores on this assessment</li>
-<li><strong>Minimum Score for Credit</strong>:  A minimum score which must be achieved to receive credit for the assessment.  Set to 0 to accept all scores.
-   If set and score is not met, gradebook will display "NC" (No Credit).</li>
-<li><strong>Show based on another assessment</strong>:  Use this to hide this assessment until a specific score is achieved on another
-  assessment.  Provide a point value and select an assessment to use this feature.  Set the assessment to "Don't Use" to not use
-  this feature</li>
-<li><strong>All questions same random seed</strong>: Usually not needed.  This is only need for a set of questions designed to work together using the same random values</li>
-<li><strong>All students receive same version of questions</strong>:  All students receive the same first version of questions.  If in practice test or homework mode, when
-students request a similar problem, different students will receive different versions of the questions.</li>
-<li><strong>Penalty for questions done while in exception/LatePass</strong>:  A percent penalty to take on all questions submitted after the original assignment due date while under a due date exception.</li>
-<li><strong>Is group assessment?</strong>: Allows students to specify group members for the assignment.  All group members will receive the same score for the assignment</li>
-<li><strong>Show question categories?</strong>:  If you plan to categorize questions and would like the categories displayed while the student is taking the test, you can
- select that option here</li>
-<li><strong>LTI access secret</strong>:  An access code to place this assessment in a BasicLTI-compliant consumer.  <a href="#lti">More info</a></li>
+<li><strong>Assessment Name</strong>, <strong>Summary</strong> (shown on the course page), and <strong>Intro/Instructions</strong> (shown before the assessment).</li>
+<li><strong>Show</strong>: <strong>Hide</strong> or <strong>Show by Dates</strong>, with <strong>Available After</strong>, <strong>Available Until</strong> (due date),
+  and optional <strong>Section dates</strong> overrides. (If LMS due dates are enabled in Course Settings, dates are managed from the LMS.)</li>
+<li><strong>Practice mode</strong>: Keep the assessment open for un-graded practice after the due date.</li>
+<li><strong>Copy Options from</strong>: Copy settings from another assessment in your course, with checkboxes to also copy Summary,
+  Intro/Instructions, Dates, or End of Assessment Messages.</li>
 </ul>
 
-<p><strong>Question-specific instructions</strong> (deprecated)</p>
-<p><em>Note</em>: The following approach is deprecated, and no longer recommended.  Using the [+Text] button on the Add/Remove Questions
- page instead to insert text between questions.</p>
-<p>In the Intro/Instructions box, you can make question-specific instructions by putting a tag of the form [Q #] or [Q #-#] before the
-text specific to that question or range of questions.  Here is an example:</p>
-<div style="border: 1px solid #000;padding:8px;">
-<p>This is the general info<p>
-<p>[Q 1]</p>
-<p>This text will display before question 1</p>
-<p>[Q 3-4]</p>
-<p>This text will display before questions 3 and 4.  Since there was no tag for question 2, it will display
-  directly after question 1, with no associated intro text.  Likewise, if there was a question 5, it would
-  display directly after question 4 with no associated intro text.</p>
-</div> <!-- special -->
+<p>Remaining settings are organized into six collapsible sections (use <strong>Expand All</strong> / <strong>Collapse All</strong> to view all at once):</p>
 
+<p><strong>Core Options</strong>:</p>
+<ul>
+<li><strong>Display style</strong>: 
+	<ul>
+	<li><strong>One question at a time</strong>: Students will see one question at a time, and can 
+		jump between them in any order</li>
+	<li><strong>All questions at once, or in pages</strong>: In this style, students will typically 
+		see all the questions on the screen at once. If desired, you can break the questions into 
+		pages on the Add/Remove Questions page by clicking the +Text button and selecting the New 
+		Page option.</li>
+	<li><strong>Video Cued</strong>: In this style, the questions pop up automatically at specified 
+		times while watching a YouTube video. On the Add/Remove Questions page, after adding the 
+		questions to the assessment, click Define Video Cues to specify the video and times to
+		 display the questions.</li>
+	<li><strong>LivePoll</strong>: This is a clicker-style display, requiring students to be in 
+		the assessment at the same time as the teacher. The teacher opens a question for students
+		 to answer, and results can be viewed live as they are submitted.</li>
+	</ul></li>
+<li><strong>Submission type</strong>:
+  <ul>
+  <li><strong>Homework-style</strong>: Students submit one question at a time and can try new versions of individual questions.</li>
+  <li><strong>Quiz-style</strong>: Students submit the whole assessment at once and retake the entire assessment for new versions.</li>
+  <li><strong>Drill style</strong>: Students practice questions until a specified goal is met (number correct, streak, or timed).</li>
+  </ul></li>
+<li><strong>Versions</strong>: Number of versions per question (Homework-style) or number of times the assessment can be taken (Quiz-style),
+  with optional version penalty after N full-credit versions. Quiz-style also lets you set <strong>Score to keep</strong> (Best, Last, Average)
+  and <strong>Require wait between retakes</strong>.</li>
+<li><strong>Tries</strong>: Number of tries on each version of a question, with optional penalty per try after N full-credit tries.</li>
+<li><strong>During assessment, show scores / show answers</strong>: Control whether scores appear on each question immediately, at the end,
+  total only, or not at all; and when correct answers are shown.</li>
+<li><strong>Gradebook viewing</strong>: Separately control when students can view <strong>their work</strong>, <strong>their scores</strong>,
+  and <strong>correct answers</strong> in the gradebook.</li>
+<li><strong>Gradebook Category</strong>: Assign the assessment to a gradebook category.</li>
+</ul>
+
+<p><strong>Additional Display Options</strong>:</p>
+<ul>
+<li><strong>Calendar icon</strong>: Use short text or the assessment name on the calendar.</li>
+<li><strong>Shuffle item order</strong>: No, All, All but first, All but last, or All but first and last.</li>
+<li><strong>Provide &quot;Show Work&quot; boxes</strong>: Enable essay or file-upload work boxes during and/or after the assessment
+  (per question or one entry for the whole assessment), with an optional cutoff time after submission.</li>
+<li><strong>Options</strong>: Checkboxes to lock the student out of the rest of the course until submitted (Quiz-style), make hard to print,
+  hide detailed solutions during the assessment, use the same random seed across items, give all students the same first version,
+  suppress the default score result display, or show question categories.</li>
+</ul>
+
+<p><strong>Time Limit and Access Control</strong>:</p>
+<ul>
+<li><strong>Allow use of LatePasses?</strong>: None, Unlimited, or Up to 1&ndash;8; optionally allow LatePasses after the due date and/or set a cutoff date.</li>
+<li><strong>Time Limit</strong>: Minutes allowed (0 or blank for none), with an optional grace period and overtime penalty to allow working past the time limit.</li>
+<li><strong>Require Password</strong>: Require a password to start the assessment 
+	(once set, a <strong>One-time Passwords</strong> link appears at the top of the page which allows creating 
+	one-time passwords). You can provide multiple semicolon-separated passwords. The password can also be set 
+	to a comma-separated list of IP addresses or ranges like 12.3.5.*, or 12.34.6.12-35 to allow access from those 
+	IP addresses only. The password can also be set to a Safe Exam Browser key to only allow access when using 
+	that browser with the corresponding configuration.
+</li>
+<li><strong>Show based on another assessment</strong>: Hide or show greyed out until the student reaches a target point or percent score on
+  all or any of one or more prerequisite assessments.</li>
+</ul>
+
+<p><strong>Help and Hints</strong>:</p>
+<ul>
+<li>Toggle <strong>Show hints</strong>, <strong>Show video/text buttons</strong>, and <strong>Show written example buttons</strong> when available.</li>
+<li>Enable <strong>&quot;Message instructor about this question&quot;</strong> or <strong>&quot;Post this question to forum&quot;</strong> links.</li>
+<li>Add custom <strong>Assessment resource links</strong> and toggle <strong>Show answer entry tips</strong> under answer boxes.</li>
+</ul>
+
+<p><strong>Grading and Feedback</strong>:</p>
+<ul>
+<li><strong>Count</strong>: Count in Gradebook, don't count (visible or hidden from students), or count as Extra Credit.</li>
+<li><strong>Minimum score to receive credit</strong> (in points or percent; scores below show as NC).</li>
+<li><strong>Default Feedback Text</strong>, <strong>Tutor Access</strong> (No Access, View Scores, View and Edit Scores, or also Make Exceptions),
+  <strong>Penalty for questions done while in exception/LatePass</strong> (Fixed or Increasing per hours),
+  <strong>Bonus for questions done early</strong>, and <strong>Default Outcome</strong>.</li>
+</ul>
+
+<p><strong>Group Assessment</strong>:</p>
+<ul>
+<li>Choose whether students create their own groups (any or same section) or use instructor-created groups, set <strong>Max group members</strong>,
+  and select or create a <strong>Group Set</strong> (cannot be changed once the assessment has started).</li>
+</ul>
 
 </div> <!-- h4 -->
 <div class=h4>
 <h4 id="addingquestionstoanassessment">Adding Questions to an Assessment</h4>
 
-<p>You can add existing questions to an assessment by clicking the &quot;Select Library&quot; button
-to choose libraries to search, then the &quot;Search&quot; button to
-list potential questions.  Leave the &quot;Search&quot; entry blank to list all questions in the libraries selected.  The checkboxes
-can be used to search in all libraries (not just the selected ones), list only questions you own, or exclude questions you've already
-added to your assessment.</p>
-From this list you can:
+<p>In the <strong>Potential Questions</strong> section at the bottom of the Add/Remove Questions page, choose a search scope
+(<strong>All Libraries</strong>, <strong>Select Libraries...</strong>, or <strong>Select Assessments...</strong>), enter keywords
+(or leave blank to list all questions in the selected scope), and click <strong>Search</strong>. Use the <strong>Advanced Search</strong>
+dropdown to filter by author, ID, question type, average time/score, helps, or to exclude already-added questions.</p>
+
+<p>Check the questions you want to add; a floating bar appears at the bottom with:</p>
 <ul>
-<li>Use the checkboxes to select questions, then click the &quot;Add (using defaults)&quot;
-button to add the questions.  Adding this way will use the assessment default settings for
-points, attempts allowed, and penalty per attempt.  You can change these later by
-clicking the &quot;Change Settings&quot; link.</li>
-<li>Use the checkboxes to select questions, then click the &quot;Add&quot;
-button to add the questions.  Adding this way will allow you to override the default settings for
-points, attempts allowed, and penalty per attempt if you wish, and add a question multiple times.</li>
-<li>Choose &quot;Add&quot; from the Action dropdown.  This will allow you to change the default
-question settings</li>
-<li>Choose &quot;Use as template for New Question&quot; from the Action dropdown.  This will create a new question based
-upon the existing question.  This allows you to avoid rewriting a question from
-scratch if a similar question exists</li>
-<li>Click &quot;Preview&quot; to preview the question</li>
+<li><strong>Add</strong> (split button): <strong>Add using defaults</strong>, <strong>Add as group using defaults</strong>, or <strong>Add and set options</strong>
+  (to override points, attempts, penalty, or add multiple copies).</li>
+<li><strong>Preview Selected</strong>, <strong>Clear Selection</strong>, and <strong>Select All</strong>.</li>
 </ul>
 
-<p>Alternatively, you can click the "Select from Assessments" button to choose questions from existing assessments.
-In this mode, select the assessments you wish to pull questions from and click "Use these assessments".  Then select
-the questions you wish to use.</p>
-
-Once added to the assessment you can:
+<p>Once questions are in the <strong>Questions in Assessment</strong> table (before any student has taken the assessment), you can:</p>
 <ul>
-<li><strong>Reorder Questions</strong>: Using the number selectors next
-    to each question will allow you to rearrange the order of the questions.  This is only useful if you
-    are not shuffling the question order</li>
-<li><strong>Group Questions</strong>:  Use the checkboxes to select questions, then press the "Group" 
-    button to group questions.  Then you can specify how many questions from the group you want 
-    the system to randomly assign to students, and whether to make that selection with or without 
-    replacement.</li>
-<li><strong>Change Settings</strong>:  Override the default settings for points, attempts allowed, and
-    penalty per attempt, if desired.  When done for one question using the "Change Settings" option 
-    in the Action dropdown there 
-    are more settings you can edit than when using the checkboxes and the "Change Settings" button.</li>
-<li><strong>Edit Code</strong>:  In the Action Dropdown. Change the question code or wording, if it is your question</li>
-<li><strong>View Code</strong>:  In the Action Dropdown. View the question code, if it is not your question</li>
-<li><strong>Edit Personal Copy</strong>:  In the Action Dropdown, if it is not your question.
-    Creates a copy of the question, and will trade out the original question for your personal copy.</li>
-<li><strong>Template</strong>:  In the Action Dropdown. Create a new question based on this one. 
-    The original will not be removed from the assessment.</li>
-<li><strong>Remove from assessment</strong>:  From the Action dropdown, or use the checkboxes and 
-    press the "Remove" button.  Removes the question(s) from the assessment.  This does not
-    delete the question itself.  </li>
+<li><strong>Reorder</strong>: Use the <strong>Order</strong> dropdowns (<code>Q1</code>, <code>Q2</code>, etc.) to move questions or text blocks.</li>
+<li><strong>Points</strong>: Set the <strong>Default</strong> points in the table header or edit individual question/group point values directly inline.</li>
+<li><strong>Group Questions</strong>: Select multiple questions and choose <strong>With Selected &rarr; Group</strong> to randomly select
+  <em>n</em> questions from the group (with or without replacement).</li>
+<li><strong>Bulk Actions</strong>: Use the <strong>With Selected</strong> dropdown to <strong>Remove</strong>, <strong>Group</strong>, or <strong>Change Settings</strong>.</li>
+<li><strong>Per-Question Menu (<code>&vellip;</code>)</strong>: <strong>Change Settings</strong>, <strong>View Code</strong>,
+  <strong>Edit Code</strong> (if editable) or <strong>Edit Personal Copy</strong> (creates and swaps in your own copy),
+  <strong>Template</strong> (create a new question without replacing the original), <strong>Remove</strong>, or <strong>Add Text Before</strong>.</li>
 </ul>
 
 <div class=h5>
@@ -320,20 +269,20 @@ Once added to the assessment you can:
 </div>
 <div class=h5>
 <h5 id="questionintrotext">Adding an Introduction to a Question</h5>
-<p>In addition to the assignment Introduction, each question can have an individual introduction.  A common example is to display a video and then a related question as part of a video assignment.</p>
-<p>To add a question introduction, click on <span style="font-weight: bold">+ Text</span> below the last question.  An editable text box will appear where you can write instructions or drag in a video link.  After you edit your text, click the <span class="mce-i-save" style="font-family: tinymce; font-weight: bold">&nbsp;Save All</span> icon in the editor toolbar.  You can expand/collapse each question intro by clicking the <span class="icon-pencil" style="font-weight: bold">&nbsp;Expand and Edit</span> or <span class="icon-shrink2" style="font-weight: bold">&nbsp;Collapse</span> icons in the lower right of the question intro.  Once you modify a question intro, you'll need to save it to collapse it.</p>
-<p>When you click <span class="mce-i-save" style="font-family: tinymce; font-weight: bold">&nbsp;Save All</span>, all changes you have made in any other question intros will also be saved.  If you leave a question intro with unsaved changes, the Save All button will be highlighted.</p>
-<p>A question intro can be displayed for multiple consecutive questions (except on Embedded assignments).  In the <span style="font-weight: bold">Show for</span> selector, select the number of questions that question intro should be used for.</p>
-<p>Embedded assignments can include page titles.  Check the <span style="font-weight: bold">New Page</span> checkbox to add a page title. Then add your title in the editor and save it.</p>
-<p>Below the last questions is an <span class="icon-enlarge2" style="font-weight: bold">&nbsp;Expand All</span> button which will expand all the question intros.  Click on any one to edit it.<p>
+<p>In addition to the assignment Introduction, you can insert text blocks between questions (for example, a video followed by related questions).</p>
+<p>Click <strong>+ Text</strong> below the last question (or choose <strong>Add Text Before</strong> from a question's <code>&vellip;</code> menu),
+enter your text, and click <strong>Save All</strong>. Use <strong>Expand All</strong> / <strong>Collapse All</strong> to view or hide all text blocks.</p>
+<p>In <strong>One question at a time</strong> mode, use <strong>Show for</strong> to display the text across multiple consecutive questions
+(and choose whether it is closed after the first question or expanded for all). In <strong>All questions at once, or in pages</strong> mode,
+check <strong>New page</strong> to start a new page with the text block as its page title.</p>
 </div> <!-- h5 -->
 
 <h5>After the Assessment has been Taken</h5>
-<p>If students have taken the assessment, you will not be allowed to make as many changes to the assessment, as it
-will mess up existing student attempts.  If you need to change the assessment a lot, you can clear all student attempts.
-Otherwise, you can change individual question settings (be careful!) or edit the question if it's yours.  If there is a problem with
-the question, you modify it, and want to give students another chance on that question, you can clear all attempts on a single question
-by clicking the "Clear Attempts" link here</p>
+<p>Once students have started the assessment, adding, removing, reordering, and changing point values are locked to protect existing attempts.
+If you need to make structural changes, click <strong>Clear Assessment Attempts</strong> at the top of the page. Otherwise, each question's
+<code>&vellip;</code> menu still allows you to <strong>Change Settings</strong>, <strong>Edit Code</strong> / <strong>Edit Personal Copy</strong>,
+<strong>Clear Attempts</strong> (for that single question), <strong>Re-score Question</strong>, or <strong>Withdraw</strong> the question
+(setting points possible and student scores to 0, or awarding full credit to all students).</p>
 
 </div> <!-- h4 -->
 <div class=h4>
@@ -354,45 +303,41 @@ in the assessment.  Categorization allows you and students to see a score breakd
 list contains the names of all libraries containing the question.  If you'd like to define a category not in the lists, type in
 the new category name in the box provided and click the &quot;Add Category&quot; button.  The new category name will now appear
 in the pull-down lists next to each question, and can be selected to assign the question to that category.  When you are done, click
-the &quot;Record&quot; button.</p>
+the &quot;Record Categorizations&quot; button.</p>
 
 </div> <!-- h4 -->
 <div class=h4>
 <h4 id="printcopies">Making Print Copies</h4>
 
-<p>After adding questions to an assessment, click the &quot;Create Print Version&quot; to layout your assessment for printing.</p>
-
-<p>On the first page, you will be asked what you would like to include in the test header.  You will also be asked to enter your
-print margins setup.  These can be found by choosing "Page Setup" from the "File" menu in your browser.  In the Page Setup you may
-also wish to remove the default header and footer materials included in printouts by your browser.  </p>
-
-<p>On the next page, you will see alternating blue and green rectangles indicating the size of pages. Use the resizing buttons
-next to each question to increase or decrease the space after each question until the questions fall nicely onto the pages. You
-can use Print Preview in your browser to verify that the print layout looks correct. After you have completed the print layout,
-you will be given the chance to specify additional print options.  Longer questions, such as those with graphs, may appear cut
-off in the print layout page. Be sure to resize those questions to show the entire question.</p>
-
-<p>On the next page, select how many versions of the test you would like to generate, and whether you'd like to generate answer
-keys.  After hitting continue, your print version of the test will be displayed.  Choose Print in your browser to print your tests.</p>
+<p>From the Add/Remove Questions page, click <strong>Create Print Version</strong> to generate a printable version of your assessment.
+Two formats are available (you can switch between them using the link at the top of the page):</p>
+<ul>
+<li><strong>Generate Word Version</strong>: Generates a downloadable <code>.docx</code> Word document. Choose the number of versions,
+  layout format (whole forms A/B, reshuffled/repicked forms, or grouped by question 1a/1b), whether to include answer keys,
+  question numbers, point values, between-question text, or detailed solutions, and custom separators (use <code>PAGEBREAK</code>
+  for page breaks). On the next page, choose graph options (darken grid lines, SVG graphs) and click <strong>Convert to Word</strong>.</li>
+<li><strong>Copy-and-Paste Print Version</strong>: Generates an HTML page formatted for printing or copying into another editor,
+  with similar version, answer key, separator, and math display options (Images, Text, or TeX).</li>
+</ul>
 
 </div> <!-- h4 -->
 </div> <!-- h3 -->
 </div> <!-- h2 -->
 
 <div class=h2>
-<h2 id="quickview">Quick View</h2>
-<p>Quick view is a condensed view of the course page.  You can use it to quickly look over
+<h2 id="quickview">Quick Rearrange</h2>
+<p>Quick Rearrange is a condensed view of the course page.  You can use it to quickly look over
 your entire course.  It is more useful for major editing.</p>
 
 <p>It allows easy drag-and-drop
-reordering of course items.  Changes will not be recorded until the "Record Changes" button
+reordering of course items.  Changes will not be recorded until the "Save Changes" button
 is pressed.</p>
 
 <p>You can also quickly rename items by clicking on their titles and changing the text.
-Again, changes will not be recorded until the "Record Changes" button
+Again, changes will not be recorded until the "Save Changes" button
 is pressed.</p>
 
-<p>When done in quick view, click the "Return to regular view" link to get back to the regular course page</p>
+<p>When done in Quick Rearrange, click the "Instructor" view button to get back to the regular course page</p>
 </div> <!-- h2 -->
 
 <div class=h2>
@@ -401,10 +346,10 @@ is pressed.</p>
 on your course page.  The calendar autopopulates with assessment item due dates, and discussion forum
 post-by and reply-by dates.  Text items have options to place them on the calendar.  The calendar
 displays with the current date on the top line; you can jump later in the future or look in the past
-using the "&lt; &lt;" and "&gt; &gt;" links above the calendar.</p>
+using the "&lt; &lt;", "Now", and "&gt; &gt;" links above the calendar.</p>
 
 <p>You can add additional items to the Calendar using the "Manage Events" link on the calendar.  All items
-to be placed on the calendar need a date, a description, and a single letter or symbol tag that will show on
+to be placed on the calendar need a date, a description, and a short tag that will show on
 the calendar</p>
 </div> <!-- h2 -->
 
@@ -414,7 +359,7 @@ the calendar</p>
 <div class=h3>
 <h3 id="managequestionsetcm">Manage Question Set</h3>
 
-<p>Clicking the &quot;Manage Question Set&quot; link will allow you to search through the
+<p>Clicking &quot;Questions &rarr; Manage&quot; will allow you to search through the
 Question Set, modify questions, add questions, remove question, transfer ownership, or
 add a set of questions to a question library.  Only administrators or question owners
 have the rights to remove a question.  Be aware that if you remove
@@ -425,23 +370,22 @@ Used&quot; column), it will mess up that assessment.
 The options available in the question set manager are:
 </p>
 <ul>
-<li><strong>Modify</strong>: Change the source code of the question and make library assignments.  You will only see this option for
+<li><strong>Edit Code</strong>: Change the source code of the question and make library assignments.  You will only see this option for
    questions you own or when the owner has given permission for anyone to modify the question.</li>
-<li><strong>View</strong>:  View the source code of the question and make library assignments.  You will only see this option for question
-   you do not own.</li>
-<li><strong>Template</strong>:  Create a new question, using the code of an existing question as a starting point.  When you template a
+<li><strong>View Code</strong>:  View the source code of the question and make library assignments.</li>
+<li><strong>Template (Copy)</strong>:  Create a new question, using the code of an existing question as a starting point.  When you template a
    question, the original question is not changed.</li>
 <li><strong>Delete</strong>:  Delete the question completely from the questionset and all libraries.  You will only see this option for
-   questions you own or when the owner has given permission for anyone to modify the question.  You can delete many questions at once
-   by selecting questions with the checkboxes, then clicking the Delete button near the top of the page.</li>
+   questions you own (or if you are an admin).  You can delete many questions at once
+   by selecting questions with the checkboxes, then choosing Delete from the With Selected dropdown.</li>
 <li><strong>Transfer</strong>:  Transfer ownership of the question to another user.  You will only see this option for
-   questions you own.  You can transfer many questions at once
-   by selecting questions with the checkboxes, then clicking the Transfer button near the top of the page.</li>
-<li><strong>Library Assignment</strong>:  The Library Assignment button near the top of the page can be used with the checkboxes to add or change your
+   questions you own (or if you are an admin).  You can transfer many questions at once
+   by selecting questions with the checkboxes, then choosing Transfer from the With Selected dropdown.</li>
+<li><strong>Library Assignment</strong>:  The Library Assignment option in the With Selected dropdown can be used with the checkboxes to add or change your
    library assignments for the selected questions.  This will not affect other people's assignments</li>
 </ul>
 
-<p>Note that the assignment of questions into libraries can be done by anyone, but only the person who made the assignment is able
+<p>Note that the assignment of questions into libraries can be done by anyone, but only the person who made the assignment (or an admin) is able
 to remove the question from the assigned library</p>
 
 </div> <!-- h3 -->
@@ -451,25 +395,25 @@ to remove the question from the assigned library</p>
 <div class=h3>
 <h3 id="managelibrariescm">Manage Libraries</h3>
 <p>
-Use the library manager to remove, rename, change rights, change parent, or transfer
-ownership of question libraries.  Be aware that if a library is deleted, the
-questions in that library will become unassigned; they are not deleted.
+Use the library manager (&quot;Questions &rarr; Libraries&quot;) to remove, rename, change rights, change parent, or transfer
+ownership of question libraries.  When deleting a library, you can choose whether to
+move its questions to Unassigned or also delete them.  Libraries with child libraries
+cannot be deleted.
 </p><p>
 Libraries have a tree structure, where each library has a parent library.  When you
-add or modify a library, you can change it's parent library.  If you change a library's
-parent, all children library move with a library.  You can only specify an empty
-library or existing parent library as a parent.
+add or modify a library, you can change its parent library.  If you change a library's
+parent, all children libraries move with the library.
 <p>
 Libraries have use rights.  Options are:
 </p>
 <ul>
 <li><strong>Private</strong>:  Only the owner or an administrator can list questions in these libraries</li>
-<li><strong>Closed to group, private to others</strong>: Anyone in group can list and use questions, , but only
+<li><strong>Closed to group, private to others</strong>: Anyone in group can list and use questions, but only
 	the owner or an admin can add questions to the library.  Hidden to anyone outside the group.</li>
 <li><strong>Open to group, private to others</strong>: Anyone in group can list and use questions and add to the library.
 	Hidden to anyone outside the group.</li>
 <li><strong>Closed to all</strong>:  Everyone can list and use questions, but only the owner or an admin can add questions to the library</li>
-<li><strong>Open to group, close to others</strong>: Anyone in group can list and use questions and add to the library.
+<li><strong>Open to group, closed to others</strong>: Anyone in group can list and use questions and add to the library.
        Outside the group, users can only list and use questions; they cannot add questions to the library</li>
 <li><strong>Open to all</strong>:  Everyone can list and use questions and add to the library</li>
 </ul>
@@ -506,24 +450,13 @@ will be shown, and you can deselect libraries you do not want to import.  Note t
 if a parent library is not selected, NONE of the children libraries will be added,
 regardless of whether they're checked or not.</p>
 
-<p>You will be asked if you want to update existing questions/libraries, or add as new.  If
-a library or question (identified by a unique id) in the import already exists on your system,
-this will tell the importer whether to update the existing libraries/questions, or import
-the libraries/questions as a new copy (a new unique id is assigned).
-If you have modified questions previously imported, you may want to add as new.
-Note that only the original importer can update questions they imported.</p>
+<p>You will be asked how to handle existing questions/libraries (identified by a unique id):
+update existing if not edited locally, keep existing, or force update.</p>
 
 <p>
-Imported libraries and questions will have ownership assigned to the importer.  Select the
+You can choose whether to assign ownership of new imported libraries and questions to yourself or another user.  Select the
 userights you want to apply to all imported questions and libraries.  You can select
-a parent in the library tree for all (top level) imported libraries</p>
-
-<p>
-If you load a file that does not have a library tree embedded in the file, you will
-be told to use the Import Question Set feature instead.  Even if a file has a library
-tree, you can use the Import Question Set feature to import specific questions from
-the file.
-</p>
+a parent in the library tree for all (top level) imported libraries.</p>
 
 
 </div> <!-- h3 -->
@@ -531,16 +464,15 @@ the file.
 </div> <!-- h2 -->
 
 <div class=h2>
-<h2 id="liststudents">List Students</h2>
+<h2 id="liststudents">Roster (List Students)</h2>
 <p>
-Use the &quot;List Students&quot; link to list the students in your class.  On this page, you can
-import (register and enroll) students from a file, enroll a student (already registered)
-with a known username.  This is the easiest way to add a guest user to your class.  Note that the "Last Login"
-date shows the last time the student logged into IMathAS, not necessarily the last time they accessed
-your course.
+Use the &quot;Roster&quot; link to list the students in your class.  On this page, you can
+import (register and enroll) students from a file or enroll a student (already registered)
+with a known username (if enabled on your system).  This is the easiest way to add a guest user to your class.  Note that the "Last Access"
+date shows the last time the student accessed your course.
 </p>
-<p>The List Students page also gives you access to student email addresses, as well as a link to send out a mass email or message
-to all students</p>
+<p>The Roster page also gives you access to student email addresses, as well as options to send out a mass email or message
+to selected students.</p>
 
 <div class=h3>
 <h3 id="exceptions">Exceptions</h3>
@@ -554,7 +486,7 @@ in the Gradebook.
 <div class=h3>
 <h3 id="resettingpasswords">Resetting Passwords / Changing Info</h3>
 
-Use the &quot;Chg Info&quot; link to reset a student's password,
+Use the &quot;Change Info&quot; option (or click the student's name) to reset a student's password,
 update their email address, username or full name, or change their section or code.
 You can also lock the student out of the course on this page.  Doing so will
 display a message to the student that they need to see their instructor to
@@ -566,8 +498,8 @@ give the student 1.5 times the usual timelimit for all assessments.
 <div class=h3>
 <h3 id="unenrolling">Unenrolling</h3>
 
-Use the &quot;Unenroll&quot; link to unenroll a student from the class, or the &quot;Unenroll All&quot; button
-to unenroll all students.  This can be useful to clear out a classroom at the end of
+Use the &quot;Unenroll&quot; option in the &quot;With Selected&quot; dropdown to unenroll selected students from the class
+(select all students to unenroll the entire class).  This can be useful to clear out a classroom at the end of
 a term.  Unenrolling all students will also delete all regular posts from the course's forums.
 
 </div> <!-- h3 -->
@@ -589,16 +521,15 @@ current class upon submission.</p>
 <div class=h3>
 <h3 id="sectioncodes">Assigning Section and/or Code Numbers</h3>
 
-<p>Click the "Assign section and/or code numbers" link to assign section or code
-numbers to students.  These only serve for identification purposes, the gradebook
-will be sorted first by section, then by name.  Section can be alphanumeric; code number
-must be numeric, up to 4 digits.</p>
+<p>Click the "Assign Sections and/or Codes" link to assign section or code
+numbers to students.  These only serve for identification purposes; the gradebook
+will be sorted first by section, then by name.</p>
 
 </div> <!-- h3 -->
 <div class=h3>
 <h3 id="managelatepasses">Manage LatePasses</h3>
 
-<p>Click the "Manage LatePasses" link to give students LatePasses.  Students can redeed
+<p>Click the "Manage LatePasses" link to give students LatePasses.  Students can redeem
 a LatePass for an extension on an online assessment without your intervention, provided
 you have clicked the "Allow use of latepasses" option in that assessment.</p>
 
@@ -613,8 +544,8 @@ instructor account or student account. Tutors will be able to view students' sco
 and online assessments.  If given permission, tutors can edit or enter online or offline
 scores.</p>
 
-<p>Add tutors by listing their usernames in the box
-provided.  Remove tutors by clicking the "Remove" checkboxes next to tutors and clicking Update.</p>
+<p>Add tutors by having them enroll as students, then selecting them on the Roster and using the
+&quot;With Selected: Add as Tutors&quot; option.  Remove tutors by clicking the &quot;Remove&quot; checkboxes next to tutors and clicking Update.</p>
 
 <p>Once tutors are added, you can limit them to a single section of the course.  If selected,
 tutors will only be able to see scores for students in the section they're limited to.  This
@@ -638,7 +569,7 @@ due date exceptions for multiple students at once.</p>
 
 <div class=h3>
 <h3 id="gradebooksettings">Gradebook Settings and Categories</h3>
-<p>Click the "Gradebook Settings" to change Gradebook settings and create or modify categories.  This allows
+<p>Click "Settings" in the Gradebook to change Gradebook settings and create or modify categories.  This allows
 you to create a grading scheme.</p>
 <p>Your overall settings are:</p>
 <ul>
@@ -676,7 +607,7 @@ category point total.</li>
 </div> <!-- h3 -->
 <div class=h3>
 <h3 id="offlinegrades">Offline Grades</h3>
-To add an offline grade, click the "Add Offline Grade" link on the gradebook page.  You can specify:
+To add an offline grade, choose "Offline Grades &rarr; Add" on the gradebook page.  You can specify:
 <ul>
 <li>Name:  The name to give the grade item</li>
 <li>Points: The number of points possible on the item</li>
@@ -690,7 +621,7 @@ You can edit these settings or edit all students' grades at a later time by clic
 You can edit an individual student's grade by clicking on their score in the gradebook for this item.  You can leave feedback for
 students about their grade using the boxes provided.</p>
 
-<p>You can manage offline grades by clicking the "Offline Grades: Manage" link on the gradebook page.  This page
+<p>You can manage offline grades by choosing "Offline Grades &rarr; Manage" on the gradebook page.  This page
 allows you to delete, change the availability, or change the gradebook assignment of a set of
 offline grade items.</p>
 
@@ -698,48 +629,55 @@ offline grade items.</p>
 <div class=h3>
 <h3 id="gradebookdetail">Gradebook Detail</h3>
 
-<p>When you click on a student's score in the gradebook, you will see the specific
-assessment that they received and the last answer they provided, as well as their
-score on each question and the attempts used.  You can override the scores they
-received on this page.  You can also send a student a message about a question, quoting
-their version of the question in the message.  At the bottom of the page is a box to leave the student
-feedback about the assessment.</p>
-<p>If you wish to give a student another chance to take an assessment, click
-the "Clear Attempt" or "Clear Scores" link.  <strong>Note</strong>: This will clear their current scores,
-answers, and attempts used.  The "Clear Attempt" link will make it appear the student never started
-the assessment, and the student will receive a different version of the assessment when they access the assessment.
-The "Clear Scores" link will clear the student's scores and attempts to 0, but the student will receive the same
-version of the assessment when they access it.
-</p>
-<p>If you categorized the questions in the assessment, you will also see a category
-breakdown at the bottom of the details page.</p>
+<p>Clicking a student's assessment score in the gradebook opens the <strong>Review Assessment Attempts</strong> page, showing the student's
+start/last-changed times, on-screen time, due date (with <strong>Make Exception</strong> / <strong>Edit Exception</strong>),
+<strong>Score in Gradebook</strong> (with <strong>Override score</strong>), and links to <strong>View as student</strong>,
+<strong>Print version</strong>, and <strong>Activity Log</strong>. If manual score release is enabled, you can click
+<strong>Release grade</strong> / <strong>Un-Release grade</strong> here (or check <strong>Release grade to student on Save</strong>).</p>
+
+<p>If multiple attempts or question versions exist, use the attempt/version selector to switch between them. For Quiz-style assessments,
+you can also click <strong>Submit it now</strong> on an unsubmitted attempt or <strong>Move to Last</strong>; for Homework-style assessments
+with unscored autosaves, click <strong>Score autosaves now</strong>.</p>
+
+<p>Use the <strong>Filters and Options</strong> panel to hide questions by score/status, toggle <strong>Show All Answers</strong>,
+<strong>Show All Work</strong>, <strong>Preview All Files</strong>, or switch to <strong>Side-by-Side</strong> / <strong>One at a time</strong>
+grading layouts. For each question, you can override part scores, click <strong>Full credit</strong>, grade with a rubric (if attached),
+view all tries/penalties/autosaves, add per-question <strong>Feedback</strong>, or use the <code>&vellip;</code> menu to
+<strong>Use in Message</strong> or <strong>Delete work on question</strong>. Enter overall assessment feedback at the bottom and click
+<strong>Save Changes</strong> or <strong>Save and Next Student</strong>.</p>
+
+<p>To clear a student's attempt(s), click <strong>Delete all attempts</strong> (or <strong>Delete this attempt</strong> on a Quiz-style attempt).
+The confirmation dialog lets you choose whether to delete the attempt completely (so the student gets new question versions on retake)
+or clear their work while keeping the same question versions.</p>
 
 </div> <!-- h3 -->
 </div> <!-- h2 -->
 <div class=h2>
 <h2 id="stugroups">Student Groups</h2>
-<p>The Student Groups page allows you to manipulate student groups associated with assessments that you have designated as group
-assessments.  When you first access this page, you will be presented with a list of group assessments.  Select the assessment you
-want to modify groups for</p>
+<p>The <strong>Manage Student Groups</strong> page (under <strong>Tools &rarr; More... &rarr; Groups</strong>) manages reusable
+<strong>Student Group Sets</strong> that can be shared across group assessments, group forums, and group wikis.</p>
 
-<p>You will be presented with a list of groups (the group number is arbitrary) with the students in each group.  To separate a
-student from the group, click the "Break from Group" link.</p>
+<p>On the main page, click <strong>Add new set of groups</strong> to create a group set, or use a set's actions to
+<strong>Rename</strong>, <strong>Copy</strong>, or <strong>Delete</strong> it. Click a group set name to manage the groups inside it:</p>
+<ul>
+<li>Click <strong>Add New Group</strong> to create groups manually, or <strong>Create Random Groups</strong> (when the set is empty)
+  to automatically assign students by group size, unequal-group preference, and optional same-section restriction.</li>
+<li>Use each group's dropdown to <strong>Rename</strong>, <strong>Delete</strong>, or <strong>Remove all members</strong>, and click
+  a student's name dropdown to <strong>Remove from group</strong>.</li>
+<li>Under <strong>Students not in a group yet</strong>, select students and use <strong>With selected, add to group</strong>
+  (choose an existing group or <strong>New Group</strong>) and click <strong>Add</strong>.</li>
+</ul>
 
-<p>At the bottom of the page is a list of students not assigned to a group.  If you wish to assign students to groups, click the
-checkboxes next to the students' names.  In the "add to group: " pulldown, select the group you want to add the students to, or select
-"New Group", and click Add</p>
-
-<p>When students are broken from the group, they retain the version of the assessment and progress the group had achieved before you
-broke them from the group.  If a student is added to a group, any work they've already done is lost and replaced with the group's
-version and progress.  Any changes to an assessment made by one group member affects all group members.</p>
+<p>To use a group set, select it in the settings of a group Assessment (under <strong>Group Assessment &rarr; Use group set</strong>),
+group Forum, or group Wiki. Changes made by one group member on a group assessment apply to all members of the group.</p>
 </div> <!-- h2 -->
 <div class=h2>
 <h2 id="messages">Messages</h2>
 <p>The message system allows you to send a message to students in the class.  This is an internal message system; it is not emailed
 unless the student has requested email notification.  </p>
-<p>Click Send New Message to send a new message to a student.  If you want to send a message to multiple students, use the "List Students" page.
+<p>Click Send New Message to send a new message to a student.  If you want to send a message to multiple students, use the "Roster" or "Gradebook" page.
 Select a student from the pull-down list and type your message.</p>
-<p>When viewing messages, you can either Reply to the message, or use the "Quote in Reply" option to quote the original message in your reply.</p>
+<p>When viewing messages, you can click Reply to reply to the message (which quotes the original message).</p>
 
 </div> <!-- h2 -->
 <div class=h2>
@@ -756,7 +694,7 @@ do not export the block, the item will be exported as an item on the main course
 
 <p>You can optionally append words to the end of the title of each item, or place the copied items into an existing block.</p>
 
-<p>You can optionally also specify to copy the course settings (the items you'd set under Modify on the Admin page), or copy
+<p>You can optionally also specify to copy the course settings (the items you'd set under Course Settings), or copy
    the gradebook scheme and gradebook categories.  Copying the gradebook scheme will overwrite the existing gradebook scheme in your
    course.  Copying the gradebook scheme will also retain any category assignments for the assessments you're copying.</p>
 
@@ -768,18 +706,26 @@ of your course items, with inputs for start date, end date, and review date (for
 show one item type using the Filter selection at the top of the page, and you can change the sort order to sort by start date, end
 date, or name.</p>
 
-<p>If you change dates on any line and click the "Send down list" button on that line, the date change will be made to all items below
-that item in the list.  For example, if you add one day to an item and click "Send down list", one day will be added to all items
+<p>If you change dates on any line and use the "Send Changes" dropdown on that line, the date change will be made to all items below
+that item in the list.  For example, if you add one day to an item and choose to send down the date and time change, one day will be added to all items
 lower in the list.  By default, the system only allows Monday-Friday dates; you can switch to a 7-day week by unchecking the "Shift
 by weekdays only" checkbox.</p>
 </div> <!-- h2 -->
 <div class=h2>
 <h2 id="masschgassessments">Change Assessments</h2>
-<p>The Change Assessments page allows you to change assessment settings for many assessments at the same time.  Begin by selecting
-all the assessments you want to change settings for using the checkboxes next to each assessment's name.</p>
-
-<p>Select which options you want to change by clicking the checkbox in the "Change?" column, then adjust the setting in the "Option"
-column.  When you are done, click "Submit".</p>
+<p>The <strong>Mass Change Assessment Settings</strong> page (under <strong>Mass Change &rarr; Assessments</strong>) lets you update settings
+for multiple assessments at once across two tabs (a <strong>Mass Change Prereqs</strong> link is also available at the top):</p>
+<ol>
+<li><strong>1: Select Assessments</strong>: Select the assessments to modify using individual checkboxes, block checkboxes,
+  <strong>Check: All / None</strong>, or <strong>Check by gradebook category</strong>, then click <strong>Continue to Change Settings</strong>.</li>
+<li><strong>2: Change Settings</strong>: All options default to <strong>Do not change</strong> (or blank); any setting you modify is
+  highlighted in green. You can either copy settings from an existing assessment using <strong>Copy options from</strong>, or adjust
+  settings manually under <strong>General Options</strong> and the collapsible <strong>Assessment Options</strong> sections
+  (<strong>Core Options</strong>, <strong>Additional Display Options</strong>, <strong>Time Limit and Access Control</strong>,
+  <strong>Help and Hints</strong>, and <strong>Grading and Feedback</strong>).</li>
+</ol>
+<p><em>Note</em>: To keep settings consistent, if you change one of the grouped core scoring/display options (Submission type, Versions, Tries,
+showing scores/answers, or gradebook viewing), you must set all of them together. Click <strong>Apply Changes</strong> when finished.</p>
 
 </div> <!-- h2 -->
 <div class=h2>
@@ -796,8 +742,8 @@ include course and gradebook settings in the export.</p>
 <p>On Import, first provide the import file.  If there are assessment questions that do not
 already exist on your system, they will be added to the system.  Select the library into which
 these questions should be imported.  If a question already exists, you can select whether to update
-the existing question with the import question (if it is newer), or create a new copy of the question in
-the designated library.  Select the items to import, and click "Import Items".</p>
+the existing question (if allowed) or keep the existing question.
+Select the items to import, and click "Import Items".</p>
 
 </div> <!-- h2 -->
 
@@ -811,7 +757,7 @@ the designated library.  Select the items to import, and click "Import Items".</
 <h3>LTI 1.1</h3>
 <p><b>Key Types</b></p>
 
-<p>For a course-level configuration, your LTI key will take the form LTKkey_###_#.  The first number, ###, is your course ID.
+<p>For a course-level configuration, your LTI key will take the form LTIkey_###_#.  The first number, ###, is your course ID.
 The last number determines how authentication is handled.
 If that last digit is 0, then when the student accesses the LTI placement, the first time they will be asked to sign into their
 IMathAS account or create one, and that account will be linked with the account at the host LMS.  From then on, when the same
@@ -976,74 +922,6 @@ username or password, so they will only be able to access IMathAS resources thro
 		<li>Note that there is no grade return from IMathAS from a whole course placement.</li>
 	</ul>
 </div> <!-- h3 -->
-<div class=h3 style="display:none">
-<h3 id="ltibbold">Blackboard Integration - older Common Cartridge Instructions</h3>
-	<p>Go to Course Items &rarr; Export, select the items you want to export, select your LMS,
-	   and Download the Export Cartridge</p>
-	<p>To import the cartridge in BlackBoard:</p>
-	<ul>
-		<li>Go to Packages and Utilities, then Import Package</li>
-		<li>Click Import Package</li>
-		<li>Select the export file from your computer, click Select All
-		    to select all course materials, then click Submit.</li>
-		<li>If you have an LTI 1.3 connection or global LTI 1.1 college-wide key and secret, skip ahead.
-		    If you need to set up a course-level configuration, follow these steps.
-			<ul>
-			<li>To to Packages and Utilities, then Manage LTI Links</li>
-			<li>If the links are listed as Working, then you have an existing configuration,
-			  and do not need to continue.</li>
-			<li>For one of the links with status listed as Broken, use the drop-down menu
-			  that shows when hovering over the link name and select Edit Credentials.</li>
-			<li>For the Tool Provider Key, enter: <code>LTIkey_####_1</code>, where #### is your Course ID</li>
-			<li>For the Tool Provider Secret enter the secret you set up in your Course Settings</li>
-			<li>Check the box "Apply these credentials to all links"</li>
-			<li>Click Submit</li>
-			</ul>
-		</li>
-		<li>To enable grade return, Blackboard requires some additional steps:
-			<ul>
-			<li>Return to the main course page in Blackboard.</li>
-			<li>For each assessment link that was imported, use the drop-down menu and select Edit.</li>
-			<li>Set the Enable Evaluation option to Yes, specify the points possible (it does not
-			    need to match the points possible in IMathAS), and set a Due Date if desired.</li>
-			</ul>
-		</li>
-	</ul>
-	<p>Next you will need to establish the connection between your IMathAS course and BlackBoard course</p>
-	<ul>
-	<li>In BlackBoard, click one of the assessment links in your course.</li>
-	<li>If this is your first time using this key and secret, IMathAS will
-	    ask you, the teacher, to sign into your IMathAS account.  This is necessary to
-	    establish a connection between your LMS account and your IMathAS account.
-	    You will not need to do this step again, and students will not be asked to sign in
-	    and will not need a IMathAS account.</li>
-	<li>Follow the prompts to associate the LMS course with your existing IMathAS course
-	    or create a copy.</li>
-	<li>Once complete, all the LTI links in your LMS should work.</li>
-	<li>Be aware:
-		<ul>
-		<li>Links, files, forums, and text items were imported into your LMS.  Changing
-		    them in IMathAS will not change them in your LMS</li>
-		<li>If you change assessment settings or the questions in an assessment in IMathAS,
-		    those changes will show up when the assessment is launched from the LMS</li>
-		<li>If you change due dates in IMathAS, they will be enforced by IMathAS, but the due dates
-		    in the LMS will not automatically be updated.</li>
-		<li>Any new items added in IMathAS, including new assessments, will not
-		    automatically show up in the LMS; you would need to repeat the export/import process.</li>
-		<li>If configured, grades will be sent from IMathAS to the LMS immediately
-		    every time the student completes a question, but the LMS may delay updating the grade.</li>
-		</ul>
-	</li>
-	</ul>
-	<p>Note:  When configuring a course-level configuration, the use of a key in the form <code>LTIkey_###_1</code> is recommended.
-	   With this type of key, students will not have or need a username for IMathAS, and they must
-	   access assignments via the LMS.  This is usually desired when doing integration, and is necessary to ensure
-	   grades are passed from IMathAS back to the LMS.
-	   If, however, you are not interested in grade return, and simply want to provide single-signon from your LMS
-	   into IMathAS while allowing direct login to IMathAS as well, then you can
-	   use a key of the form <code>LTIkey_###_0</code> instead.  This will require students to have or create an
-	   account on IMathAS, which they'll have to log into once to establish the connection.</p>
-</div> <!-- h3 -->
 <div class=h3>
 <h3 id="ltibb">Blackboard Integration - Using Import</h3>
 	<p>Go to Course Items &rarr; Export, select the items you want to export, select your LMS,
@@ -1057,7 +935,7 @@ username or password, so they will only be able to access IMathAS resources thro
 		<li>If you have an LTI 1.3 connection or global LTI 1.1 college-wide key and secret, skip ahead.
 		    If you need to set up a course-level configuration, follow these steps.
 			<ul>
-			<li>To to Packages and Utilities, then Manage LTI Links</li>
+			<li>Go to Packages and Utilities, then Manage LTI Links</li>
 			<li>If the links are listed as Working, then you have an existing configuration,
 			  and do not need to continue.</li>
 			<li>For one of the links with status listed as Broken, use the drop-down menu
@@ -1173,7 +1051,7 @@ username or password, so they will only be able to access IMathAS resources thro
 			<li>For the Secret enter the secret you set up in your Course Settings</li>
 			<li>Click the "Use custom tool information" box if needed</li>
 			<li>For the Key, enter: <code>LTIkey_####_1</code>, where #### is your Course ID</li>
-			<li>For the name name, enter: <code>IMathAS</code></li>
+			<li>For the name, enter: <code>IMathAS</code></li>
 			<li>Click the "Allow users to use this tool provider" if that option is available.</li>
 			<li>Under Security Settings, make sure the following options are checked (it is OK to check other ones as well):
 				<ul>
@@ -1334,7 +1212,7 @@ username or password, so they will only be able to access IMathAS resources thro
 	<p>If you have an LTI 1.3 connection or global LTI 1.1 college-wide key and secret, you do not need to set
 	   up a course-level configuration.  Otherwise, you will need to set up a
 	   course-level LTI configuration.  Consult your LMS's help for how to do this;
-	   some LMSs configure an LTI took at the course settings level, while some
+	   some LMSs configure an LTI tool at the course settings level, while some
 	   have you enter the credentials with each link.</p>
 	<p>If you need to set up a course-level LTI configuration, you will need:</p>
 	<ul>

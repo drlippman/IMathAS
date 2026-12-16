@@ -2,70 +2,103 @@
 <h1 id="administration">Administration</h1>
 
 <p>From an administrator's home page, the Admin page can be reached by clicking
-the &quot;Go to Admin Page&quot; link near the end of the page.</p>
+the &quot;Admin Page&quot; link.</p>
 
 <p>Not all the options described here may be available to you depending upon
 your rights setting</p>
 <div class=h2>
 <h2 id="creatingcourses">Creating Courses</h2>
 
-Create a new course by clicking the &quot;Add New Course&quot; button.
+<p>Course Creators can create a new course from their home page by clicking the &quot;Add New Course&quot; button.
+Admins creating a course for another user can open that user's <strong>User Detail</strong> page and click &quot;Add Course&quot;
+(or check &quot;Add a new course for this user&quot; when adding or editing the user).</p>
+
+<p>On the first step, choose how to start the course:</p>
+<ul>
+<li><strong>Start with a blank course</strong></li>
+<li><strong>Copy a template or promoted course</strong> (if the Course Browser is enabled)</li>
+<li><strong>Copy from my or a colleague's course</strong> (select a course from the list and click Continue)</li>
+</ul>
+
+<p>After submitting the course settings, a <strong>Course Creation Confirmation</strong> page displays the new Course ID,
+Enrollment Key, and LTI connection details (if applicable), along with an &quot;Enter the Course&quot; link.</p>
 
 <div class=h3>
 <h3 id="coursecreationsettings">Course Creation Settings</h3>
 
-<p>When you add a new course or click the &quot;Modify&quot; link next to a course name,
-enter the course name and an enrollment key.  If you are allowing students to self-enroll then the enrollment key should be
-given to students, and will be required for them to enroll in this course, along with the Course ID.
-For new courses, the course ID will display when you return to the Admin page.</p>
+<p>When creating a course or choosing &quot;Settings&quot; from a course's gear menu, enter the <strong>Course name</strong>
+and an <strong>Enrollment key</strong>. If you are allowing students to self-enroll, give them the Course ID and enrollment key.
+If you provide a semicolon-separated list of keys, students can enroll with any of them and the key used is recorded as the student's section.</p>
 
-<p>Other option:
+<p>Settings are organized into collapsible sections (not all options may appear):</p>
+
+<p><strong>Course Copy Options</strong> (shown when creating a course by copying an existing course):</p>
 <ul>
-<li><strong>Enrollment Key</strong>:  A entry password for students to self-enroll in the course. If you provide a semicolon-separated
-  list of keys, students can enroll with any of them, and the key will get recorded as the student's section</li>
-<li><strong>Available</strong>:  Whether course is available to students, and whether it should display on the instructor's
-  home page</li>
-<li><strong>Lock for Assessment</strong>:  Shuts down access to the course except for the specified assessment.  Intended for
-  in-class testing situations.</li>
-<li><strong>Theme</strong>:  Change the look and feel of your course</li>
-<li><strong>Icons:</strong>  Whether to display icons next to different course items.</li>
-<li><strong>Allow self un-enroll</strong>:  Whether students should be able to unenroll themselves from your course (usually NO is
-the best choice, so students can't accidentally delete their scores)</li>
-<li><strong>Allow other instructors to copy</strong>:  Whether other instructors should be allowed to copy
-course items without needing an enrollment key.  You can limit this ability to instructors in your
-own group.</li>
-<li><strong>Message System</strong>: allows you decide which features of the internal messaging system you
-want to enable.  This allows you restrict who, if anyone, the student can send messages to.</li>
-<li><strong>Live Chat</strong>: Enable a live chat room for this course</li>
-<li><strong>Student Quick-Pick Top Bar</strong>: What items, if any, to have in a bar at the top of the student's course page</li>
-<li><strong>Instructor Quick-Pick Top Bar</strong>:  What items, if any, to have in a bar at the top of the instructor's course page</li>
-<li><strong>Instructor Course Management Links</strong>:  Whether to have course management links at the bottom or along the
-  left side of the instructor's course page</li>
-<li><strong>LTI access secret</strong>:  A secret code to allow placement of your course into a BasicLTI consumer. <a href="#lti">More info</a></li>
+<li>Choose whether to copy <strong>Offline grade items</strong>, <strong>Rubrics</strong>, <strong>Outcomes</strong>,
+  &quot;display at top&quot; instructor <strong>Forum posts</strong>, and <strong>Calendar items</strong>.</li>
+</ul>
+
+<p><strong>Availability and Access</strong>:</p>
+<ul>
+<li><strong>Available to students</strong>: Whether students can access the course.</li>
+<li><strong>Lock for assessment</strong> (when modifying a course): Restricts access to the course except for the specified assessment,
+  for in-class testing situations.</li>
+<li><strong>Course start/end dates</strong>: Optional overall start and end dates for the course.</li>
+<li><strong>Default start/end time for new items</strong>: Default times applied when adding new course items.</li>
+<li><strong>Self-enrollment</strong>: Whether students can self-enroll using the Course ID and Enrollment Key. 
+      Disable if using LMS integration, or to prevent enrolment after the start of the term.</li>
+<li><strong>Allow students to self-unenroll</strong> (when enabled): Whether students can unenroll themselves from the course
+  (usually No so students do not accidentally delete their scores).</li>
+<li><strong>Allow other instructors to copy course items</strong>: Choose No, Yes with enrollment key, Yes with no key required
+  for group members (key required for others), or Yes with no key required from anyone.</li>
+</ul>
+
+<p><strong>LMS Integration (LTI)</strong> (when LTI is enabled; <a href="#lti">More info</a>):</p>
+<ul>
+<li><strong>LTI Key</strong> and <strong>LTI Secret</strong> (when course-level LTI is enabled): Credentials for connecting
+  the course to an LMS via LTI 1.1. These will be collapsed if your school has a school-wide connection.</li>
+<li><strong>Due Dates</strong>: Allow the LMS to set assessment due dates (only supported by Canvas).</li>
+<li><strong>Send zeros?</strong> (LTI 1.3, when enabled on the system): Automatically send zeros to the LMS after the due date for unattempted assignments.</li>
+<li><strong>Copies of Copies</strong> (admins): Make LMS course copies always copy from this original course.</li>
+</ul>
+
+<p><strong>Additional Options</strong>:</p>
+<ul>
+<li><strong>Auto-assign LatePasses on course enroll</strong> and <strong>Late Passes extend the due date by</strong> (hours):
+  Default LatePass count and extension length for the course.</li>
+<li><strong>Enroll message</strong>: Send teachers a message when students enroll.</li>
+<li><strong>Theme</strong>: Change the look and feel of the course.</li>
+<li><strong>Message System</strong>: Control who students can send internal messages to (or turn messaging off), and optionally
+  <strong>Enable monitoring of student-to-student messages</strong>.</li>
+<li><strong>Navigation Links for Students</strong>: Choose which links (<strong>Calendar</strong>, <strong>Forum List</strong>,
+  <strong>Gradebook</strong>) appear in student navigation.</li>
+<li><strong>Show remaining LatePasses on student gradebook page</strong>: Display remaining LatePasses to students in the gradebook.</li>
+<li><strong>Mark course as template?</strong> (when permitted): Mark the course as a group, super-group, or global template course
+  (Full Admins can also include it in the public self-enroll list or mark it as a guest-access course).</li>
+<li><strong>Promote Course</strong> (when modifying a course, if Course Browser is enabled): Promote the course in the Course Browser.</li>
 </ul>
 
 </div> <!-- h3 -->
 <div class=h3>
 <h3 id="addingteachers">Adding Teachers</h3>
 
-After creating a course, click the &quot;Add/Remove Teachers&quot; link after the course
-name.  Here you can add or remove users authorized as a teacher for this course.  Only Group and
-full Admins have rights to add/remove teachers.
+After creating a course, choose &quot;Add/remove teachers&quot; from the course's gear menu.
+Here you can add or remove users authorized as a teacher for this course.  Course owners (Course Creators),
+Group Admins, and Full Admins have rights to add/remove teachers.
 
 </div> <!-- h3 -->
 <div class=h3>
-<h3 id="transferingownership">Transfering Ownership</h3>
-Click the &quot;Transfer&quot; link after the course name to transfer the ownership
-of the course to another teacher/admin.  In general, course ownership is not
-highly important, but Course Creators can only modify courses for which
-they have ownership.
+<h3 id="transferingownership">Transferring Ownership</h3>
+Choose &quot;Transfer ownership&quot; from the course's gear menu to transfer the ownership
+of the course to another teacher/admin.  Course Creators can only modify course settings,
+add/remove teachers, transfer, or delete courses for which they have ownership.
 
 </div> <!-- h3 -->
 <div class=h3>
 <h3 id="deletingcourse">Deleting</h3>
 
-Clicking the &quot;Delete&quot; link after the course name will delete the course and
-all items contained within the course.  However, it will not delete any
+Choosing &quot;Delete&quot; from the course's gear menu will delete the course and
+all items contained within the course (or soft-delete it if safe course delete is enabled).  However, it will not delete any
 questions added to the Question Set from within the course; the Question Set
 is shared, and not linked to any course
 
@@ -89,23 +122,22 @@ Used&quot; column), it will mess up that assessment.
 The options available in the question set manager are:
 </p>
 <ul>
-<li><strong>Modify</strong>: Change the source code of the question and make library assignments.  You will only see this option for
+<li><strong>Edit Code</strong>: Change the source code of the question and make library assignments.  You will only see this option for
    questions you own or when the owner has given permission for anyone to modify the question.</li>
-<li><strong>View</strong>:  View the source code of the question and make library assignments.  You will only see this option for questions
-   you do not own.</li>
-<li><strong>Template</strong>:  Create a new question, using the code of an existing question as a starting point.  When you template a
+<li><strong>View Code</strong>:  View the source code of the question and make library assignments.</li>
+<li><strong>Template (Copy)</strong>:  Create a new question, using the code of an existing question as a starting point.  When you template a
    question, the original question is not changed.</li>
 <li><strong>Delete</strong>:  Delete the question completely from the questionset and all libraries.  You will only see this option for
-   questions you own or when the owner has given permission for anyone to modify the question.  You can delete many questions at once
-   by selecting questions with the checkboxes, then clicking the Delete button near the top of the page.</li>
+   questions you own (or if you are an admin).  You can delete many questions at once
+   by selecting questions with the checkboxes, then choosing Delete from the With Selected dropdown.</li>
 <li><strong>Transfer</strong>:  Transfer ownership of the question to another user.  You will only see this option for
-   questions you own.  You can transfer many questions at once
-   by selecting questions with the checkboxes, then clicking the Transfer button near the top of the page.</li>
-<li><strong>Library Assignment</strong>:  The Library Assignment button near the top of the page can be used with the checkboxes to add or change your
+   questions you own (or if you are an admin).  You can transfer many questions at once
+   by selecting questions with the checkboxes, then choosing Transfer from the With Selected dropdown.</li>
+<li><strong>Library Assignment</strong>:  The Library Assignment option in the With Selected dropdown can be used with the checkboxes to add or change your
    library assignments for the selected questions.  This will not affect other people's assignments</li>
 </ul>
 
-<p>Note that the assignment of questions into libraries can be done by anyone, but only the person who made the assignment is able
+<p>Note that the assignment of questions into libraries can be done by anyone, but only the person who made the assignment (or an admin) is able
 to remove the question from the assigned library</p>
 
 
@@ -117,13 +149,13 @@ to remove the question from the assigned library</p>
 <h3 id="managelibraries">Manage Libraries</h3>
 <p>
 Use the library manager to remove, rename, change rights, change parent, or transfer
-ownership of question libraries.  Be aware that if a library is deleted, the
-questions in that library will become unassigned; they are not deleted.
+ownership of question libraries.  When deleting a library, you can choose whether to
+move its questions to Unassigned or also delete them.  Libraries with child libraries
+cannot be deleted.
 </p><p>
 Libraries have a tree structure, where each library has a parent library.  When you
-add or modify a library, you can change it's parent library.  If you change a library's
-parent, all children library move with a library.  You can only specify an empty
-library or existing parent library as a parent.
+add or modify a library, you can change its parent library.  If you change a library's
+parent, all children libraries move with the library.
 </p>
 <p>
 Libraries have use rights.  Options are:
@@ -135,7 +167,7 @@ Libraries have use rights.  Options are:
 <li><strong>Open to group, private to others</strong>: Anyone in group can list and use questions and add to the library.
 	Hidden to anyone outside the group.</li>
 <li><strong>Closed to all</strong>:  Everyone can list and use questions, but only the owner or an admin can add questions to the library</li>
-<li><strong>Open to group, close to others</strong>: Anyone in group can list and use questions and add to the library.
+<li><strong>Open to group, closed to others</strong>: Anyone in group can list and use questions and add to the library.
        Outside the group, users can only list and use questions; they cannot add questions to the library</li>
 <li><strong>Open to all</strong>:  Everyone can list and use questions and add to the library</li>
 </ul>
@@ -172,23 +204,13 @@ will be shown, and you can deselect libraries you do not want to import.  Note t
 if a parent library is not selected, NONE of the children libraries will be added,
 regardless of whether they're checked or not.</p>
 
-<p>You will be asked if you want to update existing questions/libraries, or add as new.  If
-a library or question (identified by a unique id) in the import already exists on your system,
-this will tell the importer whether to update the existing libraries/questions, or import
-the libraries/questions as a new copy (a new unique id is assigned).
-If you have modified questions previously imported, you may want to add as new. </p>
+<p>You will be asked how to handle existing questions/libraries (identified by a unique id):
+update existing if not edited locally, keep existing, or force update.</p>
 
 <p>
-Imported libraries and questions will have ownership assigned to the importer.  Select the
+You can choose whether to assign ownership of new imported libraries and questions to yourself or another user.  Select the
 userights you want to apply to all imported questions and libraries.  You can select
-a parent in the library tree for all (top level) imported libraries</p>
-
-<p>
-If you load a file that does not have a library tree embedded in the file, you will
-be told to use the Import Question Set feature instead.  Even if a file has a library
-tree, you can use the Import Question Set feature to import specific questions from
-the file.
-</p>
+a parent in the library tree for all (top level) imported libraries.</p>
 </div> <!-- h3 -->
 
 </div> <!-- h2 -->
@@ -204,13 +226,6 @@ security risk.  <strong>Only install macro libraries from a trusted source</stro
 
 </div> <!-- h2 -->
 <div class=h2>
-<h2 id="deleteoldusers">Delete Old Users</h2>
-
-Use the Delete Old Users option to delete users who have not accessed the system within
-some specified number of months.  You can delete just students, or all non-Admin users.
-
-</div> <!-- h2 -->
-<div class=h2>
 <h2 id="importstudents">Import Students from File</h2>
 
 Use the Import Students from File feature to register and enroll a set of students
@@ -219,7 +234,7 @@ file using any spreadsheet program.
 
 <p>
 The form will guide you through specifying which columns of the CSV file contain
-First name, Last name, email address, and desired username.  Once you set these options,
+First name, Last name, email address, desired username, and temporary password.  Once you set these options,
 the first five rows of the file will be displayed so you can verify that the import
 settings are correct.  If you selected a class to enroll the imported students in,
 the students will be both registered and enrolled in that class upon submission.</p>
@@ -231,7 +246,7 @@ the students will be both registered and enrolled in that class upon submission.
 can create group-specific libraries, and Group Admins can be assigned to have Admin
 rights over group users and libraries.  By default, users are added to a Default group.</p>
 
-<p>Click <strong>Edit Groups</strong> to add, modify, or delete groups.</p>
+<p>Click <strong>Groups</strong> to add, modify, or delete groups.</p>
 
 </div> <!-- h2 -->
 <div class=h2>
@@ -241,44 +256,41 @@ This provides a way for students to access and take the diagnostic without needi
 to register and enroll in a course.  Also, it delivers the correct assessment based
 on a specified selection.</p>
 
-<p>If you are a group admin or full admin, click the "Add New Diagnostic" button to set up
+<p>If you are a full admin or have the &quot;Create Diagnostic logins&quot; task right, click the &quot;Diagnostics&quot; link and then &quot;Add New Diagnostic&quot; to set up
 a new diagnostic.  Diagnostics are linked with assessments in a course, so you should first
 create a course and add your diagnostic assessments to that course.</p>
 
-<p>Over two pages, you will be asked for:
+<p>Over two pages, you will be asked for:</p>
 <ul>
- <li>Diagnostic name: the name of your diagnostic to display to students on the login page</li>
- <li>Term designator: Can be changed each term for ongoing assessments to keep track of which term an assessment was taken in.  Also will create a unique
-   username for each term, so the same student ID could take the assessment again in the different term.</li>
- <li>Linked with course:  What course contains your diagnostic assessments.  You must be listed as a teacher for the course</li>
- <li>Available:  Whether students can take the diagnostic</li>
- <li>Public:  Whether the diagnostic should be listed on the main Diagnostics list page at $imasroot/diag.  If set to no,
-     students will have to be provided with the direct link to the diagnostic.</li>
- <li>Allow Reentry:  Whether students should be forced to complete the diagnostic in one sitting, or whether you'll allow them
-     to reaccess the test at a later time.  If Yes, you can set a testing window that limits the number of minutes after first accessing
-     the diagnostic they can reenter the diagnostic.</li>
- <li>Unique ID prompt:  How you want to word the prompt for a unique user id</li>
- <li>ID entry format:  Lets you specify the format of the unique ID, so ensure valid IDs</li>
- <li>Allow access IP addresses:  IP addresses for which the diagnostic can be taken without a password.  If you want to
-     allow access from anywhere, enter "*".  You can use "*" for a wildcard as well, e.g. 123.45.* to allow any IP beginning
-     with 123.45.</li>
- <li>Passwords:  Passwords which will allow access to the diagnostic from other IP addresses.  Passwords are not case-sensitive.</li>
- <li>Super passwords:  These passwords will override the "allow reentry" time limit, if you specified one earlier.  These passwords would be intended
-     for use by instructors or proctors, and generally would not be shared directly with students.</li>
-  <li>First-level selector name:  Students will be asked to select two items from pull-down lists, with the values in the second
-     depending upon the values in the first.  The choice in the first list also dictates which assessment is delivered.  For
-     selector name, specify what this selection should be called, filling in the blank "Please enter your ______".  In many cases
-     the two selectors will be Course and Instructor, or Course and Section</li>
- <li>First-level selector options:  Add options for the first-level selector</li>
- <li>Second-level selector name:  Secondary selection, with values depending upon the first-level selector choice.  Fill in the blank
-	"Enter your _________".  Second-level selectors will be become the student's section identifier in the course, allowing you to
-	use the tutor system with diagnostics.</li>
- <li>Deliver assessment:  For each first-level selector, specify which assessment should be delivered if the student
-     selects that option.</li>
- <li>Second-level selector options:  For each first-level selector, specify the options for the second-level selector.</li>
+ <li><strong>Diagnostic Name</strong>: The name of your diagnostic to display to students on the login page.</li>
+ <li><strong>Term designator</strong>: Choose <strong>Use Month</strong>, <strong>Use Day</strong>, or enter a custom term label.
+   This tracks when an assessment was taken and creates a unique username per term so the same student ID can retake the diagnostic in a different term.</li>
+ <li><strong>Linked with course</strong>: Which course contains your diagnostic assessments. You must be listed as a teacher for the course.</li>
+ <li><strong>Available?</strong>: Whether students can take the diagnostic.</li>
+ <li><strong>Include in public listing?</strong>: Whether the diagnostic should be listed on the main Diagnostics list page at https://yourIMathASsite/diag.
+     If set to No, students must be given the direct link to the diagnostic.</li>
+ <li><strong>Allow reentry</strong>: Whether students must complete the diagnostic in one sitting or may reenter later. If Yes, you can set a
+     testing window in minutes (0 for no limit) and choose whether reentry applies to <strong>any first-level selector</strong> or
+     <strong>only same first-level selector</strong>.</li>
+ <li><strong>Email results to (optional)</strong>: An email address to receive student scores as diagnostics are completed.</li>
+ <li><strong>Unique ID prompt</strong> and <strong>Attach first level selector to ID</strong>: How to prompt for the student's unique ID,
+     and whether to include the first-level selector as part of the ID.</li>
+ <li><strong>ID entry format</strong> and <strong>ID entry number of characters</strong>: Restrict valid IDs to letters/numbers, numbers only,
+     or email addresses, and optionally enforce an exact character count.</li>
+ <li><strong>IP addresses</strong>: IP addresses from which the diagnostic can be taken without a password. Enter <code>*</code> to allow
+     access from anywhere, or use <code>*</code> as a wildcard (e.g. <code>123.45.*</code>).</li>
+ <li><strong>Passwords</strong>: Passwords allowing access from other IP addresses (not case-sensitive).</li>
+ <li><strong>Super passwords</strong>: Passwords for instructors or proctors that override reentry time-window limits.</li>
+ <li><strong>First-level selector</strong>: Prompt (e.g. &quot;Select a test to take&quot;) and options for the first dropdown. The choice here determines
+     which assessment is delivered. You can optionally check <strong>Alphabetize selectors on submit?</strong>.</li>
+ <li><strong>Second-level selector</strong>: Prompt (e.g. &quot;Select your instructor&quot;) and options for the second dropdown.
+     Second-level choices become the student's section identifier in the course (allowing tutors to be restricted by section).
+     For each first-level option, choose which assessment to <strong>Deliver</strong>, whether to <strong>Force regen on reentry</strong>,
+     and the second-level options (or apply the same second-level options to all first-level selectors).</li>
 </ul>
-<p>After submitting the second page, you will be provided with the direct access link to the diagnostic, which you can
-provide to students or use to create a link from another website.</p>
+<p>After submitting the second page, you will be provided with the direct access link to the diagnostic. From the Diagnostics list page,
+each diagnostic's gear menu also provides <strong>Modify</strong>, <strong>Delete</strong>, and <strong>One-time Passwords</strong>
+(to generate single-use or time-limited access codes).</p>
 
 <p>In courses for which a diagnostic has been set up, the gradebook will display differently, showing the student unique ID,
 the term, and the first and second selector values in addition to the students' names and scores.</p>
@@ -287,58 +299,72 @@ the term, and the first and second selector values in addition to the students' 
 <div class=h2>
 <h2 id="managingadministrators">Managing Administrators and Teachers</h2>
 
-At the bottom of the admin page is a list of users.  Group Admins will see the teachers in their group.  For Full Admins,
-teacher and higher level users are grouped by instructor Group, or are in the Default
-group if you haven't defined groups.  Student accounts can be listed by choosing the corresponding first letter of the last name.  To approve
-teachers who have filled out the "new instructor account request" form, choose Pending from the list.  Note that if you require email confirmation
-of students, they might also show up in the Pending list until they confirm their account.
+<p>The Admin page layout depends on your role:</p>
+<ul>
+<li><strong>Full Admins</strong> see navigation links at the top (Groups, Utilities, Diagnostics, LTI/External Tools, Question Set and Library management)
+  and search boxes to <strong>Find teacher</strong>, <strong>Find user</strong>, or <strong>Find group</strong>, along with an <strong>Add New User</strong> button.
+  Selecting a user opens their <strong>User Detail</strong> page (with links to Edit User, Add Course, Emulate User, view LTI Connections,
+  and manage courses they are teaching, tutoring, or taking). Selecting a group opens the <strong>Group Members</strong> list, where you can
+  edit/delete users or bulk-change rights using checkboxes and <strong>With Selected: Change Rights</strong>.</li>
+<li><strong>Group Admins</strong> see top navigation links (Question Set, Libraries, Diagnostics, Add New User, Find Student) and a table of users
+  in their group, with checkboxes for bulk <strong>Change Rights</strong> and an <strong>Edit</strong> link for each user.</li>
+</ul>
+
+<p>Pending instructor account requests are reviewed on the <strong>Approve Instructor Accounts</strong> page (accessible from the home page or Utilities
+for Full Admins and users with the &quot;Approve instructor account requests&quot; task right). On that page, requests can be triaged, assigned to a group,
+and approved (granting Course Creator rights), denied, or sent a request for more info.</p>
 
 <div class=h3>
 <h3 id="addingadministrators">Adding Administrators and Teachers</h3>
 
-You can add a new administrator, teacher, or student by clicking the &quot;Add New User&quot;
-button.  You will be asked to provide a username, user's name, and email.  The
-user's password defaults to 'password'.  If a user
-already has self-registered, and you want to promote them to administrator or teacher,
-find them in the user list and click the &quot;Change Rights&quot; link.
+<p>Click the &quot;Add New User&quot; button to add a new administrator, teacher, or student. Provide a username, password, first and last name, email,
+rights level, task rights, and group (you can also check &quot;Add a new course for this user&quot;). If a user has already self-registered and you want
+to promote them, find them and click &quot;Edit&quot; / &quot;Edit User&quot;.</p>
 
 </div> <!-- h3 -->
 <div class=h3>
 <h3 id="rights">Rights</h3>
 
-When adding a new administrator or changing rights, there are several rights levels, each
-higher level including the rights of the lower levels:
+<p>When adding a new user or editing an existing user, you assign a base rights level (each higher level includes the rights of lower levels):</p>
 <ol>
-<li><strong>Guest</strong>:  Can access all class materials, including taking tests (however, test is restarted the next time the guest user
-       accesses the test).  Cannot enroll or unenroll in courses, or change
-       user info or password.  Cannot post in forums</li>
-<li><strong>Student</strong>: Can only access class materials - cannot edit anything</li>
-<li><strong>Teacher</strong>: Can edit course materials and create assessments, but only in courses
-	to which they have been assigned as a teacher</li>
-<li><strong>Course Creator</strong>: Can add courses, and they are automatically assigned as the teacher.  Can delete courses
-       that they create.</li>
-<li><strong>Diagnostic Creator</strong>: Can add courses, and they are automatically assigned as the teacher.  Can delete courses
-       that they create.  Can create diagnostics.</li>
-<li><strong>Group Admin</strong>: Can add/delete teachers and set user rights, but only for users in their group.  Can modify/delete questions
-       and libraries created by members of the group regardless of ownership or userights.  Can always create "open to all" libraries.</li>
-<li><strong>Full Administrator</strong>: Can add/delete administrators and set user rights.  Can import macro files, if installation allows.
-       Can modify/delete questions and libraries regardless of ownership or userights.</li>
+<li><strong>Guest User</strong>: Can access class materials, including taking tests (attempts are restarted on revisit). Cannot enroll/unenroll,
+       change user info/password, or post in forums.</li>
+<li><strong>Student</strong>: Can access enrolled class materials; cannot edit course content.</li>
+<li><strong>Teacher</strong>: Can edit course materials and assessments in courses to which they are assigned as a teacher, but cannot create courses
+       or edit course settings.</li>
+<li><strong>Course Creator</strong>: Can create courses (automatically assigned as teacher and owner) and manage/delete courses they own.</li>
+<li><strong>Group Admin</strong>: Can add teachers and manage user rights for users in their group, and modify/delete questions and libraries
+       created by members of their group regardless of ownership or use rights.</li>
+<li><strong>Full Admin</strong>: Full system administration, including managing all users, groups, courses, questions, and libraries regardless of
+       ownership or use rights.</li>
 </ol>
+
+<p>In addition to the base role, <strong>Task Rights</strong> checkboxes can be enabled individually (selecting Group Admin or Full Admin automatically
+checks the corresponding defaults):</p>
+<ul>
+<li><strong>Designate group template courses</strong></li>
+<li><strong>Designate global template courses</strong> (Full Admin assignable)</li>
+<li><strong>Create Diagnostic logins</strong></li>
+<li><strong>Create public (open to all) question libraries</strong></li>
+<li><strong>Create new instructor accounts (own group)</strong></li>
+<li><strong>Create new instructor accounts (any group)</strong> (Full Admin assignable)</li>
+<li><strong>Approve instructor account requests</strong> (Full Admin assignable)</li>
+</ul>
 
 </div> <!-- h3 -->
 <div class=h3>
-<h3 id="resettingadminpasswords">Resetting Admin Passwords</h3>
+<h3 id="resettingadminpasswords">Resetting User Passwords</h3>
 
-You can reset a user's password to 'password' by clicking the &quot;Reset Password&quot; link
-next to the user's name.
+You can reset a user's password by clicking &quot;Edit&quot; / &quot;Edit User&quot;, checking
+&quot;Reset password?&quot;, and entering a temporary password.
 
 </div> <!-- h3 -->
 <div class=h3>
 <h3 id="deletingadmin">Deleting</h3>
 
-You can delete an administrator by clicking the &quot;Delete&quot; button next to their name.
-Note that if they were teaching a course, this will unset them as a teacher, but
-does not delete the course itself.
+Full Admins can delete a user from the group user list or from the bottom of the &quot;Edit User&quot; page.
+Deleting a user removes them as a teacher from courses, soft-deletes courses they own, and prompts
+to transfer ownership of any questions and libraries they created.
 
 
 </div> <!-- h3 -->
