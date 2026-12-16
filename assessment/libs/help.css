@@ -1,5 +1,5 @@
 html {
-	scroll-padding-top: 6em;
+	scroll-padding-top: 5em;
 }
 body {
 	margin: 10px;
@@ -62,9 +62,6 @@ h1 {
 }
 h2,h3,h4,h5,h6 {
 	color: #00c;
-}
-h1, h2, h3, h4, h5, h6, [id] {
-	scroll-margin-top: 5.5em;
 }
 div.h2 {
 	margin-left: 5px;

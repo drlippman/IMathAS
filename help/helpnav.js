@@ -187,7 +187,18 @@
 		bindDebouncedFilter(filterInput, libList, libStatus);
 	}
 
+	function initScrollPadding() {
+		var bar = document.getElementById('help-topbar') || document.getElementById('libhelpback');
+		if (!bar) return;
+		function update() {
+			document.documentElement.style.scrollPaddingTop = (bar.offsetHeight + 12) + 'px';
+		}
+		update();
+		window.addEventListener('resize', update);
+	}
+
 	function init() {
+		initScrollPadding();
 		initBackButton();
 		initTocDrawer();
 		initDetailsToggle();
