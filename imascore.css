@@ -180,6 +180,8 @@ div.block.grouptoggle + div.blockitems {
     visibility: hidden;
     position: fixed;
     height: 0;
+	top:0;
+	left:0;
 }
 .showinmobile {
 	display:none;
