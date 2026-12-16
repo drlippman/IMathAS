@@ -1,8 +1,39 @@
+html {
+	scroll-padding-top: 6em;
+}
 body {
 	margin: 10px;
-    padding-bottom: 60px;
-    font-family: sans-serif;
-    line-height: 1.4;
+	padding-bottom: 60px;
+	font-family: sans-serif;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+.help-skip-link {
+	position: absolute;
+	left: -9999px;
+	top: 4px;
+	z-index: 200;
+	background: #005fcc;
+	color: #fff;
+	padding: 6px 12px;
+	border-radius: 4px;
+	text-decoration: none;
+	font-weight: bold;
+	font-size: 0.9em;
+}
+.help-skip-link:focus {
+	left: 8px;
 }
 table td {
 	padding: 1px 10px;
@@ -32,6 +63,9 @@ h1 {
 h2,h3,h4,h5,h6 {
 	color: #00c;
 }
+h1, h2, h3, h4, h5, h6, [id] {
+	scroll-margin-top: 5.5em;
+}
 div.h2 {
 	margin-left: 5px;
 }
@@ -45,50 +79,346 @@ dd {
 	margin-bottom: .4em;
 }
 pre {
-    font-family: monospace;
-    border: 2px solid rgb(210,210,210);
-    background-color: rgb(240,240,240);
-    border-radius: 8px;
-    padding: 10px;
-    margin: 0px 20px;
-    white-space: pre-wrap;
+	font-family: monospace;
+	border: 2px solid rgb(210,210,210);
+	background-color: rgb(240,240,240);
+	border-radius: 8px;
+	padding: 10px;
+	margin: 0px 20px;
+	white-space: pre-wrap;
 }
 details.example {
-    margin-top: 0.25em;
-    margin-left: 1em;
+	margin-top: 0.25em;
+	margin-left: 1em;
 }
 details.example > summary {
-    cursor: pointer;
-    color: #666;
-    font-size: 0.875em;
-    user-select: none;
+	cursor: pointer;
+	color: #666;
+	font-size: 0.875em;
+	user-select: none;
 }
 details.example > summary:hover {
-    color: #00c;
+	color: #00c;
 }
 details.example pre {
-    margin: 0.3em 0 0.2em 0;
-    font-size: 0.9em;
+	margin: 0.3em 0 0.2em 0;
+	font-size: 0.9em;
 }
+
+/* Sticky bar for individual macro library HTML pages */
 #libhelpback {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    margin: -10px -10px 1em -10px;
-    padding: 8px 10px;
-    background-color: #fff;
-    border-bottom: 1px solid #ddd;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+	position: sticky;
+	top: 0;
+	z-index: 100;
+	margin: -10px -10px 1em -10px;
+	padding: 8px 10px;
+	background-color: #fff;
+	border-bottom: 1px solid #ddd;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
 }
 #floating-top-btn {
-    text-decoration: none;
-    font-size: 0.9em;
+	display: inline-flex;
+	align-items: center;
+	min-height: 28px;
+	padding: 0 4px;
+	text-decoration: none;
+	font-size: 0.9em;
+	color: #0366d6;
 }
 #floating-top-btn:hover {
-    text-decoration: underline;
+	text-decoration: underline;
 }
-body {
-    overflow-wrap: anywhere;
+
+/* Unified sticky header & tabs for help.php and libhelp.php */
+#help-topbar {
+	position: sticky;
+	top: 0;
+	z-index: 100;
+	margin: -10px -10px 1em -10px;
+	padding: 6px 10px 0 10px;
+	background-color: #f8f9fb;
+	border-bottom: 1px solid #d0d7de;
+}
+#help-topbar.no-tabs {
+	padding-bottom: 6px;
+}
+#help-topbar.no-tabs .help-util-row {
+	margin-bottom: 0;
+}
+.help-util-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 6px;
+}
+.help-util-left,
+.help-util-right {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.help-util-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 28px;
+	background: #fff;
+	border: 1px solid #c6cdd5;
+	border-radius: 4px;
+	padding: 2px 8px;
+	font-size: 0.85em;
+	color: #24292f;
+	cursor: pointer;
+	line-height: 1.4;
+}
+.help-util-btn:hover {
+	background: #eef2f7;
+	border-color: #9aa5b1;
+}
+.help-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	margin-bottom: -1px;
+}
+.help-tab {
+	display: inline-flex;
+	align-items: center;
+	min-height: 28px;
+	text-decoration: none;
+	color: #24292f;
+	padding: 4px 10px;
+	font-size: 0.88em;
+	border: 1px solid transparent;
+	border-bottom: none;
+	border-radius: 4px 4px 0 0;
+	white-space: nowrap;
+}
+.help-tab:hover {
+	background-color: #e9eef5;
+	color: #00c;
+}
+.help-tab.active {
+	background-color: #fff;
+	color: #00c;
+	font-weight: bold;
+	border-color: #d0d7de;
+	border-bottom: 1px solid #fff;
+}
+.help-util-btn:focus-visible,
+.help-tab:focus-visible,
+#floating-top-btn:focus-visible,
+.help-filter-input:focus-visible,
+.help-toc-list a:focus-visible,
+.help-inline-toc a:focus-visible,
+.help-index-card:focus-visible,
+details > summary:focus-visible,
+.help-skip-link:focus-visible {
+	outline: 2px solid #005fcc;
+	outline-offset: 2px;
+}
+main:focus {
+	outline: none;
+}
+
+/* Collapsible TOC drawer (narrow/popup) and docked sidebar (wide) */
+.help-layout {
+	position: relative;
+}
+.help-toc-drawer {
+	display: none;
+	position: fixed;
+	top: 66px;
+	left: 8px;
+	right: 8px;
+	max-width: 360px;
+	max-height: 70vh;
+	overflow-y: auto;
+	background: #fff;
+	border: 1px solid #c6cdd5;
+	border-radius: 6px;
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+	z-index: 110;
+	padding: 8px 10px;
+}
+.help-toc-drawer.open {
+	display: block;
+}
+.help-toc-header {
+	position: sticky;
+	top: -8px;
+	background: #fff;
+	padding: 4px 0 6px 0;
+	border-bottom: 1px solid #eee;
+	margin-bottom: 6px;
+}
+.help-filter-input {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 4px 8px;
+	font-size: 0.9em;
+	border: 1px solid #c6cdd5;
+	border-radius: 4px;
+}
+.help-toc-list ul {
+	list-style: none;
+	padding-left: 12px;
+	margin: 2px 0;
+}
+.help-toc-list > ul {
+	padding-left: 0;
+}
+.help-toc-list li {
+	margin-top: 0.25em;
+	font-size: 0.9em;
+}
+.help-toc-list a {
+	text-decoration: none;
+	color: #0366d6;
+}
+.help-toc-list a:hover {
+	text-decoration: underline;
+}
+
+/* Inline TOC under h1 on question-writing tab pages (hidden when wide sidebar is docked) */
+.help-inline-toc {
+	margin: 0.6em 0 1.2em 0;
+	padding: 8px 12px;
+	background: #f8f9fb;
+	border: 1px solid #e1e4e8;
+	border-radius: 6px;
+}
+.help-inline-toc ul {
+	margin: 0;
+	padding-left: 18px;
+}
+.help-inline-toc > ul {
+	columns: 2 180px;
+	column-gap: 20px;
+}
+.help-inline-toc li {
+	break-inside: avoid;
+	margin-top: 0.2em;
+	font-size: 0.92em;
+}
+.help-inline-toc a {
+	text-decoration: none;
+	color: #0366d6;
+}
+.help-inline-toc a:hover {
+	text-decoration: underline;
+}
+
+@media (min-width: 960px) {
+	.help-layout.has-toc {
+		display: flex;
+		align-items: flex-start;
+		gap: 20px;
+	}
+	#help-toc-toggle,
+	.help-layout.has-toc .help-inline-toc {
+		display: none;
+	}
+	.help-layout.has-toc .help-toc-drawer {
+		display: block;
+		position: sticky;
+		top: 72px;
+		left: auto;
+		right: auto;
+		flex: 0 0 240px;
+		max-width: 240px;
+		max-height: calc(100vh - 88px);
+		box-shadow: none;
+		border: 1px solid #e1e4e8;
+		background: #fafbfc;
+		z-index: 10;
+	}
+	.help-layout.has-toc .help-toc-header {
+		background: #fafbfc;
+	}
+	.help-layout.has-toc .help-content {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+}
+
+/* Help index (help.php with no section) */
+.help-index-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	gap: 10px;
+	margin: 1em 0 1.5em 0;
+}
+.help-index-card {
+	display: block;
+	padding: 10px 12px;
+	border: 1px solid #d0d7de;
+	border-radius: 6px;
+	background: #f8f9fb;
+	text-decoration: none;
+	color: #24292f;
+}
+.help-index-card:hover {
+	border-color: #00c;
+	background: #eef2f7;
+}
+.help-index-card strong {
+	display: block;
+	color: #00c;
+	margin-bottom: 4px;
+}
+.help-index-card span {
+	font-size: 0.88em;
+	color: #555;
+}
+details.help-archive {
+	margin: 0.6em 0;
+	border: 1px solid #e1e4e8;
+	border-radius: 5px;
+	padding: 6px 10px;
+	background: #fafbfc;
+}
+details.help-archive > summary {
+	cursor: pointer;
+	font-weight: bold;
+	color: #00c;
+	user-select: none;
+}
+.help-subnotice {
+	font-size: 0.9em;
+	color: #555;
+	background: #f6f8fa;
+	border-left: 3px solid #00c;
+	padding: 6px 10px;
+	margin: 0 0 1em 0;
+}
+.libhelp-filter-wrap {
+	margin: 0.75em 0;
+	max-width: 320px;
+}
+code {
+	font-family: monospace;
+	font-size: 0.92em;
+	background: #f0f2f5;
+	border-radius: 3px;
+	padding: 1px 4px;
+}
+pre code,
+blockquote > code {
+	background: none;
+	border-radius: 0;
+	padding: 0;
+	font-size: 1em;
+}
+code.op {
+	display: inline-block;
+	font-weight: bold;
+	border: 1px solid #d0d7de;
+	border-radius: 4px;
+	padding: 0 5px;
+	margin-right: 4px;
+	white-space: nowrap;
 }

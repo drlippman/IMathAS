@@ -2134,7 +2134,7 @@ class AssessRecord
         // get part details
         if (isset($curq['tries'][$pn])) {
           $lasttry = $curq['tries'][$pn][count($curq['tries'][$pn]) - 1];
-          $rawscores[$pn] = $lasttry['raw'];
+          $rawscores[$pn] = $lasttry['raw'] ?? 0;
           $lastans[$pn] = isset($lasttry['unrand']) ? $lasttry['unrand'] : $lasttry['stuans'];
         } else {
           $rawscores[$pn] = 0;
@@ -2417,7 +2417,7 @@ class AssessRecord
       $max = isset($qver['tries'][$pn]) ? count($qver['tries'][$pn]) - 1 : -1;
       $min = ($try === 'last') ? $max : 0;
       for ($pa = $min; $pa <= $max; $pa++) {
-        if (!empty($qver['tries'][$pn][$pa]) && $qver['tries'][$pn][$pa]['raw'] == -1 && !empty($answeights[$pn])) {
+        if (!empty($qver['tries'][$pn][$pa]) && ($qver['tries'][$pn][$pa]['raw'] ?? 0) == -1 && !empty($answeights[$pn])) {
           // indicates it's a "don't count in score"
           $answeightTot -= $answeights[$pn];
           $answeights[$pn] = 0;
@@ -2455,9 +2455,10 @@ class AssessRecord
       $partReqManual = false;
       for ($pa = $min; $pa <= $max; $pa++) {
         $parttry = $qver['tries'][$pn][$pa];
-        if ($parttry['raw'] > 0) {
+        $partRaw = $parttry['raw'] ?? 0;
+        if ($partRaw > 0) {
           list($scoreAfterPenalty,$penaltyList) = $this->scoreAfterPenalty(
-            $parttry['raw'],   // score
+            $partRaw,   // score
             $qsettings['points_possible'] * $answeights[$pn]/$answeightTot,
                                 // points possible
             $pa,                 // the try number
@@ -2476,14 +2477,14 @@ class AssessRecord
           );
           if ($scoreAfterPenalty >= $partscores[$pn]) {
             $partscores[$pn] = $scoreAfterPenalty;
-            $partrawscores[$pn] = $parttry['raw']*1;
+            $partrawscores[$pn] = $partRaw*1;
             $partpenalty = $penaltyList;
             $scoredTry[$pn] = $pa;
           }
         } else if ($partscores[$pn]==0) {
           // if the best score so far is 0, mark this as scored try
           $scoredTry[$pn] = $pa;
-          if ($parttry['raw']==-2) {
+          if ($partRaw == -2) {
             // -2 indicates the item is a manual grade item
             $partReqManual = true;
           }
@@ -2654,7 +2655,7 @@ class AssessRecord
          $qsettings['showans'] === 'after_n'
         ) && (
           $partattemptn[$pn]  > 0 &&
-          $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] == 1
+          ($qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] ?? 0) == 1
         )
       ) {
         $showansparts[$pn] = true; // got part right
@@ -2662,7 +2663,7 @@ class AssessRecord
         $showansparts[$pn] = false;
         // don't want correct answers to block general showans
         if ($showscores && $partattemptn[$pn] > 0 && $numParts > 1 &&
-          $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] == 1
+          ($qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] ?? 0) == 1
         ) {
           // don't block showans
         } else if (isset($qver['answeights']) && $qver['answeights'][$pn] == 0) {
@@ -2675,8 +2676,10 @@ class AssessRecord
         if ($tryToShow === 'scored' && isset($qver['scoreoverride'][$pn]) && !$this->teacherInGb) {
           $qcolors[$pn] = $qver['scoreoverride'][$pn];
         } else if ($tryToShow === 'scored' && isset($qver['scored_try'][$pn]) && $qver['scored_try'][$pn] > -1) {
-          $qcolors[$pn] = $qver['tries'][$pn][$qver['scored_try'][$pn]]['raw'];
-        } else {
+          if (isset($qver['tries'][$pn][$qver['scored_try'][$pn]]['raw'])) {
+            $qcolors[$pn] = $qver['tries'][$pn][$qver['scored_try'][$pn]]['raw'];
+          }
+        } else if (isset($qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'])) {
           $qcolors[$pn] = $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'];
         }
       } 
@@ -2692,8 +2695,8 @@ class AssessRecord
       } else if ($showscores) {
         // move on if correct or out of tries or manually graded
         $seqPartDone[$pn] = (!empty($partattemptn[$pn]) && ($partattemptn[$pn] >= $trylimit ||
-          $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] > .98 ||
-          $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] == -2
+          ($qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] ?? 0) > .98 ||
+          ($qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] ?? 0) == -2
         ));
       } else {
         // move on if attempted
@@ -3069,8 +3072,13 @@ class AssessRecord
           $scoreiscorrectparts[$pn] = -1;
         } else {
           $lasttry = $curq['tries'][$pn][count($curq['tries'][$pn]) - 1];
-          $scorenonzeroparts[$pn] = ($lasttry['raw'] > 0) ? 1 : 0;
-          $scoreiscorrectparts[$pn] = ($lasttry['raw'] > .99) ? 1 : 0;
+          if (!isset($lasttry['raw'])) {
+            $scorenonzeroparts[$pn] = -1;
+            $scoreiscorrectparts[$pn] = -1;
+          } else {
+            $scorenonzeroparts[$pn] = ($lasttry['raw'] > 0) ? 1 : 0;
+            $scoreiscorrectparts[$pn] = ($lasttry['raw'] > .99) ? 1 : 0;
+          }
         }
       }
       if (count($scorenonzeroparts) > 1) {

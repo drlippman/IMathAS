@@ -3111,12 +3111,6 @@ if ($_SESSION['lti_keytype']=='cc-vf' || $_SESSION['lti_keytype']=='cc-of') {
 if ($_SESSION['lti_keytype']=='cc-of') {
 	//do checks to make sure it's OK to link into this course.
 	$linkcid = intval($_SESSION['view_folder'][0]);
-	if ($_SESSION['lti_keylookup']=='c') {
-		$origkeyparts = explode('_', $_SESSION['lti_origkey']);
-		if (intval($origkeyparts[1]) !== $linkcid) {
-			reporterror(_("Not authorized to open folders in this course."));
-		}
-	}
 
 	//look to see if we've already linked this context_id with a course
 	$stm = $DBH->prepare("SELECT courseid FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org");

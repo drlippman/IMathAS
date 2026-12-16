@@ -1,0 +1,787 @@
+<div class=h1>
+<h1 id="writingquestions">Writing Questions</h1>
+
+The IMathAS question format is based on PHP.
+
+<div class=h2>
+<h2 id="questionparts">Question Parts</h2>
+
+A question is formed in several parts:
+<ul>
+<li><strong>Description</strong>:  A description of the question.  This is not shown to students.</li>
+<li><strong>Use Rights</strong>:  The rights you wish to grant other people (you always have full rights).  Options are:
+	<ul>
+	<li><strong>Private</strong>:  Only you can see the question in question searches.</li>
+	<li><strong>Allow use by all</strong>:  Anyone can use the problem, but only you can modify the problem.
+		The question will appear in question searches if it's assigned to a library.
+		Anyone can add library assignments, but cannot remove assignments.</li>
+	<li><strong>Allow use by all and modifications by group</strong>:  Like above, but 
+		anyone in your instructor group can modify the question. Use with caution.</li>
+	<li><strong>Allow use by all and modifications by all</strong>:  Like above, but 
+		anyone can modify the question. In general, do not use this. This is meant for 
+		temporary use where you're getting help from someone outside your group.</li>
+	</ul></li>
+<li><strong>License</strong>: The permission license to apply to the question.</li>
+<li><strong>My libraries assignments</strong>:  The question libraries you wish to include this question in.</li>
+<li><strong>Question type</strong>:  The type of question.</li>
+<li><strong>Common control</strong>:  The coding that defines variables, defines question behavior, and generates
+	anything needed for display.</li>
+<li><strong>Question text</strong>:  The actual question display.  This section should be HTML based, but
+    can include variables defined in the common or question control.  For convenience, a blank line
+    is automatically interpreted to be a paragraph break.  Use of &lt; and &gt; signs are usually
+    handled ok, but use of the HTML &amp;lt; and &amp;gt; are recommended in their place.  You can 
+	use the Toggle Editor button to enable the rich-text editor if that is easier than working in 
+	raw HTML.</li>
+<li><strong>Detailed solution</strong>:  An optional place to define a detailed solution that display 
+	with the answer key, or a popup written example. This section should be HTML based. There are options 
+	for whether the solution uses the variables from the question, and for whether to show the solution 
+	as a popup written example, with the "show answer" answer key, or both</li>
+<li><strong>Image files</strong>: This provides a place to upload static images (.png, .jpg, .gif) and 
+	assign them to a variable for use in the question code or question text. Be sure to provide a description for 
+	accessibility. If you're only using an image 
+	in the question text, it can be simpler to Toggle Editor in the question text and use the insert image tool 
+	there.   </li>
+<li><strong>Help buttons</strong>: Use these to provide help buttons for videos or links to reading material. These 
+	will show below the question, and can be toggled off in the assessment settings.</li>
+<li><strong>Use accessible alternative</strong>: This is only needed if your question cannot be made accessible 
+	through normal means. You probably don't need this. 
+	Read the <a href="#a11yalt">accessible alternative</a> help section for more details.</li>
+</ul>
+
+
+</div> <!-- h2 -->
+<div class=h2>
+<h2 id="basiccontrolsyntax">Basic Control Syntax</h2>
+<p>
+Lines of the common control, question control, and answer sections usually take the form of variable
+definition.  In IMathAS, variables are identified with a dollarsign ($) prefix.  For example,
+$a is the variable a.  Most lines will take one of these forms:
+</p>
+<ul>
+<li>$var = number.  Example:  <code>$a = 3</code></li>
+<li>$var = calculation.  Example:  <code>$a = 3*$b*$c</code></li>
+<li>$var = function.  Example:  <code>$a = showplot(&quot;sin(x)&quot;)</code></li>
+<li>$var = randomizer.  Example:  <code>$a = rand(-5,5)</code></li>
+</ul>
+
+
+<h3 id="vartypes">Variable Types</h3>
+<p>
+There are a few types of variables:
+</p>
+<ul>
+ <li>A number:  <code>$a = 15</code>.  A calculation like <code>$a = 3^2</code> will also result in a number</li>
+ <li>An array:  <code>$a = array(6,8,10)</code> or <code>$a = [6,8,10]</code>.  This is a collection of variables. You can reference the parts using an index (note that arrays are zero-indexed), so <code>$a[0] = 6</code>.</li>
+ <li>An associative array:  <code>$a = array('x'=>3, 'y'=>5)</code> or <code>$a = ['x'=>3, 'y'=>5]</code>.  This is a collection of variables, referenced by keys. You can reference the parts using the key as index so <code>$a['x'] = 3</code>.</li>
+ <li>A string:  <code>$a = "hi there"</code>, or <code>$b = "2/3"</code>.</li>
+ <li>Boolean:  <code>$a = true</code></li>
+</ul>
+
+<p>
+Note that numbers are not in quotes, and strings are in quotes.  When you use
+the double-quote mark (&quot;) to define a string, you can interpolate variables into
+the string.  Example:
+</p>
+<pre>
+$a = 3
+$b = 5
+$str = &quot;What is $a/$b&quot;
+</pre>
+<p>
+In this example, $str now contains &quot;What is 3/5&quot;.
+</p>
+<p>If you need to insert a variable adjacent to text, you can wrap it in curly braces:</p>
+<pre>
+$a = rand(2,10)
+$str = &quot;The height is {$a}ft&quot;
+</pre>
+
+<p>Note that strings in single quotes will not interpolate variables</p>
+<p>As a warning, strings are interpolated literally, so if you had $a = -4 and 
+    then defined $b = "$a^2" you would end up with "-4^2", which may not be 
+    what you intended.  Use explicit parentheses in these cases.
+</p>
+
+<p>Warning: Strings that we as mathematicians think of as numbers are not numbers. 
+	If <code>$a = "3/4"</code>, that defines a string, and if you try to compute 
+	<code>$b = $a*5</code>, that's going to give an error, because you can't multiply 
+	a string by a number. Usually there is an easy workaround, but if you really need 
+	to evaluate something like that, you'll need to use the evalnumstr function.
+</p>
+
+<h3 id="arrassign">Array assignment</h3>
+<p>
+In some cases you want to define several variables at once.  There are two ways to
+do this:</p>
+<ul>
+<li>$var1,$var2 = arrayfunction.  Example: $a,$b = diffrands(-5,5,2)</li>
+<li>$ar = arrayfunction.  Example: $ar = diffrands(-5,5,2)</li>
+</ul>
+<p>
+In the first example, variables $a and $b each take on a single value.  In the second example,
+the variable $ar is an array; the elements can be accessed as $ar[0] and $ar[1] (note
+that arrays are zero-indexed).  If you use this approach, enclose the variable reference in
+parenthesis in calculations, like $new = ($ar[0])^2, and in curly brackets inside strings,
+like $string = "there were {$ar[0]} people".
+</p><p>
+You can also literally define an array using the &quot;array&quot; function.
+Examples:  $ar = array(2,3,4,5), or $ar = array(&quot;red&quot;,&quot;green&quot;,&quot;blue&quot;)
+</p>
+<p>You can also use a shorthand notation for an array, using square brackets. 
+    Example: $ar = [2,3,4,5].
+</p>
+
+<h3>Working with Strings</h3>
+<p>If needed, you can concatenate (combine) two strings using the . operator.  Example:</p>
+<pre>
+$a = &quot;string one &quot;
+$b = &quot;string two&quot;
+$both = $a . $b
+</pre>
+<p>
+Here, $both now contains the string &quot;string one string two&quot;
+</p>
+<p>
+If you have a long command to type, you can put a &quot;&amp;&quot; at the end of a line to specify it continues on the next line.  Example:
+</p>
+<pre>
+$questions = array("this is choice 1",&amp;
+"this is choice 2")
+</pre>
+<p>
+If defining a string for display, you can put a &quot;&amp;&amp;&quot; at the end of a line to specify it continues on the next line and insert
+an HTML line break.  Example:
+</p>
+<pre>
+$showanswer = "Do this first. &amp;&amp;
+Then do this."
+</pre>
+<p>will be interpreted as:</p>
+<pre>
+$showanswer = "Do this first. &lt;br/&gt;Then do this."
+</pre>
+
+<p>For more ways to work with strings, see the <a href="#stringmacros">string macros</a> section.</p>
+
+<p><strong>Comments</strong></p>
+<p>You can insert comments in your code by starting the comment with two forward slashes: //this is a comment.
+Typically it's best to put comments on their own line, but they can also be placed after a line of code.</p>
+
+<h3 id="conditionals">Conditionals</h3>
+
+<p>
+Any assignment line can be followed by one of two conditional:  &quot;where&quot; or &quot;if&quot;.
+</p>
+<h4>where</h4>
+<p>
+&quot;where&quot; is used to repeat the previous assignment if the condition provided is not met.  The
+&quot;where&quot; condition is almost exclusively used with array randomizers.  Example: to select two
+different numbers that are not opposites:
+</p>
+<pre>$a,$b = diffrands(-5,5,2) where ($a+$b!=0)</pre>
+<p>
+<p>Beware that the system will give up if it's unable to meet the specified conditions after 200 tries, 
+    so be sure your <code>where</code> condition has fairly high probability of success, ideally at least 10%.  If it doesn't,
+    you should consider where there are other ways to generate your values.  Alternatively, you can 
+    specify a fallback value to use if the condition fails using <code>else</code>:
+</p>
+</p>
+<pre>$a = rand(1,100) where (gcd($a,$b)==1) else ($a = 7)</pre>
+
+<p>
+&quot;where&quot; can also be applied to a block of code:
+</p>
+<pre>
+{
+  $a = rand(-5,-1)
+  $b = rand(1,5)
+} where ($a+$b !==0)
+</pre>
+<p>or with a fallback</p>
+<pre>
+{
+  $a = rand(-5,-1)
+  $b = rand(1,5)
+} where ($a+$b !==0) else {
+  $a = -3
+  $b = 5
+}
+</pre>
+
+<p>Note that <code>where</code> can also be used for looping. See the help on Loops for examples.</p>
+
+<h4>if</h4>
+<p>
+&quot;if&quot; is used to make an assignment conditional.  For example:
+</p>
+<pre>
+$a = rand(0,1)
+$b = &quot;sin(x)&quot; if ($a==0)
+$b = &quot;cos(x)&quot; if ($a==1)
+</pre>
+<p>
+Note the use of double equal signs (==) for testing equality.  A single equal sign (=) will
+make an assignment (change the value of $a in this example) and return &quot;true&quot;, which is probably not what you intended to do.
+</p>
+<p>
+The &quot;if&quot; condition can also be used before or after a code block like this:
+</p>
+<pre>
+$a = rand(0,1)
+if ($a==0) {
+   $b = 1
+   $c = 2
+}
+</pre>
+<p>or</p>
+<pre>
+$a = rand(0,1)
+{
+   $b = 1
+   $c = 2
+} if ($a==0)
+</pre>
+<p>
+When &quot;if&quot; is used before a block of code, it can optionally be followed
+with &quot;elseif&quot; and/or an &quot;else&quot; statement, like this:
+</p>
+<pre>
+$a = rand(0,5)
+if ($a==0) {
+   $b = 1
+} elseif ($a==2) {
+   $b = 3
+} else {
+   $b = 2
+}
+</pre>
+
+<h4>Other conditional operators and functions</h4>
+
+<p>For very simple if/else cases, you can use the shorthand <code>condition ? then : else</code> ternary syntax.  For example:</p>
+<pre>$b = ($a > 0) ? "increasing" : "decreasing"</pre>
+
+<p>An equivalent but potentially friendlier looking option is the <code>ifthen(condition,trueval,falseval)</code> macro (see <a href="#generalmacros">General Macros</a>)</p>
+<pre>$b = ifthen($a > 0, "increasing", "decreasing")</pre>
+
+<p>For situations where you want to do a series of conditions based on the value options of a variable, you can use the <code>cases</code> macro (see <a href="#generalmacros">General Macros</a>). 
+	For example, these two code blocks do the same thing:</p>
+<pre>
+$a = rand(0,5)
+if ($a==0) {
+   $b = "AA"
+} elseif ($a==2) {
+   $b = "BB"
+} else {
+   $b = "CC"
+}
+</pre>
+<pre>
+$a = rand(0,5)
+$b = cases($a, [0, 2], ["AA", "BB"], "CC")
+</pre>
+
+<h4>Comparison operators</h4>
+<p>
+Comparison operators available for &quot;if&quot; and &quot;where&quot; statements:
+</p>
+<ul>
+<li><code class="op">==</code> Equal to</li>
+<li><code class="op">===</code> Equal to, and same type</li>
+<li><code class="op">!=</code> Not equal to</li>
+<li><code class="op">!==</code> Not equal to or different type</li>
+<li><code class="op">&gt;</code> Greater than</li>
+<li><code class="op">&lt;</code> Less than</li>
+<li><code class="op">&gt;=</code> Greater than or equal to</li>
+<li><code class="op">&lt;=</code> Less than or equal to</li>
+<li><code class="op">isset($v)</code> Whether $v is defined</li>
+</ul>
+<p>
+To do compound conditionals, use <code class="op">||</code> for &quot;or&quot;, and <code class="op">&amp;&amp;</code> for &quot;and&quot;.  For example:
+</p>
+<pre>
+$a = nonzerorand(-9,9) where ($a!=1 &amp;&amp; $a!=-1)
+</pre>
+
+
+<h4>Conditionals in Question Text</h4>
+<p>Within the question text, it's possible to have a section of text display based on the value of a variable.  
+If the text is a single string, it's preferable to define the string conditionally in the question code, then 
+insert the variable for the string in the question text.  Putting a conditional directly in the question text 
+is primarily intended for cases where there is a large block of text to control.</p>
+
+<p>To do conditional text, wrap the text in <code>[if variable==value][/if]</code>. Note that the variable name 
+should be given without the preceding dollar sign here. You can use other simple comparisons like != or &lt;, but 
+not more complicated expressions. The value should not be in quotes, even if it is text. It is fine to have things 
+like $answerbox inside two conditionals, so long as only one will display at a time.</p>
+
+<p>Example:</p>
+<pre>
+[if graphdispmode==0]
+Given f(x)=$func, estimate f'(x) at x=$x.  $answerbox
+[/if]
+[if graphdispmode>0]
+$graph
+Given the graph above, estimate f'(x) at x=$x.  $answerbox
+[/if]
+</pre>
+
+<h3 id="loops">Loops</h3>
+<p>There are several looping macros (such as calconarray) that can meet most needs.  For more general use
+there is a "for" loop:</p>
+
+<h4>for</h4>
+<pre>for ($i=a..b) { action }</pre>
+<p>
+Here <em>a</em> and <em>b</em> represent whole numbers, variables, or simple expressions.
+</p>
+<p>Examples:</p>
+<pre>
+$f = 0
+for ($i=1..5) { $f = $f + $i }
+
+$a = rands(1,5,5)
+$b = rands(1,5,5)
+for ($i=0..4) {
+  $c[$i] = $a[$i]*$b[$i]
+}
+</pre>
+
+<p>There is a second format available:</p>
+<pre>for (expr1; expr2; expr3) { action }</pre>
+<p>In this format, expr1 is evaluated at the beginning of the loop, to initialize things. 
+	In each loop, expr2 is a condition that is evaluated and the loop continues if it's true. 
+	At the end of each loop expr3 is evaluated to increment things. A typical example would be:</p>
+<pre>for ($i=0; $i &lt; 5; $i++) { action }</pre>
+<p>This initializes $i at 0, increments it by 1 each loop, and continues as long as $i is less than 5.</p>
+
+
+<h4>foreach</h4>
+<p>For associative arrays (arrays with non-numeric or non-consecutive keys) you can use a "foreach" loop:</p>
+
+<pre>foreach ($arr as $k=>$v) { action }</pre>
+<p>
+Here <em>$arr</em> is the associative array, and as it loops the keys will be assigned
+to <em>$k</em> and the values to <em>$v</em>.
+</p>
+<p>Example:</p>
+<pre>
+$arr = ['red' => 3, 'green' => 5, 'blue' => 2]
+
+$str = ''
+foreach ($arr as $color=>$num) {
+  $str .= "There are $num balls that are $color. "
+}
+</pre>
+
+<h4>where</h4>
+<p><code>where</code> can be used in the same way a <code>do...until</code> loop might 
+ used in other languages. Example:
+</p>
+<pre>
+{
+  $a = rand(1,10)
+  $b = rand(-10,-1)
+} where ($a+$b != 0)
+</pre>
+
+<h4>while</h4>
+<p><code>while</code> loops are similar to <code>where</code> loops, but evaluate the 
+ condition at the start rather than at the end. Example:
+</p>
+<pre>
+$index = 0
+$a = $str[$index]
+while ($a == '') {
+  $index = $index + 1
+  $a = $str[$index]
+}
+</pre>
+
+<h4>Notes</h4>
+<p>Conditions after the statement can be used <em>inside</em> a for loop, but not outside without explicit blocking</p>
+<pre>for ($i=1..5) {$a = $a+$i if ($i>2) }     WORKS
+for ($i=1..5) {$a = $a+$i} if ($a>2)     DOES NOT WORK
+{for ($i=1..5) {$a = $a+$i} } if ($a>2)    WORKS
+</pre>
+
+<p>Conditions using blocking inside a loop are fine</p>
+<pre>for ($i=1..5) { if ($i>2) {$a = $a+$i} }   WORKS</pre>
+
+<p>Inside a <code>for</code> or <code>foreach</code> loop, 
+   <code>break</code> can be used to break out of the loop, and 
+   <code>continue</code> can be used to move on to the next iteration without executing 
+   any further code in the block.
+</p>
+
+<h3 id="operators">Operators</h3>
+<p>Many of these operators are described in more detail in the "Working with Strings", "Conditionals", 
+	and "Math Entry" sections of the documentation, but here is a summary.</p>
+<ul>
+<li><code class="op">=</code> Assignment
+  <details class="example"><summary>Example</summary><pre>$a = 6        // assigns 6 to the variable $a</pre></details></li>
+<li><code class="op">+</code><code class="op">-</code><code class="op">*</code><code class="op">/</code><code class="op">^</code> Math operators
+  <details class="example"><summary>Example</summary><pre>$a = 3*2^2        // 12</pre></details></li>
+<li><code class="op">%</code> Modulus
+  <details class="example"><summary>Example</summary><pre>$a = 23%4        // 3</pre></details></li>
+<li><code class="op">!</code> Factorial, or logical "not"
+  <details class="example"><summary>Example</summary><pre>$a = 3!        // factorial
+$a = $a && !$b   // logical "a and not b"</pre></details></li>
+<li><code class="op">&amp;&amp;</code> Logical "and"
+  <details class="example"><summary>Example</summary><pre>$a = ($b%2==0 && $b>4)</pre></details></li>
+<li><code class="op">||</code> Logical "or"
+  <details class="example"><summary>Example</summary><pre>$a = ($b%2==0 || $b==3)</pre></details></li>
+<li><code class="op">==</code> Comparison equivalent
+  <details class="example"><summary>Example</summary><pre>3 == 6/2  // true
+3 == "3" // true, == doesn't consider type
+0 == false  // true</pre></details></li>
+<li><code class="op">===</code> Comparison identical
+  <details class="example"><summary>Example</summary><pre>3 === 3  // true
+3 === "3" // false, not same type
+0 === false  // false, not same type</pre></details></li>
+<li><code class="op">!=</code> Comparison not equivalent</li>
+<li><code class="op">!==</code> Comparison not identical</li>
+<li><code class="op">&lt;</code><code class="op">&lt;=</code><code class="op">&gt;</code><code class="op">&gt;=</code> Comparison operators</li>
+<li><code class="op">.</code> String concatenation
+  <details class="example"><summary>Example</summary><pre>$a = "hi" . "there"   // "hithere"</pre></details></li>
+<li><code class="op">.=</code> Assignment with string concatenation
+  <details class="example"><summary>Example</summary><pre>$a = "hi"
+$a .= "there"  // "hithere"</pre></details></li>
+<li><code class="op">??</code> Null coalescing (alternate if undefined)
+  <details class="example"><summary>Example</summary><pre>// this will assign the $stuanswers[$thisq] value if defined, or 3 if not defined
+$a = $stuanswers[$thisq] ?? 3 </pre></details></li>
+<li><code class="op">? :</code> Ternary (if-then)
+  <details class="example"><summary>Example</summary><pre>// assigns 5 if $b==0, 2 otherwise 
+$a = ($b==0 ? 5 : 2)</pre></details></li>
+<li><code class="op">++</code><code class="op">--</code> Increment/decrement
+  <details class="example"><summary>Example</summary><pre>$a--     // decreases value of $a by 1 
+// often used in three-part "for" loops
+for ($i=0; $i &lt; 5; $i++) { // do stuff }</pre></details></li>
+<li><code class="op">+=</code><code class="op">-=</code><code class="op">*=</code><code class="op">/=</code> Assignment with calculation
+  <details class="example"><summary>Example</summary><pre>$a += 2   // Increases $a by 2</pre></details></li>
+<li><code class="op">[]</code> Define array, add to array, access array element, access string element
+  <details class="example"><summary>Example</summary><pre>$a = [3,4,5]   // defines an array
+$a[] = 7  // Adds element to array, now [3,4,5,7]
+$a[1]     // 4.  Accesses element index 1
+$b = "abcd"
+$b[2]     // "c". Character index 2 in string
+</pre></details></li>
+<li><code class="op">[][]</code> Multidimensional array
+<details class="example"><summary>Example</summary><pre>$a = [[1,2],[3,4]]   // defines a multidimensional array 
+$a[2] = [5,6]  // adds a new row 
+$a[0]          // [1,2].  returns array of row index 0
+$a[0][1]       // 2. accesses row index 0, column index 1
+$a[2][1]       // 6. accesses row index 2, column index 1
+</pre></details></li>
+</ul>
+
+</div> <!-- h2 -->
+
+<div class=h2>
+<h2 id="mathentry">Math Entry</h2>
+<p>IMathAS uses <a href="docs/asciimathref.php">ASCIIMath</a> for math entry.  In question text or inside strings that
+	will be displayed in the question text, wrap expressions to be rendered in the
+	backtick/grave symbol, like <code>`x^2`</code>.  That key is usually located on the same keyboard button as the tilde.
+</p>
+<p>For calculations, a limited subset is available:</p>
+<table>
+<thead><tr><th>Symbol</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>* / + -</td><td>Multiply, divide, add, subtract</td></tr>
+<tr><td>^</td><td>Powers.  2^3 = 8.</td></tr>
+<tr><td>e, pi</td><td>The standard constants</td></tr>
+<tr><td>%</td><td>Modulus of integers (remainder after division.  5%2 = 1)</td></tr>
+<tr><td>mod(p,n)</td><td>Modulus of integers. This version gives positive results for modulus of negative numbers.</td></tr>
+<tr><td>fmod(p,n)</td><td>Modulus of decimal values. May give negative results from negative inputs.</td></tr>
+<tr><td>!</td><td>Factorial</td></tr>
+<tr><td>sqrt</td><td>Square root</td></tr>
+<tr><td>sin,cos,tan,cot,sinh,cosh</td><td>Standard trig function.  Be sure to enter as sin(2), not sin 2</td></tr>
+<tr><td>arcsin,arccos,arctan,arcsinh,arccosh</td><td>Inverse trig functions.</td></tr>
+<tr><td>sin^-1, cos^-1, tan^-1</td><td>Alternative entry for inverse trig functions.  Use like sin^-1(0.5)</td></tr>
+<tr><td>ln</td><td>Natural Logarithm base e</td></tr>
+<tr><td>log</td><td>Common Logarithm base 10</td></tr>
+<tr><td>abs</td><td>Absolute Value.  Note that while abs() is used for calculations, you may prefer to use | brackets for display</td></tr>
+<tr><td>round(n,d)</td><td>round number n to d decimal places</td></tr>
+<tr><td>roundsigfig(n,s)</td><td>round number n to s significant digits. This is for calculations;
+	if you need a value for display and want to ensure trailing 0's display, use prettysigfig</td></tr>
+<tr><td>floor,ceil</td><td>floor/ceiling: integer below/above given number</td></tr>
+<tr><td>min,max</td><td>min or max of the passed values. Can be used as min($a,$b,$c) or min($arrayvariable).</td></tr>
+</tbody>
+</table>
+
+<p>For display only, the full ASCIIMath language is available (which includes support
+for a limited subset of LaTeX). For more info, see the
+<a href="docs/asciimathref.php">ASCIIMath syntax</a>.</p>
+
+</div> <!-- h2 -->
+<div class=h2>
+<h2 id="solver">Solver</h2>
+<p>
+While writing a question, it can be handy to quickly solve a formula for a variable.  For example, if you're writing a question that asks students to solve y=($a x + $b)/($b x - $a) for x, where $a and $b are randomized variables.  You might need to calculate the correct answer.  The Solver tool can help solve or check the solution.
+</p>
+<div class=h3>
+<h3 id="solverinput" data-notoc>Solver Input</h3>
+		Tips:
+		<ul>
+			<li>Select your code from the Common Control box, then either drag-drop or copy-paste it to the box below, or
+			<li>Highlight an expression in Common Control and press <kbd>Ctrl-M</kbd> to update the Solver code, or
+			<li>Highlight an expression in your code before clicking Solver.
+			<li>Select an operation to perform: Solve, Differentiate, Integrate, Plot.
+			<li>You may need to change the colored Sage code below to solve for the correct variable or to adjust the plot window etc.  See the help icon below for examples.
+		</ul>
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="solversage" data-notoc>Solver: Sage Syntax</h3>
+		SageMath examples:
+		<blockquote><code>
+		#create symbolic variables<br/>
+		x,y,a,b,c,d = var('x,y,a,b,c,d')                <br/>
+		# solve the equation for x<br/>
+		solve( y==(a*x+b)/(c*x-d) , x )   <br/><br/>
+
+		x = var('x')<br/>
+		#Differentiate<br/>
+		diff( 3*x^4 , x )                <br/><br/>
+
+		x = var('x')<br/>
+		#Plot in a standard window<br/>
+		plot( -x^2+4 , (x,-10,10) )      <br/><br/>
+
+		x = var('x')<br/>
+		#Simplify<br/>
+		simplify( 5*x+7*(-3*x-4) )       <br/>
+		</code></blockquote>
+		Tips:
+		<ul>
+			<li>Declare any variables using <code>var()</code> as above.  By default, x is a variable.
+			<li>Use two equal signs for math equations.
+			<li>With <code>solve() diff() integral()</code>  give the independent variable after a comma.
+			<li>With <code>plot()</code> a range for the independent variable must be specified, e.g. <code>(x, -10, 10)</code>.
+			<li>Select a new operation or click <strong>Go</strong> to calculate.
+		</ul>
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="solveroutput" data-notoc>Solver Output</h3>
+		Tips:
+		<ul>
+			<li>Drag the result above to the Common Control box where you define the $answer or any other location, or
+			<li>Click <strong>Insert in Common Control</strong> to append the result to the end of the Common Control, or
+			<li>Click <strong>Insert as $answer</strong> to append <code>$answer = <em>result</em></code> to the Common Control (not available if <code>$answer</code> is already defined).
+			<li>Note: Touchscreens might not be supported by the drag operation.
+		</ul>
+</div> <!-- h3 -->
+</div> <!-- h2 -->
+<div class=h2>
+<h2 id="a11yalt">Accessible Alternative</h2>
+<p>The accessible alternative option, near the bottom of the question editor, allows you to specify an 
+	alternative question ID to display if the student has accessibility settings enabled.
+</p>
+<p><b style="color:red">You most likely should not use this feature.</b> It is intended for the rare 
+    case where a question cannot be made accessible using the built-in accessibility features, like 
+    some questions using jsxgraph, Geogebra, etc. If your question uses static 
+	images, graphs generated using showplot, or is a standard Drawing type question, 
+	you <b style="color:red">DO NOT NEED</b> this feature, and will make things worse by using it.
+</p>
+<p>The system automatically generates textual alternatives for graphs generated using <code>showplot</code>, <code>histogram</code>, 
+	etc., and displays those when the student has the visual text alternatives setting enabled.  If the default 
+	text alternative is insufficient or inappropriate, use <code>replacealttext</code> to replace the 
+	default with a custom-written alternative. If using a non-interactive jsxgraph visual, you can use the 
+	<code>description></code> option in <code>jsxBoard</code> to add alternative text. 
+	To check what is generated and shown, you can test the question with 
+	different accessibility settings in the question Preview.  Note you may need to use the browser's 
+	inspector to "see" alt-text added to static images.
+</p>
+<p>Likewise, the system automatically provides a keyboard-based alternative for drawing questions when 
+	the student has the keyboard based drawing setting enabled.
+</p>
+<p>It is always preferable to make the original question accessible when possible rather than 
+	specifying an alternative. But if your question cannot be reasonably made accessible, this option allows 
+    you to specify a different question ID to show the student instead.  Your goal should be to pick a question 
+    that assesses equivalent concepts but in a different way.</p>
+<p>For the "Use accessible alternative", you can select to have the alternative displayed:</p>
+<ul>
+	<li>"visual alt": when the student has Graph Display set to text alternatives. This is the 
+		appropriate option if your question relies on visual information but does not involve any 
+		user interaction that requires a mouse (cannot be performed with a keyboard alone). 
+		In this case, rather than provide an accessible alternative, it might be better to wrap the 
+		visual in <code>&lt;div aria-hidden=true&gt;&lt;/div&gt;</code> to hide it from a screenreader, and add 
+		a <code>&lt;div class="sr-only"&gt;&lt;/div&gt;</code> after it containing a textual description 
+		of the visual element, which will be visually hidden but available to a screenreader.
+	</li>
+	<li>"mouse alt": when the student has Drawing Entry set to Keyboard and text-based. If your question has an 
+		element that requires a mouse to operate and cannot be operated with keyboard, but does not contain any 
+		visual elements that don't have alt-text, then use this option.
+	</li>
+	<li>"visual or mouse alt": if the question has both visual elements and elements that require a mouse,
+		then select this option. The alternative will be used if the student has either accessibility setting 
+		enabled.
+	</li>
+</ul>
+</div><!-- h2 -->
+
+<div class=h2>
+<h2 id="writingcommon">Common options to all types</h2>
+<p>
+All question types can support these options:
+</p>
+<h3>Hints</h3>
+<p>For a single question (not multipart), to use hints, in the common control (or question control) section define the array $hints where:</p>
+<pre>$hints[attempt number] = "hint text"</pre>
+
+<p>For example:</p>
+<pre>
+$hints[0] = "This will show on first display"
+$hints[1] = "This will show on second attempt (after 1 missed attempt)"
+$hints[2] = "This will show on third and subsequent attempts, since no later values have been defined"
+</pre>
+<p>
+It is fine, for example, to not define $hints[0] if you want nothing to display initially.
+</p>
+<p>
+Then in the question text, place the location of the hint using the variable $hintloc.
+</p>
+
+<p>
+In multipart questions, you can follow the process above if you just want a single strand of hints for the entire problem.  If you want per-part hints, define the $hints array as:
+</p>
+<pre>
+$hints[question part number][attempt number] = "hint text"
+</pre>
+<p>
+Then in question text, place each hint using $hintloc[question part number]
+</p>
+<p>
+To have the hint to display based on a set of previous answers, you can use:
+</p>
+<pre>
+$hints[question part number][attempt number] = array("hint text", [part num1, part num 2])
+</pre>
+<p>This will display the hint after all the parts listed have had the required attempts or are correct.</p>
+<p>
+To override the default <em>Hint:</em> text, set $hintlabel.
+</p>
+
+
+<h3>Help references</h3>
+<p>To provide help of some sort for a question (typically, links to videos, book references, etc), define $helptext
+in the common control section.  Any text assigned to this variable will show at the bottom of the question.  The
+display of this text is controlled by the same "show hints?" option that controls the display of hints described above.</p>
+
+
+<h3>Referencing Student Answers</h3>
+<p>To create multipart questions that are graded on consistency, or to create a set of lab-type problems that rely on student-provided data, you can reference
+students' previous answers in your question code.  You will only be able to reference the student answer to some question types</p>
+<ul>
+<li>$stuanswers[N] will refer to the student's answer on question N (not zero-indexed: N=1 is question 1)</li>
+<li>$stuanswers[N][P] will refer to the student's answer on question N, part P (if multipart)</li>
+<li>$stuanswers[$thisq][P] will refer to the student's answer on the current question, part P</li>
+<li>$stuanswers[$thisq-1] will refer to the student's answer on the previous question</li>
+<li>$stuanswersval[$thisq] or $stuanswersval[$thisq][P] will contain the numerical value of Calculated question types.</li>
+<li>$stulastentry or $stulastentry[P] will contain the student's entered answer on the current question. 
+    While $stuanswers will only contain submitted answers, $stulastentry will also include autosaved entries.</li>
+</li>
+</ul>
+<p>
+Notes (important!):
+</p>
+<p>
+1) If the student has not answered the question, then $stuanswers[N] === null, with the exception of drop-down select
+questions, where $stuanswers[N] == "NA" if no selection is made.
+To prevent divide-by-zero errors and other issues and to prevent students from exploiting this, 
+it is highly recommended that you do something like:
+</p>
+<pre>
+if (stuansready($stuanswers, $thisq, [0])) {
+	// stuff using $stuanswers[$thisq][0]
+}
+</pre>
+
+<p>
+2) If you use $stuanswers in your $answer, $showanswer will not be defined until the student answers.  If you follow the advice in #1 above, then your
+$showanswer will reflect the random number assigned to $a.  For this reason, it is highly recommended that you custom define the $showanswer.
+</p>
+<p>
+3) If using the $stuanswers array in a string or in the Question Text, you must enclose it with curly brackets:
+<code>Your answer was {$stuanswers[$thisq][0]}</code>.  If using it directly in a calculation, 
+enclose it in parentheses just to be safe.
+</p>
+<p>
+4) $stuanswers[$thisq] is defined for question scoring, but may not be for question display.
+</p>
+<p>
+5) You can use the function getstuans($stuanswers,N,P) to retrieve a student answer value.  This method bypasses some strange things that happen
+when there is a multipart question with only one part, so is recommended.
+</p>
+<p>
+6) You can use the function stuansready($stuanswers,$thisq,[p1,p2,...]) to determine if the parts 
+have been answered, instead of checking for null.  It also provides options for checking format or 
+if the entry is numeric, so is highly recommended.
+</p>
+
+<h3>Other Reference Variables</h3>
+<p>A few other special purpose variables can be referenced:</p>
+<ul>
+<li><strong>$scorenonzero</strong>: This variable is only available on display, not during scoring. $scorenonzero[$thisq] (or $scorenonzero[$thisq][partindex] for multipart)
+   will be -1 if the question is unanswered, 0 if the score is zero, and 1 if the score is anything above 0.</li>
+<li><strong>$scoreiscorrect</strong>: This variable is only available on display, not during scoring. $scoreiscorrect[$thisq] (or $scoreiscorrect[$thisq][partindex] for multipart)
+   will be -1 if the question is unanswered, 1 if the score (before any penalties) is perfect, and 0 otherwise.</li>
+<li><strong>$attemptn</strong>: This variable holds the attempt number of the current attempt.  0 is the initial attempt, 1 is the next attempt, etc.</li>
+<li><strong>$partattemptn[part number]</strong>: For multipart questions, this holds the attempt 
+    number on each part.</li>
+<li><strong>$requestclearla</strong>:  If you set $requestclearla=true in your code, it will request the display to clear out the student's last answer.
+  This might be useful if your question branches based on attempt count.  Example: <code>$requestclearla = true if ($attemptn==2 &amp;&amp; !$scoreiscorrect[$thisq])</code></li>
+<li><strong>$graphdispmode</strong>: This will be 0 if the student has text-based alternatives 
+  for graph display enabled, and 1 or 2 if an image-based mode is enabled. It will also be 0
+  if the student has the "Text-explorable SVG, text alternatives otherwise" option enabled; in
+  that mode, graphs from showplot and similar functions will still display as explorable SVG.</li>
+<li><strong>$drawentrymode</strong>: This will be 0 if the student has keyboard-based 
+  alternatives for drawing entry enabled, or 1 for mouse-based entry.</li>
+</ul>
+<h3>Reusing Code</h3>
+<p>You can import in the Common Control code from another question using</p>
+<pre>includecodefrom(questionid)</pre>
+<p>
+where questionid is the ID number of the question you want to import the code of.  In the
+source question, the variable $included will automatically be set to true when the question
+has been included, so it can be used to determine if the question has been
+imported into another question, or is running independently.
+</p>
+<p>For example, in the master/source question, you might use the code:</p>
+<pre>
+if (!$included) {
+ $type = rand(0,4)
+}
+do stuff here
+</pre>
+<p>
+In a question using this code, you could limit to a specific type using:
+</p>
+<pre>
+$type = 0
+includecodefrom(1234)
+</pre>
+<p>Question text can be also brought in from another question by using</p>
+<pre>includeqtextfrom(questionid)</pre>
+<p>
+somewhere in the Question Text portion of the question.
+</p>
+<h3>Teacher Notes</h3>
+<p>In the question text, you can add a note that will only be viewable by the teacher while grading.
+    Do this by wrapping the teacher note in the [teachernote] shortcode like this: <code>[teachernote]This is the note[/teachernote]</code>
+</p>
+
+<h3>Hiding/Toggling content</h3>
+<p>If you need to hide content from view, you can wrap it in <code>&lt;div class="hidden"&gt;&lt;/div&gt;</code>.
+  Be aware the content is still in the page, so a student can still view the hidden content
+  using the browser inspector, so don't use this to hide secret info, but it can be helpful 
+  if you need to hide an answerbox that is being populated by some other means.</p>
+<p>If you want to toggle a block of content, one option for shorter content is to use 
+    forminlinebutton.  For longer content, you can wrap the content in a block using 
+    <code>&lt;div data-toggler="Title for button"&gt;&lt;/div&gt;</code>.  That will
+    hide the wrapped content, and add a button with the specified title for toggling the 
+    content.  You can optionally add a <code>data-toggler-hide</code> attribute as well 
+    if you want a different button label once the content is showing.
+</p>
+
+</div> <!-- h2 -->
+</div> <!-- h1 -->
