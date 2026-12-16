@@ -1,0 +1,1280 @@
+<div class=h1>
+<h1 id="coremacros">Core Macros</h1>
+<p>These macros are built into IMathAS and are available in all questions without calling <code>loadlibrary()</code>.</p>
+<div class=h2>
+<h2 id="randomizers">Randomizers</h2>
+<p>Note on macros:  The descriptions below explain macros available and the arguments the
+functions should be called with.  Arguments in [square brackets] are optional arguments, and
+can be omitted.</p>
+<p>For all randomizers, all bounds (min,max) are inclusive.</p>
+
+<p>Single result randomizers:</p>
+<ul>
+<li><strong>rand(min,max)</strong>:  Returns an integer between min and max
+  <details class="example"><summary>Example</summary><pre>$a = rand(1,10)        // $a might be 7
+$b = rand(-5,5)        // $b might be -2</pre></details></li>
+<li><strong>rrand(min,max,p)</strong>:  Returns a number between min and max in steps of p
+  <details class="example"><summary>Example</summary>
+	<pre>$a = rrand(2,5,.1)     // $a might be 3.4
+$b = rrand(2,5,.01)    // $b might be 3.27
+$c = rrand(2,8,2)      // $c might be 2, 4, 6, or 8</pre></details></li>
+<li><strong>nonzerorand(min,max)</strong>:  Returns a nonzero integer between min and max
+  <details class="example"><summary>Example</summary>
+	<pre>$a = nonzerorand(-5,5) // $a might be -3 or 4, but never 0</pre></details></li>
+<li><strong>nonzerorrand(min,max,p)</strong>:  Returns a nonzero real number between min and max in steps of p
+  <details class="example"><summary>Example</summary>
+	<pre>$a = nonzerorrand(-2,2,.5) // $a might be -1.5 or 2, but never 0</pre></details></li>
+<li><strong>randfrom(list or array)</strong>: Return an element of the list/array
+  <details class="example"><summary>Example</summary><pre>$color = randfrom("red,green,blue");  // might return "green"
+$n = randfrom("2,4,6,8")             // might return 4
+
+$arr = [10,20,30]
+$val = randfrom($arr)                // might return 20</pre></details></li>
+<li><strong>randkeyfrom(array)</strong>: Return a random key from the array.
+  <details class="example"><summary>Example</summary><pre>$x = randkeyfrom(["a"=>"A", "b"=>"B", "c"=>"C"])  // e.g. $x="b"</pre></details></li>
+<li><strong>randname(),randmalename(),randfemalename()</strong>:  Returns a random first name
+  <details class="example"><summary>Example</summary><pre>$name = randname()       // might return "Sofia"
+$name = randmalename()   // might return "Carlos"
+$name = randfemalename() // might return "Aisha"</pre></details></li>
+<li><strong>randnamewpronouns([option])</strong>:  Returns a random first name with pronouns in the order: subjective, objective, 
+	possessive (singular), possessive (plural), reflexive. Can set option to 'neutral' for they/them/their/theirs/themself pronouns.
+	Use: $name,$heshe,$himher,$hisher,$hishers,$himherself = randnamewpronouns()
+  <details class="example"><summary>Example</summary><pre>$name,$heshe,$himher,$hisher,$hishers,$himherself = randnamewpronouns()
+// might give: $name="Carlos", $heshe="he", $himher="him", $hisher="his"...
+$str = "$name went to the store to buy a gift for $hisher friend"
+
+$name,$heshe,$himher,$hisher,$hishers,$himherself = randnamewpronouns('neutral')
+// always gives they/them pronouns</pre></details></li>
+<li><strong>uniqid()</strong>: Generates a random unique string, useful for giving a unique id to elements.
+  <details class="example"><summary>Example</summary><pre>$id = uniqid()   // might return "a64f3a2b1c"
+// Typical use: creating unique HTML element ids in question markup
+// &lt;div id='graph$id'&gt;</pre></details></li>
+</ul>
+
+<p>Array randomizers (return multiple results):</p>
+<ul>
+<li><strong>rands(min,max,n,[order])</strong>:  Returns n integers between min and max. Can set order to 'inc' or 'dec' to sort the values, but be aware there may still be duplicate values.
+  <details class="example"><summary>Example</summary><pre>$a,$b,$c = rands(1,10,3)        // might give 3, 7, 1 (duplicates possible)
+$a,$b,$c = rands(1,10,3,'inc')  // sorted ascending, e.g. 1, 3, 7
+$arr = rand(1,10,2) // reference using $arr[0] and $arr[1]</pre></details></li>
+<li><strong>rrands(min,max,p,n,[order])</strong>:  Returns n real numbers between min and max in steps of p. Can set order to 'inc' or 'dec' to sort the values.
+  <details class="example"><summary>Example</summary><pre>$a,$b,$c = rrands(0,1,.25,3)        // might give 0.25, 0.75, 0.5
+$a,$b,$c = rrands(0,1,.25,3,'dec')  // sorted descending, e.g. 0.75, 0.5, 0.25</pre></details></li>
+<li><strong>nonzerorands(min,max,n,[order])</strong>:  Returns n nonzero integers between min and max. Can set order to 'inc' or 'dec' to sort the values.
+  <details class="example"><summary>Example</summary><pre>$a,$b = nonzerorands(-3,3,2)       // might give -1, 2 (never 0)
+$a,$b = nonzerorands(-3,3,2,'inc')  // sorted: -1, 2</pre></details></li>
+<li><strong>nonzerorrands(min,max,p,n,[order])</strong>:  Returns n nonzero real numbers between min and max in steps of p. Can set order to 'inc' or 'dec' to sort the values.
+  <details class="example"><summary>Example</summary><pre>$a,$b = nonzerorrands(-3,3,.5,2) // might give -2.5, 1 (never 0)</pre></details></li>
+<li><strong>randsfrom(list/array,n,[order])</strong>: Return n elements of the list/array. Can set order to 'inc' or 'dec' to sort the values.
+  <details class="example"><summary>Example</summary><pre>$a,$b = randsfrom("red,green,blue,yellow", 2)  // e.g. "blue", "red"
+$arr = [2,4,6,8]
+$a,$b = randsfrom($arr, 2, 'inc');         // sorted ascending, e.g. 2, 6</pre></details></li>
+<li><strong>randkeysfrom(array,n)</strong>: Return n random keys from the array.
+  <details class="example"><summary>Example</summary><pre>$arr = [0=>'x_0', 1=>'x_1', 2=>'x_2', 3=>'x_3']
+$a,$b = randkeysfrom($arr, 2);  // e.g., $a=2, $b=0</pre></details></li>
+<li><strong>jointrandfrom(list/array,list/array,[list/array,...])</strong>:  Returns one element from each list, where the location used in each list is the same
+  <details class="example"><summary>Example</summary><pre>$first,$last = jointrandfrom("Alice,Bob,Carlos", "Smith,Jones,Rivera")
+// picks the same index from each list, so names stay paired:
+// e.g. $first="Bob", $last="Jones"
+
+// can be used to randomly pick a question prompt and answer from corresponding arrays:
+$prompt,$answer = jointrandfrom($questionprompts, $allanswers)</pre></details></li>
+<li><strong>diffrands(min,max,n,[order])</strong>:  Returns n different integers between min and max. Can set order to 'inc' or 'dec' to sort the values.
+  <details class="example"><summary>Example</summary><pre>$a,$b,$c = diffrands(1,6,3)        // three distinct values, e.g. 4, 1, 6
+$a,$b,$c = diffrands(1,6,3,'inc')  // sorted ascending, e.g. 1, 4, 6</pre></details></li>
+<li><strong>diffrrands(min,max,p,n,[order])</strong>:  Returns n different real numbers between min and max in steps of p. Can set order to 'inc' or 'dec' to sort the values.
+  <details class="example"><summary>Example</summary><pre>$a,$b = diffrrands(0,1,.1,2) // two distinct values, e.g. 0.3, 0.7</pre></details></li>
+<li><strong>diffrandsfrom(list/array,n,[order])</strong>: Return n different elements of the list/array. Can set order to 'inc' or 'dec' to sort the values.
+  <details class="example"><summary>Example</summary><pre>$a,$b = diffrandsfrom("red,green,blue,yellow", 2) // two distinct colors, e.g. "green", "red"</pre></details></li>
+<li><strong>nonzerodiffrands(min,max,n,[order])</strong>:  Returns n different nonzero integers between min and max. Can set order to 'inc' or 'dec' to sort the values.
+  <details class="example"><summary>Example</summary><pre>$a,$b = nonzerodiffrands(-3,3,2) // two distinct nonzero values, e.g. -2, 3</pre></details></li>
+<li><strong>nonzerodiffrrands(min,max,p,n,[order])</strong>:  Returns n different nonzero real numbers between min and max in steps of p. Can set order to 'inc' or 'dec' to sort the values.
+  <details class="example"><summary>Example</summary><pre>$a,$b = nonzerodiffrrands(-1,1,.5,2) // e.g. -0.5, 1.0 (distinct and nonzero)</pre></details></li>
+<li><strong>jointshuffle(list/array1,list/array2,[n1,n2])</strong>:  Shuffles two lists/arrays in a way that retains
+    respective order.  In n1 is provided, n1 elements from each shuffled array will be returned (like
+    a joint version of diffrandsfrom).  If n2 is also provided, n1 elements of list/array1 and n2
+    elements of list/array2 will be returned.
+  <details class="example"><summary>Example</summary><pre>// Shuffle names and scores together so they stay paired:
+$names,$scores = jointshuffle("Alice,Bob,Carlos", array(95,82,71))
+// e.g. $names=array("Bob","Carlos","Alice"), $scores=array(82,71,95)
+
+// Pick 2 from each:
+$names,$scores = jointshuffle("Alice,Bob,Carlos", array(95,82,71), 2)
+// e.g. $names=array("Bob","Alice"), $scores=array(82,95)
+</pre></details></li>
+<li><strong>singleshuffle(list/array,[n])</strong>:  returns a shuffled version of a list/array.  If n is provided,
+    it behaves identically to diffrandsfrom, and picks n items from the list/array.
+  <details class="example"><summary>Example</summary><pre>$shuffled = singleshuffle("1,2,3,4,5")    // e.g. array(3,1,5,2,4)
+$two = singleshuffle("1,2,3,4,5", 2)      // pick 2: e.g. array(4,2)</pre></details></li>
+<li><strong>randnames(n),randmalenames(n),randfemalenames(n)</strong>:  Returns n random first names
+  <details class="example"><summary>Example</summary><pre>$a,$b,$c = randnames(3)      // e.g. "Sofia", "Carlos", "Aisha"
+$a,$b = randmalenames(2)     // e.g. "Marcus", "Eli"
+$a,$b = randfemalenames(2)   // e.g. "Priya", "Helena"</pre></details></li>
+<li><strong>randcity([country]),randcities(n, [country])</strong>:  Returns one or n random US or Canadian city names. Argument country can be set to "USA" or "Canada". The default is "USA".
+  <details class="example"><summary>Example</summary><pre>$city = randcity()             // e.g. "Portland"
+$city = randcity("Canada")    // e.g. "Calgary"
+$c1,$c2 = randcities(2)      // e.g. "Austin", "Denver"</pre></details></li>
+<li><strong>randstate([country]),randstates(n, [country])</strong>:  Returns one or n random US state or Canadian province names. Argument country can be set to "USA" or "Canada". The default is "USA".
+  <details class="example"><summary>Example</summary><pre>$state = randstate()           // e.g. "Oregon"
+$prov = randstate("Canada")   // e.g. "Alberta"
+$s1,$s2 = randstates(2)      // e.g. "Texas", "Ohio"</pre></details></li>
+<li><strong>randcountry(),randcountries(n)</strong>:  Returns one or n random country names
+  <details class="example"><summary>Example</summary><pre>$c = randcountry()            // e.g. "Brazil"
+$c1,$c2 = randcountries(2)   // e.g. "Japan", "Mexico"</pre></details></li>
+<li><strong>randpythag([min,max])</strong>:  Return a Pythagorean triple.  min/max default to 1 to 100
+  <details class="example"><summary>Example</summary><pre>$a,$b,$c = randpythag()        // e.g. 3, 4, 5  (satisfies a^2+b^2=c^2)
+$a,$b,$c = randpythag(5,20)   // triple with values between 5 and 20</pre></details></li>
+</ul>
+
+</div> <!-- h2 -->
+<div class=h2>
+<h2 id="graphtablemacros">Graph/Table Macros</h2>
+The following macros create graphs or tables:
+<ul>
+<li><strong>showarrays(string,array,[string,array]...,[options])</strong>: Creates a tabular display of the data in the array(s) as column(s), with the strings as column headers.
+  <details class="example"><summary>Parameters</summary>
+  <p>Alternate call form: <code>showarrays(array of column headers, array of data arrays, [options])</code>.<br>
+  Options can be a string "c", "l", or "r" to center, left-align, or right-align data, or an array with
+  <code>$opts["align"]</code> for alignment, <code>$opts["tablealign"]="center"</code> to center the whole table,
+  and <code>$opts["caption"]</code> to add a caption. To align each column differently use a character-per-column string like "rcc".</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>$xs = array(1,2,3)
+$ys = array(1,4,9)
+$table = showarrays("x", $xs, "y", $ys)
+
+// all columns centered
+$table = showarrays("x", $xs, "y", $ys, 'c')
+
+// With alignment and caption:
+$opts["align"] = "rc"
+$opts["caption"] = "Squares"
+$table = showarrays("x", $xs, "y", $ys, $opts)
+// or equivalently
+$table = showarrays("x", $xs, "y", $ys, ['align'=>"rc", 'caption'=>"Squares"])
+
+// Array-of-arrays alternate call form:
+$table = showarrays(array("x","y"), array($xs,$ys))</pre></details></li>
+<li><strong>showdataarray(array,[columns,options])</strong>: Creates a tabular display of the data in the array with no headers.
+  <details class="example"><summary>Parameters</summary>
+  <p>Data is presented in one column unless a column count is provided. Options can be a string "c", "l", or "r" to align data,
+  or an array with <code>$opts["align"]</code>, <code>$opts["tablealign"]="center"</code>, and <code>$opts["caption"]</code>.</p>
+  <p>The data is output as a list, laid out visually in the requested number of columns.</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>$data = array(10,20,30,40,50,60)
+$table = showdataarray($data)         // single column
+$table = showdataarray($data, 3)      // spread across 3 columns
+$table = showdataarray($data, 2, "c") // 2 columns, centered
+$table = showdataarray($data, 2, ['align'=>'c', 'caption'=>"Scores"]) // 2 columns, centered, with caption
+</pre></details></li>
+<li><strong>horizshowarrays(string,array,[string,array]...,[options])</strong>: Creates a tabular display of the data in the array(s) as row(s), with the strings as row labels. Does not text wrap, so only use for small data sets.
+  <details class="example"><summary>Parameters</summary>
+  <p>Options can be a string "c", "l", or "r" to align data, or an array with <code>$opts["align"]</code>,
+  <code>$opts["tablealign"]="center"</code>, and <code>$opts["caption"]</code>.</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>$xs = array(1,2,3,4)
+$ys = array(1,4,9,16)
+$table = horizshowarrays("x", $xs, "y", $ys)
+// Creates a two-row table: "x" row and "y" row, values in columns</pre></details></li>
+<li><strong>showrecttable(data array of arrays,columnlabels,rowlabels,[options])</strong>: Creates a tabular display of a rectangular data table, where <code>$data[0]</code> is the first row.
+  <details class="example"><summary>Parameters</summary>
+  <p>rowlabels and columnlabels are arrays of label strings. Options can be a string "c", "l", or "r" to align data,
+  or an array with <code>$opts["align"]</code>, <code>$opts["tablealign"]="center"</code>, and <code>$opts["caption"]</code>.</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>$data = array(array(10,20), array(30,40))
+$cols = array("A","B")
+$rows = array("Row1","Row2")
+$table = showrecttable($data, $cols, $rows)
+// table with column headers A and B, row headers Row1 and Row2, first row 10, 20
+</pre></details></li>
+<li><strong>addcopytablebutton(htmltable, [buttontext])</strong>:
+Takes an HTML table (like the output of showarrays) and returns it with a button
+  below it that copies the table contents to the clipboard as tab-separated text,
+  which can be pasted into Excel or other spreadsheet programs. Button text can
+  optionally be provided (default "Copy to clipboard").
+<details class="example"><summary>Examples</summary>
+<pre>$table = showarrays("Height", $heights, "Weight", $weights)
+$table = addcopytablebutton($table)</pre></details>
+</li>
+<li><strong>showplot(funcstrings,[xmin,xmax,ymin,ymax,labels,grid,width,height])</strong>: Creates a graph from one or more function strings.
+  <details class="example"><summary>Parameters</summary>
+	<ul>
+	<li><strong>funcstrings</strong> is a single string or an array of strings each having at least the first of the following list:<BR>
+	"function,color,min,max,startmarker,endmarker,width,dash"
+		<ul>
+		<li><strong>Function</strong>: a single function of x, like cos(x), or a parametric function of t, entered like [sin(t),cos(t)], or x=c for a vertical line, entered like x=1</li>
+		<li><strong>color</strong>: a color designator: black,red,orange,yellow,green,blue,purple</li>
+		<li><strong>min,max</strong>: the min and max values for the input variable for which you wish to see this graph.  You can also exclude
+		    point discontinuities; for example -5,5!0!2 for min,max would include all values from -5 to 5, excluding 0 and 2.</li>
+		<li><strong>startmarker,endmarker</strong>: can be "open" or "closed" (dots), "arrow", or anything else for none</li>
+		<li><strong>width</strong>: a pixel width for the line</li>
+		<li><strong>dash</strong>: enter "dash" if you want a dashed line, otherwise the line is solid</li>
+		<li><strong>Examples</strong>: "cos(x),red" or "x^2,,-2,2,open,closed" or "[t^2,t/3],blue,0,5,,,2,dash" or "1/x,black,-5,5!0" or "x=1,red,,,,,,dash"</li>
+		<li><strong>Dots and Labels</strong>:  There are two alternate funcstrings formats:
+			<ul>
+			<li><strong>dots</strong>: For drawing dots. A string containing at least the first three of: "dot,x,y,style,color,label,labelloc"
+				<ul>
+					<li>dot: the literal word dot</li>
+					<li>x,y: the coordinates of the dot</li>
+					<li>style: open or closed</li>
+					<li>color: a color designator: black,red,orange,yellow,green,blue,purple</li>
+					<li>label: a text string to put as a label on the dot</li>
+					<li>labelloc: label location: above, left, right, below, aboveleft, etc.</li>
+					<li><strong>Examples:</strong>: "dot,3,4", "dot,1,1,open",  "dot,3,3,,blue,A"</li>
+		</ul>
+			</li>
+			<li><strong>text</strong>: For placing text labels. A string containing at least the
+				first four of: "text,x,y,label,color,location,angle,graphassoc"
+				<ul>
+					<li>text: the literal word text</li>
+					<li>x,y: the coordinates of the label</li>
+					<li>label: the text string to display</li>
+					<li>color: a color designator: black,red,orange,yellow,green,blue,purple</li>
+					<li>location: label location: above, left, right, below, aboveleft, etc.</li>
+					<li>angle: a rotation angle in degrees for the label (0,90,180,270)</li>
+					<li>graphassoc: If this text is a label for a graph, the index in funcstrings
+						for the graph it labels. This is used by the accessible alt text.</li>
+					<li><strong>Examples:</strong>: "text,2,4,Cars", "text,4,0,Hours,below"</li>
+				</ul>
+			</li>
+			</ul></li>
+		</ul></li>
+	<li><strong>xmin,xmax,ymin,ymax</strong>: Graphing window.  Defaults to -5 to 5 for both. Use "0:-n" (for some value of n) for xmin or ymin to only
+	       have gridlines and labels after 0, while still using -n to adjust spacing. This is an alternative to using addplotborder to create
+	       first quadrant graphs.</li>
+	<li><strong>labels</strong>: spacing of axes labels.  Defaults to 1. Set to "off" or 0 for none.  Use "xlbl:ylbl" for different spacing on each axis. Use "xlbl:ylbl:xname:yname" to put a named label on the axes.</li>
+	<li><strong>grid</strong>: spacing of grid lines.  Defaults to 1.  Set to "off" or 0 for none.  Use "xgrid:ygrid" for different spacing on each axis.</li>
+	<li><strong>width,height</strong>:  The width and height (in pixels) of the graph.  Defaults to 200x200</li>
+	</ul>
+  </details>
+  <details class="example"><summary>Example</summary><pre>// Single function:
+$graph = showplot("x^2")
+
+// With window
+$graph = showplot("x^2,blue", -3, 3, -1, 9, 1, 1, 300, 300)
+
+// Drawn larger, 300x300
+$graph = showplot("x^2", -5, 5, -5, 5, 1, 1, 300, 300)
+
+// With window and scaling, labels spaced at 2 in x and 20 in y, 
+// grid spaced at 1 in x, 10 in y.
+$graph = showplot("2^x", -3, 12, -20, 200, "2:20", "1:10")
+
+// dashed line, with axes labeled x and y, no grid lines
+$graph = showplot("3-x,blue,,,,,,dash", -5, 5, -5, 5, "1:1:x:y", 0)
+
+// Multiple functions with dot and label:
+$funcs = array("x^2,blue", "2*x+1,red", "dot,1,1,closed,blue", "text,1,1,A,blue,above")
+$graph = showplot($funcs, -4, 4, -2, 10)
+
+// Parametric curve:
+$graph = showplot("[cos(t),sin(t)],blue,0,6.28", -1.5, 1.5, -1.5, 1.5)
+
+// Domain with hole:
+$graph = showplot("1/x,black,-5,5!0", -5, 5, -5, 5)
+
+// Piecewise, first line ends at closed dot, second starts at open dot
+$funcs = ["3-x,blue,-6,1,,closed","-2+x,blue,1,6,open"]
+$graph = showplot($funcs)
+</pre></details></li>
+<li><strong>mergeplots($plot1, $plot2, [$plot3, $plot4, ...])</strong>: Merges multiple plots into one. Usually not necessary since showplot accepts an array of funcstrings, but useful when combining graphs generated by different functions. The grid and border from the first graph is used; ensure all plots use the same grid.
+  <details class="example"><summary>Example</summary><pre>$g1 = showplot("x^2,blue")
+$g2 = showplot("2*x,red")
+$combined = mergeplots($g1, $g2)</pre></details></li>
+<li><strong>invertplot($plot)</strong>: Inverts a plot by swapping x and y coordinates of every point. Useful for drawing curves where x is a function of y. Note: use replacealttext after inverting, since the auto-generated alt text will not be accurate.
+  <details class="example"><summary>Example</summary><pre>// Draw x = y^2 by drawing y = x^2 then inverting:
+$g = showplot("x^2,blue")
+$g = invertplot($g)
+$g = replacealttext($g, "Graph of x equals y squared")</pre></details></li>
+<li><strong>addfractionaxislabels(plot,step,[axis])</strong>: Adds fraction or pi-multiple labels along an axis of a showplot graph. 
+  <details class="example"><summary>Parameters</summary>
+  <p>Set axis to "y" for the y-axis; defaults to x-axis.<br/>
+	Step can be a fraction like "1/4" or a pi multiple like "pi/4" or "2pi".</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>// Trig graph with pi/2 labels on x-axis:
+$g = showplot("sin(x),blue", 0, 6.3, -1.2, 1.2)
+$g = addfractionaxislabels($g, "pi/2")
+// x-axis now shows 0, pi/2, pi, 3pi/2, 2pi</pre></details></li>
+<li><strong>addlabel(plot,x,y,label,[color,loc,angle,size,alt])</strong>: Adds a text label at graph coordinates (x,y) to a showplot graph.
+  <details class="example"><summary>Parameters</summary>
+  <ul>
+  <li><strong>color</strong>: Label color. Defaults to black.</li>
+  <li><strong>loc</strong>: Position relative to the point — "above", "below", "left", "right", "aboveleft", etc. Defaults to centered.</li>
+  <li><strong>angle</strong>: Rotation angle in degrees.</li>
+  <li><strong>size</strong>: Font size for the label.</li>
+  <li><strong>alt</strong>: Alt text for the label, replacing the default.</li>
+  </ul>
+  </details>
+  <details class="example"><summary>Example</summary><pre>$g = showplot("x^2,blue")
+$g = addlabel($g, 1, 1, "A", "red", "above")
+$g = addlabel($g, -2, 4, "(-2,4)", "blue", "left")</pre></details></li>
+<li><strong>addlabelabs(plot,x,y,label,[color,loc,angle,alt])</strong>: Like addlabel, but x and y are pixel coordinates on the image rather than graph coordinates.
+  <details class="example"><summary>Example</summary><pre>$g = showplot("x^2,blue")
+$g = addlabelabs($g, 0, 200, "My Graph", "black", "belowright")</pre></details></li>
+<li><strong>addplotborder(plot,left,[bottom,right,top])</strong>: Changes the pixel border width (default 5) around a plot. Labels show within the border; typically used to add room for axis labels.
+  <details class="example"><summary>Example</summary><pre>$g = showplot("x^2,blue", 0, 10, 0, 10)
+$g = addplotborder($g, 30)           // 30px border all sides
+$g = addplotborder($g, 30, 30, 5, 5) // wide left and bottom border for axis labels</pre></details></li>
+<li><strong>adddrawcommand(plot,commands)</strong>: Inserts arbitrary <a href="docs/asciisvgref.php">ASCIIsvg</a> drawing commands into an existing plot.
+  <details class="example"><summary>Example</summary><pre>$g = showplot("x^2,blue")
+$g = adddrawcommand($g, "stroke='green'; line([0,0],[1,1]);")</pre></details></li>
+<li><strong>showasciisvg(string,[width,height,alttext])</strong>: Renders an <a href="docs/asciisvgref.php">ASCIIsvg</a> script directly as an SVG. Always include alttext for accessibility.
+  <details class="example"><summary>Example</summary><pre>$g = showasciisvg("initPicture(0,10,0,10);path([[0,0],[0,10],[10,10],[0,0]]);", 100, 100, "A Triangle")</pre></details></li>
+<li><strong>replacealttext(image or graph, alttext)</strong>: Replaces the auto-generated alt text on a graph or image with the specified text.
+  <details class="example"><summary>Example</summary><pre>$g = showplot("x^2,blue")
+$g = replacealttext($g, "Graph of y equals x squared, a parabola opening upward")</pre></details></li>
+<li><strong>changeimagesize(image, width, [height])</strong>: Changes the display size of an image. Does not resize the underlying file.
+  <details class="example"><summary>Example</summary><pre>// assuming $img is an attached image
+$img = changeimagesize($img, 300)        // 300px wide
+$img = changeimagesize($img, 300, 400)   // 300x400px</pre></details></li>
+<li><strong>textonimage(img,text,left,top[,text,left,top,...])</strong>: Overlays text strings over an image at given pixel offsets from the top-left corner.
+  <details class="example"><summary>Parameters</summary>
+  <p>Image can be a URL or an uploaded image variable. Not screenreader-friendly — provide alt text on the image.
+  Put "centerelements" anywhere after the image to center subsequent labels at their coordinates instead of using top-left anchoring.
+  Alternate form: <code>textonimage(img, array("Label A", 50, 30, "Label B", 150, 30))</code>.
+  You can use <a href="docs/helpers/textonimage.html" target="_blank">this helper tool</a> to help 
+  you form the inputs.</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>// $img is an uploaded image variable
+$img = replacealttext($img, "A diagram of a field with width $w ft and height $h ft.")
+$result = textonimage($img, "$w ft", 50, 30, "$h ft", 150, 80)
+
+// Centered labels:
+$result = textonimage($img, "centerelements", "A", 100, 50, "B", 200, 50)
+
+// answerboxes on image. use [AB0], [AB1] etc for multipart 
+// define $readerlabel for each to describe what its the input for
+$img = replacealttext($img, "A right triangle with legs $a and $b. The hypotenuse is unknown.")
+$res = textonimage($img, $a,50,80, $b,20,50, "[AB]",60,60)
+$readerlabel = "The hypotenuse of the triangle"
+</pre></details></li>
+<li><strong>addimageborder(image, [border width, margin])</strong>: Adds a border to an uploaded image. Border width defaults to 1px, margin defaults to 0.
+  <details class="example"><summary>Example</summary><pre>$img2 = addimageborder($img)         // default 1px border
+$img2 = addimageborder($img, 2, 5)   // 2px border, 5px whitespace margin</pre></details></li>
+<li><strong>arraystodoteqns(xarray,yarray,[color])</strong>: Converts arrays of x and y values into a dot funcstring for use in showplot.
+  <details class="example"><summary>Example</summary><pre>$xs = array(1,2,3,4)
+$ys = calconarray($xs, "x^2")
+$dots = arraystodoteqns($xs, $ys, "blue")
+$g = showplot($dots, "0:-1", 5, "0:-2", 20, "1:2", "1:2")</pre></details></li>
+<li><strong>connectthedots(xarray,yarray,[color,thickness,startmarker,endmarker])</strong>: Converts arrays of x and y values into a connected-line funcstring for showplot.
+  <details class="example"><summary>Example</summary><pre>$xs = array(0,1,2,3)
+$ys = array(0,2,1,3)
+$lines = connectthedots($xs, $ys, "red")
+$g = showplot($lines, -1, 4, -1, 4)</pre></details></li>
+<li><strong>arraystodots(xarray,yarray)</strong>: Converts arrays of x and y values into a form suitable for use as the answer to a Drawing question.
+  <details class="example"><summary>Example</summary><pre>$answerformat = "twopoint,dot"
+$xs = array(1,2,3)
+$ys = array(1,4,9)
+$answers = arraystodots($xs, $ys) // an $answers for a Drawing question</pre></details></li>
+<li><strong>gettwopointlinedata(stuans, [xmin, xmax, ymin, ymax, drawing width, drawing height]) or gettwopointlinedata(stuans, [grid, snaptogrid])</strong>: Extracts two-point line data from a Drawing question student answer. Returns an array of lines, each as array(x1,y1,x2,y2).
+  <details class="example"><summary>Example</summary><pre>$answerformat = "twopoint,line"
+$grid = "-5,5,-5,5"
+$snaptogrid = .5
+if (stuansready($stuanswers, $thisq, null, 'draw')) {
+  $lines = gettwopointlinedata($stuanswers[$thisq], $grid, $snaptogrid)
+  if (count($lines)==1) {
+    // $lines[0] = array(x1, y1, x2, y2) for the first line drawn
+    $slope = ($lines[0][3] - $lines[0][1]) / ($lines[0][2] - $lines[0][0])
+  }
+}</pre></details></li>
+<li><strong>gettwopointdata(stuans, type, [xmin, xmax, ymin, ymax, drawing width, drawing height]) or gettwopointdata(stuans, type, [grid, snaptogrid])</strong>: Extracts two-point control data from a Drawing question for a specific curve type. Returns an array of curves, each as array(x1,y1,x2,y2).
+  <details class="example"><summary>Parameters</summary>
+  <p>Type should be one of: 'line', 'lineseg', 'ray', 'parab', 'halfparab', 'horizparab', 'sqrt', 'cubic', 'cuberoot',
+  'rational', 'exp', 'genexp', 'log', 'genlog', 'sin', 'cos', 'abs', 'vector', 'circle', 'ellipse', 'rect', 'trapapprox'.
+  Points are returned in click order — for 'parab', the first point is the vertex; for 'rect', the two opposite corners.
+  'genexp'/'genlog' return a 5th array entry for the asymptote value.
+  Use 'circlerad' to return array(x-center, y-center, radius), 'ellipserad' for array(x-center, y-center, x-radius, y-radius),
+  or 'rectdim' for array(width, height).</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>$answerformat="twopoint,parab"
+if (stuansready($stuanswers, $thisq, null, 'draw')) {
+  $curves = gettwopointdata($stuanswers[$thisq], 'parab');
+  // For a parabola: $curves[0] = array(x_vertex, y_vertex, x_point, y_point)
+  if (count($curves)>0) {
+	$vx = $curves[0][0];
+	$vy = $curves[0][1];
+  }
+}</pre></details></li>
+<li><strong>gettwopointformulas(stuans, type, [xmin, xmax, ymin, ymax, drawing width, drawing height]) or gettwopointformulas(stuans, type, [grid, snaptogrid])</strong>: Returns algebraic formulas for curves drawn in a Drawing question. Returns an array of expression strings (functions of x).
+  <details class="example"><summary>Parameters</summary>
+  <p>Type should be one of: 'line', 'lineseg', 'ray', 'parab', 'halfparab', 'horizparab', 'sqrt', 'cubic', 'cuberoot',
+  'rational', 'exp', 'genexp', 'log', 'genlog', 'sin', 'cos', 'abs', 'circle', 'ellipse'.
+  For 'horizparab', output is in terms of y. For 'circle'/'ellipse', output is an expression in x and y equaling 1.
+  Add a final argument 'showequation' (optionally with custom variable names like 'showequation,x,y') to return implicit equations.</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>$answerformat = "twopoint,sqrt"
+$grid = "-5,5,-5,5"
+$snaptogrid = .5
+if (stuansready($stuanswers, $thisq, null, 'draw')) {
+  $formulas = gettwopointformulas($stuanswers[$thisq], 'sqrt', $grid, $snaptogrid)
+  // $formulas[0] is a string like "3*sqrt(x-2)"
+  $eqns = gettwopointformulas($stuanswers[$thisq], 'sqrt', $grid, $snaptogrid, 'showequation,t,y')
+  // $eqns[0] is a string like "y=2*sqrt(t+1)"
+}</pre></details></li>
+<li><strong>getdotsdata(stuans, [xmin, xmax, ymin, ymax, drawing width, drawing height]) or getdotsdata(stuans, [grid, snaptogrid])</strong>: Extracts the closed dots from a Drawing question. Returns an array of dots, each as array(x, y).
+  <details class="example"><summary>Example</summary><pre>if (stuansready($stuanswers, $thisq, null, 'draw')) {
+  $dots = getdotsdata($stuanswers[$thisq]);
+  // $dots[0] = array(x, y) of the first closed dot
+}</pre></details></li>
+<li><strong>getopendotsdata(stuans, [xmin, xmax, ymin, ymax, drawing width, drawing height]) or getopendotsdata(stuans, [grid, snaptogrid])</strong>: Extracts the open dots from a Drawing question. Returns an array of dots, each as array(x, y).
+  <details class="example"><summary>Example</summary><pre>if (stuansready($stuanswers, $thisq, null, 'draw')) {
+  $dots = getopendotsdata($stuanswers[$thisq]);
+  // $dots[0] = array(x, y) of the first open dot
+}</pre></details></li>
+<li><strong>getlinesdata(stuans, [xmin, xmax, ymin, ymax, drawing width, drawing height]) or getlinesdata(stuans, [grid, snaptogrid])</strong>: Extracts freehand line or polygon data from a Drawing question. Returns an array of curves, where each curve is an array of array(x,y) points.
+  <details class="example"><summary>Example</summary><pre>if (stuansready($stuanswers, $thisq, null, 'draw')) {
+  $lines = getlinesdata($stuanswers[$thisq]);
+  // $lines[0] = array of points for the first curve
+  // $lines[0][0] = array(x, y) of the first point on that curve
+}</pre></details></li>
+<li><strong>getineqdata(stuans, [type, xmin, xmax, ymin, ymax, drawing width, drawing height]) or getineqdata(stuans, [grid, snaptogrid])</strong>: Extracts inequality data from a Drawing question. Returns an array of curves, each as array(style, x1, y1, x2, y2, x3, y3).
+  <details class="example"><summary>Parameters</summary>
+  <p>Type should be 'linear' or 'quadratic'. style will be 'ne' for strict inequality (dashed border) or 'eq' for inequality with equality (solid border).</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>if (stuansready($stuanswers, $thisq, null, 'draw')) {
+  $ineqs = getineqdata($stuanswers[$thisq], 'linear', $grid, $snaptogrid);
+  // $ineqs[0][0] = 'ne' or 'eq' (dashed or solid border)
+  // $ineqs[0][1..6] = x1,y1,x2,y2,x3,y3 of the three control points:
+  //   (x1,y1) and (x2,y2) for the line, (x3,y3) for the shading point
+}</pre></details></li>
+<li><strong>getsnapwidthheight(xmin, xmax, ymin, ymax, drawing width, drawing height, snaptogrid)</strong>: Returns an adjusted drawing width and height that guarantees snap-to-grid values fall on exact pixel boundaries.
+  <details class="example"><summary>Example</summary><pre>$dims = getsnapwidthheight(-5, 5, -5, 5, 200, 200, 0.5)
+// Use $dims[0] as width and $dims[1] as height where you need the actual width and height</pre>
+Note: You generally can avoid needing to use this function by passing $grid and $snaptogrid to any of the get___data functions 
+above, rather than passing the width and height. In some cases you might want to use this function to determine a 
+more exact width and height to use in the $grid to ensure pixel-perfect snapping.</details></li>
+</ul>
+</div> <!-- h2 -->
+<div class=h2>
+<h2 id="formatmacros">Format Macros</h2>
+
+The following macros help with formatting values for display:
+<ul>
+<li><strong>makepretty(string or array of strings)</strong>: Changes double add/subtract signs to a single sign (e.g. "3+-2" → "3-2", "5--3" → "5+3").
+  <details class="example"><summary>Example</summary><pre>$a = rand(-5,5)
+$nice = makepretty("x+$a")    // "x+3" or "x-2" depending on sign of $a</pre></details></li>
+<li><strong>makeprettydisp(string or array of strings)</strong>: Does makepretty and wraps the result in backticks for math display.
+  <details class="example"><summary>Example</summary><pre>$a = rand(-5,5)
+$disp = makeprettydisp("(x+$a)/7");  // e.g. "`(x-3)/7`"</pre></details></li>
+<li><strong>polymakepretty and polymakeprettydisp</strong>: Like makepretty but for polynomials — also cleans up 0*, 1*, ^1, and ^0. Test carefully; can behave unexpectedly with non-polynomial expressions.
+  <details class="example"><summary>Example</summary><pre>$a = rand(1,5)
+$poly = "$a x^2 + 0 x + 1 x^0"
+$nice = polymakepretty($poly);    // e.g. "3x^2+1" or "x^2+1"
+$disp = polymakeprettydisp($poly); // backtick-wrapped math display version</pre></details></li>
+<li><strong>makexpretty and makexprettydisp</strong>: (deprecated — use makexxpretty instead) Like makepretty but also cleans up 1*, 0*, etc. Can cause unexpected results; test carefully.</li>
+<li><strong>makexxpretty and makexxprettydisp</strong>: Like makepretty but also cleans up 1*, 0*, x^1, x^0, etc. Cannot handle |x| notation — use abs(x) instead. Test carefully.
+  <details class="example"><summary>Example</summary><pre>$expr = "1*x^2+0*x^1+1*x^0"
+$nice = makexxpretty($expr)     // "x^2+1"
+$disp = makexxprettydisp($expr) // math display version</pre></details></li>
+
+<li><strong>simplifyexpr(expr,[vars,level,implicit])</strong>
+  Cleans up an expression and can do some simplification.
+  <details class="example"><summary>Parameters</summary>
+  <ul>
+	<li><strong>expr</strong>: the expression to simplify</li>
+	<li><strong>vars</strong>: (default "x") comma-separated list of variables.</li>
+	<li><strong>level</strong>: (default 0) the level of simplification: 
+		<ul>
+			<li>0 (default): Basic cleanup. 
+				Removes 1*, 0*, ^0, ^1, /1, cleans up +-.
+				Also removes un-needed parens.
+				(e.g. <code>(1)(x^1)sin(x) -> x sin(x)</code>)
+			</li>
+			<li>1: Combine like terms with integer/decimal coefficients 
+				(e.g. <code>3x+x+3+5/2 -> 4x+3+5/2</code>)</li>
+			<li>2: Combine like terms, evaluating powers and adding fractional coefficients.
+				(e.g. <code>3x+x+3+5/2 -> 4x+11/2</code>)
+			</li>
+			<li>3: Also simplifies products/quotients with the same base. 
+				(e.g. <code>5x^2*2x^5 -> 10x^7, x/x^2 -> 1/x</code>)
+			</li>
+		</ul>
+	</li>
+	<li><strong>implicit</strong>: (default true) whether to use implicit multiplication.
+		Set <code>false</code> to add explicit *.</li>
+  </ul>
+  </details>
+  <details class="example"><summary>Example</summary><pre>simplifyexpr("1x^2+0x+(3)")              // "x^2+3"
+simplifyexpr("2x+5+3y+(4x-1)","x,y",1)   // "6x+4+3y"
+simplifyexpr("1/2x+1/4x+1+1/2^2","x",2)  // "3/4x+5/4"
+simplifyexpr("(6xy)/(8y^3)","x,y",3)     // "(3x)/(4y^2)"
+</pre></details>
+</li></o>
+<li><strong>makeprettynegative(string)</strong>: Wraps negative terms in parentheses — e.g. "3+-4" → "3+(-4)" and "3--4" → "3-(-4)". Note: "3-+4" becomes "3-4".
+  <details class="example"><summary>Example</summary><pre>$b = rand(-5,-1)  // a negative number
+$expr = "3+$b"      // like "3+-4"
+$nice = makeprettynegative($expr) // "3+(-4)"</pre></details></li>
+<li><strong>numtowords(number,[addth, numwithTh, addcommas])</strong>: Converts a number to its word representation.
+  <details class="example"><summary>Example</summary><pre>numtowords(1203)              // "one thousand two hundred three"
+numtowords(1203, true)        // "one thousand two hundred third"  (ordinal)
+numtowords(1203, false, true) // "1203rd"  (numeric with ordinal suffix)
+numtowords(1203, false, false, true) // "one thousand, two hundred three"  (with comma)</pre></details></li>
+<li><strong>fractowords(numerator,denominator,[options])</strong>: Converts a fraction to its word representation. By default reduces to integers if possible.
+  <details class="example"><summary>Parameters</summary>
+  <p>Options is a string combining any of: 'mixed' (mixed number output), 'literal' (suppress simplifications), 'over' or 'by' (connect with that word), 'hyphen' (hyphenate the fraction). If both 'over' and 'by' are given, 'over' wins. If both 'mixed' and 'literal' are given, 'mixed' wins.</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>fractowords(5, -2)             // "negative five halves"
+fractowords(6, 3)              // "two"  (reduced to integer)
+fractowords(6, 3, 'literal')  // "six thirds"  (no simplification)
+fractowords(2, 3, 'hyphen')   // "two-thirds"
+fractowords(3, 4, 'by')       // "three by four"
+fractowords(3, 4, 'over')       // "three over four"
+fractowords(-7, 4, 'mixed')   // "negative one and three fourths"
+fractowords(-7, 4, 'mixed over') // "negative one and three over four"
+</pre></details></li>
+<li><strong>numtoroman(number,[uppercase])</strong>: Converts a number (0.5–3999.5) to a Roman numeral string. Defaults to uppercase; pass false for lowercase.
+  <details class="example"><summary>Example</summary><pre>numtoroman(14)        // "XIV"
+numtoroman(14, false) // "xiv"
+numtoroman(1999)      // "MCMXCIX"</pre></details></li>
+<li><strong>prettyint(number)</strong>: Formats an integer with comma thousands separators. Returns a string for display only, not for calculations.
+  <details class="example"><summary>Example</summary><pre>prettyint(1234567)  // "1,234,567"
+prettyint(1000)     // "1,000"</pre></details></li>
+<li><strong>prettyreal(number,decimals,[comma])</strong>: Formats a number with comma thousands separators and a fixed number of decimal places. Returns a string for display only. Set comma to "" to suppress the thousands separator.
+  <details class="example"><summary>Example</summary><pre>prettyreal(1234.567, 2)     // "1,234.57"
+prettyreal(1.8, 3)          // "1.800"
+prettyreal(1234.5, 2, "")   // "1234.50"  (no comma)</pre></details></li>
+<li><strong>prettyreal_instring(string,decimals,[comma])</strong>: Applies prettyreal formatting to every number found within a string.
+  <details class="example"><summary>Example</summary><pre>prettyreal_instring("The value is 1234.567 dollars", 2)
+// "The value is 1,234.57 dollars"</pre></details></li>
+<li><strong>round_instring(string,[decimals])</strong>: Rounds every number within a string to the specified decimal places (nearest whole number if omitted).
+  <details class="example"><summary>Example</summary><pre>round_instring("Pi is about 3.14159", 3) // "Pi is about 3.142"
+round_instring("roughly 3.7 people", 0)  // "roughly 4 people"</pre></details></li>
+<li><strong>prettysmallnumber(number, [space])</strong>: Displays very small numbers in decimal form instead of scientific notation. Set space to true to add spaces every 3 decimal places.
+  <details class="example"><summary>Example</summary><pre>prettysmallnumber(0.0000002)       // "0.0000002"  (not "2E-7")
+prettysmallnumber(0.0000002, true) // "0.000 000 2"</pre></details></li>
+<li><strong>prettysigfig(number,sigfigs,[comma,choptrailingzeros,scinot,sigfigbar])</strong>: Rounds a number to the specified significant figures for display. For rounding for calculations, use roundsigfig instead.
+  <details class="example"><summary>Parameters</summary>
+  <ul>
+	<li>comma: By default adds comma thousands separators; set comma to "" to suppress.</li>
+	<li>choptrailingzeros: set true or to remove trailing decimal zeros even if significant if the
+		number is exact. Set to 2 to remove trailing decimal zeros even when rounding.</li>
+	<li>scinot: set true to display in scientific notation.</li>
+	<li>sigfigbar: set true to put an overline on the last significant zero (e.g. 420<span style="text-decoration:overline">0</span> for 3 sig figs) — use in math display only.</li>
+  </ul>
+  </details>
+  <details class="example"><summary>Example</summary><pre>prettysigfig(12345.6, 3)              // "12,300"
+prettysigfig(0.00456, 2)            // "0.0046"
+prettysigfig(12345, 6)              // "12,345.0"
+prettysigfig(12345, 6, "")          // "12345.0"
+prettysigfig(1.5, 4, "", true)      // "1.5" without trailing zeros
+prettysigfig(1.2103, 4, "", true)   // "1.210" shows zero because rounded
+prettysigfig(1.2103, 4, "", 2)      // "1.21" chops zero anyway
+prettysigfig(12345.6, 3, "", false, true) // "1.23*10^4"  (sci notation)</pre></details></li>
+<li><strong>prettysigfig_instring(string,sigfigs,[comma,choptrailingzeros,scinot,sigfigbar])</strong>: Applies prettysigfig rounding to every number found within a string.
+  <details class="example"><summary>Example</summary><pre>prettysigfig_instring("The mass is 1234.56 kg", 3) // "The mass is 1,230 kg"</pre></details></li>
+<li><strong>makescinot(number,[decimals,format])</strong>: Converts a number to scientific notation. Optionally rounds the mantissa to the given decimal places. Format can be "*" or "E" as alternatives to the default multiplication cross.
+  <details class="example"><summary>Example</summary><pre>makescinot(1234.5)       // "1.2345 xx 10^3"
+makescinot(1234.5, 2, '*')   // "1.23*10^3"
+makescinot(1234.5, 2, "E") // "1.23E3"</pre></details></li>
+<li><strong>prettytime(value,informat,outformat)</strong>: Converts a time value to a readable string. informat is 'h', 'm', or 's' (the unit of the input). outformat is any combination of 'h', 'm', 's', or 'clock'/'sclock'.
+  <details class="example"><summary>Example</summary><pre>prettytime(90, 'm', 'hm')     // "1 hour and 30 minutes"
+prettytime(3661, 's', 'hms')  // "1 hour, 1 minute, and 1 second"
+prettytime(754, 'm', 'clock') // "12:34pm"
+prettytime(754, 'm', 'sclock') // includes seconds: "12:34:00pm"</pre></details></li>
+<li><strong>dispreducedfraction(numerator,denominator,[doubleslash,variable in numerator])</strong>: Returns a reduced fraction already formatted for display (wrapped in backticks). Set doubleslash to true for "3//4" format. Set variable in numerator to include a variable like pi.
+  <details class="example"><summary>Example</summary><pre>dispreducedfraction(6, 9)         // "`2/3`"
+dispreducedfraction(3, 4, true)   // "`3//4`"
+dispreducedfraction(2, 3, false, 'pi') // "`(2pi)/3`"</pre></details></li>
+<li><strong>makereducedfraction(numerator,denominator,[doubleslash,variable in numerator])</strong>: Same as dispreducedfraction but returns a value suitable for use in $answer (not pre-formatted for display). Pass 'parts' as the third argument to get an array of [numerator, denominator] instead.
+  <details class="example"><summary>Example</summary><pre>makereducedfraction(6, 9)           // "2/3"
+makereducedfraction(3, 4, true)     // "3//4"
+makereducedfraction(6, 9, false, 'pi') // "(2pi)/3"
+
+// Get reduced parts as separate values:
+$num,$den = makereducedfraction(6, 9, 'parts'); // $num=2, $den=3</pre></details></li>
+<li><strong>decimaltofraction(decimal,[format,maxden])</strong>: Converts a decimal to a fraction string. 
+	Can use format="mixednumber" to get a mixed number rather than improper fraction. 
+	Only works for denominators up to maxden (default 5000).
+  <details class="example"><summary>Example</summary><pre>decimaltofraction(0.75)                  // "3/4"
+decimaltofraction(1.5)                   // "3/2"
+decimaltofraction(1.5, 'mixednumber')    // "1 1/2"</pre></details></li>
+<li><strong>htmldisp(string,[variables])</strong>: Uses HTML superscripts/subscripts and italics for simple math display, without invoking the full math typesetter.
+  <details class="example"><summary>Example</summary><pre>htmldisp("x_1^2 + x_2^2")        // renders subscripts and superscripts in HTML
+htmldisp("x^2 + y^2", "x,y")    // also italicizes the variables x and y</pre>
+Note: It's usually better for accessibility to use the math renderer (wrap the expression in backticks).</details></li>
+<li><strong>formatcomplex(real,imag)</strong>: Creates a display string for a complex number from its real and imaginary parts.
+  <details class="example"><summary>Example</summary><pre>formatcomplex(2, 3)   // "2+3i"
+formatcomplex(2, -3)  // "2-3i"
+formatcomplex(0, 1)   // "i"
+formatcomplex(3, 0)   // "3"</pre></details></li>
+<li><strong>rawurlencode(string)</strong>: Encodes a string for safe use in a URL query string.
+  <details class="example"><summary>Example</summary><pre>rawurlencode("hello world!") // "hello%20world%21"</pre></details></li>
+</ul>
+
+</div> <!-- h2 -->
+
+<div class=h2>
+<h2 id="stringmacros">String Macros</h2>
+These macros help with working with strings:
+<ul>
+<li><strong>stringappend(value,string)</strong>: Appends string to value. If value is an array, string is appended to each element.
+  <details class="example"><summary>Example</summary><pre>stringappend("hello", " world")    // "hello world"
+stringappend(array("cat","dog"), "s") // array("cats","dogs")</pre></details></li>
+<li><strong>stringprepend(value,string)</strong>: Prepends string to value. If value is an array, string is prepended to each element.
+  <details class="example"><summary>Example</summary><pre>stringprepend("world", "hello ")    // "hello world"
+stringprepend(["A","B"], "$")  // array("$A","$B")</pre></details></li>
+<li><strong>today([string])</strong>: Returns today's date. Defaults to "Month D, YYYY" format. See <a href="https://www.php.net/manual/en/datetime.format.php">PHP date format codes</a> for custom formats.
+  <details class="example"><summary>Example</summary><pre>today()          // "July 3, 2026"
+today("Y-m-d")  // "2026-07-03"
+today("D, M j") // "Tue, Jul 3"</pre></details></li>
+<li><strong>stringpos(needle,haystack)</strong>: Returns the position (0-indexed) of needle in haystack. Returns -1 if not found.
+  <details class="example"><summary>Example</summary><pre>stringpos("lo", "hello")   // 3
+stringpos("xyz", "hello")  // -1  (not found)</pre></details></li>
+<li><strong>stringlen(string)</strong>: Returns the number of characters in the string.
+  <details class="example"><summary>Example</summary><pre>stringlen("hello")  // 5
+stringlen("")       // 0</pre></details></li>
+<li><strong>stringclean(string,[mode])</strong>: Cleans up a string. Mode 0 (default): trim whitespace. Mode 1: remove all whitespace. Mode 2: remove all non-alphanumeric characters.
+  <details class="example"><summary>Example</summary><pre>stringclean("  hello  ")     // "hello"
+stringclean("h e l l o ", 1) // "hello"
+stringclean("hi there! 2", 2) // "hithere2"</pre></details></li>
+<li><strong>trim(string,[chars]), ltrim(string,[chars]), rtrim(string,[chars])</strong>: 
+  Without a second argument, strips whitespace from the start and end (or start for ltrim, or end for rtrim)
+  of a string. You can optionally supply a list of characters to strip from start and/or end.
+<details class="example"><summary>Example</summary><pre>trim("  hello  ")     // "hello"
+rtrim("  hello  ") // "  hello"
+rtrim("1,2,3,", ',') // "1,2,3". Trims , off the end 
+rtrim("abc/?/?", "?/") // "abc". Trims ? and / characters off end</pre></details>
+</li>
+<li><strong>substr(string,start,[length])</strong>: Extracts a portion of the string. Negative start counts from the end. Negative length omits that many characters from the end.
+  <details class="example"><summary>Example</summary><pre>substr("hello abc", 6)      // "abc"
+substr("hello abc", 0, 5)   // "hello"
+substr("hello abc", -3)     // "abc"
+substr("hello abc", 6, -1)  // "ab"</pre></details></li>
+<li><strong>strtoupper(string)</strong>: Converts all characters to uppercase.
+  <details class="example"><summary>Example</summary><pre>strtoupper("hello")  // "HELLO"</pre></details></li>
+<li><strong>ucfirst(string)</strong>: Capitalizes the first character of the string.
+  <details class="example"><summary>Example</summary><pre>ucfirst("hello world")  // "Hello world"</pre></details></li>
+<li><strong>strtolower(string)</strong>: Converts all characters to lowercase.
+  <details class="example"><summary>Example</summary><pre>strtolower("HELLO")  // "hello"</pre></details></li>
+<li><strong>lcfirst(string)</strong>: Lowercases the first character of the string.
+  <details class="example"><summary>Example</summary><pre>lcfirst("Hello World")  // "hello World"</pre></details></li>
+<li><strong>substr_count(haystack,needle)</strong>: Counts how many times needle appears in haystack.
+  <details class="example"><summary>Example</summary><pre>substr_count("hello world", "l")  // 3
+substr_count("aababc", "ab")      // 2</pre></details></li>
+<li><strong>str_replace(search,replace,string)</strong>: Replaces all occurrences of search in string with replace. Search and replace can be arrays for bulk replacement.
+  <details class="example"><summary>Example</summary><pre>str_replace("cat", "dog", "I have a cat")  // "I have a dog"
+
+// Array replacement:
+str_replace(array("cat","dog"), array("feline","canine"), "I have a cat and a dog")
+// "I have a feline and a canine"</pre></details></li>
+<li><strong>preg_match(pattern,subject,[matches])</strong>: Tests subject against a <a href="https://www.php.net/manual/en/regexp.introduction.php">regular expression</a>. 
+	Returns true/false, and stores the full match and capture groups in matches.
+  <details class="example"><summary>Example</summary><pre>$found = preg_match("/\d+/", "abc123", $m);
+// $found = true, $m[0] = "123"
+
+$found = preg_match("/^[a-z]+$/", "hello", $m);
+// $found = true (all lowercase letters)</pre></details></li>
+<li><strong>preg_match_all(pattern,subject,[matches, flags, offset])</strong>: Finds all matches of a 
+	<a href="https://www.php.net/manual/en/regexp.introduction.php">regular expression</a> in subject. Returns the count of matches. See <a href="https://www.php.net/manual/en/function.preg-match-all.php">PHP help</a> for optional flags.
+  <details class="example"><summary>Example</summary><pre>$count = preg_match_all("/\d+/", "abc 12 def 34", $m);
+// $count = 2, $m[0] = array("12","34")</pre></details></li>
+<li><strong>preg_replace(pattern,replacement,subject,[limit])</strong>: Replaces all regex matches in subject with replacement.
+  <details class="example"><summary>Example</summary><pre>preg_replace("/\s+/", "_", "hello world foo")  // "hello_world_foo"
+preg_replace("/\d+/", "NUM", "abc 12 def 34")  // "abc NUM def NUM"</pre></details></li>
+<li><strong>levenshtein(string1,string2)</strong>: Finds the Levenshtein distance between two strings.
+  <details class="example"><summary>Example</summary><pre>levenshtein("hello","help")  // 2; one deletion, one replacement
+</pre></details></li>
+</ul>
+
+</div> <!-- h2 -->
+
+<div class=h2>
+<h2 id="arraymacros">Array Macros</h2>
+These macros are for working with arrays:
+<ul>
+<li><strong>listtoarray(list, [tonum])</strong>: Converts a comma-separated list string to an array. Set tonum to true to ensure numeric values are treated as numbers.
+  <details class="example"><summary>Example</summary><pre>listtoarray("1,2,3,4")         // array("1","2","3","4")
+listtoarray("red,green,blue")  // array("red","green","blue")
+listtoarray("1,2,3,4", true)   // array(1,2,3,4)  (as numbers)</pre></details></li>
+<li><strong>calclisttoarray(list)</strong>: Converts a list of calculation expressions to an array, evaluating each one.
+  <details class="example"><summary>Example</summary><pre>calclisttoarray("2^2,3^2,4^2")  // array(4,9,16)
+calclisttoarray("pi,3/2")      // array(3.14159..., 1.5)</pre></details></li>
+<li><strong>explode(symbol, string)</strong>: Splits a string into an array using the given delimiter.
+  <details class="example"><summary>Example</summary><pre>explode(",", "a,b,c")   // array("a","b","c")
+explode(":", "x:y:z")   // array("x","y","z")</pre></details></li>
+<li><strong>arraytolist(array, [space])</strong>: Converts an array to a comma-separated string. Set space to true to add a space after each comma.
+  <details class="example"><summary>Example</summary><pre>arraytolist(array(1,2,3))        // "1,2,3"
+arraytolist(array(1,2,3), true)  // "1, 2, 3"</pre></details></li>
+<li><strong>joinarray(array,[symbol,ksort])</strong>: Joins array elements into a string using the given symbol (default: comma). Set ksort to true to sort by key first, useful if elements were defined out of order.
+  <details class="example"><summary>Example</summary><pre>joinarray(array("a","b","c"))          // "a,b,c"
+joinarray(array("a","b","c"), " + ")   // "a + b + c"
+joinarray(array("x","y"), " and ")     // "x and y"
+
+$a[2]="c";$a[0]="a";$a[1]="b";
+$g = joinarray($a)    // "c,a,b" in order defined
+$g = joinarray($a,",",true)  // "a,b,c" ordered by key/index
+</pre></details></li>
+<li><strong>stringtoarray(string, [tonum])</strong>: Converts a string to an array of individual characters. Set tonum to true if all characters are digits.
+  <details class="example"><summary>Example</summary><pre>stringtoarray("abc")         // array("a","b","c")
+stringtoarray("123", true)   // array(1,2,3)</pre></details></li>
+<li><strong>fillarray(value,num,[start])</strong>: Creates an array filled with the same value. Indexing starts at 0 unless start is specified. num can also be an array of indices to set.
+  <details class="example"><summary>Example</summary><pre>fillarray(0, 5)              // array(0,0,0,0,0)
+fillarray("x", 3, 2)        // array(2=>"x", 3=>"x", 4=>"x")
+fillarray(1, array(0,2,4))  // array(0=>1, 2=>1, 4=>1)
+
+// for a multipart question with 5 number parts:
+$anstypes = fillarray("number",5)
+</pre></details></li>
+<li><strong>consecutive(min,max,[step])</strong>: Creates an array of evenly spaced numbers from min to max.
+  <details class="example"><summary>Example</summary><pre>consecutive(1, 5)        // array(1,2,3,4,5)
+consecutive(0, 1, .25)  // array(0, 0.25, 0.5, 0.75, 1)
+consecutive(2, 10, 2)   // array(2,4,6,8,10)</pre></details></li>
+<li><strong>arraysetvalues(array,keyarray,value/valuearray)</strong>: Sets values in an existing array at the specified keys. Returns the modified array.
+  <details class="example"><summary>Example</summary><pre>// Set a single value at multiple keys:
+$arr = fillarray(0, 5);  // array(0,0,0,0,0)
+$arr = arraysetvalues($arr, array(1,3), 99);    // array(0,99,0,99,0)
+
+// Set different values at each key:
+$arr = fillarray(0, 5);  // array(0,0,0,0,0)
+$arr = arraysetvalues($arr, array(0,2), array(10,20)); // array(10,0,20,0,0)
+
+// If you had 10 large inputs and two small ones at parts 3 and 7:
+$answerboxsize = fillarray(20, 10)  // 10 inputs, size 20
+$answerboxsize = arraysetvalues($answerboxsize, [3,7], 5)  // set index 3 and 7 to size 5.
+</pre></details></li>
+<li><strong>sortarray(list/array,[type, maxkey])</strong>: Sorts an array from lowest to highest. 
+	Use second argument "rev" for descending by value, "key" to sort by key, or "keyfill" to sort by 
+	key and fill missing keys with empty string.  When using "keyfill" you can optionally provide a 
+	maxkey to fill past the existing range.
+  <details class="example"><summary>Example</summary><pre>sortarray(array(3,1,4,1,5))          // array(1,1,3,4,5)
+sortarray(array(3,1,4,1,5), "rev")  // array(5,4,3,1,1)
+
+$a = ['c'=>1, 'a'=>4, 'b'=>5]
+sortarray($a, 'key')  // array("a" => 4, "b" => 5, "c" => 1)
+
+$b[0]=3; $b[5]=2; $b[2]=5; 
+sortarray($b, 'keyfill', 7) // array(3,"",5,"","",2,"","")
+</pre></details></li>
+<li><strong>jointsort(array,array,[array,...])</strong>: Reorders two or more arrays together based on a lowest-to-highest sort of the first array's values.
+  <details class="example"><summary>Example</summary><pre>$xs = array(3,1,2)
+$ys = array(9,1,4)
+$xs,$ys = jointsort($xs,$ys)  // $xs=array(1,2,3), $ys=array(1,4,9)
+</pre></details></li>
+<li><strong>calconarray(array,calculation)</strong>: Applies a calculation to each element of an array. Use "x" to represent each element.
+  <details class="example"><summary>Example</summary><pre>$a = consecutive(1,4)
+$b = calconarray($a, "x^2")    // array(1,4,9,16)
+$c = calconarray($a, "2*x+1")  // array(3,5,7,9)</pre></details></li>
+<li><strong>multicalconarray(calculation,varslist,var1array,var2array,...)</strong>: Like calconarray but supports multiple variables, one per array.
+  <details class="example"><summary>Example</summary><pre>$xs = array(1,2,3)
+$ys = array(4,5,6)
+$zs = multicalconarray("x*y", "x,y", $xs, $ys)  // array(4,10,18)</pre></details></li>
+<li><strong>calconarrayif(array,calculation,ifcondition)</strong>: Like calconarray but only applies the calculation to elements that satisfy the condition; others are left unchanged.
+  <details class="example"><summary>Example</summary><pre>$a = array(1,2,3,4,5)
+$b = calconarrayif($a, "x^2", "x>3")  // array(1,2,3,16,25)
+// Only squares elements greater than 3
+
+$b = calconarrayif($a,"x+.1","floor(x)==x")
+// will add .1 to add whole numbers in the array, and leave the other elements unchanged.
+</pre></details></li>
+<li><strong>keepif(array,condition)</strong>: Filters an array, returning only elements that satisfy the condition. Use "x" for each element.
+  <details class="example"><summary>Example</summary><pre>$a = array(1,2,3,4,5,6);
+keepif($a, "x%2==0")  // array(2,4,6)  — keep only even numbers
+keepif($a, "x>3")     // array(4,5,6)</pre></details></li>
+<li><strong>subarray(array,params)</strong>: Creates a new array as a subset of the original.
+  <details class="example"><summary>Parameters</summary>
+	The params can take several forms:
+  <ul>
+  <li><code>subarray($a,2,4,6)</code>: picks $a[2], $a[4], $a[6]</li>
+  <li><code>subarray($a,"1:3","6:8")</code>: picks $a[1] through $a[3] and $a[6] through $a[8]</li>
+  <li><code>subarray($a,$b)</code>: picks entries from $a at the indices listed in array $b</li>
+  </ul>
+  </details>
+  <details class="example"><summary>Example</summary><pre>$a = array(10,20,30,40,50);
+subarray($a, 1, 3)       // array(20,40)
+subarray($a, "1:3")      // array(20,30,40)
+subarray($a, array(0,2,4)) // array(10,30,50)</pre></details></li>
+<li><strong>splicearray(array,offset,length,[replacement])</strong>: Removes elements at offset for length positions, optionally replacing them with new values.
+  <details class="example"><summary>Example</summary><pre>$a = array(5,6,7,8,9);
+splicearray($a, 1, 2)                      // array(5,8,9)  (removed 2 elements at index 1)
+splicearray($a, 1, 2, array(20,30))        // array(5,20,30,8,9)</pre></details></li>
+<li><strong>mergearrays(array,array,[array,...])</strong>: Concatenates two or more arrays into one.
+  <details class="example"><summary>Example</summary><pre>$a = array(1,2,3)
+$b = array(4,5,6)
+mergearrays($a, $b)  // array(1,2,3,4,5,6)</pre></details></li>
+<li><strong>unionarrays(array,array)</strong>: Combines two arrays, removing duplicate values.
+  <details class="example"><summary>Example</summary><pre>unionarrays([1,2,3], [2,3,4])  // array(1,2,3,4)</pre></details></li>
+<li><strong>intersectarrays(array,array)</strong>: Returns elements that appear in both arrays.
+  <details class="example"><summary>Example</summary><pre>intersectarrays(array(1,2,3,4), array(2,4,6))  // array(2,4)</pre></details></li>
+<li><strong>diffarrays(array1,array2)</strong>: Returns elements from array1 that do not appear in array2.
+  <details class="example"><summary>Example</summary><pre>diffarrays(array(1,2,3,4), array(2,4))  // array(1,3)</pre></details></li>
+<li><strong>array_unique(array)</strong>: Removes duplicate values from an array. Note: does not re-index — follow with array_values if you need consecutive keys.
+  <details class="example"><summary>Example</summary><pre>array_unique([1,2,2,3,3,3])  // array(1,2,3)  (possibly non-consecutive keys)
+array_values(array_unique(array(1,2,2,3,3,3)))  // re-indexed: [0,1,2]</pre></details></li>
+<li><strong>array_values(array)</strong>: Returns array values re-indexed with consecutive numeric keys starting at 0.
+  <details class="example"><summary>Example</summary><pre>array_values(array(2=>"a", 5=>"b", 8=>"c"))  // array(0=>"a", 1=>"b", 2=>"c")</pre></details></li>
+<li><strong>array_keys(array)</strong>: Returns the keys of an array as a new array.
+  <details class="example"><summary>Example</summary><pre>array_keys(array("x"=>1, "y"=>2, "z"=>3))  // array("x","y","z")</pre></details></li>
+<li><strong>count(array)</strong>: Returns the number of elements in the array.
+  <details class="example"><summary>Example</summary><pre>count(array(10,20,30,40))  // 4</pre></details></li>
+<li><strong>is_array(variable)</strong>: Returns true if the variable is an array, false otherwise.
+  <details class="example"><summary>Example</summary><pre>is_array(array(1,2,3))  // true
+is_array(5)             // false</pre></details></li>
+<li><strong>sumarray(array)</strong>: Returns the sum of all elements in the array.
+  <details class="example"><summary>Example</summary><pre>sumarray(array(1,2,3,4,5))  // 15</pre></details></li>
+<li><strong>in_array(needle,haystack)</strong>: Returns true if needle is found anywhere in the haystack array.
+  <details class="example"><summary>Example</summary><pre>in_array(3, array(1,2,3,4,5))          // true
+in_array("red", array("blue","green"))  // false</pre></details></li>
+<li><strong>arrayfindindex(needle,haystack)</strong>: Returns the index of the first occurrence of needle in haystack.
+  <details class="example"><summary>Example</summary>
+<pre>arrayfindindex("green", array("red","green","blue"))  // 1
+$a = arrayfindindex(4, [3,4,5,4]) // 1, since that is the index of the first 4
+</pre></details></li>
+<li><strong>arrayfindindices(needle,haystack)</strong>: Returns an array of all indices where needle appears in haystack.
+  <details class="example"><summary>Example</summary>
+<pre>arrayfindindices("x", array("x","y","x","z","x"))  // array(0,2,4)
+$a = arrayfindindices(4, [3,4,5,4]) // array(1,3)
+</pre></details></li>
+<li><strong>array_flip(array)</strong>: Swaps keys and values in a one-to-one array.
+  <details class="example"><summary>Example</summary><pre>array_flip(array("a"=>1, "b"=>2, "c"=>3))  // array(1=>"a", 2=>"b", 3=>"c")</pre></details></li>
+<li><strong>print_r(array, [return])</strong>: Outputs an array in readable form for debugging. Pass true as second argument to return the output as a string instead of printing it.
+  <details class="example"><summary>Example</summary><pre>print_r($a)              // prints array structure in question warning output
+$s = print_r($a, true);  // store as string, then include $s in question text</pre></details></li>
+</ul>
+</div> <!-- h2 -->
+<div class=h2>
+<h2 id="generalmacros">General Macros</h2>
+These macros are fairly general purpose:
+<ul>
+<li><strong>ifthen(condition,trueval,falseval)</strong>: Returns trueval if condition is true, falseval otherwise. Useful for inline conditionals without a full if/else block.
+  <details class="example"><summary>Example</summary><pre>$a = rand(1,10);
+$desc = ifthen($a > 5, "large", "small");  // "large" or "small"
+$sign = ifthen($a >= 0, "positive", "negative");</pre></details></li>
+<li><strong>cases(testvalue,comparearray,outputarray,[defaultoutput, tolerance])</strong>: Looks up testvalue in comparearray and returns the corresponding entry from outputarray. Returns defaultoutput if no match is found. Numeric comparisons use tolerance; string comparisons are exact.
+  <details class="example"><summary>Parameters</summary>
+  <p>Tolerance defaults to 0.0015 relative error. Prefix with | for absolute tolerance, like "|0.1". String comparison is exact — "0.5" will not match 1/2.</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>$n = rand(1,4);
+$word = cases($n, array(1,2,3,4), array("one","two","three","four"));
+// if $n=3, returns "three"
+
+// With default fallback:
+$result = cases($n, array(1,2), array("yes","no"), "other");
+// returns "other" if $n is neither 1 nor 2</pre></details></li>
+<li><strong>formhoverover(label,tip)</strong>: Creates a word or phrase with a tooltip that appears on hover.
+  <details class="example"><summary>Example</summary><pre>$def = formhoverover("compound interest", "Interest calculated on principal and accumulated interest");
+// Place $def in question text to show a tooltip on hover</pre></details></li>
+<li><strong>formpopup(label,content,[width,height,style,scrollbars])</strong>: Creates a link or button that opens a popup window. Content can be a URL or HTML string. Style can be "link" or "button"; scrollbars defaults to false.
+  <details class="example"><summary>Example</summary><pre>$popup = formpopup("See formula", "A = P(1 + r/n)^(nt)");
+$popup = formpopup("Help", "https://example.com/help", 400, 300, "button");</pre></details></li>
+<li><strong>forminlinebutton(label,content,[style,outputstyle])</strong>: Creates a link or button that reveals hidden content inline. Style can be "link" or "button". Outputstyle can be "inline" (stays on same line) or "block" (new line, allows any HTML).
+  <details class="example"><summary>Example</summary><pre>$hint = forminlinebutton("Show hint", "Try factoring the numerator.", "button");
+$note = forminlinebutton("Note", "Remember to simplify.", "link", "inline");</pre></details></li>
+<li><strong>makenumberrequiretimes(array/list)</strong>: Generates a $requiretimes string ensuring every number in the array must appear in the student answer.
+  <details class="example"><summary>Example</summary><pre>$requiretimes = makenumberrequiretimes(array(2, 3, 3, 12)) // "#2,=1,#3,=2,#12,=1"
+// $requiretimes ensures 2, 3, and 12 all appear in the student's answer</pre></details></li>
+<li><strong>ABarray(start, num)</strong>: Produces an array of [AB#] placeholders that get replaced with answer boxes in question text. Often used with showarrays to embed answer boxes in a table.
+  <details class="example"><summary>Example</summary><pre>$boxes = ABarray(5, 3);  // array("[AB5]","[AB6]","[AB7]")
+
+// Embed answer boxes in a table:
+$anstypes = fillarray("number", 3)
+$xs = array(1,2,3);
+$table = showarrays("x", $xs, "y", ABarray(0,3));</pre></details></li>
+<li><strong>getntupleparts(string, [expected number of components, checknumeric])</strong>: Extracts the components 
+from an N-tuple student answer string, returning them as an array. Returns false if the input is not a valid n-tuple. 
+Does not work on lists of n-tuples.
+It is recommended to provide a second argument of the number of components expected, 
+and if the values are expected to be numeric, put true as the third argument.
+  <details class="example"><summary>Example</summary><pre>if (stuansready($stuanswers, $thisq, null)) {
+  $parts = getntupleparts($stuanswers[$thisq], 2, true)
+  // For student answer "(3,4)": $parts = array(3,4)
+  // Returns false if input is not a valid ntuple
+  if ($parts !== false) {
+    $x = $parts[0]
+    $y = $parts[1]
+  }
+}
+
+// for calculated n-tuple question, use $stuanswervals to get decimal values
+// if student entered "(3/4, 5)" 
+getntupleparts($stuanswers[$thisq],2)          // array("3/4", "5")
+getntupleparts($stuanswersval[$thisq],2,true)  // array(0.75, 5)
+</pre></details></li>
+<li><strong>scoremultiorder(stua, answer, swap, type, [weights, options])</strong>: In a multipart question, 
+allows specified parts to be answered in any order. 
+Works for types 'number', 'string', 'calculated', 'numfunc', 'complex', 'calccomplex', 'ntuple', and 'calcntuple'. 
+<em>Note:</em> The "list" option on individual question types is strongly preferred for most multi-answer situations.
+  <details class="example"><summary>Parameters</summary>
+  <ul>
+    <li><strong>stua</strong>: For numeric types, use <code>$stuanswers[$thisq]</code>. 
+		For calculated types, use <code>$stuanswersval[$thisq]</code>.</li>
+    <li><strong>answer</strong>: Always <code>$answer</code>. Must be called after $answer is defined.</li>
+    <li><strong>swap</strong>: Which answer indices are interchangeable. Examples:
+        <ul>
+            <li><code>'0;1'</code> — parts 0 and 1 are swappable</li>
+            <li><code>'0;1;2'</code> — parts 0, 1, and 2 are all swappable</li>
+            <li><code>['0;1','2;3']</code> — 0↔1 and 2↔3 independently</li>
+            <li><code>'0,1,2;3,4,5'</code> — the group [0,1,2] is swappable with the group [3,4,5]. 
+			Comparison is only made on the first entry to decide whether to swap the groups.</li>
+        </ul>
+    </li>
+    <li><strong>type</strong>: The part type short name, like 'number' or 'calccomplex'. When swapping groups, 
+	use the part type for the first entry in the group.</li>
+    <li><strong>weights</strong>: Optionally pass $answeights to have weights swapped along with answers (set weights to null to skip).</li>
+    <li><strong>options</strong>: Array of extra options. Use <code>['variables'=&gt;$variables]</code> when type is 'numfunc'.</li>
+  </ul>
+  </details>
+  <details class="example"><summary>Example</summary><pre>// Allow parts 0 and 1 to be answered in either order:
+$answer = scoremultiorder($stuanswers[$thisq], $answer, '0;1', 'number');
+
+// With weights also swapped:
+$answer,$answeights = scoremultiorder($stuanswers[$thisq], $answer, '0;1', 'number', $answeights)
+
+// numfunc with variables:
+$answer = scoremultiorder($stuanswers[$thisq],$answer,'0;1','numfunc',null,['variables'=>$variables])
+
+// based on choice in calculated part at index 0 and 3, swap groups 
+$answer = scoremultiorder($stuanswersval[$thisq], $answer, '0,1,2;3,4,5', 'calculated');
+</pre></details></li>
+<li><strong>scoreperiodic(answer, stuanswer, variable, [tolerance])</strong>: Helps score "all solutions" periodic 
+	answers (e.g. "pi/6+2pik") by accepting equivalent forms with a shifted base value (like "-11pi/6+2pik"). 
+	Returns a value to replace $answer. Always define $showanswer separately first so a clean answer shows in the key.
+  <details class="example"><summary>Example</summary><pre>// Single-part algebraic expression question:
+$answerformat = "list";
+$variables = "k";
+$answer = "pi/6 + 2pik, pi/3+2pik";
+$showanswer = "`$answer`";
+$answer = scoreperiodic($answer, $stuanswers[$thisq], "k");
+// "-11pi/6+2pik" will now be accepted as equivalent
+
+// Multipart (part index 3, numfunc type):
+$answer[3] = "pi/12 + pi/3*n";
+$variables[3] = "n";
+$showanswer[3] = "`$answer[3]`";
+$answer[3] = scoreperiodic($answer[3], getstuans($stuanswers,$thisq,3), "n");</pre></details></li>
+<li><strong>setupmathquillfillin(asciimath format, alt format)</strong>: Creates fill-in answer boxes embedded inside a 
+	rendered math expression. Use in multipart questions: write the expression in ASCIIMath with [AB#] at each fill-in 
+	point, and provide a plain-text fallback for accessibility.
+  <details class="example"><summary>Parameters</summary>
+  <p>Place the returned string in question text instead of $answerboxes. 
+	To show a single combined answer key, define <code>$showanswer[lastpart]</code> and place <code>[SAB0-N]</code> 
+	after the entry in the question text. Use <code>$answerboxsize[part]</code> to adjust box size. 
+	Set <code>$showanswerstyle = "inline"</code> to keep the key on the same line.
+	The alt format string should be a plain text string using the same [AB#] inputs, which will be used for 
+	students who have disabled the equation editor for accessibility
+	</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>// Integral with three fill-in areas (lower limit, upper limit, integrand):
+$anstypes = "number,number,numfunc"
+$entry = setupmathquillfillin(
+  "int_([AB0])^([AB1]) [AB2] dx",
+  "The integral from [AB0] to [AB1] of [AB2] dx"
+);
+$showanswer[2] = "`int_$a^$b $func dx`"
+// Place $entry in question text where the expression goes, [SAB0-2] after it</pre></details></li>
+</ul>
+</div> <!-- h2 -->
+<div class=h2>
+<h2 id="mathmacros">Math Macros</h2>
+These macros are used for mathematical calculations:
+<ul>
+<li><strong>sin(t), cos(t), tan(t), sec(t), csc(t), cot(t)</strong>: The standard trig functions (input in radians).
+  <details class="example"><summary>Example</summary><pre>$a = sin(pi/6);  // 0.5
+$b = cos(0);     // 1
+$c = tan(pi/4);  // 1</pre></details></li>
+<li><strong>arcsin(v), arccos(v), arctan(v), atan2(y,x)</strong>: The inverse trig functions (output in radians). atan2 handles the full circle using the signs of both arguments.
+  <details class="example"><summary>Example</summary><pre>arcsin(0.5)   // pi/6 ≈ 0.5236
+arccos(1)     // 0
+arctan(1)     // pi/4 ≈ 0.7854
+atan2(1, 1)   // pi/4  (first quadrant)
+atan2(-1, 0)  // -pi/2</pre></details></li>
+<li><strong>abs(v)</strong>: Absolute value.
+  <details class="example"><summary>Example</summary><pre>abs(-5)  // 5
+abs(3)   // 3</pre></details></li>
+<li><strong>sqrt(t), root(n)(t)</strong>: Square root and nth root.
+  <details class="example"><summary>Example</summary><pre>sqrt(16)    // 4
+root(3)(8)  // 2  (cube root of 8)
+root(4)(81) // 3</pre></details></li>
+<li><strong>gcd(a,b,[c,d,...])</strong>: Greatest common divisor of two or more integers.
+  <details class="example"><summary>Example</summary><pre>gcd(12, 8)     // 4
+gcd(12, 8, 6)  // 2</pre></details></li>
+<li><strong>lcm(a,b,[c,d,...])</strong>: Least common multiple of two or more integers.
+  <details class="example"><summary>Example</summary><pre>lcm(4, 6)      // 12
+lcm(3, 4, 6)   // 12</pre></details></li>
+<li><strong>sign(a,[option])</strong>: Returns the sign of a. Without option: returns 1 or -1. With option true: returns "+" or "-". With option "onlyneg": returns "-" if negative, "" otherwise.
+  <details class="example"><summary>Example</summary><pre>sign(-7)           // -1
+sign(3)            // 1
+sign(-7, true)     // "-"
+sign(3, true)      // "+"
+sign(-7, "onlyneg") // "-"
+sign(3, "onlyneg")  // ""</pre></details></li>
+<li><strong>sgn(a)</strong>: Returns -1, 0, or 1 depending on the sign of a (unlike sign, returns 0 for zero).
+  <details class="example"><summary>Example</summary><pre>sgn(-7)  // -1
+sgn(0)   //  0
+sgn(3)   //  1</pre></details></li>
+<li><strong>hexdec(a)</strong>: Converts a hexadecimal string to a decimal number.
+  <details class="example"><summary>Example</summary><pre>hexdec("1F")   // 31
+hexdec("FF")   // 255</pre></details></li>
+<li><strong>dechex(a)</strong>: Converts a decimal integer to a hexadecimal string.
+  <details class="example"><summary>Example</summary><pre>dechex(31)   // "1f"
+dechex(255)  // "ff"</pre></details></li>
+<li><strong>v!</strong>: Factorial operator. Write as a postfix operator on a variable.
+  <details class="example"><summary>Example</summary><pre>$n = 5
+$result = $n!  // 120
+$result = 0!   // 1</pre></details></li>
+<li><strong>evalfunc(func,vars,val1,val2,...,[falseonerror])</strong>: Evaluates a function string at given variable values. 
+Returns false on invalid parameters; returns empty string (or false if falseonerror=true) on syntax errors.
+  <details class="example"><summary>Example</summary><pre>evalfunc("x^2", "x", 3)          // 9
+evalfunc("x^2*y", "x,y", 2, 3)  // 12
+evalfunc("x^2+x", "x", "sin(x)")  // (sin(x))^2+(sin(x))
+</pre></details></li>
+<li><strong>evalnumstr(expr, [complex])</strong>: Evaluates a numerical expression string to a decimal. 
+	Useful when you already have a string for display and need its value, but avoid using this in place 
+	of direct calculation in most cases. Set complex to true for complex number expressions.
+  <details class="example"><summary>Example</summary><pre>evalnumstr("(2*pi)/3")  // ≈ 2.0944
+evalnumstr("sqrt(2)+1") // ≈ 2.4142
+evalnumstr("3/2+3i", true) // array(1.5,3)
+</pre></details></li>
+<li>See also: calconarray and multicalconarray in the <a href="#arraymacros">Array Macros</a> section</li>
+</ul>
+</div> <!-- h2 -->
+<div class=h2>
+<h2 id="conditionalmacros">Conditional Test Macros</h2>
+These macros are used to test various conditions.  They typically return true or false, depending on whether the desired condition is met.
+<ul>
+<li><strong>getstuans($stuanswers or $stuanswersval, $thisq, [part number])</strong>: Safely retrieves a student answer. 
+	Preferred over direct array access because it handles undefined values without triggering errors. 
+	Omit the part number for single-part questions.
+  <details class="example"><summary>Example</summary><pre>$ans = getstuans($stuanswers, $thisq)       // single-part question
+$ans = getstuans($stuanswersval, $thisq, 2)  // numerical part index 2 of a calculated multipart</pre></details></li>
+<li><strong>stuansready($stuanswers, $thisq, array of part numbers, [anstypes, answerformat])</strong>: Checks that the student has submitted non-blank answers for all specified parts. Wrap any code that uses student answers in an if block with this as the condition.
+  <details class="example"><summary>Parameters</summary>
+  <ul>
+	<li>part numbers array<ul>
+		<li>Use null for part numbers on a single-part question</li>
+		<li>Prefix a part number with ~ to allow a blank for that part.</li>
+		<li>Use "1 or 2" as a part number if either is sufficient.</li>
+	</ul></li>
+	<li>anstypes: Pass $anstypes as 4th argument to handle special cases like matrices, and to enable answerformat checks. 
+		For a single part question you can pass a string like <code>'number'</code></li>
+	<li>answerformat: Pass $answerformat to check the student answer meets the answerformat 
+		(currently only checks Calculated and Calculated N-tuple questions, and no lists). 
+		Pass 'checknumeric' to also verify the answer is numeric 
+		(use $stuanswersval for the first argument for calculated/calcntuple types, or the 
+		 single number type if it may contain commas).</li>
+  </ul>
+  </details>
+  <details class="example"><summary>Example</summary><pre>// Single-part question:
+if (stuansready($stuanswers, $thisq, null)) {
+  // safe to use $stuanswers[$thisq]
+}
+
+// Multipart — require parts 0 and 1, allow part 2 to be blank:
+if (stuansready($stuanswers, $thisq, array(0,1,"~2"), $anstypes)) {
+  // process answers
+}
+
+// verify $stuanswers[$thisq] is a matrix with numeric entries
+if (stuansready($stuanswers, $thisq, null, 'matrix', 'checknumeric')) {
+  // verified
+}
+
+// verify a calculated answer represented a valid number 
+if (stuansready($stuanswersval, $thisq, null, 'calculated', 'checknumeric')) {
+  // $stuanswerval[$thisq] is a number
+}
+</pre></details></li>
+<li><strong>comparenumbers(a,b,[tol])</strong>: Compares two numbers or numerical expressions. Returns true if they are equivalent within the given tolerance. Set tol for relative tolerance (default 0.001) or prefix with | for absolute.
+  <details class="example"><summary>Example</summary><pre>comparenumbers(0.3333, 1/3)         // true  (within default 0.1% tolerance)
+comparenumbers(1.001, 1, .01)      // true  (within 1% relative tolerance)
+comparenumbers(1.5, 1.49, "|0.02") // true  (within 0.02 absolute)
+comparenumbers("sqrt(4)", 2)       // true  (evaluates expressions)</pre></details></li>
+<li><strong>comparenumberswithunits(a,b,[tol])</strong>: Compares two quantities that include units. 
+	Units do not have to match; "100 cm" and "1 m" are considered equivalent.
+  <details class="example"><summary>Parameters</summary>
+  <p>Each value must be of the form: <code>[number]*[unit]^[power]*[unit]^[power].../[unit]^[power]...</code>. 
+	'per' may be used for division. 'unit squared', 'square unit', 'unit cubed', 'cubic unit' are accepted. 
+	Tolerance defaults to 0.1% (0.001) relative; prefix with | for absolute.</p>
+  </details>
+  <details class="example"><summary>Example</summary><pre>comparenumberswithunits("3.45 feet", "3.5 feet", "|.1")      // true to .1 absolute tolerance
+comparenumberswithunits("9.8 meters per second squared", "9.8 m/s^2") // true
+comparenumberswithunits("100 cm", "1 m")      // true
+comparenumberswithunits("100 cm", "100")      // false</pre></details></li>
+<li><strong>comparecomplex(a,b,[tol])</strong>: Compares complex number expressions for equivalence. 
+	Handles any representation, so 'sqrt(-4)' equals '2i', 'e^(pi*i)' equals '-1'.
+	Tolerance defaults to 0.001 relative; prefix with | for absolute. 
+  <details class="example"><summary>Example</summary><pre>comparecomplex("2+3i", "2+3i")     // true
+comparecomplex("sqrt(-4)", "2i")   // true
+comparecomplex("e^(pi*i)", "-1")   // true</pre></details></li>
+<li><strong>comparentuples(a,b,[tol],[option])</strong>: Compares two n-tuples for equivalence. 
+	By default also checks that the bracket type matches; pass option "ignoreparens" to treat (a,b) and [a,b] as equivalent.
+	Tolerance defaults to 0.001 relative; prefix with | for absolute.
+	Can make tol an array (or list) to apply by element to the ntuple.
+  <details class="example"><summary>Example</summary><pre>comparentuples("(1,2,3)", "(1,2,3)")                     // true
+comparentuples("(1,2)", "[1,2]")                         // false  (brackets differ)
+comparentuples("(1,2)", "[1,2]", .001, "ignoreparens")  // true
+comparentuples("(1.005,2.02)", "(1,2)", array(.01,.1))          // true. different tol per element</pre></details></li>
+<li><strong>comparenintervals(a,b,[tol],[option])</strong>: Compares two intervals for equivalence. 
+	By default expects intervals joined with a union U. For lists of intervals, provide "list" as an option.
+	Tolerance defaults to 0.001 relative; prefix with | for absolute.
+  <details class="example"><summary>Example</summary><pre>compareintervals("[2,oo)","[4/2,oo)")            // true
+compareintervals("(1,2)U(3,4)", "(3,4)U(1,2)")            // true (doesn't worry about order)
+compareintervals("(1,2),(3,4)", "(3,4),(1,2)", "list")  // true. list of intervals
+compareintervals("(1.005,2.02)", "(1,2)", "|.05")          // true. absolute tolerance</pre></details></li>
+<li><strong>comparefunctions(a,b,[vars,tol,domain])</strong>: Tests whether two algebraic expressions are equivalent.
+ <details class="example"><summary>Parameters</summary>
+	<ul><li>a, b: the functions</li>
+	<li>vars: a list of variables in the function (default "x")</li>
+	<li>tol: defaults to 0.001 relative; prefix with | for absolute.</li>
+	<li>domain: Set <code>"xmin,xmax"</code> to specify a domain for comparison, or 
+		<code>"xmin,xmax,integers" to restrict to integer values.</code></li></ul>
+ </details>
+  <details class="example"><summary>Example</summary><pre>comparefunctions("x^2+2*x+1", "(x+1)^2")         // true
+comparefunctions("sin(t)^2+cos(t)^2", "1", "t")       // true
+comparefunctions("x*y", "y*x", "x,y")            // true  (multivariable)
+comparefunctions("sqrt(x)", "x^(1/2)", "x", .001, "0,5")   // true, test domain adjusted</pre></details></li>
+<li><strong>comparesameform(a,b,[vars])</strong>: Checks whether two expressions are in the same structural form, 
+	identical except for commutativity of +/*, multiplying by 1, implicit multiplication, and extra parentheses. 
+	This is picky, so use with caution.
+  <details class="example"><summary>Example</summary><pre>comparesameform("x+2", "2+x")        // true  (commutation ok)
+comparesameform("2*(x+1)", "2*x+2")  // false  (expanded vs factored)
+comparesameform("(t+2)(t+3)", "(t+3)(t+2)", "t")        // true </pre></details></li>
+<li><strong>comparelogic(a,b,vars)</strong>: Compares two propositional logic statements for equivalence. Uses ^^ (and), vv (or), ~ (not), -&gt; or =&gt; (conditional), &lt;-&gt; or &lt;=&gt; (biconditional).
+  <details class="example"><summary>Example</summary><pre>comparelogic("p^^q", "q^^p", "p,q")           // true  (and is commutative)
+comparelogic("~(p^^q)", "~p vv ~q", "p,q")   // true  (De Morgan's law)
+comparelogic("p->q", "~p vv q", "p,q")        // true  (material conditional)</pre></details></li>
+<li><strong>isset($var)</strong>: Returns true if the variable has been defined, false otherwise.
+  <details class="example"><summary>Example</summary><pre>$a = 5
+isset($a)  // true
+isset($b)  // false  ($b not yet defined)</pre></details></li>
+<li><strong>is_numeric(str)</strong>: Returns true if the input is a integer or decimal number, or 
+	a string representing an integer or decimal number (not fractions or expressions). Values that 
+	pass this can be used in calculations.
+  <details class="example"><summary>Example</summary><pre>is_numeric("3.14")  // true
+is_numeric(3.14)  // true
+is_numeric("3/4")   // false
+is_numeric("abc")   // false</pre></details></li>
+<li><strong>are_numeric(v1,v2,v3,...)</strong>: Returns true only if all arguments are numeric values or strings. Can also pass a single array.
+  <details class="example"><summary>Example</summary><pre>are_numeric(1, 2.5, 3)   // true
+are_numeric(1, "x", 3)  // false
+are_numeric([3,"3/2"])  // false</pre></details></li>
+<li><strong>is_nan(val)</strong>: Returns true if the value is NaN (not a number), such as the result of sqrt(-1). Only works on calculated values, not expression strings.
+  <details class="example"><summary>Example</summary><pre>$a = sqrt(-1)
+is_nan($a)  // true
+is_nan(5)   // false
+is_nan("sqrt(-1)")   // triggers an error; cannot use on strings</pre></details></li>
+<li><strong>is_string(str)</strong>: Returns true if the input is a string.
+  <details class="example"><summary>Example</summary><pre>is_string("3.14")  // true
+is_string(3.14)   // false
+is_string("abc")   // true</pre></details></li>
+<li><strong>scorestring($answer,$showanswer,words,$stuanswers,$thisq,[partn, highlight])</strong>: Checks whether 
+	all required words appear in a student's text answer. 
+	If they do, redefines $answer to mark the student correct and highlights the matched words in $showanswer. 
+	Set highlight to false to disable highlighting.
+  <details class="example"><summary>Example</summary><pre>$words = array("slope", "negative")
+
+// Single-part question:
+$answer,$showanswer = scorestring($answer, "", $words, $stuanswers, $thisq);
+
+// Multipart question (part 2):
+$answer,$showanswer = scorestring($answer, $showanswer, $words, $stuanswers, $thisq, 2);</pre></details></li>
+<li><strong>checkanswerformat(string, answerformat)</strong>: Checks whether a numerical expression string meets 
+	the specified answer format (e.g. "fraction", "reducedfraction", "decimal").
+  <details class="example"><summary>Example</summary><pre>checkanswerformat("3/4", "fraction")  // true
+checkanswerformat("0.75", "fraction") // false
+checkanswerformat("6/8", "reducedfraction")   // false</pre></details></li>
+<li><strong>getsigfigs(value, [expected sigfigs])</strong>: Returns the number of significant figures in value. Provide the expected count to resolve ambiguity on values like 1200.
+  <details class="example"><summary>Example</summary><pre>getsigfigs("0.0450")     // 3
+getsigfigs(0.0450)     // 2 because it's not a string so the 0 gets lost
+getsigfigs("1.234")      // 4
+getsigfigs("1200")       // 2, but is ambiguous without hint
+getsigfigs("1200", 3)    // 3  (resolves ambiguity)</pre></details></li>
+  </ul>
+</div> <!-- h2 -->
+<div class=h2>
+<h2 id="feedbackmacros">Feedback Macros</h2>
+These macros are used to select and format feedback messages to students.  They return a string which can be placed in the question text.
+<ul>
+
+<li><strong>getfeedbackbasic(correct msg, incorrect msg, $thisq, [partnum])</strong>: Returns a feedback string based on whether the question was scored correct or not. For multipart questions pass a part number (or an array of part numbers — the correct message only shows if all parts are correct).
+  <details class="example"><summary>Example</summary><pre>//single part
+$feedback = getfeedbackbasic("Great job!", "Not quite — try again.", $thisq);
+
+// Part 2 of a multipart:
+$feedback = getfeedbackbasic("Correct!", "Check your work.", $thisq, 2);
+
+// Correct message only shows when all three parts are right:
+$feedback = getfeedbackbasic("All correct!", "Review your answers.", $thisq, [0,1,2]);</pre></details></li>
+
+<li><strong>getfeedbacktxt(stuans, feedbacktxt, ans)</strong>: Returns per-choice feedback for multiple choice questions. 
+	feedbacktxt is an array whose indices correspond to the $questions array, so feedbacktxt[1] shows when 
+	the student picks $questions[1].
+  <details class="example"><summary>Example</summary><pre>$feedbacktxt = array(
+  "That's too small.",
+  "Correct!",
+  "That's too large.",
+  "Way off."
+);
+$feedback = getfeedbacktxt($stuanswers[$thisq], $feedbacktxt, $answer);</pre></details></li>
+
+<li><strong>getfeedbacktxtessay(stuans, feedbacktxt)</strong>: Returns feedbacktxt once the student has entered any response to an essay question. The answer is not evaluated — it only checks for a non-blank response.
+  <details class="example"><summary>Example</summary>
+<pre>// for part 2 of a multipart 
+$feedback = getfeedbacktxtessay(
+  getstuans($stuanswers, $thisq, 2)
+  "Thank you for your response. The key concepts to include are..."
+);</pre></details></li>
+
+<li><strong>getfeedbacktxtnumber(stuans, partialcredit, feedbacktxt, defaultfeedback, [tol])</strong>: 
+	Returns targeted feedback for numeric questions, with correct/incorrect marks based on the 
+	partialcredit.
+  <details class="example"><summary>Parameters</summary>
+  <ul><li>For Calculated questions use $stuanswersval instead of $stuanswers.</li>
+	<li>partialcredit is array(value, score, value, score, ...) where scores are in [0,1].</li>
+	<li>feedbacktxt is an array of messages corresponding to each value/score pair.</li>
+	<li>defaultfeedback shows when no value matches. </li>
+	<li>Tolerance defaults to 0.001 relative; prefix with | for absolute.</li>
+  </ul>
+  </details>
+  <details class="example"><summary>Example</summary><pre>$partialcredit = array(10, 1, 10.3, 0.5) // answer 10 = full credit, 10.3 = half credit
+$feedback = getfeedbacktxtnumber(
+  $stuanswers[$thisq],
+  $partialcredit,          
+  array("Correct!", "Close, but check your rounding."),
+  "Incorrect, the answer is 10."
+)</pre></details></li>
+
+<li><strong>getfeedbacktxtcalculated(stuans, stuansval, partialcredit, feedbacktxt, defaultfeedback, [answerformat, requiretimes, tol])</strong>: Like getfeedbacktxtnumber but for Calculated question types, supporting answerformat and requiretimes checks.
+  <details class="example"><summary>Parameters</summary>
+  <ul><li>stuans from $stuanswers[$thisq], stuansval from $stuanswersval[$thisq]</li>
+	<li>partialcredit is array(value, score, value, score, ...) where scores are in [0,1].</li>
+	<li>feedbacktxt is an array of messages corresponding to each value/score pair.</li>
+	<li>defaultfeedback shows when no value matches. </li>
+	<li>answerformat can be a single answerformat to apply to all expressions, or an array with each element applied to the corresponding expression</li>
+	<li>requiretimes can be a single requiretimes to apply to all expressions, or an array with each element applied to the corresponding expression</li>
+	<li>Tolerance defaults to 0.001 relative; prefix with | for absolute.</li>
+  </ul>
+  </details>
+  <details class="example"><summary>Example</summary><pre>// Check the answer "1/2" twice: once requiring fraction format, once without:
+$partialcredit = array("1/2", 1, "1/2", 0.5)
+$answerformat = ["fraction", ""] // different answerformat per check in $partialcredit
+$feedback = getfeedbacktxtcalculated(
+  $stuanswers[$thisq],
+  $stuanswersval[$thisq],
+  $partialcredit,
+  array("Correct!", "Right value, but give your answer as a fraction"),
+  "Incorrect",
+  $answerformat 
+)</pre></details></li>
+
+<li><strong>getfeedbacktxtnumfunc(stuans, partialcredit, feedbacktxt, defaultfeedback, [vars, requiretimes, tol, domain])</strong>: 
+	Targeted feedback for algebraic expression (numfunc) questions.
+  <details class="example"><summary>Parameters</summary>
+   <ul><li>stuans from $stuanswers[$thisq]</li>
+	<li>partialcredit is array(expr, score, expr, score, ...) where scores are in [0,1].</li>
+	<li>feedbacktxt is an array of messages corresponding to each value/score pair.</li>
+	<li>defaultfeedback shows when no value matches. </li>
+	<li>vars is a list of variables in the expressions, like "x,y" (default "x")</li>
+	<li>requiretimes can be a single requiretimes to apply to all expressions, or an array with each element applied to the corresponding expression</li>
+	<li>Tolerance defaults to 0.001 relative; prefix with | for absolute.</li>
+	<li>Set domain to limit the test domain. Defaults to "-10,10"</li>
+  </ul>
+  </details>
+  <details class="example"><summary>Example</summary><pre>$partialcredit = array("x+1", 1, "x^2+1", 0.5)
+$feedback = getfeedbacktxtnumfunc(
+  $stuanswers[$thisq],
+  $partialcredit,
+  array("Correct!", "Close, check whether that's linear or quadratic."),
+  "Incorrect, the answer is x+1."
+)</pre></details></li>
+</ul>
+</div> <!-- h2 -->
+</div> <!-- h1 -->

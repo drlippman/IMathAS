@@ -1,0 +1,2295 @@
+<div class=h1>
+<h1 id="questiontypes">Question Types</h1>
+
+The question types available are:
+
+<div class=h3>
+<h3 id="number">Number</h3>
+<p>
+The student is asked to enter a number (integer, decimal, or scientific notation).
+The answer is compared to a given tolerance.  Can also accept DNE, oo (Infinity), and
+-oo (Negative Infinity) as answers.
+</p>
+<details class="example"><summary>Examples</summary>
+<pre>
+// a question asking for the mean of 3 numbers
+$a,$b,$c = diffrands(1,20,3)
+$answer = ($a+$b+$c)/3
+
+// a rounding question 
+$a = rand(1,9) + rand(2,9)/10 + rand(5,9)/100
+$answer = round($a,1)
+$abstolerance = 0  // require an exact answer, no tolerance
+
+// a money question
+$answer = $initial*(1+$rate/100)^$years
+$reqdecimals = 2   // require accurate to cents; allows more than 2
+// $reqdecimals = "=2"  // would require exactly 2 decimals 
+
+// a list of answers 
+$answerformat = "list"
+$answer = "$root1,$root2"
+</pre></details>
+</details>
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answer = a number or calculation resulting in a number, like $answer = 5 </dt>
+	<dd>Defines the answer.  Define multiple acceptable answers in a string separated by or:  $answer = "3 or 5 or 7".
+	Alternatively, you can provide an interval notation range of
+	acceptable answers, like $answer = "(2,5]".  Providing a range will override any tolerances set.  If $answerformat is set
+	for list answers, then this should provide a list of correct answers, like $answer = "1,2,3".</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$reltolerance = a decimal value </dt>
+	<dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+	used by default.</dd>
+<dt>$abstolerance = a number </dt>
+	<dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+<dt>$reqdecimals = a number </dt>
+	<dd>Defines the minimum decimal accuracy required (ie 2 for two decimal places).  This will put a message in the answer tips stating the
+	decimals required.  If neither $abstolerance or $reltolerance is set, this will set the tolerance, otherwise the provided tolerance
+	will be used (even if it doesn't agree with the $reqdecimal setting).<br/><br/>
+	$reqdecimals = "=2" can be used to require exactly 2 decimal places in the answer, regardless of how the value rounds (so 3.5 would get marked
+	wrong when the answer is 3.50 if "=2" is used).  If you use the "=2" form, it will also round your $answer if needed for the $showanswer.
+	<br/>
+	$reqdecimals = "r2" can be used to require rounding to 2 decimal places in the answer, not checking for trailing zeros (so 3.5 would get marked
+	correct when the answer is 3.50 if "r2" is used).  If you use the "r2" form, it will also round your $answer if needed for the $showanswer.
+	<br/>When the "=2" or "r2" form is used, it overrides both $reltolerance and $abstolerance, and by default tests that the student answer exactly matches
+	the correct answer ($abstolerance=0). 
+	<br/>To override the tolerance use +- in the setting, like this:
+	<br/>$reqdecimals = "=2+-.01" checks for exactly 2 decimals, but allows the answer to have an absolute error of .01
+	<br/>$reqdecimals = "=2+-1%" checks for exactly 2 decimals, but allows the answer to have an relative error of 1% (equivalent to $reltolerance = .01)</dd>
+<dt>$reqsigfigs = a number </dt>
+	<dd>Defines the significant figure accuracy required.  Use $reqsigfigs = 2 for at least 2 sig fig accuracy, or
+	$reqsigfigs = "=2" to require exactly 2 sig figs in the answer, or $reqsigfigs = "[2,4]" to require between 2 to 4 sigfigs.  This will put also a message in the answer tips stating the
+	significant figures required.  If you use the "=2" form, it will also round your $answer if needed for the $showanswer.
+	<br/>This setting overrides both $reltolerance and $abstolerance, and by default tests that the student answer rounded to the specified sigfigs matches
+	the correct answer.  To override the tolerance use +- in the setting, like this:
+	<br/>$reqsigfigs = "=2+-.01" checks for exactly 2 sigfigs, but allows the answer to have an absolute error of .01
+	<br/>$reqsigfigs = "=2+-1%" checks for exactly 2 sigfigs, but allows the answer to have an relative error of 1% (equivalent to $reltolerance = .01)</dd>
+<dt>$answerformat = "list", "exactlist", "orderedlist", "set", "integer, "units", "percent", "nosoln", or "nosolninf"</dt>
+	<dd>
+        <ul>
+            <li>Answerformats can be combined, like $answerformat = "nosoln,list"</li>
+            <li>$answerformat = "list", "exactlist", or "orderedlist" specifies that a list of answers is expected.</li>
+            <li>If $answerformat="list", then duplicate values are ignored.</li>
+            <li>If $answerformat="exactlist", then duplicate values are not ignored.</li>
+            <li>If $answerformat="orderedlist", the list must be in the same order and contain identical counts of values.</li>
+            <li>$answerformat = "set" behaves like "list", but expects the answer list to be wrapped in curly braces as a set.</li>
+            <li>$answerformat = "integer" changes the entry hint to only indicate integers, and rejects answers that contain decimals (except it does allow 2.0 instead of 2)</li>
+            <li>$answerformat = "percent" requires entering a percent with percent sign. It will not accept .5 in place of 50% (for that, use Calculated)</li>
+			<li>$answerformat = "units" adds unit checking.  Supply the answer like <code>$answer = "3 kg/m^2"</code>.  
+                The student's answer can be in other equivalent units, so "300 cm" is considered equivalent to "3 m".
+                The answer must be in the format <code>[decimal number]*[unit]^[power]*[unit]^[power].../[unit]^[power]*[unit]^[power]...</code>, 
+                though multiplication can be implied.  Also, 'per' may be used for division of units, and 'unit squared', 'square unit',
+								'unit cubed' and 'cubic unit' may be used. Note that the units do not require mathematically-proper parens around the denominator.
+                The decimal number can include basic scientific notation in 3E5 or 3*10^5 formats. Examples: <code>4 cm</code>, and <code>3.5E4 feet per second squared</code>
+                Note that tolerances are scaled to the unit, so $answer = "3m" with $abstolerance = .1 would mean 
+                .1 meters, so "310cm" would still be within tolerance.  If $reqsigfigs is set, the specified 
+                number of sigfigs will need to be present in the student's answer, regardless of units.
+                </li>
+            <li>$answerformat = "nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". 
+                $ansprompt can override the default statements like this: $ansprompt = "One value, x=;No values;Many values"
+            </li>
+        </ul>
+    </dd>
+<dt>$requiretimes = a list, like "E,=0" </dt>
+	<dd>Adds format checking to the student's answer.  The list can include multiple checks, which come in pairs.  The
+	first is the symbol to look for.  The second describes what is acceptable.  For example, in the string shown above,
+	the symbol "E" would be required to show up exactly 0 times.<br/>
+	Be aware that if you search for "5,=1", it will match both 5 and 15 and 2.5, since all three strings contain a 5.  When
+	searching for numbers, you can avoid this by putting a "#" before the number, like "#5,=1", which would match the 5 but not 15 or 0.5.
+	Beware this type of search ignores signs.<br/>
+	You can	use just "#" in the symbol location to match any number (including decimal values); 3.2^5 would match twice.<br/>
+	You can match either of two symbols by putting || between them, like ".5||1/2,>0"<br/>
+	You can use a regular expression by putting in the symbol location "regex:expression"<br/>
+	You can put "ignore_commas,true" at the beginning of the $requiretimes to ignore commas in the answer<br/>
+	</dd>
+<dt>$requiretimeslistpart = a list, in the same format as $requiretimes </dt>
+	<dd>Similar to $requiretimes, but this check is applied to each element of the answer list when a list $answerformat is used,
+	where $requiretimes would be applied to the entire list of answers. </dd>
+<dt>$partialcredit = array(number,score,[number,score,...]) </dt>
+	<dd>Allows you to specify partial credit for other answers.  The array should be given in the form array(number,score,number,score,...), where
+	number is the value to compare to the student answer, and score is a proportion between 0 and 1 to award as partial credit.  Note this
+	currently only works for single number answers; "or" and list answers are not supported.</dd>
+<dt>$ansprompt = string </dt>
+	<dd>A string that will be displayed in front of the input box.  Example: $ansprompt="y="</dd>
+<dt>$displayformat = "alignright" </dt>
+	<dd>Aligns the text in the answer box to the right side</dd>
+<dt>$answerboxsize = number </dt>
+    <dd>Determines the number of characters space provided for entry of an answer.  Defaults to 20.</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the question input box in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to $answer.  Use this to give a detailed answer,
+	or a rounded off answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="calculated">Calculated</h3>
+<p>
+A student is asked to enter a number or a calculation, like 2/3, 5^2, or sin(2).  Can also accept DNE, oo (Infinity), and
+-oo (Negative Infinity) as answers.
+</p>
+<details class="example"><summary>Examples</summary>
+<pre>
+// an answer expecting a reduced fraction answer to a/b+c/d
+$answer = makereducedfraction($a*$d+$c*$b, $b*$d)
+$answerformat = "reducedfraction"  // check the stu answer is reduced
+
+// require two answers to x^2=$a
+$answerformat = "list"
+$answer = "sqrt($a),-sqrt($a)"
+
+// have student evaluate sin(pi/6)
+$answerformat = "notrig"  // prevents them just typing sin(pi/6)
+$answer = "1/2"
+</pre></details>
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answer = a number or calculation resulting in a number </dt>
+	<dd>Defines the answer.  Define multiple acceptable answers in a string separated by or:  $answer = "3 or 5 or 7".
+	Alternatively, you can provide an interval notation range of
+	acceptable answers, like $answer = "(2,5]".  Providing a range will override any tolerances set<br/><br/>
+	To have the answer display as a rendered expression, provide the answer as a string.  For example, if you want the answer to show as 2<sup>4</sup> then
+	you'd specify $answer = "2^4".  If you specified $answer = 2^4, the answer would display as 16.</dd>
+</dl>
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$answerformat = "fraction", or one of the other options below.</dt>
+	<dd>Specifies answer format options.  Some can be combined in a list, like this: $answerformat="nodecimal,notrig".
+	<ul>
+	<li>Base format types: only use at most one of these at a time
+		<ul>
+		<li>fraction: requires the answer to be a single fraction (like 10/6, 1/3, or 5)</li>
+		<li>reducedfraction: a reduced fraction (like 5/3 or 5)</li>
+		<li>mixednumber: a reduced mixed number (like 2 1/2 or 2_1/2, or 2/3 or 5)</li>
+		<li>mixednumberorimproper: a reduced mixed number or improper fraction (like 2 1/2 or 5/2)</li>
+		<li>sloppymixednumber: a mixed number (will take 5/2, 2 1/2, even 1 3/2)</li>
+		<li>scinot: scientific notation (like 2.3*10^4)</li>
+		<li>scinotordec: scientific notation (like 2.3*10^4) or decimal value</li>
+		<li>fracordec: a single fraction or decimal value.  Can be combined with "allowmixed" to also allow mixed numbers.</li>
+		<li>decimal: requires the answer to be an integer or decimal value</li>
+		</ul></li>
+	<li>Mix-ins:  You can add these as needed to modify what's allowed
+		<ul>
+		<li>allowunreduced: can be combined with "mixednumber" or "mixednumberorimproper" to allow unreduced fractional parts</li>
+		<li>allowxtimes: allows the use of x for multiplication (like 23x10^2 for 23*10^2), typically in combo with the "scinot" format</li>
+		<li>allowplusminus: allow use of +- in the answer. Will enable the 'list' option if not already included.</li>
+        <li>nodecimal: require an answer without decimals (also disallows 10^-2 and 3E-2)</li>
+		<li>notrig: require an answer without trig functions (sin,cos,tan,sec,csc,cot)</li>
+        <li>allowmixed: will enable support for mixed numbers (like 2 1/2) in answers</li>
+        <li>allowdegrees: will enable the use of the degree symbol to designate degrees, so sin(30degree)=1/2.</li>
+		<li>noval: tells the answer preview to not compute a decimal equivalent (deprecated - this option is now enabled by default)</li>
+        <li>showval: tells the answer preview to display a decimal equivalent</li>
+        <li>sameform: requires the student's answer be in the "same form" as the correct answer. This means 
+            exactly the same, except for commutation of addition and multiplication, multiplication by 1,
+            implicit multiplication, and extra parentheses. Use with caution.</li>
+        </li>
+		</ul></li>
+	<li>List options: only use at most one of these at a time
+		<ul>
+		<li>list:  a list of answers is expected - ignores duplicate values (1,1,2 is equivalent to 1,2)</li>
+		<li>exactlist: a list of answers is expected - does not ignore duplicates</li>
+		<li>orderedlist: a list of answers is expected - order is important, and duplicates are not ignored</li>
+		</ul></li>
+	<li>Special options:
+		<ul>
+		<li>nosoln: adds radio buttons for "no solutions". Use $answer="DNE" if the answer is no solutions.</li>
+		<li>nosolninf: adds radio buttons for "no solutions" and "infinite solutions".  Use $answer="DNE" or $answer="oo" respectively if needed.</li>
+		<li>To override the default "no solutions" and "infinite solutions" wording, you can define $ansprompt as a list of semicolon-delimited strings
+		    to override the default wording.  For example, <br/><code>$ansprompt = "One value, x=;No values;Many values"</code></li>
+		</ul></li>
+	</ul>
+	</dd>
+<dt>$formatfeedbackon = true</dt>
+	<dd>Turns on "right answer, wrong format" feedback on the question</dd>
+<dt>$reltolerance = a decimal value </dt>
+	<dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+	used by default.</dd>
+<dt>$abstolerance = a number </dt>
+	<dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+<dt>$reqdecimals = a number </dt>
+	<dd>Defines the decimal accuracy required (ie 2 for two decimal places).  This will put a message in the answer tips stating the
+	decimals required.  If neither $abstolerance or $reltolerance is set, this will set the tolerance, otherwise the provided tolerance
+	will be used (even if it doesn't agree with the $reqdecimal setting).</dd>
+<dt>$reqsigfigs = a number </dt>
+	<dd>Defines the significant figure accuracy required.  Only valid for "decimal", "scinot", and "scinotordec" $answerformat options.
+	Use $reqsigfigs = 2 for at least 2 sig fig accuracy, or
+	$reqsigfigs = "=2" to require exactly 2 sig figs in the answer, or $reqsigfigs = "[2,4]" to require 2 to 4 sigfigs.  This will put also a message in the answer tips stating the
+	significant figures required.  If you use the "=2" form, it will also round your $answer if needed for the $showanswer.
+	<br/>This setting overrides both $reltolerance and $abstolerance, and by default tests that the student answer rounded to the specified sigfigs matches
+	the correct answer.  To override the tolerance use +- in the setting, like this:
+	<br/>$reqsigfigs = "=2+-.01" checks for exactly 2 sigfigs, but allows the answer to have an absolute error of .01
+	<br/>$reqsigfigs = "=2+-1%" checks for exactly 2 sigfigs, but allows the answer to have an relative error of 1% (equivalent to $reltolerance = .01)</dd>
+
+<dt>$requiretimes = a list, like "^,=3,cos,&lt;2" </dt>
+	<dd>Adds format checking to the student's answer.  The list can include multiple checks, which come in pairs.  The
+	first is the symbol to look for.  The second describes what is acceptable.  For example, in the string shown above,
+	the symbol "^" would be required to show up exactly 3 times, and "cos" would be required to show up less than 2 times. <br/>
+	Be aware that if you search for "5,=1", it will match both 5 and 15 and 2.5, since all three strings contain a 5.  When
+	searching for numbers, you can avoid this by putting a "#" before the number, like "#5,=1", which would match the 5 but not 15 or 0.5.
+	Beware this type of search ignores signs.<br/>
+	You can	use just "#" in the symbol location to match any number (including decimal values); 3.2^5 would match twice.<br/>
+	You can match either of two symbols by putting || between them, like ".5||1/2,>0"<br/>
+	You can use a regular expression by putting in the symbol location "regex:expression"<br/>
+	You can put "ignore_commas,true" at the beginning of the $requiretimes to ignore commas in the answer<br/>
+	You can put "ignore_spaces,true" at the beginning of the $requiretimes to ignore spaces in the answer<br/>
+    You can put "ignore_symbol,$" (or some symbol other than $) at the beginning of the $requiretimes to ignore that symbol in the answer
+	</dd>
+<dt>$requiretimeslistpart = a list, in the same format as $requiretimes </dt>
+	<dd>Similar to $requiretimes, but this check is applied to each element of the answer list when a list $answerformat is used,
+	where $requiretimes would be applied to the entire list of answers.  To apply different $requiretimes to each element of the $answer list, separate
+	them with semicolons, like "pi,=1;/,=1;;"</dd>
+<dt>$partialcredit = array(answer,score,[answer,score,...]) </dt>
+	<dd>Allows you to specify partial credit for other answers.  The array should be given in the form 
+        array(answer,score,answer,score,...), where	answer is the numerical or string expression to compare to the student answer, 
+        and score is a proportion between 0 and 1 to award as partial credit.  Note this
+        currently only works for single answers; "or" answers and lists are not supported. If needed, 
+		you can make $requiretimes and/or $answerformat an array, with the first entry to be applied to the $answer, 
+	    and subsequent entries to apply to the $partialcredit answers.</dd>
+<dt>$ansprompt = string </dt>
+	<dd>A string that will be displayed in front of the input box.  Example: $ansprompt="y="</dd>
+<dt>$answerboxsize = number </dt>
+	<dd>Determines the number of characters space provided for entry of an answer.  Defaults to 20.</dd>
+<dt>$hidepreview = true </dt>
+	<dd>Hides the Preview button.  Could be useful in multipart questions, or if you're only asking for a simple
+    response, like a fraction</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the question input box in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to $answer.  Use this to give a detailed answer,
+	or a rounded off answer.</dd>
+<dt>$previewloc (In Question Text)</dt>
+	<dd>Where you want the preview button to be located.  Defaults to after the entry box if not placed in question text.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="multiple-choice">Multiple-Choice</h3>
+
+<p>A student is asked to select the correct answer from those given.  The order
+of choices is automatically randomized.</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// select the what function to use
+$questions = ['sin','cos','tan']
+$answer = 0  // index 0, so the answer is 'sin'
+
+// define one option at a time 
+$questions[0] = "There is exactly one solution"
+$questions[1] = "There are no solutions"
+$questions[2] = "There are infinitely many solutions"
+$answer = 1  // index 1: There are no solutions 
+$noshuffle = "all"  // don't shuffle option order
+
+// Make a dropdown for completing an expression 
+$questions = ['&amp;gt;','&amp;lt;','=']
+$answer = 0
+$displayformat = "select" // display as drop-down
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$questions (or $choices) = an array of choices </dt>
+	<dd>Defines the choices.  If you use $choices, don't define $questions</dd>
+<dt>$answer = the <em>index</em> into $questions that contains the correct answer </dt>
+	<dd>Defines the answer.  Remember that arrays are zero-indexed, so if $questions = array("correct","wrong","wrong"),
+	then $answer=0.  Define multiple acceptable answer indices in a string separated by or:  $answer = "0 or 1". </dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$displayformat = "horiz", "select", "2column, "3column", or "inline" </dt>
+	<dd>Will lay out the choices horizontally, as a select box, in multiple columns, or inline with text rather than using the default vertical layout</dd>
+<dt>$noshuffle = "all" or "last" or "last2"</dt>
+	<dd>If $noshuffle="all", then the $questions array will not be randomized (shuffled).  If $noshuffle = "last", then the $questions
+	array will be randomized, except for the last element.  This is for options like "None of the above".
+	You can use "last2" or "last3" to randomize all but the last 2 or 3 elements.</dd>
+<dt>$partialcredit = array(index,score,[index,score,...]) </dt>
+	<dd>Allows you to specify partial credit for other answers.  The array should be given in the form array(index,score,index,score,...), where
+	index is the index in $questions, and score is a proportion between 0 and 1 to award as partial credit.  For example, if $answer = 0
+	and $partialcredit = array(2,.3), then the student would get full credit for selecting the item corresponding with $questions[0], and 30% credit
+	for selecting the item corresponding with $questions[2].  All other answers would receive 0 credit.</dd>
+<dt>$questionstem = string</dt>
+	<dd>A string that will be displayed before the choices and be associated as the question stem. This can contain 
+		math but should not contain fancier stuff like graphs, tables, lists, etc.
+	</dd>
+<dt>data-stem (In Question Text)</dt>
+	<dd>An alternative to $questionstem. To associate the question stem with the choice list for screenreader users, add a <code>data-stem</code>
+	attribute to the HTML element containing the stem, like <code>&lt;p data-stem&gt;Which of these is ...&lt;/p&gt;</code>.
+	In a multipart question, give the part index: <code>&lt;p data-stem="2"&gt;</code>, or a space-separated list
+	of indexes if the stem applies to several parts.  Do not put the $answerbox inside the stem element.</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$ansprompt = string</dt>
+    <dd>When $displayformat = "select" is used, this allows you to override the default "Select an answer" text 
+        that displays. Do not use this unless there's a really strong reason to.
+    </dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the choice list in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+	Use this to substitute a detailed answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="multiple-answer">Multiple-Answer</h3>
+
+<p>A student is asked to select all the choices given that are correct.  The order
+of choices is automatically randomized.</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// select all the functions with period 2pi 
+$questions = ['sin','cos','tan']
+$answers = "0,1"  // indexes 0 and 1 are both correct
+</pre></details>
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$questions (or $choices)= an array of questions </dt>
+	<dd>Defines the choices.  If you use $choices, don't define $questions</dd>
+<dt>$answers = a list of the <em>indexes</em> into $questions that contain the correct answer </dt>
+	<dd>Defines the answers.  Remember that arrays are zero-indexed, if $questions = array("correct","correct","wrong"),
+    then $answers="0,1". Or there are more than one correct combination, separate with or, like 
+    $answers = "0,1 or 0,3"</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$scoremethod = "answers" or "allornothing" or "takeanything" </dt>
+	<dd>By default, the total points possible are divided by the number of questions, and partial credit is lost for each
+	correct answer missed and each wrong answer selected.  If $scoremethod="answers" is set, then the total points
+	possible are divided by the number of answers (tougher grading scheme).  If $scoremethod="allornothing", then the
+    student will only get credit if every piece is correct (no partial credit).
+    if $scoremethod="takeanything", full credit will be given for any response.</dd>
+<dt>$displayformat = "horiz", "2column, "3column", or "inline" </dt>
+	<dd>Will lay out the choices horizontally, in multiple columns, or inline with text rather than using the default vertical layout</dd>
+<dt>$noshuffle = "all" or "last" </dt>
+	<dd>If $noshuffle="all", then the $questions array will not be randomized (shuffled). 
+        If $noshuffle="last", then the last element of $questions will not be randomized (shuffled) but the others will.
+    </dd>
+<dt>$answerformat = "addnone" </dt>
+	<dd>Adds "None of these" to the options. This is added automatically if <code>$answers=""</code>, and you can 
+        add "None of these" yourself to <code>$questions</code>, but this provides another way to always include the 
+        "None of these" option.</dd>
+<dt>$questionstem = string</dt>
+	<dd>A string that will be displayed before the choices and be associated as the question stem. This can contain 
+		math but should not contain fancier stuff like graphs, tables, lists, etc.
+	</dd>
+<dt>data-stem (In Question Text)</dt>
+	<dd>An alternative to $questionstem. To associate the question stem with the choice list for screenreader users, add a <code>data-stem</code>
+	attribute to the HTML element containing the stem, like <code>&lt;p data-stem&gt;Which of these is ...&lt;/p&gt;</code>.
+	In a multipart question, give the part index: <code>&lt;p data-stem="2"&gt;</code>, or a space-separated list
+	of indexes if the stem applies to several parts.  Do not put the $answerbox inside the stem element.</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the choice list in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to the text of the correct answers.
+	Use this to substitute a detailed answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="matching">Matching</h3>
+
+<p>A student is asked to match answers with questions</p>
+<details class="example"><summary>Examples</summary>
+<pre>
+// match each function with its derivative
+$questions = ['sin(x)','cos(x)','x^2','e^x']
+$answers = ['cos(x)','-sin(x)','2x','e^x']
+
+// matchlist when one answer matches with multiple questions 
+$questions=array("34","`2/3`","3+4i")
+$answers=array("real","complex")
+$matchlist = "0,0,1"
+$displayformat = "select" // puts the $answers in dropdowns next to each $question
+</pre></details>
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$questions = an array of questions </dt>
+	<dd>Defines the questions - these will be on the left with entry boxes</dd>
+<dt>$answers = an array of answers </dt>
+	<dd>Defines the answers - these will be on the right and lettered</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$matchlist = a list of the <em>indexes</em> into $answers that contain the match to each question. </dt>
+	<dd>Defines correct matches.  By default, it is assumed that each element of $questions is matched one-to-one with the
+	    corresponding element of $answers (in other words, that $answers[0] is the answer to $questions[0]).<br/>  $matchlist allows
+	    you to define one-to-many matches.  Example:  if $questions=array("cat","dog","quartz") and
+	    $answers=array("animal","mineral"), then $matchlist = "0,0,1"</dd>
+<dt>$questiontitle = string </dt>
+	<dd>Displays a title above the list of questions.  For example, if $questions was a list of
+	states, then $questiontitle="States" would be appropriate</dd>
+<dt>$answertitle = string </dt>
+	<dd>Displays a title above the list of answers</dd>
+<dt>$noshuffle = "questions" or "answers"</dt>
+	<dd>Retains original order of questions or answers, and only shuffles the other.  By default, both lists are shuffled</dd>
+<dt>$displayformat = "select" or "2columnselect"</dt>
+	<dd>Only displays the $questions, with select boxes next to each containing the $answers.  This should only be used with
+    pure text $answers.</dd>
+<dt>$scoremethod = "allornothing" </dt>
+	<dd>Setting "allornothing" will mean no partial credit is given, and the student must match all parts 
+        correctly to get credit.</dd>
+<dt>$questionstem = string</dt>
+	<dd>A string that will be displayed before the choices and be associated as the question stem. This can contain 
+		math but should not contain fancier stuff like graphs, tables, lists, etc.
+	</dd>
+<dt>data-stem (In Question Text)</dt>
+	<dd>An alternative to $questionstem. To associate the question stem with the choice list for screenreader users, add a <code>data-stem</code>
+	attribute to the HTML element containing the stem, like <code>&lt;p data-stem&gt;Which of these is ...&lt;/p&gt;</code>.
+	In a multipart question, give the part index: <code>&lt;p data-stem="2"&gt;</code>, or a space-separated list
+	of indexes if the stem applies to several parts.  Do not put the $answerbox inside the stem element.</dd>
+<dt>$ansprompt = string</dt>
+    <dd>This allows you to override the default "-" that displays in the dropdowns when no selection 
+    has been made, for example to replace it with "?". 
+    It's recommended to not use this unless there's a really strong reason to.
+    </dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place matching questions and answers in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to the list of correct matches.
+	Use this to substitute a detailed answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="function">Function (Algebraic Expression/Equation)</h3>
+
+<p>A student is asked to enter a function (algebraic expression or equation).</p>
+<details class="example"><summary>Examples</summary>
+<pre>
+// basic expression in x. System will accept anything algebraically equivalent
+$answer = "$a(x-$h)^$k"
+
+// an equation answer 
+$variables = "x,y"
+$answerformat = "equation"
+$answer = "y=$m x + $b"
+
+// multiple expressions 
+$answerformat = "list"
+$answer = "x+$a,x+$b"
+
+// require "same form" 
+$variables = "t"
+$answer = "$g(t-$a)(t-$b)"
+$answerformat = "sameform"
+
+// check for something specific in answer 
+$answer = "$a(x-$b)^2+$c"
+// make sure there 1 $a and 0 sqrt in the student answer
+$requiretimes = "#$a,=1,sqrt,=0" 
+
+// specify domain, to prevent evaluation issues 
+$answer = "sqrt(x-$a)"
+$domain = "$a,$a+10"
+
+// calc integral answer; allow anything +c 
+$answer = "x^3+4"
+$answerformat = "toconst"
+</pre></details>
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answer = string </dt>
+	<dd>Defines the answer function, entered as a string.  For example, $answer="2sin(x)".  You can
+	specify multiple acceptable answers by separating with "or", like $answer="x^2 or x^4"<br/>
+	Note: The system will accept any algebraically equivalent answer. To only allow answers of a
+	specific format, you'll also need to define $requiretimes (see below).</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$variables = string </dt>
+	<dd>A list of all variables in the function (including letters representing constants).  Defaults to "x".  Can use
+	"f()" to indicate a symbol represents a function.</dd>
+<dt>$domain = "inputmin,inputmax" </dt>
+	<dd>Defines the domain on which to compare the given answer and correct answer functions.  The same domain
+	applies to all variables.  An option third list element "integers" can be given, which limits the domain to integer
+	values.  The domain defaults to real numbers from -10 to 10.  If using multiple variables, can extend domain to
+	define domain for each variable separately.  Example: $variables = "x,y"; $domain = "0,5,20,25"</dd>
+<dt>$requiretimes = a list, like "^,=3,cos,&lt;2" </dt>
+	<dd>Adds format checking to the student's answer.  The list can include multiple checks, which come in pairs.  The
+	first is the symbol to look for.  The second describes what is acceptable.  For example, in the string shown above,
+	the symbol "^" would be required to show up exactly 3 times, and "cos" would be required to show up less than 2 times.  You can
+	use "#" in the symbol location to match any number (including decimal values); 3.2x+42y would match twice.<br/>
+	You can use a regular expression by putting in the symbol location "regex:expression"<br/>
+	You can match either of two symbols by putting || between them, like "x^-3||/x^3,>0"<br/>
+	Include "ignore_case,false" to make the search case sensitive.<br/>
+    You can put "ignore_spaces,true" at the beginning of the $requiretimes to ignore spaces in the answer<br/>
+	Include "ignore_symbol,$" (or some symbol other than $) at the beginning of the $requiretimes to ignore that symbol in the answer<br/>
+	Note that commas are ignored by default with Function type, and a basic exponent like x^(-3) is converted to x^-3 before the check.</dd>
+<dt>$answerformat = "equation" or "inequality" or "doubleinequality" or "generalcomplex" or "toconst" or "scalarmult" or "nosoln" or "nosolninf" or "sameform" or "list" or "casesensitivevars" (can combine, like "equation,nosoln")</dt>
+	<dd>By default, the student answer is expected to be an expression, and be equivalent (at points) to the specified answer.  This option changes
+	this behavior.<br/>
+	"equation": Specifies that the answer expected is an equation rather than an expression.  The given
+	answer should also be an equation.  Be sure to specify all variables in the equation in $variables.  This may fail
+	on equations that are near zero for most values of the input; this can often be overcome by changing the $domain<br/>
+	"inequality": Specifies that the answer is expected to be an inequality rather than an expression.
+	The given answers should also be an inequality.  Be sure to specify all variables in the equation in $variables.  This may fail
+    on equations that are near zero for most values of the input; this can often be overcome by changing the $domain<br/>
+	"doubleinequality": Specifies that the answer is expected to be a compound inequality like 3&lt;2x+3&le;5 rather than an expression.
+	The given answers should also be a compound inequality.<br/>
+    "generalcomplex": Specifies the answer is a complex function, involving i.<br/>
+    "list": Allow a list of expressions or equations to be entered. Does not ignore duplicates. You cannot
+       use this in combination with $partialcredit.  $requiretimes will apply to each element of the list.<br/>
+	"toconst": Specifies that the answer provided by the student is allowed to differ from the specified answer by a constant
+	for all inputs.  Appropriate for comparing antiderivatives.  This may fail on expressions that evaluate to very large
+    values or raise numbers to very large powers.<br/>
+    "scalarmult": Specifies that the answer provided by the student is allowed to differ from the specified answer by a 
+    scalar multiple.<br/>
+    "allowplusminus": allow use of +- in the answer. Will enable the 'list' option if not already included.<br/>
+	"nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions".
+	$ansprompt can override the default statements like this:
+    $ansprompt = "One function, f(x)=;No such function exists" <br/>
+    "sameform": requires the student's answer be in the "same form" as the correct answer. This means 
+        exactly the same, except for commutation of addition and multiplication, multiplication by 1,
+        implicit multiplication, and extra parentheses. (2x-3)(5-x) would be "sameform" as (-1x+5)(2*x-3), 
+        but 2/4x and 1/2x and 0.5x would not be "sameform". Use with caution.<br/>
+	"casesensitivevars": By default answers with incorrect case variables (like X instead of x) will be accepted. 
+	   Add this option to not ignore case on variables.
+    </dd>
+<dt>$partialcredit = array(string,score,[string,score,...]) </dt>
+	<dd>Allows you to specify partial credit for other answers.  The array should be given in the form 
+        array(string,score,string,score,...), where	string is the expression to compare to the student answer, 
+        and score is a proportion between 0 and 1 to award as partial credit.  Note this
+        currently only works for single expression answers; "or" answers are not supported.</dd>
+<dt>$formatfeedbackon = true</dt>
+	<dd>Turns on "right answer, wrong format" feedback on the question</dd>
+<dt>$reltolerance = a decimal value </dt>
+	<dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+	used by default.</dd>
+<dt>$abstolerance = a number </dt>
+	<dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+<dt>$ansprompt = string </dt>
+	<dd>A string that will be displayed in front of the input box.  Example: $ansprompt="y="</dd>
+<dt>$answerboxsize = number </dt>
+	<dd>Determines the number of characters space provided for entry of an answer.  Defaults to 20.</dd>
+<dt>$hidepreview = true </dt>
+	<dd>Hides the Preview button.  Could be useful in multipart questions, but generally not recommended</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the question input box in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to makeprettydisp($answer).  </dd>
+<dt>$previewloc (In Question Text)</dt>
+	<dd>Where you want the preview button to be located.  Defaults to after the entry box if not placed in question text.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="string">String</h3>
+
+<p>A student is asked to enter a string (a word or list of letters).</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// basic vocab question 
+$answer = "categorical"
+
+// scoring logic expressions
+$variables = "p,q"
+$answer = "p vv q"
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answer = a string </dt>
+	<dd>Defines the answer.  Multiple acceptable answers can be entered using "or".  Example: $answer = "dog or cat"</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$strflags = string of flags, like "ignore_case=1,trim_whitespace=0" </dt>
+	<dd>Determines how the string will be compared.  Set to 1 to turn on, 0 for off.  Flags are:
+		<ul>
+		<li>ignore_case: ignores capitol/lowercase differences</li>
+		<li>trim_whitespace: trims leading and ending whitespace (spaces)</li>
+		<li>compress_whitespace: compresses multiple spaces to one space and trims</li>
+		<li>remove_whitespace: removes all whitespace (spaces)</li>
+		<li>ignore_order: treats ABC and CBA as equivalent</li>
+		<li>ignore_commas: removes commas</li>
+		<li>partial_credit: awards partial credit based on Levenshtein distance between strings</li>
+        <li>all_words: gives credit the student answer contains a list of key words.  $answer 
+            should provide a comma-separated list of words to look for, and partial credit 
+            will be given for each word found. Cannot be combined 
+            with $answerformat="list" or $partialcredit.
+        </li>
+		<li>allow_diff=n: gives full credit for answers with Levenshtein distance between strings &le; n </li>
+		<li>in_answer: gives credit if $answer is contained anywhere in the student answer</li>
+		<li>regex: interprets $answer as a <a href="https://www.youtube.com/watch?v=c-Ov1JUMDv4">regular expression</a> (pattern) to evaluate the student's answer.  For example, $answer="cost.*increas" will give credit if the word <em>cost</em> appears before <em>increas</em> in the student's answer.  $answer="increas|ris" will accept any of the following: <em>increas</em>ing, <em>increas</em>es, <em>ris</em>ing, or <em>ris</em>en etc.</li>
+		<li>special_or: use <strong>*or*</strong> for separating answers rather than <strong>or</strong>.</li>
+		<li>ignore_symbol=sym: Unlike the other flags, this is not an on/off flag. Set this equal to a symbol to ignore that
+		    symbol in student answers.  This flag can be used multiple times with different symbols.</li>
+		</ul>
+		By default, compress_whitespace and ignore_case are On.  Only one of
+		partial_credit, allow_diff, in_answer or regex may be used at a time.</dd>
+<dt>$scoremethod = "takeanything" or "takeanythingorblank", "default", or "submitblank"</dt>
+	<dd>"takeanything" or "takeanythingorblank" sets the problem to give full credit
+		for any answer.  "takeanythingorblank" also counts blank answers as correct.
+	  "submitblank" will cause blank answers to get submitted for scoring (new system only).
+	  "default" can be used with "logic" or "setexp" is used for $answerformat to bypass the 
+	  special set/logic scoring and use the default string scoring instead.</dd>
+<dt>$answerformat = "list" or "logic" or "setexp" </dt>
+	<dd>"list" specifies that a list of answers is expected.  Renders ignore_commas unnecessary.  Cannot be used with
+    partial_credit flag.  Duplicates are not ignored. <br><br>
+    "logic" enables a separate grading algorithm for logic statements, ignoring $strflags.  The $answer 
+    should be given using vv for or, ^^ for and, neg for not, xor for exclusive or, =&gt; for conditional, and &lt;=&gt; for biconditional.
+    Parens are supported, but no other symbols.  The variables used in the logic expression must be declared by 
+    defining $variables.<br><br>
+	"setexp" enables a separate grading algorithm for set expression statements, ignoring $strflags. The $answer should be given using
+	 'nn' for intersection, 'uu' for union, '-' for set difference, '^c' for set complement, and 'oplus' for symmetric difference.</dd>
+<dt>$partialcredit = array(string,score,[string,score,...]) </dt>
+     <dd>Allows you to specify partial credit for other answers.  The array should be 
+     given in the form array(string,score,string,score,...), where
+     string is the value to compare to the student answer, and score is a proportion 
+     between 0 and 1 to award as partial credit.  Note this only works for single 
+     string answers; list answers and "all_words" are not supported.</dd>
+ <dt>$ansprompt = string </dt>
+<dt>$displayformat = "usepreview" or "typeahead" or "usepreviewnomq"</dt>
+    <dd>"usepreview" enables mathquill entry for mathematical answers.<br/>
+        "usepreviewnomq" adds a preview button for previewing mathematical answers in asciimath.<br/>
+	"typeahead" will enable an auto-suggest list of options once the student has typed at least
+	two letters of the word.  Provide the auto-suggest list in the variable $questions.
+    </dd>
+<dt>$variables</dt>
+    <dd>When $answerformat="logic" or "setexp" is used, define the $variables in the logic statement, like "p,q"</dd>
+<dt>$requiretimes = a list, like "^,=3,cos,&lt;2" </dt>
+	<dd>Adds format checking to the student's answer.  Usually not needed for string questions, but can 
+        be useful when the "logic" or "setexp" answerformat is used. The list can include multiple checks, 
+        which come in pairs.  The first is the symbol to look for.  The second describes what is 
+        acceptable.  For example, in the string shown above, the symbol "^" would be required to show 
+        up exactly 3 times, and "cos" would be required to show up less than 2 times. </dd>
+<dt>$ansprompt = string </dt>
+	<dd>A string that will be displayed in front of the input box.  Example: $ansprompt="type: "</dd>
+<dt>$answerboxsize = number </dt>
+	<dd>Determines the number of characters space provided for entry of an answer.  Defaults to 20.</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the answer entry box in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+	Use this to substitute a detailed answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="essay">Essay</h3>
+
+<p>A student is asked to enter a free-response answer.  <strong>The essay type is not automatically graded</strong>.</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// enable the text editor on the essay box
+$answerformat = "editor"
+
+// give credit for any non-blank answer 
+$scoremethod = "takeanything"
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<p>
+None - the essay type is not computer graded.
+</p>
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$answerboxsize = "rows" or $answerboxsize = "rows,columns" </dt>
+	<dd>Determines size of space provided for entry of an answer.  Defaults to 5 rows, 50 columns.</dd>
+<dt>$displayformat = "editor" or "editornopaste" or "pre" </dt>
+	<dd>"editor" to use the rich text editor for the essay answer box, or "editornopaste" for the rich text editor with paste disabled.<br>
+    "pre" to use standard text entry, and to display in gradebook as preformatted text.</dd>
+<dt>$scoremethod = "takeanything" or "takeanythingorblank" or "nomanual"</dt>
+	<dd>The first two sets the problem to give full credit for any answer.  The second also counts
+	blank answers as correct.  The "nomanual" option will give no credit for any answer, but doesn't 
+    mark the question as needing manual grading.</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the essay box in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+	Use this to substitute a detailed answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="draw">Drawing</h3>
+
+<p>
+Drawing questions require the student to draw one or more lines/curves or dots.
+Dots are graded right/wrong.  Lines/curves are graded based on the deviation of the
+drawn line from the correct line.
+</p>
+<p>
+For help generating a grid, selecting tools, and formatting answers, you can use the 
+<a href="docs/helpers/drawinghelper.html" target="_blank">drawing answer helper tool</a>.
+</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// have students graph a parabola on a standard grid
+$answerformat = "twopoint"
+$snaptogrid = 0.5
+$answers = "$a(x-$h)^2+$k"
+
+// have students graph an exponential on a modified grid 
+$grid = "-2,10,-2,10"
+$answerformat = "twopoint,exp,genexp,log,genlog"
+$answers = "$a*$b^x"
+$snaptogrid = 0.25
+
+// have students draw a tangent line to a drawn parab 
+$answerformat = "twopoint,line"
+$background = "x^2,red"
+$answers = "2x-1"
+$snaptogrid = 0.5
+
+// have students plot points in the first quadrant
+$grid = "0:-1,10,0:-10,100,2,10"
+$answerformat = "twopoint,dot"
+$answers = ["$x1,$y1","$x2,$y2"]
+$snaptogrid = "1:5"
+
+// graph on a number line 
+loadlibrary("interval")
+$answerformat = "numberline"
+$answers = intervalstodraw("(-2,3]")
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answers = a string or array of strings describing the points or curves to be drawn </dt>
+	<dd>Curves:  "f(x)" like "x^2+3".<br/>
+	    Line segments or rays: "f(x),xmin,xmax", like "x+1,-3,2" or "x+1,-oo,3"<br/>
+        Dots:  "x,y" for closed dots, "x,y,open" for open dots, like "2,3"<br/>
+        See below for additional entry formats for other curves when using "twopoint" drawing.<br/>
+        When using twopoint drawing, you can preface an answer with "optional", like "optional,2,3", to 
+        indicate that drawing element is not required, but shouldn't mark down the score if present.
+    </dd>
+</dl>
+
+<p><strong>Recommended Variables</strong></p>
+<dl>
+<dt>$answerformat = "twopoint", "polygon", "inequality", "numberline", "freehand", or (for the older tools), "line,lineseg,dot,opendot" </dt>
+	<dd>Limits the drawing tools available to students.  Defaults to the older drawing tools "line,dot,opendot".
+	    <p>$answerformat="twopoint" will use a different set of drawing tools for specific shapes that all use two
+	    control points to define the shape. It is strongly recommended you use these instead of the older tools.</p>
+	      <ul>
+	        <li>$answerformat="twopoint" will use a default tool set of line, parabola, absolute value, circle, and dot tools</li>
+	        <li>You can limit or expand the tools by specifying them: e.g. $answerformat = "twopoint,line,parab".  Valid values are:
+	        	<ul>
+	        	<li>line (lines)</li>
+				<li>dashedline (dashed lines)</li>
+	        	<li>lineseg (line segment)</li>
+	        	<li>ray (rays)</li>
+	        	<li>parab (vertical parabolas)</li>
+	        	<li>horizparab (horizontal parabolas)</li>
+                <li>halfparab (half a vertical parabola)</li>
+				<li>3pointparab (parabola given 3 points)</li>
+	        	<li>cubic (a(x-h)^3+k style cubics)</li>
+	        	<li>abs (absolute value)</li>
+	        	<li>circle (circles)</li>
+	        	<li>dot (closed dots)</li>
+                <li>opendot (open dots)</li>
+	        	<li>sqrt (square root)</li>
+	        	<li>cuberoot (cube root)</li>
+	        	<li>trig (sin and cos)</li>
+				<li>tan (tan and cot function)</li>
+				<li>sec (sec and csc function)</li>
+	        	<li>vector (position or displacement vectors)</li>
+	        	<li>exp (exponential with horizontal asymptote at y=0)</li>
+	        	<li>genexp (exponential with any horizontal asymptote)</li>
+	        	<li>log (logarithm with vertical asymptote at x=0)</li>
+	        	<li>genlog (logarithm with any vertical asymptote)</li>
+	        	<li>rational (linear/linear rational)</li>
+	        	<li>ellipse (ellipses)</li>
+	        	<li>hyperbola (vertical or horizontal hyperbolas)</li>
+				<li>rect (rectangles)</li>
+				<li>trapapprox (trapezoidal approximations)</li>
+				<li>squaredot,triangledot (single point markers)</li>
+	        	</ul></li>
+	        <li>For lines, vertical parabolas, absolute values, square roots, cubics, cuberoots, sines, cosines, exponentials, logs, and rationals (linear/linear only) give $answers as a function of x, like "2(x-1)^2+3"</li>
+	        <li>For line segments and rays, given $answers as a function with domain, like "2x+4,-oo,3", or for vertical line segments use x= and give the range, like "x=4,-2,3"</li>
+	        <li>For dashed lines, give $answers as "dashedline,function" like "dashedline,2/3x+4"</li>
+			<li>For dots give $answers as "x,y", or "x,y,open" for open dots</li>
+			<li>For squaredot and triangledot markers, give $answers as "x,y,square" or "x,y,triangle"</li>
+	        <li>For circles, give $answers as "circle,x,y,radius", like "circle,2,-1,3".</li>
+	        <li>For ellipses, give $answers as "ellipse,x,y,x_radius,y_radius", like "ellipse,1,2,4,2"</li>
+	        <li>For hyperbolas of form (x-h)^2/a^2-(y-k)^2/b^2=1, give $answers as "horizhyperbola,h,k,a,b"</li>
+	        <li>For hyperbolas of form (y-k)^2/a^2-(x-h)^2/b^2=1, give $answers as "verthyperbola,h,k,a,b"</li>
+	        <li>For horizontal parabolas give $answers as "x=equation", like "x=2(y-1)^2-3".</li>
+            <li>For half parabolas give $answers as "equation,>xvertex", like "(x-1)^2-3,>1". Note only half parabolas are supported, not 
+                arbitrary segments.
+            </li>
+			<li>For rectangles, give $answers as "rect,x1,y1,x2,y2", providing two diagonal corners.</li>
+			<li>For trapezoidal approximations, give $answers as "trapapprox,x1,y1,x2,y2", providing two corners of the trapzezoid; the other two corners will be on the x-axis.</li>
+	        <li>For vertical lines give $answers as "x=number", like "x=3".</li>
+	        <li>For vectors, give $answers as "vector, x_start, y_start, x_end, y_end" for position vectors, or "vector, dx, dy" for displacement vectors. 
+                Note you can use $scoremethod to change how vectors are scored.
+            </li>
+	      </ul>
+	    <p>Add "piecewise" to a twopoint $answerformat, like "twopoint,line,parab,piecewise", to add closed and open endpoint tools for drawing
+	       piecewise functions. Students draw a curve, then use an endpoint tool to restrict its domain, with an endpoint dot. This works for
+	       lines, parabolas, half parabolas, cubics, square roots, cube roots, absolute values, rationals, exponentials, logs, and trig curves.
+	       Give $answers for a restricted curve as a function with domain, like "x^2,-2,1" or "x^2,-oo,1", and give each endpoint as a
+	       dot, like "-2,4" for a closed endpoint and "1,1,open" for an open one. Bounds outside the graphing window are treated as unbounded, and a bound
+	       at the start of a square root is optional for the student. Curves given without a domain must be drawn unrestricted.
+	       As a shortcut, give the domain in interval notation, like "x^2,[-2,1)" or "x+1,(-oo,3]", which gives both the restricted curve
+	       and its endpoint dots. An endpoint is left unbounded, with no dot, if it is outside the graphing window or the curve is undefined
+	       or off the window there. Interval notation can also be used for line segments and rays in twopoint without piecewise, like "x+1,[3,5)",
+	       and for vertical lines, like "x=2,[-1,3)".</p>
+	    <p>$answerformat = "polygon" can be used for drawing a single polygon; give $answer as array of points in order joined with edges.</p>
+	    <p> $answerformat = "closedpolygon" can be used for drawing a single polygon that is closed; the enclosed area will be shaded and the drawing terminate when the shape is
+	       closed. The format is the same as "polygon", except make sure the first and last entry of your $answers array are identical.</p>
+	    <p>$answerformat="inequality" will use a set of drawing tools for graphing linear inequalities in two variables.  Give $answers for non-vertical lines in form
+	       like "&gt;=3x+4", "&lt;5x+4", and "x&lt;=3" for vertical lines.</p>
+	    <p>$answerformat="inequality,parab" will use a set of drawing tools for graphing quadratic inequalities in two variables.  Give $answers in form
+           like "&gt;=x^2-4", "&lt;x^2+1".  Use $answerformat="inequality,both" to turn on lines and parabolas.</p>
+        <p>$answerformat="inequality,abs" will use a set of drawing tools for graphing absolute value inequalities in two variables.  Give $answers in form
+            like "&gt;=abs(x-3)+4", "&lt;3abs(x)".  Use $answerformat="inequality,line,abs,parab" or some combo to turn on multiple tools.</p>
+	    <p>$answerformat="numberline" will use a set of drawing tools for graphing inequalities or points in one variable on a number line.  Give $answers as dots and
+	       line segments, or use the intervalstodraw function from the interval macro library to form the $answers array.
+	       You can also give an $answers element as an interval directly, like "(-2,3]" or "(-oo,1)U[3,oo)", which gives the line segment and its
+	       endpoint dots.</p>
+        <p>$answerformat="freehand" will allow freehand drawing without any drawing tools. This mode can NOT be autograded, and should 
+            only be used for manually graded answers.
+        </p>
+        <p>$answerformat can also be used to limit the older tools: $answerformat = "line", or $answerformat = "line,dot"</p>
+	     </dd>
+ <dt>$snaptogrid = spacing </dt>
+	<dd>Turns on snapping, where points will jump to a grid.  $snaptogrid = 1 will jump to the nearest
+	integer. $snaptogrid = 0.5 will jump to the nearest .5.  $snaptogrid = "2:4" will jump to the nearest
+	2 in the x and 4 in the y.  Does not have to match the actual grid line spacing.  Be aware that due to pixelation, the snapping
+	may not land on exact values correctly.  This is usually corrected for automatically, but it sometimes fails if the correction would be
+	too large.  In that case, use the getsnapwidthheight macro to compute an imagewidth and imageheight that will be pixel accurate.</dd>
+</dl>
+
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$grid = "xmin,xmax,ymin,ymax,xscl,yscl,imagewidth,imageheight" </dt>
+	<dd>Defines the grid to be drawn on.  Defaults to "-5,5,-5,5,1,1,300,300".  You can set all or just some of the
+	    values.  For example, to just set the window, you could use "0,10,0,10"<br/>
+	    If using $answerformat="numberline", set ymin and ymax to 0.<br/>If desired, you can set separate label and grid
+	    spacing using "xmin,xmax,ymin,ymax,xlabelspacing:xgridspacing,ylabelspacing:ygridspacing,imagewidth,imageheight".  You can specify axis labels using
+	    "xmin,xmax,ymin,ymax,xlabelspacing:xgridspacing:xaxislabel,ylabelspacing:ygridspacing:yaxislabel,imagewidth,imageheight".
+	    To create first quadrant graphs, use "0:-n" (for some value of n) for xmin and/or ymin to only have gridlines and labels
+	    after 0, while still using -n to adjust spacing. </dd>
+<dt>$background = equation or array of equations, using the showplot macro format </dt>
+	<dd>Define a graph to display in the background, to be drawn on top of.  Example:  $background = "x^2,red". 
+    <br>You can also set $background a string of <a href="docs/asciisvgref.php">asciisvg</a> commands prefaced with "draw:", like "draw:line([1,1],[3,3]);".  
+        Note that initPicture and axes will already have been called, so do not include them. 
+    <br>You can also set $background to "none" to remove axes and the grid.
+	<br>To specify alt-text for the background, add an element to the background array, like 
+	    <code>$background = ["x^2,red","alt:a parabola"]</code>.  For a background using draw, add the alt at the 
+		end of your commands, like: <code>"draw:line([1,1],[3,3]);alt:a line segment"</code>.  Note that this 
+		provided alt will replace everything, including the basic window information.
+    </dd>
+<dt>$partweights = array or list of weights </dt>
+	<dd>Defines grading weight for each line or dot in $answers.  Example: $partweights = ".5,.25,.25".  Defaults
+	    to equal weights on each line or dot.</dd>
+<dt>$reltolerance = tolerance scaling factor</dt>
+	<dd>Scales the grading tolerance.  Defaults to 1.  Set $reltolerance = 2 to make the grading twice as tolerant;
+	    $reltolerance = 0.5 to make grading half as forgiving</dd>
+<dt>$abstolerance = grading cutoff</dt>
+	<dd>Sets all-or-nothing grading.  If score &lt; $abstolerance, the student receives 0 for the question (note: score is
+	between 0 and 1).  Otherwise
+	the student will receive full credit.  Not set by default.</dd>
+<dt>$scoremethod = "takeanything", "direction", "relativelength", "ignoreoverlap", "ignoreextradots"</dt>
+		<dd>When "takeanything" is used, this will give full credit for any non-blank answer.  This might be of use with the freehand drawing option.
+            <br>
+            "direction" and "relativelength" are only used for vectors.  
+            "direction" will score the initial point and direction for position vectors, but not length, and 
+              will only score direction for displacement vectors.
+            "relativelength" will score like "direction", but will also check that the drawn vectors have 
+              correct lengths relative to each other.
+              <br>
+            "ignoreoverlap" only works with $answerformat="line", and will not deduct for overlapped lines.<br>
+            "ignoreextradots" only works with $answerformat="polygon" and "closedpolygon", and will ignore any 
+            extra dots drawn along a side of the polygon.
+        </dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the question input drawing tool in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+	Use this to substitute a detailed answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="ntuple">N-Tuple</h3>
+
+<p>
+N-Tuple questions require the student to enter an n-tuple or list of n-tuples.
+This can be used for coordinate points, vectors, or any other n-tuple of numbers.
+</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// enter two points 
+$displayformat = "pointlist"
+$answer = "($a,$b),($c,$d)"
+
+// enter a vector 
+$displayformat = "vector"
+$answerformat = "dimensionhint"
+$answer = "&lt;$a,$b,$c&gt;"
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answer = a string containing an n-tuple or list of n-tuples </dt>
+	<dd>Defines the answer n-tuple or list of n-tuples.  N-tuples can be any dimension,
+	but must be surrounded by any of: (), [], {}, &lt;&gt;.  Examples: $answer = "(1,2)",
+	$answer = "&lt;2,3,4&gt;,&lt;1,5,7&gt;", $answer = "(1,2) or (1,3)"</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$displayformat = "point", "pointlist", "vector", "vectorlist", "list", "set", "setlist" </dt>
+	<dd>Changes the answer entry tips (does NOT change how the question is graded).  For points,
+    entry like (2,3) is specified.  For vectors, entry like &lt;2,3&gt; is specified.</dd>
+<dt>$answerformat = "scalarmult", "anyorder", "nosoln", "nosolninf", "dimensionhint" </dt>
+    <dd>"scalarmult" will accept any answer that is a scalar multiple of the correct answer.  <br/>
+        "anyorder" will accept elements in any order, so (2,1) would be treated equivalent to (1,2)<br/>
+		"dimensionhint" will show a warning to students if they enter the wrong number of components.<br/>
+	    $answerformat = "nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this:
+	    $ansprompt = "One value, x=;No values;Many values"
+	</dd>
+<dt>$scoremethod = "byelement" </dt>
+	<dd>By default, the whole n-tuple must be correct to receive any credit.
+	Set $scoremethod = "byelement" to give partial credit if only some elements of
+	the n-tuple are correct.</dd>
+<dt>$partweights = ".2,.8"</dt>
+    <dd>Can be used with $scoremethod = "byelement" to change the value of each part of the ntuple</dd>
+<dt>$reltolerance = a decimal value </dt>
+	<dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+	used by default.</dd>
+<dt>$abstolerance = a number </dt>
+	<dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the question input drawing tool in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+	Use this to substitute a detailed answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="calcntuple">Calculated N-Tuple</h3>
+
+<p>Calculated N-Tuple questions require the student to enter an n-tuple or list of n-tuples.
+This can be used for coordinate points, vectors, or any other n-tuple of numbers.
+This is identical the N-tuple answer type, but allows students to enter mathematical expressions
+rather than just numbers, such as (5/3, 2/3).
+</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// enter a point with fraction components
+$displayformat = "point"
+$fx = makereducedfraction($nx,$dx)
+$fy = makereducedfraction($ny,$dy)
+$answers = "($fx,$fy)"
+$answerformat = "fraction"
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answer = a string containing an n-tuple or list of n-tuples </dt>
+	<dd>Defines the answer n-tuple or list of n-tuples.  N-tuples can be any dimension,
+	but must be surrounded by any of: (), [], {}, &lt;&gt;.  Examples: $answer = "(1/3,2)",
+	$answer = "&lt;2,3,4&gt;,&lt;1,5,7&gt;", $answer = "(1,2) or (1,3)" </dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$displayformat = "point", "pointlist", "vector", "vectorlist", "list", "set", "setlist" </dt>
+	<dd>Changes the answer entry tips (does NOT change how the question is graded).  For points,
+	entry like (2,3) is specified.  For vectors, entry like &lt;2,3&gt; is specified.</dd>
+<dt>$answerformat = "scalarmult", "anyorder", "dimensionhint", "fraction", "reducedfraction", "mixednumber", "scinot", "fracordec", "nodecimal", "notrig", "nosoln", "nosolninf", "sameform" </dt>
+    <dd>"scalarmult" will accept any answer that is a scalar multiple of the correct answer.  <br/>
+        "anyorder" will accept elements in any order, so (2,1) would be treated equivalent to (1,2)<br/>
+		"dimensionhint" will show a warning to students if they enter the wrong number of components.<br/>
+	The other options require each component of the answer to be a single fraction (like 10/6), a reduced fraction (like 5/3), a reduced mixed number (like 2_1/2), scientific notation (like 2.3*10^4), a single fraction or decimal, an answer
+	without decimals (also disallows 10^-2 and 3E-2), or
+	an answer without trig functions (sin,cos,tan,sec,csc,cot).  Multiple options can be specified like $answerformat="nodecimal,notrig".<br/>
+	$answerformat = "nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this:
+	$ansprompt = "One value, x=;No values;Many values"
+	</dd>
+<dt>$scoremethod = "byelement" </dt>
+	<dd>By default, the whole n-tuple must be correct to receive any credit.
+	Set $scoremethod = "byelement" to give partial credit if only some elements of
+	the n-tuple are correct.</dd>
+<dt>$partweights = ".2,.8"</dt>
+    <dd>Can be used with $scoremethod = "byelement" to change the value of each part of the ntuple</dd>
+<dt>$reltolerance = a decimal value </dt>
+	<dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+	used by default.</dd>
+<dt>$abstolerance = a number </dt>
+	<dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the question input drawing tool in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+	Use this to substitute a detailed answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+</div> <!-- h3 -->
+
+<div class=h3>
+    <h3 id="complexntuple">Complex N-Tuple</h3>
+    
+    <p>
+    Complex N-Tuple questions require the student to enter an n-tuple or list of n-tuples of complex numbers.
+    This can be used for coordinate points, vectors, or any other n-tuple of complex numbers.
+    This will require the student to enter each complex number in a+bi form.
+    </p>
+    
+	<details class="example"><summary>Examples</summary>
+<pre>
+// enter a complex point
+$displayformat = "point"
+$answer = "(2+3i,4-5i)"
+</pre></details>
+    <p><strong>Required Variables</strong></p>
+    <dl>
+    <dt>$answer = a string containing an n-tuple or list of n-tuples of complex numbers in a+bi form.</dt>
+        <dd>Defines the answer n-tuple or list of n-tuples.  N-tuples can be any dimension,
+        but must be surrounded by any of: (), [], {}, &lt;&gt;.  Examples: $answer = "(1,2+i)",
+        $answer = "&lt;i,3+i,4&gt;,&lt;1+i,5-i,7&gt;", $answer = "(1,2i) or (1+i,3)"</dd>
+    </dl>
+    
+    <p><strong>Optional Variables</strong></p>
+    <dl>
+    <dt>$displayformat = "point", "pointlist", "vector", "vectorlist", "list", "set", "setlist" </dt>
+        <dd>Changes the answer entry tips (does NOT change how the question is graded).  For points,
+        entry like (2,3) is specified.  For vectors, entry like &lt;2,3&gt; is specified.</dd>
+    <dt>$answerformat = "allowjcomplex", "dimensionhint", "nosoln", "nosolninf" </dt>
+        <dd>"allowjcomplex" allows 2+3j instead of 2+3i<br/>
+			"dimensionhint" will show a warning to students if they enter the wrong number of components.<br/>
+            $answerformat = "nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this:
+            $ansprompt = "One value, x=;No values;Many values"
+        </dd>
+    <dt>$scoremethod = "byelement" </dt>
+        <dd>By default, the whole n-tuple must be correct to receive any credit.
+        Set $scoremethod = "byelement" to give partial credit if only some elements of
+        the n-tuple are correct.</dd>
+    <dt>$partweights = ".2,.8"</dt>
+        <dd>Can be used with $scoremethod = "byelement" to change the value of each part of the ntuple</dd>
+    <dt>$reltolerance = a decimal value </dt>
+        <dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+        used by default.</dd>
+    <dt>$abstolerance = a number </dt>
+        <dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+    <dt>$readerlabel = string</dt>
+        <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+    <dt>$answerbox (In Question Text)</dt>
+        <dd>Using the variable $answerbox in the Question Text will place the question input drawing tool in that location</dd>
+    <dt>$showanswer </dt>
+        <dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+        Use this to substitute a detailed answer.</dd>
+    <dt>$hidetips = true </dt>
+        <dd>Hides the question entry tips that display by default.
+    This should only be used when a question type is being used in an unintentional way,
+    or if the question type gives away critical info to the student.</dd>
+    </dl>
+    
+    
+</div> <!-- h3 -->
+<div class=h3>
+    <h3 id="calccomplexntuple">Calculated Complex N-Tuple</h3>
+    
+    <p>Calculated Complex N-Tuple questions require the student to enter an n-tuple or list of n-tuples of complex numbers.
+    This can be used for coordinate points, vectors, or any other n-tuple of complex numbers.
+    This is identical the Complex N-tuple answer type, but allows students to enter mathematical expressions
+    rather than just numbers, such as (5/3+sqrt(2)i, 2/3+1/4i).
+    </p>
+
+	<details class="example"><summary>Examples</summary>
+<pre>
+// enter a complex point
+$displayformat = "point"
+$answer = "(2/3+3i,1/2-5i)"
+$answerformat = "reducedfraction"
+</pre></details>
+    
+    <p><strong>Required Variables</strong></p>
+    <dl>
+    <dt>$answer = a string containing an n-tuple or list of n-tuples </dt>
+        <dd>Defines the answer n-tuple or list of n-tuples.  N-tuples can be any dimension,
+        but must be surrounded by any of: (), [], {}, &lt;&gt;.  Examples: $answer = "(1/3+i,2)",
+        $answer = "&lt;2i,3,i&gt;,&lt;1+i,5,7&gt;", $answer = "(1,2i) or (i,3)". 
+        Each complex number <em>must</em> be in a+bi format unless $answerformat="sloppycomplex" or "generalcomplex" is used.</dd>
+    </dl>
+    
+    <p><strong>Optional Variables</strong></p>
+    <dl>
+    <dt>$displayformat = "point", "pointlist", "vector", "vectorlist", "list", "set", "setlist" </dt>
+        <dd>Changes the answer entry tips (does NOT change how the question is graded).  For points,
+        entry like (2,3) is specified.  For vectors, entry like &lt;2,3&gt; is specified.</dd>
+    <dt>$answerformat = "sloppycomplex", "generalcomplex", "allowjcomplex", "dimensionhint", "fraction", "reducedfraction", "mixednumber", "scinot", "fracordec", "nodecimal", "notrig", "nosoln", "nosolninf", "sameform" </dt>
+        <dd>Use "sloppycomplex" to allow the student to enter complex numbers in forms other than a+bi 
+            (allows (4+sqrt(3)i)/5 for example). Student answer must still only contain one i. <br/>
+            Use "generalcomplex" to allow students to enter complex expressions that may involve calculations, like (e^(3i),4).<br>
+            "allowjcomplex" allows for use of j instead of i as the imaginary unit.<br/>
+			"dimensionhint" will show a warning to students if they enter the wrong number of components.<br/>
+        The other options require each component of the answer to be a single fraction (like 10/6), a reduced fraction (like 5/3), a reduced mixed number (like 2_1/2), scientific notation (like 2.3*10^4), a single fraction or decimal, an answer
+        without decimals (also disallows 10^-2 and 3E-2), or
+        an answer without trig functions (sin,cos,tan,sec,csc,cot).  Multiple options can be specified like $answerformat="nodecimal,notrig".
+		Note that component-based answerformats won't be checked for sloppycomplex or generalcomplex.<br/>
+        $answerformat = "nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this:
+        $ansprompt = "One value, x=;No values;Many values"
+        </dd>
+    <dt>$scoremethod = "byelement" </dt>
+        <dd>By default, the whole n-tuple must be correct to receive any credit.
+        Set $scoremethod = "byelement" to give partial credit if only some elements of
+        the n-tuple are correct.</dd>
+    <dt>$partweights = ".2,.8"</dt>
+        <dd>Can be used with $scoremethod = "byelement" to change the value of each part of the ntuple</dd>
+    <dt>$reltolerance = a decimal value </dt>
+        <dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+        used by default.</dd>
+    <dt>$abstolerance = a number </dt>
+        <dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+    <dt>$readerlabel = string</dt>
+        <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+    <dt>$answerbox (In Question Text)</dt>
+        <dd>Using the variable $answerbox in the Question Text will place the question input drawing tool in that location</dd>
+    <dt>$showanswer </dt>
+        <dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+        Use this to substitute a detailed answer.</dd>
+    <dt>$hidetips = true </dt>
+        <dd>Hides the question entry tips that display by default.
+    This should only be used when a question type is being used in an unintentional way,
+    or if the question type gives away critical info to the student.</dd>
+    </dl>
+  </div> <!-- h3 -->
+  <div class=h3>
+    <h3 id="algntuple">Algebraic N-Tuple</h3>
+    
+    <p>Algebraic N-Tuple questions require the student to enter an n-tuple or list of n-tuples of algebraic expressions.
+    This can be used for parameterized points or vectors, or any other n-tuple of algebraic expressions.
+    This is similar to the other N-tuple answer types, but allows students to enter algebraic expressions
+    rather than just numbers, such as (x, x^2, 4-x).
+    </p>
+
+	<details class="example"><summary>Examples</summary>
+<pre>
+// enter a vector of functions
+$displayformat = "vector"
+$variables = "t"
+$answer = "&lt;cos(t),sin(t),t&gt;"
+</pre></details>
+    
+    <p><strong>Required Variables</strong></p>
+    <dl>
+    <dt>$answer = a string containing an n-tuple or list of n-tuples </dt>
+        <dd>Defines the answer n-tuple or list of n-tuples.  N-tuples can be any dimension,
+        but must be surrounded by any of: (), [], {}, &lt;&gt;.  Examples: $answer = "(x,x^2)",
+        $answer = "&lt;t,4-t,2+3t&gt;,&lt;t,3t,8t&gt;", $answer = "(x,x^2) or (sqrt(x),x)". .</dd>
+    </dl>
+    
+    <p><strong>Optional Variables</strong></p>
+    <dl>
+    <dt>$displayformat = "point", "pointlist", "vector", "vectorlist", "list", "set", "setlist" </dt>
+        <dd>Changes the answer entry tips (does NOT change how the question is graded).  For points,
+        entry like (2,3) is specified.  For vectors, entry like &lt;2,3&gt; is specified.</dd>
+    <dt>$variables = string </dt>
+        <dd>A list of all variables in the function (including letters representing constants).  Defaults to "x".  Can use
+        "f()" to indicate a symbol represents a function.</dd>
+    <dt>$domain = "inputmin,inputmax" </dt>
+        <dd>Defines the domain on which to compare the given answer and correct answer functions.  The same domain
+        applies to all variables.  An option third list element "integers" can be given, which limits the domain to integer
+        values.  The domain defaults to real numbers from -10 to 10.  If using multiple variables, can extend domain to
+        define domain for each variable separately.  Example: $variables = "x,y"; $domain = "0,5,20,25"</dd>
+    <dt>$answerformat = "generalcomplex", "dimensionhint", "nosoln", "nosolninf", "sameform" </dt>
+        <dd>Use "generalcomplex" to allow students to enter complex functions involving i.<br>
+			"dimensionhint" will show a warning to students if they enter the wrong number of components.<br/>
+            "sameform" requires the student's answer be in the "same form" as the correct answer. This means exactly the same, except for commutation of addition and multiplication, multiplication by 1, implicit multiplication, and extra parentheses. (2x-3)(5-x) would be "sameform" as (-1x+5)(2*x-3), but 2/4x and 1/2x and 0.5x would not be "sameform". Use with caution.<br>
+        $answerformat = "nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this:
+        $ansprompt = "One value, x=;No values;Many values"
+        </dd>
+    <dt>$requiretimes = a list, like "^,=3,cos,&lt;2"</dt>
+        <dd>Adds format checking to the student's answer. The list can include multiple checks, which come in pairs. The first is the symbol to look for. The second describes what is acceptable.
+            See the Function question type for more details.  Note the $requiretimes applies to the student's entire answer.
+        </dd>
+    <dt>$requiretimeslistpart = a list, in the same format as $requiretimes</dt>
+        <dd>Similar to $requiretimes, but this check is applied to each ntuple when the answer is a list of ntuples.</dd>
+    <dt>$scoremethod = "byelement" </dt>
+        <dd>By default, the whole n-tuple must be correct to receive any credit.
+        Set $scoremethod = "byelement" to give partial credit if only some elements of
+        the n-tuple are correct.</dd>
+    <dt>$partweights = ".2,.8"</dt>
+        <dd>Can be used with $scoremethod = "byelement" to change the value of each part of the ntuple</dd>
+    <dt>$reltolerance = a decimal value </dt>
+        <dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+        used by default.</dd>
+    <dt>$abstolerance = a number </dt>
+        <dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+    <dt>$readerlabel = string</dt>
+        <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+    <dt>$answerbox (In Question Text)</dt>
+        <dd>Using the variable $answerbox in the Question Text will place the question input drawing tool in that location</dd>
+    <dt>$showanswer </dt>
+        <dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+        Use this to substitute a detailed answer.</dd>
+    <dt>$hidetips = true </dt>
+        <dd>Hides the question entry tips that display by default.
+    This should only be used when a question type is being used in an unintentional way,
+    or if the question type gives away critical info to the student.</dd>
+    </dl>
+  </div> <!-- h3 -->
+
+
+<div class=h3>
+<h3 id="complex">Complex</h3>
+
+<p>Complex questions require the student to enter a complex number in a+bi form.</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// basic answer
+$answer = "$a + $b i"
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answer = a string containing a complex number or list of complex numbers </dt>
+  <dd>Defines the answer.  Example: $answer="3+2i"</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$answerformat = "list", "allowjcomplex", "nosoln", "nosolninf" </dt>
+	<dd>"list" Specifies that the answer will be a list of complex numbers.<br/>
+		"allowjcomplex" allows 2+3j instead of 2+3i<br/>
+		"nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this: $ansprompt = "One value, x=;No values;Many values"
+	</dd>
+<dt>$reltolerance = a decimal value </dt>
+	<dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+	used by default.</dd>
+<dt>$abstolerance = a number </dt>
+	<dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the question input drawing tool in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+	Use this to substitute a detailed answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="calccomplex">Calculated Complex</h3>
+
+<p>Calculated Complex questions require the student to enter a complex number in a+bi form.
+This is identical to the Complex answer type, but allows students to enter mathematical expressions
+rather than just numbers, such as 1/3+sqrt(2)i.</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// basic answer
+$answer = "1/2 + 3/4 i"
+
+// to allow non-"a+bi" form 
+$answerformat = "sloppycomplex"
+$answer = "(5+3i)/2"
+
+// allow plus/min
+$answerformat = "sloppycomplex,allowplusminus"
+$answer = "(3+-sqrt(2)i)/2"
+
+// allow complex-equivalent
+$answerformat = "generalcomplex"
+$answer = -1 // will accept e^(i pi)
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answer = a string containing a complex number or list of complex numbers </dt>
+  <dd>Defines the answer.  Example: $answer="3+2i", $answer="2/3+1/3i".  The answer <em>must</em> be given in
+  a + bi format (so 2+3isqrt(2) or 5/2+i/3 will not work) unless $answerformat="sloppycomplex" is used.</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt><dt>$answerformat = "sloppycomplex", "generalcomplex", "allowjcomplex" "fraction", "reducedfraction", "mixednumber", "scinot", "fracordec", "nodecimal", "notrig", or "sameform" </dt>
+	<dd>Use "sloppycomplex" to allow the student to enter complex numbers in forms other than a+bi (allows 2+3isqrt(2) for example).  Student answer
+	must still only contain one i.  <br/>
+    Use "generalcomplex" to allow students to enter complex expressions that may involve calculations.
+    <br/>
+	"allowjcomplex" allows for use of j instead of i as the imaginary unit. <br/>
+	The other options requires the real and imaginary parts of the answer to be a single fraction (like 10/6), a reduced fraction (like 5/3), a reduced mixed number (like 2_1/2), scientific notation (like 2.3*10^4), a single fraction or decimal, an answer
+	without decimals (also disallows 10^-2 and 3E-2), or
+	an answer without trig functions (sin,cos,tan,sec,csc,cot).  Multiple options can be specified like $answerformat="nodecimal,notrig".<br/>
+	$answerformat = "list" specifies that the answer will be a list of complex numbers.<br/>
+    allowplusminus allow use of +- in the answer. Will enable the 'list' option if not already included.<br/>
+
+	$answerformat = "nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this:
+	$ansprompt = "One value, x=;No values;Many values"
+	</dd>
+<dt>$reltolerance = a decimal value </dt>
+	<dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+	used by default.</dd>
+<dt>$abstolerance = a number </dt>
+	<dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the question input drawing tool in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+	Use this to substitute a detailed answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+</div> <!-- h3 -->
+
+<div class=h3>
+<h3 id="numericalmatrix">Numerical Matrix</h3>
+
+<p>The student is asked to enter a matrix of numbers (integer, decimal, or scientific notation).
+The entries are compared to a given tolerance.</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// standard entry; student will use equation editor 
+$answer = "[(1,2),(3,4)]"
+
+// provide a 2x3 grid of boxes to fill in 
+$answersize = "2,3"
+$displayformat = "augmented" // put augment lines in entry
+$answer = "[(1,2,3),(4,5,6)]"
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answer = string describing a matrix of numbers, or calculations leading to numbers </dt>
+	<dd>Defines the answer.  Example: $answer = "[(1,2,3),(8/2,5,6)]" is a 2x3 matrix with first row: 1,2,3</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$answersize = "rows,cols" </dt>
+	<dd>Defines the size of the answer matrix.  If this is supplied, the student will be provided with a grid of
+	entry boxes in which to input the matrix.  If this is not supplied, they will be required to enter the matrix
+	using the ASCIIMath notation, like "[(1,2,3),(4,5,6)]"</dd>
+<dt>$answerformat = "scalarmult" or "ref" or "rowequiv" or "anyroworder"; "nosoln", "nosolninf"</dt>
+	<dd>If "scalarmult" used, any scalar multiple of the correct matrix will be accepted.<br/>
+	If "ref" is used, any row echelon form matrix that is row equivalent will be accepted.<br/>
+    If "rowequiv" is used, any matrix that is row equivalent will be accepted.<br/>
+    If "anyroworder" is used, any matrix equivalent up to row interchanges will be accepted.<br/>
+	"nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this: $ansprompt = "One value, x=;No values;Many values"
+	</dd>
+<dt>$reltolerance = a decimal value </dt>
+	<dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+	used by default.</dd>
+<dt>$abstolerance = a number </dt>
+	<dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+<dt>$scoremethod = "byelement" </dt>
+	<dd>By default, the whole matrix must be correct to receive any credit.
+	Set $scoremethod = "byelement" to give partial credit if only some elements of
+	the matrix are correct.</dd>
+<dt>$displayformat = "det" or "inline" or "augmented"</dt>
+	<dd>When $answersize is used, by default square brackets are used around the
+		entry array. Set $displayformat = "det" to use vertical bars instead.
+    <br>
+       Normally matrices with $answersize set are displayed on their own line. Set 
+       $displayformat = "inline" to display it inline with text. Note that if the text is in a &lt;p&gt;, you 
+	   may need to change that to a &lt;div&gt; wrapper for the matrix to stay inline.
+	<br>
+	   Use $displayformat = "augmented" to display the usual augment bar before the last column.
+	</dd>
+<dt>$ansprompt = string </dt>
+	<dd>A string that will be displayed in front of the input box.  Example: $ansprompt="y="</dd>
+<dt>$answerboxsize = number </dt>
+	<dd>Determines the number of characters space provided for entry of an answer.  Defaults to 20.  Will only be
+	used if $answersize is not supplied.</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the question input box in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to $answer.
+	Use this to substitute a detailed answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="calculatedmatrix">Calculated Matrix</h3>
+
+<p>The student is asked to enter a matrix of numbers or calculations, like 2/3 or 5^2.
+The entries are compared to a given tolerance.</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// standard entry; student will use equation editor 
+$answer = "[(1/2,2),(sqrt(3),4)]"
+
+// provide a 2x3 grid of boxes to fill in 
+$answersize = "2,3"
+$answer = "[(1/2,2,5),(-1/3,5,6)]"
+$answerformat = "fraction" // require entries be fractions
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answer = string describing a matrix of numbers, or calculations leading to numbers </dt>
+	<dd>Defines the answer.  Example: $answer = "[(1,2,3),(8/2,5,6)]" is a 2x3 matrix with first row: 1,2,3</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$answersize = "rows,cols" </dt>
+	<dd>Defines the size of the answer matrix.  If this is supplied, the student will be provided with a grid of
+	entry boxes in which to input the matrix.  If this is not supplied, they will be required to enter the matrix
+	using the ASCIIMath notation, like "[(1,2,3),(4,5,6)]"</dd>
+<dt>$answerformat = "scalarmult","ref","rowequiv","anyroworder",fraction", "reducedfraction", "mixednumber", "scinot", "fracordec", "nodecimal", "notrig", "nosoln", "nosolninf"</dt>
+	<dd>Requires the entries of the answer to be a single fraction (like 10/6), a reduced fraction (like 5/3), a reduced mixed number (like 2_1/2), scientific notation (like 2.3*10^4), a single fraction or decimal, an answer
+	without decimals (also disallows 10^-2 and 3E-2), or
+	an answer without trig functions (sin,cos,tan,sec,csc,cot).  Multiple options can be specified like $answerformat="nodecimal,notrig".<br/>
+	If "scalarmult" used, any scalar multiple of the correct matrix will be accepted.<br/>
+	If "ref" is used, any row echelon form matrix that is row equivalent will be accepted.<br/>
+    If "rowequiv" is used, any matrix that is row equivalent will be accepted.<br/>
+    If "anyroworder" is used, any matrix equivalent up to row interchanges will be accepted.<br/>
+	"nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this: $ansprompt = "One value, x=;No values;Many values"
+	</dd>
+<dt>$reltolerance = a decimal value </dt>
+	<dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+	used by default.</dd>
+<dt>$abstolerance = a number </dt>
+	<dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+<dt>$scoremethod = "byelement" </dt>
+	<dd>By default, the whole matrix must be correct to receive any credit.
+	Set $scoremethod = "byelement" to give partial credit if only some elements of
+	the matrix are correct.</dd>
+<dt>$displayformat = "det" or "inline" or "augmented"</dt>
+	<dd>When $answersize is used, by default square brackets are used around the
+		entry array. Set $displayformat = "det" to use vertical bars instead.
+        <br>
+        Normally matrices with $answersize set are displayed on their own line. Set 
+        $displayformat = "inline" to display it inline with text. Note that if the text is in a &lt;p&gt;, you 
+	   `may need to change that to a &lt;div&gt; wrapper for the matrix to stay inline.
+		<br>
+		Use $displayformat = "augmented" to display the usual augment bar before the last column.
+	</dd>
+<dt>$ansprompt = string </dt>
+	<dd>A string that will be displayed in front of the input box.  Example: $ansprompt="y="</dd>
+<dt>$answerboxsize = number </dt>
+	<dd>Determines the number of characters space provided for entry of an answer.  Defaults to 20.  Will only be
+	used if $answersize is not supplied.</dd>
+<dt>$hidepreview = true </dt>
+	<dd>Hides the Preview button.  Could be useful in multipart questions, but generally not recommended</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the question input box in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to $answer.
+	Use this to substitute a detailed answer.</dd>
+<dt>$previewloc (In Question Text)</dt>
+	<dd>Where you want the preview button to be located.  Defaults to after the entry box if not placed in question text.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+</div><!-- h3 -->
+
+<div class=h3>
+    <h3 id="complexmatrix">Complex Numerical Matrix</h3>
+    
+    <p>The student is asked to enter a matrix of complex numbers in a+bi form with decimal or integer coefficients.</p>
+<details class="example"><summary>Examples</summary>
+<pre>
+// standard entry; student will use equation editor 
+$answer = "[(1+i,2,3i),(8,5+i,6)]"
+</pre></details>
+    
+    <p><strong>Required Variables</strong></p>
+    <dl>
+    <dt>$answer = string describing a matrix of complex numbers</dt>
+        <dd>Defines the answer.  Example: $answer = "[(1+i,2,3i),(8,5+i,6)]" is a 2x3 matrix with first row: 1+i,2,3i</dd>
+    </dl>
+    
+    <p><strong>Optional Variables</strong></p>
+    <dl>
+    <dt>$answersize = "rows,cols" </dt>
+        <dd>Defines the size of the answer matrix.  If this is supplied, the student will be provided with a grid of
+        entry boxes in which to input the matrix.  If this is not supplied, they will be required to enter the matrix
+        using the ASCIIMath notation, like "[(1+i,2,3i),(8,5+i,6)]" or using the equation editor palette.</dd>
+    <dt>$answerformat = "nosoln", "nosolninf"</dt>
+        <dd>$answerformat = "nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this: $ansprompt = "One value, x=;No values;Many values"</dd>
+    <dt>$reltolerance = a decimal value </dt>
+        <dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+        used by default.</dd>
+    <dt>$abstolerance = a number </dt>
+        <dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+    <dt>$scoremethod = "byelement" </dt>
+        <dd>By default, the whole matrix must be correct to receive any credit.
+        Set $scoremethod = "byelement" to give partial credit if only some elements of
+        the matrix are correct.</dd>
+    <dt>$displayformat = "det" or "inline" or "augmented" </dt>
+        <dd>When $answersize is used, by default square brackets are used around the
+            entry array. Set $displayformat = "det" to use vertical bars instead.
+        <br>
+           Normally matrices with $answersize set are displayed on their own line. Set 
+           $displayformat = "inline" to display it inline with text.
+		   <br>
+		   Use $displayformat = "augmented" to display the usual augment bar before the last column.
+		</dd>
+    <dt>$ansprompt = string </dt>
+        <dd>A string that will be displayed in front of the input box.  Example: $ansprompt="y="</dd>
+    <dt>$answerboxsize = number </dt>
+        <dd>Determines the number of characters space provided for entry of an answer.  Defaults to 20.  Will only be
+        used if $answersize is not supplied.</dd>
+    <dt>$readerlabel = string</dt>
+        <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+    <dt>$answerbox (In Question Text)</dt>
+        <dd>Using the variable $answerbox in the Question Text will place the question input box in that location</dd>
+    <dt>$showanswer </dt>
+        <dd>The answer to show to students (if option if available).  Defaults to $answer.
+        Use this to substitute a detailed answer.</dd>
+    <dt>$hidetips = true </dt>
+        <dd>Hides the question entry tips that display by default.
+    This should only be used when a question type is being used in an unintentional way,
+    or if the question type gives away critical info to the student.</dd>
+    </dl>
+    
+</div> <!-- h3 -->
+<div class=h3>
+    <h3 id="calccomplexmatrix">Calculated Complex Matrix</h3>
+    
+    <p>The student is asked to enter a matrix of complex numbers or calculations, like 2/3+1/3i or 5^2.</p>
+<details class="example"><summary>Examples</summary>
+<pre>
+// 2x2 grid of boxes to enter answer
+$answersize = "2,2"
+$answer = "[(1/2+i,3i),(8,5+i)]"
+$answerformat = "nodecimal" // disallow decimal answers
+</pre></details>
+    
+    <p><strong>Required Variables</strong></p>
+    <dl>
+    <dt>$answer = string describing a matrix of complex numbers, or calculations leading to numbers </dt>
+        <dd>Defines the answer.  Example: $answer = "[(1+i,2,3i),(3/2+i,3sqrt(2)i,6)]" is a 2x3 matrix with first row: 1+i,2,3i</dd>
+    </dl>
+    
+    <p><strong>Optional Variables</strong></p>
+    <dl>
+    <dt>$answersize = "rows,cols" </dt>
+        <dd>Defines the size of the answer matrix.  If this is supplied, the student will be provided with a grid of
+        entry boxes in which to input the matrix.  If this is not supplied, they will be required to enter the matrix
+        using the ASCIIMath notation, like "[(1+i,2,3i),(3/2+i,3sqrt(2)i,6)]" or use the equation editor palette</dd>
+    <dt>$answerformat = "sloppycomplex", "generalcomplex", "allowjcomplex", "fraction", "reducedfraction", "mixednumber", "scinot", "fracordec", "nodecimal", or "notrig", "nosoln","nosolninf" </dt>
+        <dd>
+        Use "sloppycomplex" to allow the student to enter complex numbers in forms other than a+bi 
+        (allows (4+sqrt(3)i)/5 for example). Student answer must still only contain one i.<br>
+        Use "generalcomplex" to allow students to enter complex expressions that may involve calculations, like e^(3i).<br>
+        "allowjcomplex" allows for use of j instead of i as the imaginary unit.<br>  
+        The other options require each of the coefficients of the entries of the answer to be a single fraction (like 10/6), a reduced fraction (like 5/3), a reduced mixed number (like 2_1/2), scientific notation (like 2.3*10^4), a single fraction or decimal, an answer
+        without decimals (also disallows 10^-2 and 3E-2), or
+        an answer without trig functions (sin,cos,tan,sec,csc,cot).  Multiple options can be specified like $answerformat="nodecimal,notrig".<br/>
+        $answerformat = "nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this: $ansprompt = "One value, x=;No values;Many values"
+    </dd>
+    <dt>$reltolerance = a decimal value </dt>
+        <dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+        used by default.</dd>
+    <dt>$abstolerance = a number </dt>
+        <dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+    <dt>$scoremethod = "byelement" </dt>
+        <dd>By default, the whole matrix must be correct to receive any credit.
+        Set $scoremethod = "byelement" to give partial credit if only some elements of
+        the matrix are correct.</dd>
+    <dt>$displayformat = "det" or "inline" or "augmented"</dt>
+        <dd>When $answersize is used, by default square brackets are used around the
+            entry array. Set $displayformat = "det" to use vertical bars instead.
+            <br>
+            Normally matrices with $answersize set are displayed on their own line. Set 
+            $displayformat = "inline" to display it inline with text.
+			<br>
+			Use $displayformat = "augmented" to display the usual augment bar before the last column.
+		</dd>
+    <dt>$ansprompt = string </dt>
+        <dd>A string that will be displayed in front of the input box.  Example: $ansprompt="y="</dd>
+    <dt>$answerboxsize = number </dt>
+        <dd>Determines the number of characters space provided for entry of an answer.  Defaults to 20.  Will only be
+        used if $answersize is not supplied.</dd>
+    <dt>$hidepreview = true </dt>
+        <dd>Hides the Preview button.  Could be useful in multipart questions, but generally not recommended</dd>
+    <dt>$readerlabel = string</dt>
+        <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+    <dt>$answerbox (In Question Text)</dt>
+        <dd>Using the variable $answerbox in the Question Text will place the question input box in that location</dd>
+    <dt>$showanswer </dt>
+        <dd>The answer to show to students (if option if available).  Defaults to $answer.
+        Use this to substitute a detailed answer.</dd>
+    <dt>$previewloc (In Question Text)</dt>
+        <dd>Where you want the preview button to be located.  Defaults to after the entry box if not placed in question text.</dd>
+    <dt>$hidetips = true </dt>
+        <dd>Hides the question entry tips that display by default.
+    This should only be used when a question type is being used in an unintentional way,
+    or if the question type gives away critical info to the student.</dd>
+    </dl>
+</div> <!-- h3 -->
+
+<div class=h3>
+    <h3 id="algmatrix">Algebraic Matrix</h3>
+    
+    <p>The student is asked to enter a matrix of algebraic expressions, like x^2 or 3t+1.</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+$answer = "[(x,x^2,3),(4,5+x,2)]"
+</pre></details>
+    
+    <p><strong>Required Variables</strong></p>
+    <dl>
+    <dt>$answer = string describing a matrix of algebraic expressions</dt>
+        <dd>Defines the answer.  Example: $answer = "[(x,x^2,3),(4,5+x,2)]" is a 2x3 matrix with first row: x,x^2,3</dd>
+    </dl>
+    
+    <p><strong>Optional Variables</strong></p>
+    <dl>
+    <dt>$answersize = "rows,cols" </dt>
+        <dd>Defines the size of the answer matrix.  If this is supplied, the student will be provided with a grid of
+        entry boxes in which to input the matrix.  If this is not supplied, they will be required to enter the matrix
+        using the ASCIIMath notation, like "[(x,x^2,3),(4,5+x,2)]" or use the equation editor palette</dd>
+    <dt>$variables = string </dt>
+        <dd>A list of all variables in the function (including letters representing constants).  Defaults to "x".  Can use
+        "f()" to indicate a symbol represents a function.</dd>
+    <dt>$domain = "inputmin,inputmax" </dt>
+        <dd>Defines the domain on which to compare the given answer and correct answer functions.  The same domain
+        applies to all variables.  An option third list element "integers" can be given, which limits the domain to integer
+        values.  The domain defaults to real numbers from -10 to 10.  If using multiple variables, can extend domain to
+        define domain for each variable separately.  Example: $variables = "x,y"; $domain = "0,5,20,25"</dd>
+    <dt>$answerformat = "generalcomplex", "nosoln", "nosolninf", "sameform" </dt>
+        <dd>Use "generalcomplex" to allow students to enter complex functions involving i.<br>
+            "sameform" requires the student's answer be in the "same form" as the correct answer. This means exactly the same, except for commutation of addition and multiplication, multiplication by 1, implicit multiplication, and extra parentheses. (2x-3)(5-x) would be "sameform" as (-1x+5)(2*x-3), but 2/4x and 1/2x and 0.5x would not be "sameform". Use with caution.<br>
+        $answerformat = "nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this:
+        $ansprompt = "One value, x=;No values;Many values"
+        </dd>
+    <dt>$reltolerance = a decimal value </dt>
+        <dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+        used by default.</dd>
+    <dt>$abstolerance = a number </dt>
+        <dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+    <dt>$scoremethod = "byelement" </dt>
+        <dd>By default, the whole matrix must be correct to receive any credit.
+        Set $scoremethod = "byelement" to give partial credit if only some elements of
+        the matrix are correct.</dd>
+    <dt>$displayformat = "det" or "inline" or "augmented"</dt>
+        <dd>When $answersize is used, by default square brackets are used around the
+            entry array. Set $displayformat = "det" to use vertical bars instead.
+            <br>
+            Normally matrices with $answersize set are displayed on their own line. Set 
+            $displayformat = "inline" to display it inline with text.
+			<br>
+			Use $displayformat = "augmented" to display the usual augment bar before the last column.
+		</dd>
+    <dt>$ansprompt = string </dt>
+        <dd>A string that will be displayed in front of the input box.  Example: $ansprompt="y="</dd>
+    <dt>$answerboxsize = number </dt>
+        <dd>Determines the number of characters space provided for entry of an answer.  Defaults to 20.  Will only be
+        used if $answersize is not supplied.</dd>
+    <dt>$hidepreview = true </dt>
+        <dd>Hides the Preview button.  Could be useful in multipart questions, but generally not recommended</dd>
+    <dt>$readerlabel = string</dt>
+        <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+    <dt>$answerbox (In Question Text)</dt>
+        <dd>Using the variable $answerbox in the Question Text will place the question input box in that location</dd>
+    <dt>$showanswer </dt>
+        <dd>The answer to show to students (if option if available).  Defaults to $answer.
+        Use this to substitute a detailed answer.</dd>
+    <dt>$previewloc (In Question Text)</dt>
+        <dd>Where you want the preview button to be located.  Defaults to after the entry box if not placed in question text.</dd>
+    <dt>$hidetips = true </dt>
+        <dd>Hides the question entry tips that display by default.
+    This should only be used when a question type is being used in an unintentional way,
+    or if the question type gives away critical info to the student.</dd>
+    </dl>
+
+</div> <!-- h3 -->
+
+<div class=h3>
+<h3 id="interval">Interval</h3>
+
+<p>
+A student is asked to enter an interval notation answer. Example: (2,5]U(7,oo)
+</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// an interval notation answer
+$answer = "(2,3]"
+
+// two acceptable answers 
+$answer = "(2,3) or [2,3]"
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answer = a string with the answer in interval notation </dt>
+	<dd>Defines the answer.  Join multiple intervals with U for union.  Example: $answer = "(-oo,4]U(3,oo)".  Use
+	DNE for empty set.   Multiple acceptable answers can be entered using "or".  Example: $answer = "(3,3) or [3,3]"</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$reltolerance = a decimal value </dt>
+	<dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+	used by default.</dd>
+<dt>$abstolerance = a number </dt>
+	<dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+<dt>$reqdecimals = a number </dt>
+	<dd>Defines the decimal accuracy required (ie 2 for two decimal places).  This will put a message in the answer tips stating the
+	decimals required.  If neither $abstolerance or $reltolerance is set, this will set the tolerance, otherwise the provided tolerance
+	will be used (even if it doesn't agree with the $reqdecimal setting).</dd>
+<dt>$answerformat = "normalcurve" or "list" or "allowsloppyintervals", "nosoln", "nosolninf"</dt>
+	<dd>"normalcurve" Changes the question to use a "shade the area under the normal curve" widget. Define $answer using the open interval that should be
+    shaded. Note that the shading tool only allows selection of z-values to 1 decimal place.
+    <br/>
+    "list" will accept a list of comma-separated intervals like $answer="[2,3),(5,7)"
+    <br/>
+    "allowsloppyintervals" will accept unsimplified unions, so will count [2,5)U(3,7) as equivalent to [2,7)
+	<br/>
+	"nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this: $ansprompt = "One value, x=;No values;Many values"
+	</dd>
+<dt>$scoremethod = "partialcredit"</dt>
+  <dd>By default, interval answers will be marked all right or all wrong.  Setting $scoremethod = "partialcredit"
+		will changing the scoring mode to give partial credit. (new assessment system only).</dd>
+<dt>$ansprompt = string </dt>
+	<dd>A string that will be displayed in front of the input box.  Example: $ansprompt="`x in`"</dd>
+<dt>$answerboxsize = number </dt>
+	<dd>Determines the number of characters space provided for entry of an answer.  Defaults to 20.</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the entry box in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+	Use this to substitute a detailed answer.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="calcinterval">Calculated Interval</h3>
+
+<p>
+A student is asked to enter an interval notation answer. Example: (2,5]U(7,oo).  Values can be entered as calculations
+rather than numbers, like [2/5,sqrt(8)].  Can use $answerformat="inequality" to require the student to use inequalities rather than
+interval notation.
+</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// an interval notation answer
+$answer = "(1/2,5]U(7,oo)"
+$answerformat = "fraction" // require fraction answers
+
+// inequality format answer
+$answerformat = "inequality"
+$variables = "t"
+// $answer is still specified in interval notation, 
+// but student will enter t>=2
+$answer = "[2,oo)"
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$answer = a string with the answer in interval notation </dt>
+	<dd>Defines the answer.  Join multiple intervals with U for union, and oo for infinity.  Example: $answer = "(-oo,4]U(9/2,oo)".  Use
+	DNE for empty set.   Multiple acceptable answers can be entered using "or".  Example: $answer = "(3,3) or [3,3]".</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$answerformat = "fraction", "reducedfraction", "mixednumber", "scinot", "fracordec", "nodecimal", "notrig", "list", "allowsloppyintervals", "inequality", "nosoln", "nosolninf" </dt>
+	<dd>Requires the each value in the answer to be a single fraction (like 10/6), a reduced fraction (like 5/3), a reduced mixed number (like 2_1/2), scientific notation (like 2.3*10^4), a single fraction or decimal, an answer
+	without decimals (also disallows 10^-2 and 3E-2), or
+	an answer without trig functions (sin,cos,tan,sec,csc,cot).  Multiple options can be specified like $answerformat="nodecimal,notrig".<br/>
+	$answerformat = "inequality" will require the student to enter an inequality rather than an interval.  The instructor answer must still be given in
+    interval notation (it will be reformatted to an inequality automatically for the Show Answer).  Use $variables="y" to change the variable of the inequality.
+    <br/>
+    "list" will accept a list of comma-separated intervals like $answer="[2,3),(5,7)".  Does not work with "inequality".
+	<br/>
+    "allowsloppyintervals" will accept unsimplified unions, so will count [2,5)U(3,7) as equivalent to [2,7)
+	<br/>
+	"nosoln" or "nosolninf" adds a list radio buttons for "no solutions" and optionally "infinite solutions". $ansprompt can override the default statements like this: $ansprompt = "One value, x=;No values;Many values"
+	</dd>
+<dt>$reltolerance = a decimal value </dt>
+	<dd>Defines the largest relative error that will be accepted.  If this is not set, a relative error of .001 (.1%) is
+	used by default.</dd>
+<dt>$abstolerance = a number </dt>
+	<dd>Defines the largest absolute error that will be accepted.  This will override the use of $reltolerance</dd>
+<dt>$reqdecimals = a number </dt>
+	<dd>Defines the decimal accuracy required (ie 2 for two decimal places).  This will put a message in the answer tips stating the
+	decimals required.  If neither $abstolerance or $reltolerance is set, this will set the tolerance, otherwise the provided tolerance
+	will be used (even if it doesn't agree with the $reqdecimal setting).</dd>
+<dt>$scoremethod = "partialcredit"</dt>
+  <dd>By default, interval answers will be marked all right or all wrong.  Setting $scoremethod = "partialcredit"
+		will changing the scoring mode to give partial credit. Note that answers
+		not meeting $answerformat requirements will have deductions in addition to
+		correctness checks. (new assessment system only).</dd>
+<dt>$ansprompt = string </dt>
+	<dd>A string that will be displayed in front of the input box.  Example: $ansprompt="`x in`"</dd>
+<dt>$answerboxsize = number </dt>
+	<dd>Determines the number of characters space provided for entry of an answer.  Defaults to 20.</dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the entry box in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+	Use this to substitute a detailed answer.</dd>
+<dt>$previewloc (In Question Text)</dt>
+	<dd>Where you want the preview button to be located.  Defaults to after the entry box if not placed in question text.</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+
+</div> <!-- h3 -->
+<div class=h3>
+    <h3 id="chemeqn">Chemical Equation</h3>
+    
+    <p>
+    A student is asked to enter a chemical formula, or use $answerformat="reaction"
+    to ask for a reaction equation.
+    </p>
+
+	<details class="example"><summary>Examples</summary>
+<pre>
+// A basic molecule answer
+$answer = "Ca (O H)_2"
+
+// a reaction 
+$answerformat = "reaction"
+$answer = "2H+O-&gt;H_2O"
+$variables = "H,O" // adds buttons to the editor
+</pre></details>
+    
+    <p><strong>Required Variables</strong></p>
+    <dl>
+    <dt>$answer = a string with the answer</dt>
+        <dd>Defines the answer, like "H_2O". Spaces are ignored.
+            For reactions, use <code>-&gt;</code> for a right arrow,
+            and <code>&lt;-&gt;</code> for an equilibrium arrow, like "2H+O-&gt;H_2O".</dd>
+    </dl>
+    
+    <p><strong>Optional Variables</strong></p>
+    <dl>
+    <dt>$answerformat = "reaction" </dt>
+        <dd>Use "reaction" if you're asking for a reaction equation.</dd>
+    <dt>$variables = a list of atoms </dt>
+        <dd>Define this to populate the equation editor with the specified atoms.</dd>
+    <dt>$answerboxsize = number </dt>
+        <dd>Determines the number of characters space provided for entry of an answer.  Defaults to 20.</dd>
+    <dt>$readerlabel = string</dt>
+        <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+    <dt>$answerbox (In Question Text)</dt>
+        <dd>Using the variable $answerbox in the Question Text will place the entry box in that location</dd>
+    <dt>$showanswer </dt>
+        <dd>The answer to show to students (if option if available).  Defaults to the text of the correct answer.
+        Use this to substitute a detailed answer.</dd>
+    </dl>
+    
+    
+</div> <!-- h3 -->
+<div class=h3>
+    <h3 id="molecule">Chemical Molecule Drawing</h3>
+    
+    <p>
+    A student is asked to enter a sketch of a molecule, using the Kekule drawing tool.
+    If the student has enabled the keyboard-based drawing accessibility option, they will be
+    presented with a textbox for them to write out a description instead.
+    </p>
+    
+    <p><strong>Required Variables</strong></p>
+    <dl>
+    <dt>$answer = "SMILES~~~CML"</dt>
+        <dd>Defines the answer, which includes the SMILES representation of the molecule, 
+            as well as the CML representation used for displaying the answer key.
+            Use our <a href="assessment/libs/moleculehelper.html">answer generator</a> to
+            draw the answer and generate the $answer string.  You can specify multiple 
+			acceptable answers separated by or, like "SMILES~~~CML or SMILES~~~CML"
+        </dd>
+    </dl>
+    
+    <p><strong>Optional Variables</strong></p>
+    <dl>
+	<dt>$displayformat (In Common Control)</dt>
+        <dd>Set to "condensed" to display the atom labels on the drawing.</dd>
+    <dt>$answerbox (In Question Text)</dt>
+        <dd>Using the variable $answerbox in the Question Text will place the entry box in that location</dd>
+    <dt>$showanswer </dt>
+        <dd>The answer to show to students (if option if available).  Defaults to a drawing of the correct answer.
+        Use this to substitute a detailed answer.</dd>
+    </dl>
+    
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="fileupload">File Upload</h3>
+
+<p>
+A student is asked to upload a file.  <strong>The file upload type is not automatically graded</strong>.
+The file must be an allowed file type, one of these extensions: @whitelist@.
+</p>
+
+<p><strong>Required Variables</strong></p>
+<p>
+None - the file upload type is not computer graded.
+</p>
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$scoremethod = "takeanything" or "takeanythingorblank"</dt>
+	<dd>Sets the problem to give full credit for any answer.  The latter also counts
+	blank answers as correct.</dd>
+<dt>$answerformat = "images", "canpreview", or a list of file extensions</dt>
+	<dd>Set a list of preferred file formats for the file selector.  "images" is
+	 a shorthand for .jpg,.gif,.png,.jpeg. "canpreview" is a shorthand for image
+   files, office files, and pdfs, which can be previewed inline.  If listing
+   file extensions, provide a comma separated list with leading periods, like
+    ".pdf,.docx,.doc"  </dd>
+<dt>$readerlabel = string</dt>
+    <dd>A string that will be used as a visually hidden label on the input box for screenreaders.</dd>
+<dt>$answerbox (In Question Text)</dt>
+	<dd>Using the variable $answerbox in the Question Text will place the file upload box in that location</dd>
+<dt>$showanswer </dt>
+	<dd>The answer to show to students (if option if available).</dd>
+<dt>$hidetips = true </dt>
+	<dd>Hides the question entry tips that display by default.
+This should only be used when a question type is being used in an unintentional way,
+or if the question type gives away critical info to the student.</dd>
+</dl>
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="multipart">Multipart</h3>
+<p>
+This type of question can contain multiple parts, where each part is one of the previous question types.
+</p>
+<details class="example"><summary>Examples</summary>
+<pre>
+// A basic multipart question with an ntuple part and an expression
+$anstypes = "ntuple,numfunc"
+$displayformat[0] = "point" // sets displayformat on part index 0
+// answer to the first part (index 0): coordinate of vertex
+$answer[0] = "($h,$k)"
+// answer to second part: equation of parab 
+$answer[1] = "(x-$h)^2+$k"
+
+// A multipart question with 3 number parts 
+$anstypes = fillarray("number",3)
+// the answers to the parts, defined as 
+$answer[0] = $a 
+$answer[1] = $b 
+$answer[2] = $c 
+// if we don't index an option, it will apply to all parts 
+$answerboxsize = 3
+</pre></details>
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$anstypes = an array or list of answer types </dt>
+	<dd>Defines the answer type for each part.  Example:
+	$anstypes = array("number","number","choices")<br/>
+	Refer to this list for the short names of each question type:
+	<ul>
+	<li>Number:  "number"</li>
+	<li>Calculated: "calculated"</li>
+	<li>Multiple Choice: "choices"</li>
+	<li>Multiple Answer: "multans"</li>
+	<li>Matching: "matching"</li>
+	<li>Function/expression: "numfunc"</li>
+	<li>Drawing: "draw"</li>
+	<li>N-tuple: "ntuple"</li>
+	<li>Calculated N-tuple: "calcntuple"</li>
+    <li>Complex N-tuple: "complexntuple"</li>
+	<li>Calculated Complex N-tuple: "calccomplexntuple"</li>
+    <li>Algebraic N-tuple: "algntuple"</li>
+	<li>Matrix: "matrix"</li>
+	<li>Calculated Matrix: "calcmatrix"</li>
+    <li>Complex Matrix: "complexmatrix"</li>
+	<li>Calculated Complex Matrix: "calccomplexmatrix"</li>
+    <li>Algebraic Matrix: "algmatrix"</li>
+	<li>Complex: "complex"</li>
+	<li>Calculated Complex: "calccomplex"</li>
+	<li>Interval: "interval"</li>
+	<li>Calculated Interval: "calcinterval"</li>
+    <li>Chemical Equation: "chemeqn"</li>
+    <li>Chemical Molecule Drawing: "molecule"</li>
+	<li>Essay: "essay"</li>
+	<li>File Upload: "file"</li>
+	<li>String: "string"</li>
+	</ul>
+	</dd>
+<dt>Question part variables</dt>
+	<dd>For each question part, you will need to define the variables (like $answer, $questions, etc.) you would normally
+	need to define.  However, you will need to suffix the variable with a part designator.  For example, based on $anstypes
+	above, the first answer is a number.  Instead of $answer = 5, enter $answer[0] = 5.  This designates that this answer belongs
+	to the first element of $anstypes.  Likewise, to set the variables for the "numfunc" type, you'd set $variables[5] = "x".
+	Note that if you do not index the variable, it will apply to all parts. See $defaults below for more info and other 
+	options.</dd>
+<dt>$answerbox[partnum] (In Question Text)</dt>
+	<dd>The array $answerbox will contain the entry boxes for each answer type.  In the question text, you will need to position
+	these boxes within the question.  For example:  "Enter a number: $answerbox[0].  Now a function: $answerbox[1]".  Alternatively, you
+	can use [AB#]: "Enter a number: [AB0].  Now a function: [AB1]" </dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>$answeights = an array or list of weights for each question </dt>
+	<dd>By default the points for a problem are divided evenly over the parts.  Use this option if you wish to weight parts
+	differently.  Example: $answeights = array(.2,.3,.5).  Best practice is to use percents, but if other values are used, they will
+	be converted to percents.</dd>
+<dt>$scoremethod = "singlescore" or "allornothing" </dt>
+	<dd>Instead of recording individual scores for each question part, these will cause a single score to be
+	recorded for the question.  "singlescore" totals the individual part scores, while "allornothing"
+    will only give full credit or no credit.  If you need to specify per-part indexed 
+    scoremethod values as well, you can define this as the array value 
+    $scoremethod['whole'] instead.</dd>
+<dt>Question part options</dt>
+	<dd>You can define any optional variable for each question part.  Like above, suffix the variable with the part designator.</dd>
+<dt>$defaults</dt>
+	<dd>To set an optional variable to the same value for every question part, you can simply specify 
+		it without index, like <code>$reqdecimals=1</code>, and it will apply to all parts.
+		But if you do this, you can't set an indexed value for one one/some parts.
+		If you want to change the default value for most parts but have a different value for some, set
+		<code>$defaults['variable'] = value</code>, like <code>$defaults['answerboxsize'] = 5</code>,
+		and that will change the default value for that variable, and you can still override that 
+		default for specific parts, like <code>$answerboxsize[2]=3</code>.  Do not use $defaults for 
+		$anstypes. Be aware that using
+		$defaults will generally apply the variable for ALL parts, which may cause some unexpected behavior. 
+		Note that defaults for abstolerance or reltolerance will not be applied to Drawing question parts, since 
+		those variables have special meaning in that context.</dd>
+<dt>$disablePartsWhenCorrect</dt>
+	<dd>Indicates you want a question input disabled if it's correct, preventing changing existing 
+		answers. Set in general, or indexed for specific parts. Generally not necessary, but may be useful 
+		in certain cases where later answers depend on earlier ones.
+	</dd>
+<dt>$overridescore</dt>
+	<dd>If you want to use your own custom scoring method on a part (like with Conditional, but for one part out of 
+		a multipart question), you can define <code>$overridescore[partindex]</code> with a value from 0 to 1 to 
+		override the default scoring and assign your own score for that part index.
+	</dd>
+<dt>$showanswer </dt>
+	<dd>You can either define $showanswer for individual question parts (ie, $showanswer[1]="`x^2`"), or you can set one
+	$showanswer, which will be the only answer shown for the problem (ie, $showanswer = "x=$answer[0], y=$answer[1]")</dd>
+<dt>$showanswerloc (In Question Text)</dt>
+	<dd>Optionally, you can use $showanswerloc to place a single $showanswer "Show Answer" button,
+	or $showanswerloc[part] to place "Show Answer" buttons for each part.  You can also use short tags
+	of the form [SAB] or [SABn] (like [SAB2]). Note that if you use this to place one
+	Show Answer button, and have defined $showanswer[n] for only some parts, you must place [SABn] for all parts, 
+	or else the remainder will not show.  To define a single Show Answer for a sequential set of parts, define
+	$showanswer[n] using the last part number in the set, and put [SABn-n] in the question text to place 
+	the Show Answer button for that set of parts. For example, if you parts 2-4 were to have a single key, you'd define 
+	$showanswer[4] and put [SAB2-4] in the question text.</dd>
+<dt>$showanswerstyle</dt>
+	<dd>Use $showanswerstyle = 'inline' to
+	allow Show Answer buttons placed using $showanswerloc or [SABn] to be placed inline with text rather than on its own line.</dd>
+<dt>[SAB#] (In Detailed Solution)</dt>
+	<dd>To include the generated "show answer" values in the detailed solution, you can use short 
+		tags like [SAB2].  Note that this will place the "show answer" directly, not wrapped in a 
+		button like in question text.
+	</dd>
+</dl>
+
+<p><strong>Scaffolding</strong></p>
+<p>Scaffolded questions, also know as Sequential Multipart questions, allow you 
+    to break a question up into chunks, where the second chunk only shows after the 
+    first chunk is correctly answered or the student runs out of tries.  This 
+    allows you to use the answer to the first chunk in the second without 
+    "giving away" the answer, and allows a student who gets stuck on the first 
+    chunk to move on to the rest of the question.</p>
+<p><em>Note: scaffolding is only available in the new assessment interface. 
+    If you are using the old interface, the question will behave like a 
+    regular multipart question.</em></p>
+<p>Scaffolded questions are an extension of Multipart questions.  To turn a multipart 
+    question into a scaffolded question, just add an isolated line with three or more slashes
+    in the Question Text where you want the chunks broken apart.</p>
+<p>An example: (in the Question Text)</p>
+<pre>
+To simplify $a(x+$b) + $c, first we need to distribute:
+
+$a(x+$b) = $answerbox[0]
+
+///
+
+Next, combine like terms:
+
+$a x + $ab + $c = $answerbox[1]
+</pre>
+
+</div> <!-- h3 -->
+<div class=h3>
+<h3 id="conditional">Conditional</h3>
+<p>A variation on multipart questions, a conditional question can include multiple answer boxes, but assigns
+a single score.  The score is based on applying some comparison or conditional test to the student answers, referenced through
+the <a href="#writingcommon">$stuanswers</a> array.  This allows the question writer to essentially create their
+own question type.</p>
+
+<details class="example"><summary>Examples</summary>
+<pre>
+// A simple "two numbers that add to 5"
+$anstypes = "number,number"
+if (stuansready($stuanswers,$thisq,[0,1],$anstypes,'checknumeric')) {
+	$a = getstuans($stuanswers, $thisq, 0)
+	$b = getstuans($stuanswers, $thisq, 1)
+	$answer = comparenumbers($a+$b, 5) // answer can be true/false
+}
+</pre></details>
+
+<p><strong>Required Variables</strong></p>
+<dl>
+<dt>$anstypes = an array or list of answer types</dt>
+	<dd>Defines the answer type for each part.  Example: $anstypes = "number,number".  See the Multipart help above
+	for the list of short names</dd>
+<dt>$answer = any of these:</dt>
+	<dd>
+	<ul>
+	<li><strong>A boolean (true/false) expression</strong>: Something that evaluates to true or false. <br/>
+	Example: $answer = ($a>3) <br/>
+	Example: $answer = comparefunctions($f,'x^2') &amp;&amp; ($a!=0)</li>
+	<li><strong>A single numerical value</strong> in the interval [0,1]: will award that percentage of the total possible points.</li>
+	<li><strong>The string <code>'manual'</code></strong>: will assign a score of 0 but treat the whole question 
+		as a manual-grade question.</li>
+	<li><strong>array('function',$a,$b)</strong>:  Will compare the functions $a and $b and mark the question correct if they
+	   are equivalent.  Can set $variables, $reltolerance, $abstolerance, and $domain as needed, like with Function type
+	   questions</li>
+	<li><strong>array('number',$a,$b)</strong>:  Will compare the numbers or numerical expressions $a and $b and mark the question correct if they
+	   are equivalent.  Can set $reltolerance or $abstolerance as needed, like with Number/Calculated type
+	   questions</li>
+	<li><strong>Multiple comparisons</strong>: You can mix the two types above by creating an array of comparisons.  All must be true
+	   for the question to be marked correct.  <br/>
+	   Example: $answer = array($a>3, array('function',$b,c), array('number',evalfunc($b,$a),5))</li>
+	</ul>
+<dt>Question part variables</dt>
+	<dd>For each question part, you will need to define the variables (like $questions, etc.) you would normally
+	need to define, except you <strong>should not</strong> define an $answer.  However, you will need to suffix the variable with
+	a part designator.  For example, based on $anstypes
+	above, the first answer is a number.  Instead of $displayformat = "select", enter $displayformat[0] = "select".
+	This designates that this setting belongs
+	to the first element of $anstypes.
+	</dd>
+<dt>$answerbox[partnum] (In Question Text)</dt>
+	<dd>The array $answerbox will contain the entry boxes for each answer type.  In the question text, you will need to position
+	these boxes within the question.  For example:  "Enter a number: $answerbox[0].  Now a function: $answerbox[5]"</dd>
+</dl>
+
+<p><strong>Optional Variables</strong></p>
+<dl>
+<dt>Question part options</dt>
+	<dd>You can define any optional variable for each question part.  Like above, suffix the variable with the part designator.
+	Note that $variables, $domain, $reltolerance, and $abstolerance may be used for the comparison, and should not be set for
+	individual parts.</dd>
+<dt>$showanswer</dt>
+	<dd>By default the $showanswer for conditional types is "Answers may vary".  Set $showanswer to override this.</dd>
+</dl>
+
+<p><strong>Scaffolding</strong></p>
+<p>While not as simple as scaffolding multipart questions, 
+    you can add scaffolding to a Conditional question.  As with multipart,
+    put an isolated line with three slashes in the question text to indicate 
+    where the breaks occur. Then you will need to set <code>$seqPartDone[pn]</code>
+    to <code>true</code> for each part index once that part should be considered 
+    completed.  The scaffolding will move onto the next chunk when 
+    all parts in the previous chunk have <code>$seqPartDone</code>
+    set to <code>true</code>.
+</p>
+</div> <!-- h3 -->
+
+</div> <!-- h1 -->
