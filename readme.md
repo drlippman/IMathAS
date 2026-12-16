@@ -58,7 +58,8 @@ These are all added to the `config.php` by the install script.
 -   `$loginformat`: Enforce a format requirement on the username. This should be a regular expression string, like `'/^\w+$/'`
 -   `$emailconfirmation`: If set to true, new users will have to respond to an email sent by the system before being able to enroll in any classes.
 -   `$sendfrom`: An email address to send confirmation and notification emails from.
--   `$imasroot`: The web root of the imathas install.  An empty string if installed at the web root, or something like `'/imathas'` if installed in a directory.
+-   `$imasroot`: The web root of the imathas install.  An empty string if installed at the web root, or something like `'/imathas'` if installed in a directory
+-   `$basesiteurl` (or `$GLOBALS['basesiteurl']`): An absolute url to the web root, like `https://www.site.com/imathas`
 -   `$mathimgurl`: An absolute path or full url to a [Mimetex](http://www.forkosh.com/mimetex.html) installation, for math image fallback
 -   `$CFG['GEN']['mathcgisvg']`: Set to true if you change $mathimgurl to something that returns svgs instead of images, like [this option](https://github.com/drlippman/IMathAS-Extras/tree/master/mathsvg)
 -   `$CFG['GEN']['mathimgurlexport']`: An absolute path or full url for math image fallback to use for exports, if $mathimgurl is domain restricted.
@@ -94,8 +95,11 @@ the same as the 5.x default after upgrade.  If on a new install, it's better to 
   Defaults to true. Set to false to remove them from all questions, or to an array of owner userids to only
   allow them in those users' questions.
 - `$CFG['sandbox-domain']`: Optional, with the question sandbox: a separate domain (like `https://sb.site.com`,
-  protocol and domain only) to serve the sandbox frame from, so questions can use localStorage. Point it at this
-  install, on a different host than the site's; that host will only serve the frame page.
+  protocol and domain only) to serve the sandbox frame from, so questions can use localStorage. Point it at 
+  this install, on a different host than the site's; that host will only serve the frame page. If it has the 
+  same base domain as the main site, be sure to set `$CFG['GEN']['domainlevel']='host'` so the session cookie 
+  is restricted to the main site host, and ensure `$basesiteurl` is a static URL, not constructed from
+  the request HTTP_HOST.
 - `$CFG['reqadminmfa']`: Require admins to enable two-factor authentication.
 - `$CFG['allow_passkeys']`: Set to true to enable passkey registration. You'll also need to modify your login page to include a passkey option.
 - `$CFG['allow_google_login']`: Set to true to enable "Sign in with Google". Also requires `$CFG['GOOGLE']['client_id']` and `$CFG['GOOGLE']['client_secret']`, an OAuth 2.0 Client ID/secret from the Google Cloud Console. You must register `<basesiteurl>/googlecallback.php` as an authorized redirect URI in the Google Cloud Console - one entry per hostname your site is reachable under (www vs bare domain, staging vs production, etc), since Google matches the redirect URI exactly.

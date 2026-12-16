@@ -172,7 +172,9 @@ The frame's origin:
   can set cookies for all of `site.com`, which the site would otherwise
   accept as its own session cookie, letting a question put the viewer in
   a session the question's writer controls. A numeric `domainlevel` that
-  leaves the sandbox domain out only does the first of these.
+  leaves the sandbox domain out only does the first of these.  Also be
+  sure `$basesiteurl` (or `$GLOBALS['basesiturl']`) is a static URL 
+  using the main site host, not something constructed from HTTP_HOST.
 
 Files: the frame has no session, so it can't load private files
 (`getfile.php`) with the viewer's usual signed URLs. In HTML sent to the
