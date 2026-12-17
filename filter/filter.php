@@ -244,39 +244,6 @@
 			}
 		}
 
-		if (strpos($str,'[CDF')!==false) {
-			$search = '/\[CDF:\s*([^,]+),([^,]+),([^,\]]+)\]/';
-
-			if (preg_match_all($search, $str, $res, PREG_SET_ORDER)){
-				foreach ($res as $resval) {
-					/*if (!isset($GLOBALS['has_set_cdf_embed_script'])) {
-						$GLOBALS['has_set_cdf_embed_script'] = true;
-						$tag = '<script type="text/javascript" src="'.$urlmode.'www.wolfram.com/cdf-player/plugin/v2.1/cdfplugin.js"></script><script type="text/javascript">var cdf = new cdfplugin();';
-					} else {
-						$tag = '<script type="text/javascript">';
-					}
-					if (strpos($resval[3],'http')!==false) {
-						list ($junk,$w,$h,$url) = $resval;
-					} else {
-						list ($junk,$url,$w,$h) = $resval;
-					}
-
-					$tag .= "cdf.embed('$url',$w,$h);</script>";
-					$str = str_replace($resval[0], $tag, $str);
-					*/
-					if (strpos($resval[3],'http')!==false) {
-						list ($junk,$w,$h,$url) = $resval;
-					} else {
-						list ($junk,$url,$w,$h) = $resval;
-					}
-					$w = preg_replace('/[^\d%]/', '', $w);
-					$h = preg_replace('/[^\d%]/', '', $h);
-					$url = "$imasroot/course/embedhelper.php?w=$w&amp;h=$h&amp;type=cdf&amp;url=".Sanitize::encodeUrlParam($url);
-					$tag = "<iframe width=\"$w\" height=\"$h\" src=\"$url\" frameborder=\"0\"></iframe>";
-					$str = str_replace($resval[0], $tag, $str);
-				}
-			}
-		}
 		return $str;
 	}
 	function filtergraph($str) {

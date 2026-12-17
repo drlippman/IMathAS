@@ -23,10 +23,6 @@ $w = Sanitize::onlyInt($_GET['w'] ?? 0);
 $h = Sanitize::onlyInt($_GET['h'] ?? 0);
 if ($type=='tegrity' && substr($url,0,18)=='https://tegr.it/y/') {
 	echo '<script type="text/javascript" src="' . Sanitize::encodeStringForDisplay($url) . '"></script>';
-} else if ($type=='cdf') {
-  	echo '<script type="text/javascript" src="https://www.wolfram.com/cdf-player/plugin/v2.1/cdfplugin.js"></script>';
-	echo '<script type="text/javascript">var cdf = new cdfplugin();';
-	echo "cdf.embed('" . Sanitize::encodeStringForJavascript($url) . "'," . Sanitize::encodeStringForJavascript($w) . "," . Sanitize::encodeStringForJavascript($h) . ");</script>";
 }
 ?>
 </body>
