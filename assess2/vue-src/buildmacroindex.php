@@ -25,7 +25,7 @@
  * text after the <strong> signature in the following <p>, or else the next <p>.
  */
 
-const DESC_MAX = 110;
+const DESC_MAX = 75;
 
 // Deprecated / not recommended libraries, left out of the search index
 const SKIP_LIBS = ['JSXG'];

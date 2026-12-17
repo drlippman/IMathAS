@@ -342,6 +342,7 @@ arrayIsZeroVector(array(0,1,0))  // false</pre></details>
 
 <h3 id="matrixFormMatrixFromEigValEigVec"><a name="matrixFormMatrixFromEigValEigVec">matrixFormMatrixFromEigValEigVec</a></h3>
 <p><strong>matrixFormMatrixFromEigValEigVec(eigenvalues, eigenvectors)</strong></p>
+<p>Create a matrix from eigenvalues and eigenvectors</p>
 <ul>
 <li><strong>eigenvalues</strong>: the eigenvalues of the matrix, including repeats if multiplicity &gt; 0.</li>
 <li><strong>eigenvectors</strong>: a matrix whose columns are the eigenvectors of the original matrix.</li>
@@ -383,6 +384,7 @@ matrixIsColsLinInd($A)  // false</pre></details>
 
 <h3 id="matrixIsEigVec"><a name="matrixIsEigVec">matrixIsEigVec</a></h3>
 <p><strong>matrixIsEigVec(matrix, eigenvector)</strong></p>
+<p>Test if a vector is an eigenvector of the given matrix</p>
 <ul>
 <li><strong>matrix</strong>: the matrix being tested.</li>
 <li><strong>eigenvector</strong>: the possible eigenvector being checked. It is an array, not a matrix.</li>
@@ -393,6 +395,7 @@ matrixIsEigVec($A, array(1,0))  // true</pre></details>
 
 <h3 id="matrixIsEigVal"><a name="matrixIsEigVal">matrixIsEigVal</a></h3>
 <p><strong>matrixIsEigVal(matrix, eigenvalue)</strong></p>
+<p>Test if a value is an eigenvalue of the given matrix</p>
 <ul>
 <li><strong>matrix</strong>: the matrix being tested.</li>
 <li><strong>eigenvalue</strong>: a real number being tested to see if it is an eigenvalue of matrix.</li>

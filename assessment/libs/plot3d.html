@@ -6,7 +6,7 @@
 <a name="top" id="top"></a>
 <p id="libhelpback"><a href="libhelp.php">&laquo; Back to Macro Library list</a> <a id="floating-top-btn" href="#top">&uarr; Top</a></p>
 <h1>Macro Library plot3d</h1>
-<p>Basic 3D graph display, HTML Canvas or Flash fallback. Also includes
+<p>Basic 3D graph display using HTML Canvas. Also includes
 functions to embed or link to CalcPlot3D.</p>
 <ul>
 <li><a href="#plot3d">plot3d</a></li>
@@ -18,8 +18,10 @@ functions to embed or link to CalcPlot3D.</p>
 
 <h3 id="plot3d"><a name="plot3d">plot3d</a></h3>
 <p><strong>plot3d(f(x,y), xmin, xmax, ymin, ymax, [disc, width, height, axes, alttext])</strong></p>
-<p>or</p>
-<p><strong>plot3d("[x(u,v),y(u,v),z(u,v)]", umin, umax, vmin, vmax, [disc, width, height, axes, bounds, alttext])</strong></p>
+<p>Plot a 3D function</p>
+
+<p>Alternate form for parametric curves:<br/>
+<strong>plot3d("[x(u,v),y(u,v),z(u,v)]", umin, umax, vmin, vmax, [disc, width, height, axes, bounds, alttext])</strong></p>
 <ul>
 <li><strong>disc</strong>: discretization, optional - defaults to 20.</li>
 <li><strong>width, height</strong>: default to 300.</li>
@@ -32,6 +34,7 @@ $g2 = plot3d("[cos(u)*sin(v),sin(u)*sin(v),cos(v)]", 0, 2*pi, 0, pi)</pre></deta
 
 <h3 id="spacecurve"><a name="spacecurve">spacecurve</a></h3>
 <p><strong>spacecurve("[x(t),y(t),z(t)]", tmin, tmax, [disc, width, height, axes, bounds, alttext])</strong></p>
+<p>Plot a 3D spacecurve</p>
 <ul>
 <li><strong>disc</strong>: discretization, optional - defaults to 50.</li>
 <li><strong>width, height</strong>: default to 300.</li>
