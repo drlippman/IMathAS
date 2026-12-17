@@ -474,7 +474,7 @@ for ($i=0;$i<count($sel1);$i++) {
 		$stm->execute($aids);
 		$hasTimeLimit = ($stm->fetchColumn(0)>0);
 		echo "<b>", _('This test can only be accessed from this location with an access password'), "</b><br/>\n";
-		echo "<span class=form><label for=passwd>", _('Access password:'), "</label></span>  <input class=form type=password size=40 name=passwd id=passwd><BR class=form>";
+		echo "<span class=form><label for=passwd>", _('Access password:'), "</label></span>  <input class=form type=password size=40 name=passwd id=passwd autocomplete=off><BR class=form>";
 		if ($hasTimeLimit) {
 			echo "<span class=form><label for=timelimitmult>", _('Time limit (if timed):'), "</label></span>  ";
 			echo '<select name=timelimitmult id=timelimitmult><option value="1">'._('Standard').'</option><option value="1.5">'._('1.5x standard').'</option>';
@@ -498,7 +498,7 @@ $allowreentry = ($line['public']&4);
 $pws = explode(';',$line['pws']);
 if ($noproctor && count($pws)>1 && trim($pws[1])!='' && (!$allowreentry || $line['reentrytime']>0)) {
 	echo "<p>", _('No access code is required for this diagnostic.  However, if your testing window has expired, a proctor can enter a password to allow reaccess to this test.'), "<br/>\n";
-	echo "<span class=form><label for=passwd>", _('Override password'), "</label>:</span>  <input class=form type=password size=40 id=passwd name=passwd><BR class=form>";
+	echo "<span class=form><label for=passwd>", _('Override password'), "</label>:</span>  <input class=form type=password size=40 id=passwd name=passwd autocomplete=off><BR class=form>";
 }
 ?>
 </form>

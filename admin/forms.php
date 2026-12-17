@@ -308,7 +308,7 @@ switch($action) {
 			echo '<label for=pw1 class="form">Password:</label> <input class="form pii-security" type="text" size="40" name="pw1" id="pw1"/><br class="form"/>';
 		} else {
 			echo '<span class=form>Reset password?</span><span class=formright><label><input type=checkbox name="doresetpw" value="1" onclick="$(\'#newpwwrap\').toggle(this.checked)"/> ' . _('Yes') . '<label> ';
-			echo '<span id="newpwwrap" style="display:none"><label>Set temporary password to: <input type=password size=20 name="newpassword" autocomplete="off" /></label></span></span><br class=form />';
+			echo '<span id="newpwwrap" style="display:none"><label>Set temporary password to: <input type=password size=20 name="newpassword" autocomplete="new-password" /></label></span></span><br class=form />';
             if ($myrights == 100 && $id != $userid && $line['mfa'] != '') {
                 echo '<span class=form>2-Factor Authentication</span><span class=formright><label><input type=checkbox name="clearMFA" value="1"/> Disable 2-Factor Authentication</label></span>';
                 echo '<br class=form />';

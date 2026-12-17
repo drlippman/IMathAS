@@ -379,14 +379,14 @@ $_SESSION['challenge'] = uniqid();
 
     <span class=form><label for=SID>Username:</label></span>
     <span class=formright>
-        <input id=SID name=SID value="<?php echo Sanitize::encodeStringForDisplay($SID);?>" size=40 />
+        <input id=SID name=SID value="<?php echo Sanitize::encodeStringForDisplay($SID);?>" size=40 autocomplete=username />
     </span><br class=form>
 
     <span class=form><label for=pw1>Password:</label><?php echo getPasswordHintHtml(); ?></span>
-    <span class=formright><input type=password id=pw1 name=pw1 size=40 /></span><br class=form>
+    <span class=formright><input type=password id=pw1 name=pw1 size=40 autocomplete=new-password /></span><br class=form>
 
     <span class=form><label for=pw2>Reenter Password:</label></span>
-    <span class=formright><input type=password id=pw2 name=pw2 size=40 /></span><br class=form>
+    <span class=formright><input type=password id=pw2 name=pw2 size=40 autocomplete=new-password /></span><br class=form>
 
     <span class=form><input type=checkbox name=agree id=agree>
         <label for="agree">I have read and agree to the 

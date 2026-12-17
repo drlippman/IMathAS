@@ -369,7 +369,7 @@ Amazon S3 service to hold these files.  If using this option, provide your
 Amazon S3 key and secret below.  You'll also need to create a bucket and
 specify it below.<br/>
 Amazon S3 Key:<input type="text" name="AWSkey" value=""/><br/>
-Amazon S3 Secret:<input type="password" name="AWSsecret" value=""/><br/>
+Amazon S3 Secret:<input type="password" name="AWSsecret" value="" autocomplete="off"/><br/>
 Amazon S3 Bucket:<input type="text" name="AWSbucket" value=""/><br/>
 </p>
 
