@@ -123,6 +123,7 @@ details.example pre {
 	text-decoration: none;
 	font-size: 0.9em;
 	color: #0366d6;
+	white-space: nowrap;
 }
 #floating-top-btn:hover {
 	text-decoration: underline;
@@ -147,7 +148,7 @@ details.example pre {
 .help-util-row {
 	display: flex;
 	justify-content: space-between;
-	align-items: center;
+	align-items: flex-start;
 	gap: 8px;
 	margin-bottom: 6px;
 }
@@ -156,6 +157,13 @@ details.example pre {
 	display: flex;
 	align-items: center;
 	gap: 8px;
+}
+.help-util-left {
+	flex-wrap: wrap;
+	row-gap: 6px;
+}
+.help-util-right {
+	flex-shrink: 0;
 }
 .help-util-btn {
 	display: inline-flex;
@@ -170,6 +178,8 @@ details.example pre {
 	color: #24292f;
 	cursor: pointer;
 	line-height: 1.4;
+	white-space: nowrap;
+	flex-shrink: 0;
 }
 .help-util-btn:hover {
 	background: #eef2f7;
@@ -219,6 +229,102 @@ details > summary:focus-visible,
 }
 main:focus {
 	outline: none;
+}
+
+/* Macro search autocomplete in the topbar */
+.help-util-left {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+/* Grows to fill its line; drops to its own line below the buttons when narrow */
+.help-macro-search {
+	position: relative;
+	flex: 1 1 12em;
+	min-width: 10em;
+	max-width: 22em;
+}
+.help-macro-search .help-filter-input {
+	min-height: 28px;
+}
+.help-macro-search-list {
+	position: absolute;
+	top: calc(100% + 4px);
+	left: 0;
+	width: 30em;
+	max-width: calc(100vw - 16px);
+	max-height: 60vh;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	margin: 0;
+	padding: 4px 0;
+	list-style: none;
+	background: #fff;
+	border: 1px solid #c6cdd5;
+	border-radius: 6px;
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+	z-index: 120;
+}
+.help-macro-search-list[hidden] {
+	display: none;
+}
+.help-macro-search-list li {
+	padding: 4px 10px;
+	cursor: pointer;
+	font-size: 0.9em;
+	line-height: 1.35;
+}
+.help-macro-search-list li[aria-selected="true"] {
+	background: #e7f0fb;
+}
+.help-macro-search-list li.help-macro-none {
+	cursor: default;
+	color: #57606a;
+	font-style: italic;
+}
+.help-macro-opt-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 8px;
+}
+.help-macro-opt-name {
+	font-family: monospace;
+	font-weight: bold;
+	color: #0b3d91;
+	overflow-wrap: anywhere;
+}
+.help-macro-opt-name mark {
+	background: #fff3b0;
+	color: inherit;
+}
+.help-macro-opt-src {
+	flex-shrink: 0;
+	font-size: 0.8em;
+	padding: 0 6px;
+	border-radius: 8px;
+	background: #eef2f7;
+	color: #444c56;
+}
+.help-macro-opt-src.core {
+	background: #dff3e4;
+	color: #1a5e2b;
+}
+.help-macro-opt-desc {
+	font-size: 0.85em;
+	color: #57606a;
+	overflow-wrap: normal;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow: hidden;
+}
+@keyframes help-macro-hit-fade {
+	from { background-color: #fff3b0; }
+	to { background-color: transparent; }
+}
+.help-macro-hit {
+	animation: help-macro-hit-fade 2.5s ease-out;
 }
 
 /* Collapsible TOC drawer (narrow/popup) and docked sidebar (wide) */

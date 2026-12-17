@@ -1,4 +1,14 @@
 (function () {
+	// scroll-padding-top keeps anchor targets clear of the sticky topbar, but it also
+	// makes the browser think inputs *in* the topbar are hidden, so typing in one
+	// scrolls the page on every keystroke. Suspended while the macro search has focus.
+	var scrollPaddingSuspended = false;
+	var updateScrollPadding = function () {};
+	function suspendScrollPadding(suspend) {
+		scrollPaddingSuspended = suspend;
+		updateScrollPadding();
+	}
+
 	function initBackButton() {
 		var btn = document.getElementById('help-back-btn');
 		if (!btn) return;
@@ -187,12 +197,358 @@
 		bindDebouncedFilter(filterInput, libList, libStatus);
 	}
 
+	// Extract macro names from a core macro label like "rand(min,max)" or
+	// "sin(t), cos(t)" or "polymakepretty and polymakeprettydisp".
+	// Keep in sync with coreNamesFromLabel() in assess2/vue-src/buildmacroindex.php
+	function macroNamesFromLabel(label) {
+		var names = [];
+		var re = /([A-Za-z_]\w*)\s*\(/g;
+		var m;
+		while ((m = re.exec(label)) !== null) {
+			if (names.indexOf(m[1]) === -1) names.push(m[1]);
+		}
+		if (names.length > 0) return names;
+		var parts = label.split(/\s*(?:,|\band\b|\bor\b)\s*/);
+		for (var i = 0; i < parts.length; i++) {
+			if (!/^[A-Za-z_]\w*$/.test(parts[i])) return [];
+			names.push(parts[i]);
+		}
+		return names.length > 1 ? names : [];
+	}
+
+	// Give each top-level core macro <li> an anchor id="fn-NAME" so it can be linked to.
+	function initCoreMacroAnchors() {
+		var wrap = document.getElementById('help-macro-search');
+		if (!wrap || wrap.getAttribute('data-page') !== 'core') return;
+		var main = document.getElementById('help-main-content');
+		if (!main) return;
+		var lis = main.querySelectorAll('li');
+		for (var i = 0; i < lis.length; i++) {
+			var li = lis[i];
+			if (li.parentNode.closest('li')) continue;
+			var first = li.firstElementChild;
+			if (!first || first.tagName !== 'STRONG') continue;
+			// skip if text precedes the <strong>
+			var pre = li.firstChild;
+			if (pre !== first && pre.nodeType === 3 && pre.nodeValue.trim() !== '') continue;
+			var names = macroNamesFromLabel(first.textContent.replace(/\s+/g, ' ').trim());
+			for (var j = 0; j < names.length; j++) {
+				var id = 'fn-' + names[j];
+				if (document.getElementById(id)) continue;
+				if (!li.id) {
+					li.id = id;
+				} else {
+					var span = document.createElement('span');
+					span.id = id;
+					li.insertBefore(span, li.firstChild);
+				}
+			}
+		}
+		// Anchors didn't exist when the browser tried to scroll to the hash, so do it now
+		if (location.hash.indexOf('#fn-') === 0) {
+			jumpToAnchor(decodeURIComponent(location.hash.slice(1)));
+		}
+	}
+
+	function jumpToAnchor(id) {
+		var el = document.getElementById(id);
+		if (!el) return false;
+		// open any collapsed <details> containing the target
+		for (var p = el.parentNode; p && p !== document.body; p = p.parentNode) {
+			if (p.tagName === 'DETAILS' && !p.open) p.open = true;
+		}
+		if (location.hash !== '#' + id) {
+			history.pushState(null, '', '#' + id);
+		}
+		el.scrollIntoView({ block: 'start' });
+		focusAnchorTarget('#' + id);
+		var hl = (el.tagName === 'SPAN' && el.parentNode.tagName === 'LI') ? el.parentNode : el;
+		hl.classList.remove('help-macro-hit');
+		void hl.offsetWidth; // restart animation
+		hl.classList.add('help-macro-hit');
+		return true;
+	}
+
+	function initMacroSearch() {
+		var wrap = document.getElementById('help-macro-search');
+		if (!wrap) return;
+		var input = document.getElementById('help-macro-search-input');
+		var list = document.getElementById('help-macro-search-list');
+		var status = document.getElementById('help-macro-search-status');
+		var base = wrap.getAttribute('data-base') || '';
+		var page = wrap.getAttribute('data-page') || '';
+		var MAX_RESULTS = 20;
+		var index = null;
+		var loading = false;
+		var results = [];
+		var active = -1;
+		var statusTimer = null;
+
+		function loadIndex() {
+			if (index || loading) return;
+			loading = true;
+			fetch(wrap.getAttribute('data-index'))
+				.then(function (r) { return r.json(); })
+				.then(function (data) {
+					index = data;
+					for (var i = 0; i < index.length; i++) {
+						index[i].nl = index[i].n.toLowerCase();
+					}
+					if (input.value.trim() !== '') update();
+				})
+				.catch(function () { loading = false; });
+		}
+
+		function search(q) {
+			var out = [];
+			for (var i = 0; i < index.length; i++) {
+				var e = index[i];
+				var pos = e.nl.indexOf(q);
+				if (pos === -1) continue;
+				var score = (e.nl === q) ? 0 : (pos === 0 ? 1 : 2);
+				out.push({ e: e, score: score, pos: pos });
+			}
+			out.sort(function (a, b) {
+				return (a.score - b.score) ||
+					(a.pos - b.pos) ||
+					((a.e.l === '' ? 0 : 1) - (b.e.l === '' ? 0 : 1)) ||
+					(a.e.n.length - b.e.n.length) ||
+					(a.e.nl < b.e.nl ? -1 : a.e.nl > b.e.nl ? 1 : 0);
+			});
+			return out.slice(0, MAX_RESULTS);
+		}
+
+		var EDGE = 8; // min gap between the list and the viewport edge
+
+		// Keep the list inside the visible area: shift it left if it would run off the
+		// right edge, and cap its height to the space below the input.
+		function position() {
+			if (list.hidden) return;
+			var vv = window.visualViewport;
+			var vh = vv ? vv.height : window.innerHeight;
+			// Use the topbar for horizontal bounds: it stops at the page scrollbar (or the
+			// gutter reserved for it while scrolling is locked), which clientWidth may not
+			var bar = document.getElementById('help-topbar');
+			var barRect = bar ? bar.getBoundingClientRect() : { left: 0, right: document.documentElement.clientWidth };
+			var minLeft = barRect.left + EDGE;
+			var maxRight = barRect.right - EDGE;
+			var wrapRect = wrap.getBoundingClientRect();
+			var em = parseFloat(getComputedStyle(list).fontSize) || 16;
+			var width = Math.min(30 * em, maxRight - minLeft);
+			var left = Math.max(minLeft, Math.min(wrapRect.left, maxRight - width));
+			list.style.width = width + 'px';
+			list.style.left = (left - wrapRect.left) + 'px';
+			var top = wrapRect.bottom + 4;
+			list.style.maxHeight = Math.max(80, Math.min(vh * 0.6, vh - top - EDGE)) + 'px';
+		}
+
+		// Stop the page behind from scrolling while the list is open
+		var lockedHtml = null;
+		function lockPageScroll(lock) {
+			var html = document.documentElement;
+			if (lock && !lockedHtml) {
+				var hasScrollbar = window.innerWidth > html.clientWidth;
+				lockedHtml = { overflow: html.style.overflow, gutter: html.style.scrollbarGutter };
+				html.style.overflow = 'hidden';
+				if (hasScrollbar) html.style.scrollbarGutter = 'stable';
+			} else if (!lock && lockedHtml) {
+				html.style.overflow = lockedHtml.overflow;
+				html.style.scrollbarGutter = lockedHtml.gutter;
+				lockedHtml = null;
+			}
+		}
+
+		function setOpen(open) {
+			list.hidden = !open;
+			input.setAttribute('aria-expanded', open ? 'true' : 'false');
+			lockPageScroll(open);
+			if (open) {
+				position();
+			} else {
+				active = -1;
+				input.removeAttribute('aria-activedescendant');
+			}
+		}
+
+		// Scroll within the list only; scrollIntoView could also move the (locked) page
+		function scrollOptionIntoView(opt) {
+			var top = opt.offsetTop;
+			var bottom = top + opt.offsetHeight;
+			if (top < list.scrollTop) {
+				list.scrollTop = top;
+			} else if (bottom > list.scrollTop + list.clientHeight) {
+				list.scrollTop = bottom - list.clientHeight;
+			}
+		}
+
+		function setActive(i) {
+			var opts = list.querySelectorAll('[role="option"]');
+			if (active >= 0 && opts[active]) opts[active].setAttribute('aria-selected', 'false');
+			active = i;
+			if (active >= 0 && opts[active]) {
+				opts[active].setAttribute('aria-selected', 'true');
+				input.setAttribute('aria-activedescendant', opts[active].id);
+				scrollOptionIntoView(opts[active]);
+			} else {
+				input.removeAttribute('aria-activedescendant');
+			}
+		}
+
+		function appendHighlighted(parent, text, pos, len) {
+			if (pos < 0) {
+				parent.appendChild(document.createTextNode(text));
+				return;
+			}
+			parent.appendChild(document.createTextNode(text.slice(0, pos)));
+			var b = document.createElement('mark');
+			b.textContent = text.slice(pos, pos + len);
+			parent.appendChild(b);
+			parent.appendChild(document.createTextNode(text.slice(pos + len)));
+		}
+
+		function render(q) {
+			list.innerHTML = '';
+			list.scrollTop = 0;
+			for (var i = 0; i < results.length; i++) {
+				var e = results[i].e;
+				var li = document.createElement('li');
+				li.id = 'help-macro-opt-' + i;
+				li.setAttribute('role', 'option');
+				li.setAttribute('aria-selected', 'false');
+				li.setAttribute('data-idx', i);
+				var top = document.createElement('div');
+				top.className = 'help-macro-opt-top';
+				var name = document.createElement('span');
+				name.className = 'help-macro-opt-name';
+				appendHighlighted(name, e.n, results[i].pos, q.length);
+				top.appendChild(name);
+				var src = document.createElement('span');
+				src.className = 'help-macro-opt-src' + (e.l === '' ? ' core' : '');
+				src.textContent = e.l === '' ? 'core' : (e.a === '' ? 'library' : e.l);
+				top.appendChild(src);
+				li.appendChild(top);
+				if (e.d) {
+					var desc = document.createElement('div');
+					desc.className = 'help-macro-opt-desc';
+					desc.textContent = e.d;
+					li.appendChild(desc);
+				}
+				list.appendChild(li);
+			}
+		}
+
+		function announce(text) {
+			clearTimeout(statusTimer);
+			statusTimer = setTimeout(function () { status.textContent = text; }, 400);
+		}
+
+		function update() {
+			var q = input.value.trim().toLowerCase();
+			if (q === '') {
+				results = [];
+				setOpen(false);
+				announce('');
+				return;
+			}
+			if (!index) {
+				loadIndex();
+				return;
+			}
+			results = search(q);
+			render(q);
+			if (results.length === 0) {
+				list.innerHTML = '<li class="help-macro-none" role="presentation">No matching macros</li>';
+				announce('No matching macros');
+			} else {
+				announce(results.length + (results.length === 1 ? ' result' : ' results') +
+					(results.length === MAX_RESULTS ? ' shown' : '') + '. Use up and down arrows to choose.');
+			}
+			setOpen(true);
+			setActive(results.length > 0 ? 0 : -1);
+		}
+
+		function choose(i) {
+			var r = results[i];
+			if (!r) return;
+			var e = r.e;
+			setOpen(false);
+			var samePage = (e.l === '' && page === 'core') || (e.l !== '' && page === 'lib:' + e.l);
+			if (samePage && e.a !== '' && document.getElementById(e.a)) {
+				input.value = '';
+				suspendScrollPadding(false); // so the target lands below the topbar
+				jumpToAnchor(e.a);
+				return;
+			}
+			var url;
+			if (e.l === '') {
+				url = base + 'help.php?section=coremacros';
+			} else {
+				url = base + 'assessment/libs/libhelp.php?lib=' + encodeURIComponent(e.l);
+			}
+			if (e.a !== '') url += '#' + encodeURIComponent(e.a);
+			window.location.href = url;
+		}
+
+		window.addEventListener('resize', position);
+		if (window.visualViewport) {
+			window.visualViewport.addEventListener('resize', position);
+		}
+		input.addEventListener('focus', function () {
+			suspendScrollPadding(true);
+			loadIndex();
+		});
+		input.addEventListener('input', update);
+		input.addEventListener('keydown', function (ev) {
+			var open = !list.hidden && results.length > 0;
+			if (ev.key === 'ArrowDown') {
+				ev.preventDefault();
+				if (list.hidden && input.value.trim() !== '') { update(); return; }
+				if (open) setActive((active + 1) % results.length);
+			} else if (ev.key === 'ArrowUp') {
+				ev.preventDefault();
+				if (open) setActive(active <= 0 ? results.length - 1 : active - 1);
+			} else if (ev.key === 'Enter') {
+				if (open) {
+					ev.preventDefault();
+					choose(active >= 0 ? active : 0);
+				}
+			} else if (ev.key === 'Escape') {
+				if (!list.hidden) {
+					ev.preventDefault();
+					ev.stopPropagation();
+					setOpen(false);
+				}
+			}
+		});
+		input.addEventListener('blur', function () {
+			suspendScrollPadding(false);
+			setTimeout(function () { setOpen(false); }, 150);
+		});
+		list.addEventListener('mousedown', function (ev) {
+			ev.preventDefault(); // keep focus in the input
+		});
+		list.addEventListener('click', function (ev) {
+			var li = ev.target.closest('[role="option"]');
+			if (li) choose(parseInt(li.getAttribute('data-idx'), 10));
+		});
+		list.addEventListener('mousemove', function (ev) {
+			var li = ev.target.closest('[role="option"]');
+			if (li) {
+				var i = parseInt(li.getAttribute('data-idx'), 10);
+				if (i !== active) setActive(i);
+			}
+		});
+	}
+
 	function initScrollPadding() {
 		var bar = document.getElementById('help-topbar') || document.getElementById('libhelpback');
 		if (!bar) return;
 		function update() {
-			document.documentElement.style.scrollPaddingTop = (bar.offsetHeight + 12) + 'px';
+			document.documentElement.style.scrollPaddingTop = scrollPaddingSuspended
+				? '0px'
+				: (bar.offsetHeight + 12) + 'px';
 		}
+		updateScrollPadding = update;
 		update();
 		window.addEventListener('resize', update);
 	}
@@ -204,6 +560,8 @@
 		initDetailsToggle();
 		initAnchorFocus();
 		initLibFilter();
+		initCoreMacroAnchors();
+		initMacroSearch();
 	}
 
 	if (document.readyState === 'loading') {

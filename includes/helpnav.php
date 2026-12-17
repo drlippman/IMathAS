@@ -22,6 +22,9 @@ function renderHelpTopbar(string $activeTab = '', string $basePath = '', bool $h
 	if ($showDetailsToggle) {
 		echo '<button type="button" id="help-details-toggle" class="help-util-btn" style="display:none" aria-pressed="false"><span aria-hidden="true">&#9656;</span> Show examples</button>' . "\n";
 	}
+	if ($activeTab === 'coremacros' || $activeTab === 'macrolibs') {
+		renderMacroSearch($basePath, $activeTab);
+	}
 	echo '</div>' . "\n";
 	echo '<div class="help-util-right">' . "\n";
 	echo '<a id="floating-top-btn" href="#top"><span aria-hidden="true">&uarr;</span> Top</a>' . "\n";
@@ -39,6 +42,32 @@ function renderHelpTopbar(string $activeTab = '', string $basePath = '', bool $h
 		echo '</nav>' . "\n";
 	}
 	echo '</header>' . "\n";
+}
+
+// Autocomplete search across core macros and macro libraries.
+// Index is help/macroindex.json, built by assess2/vue-src/buildmacroindex.php
+function renderMacroSearch(string $basePath, string $activeTab): void {
+	$indexFile = __DIR__ . '/../help/macroindex.json';
+	if (!is_file($indexFile)) {
+		return;
+	}
+	$page = '';
+	if ($activeTab === 'coremacros') {
+		$page = 'core';
+	} elseif (isset($_GET['lib']) && is_string($_GET['lib']) && preg_match('/^[a-zA-Z0-9_-]+$/', $_GET['lib'])) {
+		$page = 'lib:' . $_GET['lib'];
+	}
+	$indexUrl = $basePath . 'help/macroindex.json?v=' . filemtime($indexFile);
+	echo '<div class="help-macro-search" id="help-macro-search"'
+		. ' data-base="' . htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') . '"'
+		. ' data-index="' . htmlspecialchars($indexUrl, ENT_QUOTES, 'UTF-8') . '"'
+		. ' data-page="' . htmlspecialchars($page, ENT_QUOTES, 'UTF-8') . '">' . "\n";
+	echo '<input type="search" id="help-macro-search-input" class="help-filter-input" placeholder="Find a macro..."'
+		. ' role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="help-macro-search-list"'
+		. ' aria-label="Find a core or library macro" autocomplete="off" spellcheck="false" />' . "\n";
+	echo '<ul id="help-macro-search-list" class="help-macro-search-list" role="listbox" aria-label="Matching macros" hidden></ul>' . "\n";
+	echo '<div id="help-macro-search-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>' . "\n";
+	echo '</div>' . "\n";
 }
 
 function renderHelpMainOpen(string $activeTab = '', bool $showTabs = true): void {
