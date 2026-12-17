@@ -22,7 +22,7 @@ function renderHelpTopbar(string $activeTab = '', string $basePath = '', bool $h
 	if ($showDetailsToggle) {
 		echo '<button type="button" id="help-details-toggle" class="help-util-btn" style="display:none" aria-pressed="false"><span aria-hidden="true">&#9656;</span> Show examples</button>' . "\n";
 	}
-	if ($activeTab === 'coremacros' || $activeTab === 'macrolibs') {
+	if (isset($tabs[$activeTab])) {
 		renderMacroSearch($basePath, $activeTab);
 	}
 	echo '</div>' . "\n";
@@ -54,7 +54,7 @@ function renderMacroSearch(string $basePath, string $activeTab): void {
 	$page = '';
 	if ($activeTab === 'coremacros') {
 		$page = 'core';
-	} elseif (isset($_GET['lib']) && is_string($_GET['lib']) && preg_match('/^[a-zA-Z0-9_-]+$/', $_GET['lib'])) {
+	} elseif ($activeTab === 'macrolibs' && isset($_GET['lib']) && is_string($_GET['lib']) && preg_match('/^[a-zA-Z0-9_-]+$/', $_GET['lib'])) {
 		$page = 'lib:' . $_GET['lib'];
 	}
 	$indexUrl = $basePath . 'help/macroindex.json?v=' . filemtime($indexFile);
