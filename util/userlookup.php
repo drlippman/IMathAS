@@ -10,29 +10,31 @@ if ($myrights<40) {
 	exit;
 }
 
-if (!empty($_GET['cid'])) {
-    $stm = $DBH->prepare("SELECT ic.name,ic.ownerid,iu.groupid FROM imas_courses AS ic JOIN imas_users AS iu ON ic.ownerid=iu.id WHERE ic.id=?");
-    $stm->execute(array($cid));
-    $row = $stm->fetch(PDO::FETCH_NUM);
-    if ($row !== false) {
-        list($coursename, $courseownerid, $coursegroupid) = $row;
-    } else {
-        $courseownerid = $userid;
-        $coursegroupid = $groupid;
-    }
-} else {
-    $courseownerid = $userid;
-    $coursegroupid = $groupid;
-}
+$exclude_userid = $userid;
+$doexclude = true;
+$lookup_groupid = $groupid;
 
-$excludeself = $_POST['excludeself'] ?? 1;
+if (isset($_POST['exclude'])) {
+    if ($_POST['exclude'] === 'none') {
+        $doexclude = false;
+    } else if (is_numeric($_POST['exclude']) && $_POST['exclude'] > 0) {
+        $exclude_userid = intval($_POST['exclude']);
+        $stm = $DBH->prepare("SELECT groupid FROM imas_users WHERE id=?");
+        $res = $stm->execute([$exclude_userid]);
+        if ($res === false) {
+            $doexclude = false;
+        } else {
+            $lookup_groupid = $res;
+        }
+    }
+}
 
 if (isset($_POST['loadgroup'])) {
 	$stm = $DBH->prepare("SELECT id,LastName,FirstName,rights FROM imas_users WHERE groupid=? AND rights>11 ORDER BY LastName,FirstName");
-	$stm->execute(array($coursegroupid));
+	$stm->execute(array($lookup_groupid));
 	$out = array();
 	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-        if ($excludeself && $row['id'] == $courseownerid) { continue; }
+        if ($doexclude && $row['id'] == $exclude_userid) { continue; }
 		if ($row['rights']==76 || $row['rights']==77) {continue;}
 		$out[] = array("id"=>$row['id'], "name"=>$row['LastName'].', '.$row['FirstName']);
 	}
@@ -54,7 +56,7 @@ if (isset($_POST['loadgroup'])) {
 	$possible_teachers = searchForUser($search, true, true);
 	$out = array();
 	foreach ($possible_teachers as $row) {
-		if ($excludeself && $row['id']==$courseownerid) { continue; }
+		if ($doexclude && $row['id']==$exclude_userid) { continue; }
 		$out[] = array("id"=>$row['id'], "name"=>$row['LastName'].', '.$row['FirstName'].' ('.$row['name'].')');
 	}
 	if (isset($_POST['format']) && $_POST['format'] == 'select' && isset($_POST['name'])) {

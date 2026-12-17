@@ -100,7 +100,7 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.' - '.Sanitize::encodeStringForDis
 <p><label><input type=checkbox name=removeasteacher checked> Remove me as a teacher after transferring the course.</label></p>
 <?php
 require_once '../includes/userlookupform.php';
-generateUserLookupForm(_('Instructor to transfer to:'), 'newowner', $defaultresults = '');
+generateUserLookupForm(_('Instructor to transfer to:'), 'newowner', $defaultresults = '', $courseownerid);
 echo '<p><button class=primary type=submit disabled=true id=transferbtn>'._('Transfer').'</button>';
 echo '<button type=button class="secondarybtn" onclick="window.location=\'../index.php\'">'._('Nevermind').'</button></p>';
 echo '<script>
