@@ -2808,10 +2808,14 @@ class AssessRecord
       // Extract script content between tags
       $scriptContent = trim(substr($html, $tagEnd + 1, $scriptEnd - $tagEnd - 1));
 
-      if (strlen($scriptContent) == 0 && preg_match('/src="(.*?)"/', $openingTag, $sub)) {
-        $scripts[] = array('src', $sub[1]);
+      if (strlen($scriptContent) == 0 && preg_match('/src\s*=\s*"(.*?)"/', $openingTag, $sub)) {
+        if (preg_match('/\sintegrity\s*=\s*["\']([^"\']+)["\']/i', $openingTag, $intsub)) {
+          $scripts[] = array('src', $sub[1], trim($intsub[1]));
+        } else {
+          $scripts[] = array('src', $sub[1]);
+        }
       } else {
-        if (preg_match('/document\.write.*?script.*?src="(.*?)"/', $scriptContent, $sub)) {
+        if (preg_match('/document\.write.*?script.*?src\s*=\s*"(.*?)"/', $scriptContent, $sub)) {
           $scripts[] = array('src', $sub[1]);
         }
         $scripts[] = array('code', $scriptContent);
@@ -2822,7 +2826,6 @@ class AssessRecord
     }
     // Add remaining HTML after last script tag
     $htmlout .= substr($html, $pos);
-
     return array($htmlout, $scripts);
   }
 

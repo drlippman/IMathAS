@@ -333,7 +333,16 @@ function processScriptQueue() {
       } catch (e) { console.log("Error executing question script:" + nextscript[1]);}
       processScriptQueueNext()
     } else {
-      jQuery.getScript(nextscript[1]).always(function() { // force sync
+      var scriptAttrs = {};
+      if (nextscript[2]) {
+        scriptAttrs.integrity = nextscript[2];
+        scriptAttrs.crossorigin = 'anonymous'; // SRI requires CORS mode
+      }
+      jQuery.ajax({
+        url: nextscript[1],
+        dataType: 'script',
+        scriptAttrs: scriptAttrs // forces script-tag transport
+      }).always(function() { // force sync
         processScriptQueueNext()
       });
     }
