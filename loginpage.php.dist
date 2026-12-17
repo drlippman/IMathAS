@@ -58,7 +58,7 @@ if (!isset($imasroot)) { //don't allow direct access to loginpage.php
 
 <table role="presentation">
 <tr><td><label for="username"><?php echo $loginprompt;?></label>:</td><td><input type="text" size="15" id="username" name="username" /></td></tr>
-<tr><td><label for="password">Password</label>:</td><td><input type="password" size="15" id="password" name="password" /></td></tr>
+<tr><td><label for="password">Password</label>:</td><td><input type="password" size="15" id="password" name="password" autocomplete="current-password" /></td></tr>
 </table>
 <div class=textright><input type="submit" value="Login"></div>
 

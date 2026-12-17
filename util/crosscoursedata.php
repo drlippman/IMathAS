@@ -256,8 +256,7 @@ if ($_REQUEST['output']=='html') {
 } else {
 	header('Content-type: text/csv');
 	header("Content-Disposition: attachment; filename=\"gradebook-$cid.csv\"");
-	header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-	header('Pragma: public');
+	header('Cache-Control: no-store');
 	$out = fopen('php://output', 'w');
 	fputcsv($out, $headerrow, ',', '"', '');
 	foreach ($bodydata as $bodyrow) {

@@ -405,9 +405,9 @@ if (isset($_GET['add'])) {
 		}
 
 		if (isset($_GET['toquote'])) {
-			$replyto = $_GET['toquote'];
+			$replyto = Sanitize::onlyInt($_GET['toquote']);
 		} else if (isset($_GET['replyto'])) {
-			$replyto = $_GET['replyto'];
+			$replyto = Sanitize::onlyInt($_GET['replyto']);
 		} else {
 			$replyto = 0;
 		}

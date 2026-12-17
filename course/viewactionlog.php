@@ -180,7 +180,7 @@ foreach ($actions as $action) {
 		$linkurl = $linkparts[0];
 		$href = Sanitize::url($linkurl);
 		if (isset($linkparts[1])) {
-			$thelink = '<a href="'.$href.'" target="_blank">'.Sanitize::encodeStringForDisplay($linkparts[1]).'</a>';
+			$thelink = '<a href="'.$href.'" target="_blank" rel="noopener">'.Sanitize::encodeStringForDisplay($linkparts[1]).'</a>';
 		} else {
 			$thelink = $href;
 		}
@@ -197,7 +197,7 @@ foreach ($actions as $action) {
 		if ($linkurl==$action['typeid'] ||(strpos($href,'showlinkedtext')!==false && strpos($href,'id='.$action['typeid'])!==false)) {
 			$actionmsg =  'Opened linked text item '.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)');
 		} else {
-			$actionmsg =  'Clicked linked item <a target="_blank" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)').'</a>';
+			$actionmsg =  'Clicked linked item <a target="_blank" rel="noopener" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)').'</a>';
 		}
 		break;
 	case 'linkedintext':
@@ -207,7 +207,7 @@ foreach ($actions as $action) {
 		if ($linkurl==$action['typeid'] ||(strpos($href,'showlinkedtext')!==false && strpos($href,'id='.$action['typeid'])!==false)) {
 			$actionmsg =  'Via calendar, opened linked text item '.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)');
 		} else {
-			$actionmsg =  'Via calendar, clicked linked item <a target="_blank" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)').'</a>';
+			$actionmsg =  'Via calendar, clicked linked item <a target="_blank" rel="noopener" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$action['typeid']] ?? '(deleted)').'</a>';
 		}
 		break;
 	case 'extref':
@@ -219,7 +219,7 @@ foreach ($actions as $action) {
 		}
 		$label = isset($p[1]) ? $p[0] : $btntext;
 		$url = $p[1] ?? $p[0];
-		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($exnames[$action['typeid']] ?? '(deleted)').', clicked help for <a target="_blank" href="'.Sanitize::url($url).'">'.Sanitize::encodeStringForDisplay($label).'</a>';
+		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($exnames[$action['typeid']] ?? '(deleted)').', clicked help for <a target="_blank" rel="noopener" href="'.Sanitize::url($url).'">'.Sanitize::encodeStringForDisplay($label).'</a>';
 		break;
 	case 'assessintro':
 		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($asnames[$action['typeid']] ?? '(deleted)').' intro, clicked link to '.$thelink;
@@ -278,17 +278,17 @@ foreach ($actions as $action) {
 	case 'forumpost':
 		if (!preg_match('/^\d+(;|$)/', $action['info'] ?? '')) { break; } // skip malformed
 		$forumid = explode(';',$action['info'])[0];
-		$actionmsg =  'New post <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($forumid).'&thread='.Sanitize::encodeUrlParam($action['typeid']).'">'.Sanitize::encodeStringForDisplay($fpnames[$action['typeid']] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$forumid] ?? '(deleted)');
+		$actionmsg =  'New post <a target="_blank" rel="noopener" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($forumid).'&thread='.Sanitize::encodeUrlParam($action['typeid']).'">'.Sanitize::encodeStringForDisplay($fpnames[$action['typeid']] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$forumid] ?? '(deleted)');
 		break;
 	case 'forumreply':
 		if (!preg_match('/^\d+;\d+$/', $action['info'] ?? '')) { break; } // skip malformed
 		list($forumid, $threadid) = explode(';',$action['info']);
-		$actionmsg =  'New reply <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($forumid).'&thread='.Sanitize::encodeUrlParam($threadid).'">'.Sanitize::encodeStringForDisplay($fpnames[$action['typeid']] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$forumid] ?? '(deleted)');
+		$actionmsg =  'New reply <a target="_blank" rel="noopener" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($forumid).'&thread='.Sanitize::encodeUrlParam($threadid).'">'.Sanitize::encodeStringForDisplay($fpnames[$action['typeid']] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$forumid] ?? '(deleted)');
 		break;
 	case 'forummod':
 		if (!preg_match('/^\d+;\d+$/', $action['info'] ?? '')) { break; } // skip malformed
 		list($forumid, $threadid) = explode(';',$action['info']);
-		$actionmsg =  'Modified post/reply <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($forumid).'&thread='.Sanitize::encodeUrlParam($threadid).'">'.Sanitize::encodeStringForDisplay($fpnames[$action['typeid']] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$forumid] ?? '(deleted)');
+		$actionmsg =  'Modified post/reply <a target="_blank" rel="noopener" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($forumid).'&thread='.Sanitize::encodeUrlParam($threadid).'">'.Sanitize::encodeStringForDisplay($fpnames[$action['typeid']] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$forumid] ?? '(deleted)');
 		break;
 	case 'drill':
 		$actionmsg =  'Opened Drill '.Sanitize::encodeStringForDisplay($drnames[$action['typeid']] ?? '(deleted)');

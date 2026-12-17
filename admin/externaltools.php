@@ -170,7 +170,7 @@ if (isset($_POST['tname'])) {
 		<br class="form" />
 
 		<label for=secret class="form">Secret:</label>
-		<span class="formright"><input type="password" size="40" name="secret" id="secret" value="<?php echo Sanitize::encodeStringForDisplay($secret); ?>" /></span>
+		<span class="formright"><input type="password" size="40" name="secret" id="secret" autocomplete="new-password" value="<?php echo Sanitize::encodeStringForDisplay($secret); ?>" /></span>
 		<br class="form" />
 
 		<label for=custom class="form">Custom Parameters:</label>

@@ -86,9 +86,9 @@ if ($from == 'admin') {
 	echo "<a href=\"admin2.php\">Admin</a> &gt; ";
 } else if ($from == 'admin2') {
 	echo '<a href="admin2.php">'._('Admin').'</a> &gt; ';
-} else if (substr($_GET['from'],0,2)=='ud') {
+} else if (substr($rawfrom,0,2)=='ud') {
 	echo '<a href="admin2.php">'._('Admin').'</a> &gt; <a href="'.$imasroot.$backloc.'">'._('User Details').'</a> &gt; ';
-} else if (substr($_GET['from'],0,2)=='gd') {
+} else if (substr($rawfrom,0,2)=='gd') {
 	echo '<a href="admin2.php">'._('Admin').'</a> &gt; <a href="'.$imasroot.$backloc.'">'._('Group Details').'</a> &gt; ';
 }
 echo "$pagetitle</div>\n";

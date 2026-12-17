@@ -113,8 +113,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 if (isset($_GET['download']) && $overwriteBody==0) {
 	header('Content-type: text/csv');
 	header("Content-Disposition: attachment; filename=\"logingrid-$cid.csv\"");
-	header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-	header('Pragma: public');
+	header('Cache-Control: no-store');
 
 	echo _('Name');
 	foreach ($dates as $date) {
