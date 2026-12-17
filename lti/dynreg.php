@@ -107,6 +107,8 @@ $uniqid = uniqid();
 $baseurlparts = parse_url($GLOBALS['basesiteurl']);
 $domain = $baseurlparts['host'] . (isset($baseurlparts['port']) ? ':' . $baseurlparts['port'] : '');
 
+// Note: the root target_link_uri is set to $basesiteurl because of Moodle's
+// link matching, so that the tool will apply to bltilaunch links
 $post = [
     'application_type' => 'web',
     'response_types' => ['id_token'],
@@ -146,6 +148,7 @@ $post = [
 
 if (strpos($iss, '.instructure.com')!==false) {
     $post["https://purl.imsglobal.org/spec/lti-tool-configuration"]["messages"][0]["placements"] = ["assignment_selection"];
+    $post["https://purl.imsglobal.org/spec/lti-tool-configuration"]["messages"][1]["placements"] = ["assignment_selection"];
     $post["https://purl.imsglobal.org/spec/lti-tool-configuration"]["https://canvas.instructure.com/lti/privacy_level"] = "public";
 }
 
