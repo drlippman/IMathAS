@@ -35,7 +35,7 @@ function imasrubric_calcpts(pointsposs, weight, pttot) {
 	return Math.round(100*pointsposs*weight/pttot)/100;
 }
 function imasrubric_show(rubricid,pointsposs,scoreboxid,feedbackid,qn,width) {
-	var html = "<div style='margin: 10px;'><form id='imasrubricform'><table><thead>";
+	var html = "<div style='margin: 10px;'><form id='imasrubricform'><table class=rubrictable><thead>";
 	if (imasrubrics[rubricid].type<2) {
 		html += '<tr><th>'+_('Item')+'</th><th><button type="button" class="linkbutton" onclick="imasrubric_fullcredit();return false;">'+_('Full Credit')+'</button></th>';
 		html += '<th><button type="button" class="linkbutton" onclick="imasrubric_nocredit();return false;">'+_('No Credit')+'</button></th><th>'+_('Other')+'</th></tr>';

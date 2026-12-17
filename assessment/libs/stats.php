@@ -3902,7 +3902,7 @@ function back_to_back_stem_plot($leftdata, $rightdata, $options = array()) {
 
     $split = !empty($options['split']);
     $separator = isset($options['space']) && $options['space'] == false ? '' : ' ';
-    $display = '<table style="margin:0 auto; border-collapse:collapse; border:0;">';
+    $display = '<table style="margin:0 auto; border-collapse:collapse; border:0;" class="b2bstem">';
     if ($caption !== '') {
         $display .= '<caption style="caption-side:bottom; text-align:center; padding-top: 15px;">'
             . htmlspecialchars($caption, ENT_QUOTES, 'UTF-8') . '</caption>';

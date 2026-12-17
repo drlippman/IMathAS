@@ -324,9 +324,11 @@ div#tbl-container {
 	height:auto;
 
 }
-table thead th {
+table:not([class]) th {
 	background-color: #eee;
+	font-weight: bold;
 }
+
 table.gb {
 	border-collapse: collapse;
 	margin: 0px;
