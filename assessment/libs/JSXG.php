@@ -37,7 +37,7 @@ function loadJSX() {
 }
 function getJSXscript () {
   if (isset($GLOBALS['assessUIver']) && $GLOBALS['assessUIver'] > 1) {
-		return '<script type="text/javascript" src="//cdn.jsdelivr.net/npm/jsxgraph@1.5.0/distrib/jsxgraphcore.js"></script>';
+		return '<script type="text/javascript" src="//cdn.jsdelivr.net/npm/jsxgraph@1.5.0/distrib/jsxgraphcore.js" integrity="sha384-lctbnL3wuX+Hfn22altLUoyKDs9+dhTShS3KZSwbxD6P3jGN3bZGqKyppX9gnmIg" crossorigin="anonymous"></script>';
   } else {
 		return '<script type="text/javascript">if (typeof JXG === "undefined" && typeof JXGscriptloaded === "undefined") {
 			var jsxgloadscript = document.createElement("script");

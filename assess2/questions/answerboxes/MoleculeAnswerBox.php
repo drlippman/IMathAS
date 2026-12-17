@@ -83,10 +83,10 @@ class MoleculeAnswerBox implements AnswerBox
             $sa .= _('Answer in SMILES format:') . $ansparts[0];
         } else {
             $out .= '<div id="qnwrap' . $qn . '">';
-            $out .= '<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/kekule@1.0.2/dist/kekule.min.js?module=chemWidget,IO"></script>';
+            $out .= '<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/kekule@1.0.4/dist/kekule.min.js?module=chemWidget,IO" integrity="sha256-iAoPaQEu20YXQ7ectayCWpXjwh7MO2a1VC0TJyzFo7w=" crossorigin="anonymous"></script>';
             $out .= '<script type="text/javascript">
-                if (!$("link[href=\'https://cdn.jsdelivr.net/npm/kekule@1.0.2/dist/themes/default/kekule.min.css\']").length) {
-                    $(\'<link href="https://cdn.jsdelivr.net/npm/kekule@1.0.2/dist/themes/default/kekule.min.css" rel="stylesheet">\').appendTo("head");
+                if (!$("link[href=\'https://cdn.jsdelivr.net/npm/kekule@1.0.4/dist/themes/default/kekule.css\']").length) {
+                    $(\'<link href="https://cdn.jsdelivr.net/npm/kekule@1.0.4/dist/themes/default/kekule.css" rel="stylesheet" integrity="sha256-UfOxCizv9GeihGCpKzajVFxm5foLiQH5HtdVthMmbBg=" crossorigin="anonymous">\').appendTo("head");
                 }
             </script>';
 
