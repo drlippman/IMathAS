@@ -6,9 +6,9 @@
 <title>Accessible Table Fixer</title>
 <style>
   body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1b1b1b; background: #fff; margin: 0; }
-  main { max-width: 60rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
-  h1 { font-size: 1.6rem; margin-bottom: .25rem; }
-  h2 { font-size: 1.2rem; margin: 1.75rem 0 .5rem; }
+  main { max-width: 60rem; margin: 0 auto; padding: .5rem 1.25rem 3rem; }
+  h1 { font-size: 1.6rem; margin: .25rem 0; }
+  h2 { font-size: 1.2rem; margin: 1rem 0 .5rem; }
   textarea { width: 100%; box-sizing: border-box; font: 14px/1.4 Consolas, Menlo, monospace; padding: .5rem; border: 1px solid #767676; border-radius: 4px; }
   button { font: inherit; padding: .35rem .9rem; border: 1px solid #1d4f91; background: #1d4f91; color: #fff; border-radius: 4px; cursor: pointer; }
   button.secondary { background: #fff; color: #1d4f91; }
@@ -32,6 +32,13 @@
   #status { min-height: 1.4em; color: #17642b; }
   #preview, #orig { width: 100%; border: 1px solid #b5b5b5; border-radius: 4px; height: 80px; background: #fff; resize: vertical; }
   .hint { color: #555; font-size: .9rem; margin: .25rem 0; }
+  .pair > section { min-width: 0; }
+  .startover { margin-top: 1.5rem; }
+  /* On wide screens, show each pair of sections side by side. */
+  @media (min-width: 70rem) {
+    main { max-width: 96rem; }
+    .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 2rem; }
+  }
 </style>
 </head>
 <body>
@@ -39,33 +46,43 @@
   <h1>Accessible Table Fixer</h1>
   <p>Paste an HTML table below. The page checks its header structure and suggests fixes: real <code>th</code> header cells, a <code>thead</code>, row headers, <code>scope</code> attributes and a caption. Choose the fixes you want, then copy the result.</p>
 
-  <h2><label for="input">1. Paste your HTML table or your whole question text</label></h2>
-  <textarea id="input" rows="10" spellcheck="false" placeholder="<table>…</table>"></textarea>
-  <div class="row">
-    <button type="button" class="secondary" id="clear">Clear</button>
-  </div>
-  <div id="status" role="status" aria-live="polite"></div>
+  <div class="pair">
+    <section aria-labelledby="inh">
+      <h2 id="inh"><label for="input">1. Paste your HTML table or your whole question text</label></h2>
+      <textarea id="input" rows="7" spellcheck="false" placeholder="<table>…</table>"></textarea>
+      <div class="row">
+        <button type="button" class="secondary" id="clear">Clear</button>
+        <div id="status" role="status" aria-live="polite"></div>
+      </div>
+    </section>
 
-  <section aria-labelledby="sugh">
-    <h2 id="sugh">2. Suggested fixes</h2>
-    <div id="origwrap" hidden>
-      <p class="hint">Your table as pasted (header cells are shaded for identification; scripts are disabled):</p>
+    <section aria-labelledby="origh" id="origwrap" hidden>
+      <h2 id="origh">Your table as pasted</h2>
+      <p class="hint">Header cells are shaded for identification; scripts are disabled.</p>
       <iframe id="orig" title="Preview of the table as pasted" sandbox="allow-same-origin"></iframe>
-    </div>
-    <div id="sug"></div>
-  </section>
+    </section>
+  </div>
 
-  <section aria-labelledby="resh">
-    <h2 id="resh">3. Result</h2>
-    <p class="hint">Preview (header cells are shaded for identification; scripts are disabled):</p>
-    <iframe id="preview" title="Preview of the fixed table" sandbox="allow-same-origin"></iframe>
-    <p><label for="output">Fixed HTML</label></p>
-    <textarea id="output" rows="12" readonly spellcheck="false"></textarea>
-    <div class="row">
-      <button type="button" id="copy">Copy to clipboard</button>
-      <label><input type="checkbox" id="tidy" checked> Re-indent table markup</label>
-    </div>
-  </section>
+  <div class="pair">
+    <section aria-labelledby="sugh">
+      <h2 id="sugh">2. Suggested fixes</h2>
+      <div id="sug"></div>
+    </section>
+
+    <section aria-labelledby="resh">
+      <h2 id="resh">3. Result</h2>
+      <p class="hint">Preview (header cells are shaded for identification; scripts are disabled):</p>
+      <iframe id="preview" title="Preview of the fixed table" sandbox="allow-same-origin"></iframe>
+      <div class="row">
+        <label for="output">Fixed HTML</label>
+        <button type="button" id="copy">Copy to clipboard</button>
+        <label><input type="checkbox" id="tidy" checked> Re-indent</label>
+        <button type="button" id="startover">Start over</button>
+      </div>
+      <textarea id="output" rows="12" readonly spellcheck="false"></textarea>
+      
+    </section>
+  </div>
 </main>
 
 <script>
@@ -175,7 +192,7 @@
     }
 
     // row headers: first cell of each body row
-    var hdrDet = m.hasThead ? theadRows : rows.slice(0, 1);
+    var hdrDet = m.hasThead ? theadRows : m.header === 'th-no-thead' ? rows.slice(0, 1) : [];   // no header row: every row is data
     var thN = 0, tot = 0;
     rows.forEach(function (row, ri) {
       if (hdrDet.indexOf(row) >= 0) return;
@@ -342,17 +359,17 @@
 
     var rf = get('rowhdr');
     if (rf === 'first-col' || rf === 'blank-col') {
-      var rows = rowsOf(t), hdr = headerRows(t), unmarkedTop = hdr.length === 0;
+      var rows = rowsOf(t), hdr = headerRows(t);
       if (rf === 'first-col') {
         var grid = buildGrid(t).grid;
         rows.forEach(function (r, ri) {
-          if (hdr.indexOf(r) >= 0 || (unmarkedTop && ri === 0)) return;   // leave the (unfixed) top row alone
+          if (hdr.indexOf(r) >= 0) return;   // with no header row chosen, the top row is data like the rest
           var c = grid[ri][0];
           if (c && c.parentElement === r && c.tagName === 'TD') toTH(c, 'row');
         });
       } else {
         rows.forEach(function (r, ri) {
-          var c = hdr.indexOf(r) >= 0 ? mk('th', 'col') : (unmarkedTop && ri === 0) ? mk('td') : mk('th', 'row');
+          var c = hdr.indexOf(r) >= 0 ? mk('th', 'col') : mk('th', 'row');
           r.insertBefore(c, r.firstChild);
         });
         var cg = Array.prototype.find.call(t.children, function (e) { return e.tagName === 'COLGROUP'; });
@@ -426,7 +443,12 @@
 
   [frame, origFrame].forEach(function (fr) {
     fr.addEventListener('load', function () {
-      try { fr.style.height = Math.min(480, Math.max(60, fr.contentDocument.documentElement.scrollHeight + 6)) + 'px'; } catch (e) { /* ignore */ }
+      try {
+        // scrollHeight is never less than the iframe's current height, so collapse it
+        // first; otherwise the frame can grow for a big table but never shrink again.
+        fr.style.height = '0';
+        fr.style.height = Math.min(480, Math.max(60, fr.contentDocument.documentElement.scrollHeight + 6)) + 'px';
+      } catch (e) { /* ignore */ }
     });
   });
 
@@ -490,6 +512,13 @@
   input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(load, 250); });
   $('tidy').addEventListener('change', update);
   $('clear').addEventListener('click', function () { input.value = ''; load(); input.focus(); });
+  $('startover').addEventListener('click', function () {
+    clearTimeout(timer);
+    input.value = '';
+    load();                                  // also empties the output textarea
+    window.scrollTo(0, 0);
+    input.focus({ preventScroll: true });
+  });
 
   var copyBtn = $('copy'), copyTimer;
   copyBtn.addEventListener('click', function () {
