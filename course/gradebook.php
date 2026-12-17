@@ -777,7 +777,7 @@ function gbstudisp($stu) {
 		$query = "SELECT imas_students.gbcomment,imas_students.gbinstrcomment,imas_users.email,imas_students.latepass,imas_students.section,imas_students.lastaccess,imas_students.latepassmult FROM imas_students,imas_users WHERE ";
 		$query .= "imas_students.userid=imas_users.id AND imas_users.id=:id AND imas_students.courseid=:courseid";
 		$stm = $DBH->prepare($query);
-		$stm->execute(array(':id'=>$stu, ':courseid'=>$_GET['cid']));
+		$stm->execute(array(':id'=>$stu, ':courseid'=>$cid));
 		if ($stm->rowCount()==0) { //shouldn't happen
 			echo 'Invalid student id';
 			require_once "../footer.php";

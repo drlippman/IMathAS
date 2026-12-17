@@ -117,7 +117,7 @@ function buildBooleanSearch(string $q): string
     return implode(' ', $terms);
 }
 $searchResults = [];
-$searched = false;
+$searched = false; foreach (['q', 'search_type', 'filter_type'] as $k) { if (isset($_GET[$k]) && !is_string($_GET[$k])) { unset($_GET[$k]); } }
 if (isset($_GET['q']) && trim($_GET['q']) !== '') {
     $searched = true;
     $q = trim($_GET['q']);

@@ -2,8 +2,6 @@
 //IMathAS:  Checks user's login - prompts if none.
 //(c) 2006 David Lippman
 
-header('P3P: CP="ALL CUR ADM OUR"');
-
 $curdir = rtrim(dirname(__FILE__), '/\\');
 
 //Look to see if a hook file is defined, and include if it is

@@ -60,7 +60,6 @@ if (isset($_POST['remove'])) {
       the configuration and enable the following two headers.
     */
     header('Access-Control-Allow-Credentials: true');
-    header('P3P: CP="There is no P3P policy."');
 
     // Sanitize input
     if (preg_match("/([^\w\s\d\-_~,;:\[\]\(\).])|([\.]{2,})/", $temp['name'])) {

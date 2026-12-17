@@ -1,6 +1,5 @@
 <?php
 require_once __DIR__ . "/init_without_validate.php";
-header('P3P: CP="ALL CUR ADM OUR"');
 // init.php has set up the session cookie params
 session_start();
 $redir = Sanitize::url($_GET['redirect_url'] ?? '');

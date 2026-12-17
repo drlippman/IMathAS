@@ -361,7 +361,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			exit;
 
 		} else {
-			if (strpos($_GET['withdraw'],'-')!==false) {
+			if (is_string($_GET['withdraw']) && strpos($_GET['withdraw'],'-')!==false) {
 				$isingroup = true;
 			} else {
 				$isingroup = false;

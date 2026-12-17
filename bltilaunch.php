@@ -26,7 +26,6 @@
 //    lis_person_name_family
 //    lis_person_contact_email_primary
 
-header('P3P: CP="ALL CUR ADM OUR"');
 $init_skip_csrfp = true;
 require_once "init_without_validate.php";
 unset($init_skip_csrfp);
@@ -54,7 +53,7 @@ $curdir = rtrim(dirname(__FILE__), '/\\');
  	 $urlmode = 'http://';
 	 $errormsg = _('This launch was made insecurely (using http instead of https). ');
  	 $errormsg .= sprintf(_('%s requires secure launches to protect student data. '),$installname);
-	 $ltirole = strtolower($_REQUEST['roles']);
+	 $ltirole = (isset($_REQUEST['roles']) && is_string($_REQUEST['roles'])) ? strtolower($_REQUEST['roles']) : '';
 	 if (strpos($ltirole,'instructor')!== false || strpos($ltirole,'administrator')!== false || strpos($ltirole,'contentdeveloper')!== false) {
 	 	 $errormsg .= _('Please update the links or tool in the LMS to use https (aka SSL). ');
 	 	 if ($_REQUEST['tool_consumer_info_product_family_code'] == 'moodle') {

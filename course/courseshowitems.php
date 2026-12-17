@@ -1479,7 +1479,7 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0, $startidx = 0
                 $enddate = formatdate($line['enddate']);
             }
             if ($line['target'] == 1) {
-                $target = 'target="_blank"';
+                $target = 'target="_blank" rel="noopener"';
             } else {
                 $target = '';
             }
@@ -1933,7 +1933,7 @@ function showInlineFileList($line)
             continue;
         }
         $file = $line['instrfiles'][$fid];
-        echo "<li><a href=\"" . getcoursefileurl($file['filename']) . "\" target=\"_blank\">" . Sanitize::encodeStringForDisplay($file['description']) . "</a></li>";
+        echo "<li><a href=\"" . getcoursefileurl($file['filename']) . "\" target=\"_blank\" rel=\"noopener\">" . Sanitize::encodeStringForDisplay($file['description']) . "</a></li>";
     }
     echo "</ul>";
 }

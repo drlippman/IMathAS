@@ -282,8 +282,8 @@ if ($groupsetid>0) {
 }
 
 if (isset($_GET['tagfilter'])) {
-	$_SESSION['tagfilter'.$forumid] = stripslashes($_GET['tagfilter']);
-	$tagfilter = stripslashes($_GET['tagfilter']);
+	$_SESSION['tagfilter'.$forumid] = stripslashes(Sanitize::onlyString($_GET['tagfilter']));
+	$tagfilter = stripslashes(Sanitize::onlyString($_GET['tagfilter']));
 } else if (isset($_SESSION['tagfilter'.$forumid]) && $_SESSION['tagfilter'.$forumid]!='') {
 	$tagfilter = $_SESSION['tagfilter'.$forumid];
 } else {
@@ -314,7 +314,7 @@ if (isset($_GET['modify']) || isset($_GET['remove']) || isset($_GET['move'])) {
 	require_once "posthandler.php";
 }
 
-if (isset($_GET['search']) && trim($_GET['search'])!='') {
+if (isset($_GET['search']) && trim(Sanitize::onlyString($_GET['search']))!='') {
 	require_once "../header.php";
     echo "<div class=breadcrumb>";
     if (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0) {
@@ -335,7 +335,7 @@ if (isset($_GET['search']) && trim($_GET['search'])!='') {
 		}
 	}
 
-	$safesearch = $_GET['search'];
+	$safesearch = Sanitize::onlyString($_GET['search']);
 	$safesearch = trim(str_replace(' and ', ' ',$safesearch));
 	$searchterms = explode(" ",$safesearch);
 	$hiddenforums = [];

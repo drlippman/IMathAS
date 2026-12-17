@@ -18,7 +18,7 @@ if ($isteacher || $istutor) {
 if ($isteacher || $istutor) {
 
 	if (isset($_GET['timefilter'])) {
-		$timefilter = $_GET['timefilter'];
+		$timefilter = Sanitize::onlyInt($_GET['timefilter']);
 		$_SESSION[$cid.'timefilter'] = $timefilter;
 	} else if (isset($_SESSION[$cid.'timefilter'])) {
 		$timefilter = $_SESSION[$cid.'timefilter'];
@@ -26,7 +26,7 @@ if ($isteacher || $istutor) {
 		$timefilter = 2;
 	}
 	if (isset($_GET['lnfilter'])) {
-		$lnfilter = trim($_GET['lnfilter']);
+		$lnfilter = trim(Sanitize::onlyString($_GET['lnfilter']));
 		$_SESSION[$cid.'lnfilter'] = $lnfilter;
 	} else if (isset($_SESSION[$cid.'lnfilter'])) {
 		$lnfilter = $_SESSION[$cid.'lnfilter'];
@@ -37,7 +37,7 @@ if ($isteacher || $istutor) {
 		$secfilter = $tutorsection;
 	} else {
 		if (isset($_GET['secfilter'])) {
-			$secfilter = $_GET['secfilter'];
+			$secfilter = Sanitize::onlyString($_GET['secfilter'], -1);
 			$_SESSION[$cid.'secfilter'] = $secfilter;
 		} else if (isset($_SESSION[$cid.'secfilter'])) {
 			$secfilter = $_SESSION[$cid.'secfilter'];

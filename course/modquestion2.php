@@ -300,8 +300,8 @@ if (!(isset($teacherid))) {
         $qdescrip = $stm->fetchColumn(0);
         $qingroup = false;
         if (isset($_GET['loc'])) {
-            $qdescrip = $_GET['loc'] . ': ' . $qdescrip;
-            $qingroup = (strpos($_GET['loc'],'-') !== false);
+            $qdescrip = Sanitize::onlyString($_GET['loc']) . ': ' . $qdescrip;
+            $qingroup = (strpos(Sanitize::onlyString($_GET['loc']),'-') !== false);
         }
 
         $rubric_vals = array(0);

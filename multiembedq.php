@@ -25,7 +25,6 @@ require_once "./init_without_validate.php";
 unset($init_skip_csrfp);
 
 require_once "includes/JWT.php";
-header('P3P: CP="ALL CUR ADM OUR"');
 $_SESSION = array();
 $myrights = 5;
 /*

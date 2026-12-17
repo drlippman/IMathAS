@@ -6,7 +6,7 @@ if ($myrights<100 && ($myspecialrights&(32+64))==0) {
 	exit;
 }
 
-$outputFormat = isset($_GET['format']) ? strtolower($_GET['format']) : 'html';
+$outputFormat = strtolower(Sanitize::onlyString($_GET['format'] ?? 'html', 'html'));
 
 $now = time();
 $start = $now - 60*60*24*30;

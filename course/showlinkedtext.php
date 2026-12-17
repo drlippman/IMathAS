@@ -55,7 +55,7 @@
 			exit;
 		}
 	} else if ((substr($text,0,4)=="http") && (strpos(trim($text)," ")===false)) { //is a web link
-		$text = '<p><a href="'.Sanitize::url($text).'" target="_blank">'.Sanitize::encodeStringForDisplay($title).'</a> (will open in a new tab or window)</p>';
+		$text = '<p><a href="'.Sanitize::url($text).'" target="_blank" rel="noopener">'.Sanitize::encodeStringForDisplay($title).'</a> (will open in a new tab or window)</p>';
 	} else if (substr(strip_tags($text),0,5)=="file:") {
 		$filename = substr(strip_tags($text),5);
 		require_once "../includes/filehandler.php";

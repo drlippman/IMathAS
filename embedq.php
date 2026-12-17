@@ -6,7 +6,6 @@ $inline_choicemap = !empty($CFG['GEN']['choicesalt']) ? $CFG['GEN']['choicesalt'
 require_once "./init_without_validate.php";
 unset($init_skip_csrfp);
 
-header('P3P: CP="ALL CUR ADM OUR"');
 $public = '?public=true';
 $publica = '&public=true';
 if((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']=='on') || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO']=='https'))  {
