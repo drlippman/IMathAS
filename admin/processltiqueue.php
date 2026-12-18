@@ -277,6 +277,7 @@ if (!empty($CFG['LTI']['logltiqueue'])) {
 	fclose($logFile);
 }
 
+// Called to process the data before it's sent to generate the post contents
 function LTIqueuePostdataCallback($data) {
 	global $updater1p3;
 
@@ -318,6 +319,7 @@ function LTIqueuePostdataCallback($data) {
 	);
 }
 
+// called after the update it sent to process the results
 function LTIqueueCallback($response, $url, $request_info, $user_data, $time) {
 	global $DBH,$cntsuccess,$cntfailure,$cntgiveup,$updater1p3,$deletequeue;
 	$post_data = $request_info['post_data'];
