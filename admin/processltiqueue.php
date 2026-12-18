@@ -100,7 +100,6 @@ if (strpos($_SERVER['HTTP_HOST'],'localhost')!==false) {
 //pull all lti queue items ready to send; we'll process until we're done or timeout
 $stm = $DBH->prepare('SELECT * FROM imas_ltiqueue WHERE sendon<? AND failures<7 ORDER BY sendon LIMIT 2000');
 $stm->execute(array(time()));
-$LTIsecrets = array();
 $cntsuccess = 0;
 $cntfailure = 0;
 $cntgiveup = 0;
@@ -175,7 +174,6 @@ while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
         $sourcedid_parts = explode(':|:', $row['sourcedid']);
         if (count($sourcedid_parts)==4) {
 		    list($lti_sourcedid,$ltiurl,$ltikey,$keytype) = $sourcedid_parts;
-            $secret = '';
             if (strlen($lti_sourcedid)>1 && strlen($ltiurl)>1 && strlen($ltikey)>1) {
                 debuglog('queing 1.1 request for '.$row['hash']);
 				if ($row['ptsposs'] > 0) {
@@ -280,7 +278,7 @@ if (!empty($CFG['LTI']['logltiqueue'])) {
 }
 
 function LTIqueuePostdataCallback($data) {
-	global $DBH, $LTIsecrets, $updater1p3;
+	global $updater1p3;
 
 	if ($data['ver'] == 'LTI1.3') {
 		// it's an LTI 1.3 request
@@ -306,28 +304,7 @@ function LTIqueuePostdataCallback($data) {
 		}
 	}
 	// it's an LTI 1.1 request
-
-	$secret = '';
-	if (isset($LTIsecrets[$data['key']])) {
-		$secret = $LTIsecrets[$data['key']];
-	} else if ($data['keytype']=='c') {
-		$keyparts = explode('_',$data['key']);
-		$stm = $DBH->prepare("SELECT ltisecret FROM imas_courses WHERE id=:id");
-		$stm->execute(array(':id'=>$keyparts[1]));
-		$fetchedsecret = $stm->fetchColumn(0);
-		if ($fetchedsecret !== false) {
-			$secret = $fetchedsecret;
-			$LTIsecrets[$data['key']] = $secret;
-		}
-	} else {
-		$stm = $DBH->prepare("SELECT password FROM imas_users WHERE SID=:SID AND (rights=11 OR rights=76 OR rights=77)");
-		$stm->execute(array(':SID'=>$data['key']));
-		$fetchedsecret = $stm->fetchColumn(0);
-		if ($fetchedsecret !== false) {
-				$secret = $fetchedsecret;
-				$LTIsecrets[$data['key']] = $secret;
-		}
-	}
+	$secret = getLTI1p1Secret($data['key'], $data['keytype'], false);
 	//echo 'prepping w grade '.$data['grade'].'<br/>';
 	return prepLTIOutcomePost(
 		$data['action'],
