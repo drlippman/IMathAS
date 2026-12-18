@@ -57,6 +57,13 @@ the <code>$lastvueupdate</code> string to force reload.
 ./buildmin.sh
 ```
 
+To do everything in one go (npm update, all minified JS, macro index, both Vue
+builds, the CodeMirror 6 bundle, and bumping `$lastvueupdate` and the
+`?v=MMDDYY` cache-busters), run:
+```
+./buildall.sh
+```
+
 ### Lints and fixes files
 ```
 npm run lint
