@@ -489,7 +489,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			} else if ($from=='mcd') {
 				header(sprintf('Location: %s/course/masschgdates.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid, $rqp));
 			} else if ($from=='lti') {
-				header(sprintf('Location: %s/ltihome.php?showhome=true', $GLOBALS['basesiteurl']));
+				header(sprintf('Location: %s/lti11/ltihome.php?showhome=true', $GLOBALS['basesiteurl']));
 			} else {
 				$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
 				header(sprintf('Location: %s/course/course.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid, $rqp.$btf));
