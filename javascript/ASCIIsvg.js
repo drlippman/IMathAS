@@ -66,8 +66,8 @@ for more details.*/
   }
 
 
-  function asciisvgexpand(evt) {
-    var el = evt.currentTarget.parentNode;
+  function ASexpandSvg(el) {
+    if (!el) { return; }
     var aspect = el.getAttribute("width") / el.getAttribute("height");
     var w = Math.min(800, $(window).width() * 0.8);
     var h = $(window).height() * 0.9 - 30;
@@ -80,6 +80,9 @@ for more details.*/
     w = Math.floor(w);
 
     var html = '<div style="text-align:center"><embed data-enlarged="true" type="image/svg+xml" width="' + w + '" height="' + h + '" ';
+    if (el.hasAttribute("data-graph-label")) {
+      html += 'data-graph-label="' + el.getAttribute("data-graph-label").replace(/"/g, "&quot;") + '" ';
+    }
     if (el.hasAttribute("data-script")) {
       html += 'script="' + el.getAttribute("data-script").replace(/"/g, "&quot;") + '"';
     } else if (el.hasAttribute("data-sscr")) {
@@ -91,6 +94,34 @@ for more details.*/
     html += ' /></div>';
     GB_show(_("Enlarged Graph"), html, w + 6, h + 66);
     setTimeout(drawPics, 500);
+  }
+
+  function asciisvgexpand(evt) {
+    if (evt && evt.stopPropagation) { evt.stopPropagation(); }
+    ASexpandSvg(evt.currentTarget.parentNode);
+  }
+
+  function ASgetChoiceCtrl(el) {
+    if (!el || !el.closest) { return null; }
+    var ctrl = null;
+    var media = el.closest('.choice-media[data-for]');
+    if (media) {
+      ctrl = document.getElementById(media.getAttribute('data-for'));
+    } else {
+      var lbl = el.closest('label');
+      if (lbl) {
+        ctrl = lbl.control || (lbl.htmlFor ? document.getElementById(lbl.htmlFor) : null);
+      }
+    }
+    if (ctrl && ctrl.tagName === 'INPUT' && (ctrl.type === 'radio' || ctrl.type === 'checkbox')) {
+      return ctrl;
+    }
+    return null;
+  }
+
+  function AScanEnlarge(svg) {
+    return !!(svg && !svg.hasAttribute('viewBox') && !svg.hasAttribute('data-nomag') &&
+      (svg.hasAttribute('data-script') || svg.hasAttribute('data-sscr')));
   }
 
   function switchTo(id) {
@@ -191,6 +222,9 @@ for more details.*/
       if (picture.hasAttribute("data-noexplore")) {
         // text alternative is provided separately; hide graph from AT and don't make explorable
         qnode.setAttribute("data-noexplore", 1);
+      }
+      if (picture.hasAttribute("data-graph-label")) {
+        qnode.setAttribute("data-graph-label", picture.getAttribute("data-graph-label"));
       }
       if (picture.getAttribute('align') === 'middle') {
         qnode.style.verticalAlign = 'middle';
@@ -834,8 +868,12 @@ for more details.*/
   }
 
   function addMagGlass() {
+    var picid = svgpicture.getAttribute("id") || "as";
+    var glabel = svgpicture.getAttribute("data-graph-label") || "";
+    var expandLabel = glabel ? "Expand " + glabel + " graph" : "Expand Graph";
     var node = myCreateElementSVG("circle");
-    node.setAttribute("id", "magglass1");
+    node.setAttribute("id", picid + "-magglass1");
+    node.setAttribute("class", "magglass1");
     node.setAttribute("cx", width - 10);
     node.setAttribute("cy", height - 10);
     node.setAttribute("r", 5);
@@ -845,7 +883,8 @@ for more details.*/
     node.setAttribute("fill", "none");
     svgpicture.appendChild(node);
     node = myCreateElementSVG("line");
-    node.setAttribute("id", "magglass2");
+    node.setAttribute("id", picid + "-magglass2");
+    node.setAttribute("class", "magglass2");
     node.setAttribute("x1", width - 1);
     node.setAttribute("y1", height - 1);
     node.setAttribute("x2", width - 6);
@@ -856,7 +895,8 @@ for more details.*/
     node.setAttribute("fill", "none");
     svgpicture.appendChild(node);
     node = myCreateElementSVG("rect");
-    node.setAttribute("id", "magglass3");
+    node.setAttribute("id", picid + "-magglass3");
+    node.setAttribute("class", "magglass3");
     node.setAttribute("x", width - 20);
     node.setAttribute("y", height - 20);
     node.setAttribute("width", 20);
@@ -870,15 +910,17 @@ for more details.*/
     if (svgpicture.hasAttribute("data-noexplore")) {
       // The svg is aria-hidden, so a focusable control inside it is not exposed to assistive tech.
       // Use a real button after the svg instead, and show focus on the magnifier.
-      var btnid = svgpicture.getAttribute("id") + "-expandbtn";
+      var btnid = picid + "-expandbtn";
       var btn = document.getElementById(btnid);
       if (!btn) {
         btn = document.createElement("button");
         btn.type = "button";
         btn.id = btnid;
         btn.className = "sr-only";
-        btn.textContent = "Expand Graph";
+        btn.textContent = expandLabel;
         svgpicture.after(btn);
+      } else {
+        btn.textContent = expandLabel;
       }
       var glassnode = node;
       btn.onclick = function () { asciisvgexpand({ currentTarget: glassnode }); };
@@ -895,9 +937,13 @@ for more details.*/
     }
     node.setAttribute("tabindex", 0);
     node.setAttribute("role", "button");
-    node.setAttribute("aria-label", "Expand Graph");
+    node.setAttribute("aria-label", expandLabel);
     node.addEventListener("keydown", function (e) {
-      if (e.keyCode === 13) { asciisvgexpand(e); }
+      if (e.keyCode === 13 || e.keyCode === 32) {
+        e.preventDefault();
+        e.stopPropagation();
+        asciisvgexpand(e);
+      }
     });
   }
 
@@ -1398,7 +1444,7 @@ for more details.*/
         for (inx = 0; inx < graphs.length; inx++) {
           ASdrawShortScriptGraph(graphs[inx]);
         }
-        if (!svgpicture.hasAttribute("viewBox") && !svgpicture.hasAttribute("data-nomag") && !svgpicture.hasAttribute("data-noexplore")) {
+        if (!svgpicture.hasAttribute("viewBox") && !svgpicture.hasAttribute("data-nomag") && !svgpicture.hasAttribute("data-noexplore") && !ASgetChoiceCtrl(svgpicture)) {
           addMagGlass();
         }
         ASmakeAccessible();
@@ -1789,7 +1835,7 @@ for more details.*/
           src = src.replace(/<img[^>]*?alt="(.*?)".*?>/g, '`$1`');
           try {
             ASrunScript(src);
-            if (!picture.hasAttribute("data-enlarged") && !picture.hasAttribute("data-nomag") && !svgpicture.hasAttribute("data-noexplore")) {
+            if (!picture.hasAttribute("data-enlarged") && !picture.hasAttribute("data-nomag") && !svgpicture.hasAttribute("data-noexplore") && !ASgetChoiceCtrl(svgpicture)) {
               addMagGlass();
             }
             ASmakeAccessible();
@@ -2832,17 +2878,65 @@ for more details.*/
     a.mk = null;
   }
 
+  function ASupdateGraphAriaLabel(svg) {
+    if (!svg) { return; }
+    var alt = svg.getAttribute('alt') || '';
+    var glabel = svg.getAttribute('data-graph-label') || '';
+    var ctrl = ASgetChoiceCtrl(svg);
+    var prefix = '';
+    if (glabel !== '') {
+      prefix = glabel + (ctrl && ctrl.checked ? ', selected' : '') + ': ';
+    } else if (ctrl && ctrl.checked) {
+      prefix = 'Selected: ';
+    }
+    var altPart = alt !== '' ? alt + ' ' : '';
+    svg.setAttribute('aria-label', prefix + altPart + 'Interactive graph.');
+  }
+
+  function ASsyncChoiceGraphLabels(ctrl) {
+    if (!ctrl || !ctrl.id) { return; }
+    var wraps = document.querySelectorAll('.choice-media[data-for="' + ctrl.id.replace(/"/g, '\\"') + '"] svg');
+    for (var i = 0; i < wraps.length; i++) {
+      if (wraps[i]._as) { ASupdateGraphAriaLabel(wraps[i]); }
+    }
+  }
+
   function ASkeyDown(e) {
     var svg = e.currentTarget;
     if (e.target !== svg || !svg._as) { return; }  // e.g. the expand button inside the graph
     var a = svg._as, k = e.key;
     if (e.ctrlKey || e.metaKey || !a.els.length) { return; }
+    if (!e.altKey) {
+      if (k === 's' || k === 'S') {
+        var ctrl = ASgetChoiceCtrl(svg);
+        if (ctrl) {
+          e.preventDefault();
+          e.stopPropagation();
+          var cname = svg.getAttribute('data-graph-label') || 'Choice';
+          if (ctrl.disabled) {
+            ASannounce(svg, cname + ' cannot be changed.');
+          } else {
+            ctrl.click();
+            ASupdateGraphAriaLabel(svg);
+            ASannounce(svg, cname + (ctrl.checked ? ' selected.' : ' unselected.'));
+          }
+          return;
+        }
+      } else if ((k === 'z' || k === 'Z' || k === 'e' || k === 'E') && AScanEnlarge(svg)) {
+        e.preventDefault();
+        e.stopPropagation();
+        ASexpandSvg(svg);
+        return;
+      }
+    }
     if (!a.on) {
       if (k === 'Enter' || k === ' ') {
         e.preventDefault();
         a.on = true;
         ASexpandTabStop(a, -1);
-        ASannounce(svg, 'Exploring graph. ' + ASwindowDescription(a) + ' ' + ASsummary(a) + ' ' + ASselectElement(a, 0) +
+        var glbl = svg.getAttribute('data-graph-label') || '';
+        var intro = 'Exploring ' + (glbl !== '' ? glbl + ' ' : '') + 'graph. ';
+        ASannounce(svg, intro + ASwindowDescription(a) + ' ' + ASsummary(a) + ' ' + ASselectElement(a, 0) +
           ' Press H for keyboard help.');
       }
       return;
@@ -2867,7 +2961,17 @@ for more details.*/
         case 'p': case 'P': msg = ASnextPointOfInterest(a, -1); break;
         case 'Enter': case ' ': msg = ASdescribeFully(a, false); break;
         case 'w': case 'W': msg = ASwindowDescription(a); break;
-        case 'h': case 'H': case '?': msg = AShelptext; break;
+        case 'h': case 'H': case '?':
+          msg = AShelptext;
+          var hctrl = ASgetChoiceCtrl(svg);
+          if (hctrl) {
+            var hname = svg.getAttribute('data-graph-label') || 'this choice';
+            msg += ' S ' + (hctrl.type === 'checkbox' ? 'toggles ' : 'selects ') + hname + '.';
+          }
+          if (AScanEnlarge(svg)) {
+            msg += ' Z or E enlarges the graph.';
+          }
+          break;
         case 'Escape':
           ASstopNavigation(a);
           msg = 'Stopped exploring graph.';
@@ -2881,8 +2985,10 @@ for more details.*/
   }
 
   function ASblurHandler(e) {
-    var a = e.currentTarget._as;
+    var svg = e.currentTarget;
+    var a = svg._as;
     if (a && a.on) { ASstopNavigation(a); }
+    if (svg._asLive) { svg._asLive.textContent = ''; }
   }
 
   // Call after a graph is fully drawn. Makes it keyboard explorable if it has anything in it.
@@ -2891,13 +2997,13 @@ for more details.*/
     if (!svg || !svg._as || svg.nodeName.toLowerCase() !== 'svg' || svg._as.els.length === 0) { return; }
     if (svg.hasAttribute('data-noexplore')) { return; }  // text alternative provided instead
     var picid = svg.getAttribute('id');
-    var alt = svg.getAttribute('alt') || '';
+    var glabel = svg.getAttribute('data-graph-label') || '';
     var srdiv = document.getElementById(picid + '-srlabel');
     if (srdiv) { srdiv.parentNode.removeChild(srdiv); }  // the label now lives on the svg
     svg.removeAttribute('aria-hidden');
     svg.setAttribute('role', 'application');
     svg.setAttribute('tabindex', '0');
-    svg.setAttribute('aria-label', (alt === '' ? '' : alt) + ' Interactive graph.');
+
     // Instructions go in a description, not the label, so they aren't read when the graph is
     // part of another control's label (like a radio button), where Enter won't explore it.
     // hidden keeps the text out of an enclosing <label>'s name; aria-describedby still reads it.
@@ -2906,7 +3012,6 @@ for more details.*/
       help = document.createElement('span');
       help.id = picid + '-help';
       help.hidden = true;
-      help.textContent = 'Press Enter to explore with the keyboard.';
       svg.after(help);
     }
     svg.setAttribute('aria-describedby', help.id);
@@ -2922,12 +3027,94 @@ for more details.*/
       svg.after(live);
     }
     svg._asLive = live;
+
+    // Fallback for any interactive graph still wrapped directly inside a <label>
+    // (e.g. legacy templates or custom author HTML): pull it out of the <label>
+    // when safe and ensure both the control and graph have a matching identifier.
+    var lbl = svg.closest ? svg.closest('label') : null;
+    if (lbl) {
+      var ctrl = lbl.control || (lbl.htmlFor ? document.getElementById(lbl.htmlFor) : null);
+      if (glabel === '' && ctrl) {
+        var grp = lbl.closest('[role="radiogroup"], [role="group"], ul, ol');
+        var ctrls = grp ? grp.querySelectorAll('input[type="radio"], input[type="checkbox"], select') : [];
+        var idx = Array.prototype.indexOf.call(ctrls, ctrl);
+        if (idx >= 0) {
+          glabel = 'Choice ' + (idx < 26 ? String.fromCharCode(65 + idx) : (idx + 1));
+        }
+      }
+      if (lbl.contains(svg)) {
+        var embedEl = document.getElementById(picid + '-embed');
+        var hasTrailing = false;
+        var cur = (embedEl && embedEl.parentNode === lbl) ? embedEl.nextSibling : svg.nextSibling;
+        while (cur) {
+          if (cur !== help && cur !== live && cur !== embedEl &&
+            (cur.nodeType === 1 || (cur.nodeType === 3 && cur.textContent.trim() !== ''))) {
+            hasTrailing = true;
+            break;
+          }
+          cur = cur.nextSibling;
+        }
+        if (!hasTrailing && svg.parentNode === lbl) {
+          var media = document.createElement('span');
+          media.className = 'choice-media';
+          if (ctrl && ctrl.id) { media.setAttribute('data-for', ctrl.id); }
+          lbl.after(media);
+          media.appendChild(svg);
+          if (help.parentNode === lbl) { media.appendChild(help); }
+          if (live.parentNode === lbl) { media.appendChild(live); }
+          if (embedEl && embedEl.parentNode === lbl) { media.appendChild(embedEl); }
+          var lblText = lbl.textContent.replace(/\s+/g, ' ').trim();
+          if (lblText === '' && glabel !== '') {
+            var sr = document.createElement('span');
+            sr.className = 'sr-only';
+            sr.textContent = glabel + ', interactive graph';
+            lbl.appendChild(sr);
+          } else if (lblText !== '') {
+            glabel = lblText.replace(/[.:]+$/, '').trim();
+          }
+        }
+      }
+      if (glabel !== '') {
+        svg.setAttribute('data-graph-label', glabel);
+        var expBtn = svg.querySelector('[role="button"]');
+        if (expBtn) { expBtn.setAttribute('aria-label', 'Expand ' + glabel + ' graph'); }
+      }
+    }
+
+    var choiceCtrl = ASgetChoiceCtrl(svg);
+    var canEnlarge = AScanEnlarge(svg);
+    if (choiceCtrl) {
+      var cname = glabel !== '' ? glabel : 'this choice';
+      var action = (choiceCtrl.type === 'checkbox' ? 'toggle ' : 'select ') + cname;
+      help.textContent = 'Press Enter to explore with the keyboard, or S to ' + action + '.';
+    } else {
+      help.textContent = 'Press Enter to explore with the keyboard.';
+    }
+
+    ASupdateGraphAriaLabel(svg);
+
     if (!svg._asBound) {
       svg._asBound = true;
       svg.addEventListener('keydown', ASkeyDown);
       svg.addEventListener('blur', ASblurHandler);
     }
   }
+
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== 'INPUT' || (t.type !== 'radio' && t.type !== 'checkbox')) { return; }
+    if (t.type === 'radio' && t.name) {
+      var grp = (t.closest && t.closest('[role="radiogroup"]')) || document;
+      var radios = grp.querySelectorAll('input[type="radio"]');
+      for (var i = 0; i < radios.length; i++) {
+        if (radios[i].name === t.name && radios[i].id) {
+          ASsyncChoiceGraphLabels(radios[i]);
+        }
+      }
+    } else if (t.id) {
+      ASsyncChoiceGraphLabels(t);
+    }
+  });
 
 
   $(function () {

@@ -3,6 +3,7 @@
 namespace IMathAS\assess2\questions\answerboxes;
 
 require_once __DIR__ . '/AnswerBox.php';
+require_once __DIR__ . '/ChoiceLabelHelper.php';
 
 use Sanitize;
 
@@ -105,17 +106,34 @@ class ChoicesAnswerBox implements AnswerBox
         $arialabel = $this->answerBoxParams->getQuestionIdentifierString() .
             (!empty($readerlabel) ? ' ' . Sanitize::encodeStringForDisplay($readerlabel) : '');
 
-        $hasstem = false;
+        $preparedChoices = [];
+        $hasInteractiveGraphs = false;
+        if ($displayformat != "select") {
+            $orderedChoices = [];
+            for ($i = 0; $i < count($randkeys); $i++) {
+                $orderedChoices[$i] = $questions[$randkeys[$i]];
+            }
+            $preparedChoices = ChoiceLabelHelper::prepareChoices($orderedChoices, 'alpha', _('Choice'));
+            $hasInteractiveGraphs = ChoiceLabelHelper::hasInteractiveGraphs($preparedChoices);
+        }
+
+        $describedby = [];
         if (!empty($questionstem)) {
             $out .= '<span id="qstem'.$qn.'">'.$questionstem.'</span> ';
-            $hasstem = true;
+            $describedby[] = 'qstem'.$qn;
         }
+        if ($hasInteractiveGraphs) {
+            $out .= '<span id="qngraphhint'.$qn.'" class="sr-only">' .
+                _('Choices include interactive graphs. Press Tab to move to each graph, Enter to explore, or S while on a graph to select its choice.') .
+                '</span>';
+            $describedby[] = 'qngraphhint'.$qn;
+        }
+        $describedbyAttr = !empty($describedby) ? 'aria-describedby="' . implode(' ', $describedby) . '" ' : '';
+
         if ($displayformat == 'inline') {
             if ($colorbox != '') {$style .= ' class="' . $colorbox . '" ';} else { $style = '';}
             $out .= "<span $style id=\"qnwrap$qn\" role=radiogroup ";
-            if ($hasstem) {
-                $out .= 'aria-describedby="qstem'.$qn.'" ';
-            }
+            $out .= $describedbyAttr;
             $out .= 'aria-label="' . $arialabel . '">';
         } else if ($displayformat != 'select') {
             $classes = ['clearfix'];
@@ -128,9 +146,7 @@ class ChoicesAnswerBox implements AnswerBox
 
             $style = 'class="' . implode(' ', $classes) . '" ';
             $out .= "<div $style id=\"qnwrap$qn\" role=radiogroup ";
-            if ($hasstem) {
-                $out .= 'aria-describedby="qstem'.$qn.'" ';
-            }
+            $out .= $describedbyAttr;
             $out .= 'aria-label="' . $arialabel . '">';
         }
         if ($displayformat == "select") {
@@ -162,18 +178,30 @@ class ChoicesAnswerBox implements AnswerBox
 
         for ($i = 0; $i < count($randkeys); $i++) {
             if ($displayformat == "horiz") {
-                $out .= "<div class=choice><label for=\"qn$qn-$i\">{$questions[$randkeys[$i]]}</label><br/><input type=radio id=\"qn$qn-$i\" name=qn$qn value=$i ";
-                if (($la != '') && ($la == $randkeys[$i])) {$out .= "CHECKED";}
-                $out .= " /></div>\n";
+                $item = $preparedChoices[$i];
+                if ($item['separated']) {
+                    $out .= "<div class=choice><div class=\"choice-media\" data-for=\"qn$qn-$i\">{$item['mediaHtml']}</div><input type=radio id=\"qn$qn-$i\" name=qn$qn value=$i ";
+                    if (($la != '') && ($la == $randkeys[$i])) {$out .= "CHECKED";}
+                    $out .= " /><label for=\"qn$qn-$i\">{$item['labelHtml']}</label></div>\n";
+                } else {
+                    $out .= "<div class=choice><label for=\"qn$qn-$i\">{$item['labelHtml']}</label><br/><input type=radio id=\"qn$qn-$i\" name=qn$qn value=$i ";
+                    if (($la != '') && ($la == $randkeys[$i])) {$out .= "CHECKED";}
+                    $out .= " /></div>\n";
+                }
             } else if ($displayformat == "select") {
                 $out .= "<option value=$i ";
                 if (($la != '') && ($la != 'NA') && ($la == $randkeys[$i])) {$out .= "selected=1";}
                 $out .= ">" . str_replace('`', '', $questions[$randkeys[$i]]) . "</option>\n";
             } else if ($displayformat == "inline") {
+                $item = $preparedChoices[$i];
                 $out .= "<input type=radio name=qn$qn value=$i id=\"qn$qn-$i\" ";
                 if (($la != '') && ($la == $randkeys[$i])) {$out .= "CHECKED";}
-                $out .= " /><label for=\"qn$qn-$i\">{$questions[$randkeys[$i]]}</label>";
+                $out .= " /><label for=\"qn$qn-$i\">{$item['labelHtml']}</label>";
+                if ($item['separated']) {
+                    $out .= " <span class=\"choice-media\" data-for=\"qn$qn-$i\">{$item['mediaHtml']}</span>";
+                }
             } else if ($displayformat == 'column') {
+                $item = $preparedChoices[$i];
                 if ($i % $itempercol == 0) {
                     if ($i > 0) {
                         $out .= '</ul></div>';
@@ -182,11 +210,20 @@ class ChoicesAnswerBox implements AnswerBox
                 }
                 $out .= "<li><input class=\"unind\" type=radio name=qn$qn value=$i id=\"qn$qn-$i\" ";
                 if (($la != '') && ($la == $randkeys[$i])) {$out .= "CHECKED";}
-                $out .= " /><label for=\"qn$qn-$i\">{$questions[$randkeys[$i]]}</label></li> \n";
+                $out .= " /><label for=\"qn$qn-$i\">{$item['labelHtml']}</label>";
+                if ($item['separated']) {
+                    $out .= " <span class=\"choice-media\" data-for=\"qn$qn-$i\">{$item['mediaHtml']}</span>";
+                }
+                $out .= "</li> \n";
             } else {
+                $item = $preparedChoices[$i];
                 $out .= "<li><input class=\"unind\" type=radio name=qn$qn value=$i id=\"qn$qn-$i\" ";
                 if (($la != '') && ($la == $randkeys[$i])) {$out .= "CHECKED";}
-                $out .= " /><label for=\"qn$qn-$i\">{$questions[$randkeys[$i]]}</label></li> \n";
+                $out .= " /><label for=\"qn$qn-$i\">{$item['labelHtml']}</label>";
+                if ($item['separated']) {
+                    $out .= " <span class=\"choice-media\" data-for=\"qn$qn-$i\">{$item['mediaHtml']}</span>";
+                }
+                $out .= "</li> \n";
             }
         }
         if ($displayformat == "horiz") {

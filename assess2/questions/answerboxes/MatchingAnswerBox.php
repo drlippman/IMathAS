@@ -3,6 +3,7 @@
 namespace IMathAS\assess2\questions\answerboxes;
 
 require_once __DIR__ . '/AnswerBox.php';
+require_once __DIR__ . '/ChoiceLabelHelper.php';
 
 use Sanitize;
 
@@ -144,7 +145,14 @@ class MatchingAnswerBox implements AnswerBox
 
         $letters = array_slice(explode(',', 'a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,aa,ab,ac,ad,ae,af,ag,ah,ai,aj,ak,al,am,an,ao,ap,aq,ar,as,at,au,av,aw,ax,ay,az'), 0, count($answers));
 
+        $orderedQuestions = [];
         for ($i = 0; $i < count($randqkeys); $i++) {
+            $orderedQuestions[$i] = $questions[$randqkeys[$i]];
+        }
+        $preparedQuestions = ChoiceLabelHelper::prepareChoices($orderedQuestions, 'numeric', _('Item'));
+
+        for ($i = 0; $i < count($randqkeys); $i++) {
+            $qitem = $preparedQuestions[$i];
             if (isset($las[$randqkeys[$i]])) {
                 $laval = $las[$randqkeys[$i]];
             } else {
@@ -155,7 +163,7 @@ class MatchingAnswerBox implements AnswerBox
                     $out .= '</ul></div><div class="match"><ul class=nomark>';
                 }
             }
-            if (strpos($questions[$randqkeys[$i]], ' ') === false || strlen($questions[$randqkeys[$i]]) < 12) {
+            if (!$qitem['separated'] && (strpos($questions[$randqkeys[$i]], ' ') === false || strlen($questions[$randqkeys[$i]]) < 12)) {
                 $out .= '<li class="nowrap">';
             } else {
                 $out .= '<li>';
@@ -193,7 +201,11 @@ class MatchingAnswerBox implements AnswerBox
                     $out .= ">$v</option>";
                 }
             }
-            $out .= "</select>&nbsp;<label for=\"qn$qn-$i\">{$questions[$randqkeys[$i]]}</label></li>\n";
+            $out .= "</select>&nbsp;<label for=\"qn$qn-$i\">{$qitem['labelHtml']}</label>";
+            if ($qitem['separated']) {
+                $out .= " <span class=\"choice-media\" data-for=\"qn$qn-$i\">{$qitem['mediaHtml']}</span>";
+            }
+            $out .= "</li>\n";
         }
         $out .= "</ul>\n";
         $out .= "</div>";
@@ -215,7 +227,8 @@ class MatchingAnswerBox implements AnswerBox
                 if ($ncol > 1 && $i > 0 && $i % $itemperanscol == 0) {
                     $out .= '</ul></div><div class="match"><ul class="nomark matchans">';
                 }
-                $out .= '<li><span class="matchletter">' . $srprefix . $letters[$i] . '.</span> ' . $answers[$randakeys[$i]] . "</li>\n";
+                $ansHtml = ChoiceLabelHelper::injectGraphLabels($answers[$randakeys[$i]], _('Choice') . ' ' . $letters[$i]);
+                $out .= '<li><span class="matchletter">' . $srprefix . $letters[$i] . '.</span> ' . $ansHtml . "</li>\n";
             }
             $out .= "</ul>";
             $out .= "</div>";

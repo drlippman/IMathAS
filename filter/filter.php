@@ -67,7 +67,11 @@
 		} else {
 			$gurl = getgraphfileurl($fn.'.png');
 		}
-		return ('<img src="'.$gurl.'" style="'.$sty.'" alt="Graphs"/>');
+		$alt = 'Graphs';
+		if (preg_match('/\bdata-graph-label\s*=\s*(["\'])(.*?)\1/i', $arr[0], $m)) {
+			$alt = $m[2] . ' ' . _('graph');
+		}
+		return ('<img src="'.$gurl.'" style="'.$sty.'" alt="'.$alt.'"/>');
 	}
 	function svgfilterscriptcallback($arr) {
 		global $filterdir, $AS, $imasroot;
@@ -103,7 +107,11 @@
 		} else {
 			$gurl = getgraphfileurl($fn.'.png');
 		}
-		return ('<img src="'.$gurl.'" style="'.$sty.'" alt="Graphs"/>');
+		$alt = 'Graphs';
+		if (preg_match('/\bdata-graph-label\s*=\s*(["\'])(.*?)\1/i', $arr[0], $m)) {
+			$alt = $m[2] . ' ' . _('graph');
+		}
+		return ('<img src="'.$gurl.'" style="'.$sty.'" alt="'.$alt.'"/>');
 	}
 
 	function filter($str) {

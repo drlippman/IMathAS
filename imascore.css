@@ -246,6 +246,12 @@ ul.nomark.matchans .matchletter {
 	padding-right: .35em;
 	text-align: right;
 }
+.choice-media[data-for] svg, .choice-media[data-for] img {
+	cursor: pointer;
+}
+div.choice > .choice-media {
+	margin-bottom: 4px;
+}
 
 ul.qview {
 	list-style-type: none;

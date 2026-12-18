@@ -2710,3 +2710,24 @@ function labelTableCells(tbl) {
 document.addEventListener("DOMContentLoaded", function() {
 	document.querySelectorAll("table.narrowcards").forEach(labelTableCells);
 });
+
+// Forward clicks on separated choice media (e.g. interactive graphs placed outside <label>)
+// to the associated radio/checkbox/select control, while ignoring clicks on interactive sub-controls.
+document.addEventListener("click", function(e) {
+	if (!e.target || !e.target.closest) { return; }
+	var media = e.target.closest(".choice-media[data-for]");
+	if (!media) { return; }
+	var interactive = e.target.closest("a, button, input, select, textarea, [role='button']");
+	if (interactive && media.contains(interactive)) { return; }
+	var sel = window.getSelection && window.getSelection();
+	if (sel && sel.type === "Range" && sel.toString().length > 0) { return; }
+	var ctrl = document.getElementById(media.getAttribute("data-for"));
+	if (ctrl && !ctrl.disabled) {
+		if (ctrl.tagName === "SELECT") {
+			ctrl.focus();
+		} else {
+			ctrl.click();
+			ctrl.focus();
+		}
+	}
+});
