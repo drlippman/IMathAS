@@ -1,7 +1,7 @@
 <?php
 // IMathAS: LTI 1.1 OAuth Data Store (restricted to current key types)
 // Accepts only:
-//   - Course-stored keys: LTIkey_(\d+)(_[01])?
+//   - Course-stored keys: LTIkey_(\d+)(_[01])? (placein_(\d+)(_[01])? is treated as equivalent)
 //   - College-wide keys:  imas_users.SID with rights IN (11, 76, 77)
 
 require_once __DIR__ . '/../includes/ltioauthstore.php';
@@ -10,7 +10,7 @@ class LTI11OAuthDataStore extends IMathASLTIOAuthDataStore {
 
     /**
      * Look up an OAuth consumer for LTI 1.1 launches.
-     * Rejects legacy key formats (cid_, aid_, placein_, sso_) and malformed keys.
+     * Rejects legacy key formats (cid_, aid_, sso_) and malformed keys.
      *
      * @param string $consumer_key
      * @return OAuthConsumer|null
@@ -22,8 +22,8 @@ class LTI11OAuthDataStore extends IMathASLTIOAuthDataStore {
             return null;
         }
 
-        // Course-stored key: LTIkey_<courseid> or LTIkey_<courseid>_(0|1)
-        if (preg_match('/^LTIkey_(\d+)(?:_([01]))?$/', $consumer_key, $m)) {
+        // Course-stored key: LTIkey_<courseid>[_(0|1)]; placein_<courseid>[_(0|1)] is equivalent
+        if (preg_match('/^(?:LTIkey|placein)_(\d+)(?:_([01]))?$/', $consumer_key, $m)) {
             $stm = $DBH->prepare("SELECT ltisecret FROM imas_courses WHERE id=:id");
             $stm->execute(array(':id' => intval($m[1])));
             $secret = $stm->fetchColumn(0);
@@ -33,7 +33,7 @@ class LTI11OAuthDataStore extends IMathASLTIOAuthDataStore {
             return new OAuthConsumer($consumer_key, $secret, null, 11, 0);
         }
 
-        // Reject legacy prefixes and malformed LTIkey_ keys
+        // Reject legacy prefixes and malformed LTIkey_/placein_ keys
         if (preg_match('/^(cid|aid|placein|sso|LTIkey)_/', $consumer_key)) {
             return null;
         }

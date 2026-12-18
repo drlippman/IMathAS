@@ -142,7 +142,7 @@ function lti11_sig_error_hint(string $err, string $ltikey): string {
         strpos($ltirole, 'contentdeveloper') !== false);
     if (!$isTeacher ||
         strpos($err, 'Invalid signature') !== 0 ||
-        !preg_match('/^LTIkey_(\d+)(?:_[01])?$/', $ltikey, $m)
+        !preg_match('/^(?:LTIkey|placein)_(\d+)(?:_[01])?$/', $ltikey, $m)
     ) {
         return $err;
     }
@@ -187,7 +187,7 @@ function lti11_sig_error_hint(string $err, string $ltikey): string {
  * @return array{type:string, keylookup:string, courseid:?int, authmode:int, shortorg:string}
  */
 function lti11_parse_key(string $ltikey): array {
-    if (preg_match('/^LTIkey_(\d+)(?:_([01]))?$/', $ltikey, $m)) {
+    if (preg_match('/^(?:LTIkey|placein)_(\d+)(?:_([01]))?$/', $ltikey, $m)) {
         return [
             'type' => 'course',
             'keylookup' => 'c',
