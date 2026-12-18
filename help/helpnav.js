@@ -260,6 +260,7 @@
 		if (location.hash !== '#' + id) {
 			history.pushState(null, '', '#' + id);
 		}
+		updateScrollPadding(); // re-measure the topbar; its height may have changed
 		el.scrollIntoView({ block: 'start' });
 		focusAnchorTarget('#' + id);
 		var hl = (el.tagName === 'SPAN' && el.parentNode.tagName === 'LI') ? el.parentNode : el;
@@ -551,6 +552,9 @@
 		updateScrollPadding = update;
 		update();
 		window.addEventListener('resize', update);
+		// The bar can change height without a window resize (e.g. the search wraps
+		// when the page scrollbar is locked/unlocked while the results list is open)
+		if (window.ResizeObserver) new ResizeObserver(update).observe(bar);
 	}
 
 	function init() {
