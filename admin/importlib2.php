@@ -248,8 +248,14 @@ if ($authorized && $isAjaxAction) {
 			$effSpecialRights = (int)$urow['specialrights'];
 			$effUserName = trim($urow['FirstName'] . ' ' . $urow['LastName']);
 		}
-		$effIsAdmin = ($effRights == 100);
-		$effIsGrpAdmin = ($effRights >= 75 && $effRights < 100);
+		if ($myrights == 100) {
+			$useAdminPerms = (($_POST['importperms'] ?? 'user') === 'admin');
+			$effIsAdmin = $useAdminPerms;
+			$effIsGrpAdmin = false;
+		} else {
+			$effIsAdmin = false;
+			$effIsGrpAdmin = ($cid === 'admin' && $myrights >= 75);
+		}
 		$canCreateNonGroupLibs = ($myrights == 100 || $effIsAdmin || !empty($allownongrouplibs) || ($effSpecialRights & 8) == 8);
 
 		// Parse import options
@@ -266,8 +272,8 @@ if ($authorized && $isAjaxAction) {
 				|| (int)$prow['ownerid'] === $effUserid
 				|| (((int)$prow['userights'] % 3) === 2 && (int)$prow['groupid'] === $effGroupid)
 				|| (int)$prow['userights'] === 8;
-			if (!$canAddSub && $myrights < 100) {
-				importlib2_json(array('error' => _('You do not have permission to add sublibraries to the selected parent library.')));
+			if (!$canAddSub) {
+				importlib2_json(array('error' => _('The effective user does not have permission to add sublibraries to the selected parent library.')));
 			}
 		}
 
@@ -1110,7 +1116,7 @@ if ($overwriteBody == 1) {
 							<label><input type="radio" name="importas" value="self" checked="checked" />
 								<?php printf(_('Self (%s)'), Sanitize::encodeStringForDisplay($userfullname ?? '')); ?></label><br/>
 							<label><input type="radio" name="importas" value="other" />
-								<?php echo _('Another user (owns any new libraries/questions; update permission checks run as this user)'); ?></label>
+								<?php echo _('Another user (owns any new libraries/questions)'); ?></label>
 						</p>
 						<div id="importaslookup" style="display:none; margin-left: 20px;">
 							<?php
@@ -1118,6 +1124,11 @@ if ($overwriteBody == 1) {
 							generateUserLookupForm(_('Import as user:'), 'importasuser', '', false);
 							?>
 						</div>
+						<p>
+							<?php echo _('Import using:'); ?>
+							<label><input type="radio" name="importperms" value="admin" /> <?php echo _('admin permissions'); ?></label>
+							<label style="margin-left: 10px;"><input type="radio" name="importperms" value="user" checked="checked" /> <?php echo _('user permissions'); ?></label>
+						</p>
 					</fieldset>
 				<?php } ?>
 
@@ -1374,6 +1385,7 @@ if ($overwriteBody == 1) {
 				}
 
 				var mergeEl = document.querySelector('input[name="merge"]:checked');
+				var importpermsEl = document.querySelector('input[name="importperms"]:checked');
 				var payload = {
 					action: 'init',
 					filekey: document.getElementById('filekey').value,
@@ -1382,7 +1394,8 @@ if ($overwriteBody == 1) {
 					merge: mergeEl ? mergeEl.value : '1',
 					qrights: document.getElementById('qrights').value,
 					librights: document.getElementById('librights').value,
-					importas: importasVal
+					importas: importasVal,
+					importperms: importpermsEl ? importpermsEl.value : 'user'
 				};
 				if (document.getElementById('reuseqrights').checked) {
 					payload.reuseqrights = '1';
