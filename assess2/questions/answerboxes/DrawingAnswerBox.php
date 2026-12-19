@@ -325,6 +325,8 @@ class DrawingAnswerBox implements AnswerBox
                         $graphwindow = showplot($background, $origxmin, $settings[1], $origymin, $settings[3], $sclinglbl, $sclinggrid, $settings[6], $settings[7]);
                         $_SESSION['graphdisp'] = $tempgraphdisp;
                         $out .= '<div class="sr-only">' . Sanitize::outgoingHtml($graphwindow) . '</div>';
+                    } else {
+                        $out .= '<div class="sr-only">' . _('Graph to adding drawings to:') . '</div>';
                     }
                 }
                 $plot = str_replace('<embed', '<embed data-nomag=1', $plot); //hide mag
