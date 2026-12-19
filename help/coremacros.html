@@ -394,6 +394,21 @@ if (stuansready($stuanswers, $thisq, null, 'draw')) {
 	$vy = $curves[0][1];
   }
 }</pre></details></li>
+<li><strong>sorttwopointdata(data,[type])</strong>: Puts the array of curves returned by gettwopointdata 
+  (or gettwopointlinedata) into a consistent order,
+	so that the student's curves can be compared against the correct curves one by one regardless of the 
+  order the student drew them.
+	Curves are sorted by the x-coordinate of the first point, then by its y-coordinate.
+	If type is 'line', 'lineseg', 'cos', 'exp' or 'log', the two points of each curve are first swapped 
+  if needed so that the first point has the smaller x-coordinate.
+	For other types, the points are not swapped, since the order of the points matters for those curves.
+  <details class="example"><summary>Example</summary><pre>if (stuansready($stuanswers, $thisq, null, 'draw')) {
+  $lines = gettwopointlinedata($stuanswers[$thisq], $grid, $snaptogrid)
+  $lines = sorttwopointdata($lines, 'line')
+  // if the student drew a line from (4,2) to (1,1), and another from (0,0) to (2,2):
+  // $lines[0] = array(0,0,2,2)
+  // $lines[1] = array(1,1,4,2)   (points were swapped so the smaller x is first)
+}</pre></details></li>
 <li><strong>gettwopointformulas(stuans, type, [xmin, xmax, ymin, ymax, drawing width, drawing height]) or gettwopointformulas(stuans, type, [grid, snaptogrid])</strong>: Returns algebraic formulas for curves drawn in a Drawing question. Returns an array of expression strings (functions of x).
   <details class="example"><summary>Parameters</summary>
   <p>Type should be one of: 'line', 'lineseg', 'ray', 'parab', 'halfparab', 'horizparab', 'sqrt', 'cubic', 'cuberoot',
@@ -581,6 +596,31 @@ makereducedfraction(6, 9, false, 'pi') // "(2pi)/3"
 
 // Get reduced parts as separate values:
 $num,$den = makereducedfraction(6, 9, 'parts'); // $num=2, $den=3</pre></details></li>
+<li><strong>makereducedmixednumber(numerator,denominator)</strong>: Returns the fraction 
+  numerator/denominator reduced to lowest terms
+	as a mixed number string, suitable for use in $answer with a "mixednumber" answerformat. 
+  A whole-number result is returned without a fraction part,
+	and the sign is carried by the whole part. Returns "undefined" if the denominator is 0. 
+  The result is a plain string, not wrapped in backticks;
+	use makereducedfraction if you want an improper fraction.
+  <details class="example"><summary>Example</summary><pre>makereducedmixednumber(7, 3)    // "2 1/3"
+makereducedmixednumber(-7, 3)   // "-2 1/3"
+makereducedmixednumber(6, 4)    // "1 1/2"
+makereducedmixednumber(2, 4)    // "1/2"
+makereducedmixednumber(6, 3)    // "2"
+makereducedmixednumber(5, 0)    // "undefined"</pre></details></li>
+<li><strong>roundsigfig(value,sigfigs)</strong>: Rounds a number to the specified number of significant figures, returning a number
+	(not a string). Use this when the rounded value will be used in later calculations or as an answer; use prettysigfig
+	when you want to display the rounded number, since it keeps trailing zeros.
+  <details class="example"><summary>Example</summary><pre>roundsigfig(1234.567, 3)    // 1230
+roundsigfig(0.0012345, 2)   // 0.0012
+roundsigfig(98765, 1)       // 100000
+roundsigfig(0, 3)           // 0</pre></details></li>
+<li><strong>prettynegs(string)</strong>: Replaces hyphen-minus signs in the string with the longer, true minus sign (the &amp;#x2212; character) for nicer display.
+	Use only on text for display, not on anything students will interpret as a number, or that will be used in $answer.
+	Because it replaces every "-", don't use it on text that also uses hyphens for other purposes.
+  <details class="example"><summary>Example</summary><pre>prettynegs("-3")        // "&amp;#x2212;3"
+prettynegs("x-4")       // "x&amp;#x2212;4"</pre></details></li>
 <li><strong>decimaltofraction(decimal,[format,maxden])</strong>: Converts a decimal to a fraction string. 
 	Can use format="mixednumber" to get a mixed number rather than improper fraction. 
 	Only works for denominators up to maxden (default 5000).
@@ -670,6 +710,19 @@ $found = preg_match("/^[a-z]+$/", "hello", $m);
 <li><strong>preg_replace(pattern,replacement,subject,[limit])</strong>: Replaces all regex matches in subject with replacement.
   <details class="example"><summary>Example</summary><pre>preg_replace("/\s+/", "_", "hello world foo")  // "hello_world_foo"
 preg_replace("/\d+/", "NUM", "abc 12 def 34")  // "abc NUM def NUM"</pre></details></li>
+<li><strong>sprintf(format,value1,[value2,...])</strong>: Builds a string from a format template, inserting the values in place of
+	% codes. Handy for controlling number formatting. Common codes: %d (integer), %s (string), %f (decimal number),
+	with an optional width/precision such as %.2f (two decimal places) or %05.1f (zero-padded to width 5 with one decimal place); %% gives a literal percent sign.
+	See <a href="https://www.php.net/manual/en/function.sprintf.php">PHP help</a> for the full list of codes.
+	For simply rounding a number for display, prettyreal is usually simpler.
+  <details class="example"><summary>Example</summary><pre>sprintf("%.2f", 3.14159)              // "3.14"
+sprintf("%05.1f", 3.14159)            // "003.1"
+sprintf("%d items, %s", 3, "ok")      // "3 items, ok"
+sprintf("%d%%", 45)                   // "45%"</pre></details></li>
+<li><strong>htmlentities(string)</strong>: Converts characters that have special meaning in HTML, like &lt;, &gt;, &amp; and quotes, into HTML entities, so they
+	display literally instead of being interpreted as HTML. Use it when displaying text that might contain these characters,
+	such as showing a student's answer or code in the question text.
+  <details class="example"><summary>Example</summary><pre>htmlentities("a&lt;b &amp; c")   // "a&amp;lt;b &amp;amp; c", which displays as: a&lt;b &amp; c</pre></details></li>
 <li><strong>levenshtein(string1,string2)</strong>: Finds the Levenshtein distance between two strings.
   <details class="example"><summary>Example</summary><pre>levenshtein("hello","help")  // 2; one deletion, one replacement
 </pre></details></li>
@@ -825,6 +878,16 @@ $a = arrayfindindices(4, [3,4,5,4]) // array(1,3)
 </pre></details></li>
 <li><strong>array_flip(array)</strong>: Swaps keys and values in a one-to-one array.
   <details class="example"><summary>Example</summary><pre>array_flip(array("a"=>1, "b"=>2, "c"=>3))  // array(1=>"a", 2=>"b", 3=>"c")</pre></details></li>
+<li><strong>array_reverse(array,[preserve_keys])</strong>: Returns the array with its elements in reverse order.
+	Numeric keys are renumbered unless preserve_keys is true; string keys are always kept.
+  <details class="example"><summary>Example</summary><pre>array_reverse(array(1,2,3))          // array(3,2,1)
+array_reverse(array("a","b","c"))    // array("c","b","a")</pre></details></li>
+<li><strong>arrayhasduplicates(array)</strong>: Returns true if any value appears more than once in the array, false if all values are distinct.
+	Comparison is case-sensitive.
+  <details class="example"><summary>Example</summary><pre>arrayhasduplicates(array(1,2,2))     // true
+arrayhasduplicates(array(1,2,3))     // false
+arrayhasduplicates(array("a","A"))   // false (case-sensitive)
+</pre></details></li>
 <li><strong>print_r(array, [return])</strong>: Outputs an array in readable form for debugging. Pass true as second argument to return the output as a string instead of printing it.
   <details class="example"><summary>Example</summary><pre>print_r($a)              // prints array structure in question warning output
 $s = print_r($a, true);  // store as string, then include $s in question text</pre></details></li>
@@ -888,6 +951,31 @@ and if the values are expected to be numeric, put true as the third argument.
 getntupleparts($stuanswers[$thisq],2)          // array("3/4", "5")
 getntupleparts($stuanswersval[$thisq],2,true)  // array(0.75, 5)
 </pre></details></li>
+<li><strong>parseInterval(string,[islist])</strong>: Parses a string of intervals into an array 
+  with one entry per interval. This is the parser used internally
+	to score interval answers and by compareintervals. By default intervals are expected to be 
+  joined with a union U, like "(1,2]U[3,oo)".
+	Set islist to true to instead parse a comma-separated list of intervals, like "(1,2],[3,oo)".
+	Each entry is an array with the elements 'lb' (the opening bracket), 'rb' (the closing bracket), 
+  and 'vals' (array of the two endpoints).
+	Endpoints that are infinite are returned as the strings "oo" or "-oo" ("+oo" is converted to "oo"); 
+  any other endpoint that is not already a number is evaluated to a decimal number.
+	Returns false if the string cannot be parsed as intervals.
+  <details class="example"><summary>Example</summary><pre>$i = parseInterval("(-oo,3)U(5,+oo)")
+// $i[0] = array('lb'=>"(", 'rb'=>")", 'vals'=>array("-oo","3"))
+// $i[1] = array('lb'=>"(", 'rb'=>")", 'vals'=>array("5","oo"))
+
+$i = parseInterval("(1,sqrt(4)),[3,4)", true)
+// $i[0]['vals'] = array("1",2)  // note sqrt is evaluated
+// $i[1]['lb'] = "["
+
+parseInterval("abc")   // false</pre></details></li>
+<li><strong>stringtopolyterms(string)</strong>: Splits a polynomial string into an array of its terms, with the sign of each term attached.
+	Spaces are removed. Splits only on + and - signs that are not directly after a ^, so exponents like x^-2 are left intact.
+	Parenthesized exponents containing a sign, like x^(-2), are not handled correctly. Intended for simple polynomials.
+  <details class="example"><summary>Example</summary><pre>stringtopolyterms("3x^2-2x+1")    // array("3x^2","-2x","1")
+stringtopolyterms("-x+5")         // array("-x","5")
+stringtopolyterms("x^2 - 3x + 2") // array("x^2","-3x","2")</pre></details></li>
 <li><strong>scoremultiorder(stua, answer, swap, type, [weights, options])</strong>: In a multipart question, 
 allows specified parts to be answered in any order. 
 Works for types 'number', 'string', 'calculated', 'numfunc', 'complex', 'calccomplex', 'ntuple', and 'calcntuple'. 
@@ -1023,6 +1111,36 @@ evalfunc("x^2+x", "x", "sin(x)")  // (sin(x))^2+(sin(x))
 evalnumstr("sqrt(2)+1") // ≈ 2.4142
 evalnumstr("3/2+3i", true) // array(1.5,3)
 </pre></details></li>
+<li><strong>getnumbervalue(string)</strong>: Converts a student-entered numerical string into a number. 
+  Like evalnumstr, but removes any commas, then evaluates the result.
+  <details class="example"><summary>Example</summary><pre>getnumbervalue("1,200")   // 1200
+getnumbervalue("3/4")     // 0.75
+getnumbervalue("2^3")     // 8
+getnumbervalue("abc")     // NAN </pre></details></li>
+<li><strong>mod(a,b)</strong>: Returns a mod b, always as a non-negative remainder (for positive b).
+	This differs from the % operator, which can return a negative result when a is negative. Both inputs 
+  should be integers;
+	non-integer values are truncated. Returns false if either input is not numeric or if b is 0.
+  <details class="example"><summary>Example</summary><pre>mod(7, 3)     // 1
+mod(-7, 3)    // 2   (-7 % 3 would give -1)
+mod(12, 4)    // 0
+mod(5, 0)     // false</pre></details></li>
+<li><strong>fmod(a,b)</strong>: Returns the floating-point remainder of a divided by b. 
+  Unlike mod, accepts non-integers, and the result has the same sign as a.
+  <details class="example"><summary>Example</summary><pre>fmod(7.5, 2)    // 1.5
+fmod(-7.5, 2)   // -1.5
+fmod(10, 3)     // 1</pre></details></li>
+<li><strong>intval(value)</strong>: Converts a value to an integer by truncating toward zero (it does not round).
+	Strings are converted using any leading numeric portion. Use round or floor if you need different behavior.
+  <details class="example"><summary>Example</summary><pre>intval(3.9)       // 3
+intval(-3.9)      // -3  (truncates, doesn't floor)
+intval("12abc")   // 12
+intval("abc")     // 0</pre></details></li>
+<li><strong>floatval(value)</strong>: Converts a value to a floating point number. Strings are converted using any leading numeric
+	portion, so this is handy for turning a string like "3.50" or "2.5 m" into a number.
+  <details class="example"><summary>Example</summary><pre>floatval("3.50")    // 3.5
+floatval("1.5abc")   // 1.5
+floatval("abc")      // 0</pre></details></li>
 <li>See also: calconarray and multicalconarray in the <a href="#arraymacros">Array Macros</a> section</li>
 </ul>
 </div> <!-- h2 -->
@@ -1102,13 +1220,31 @@ comparecomplex("e^(pi*i)", "-1")   // true</pre></details></li>
 comparentuples("(1,2)", "[1,2]")                         // false  (brackets differ)
 comparentuples("(1,2)", "[1,2]", .001, "ignoreparens")  // true
 comparentuples("(1.005,2.02)", "(1,2)", array(.01,.1))          // true. different tol per element</pre></details></li>
-<li><strong>comparenintervals(a,b,[tol],[option])</strong>: Compares two intervals for equivalence. 
+<li><strong>compareintervals(a,b,[tol],[option])</strong>: Compares two intervals for equivalence. 
 	By default expects intervals joined with a union U. For lists of intervals, provide "list" as an option.
 	Tolerance defaults to 0.001 relative; prefix with | for absolute.
   <details class="example"><summary>Example</summary><pre>compareintervals("[2,oo)","[4/2,oo)")            // true
 compareintervals("(1,2)U(3,4)", "(3,4)U(1,2)")            // true (doesn't worry about order)
 compareintervals("(1,2),(3,4)", "(3,4),(1,2)", "list")  // true. list of intervals
 compareintervals("(1.005,2.02)", "(1,2)", "|.05")          // true. absolute tolerance</pre></details></li>
+<li><strong>comparesetexp(a,b,vars)</strong>: Tests whether two set-theory expressions are equivalent, 
+  by checking that they	agree for every possible combination of each variable set being included or not. 
+  vars is a list (or array) of the set names used in the expressions.
+	Returns false if either expression is blank, if more than 16 sets are used, or if an expression can't be parsed.
+	<details class="example"><summary>Parameters</summary>
+	<p>Operators recognized (in addition to parentheses):</p>
+	<ul>
+	<li>Intersection: nn, cap, or and</li>
+	<li>Union: uu, cup, or or</li>
+	<li>Symmetric difference: xor, oplus, ominus, or triangle</li>
+	<li>Set difference: - (A-B means A and not B)</li>
+	<li>Complement: a trailing ' or ^c, like A' or (A uu B)^c</li>
+	</ul></details>
+  <details class="example"><summary>Example</summary><pre>comparesetexp("A nn B", "B cap A", "A,B")                   // true
+comparesetexp("(A cup B)'", "A' nn B'", "A,B")              // true  (De Morgan's law)
+comparesetexp("A-B", "A nn B'", "A,B")                      // true
+comparesetexp("A uu (B nn C)", "(A uu B) nn (A uu C)", "A,B,C")  // true  (distributive law)
+comparesetexp("A cup B", "A nn B", "A,B")                   // false</pre></details></li>
 <li><strong>comparefunctions(a,b,[vars,tol,domain])</strong>: Tests whether two algebraic expressions are equivalent.
  <details class="example"><summary>Parameters</summary>
 	<ul><li>a, b: the functions</li>
@@ -1146,6 +1282,14 @@ is_numeric("abc")   // false</pre></details></li>
   <details class="example"><summary>Example</summary><pre>are_numeric(1, 2.5, 3)   // true
 are_numeric(1, "x", 3)  // false
 are_numeric([3,"3/2"])  // false</pre></details></li>
+<li><strong>is_nicenumber(value)</strong>: Returns true if the value is a real, finite number (or a numeric string),
+	and false for non-numeric values, NAN, or infinity. Useful for checking that a calculation didn't produce an invalid value
+	before using it, especially when the numbers are randomly generated.
+  <details class="example"><summary>Example</summary><pre>is_nicenumber(3.5)       // true
+is_nicenumber("12")      // true
+is_nicenumber("abc")     // false
+is_nicenumber(sqrt(-1))  // false  (NAN)
+is_nicenumber("")        // false</pre></details></li>
 <li><strong>is_nan(val)</strong>: Returns true if the value is NaN (not a number), such as the result of sqrt(-1). Only works on calculated values, not expression strings.
   <details class="example"><summary>Example</summary><pre>$a = sqrt(-1)
 is_nan($a)  // true
@@ -1177,6 +1321,44 @@ getsigfigs(0.0450)     // 2 because it's not a string so the 0 gets lost
 getsigfigs("1.234")      // 4
 getsigfigs("1200")       // 2, but is ambiguous without hint
 getsigfigs("1200", 3)    // 3  (resolves ambiguity)</pre></details></li>
+<li><strong>checksigfigs(givenans,answer,reqsigfigs,exact,offset,scoretype)</strong>: Checks a student's numeric answer
+	against the correct answer using significant figure rules. This is the check used internally to score the "sigfigs" answerformat,
+	and is mainly useful when scoring a question yourself in a custom scorer. Returns true or false.
+	<details class="example"><summary>Parameters</summary>
+	<ul>
+	<li>givenans: the student's answer, as a string, so trailing zeros are preserved</li>
+	<li>answer: the correct answer</li>
+	<li>reqsigfigs: the required number of significant figures</li>
+	<li>exact: true to require exactly reqsigfigs significant figures; false to allow more</li>
+	<li>offset: when exact is false, if greater than 0, the maximum number of extra significant figures allowed beyond reqsigfigs. Use 0 for no limit.</li>
+	<li>scoretype: how to check the value after rounding the correct answer to the student's number of significant figures:
+	array('abs', tolerance) for an absolute tolerance, array('rel', tolerance) for a relative tolerance, or false to only check the number of significant figures</li>
+	</ul></details>
+  <details class="example"><summary>Example</summary><pre>checksigfigs("3.50", 3.5, 3, true, 0, array('rel', 0.01))   // true
+checksigfigs("3.5", 3.5, 3, true, 0, array('rel', 0.01))    // false: only 2 sigfigs
+checksigfigs("3.51", 3.5, 3, false, 0, array('abs', 0.01))  // true
+checksigfigs("3.5000", 3.5, 3, false, 1, false)             // false: 5 sigfigs is more than 1 above 3
+checksigfigs("-3.50", 3.5, 3, true, 0, false)               // false: opposite signs</pre></details></li>
+<li><strong>checkreqtimes(string,requiretimes)</strong>: Checks whether a string meets a "requiretimes" rule, the same format
+	as the $requiretimes question variable (see the $requiretimes description in the Question Types help for the full format). Returns 1 if the string meets the rule,
+	and 0 if not. Useful in custom scoring when you want to apply the same check to an answer you've pulled apart yourself.
+	Requiretimes is a comma-separated list of pairs: a symbol to look for, followed by a comparison and count (=, &lt;, &lt;=, &gt;, &gt;=, or ! for not equal),
+	like "x,=2,+,&gt;=1". All of the pairs must pass.
+	<details class="example"><summary>Parameters</summary>
+	<ul>
+	<li>Symbol: text to count in the string. Use "||" to combine alternatives (their counts are not added; the pair passes if any alternative passes).</li>
+	<li>"#" counts all numbers in the string; "#5" counts the number of times the number 5 appears.</li>
+	<li>"regex:pattern" counts matches of a regular expression.</li>
+	<li>Case is ignored by default. Use "ignore_case,false" to make it case-sensitive (the function names in sin, cos, etc. are always matched without regard to case).</li>
+	<li>"ignore_commas,true" removes commas before checking; "ignore_spaces,true" removes spaces; "ignore_symbol,x" removes the symbol x.</li>
+	</ul></details>
+  <details class="example"><summary>Example</summary><pre>checkreqtimes("x^2+3x", "x,=2,+,>=1")   // 1
+checkreqtimes("x^2+3x", "+,=0")          // 0  (has one +)
+checkreqtimes("2x+2", "#2,=2")           // 1  (the number 2 appears twice)
+checkreqtimes("1/2", "/,=1,#,=2")        // 1  (one /, two numbers)
+checkreqtimes("(x+1)(x+2)", "(,>=2")     // 1
+checkreqtimes("x^2 + 3x", "+||-,>=1")    // 1
+checkreqtimes("x^2", "regex:\^\d,=1")    // 1</pre></details></li>
   </ul>
 </div> <!-- h2 -->
 <div class=h2>
