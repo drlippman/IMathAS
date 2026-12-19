@@ -635,6 +635,7 @@ if ($overwriteBody==1) {
 
 	<p>This page will let you export your course items for backup or transfer to
 	another server running this software.</p>
+	<p><?php echo '<b class=noticetext>'._('NOTE').'</b>: '._('If you are needing to copy items within this site, use Course Items: Copy instead of export/import.');?></p>
 
 	<form id="qform" method=post action="exportitems2.php?cid=<?php echo $cid ?>">
 		<p>Select items to export</p>

@@ -179,11 +179,12 @@ echo $curBreadcrumb;
             echo '<p class="noticetext">' . $page_fileErrorMsg . '</p>';
         }
         ?>
-	<p><?php echo _('This page will allow you to import course items previously exported from	this site or another site running this software.'); ?></p>
-
-	<input type="hidden" name="MAX_FILE_SIZE" value="10000000" />
-	<span class=form><?php echo _('Import file:'); ?> </span>
-	<span class=formright><input name="userfile" type="file" /></span><br class=form>
+	<p><?php echo _('This page will allow you to import course items previously exported from this site or another site running this software.'); ?></p>
+	<p><?php echo '<b class=noticetext>'._('NOTE').'</b>: '._('If you are needing to copy items within this site, use Course Items: Copy instead of export/import.');?></p>
+    <p><?php echo _('If you are creating export files by hand or using other software, ensure that all new questions have <em>no</em> uniqueid field, and existing questions that have been edited have an unchanged uniqueid and a bumped-up lastmoddate.');?>
+	<p><input type="hidden" name="MAX_FILE_SIZE" value="10000000" />
+	<label for=userfile class=form><?php echo _('Import file:'); ?> </label>
+	<span class=formright><input id=userfile name="userfile" type="file" /></span><br class=form></p>
 	<div class=submit><button type=submit class="primary"><?php echo _('Submit'); ?></button></div>
 
 <?php
