@@ -1324,6 +1324,77 @@ function preSubmitString(name, str) {
   return str;
 }
 
+function processValue(qn, params, str) {
+  var res = {};
+  var format = params.calcformat || '';
+  str = normalizemathunicode(str);
+  str = str.replace(/^\s+/,'').replace(/\s+$/,'');
+  if (str.match(/^\s*$/)) {
+    return {str: '', dispvalstr: '', displvalstr: '', submitstr: '', err: ''};
+  } else if (str.match(/^\s*DNE\s*$/i)) {
+    return {str: 'DNE', dispvalstr: '', displvalstr: '', submitstr: 'DNE', err: ''};
+  } else if (str.match(/^\s*oo\s*$/i)) {
+    return {str: 'oo', dispvalstr: '', displvalstr: '', submitstr: 'oo', err: ''};
+  } else if (str.match(/^\s*\+oo\s*$/i)) {
+    return {str: '+oo', dispvalstr: '', displvalstr: '', submitstr: '+oo', err: ''};
+  } else if (str.match(/^\s*-oo\s*$/i)) {
+    return {str: '-oo', dispvalstr: '', displvalstr: '', submitstr: '-oo', err: ''};
+  }
+  switch (params.qtype) {
+    case 'number':
+      res = processNumber(str, format);
+      break;
+    case 'calculated':
+      res = processCalculated(str, format);
+      break;
+    case 'interval':
+    case 'calcinterval':
+      res = processCalcInterval(str, format, params.vars);
+      break;
+    case 'ntuple':
+    case 'calcntuple':
+    case 'complexntuple':
+    case 'calccomplexntuple':
+    case 'algntuple':
+      res = processCalcNtuple(qn, str, format, params.qtype);
+      break;
+    case 'complex':
+    case 'calccomplex':
+      res = processCalcComplex(str, format);
+      break;
+    case 'numfunc':
+      res = processNumfunc(qn, str, format);
+      break;
+    case 'matrix':
+    case 'complexmatrix':
+      res = processCalcMatrix(qn, str, format, params.qtype);
+      break;
+    case 'calcmatrix':
+    case 'calccomplexmatrix':
+    case 'algmatrix':
+      res = processCalcMatrix(qn, str, format, params.qtype);
+      break;
+  }
+  res.str = preformat(qn, str, params.qtype, format);
+  return res;
+}
+
+function checkInput(params, val) {
+  var qn = '__test__';
+  allParams[qn] = params;
+  var res;
+  try {
+    if (params.hasOwnProperty('matrixsize')) {
+      res = processSizedMatrix(qn, Array.isArray(val) ? val : []);
+    } else {
+      res = processValue(qn, params, String(val));
+    }
+  } finally {
+    delete allParams[qn];
+  }
+  return res;
+}
+
 /**
  * Processes each question type.  Return object has:
  *   .str:  the input, formatted for rendering
@@ -1351,57 +1422,7 @@ function processByType(qn) {
     if (!el) {
       return false;
     }
-    var str = el.value;
-
-    str = normalizemathunicode(str);
-    str = str.replace(/^\s+/,'').replace(/\s+$/,'');
-    if (str.match(/^\s*$/)) {
-      return {str: '', displvalstr: '', submitstr: ''};
-    } else if (str.match(/^\s*DNE\s*$/i)) {
-      return {str: 'DNE', displvalstr: '', submitstr: 'DNE'};
-    } else if (str.match(/^\s*oo\s*$/i)) {
-      return {str: 'oo', displvalstr: '', submitstr: 'oo'};
-    } else if (str.match(/^\s*\+oo\s*$/i)) {
-      return {str: '+oo', displvalstr: '', submitstr: '+oo'};
-    } else if (str.match(/^\s*-oo\s*$/i)) {
-      return {str: '-oo', displvalstr: '', submitstr: '-oo'};
-    }
-    switch (params.qtype) {
-      case 'number':
-        res = processNumber(str, params.calcformat);
-        break;
-      case 'calculated':
-        res = processCalculated(str, params.calcformat);
-        break;
-      case 'interval':
-      case 'calcinterval':
-        res = processCalcInterval(str, params.calcformat, params.vars);
-        break;
-      case 'ntuple':
-      case 'calcntuple':
-      case 'complexntuple':
-      case 'calccomplexntuple':
-      case 'algntuple':
-        res = processCalcNtuple(qn, str, params.calcformat, params.qtype);
-        break;
-      case 'complex':
-      case 'calccomplex':
-        res = processCalcComplex(str, params.calcformat);
-        break;
-      case 'numfunc':
-        res = processNumfunc(qn, str, params.calcformat);
-        break;
-      case 'matrix':
-      case 'complexmatrix':
-        res = processCalcMatrix(qn, str, params.calcformat, params.qtype);
-        break;
-      case 'calcmatrix':
-      case 'calccomplexmatrix':
-      case 'algmatrix':
-        res = processCalcMatrix(qn, str, params.calcformat, params.qtype);
-        break;
-    }
-    res.str = preformat(qn, str, params.qtype, params.calcformat);
+    res = processValue(qn, params, el.value);
   }
   return res;
 }
@@ -1632,6 +1653,78 @@ function roundForDisp(val) {
 }
 
 /**
+ * Helpers for collecting, deduplicating, and formatting student warning messages.
+ */
+function addErr(errs, msg) {
+  if (!msg) { return; }
+  msg = msg.trim();
+  if (msg === '') { return; }
+  if (!/[.!?]$/.test(msg)) {
+    msg += '.';
+  }
+  if (errs.indexOf(msg) === -1) {
+    errs.push(msg);
+  }
+}
+
+function addErrs(errs, msgs) {
+  if (!msgs) { return; }
+  if (Array.isArray(msgs)) {
+    for (var i = 0; i < msgs.length; i++) {
+      addErr(errs, msgs[i]);
+    }
+  } else {
+    addErr(errs, msgs);
+  }
+}
+
+function joinErrs(errs) {
+  return errs.join(' ');
+}
+
+function formatMathParseError(errCode, errToken, format, allowVars, docomplex) {
+  switch (errCode) {
+    case 'empty':
+      return '';
+    case 'unknown_word':
+      if (allowVars) {
+        return _('Check your variables - you might be using an incorrect one');
+      }
+      return _('Unexpected variable or unrecognized text');
+    case 'unknown_symbol':
+      if (errToken === ',') {
+        return _('Invalid use of a comma');
+      }
+      if (errToken === '=') {
+        return _('You gave an equation, not an expression');
+      }
+      if (errToken && !/[<>&"'`\\]/.test(errToken)) {
+        return _('Unrecognized symbol: $1', errToken);
+      }
+      return _('Your answer contains an unrecognized symbol');
+    case 'parens':
+      return _('Unmatched parentheses or brackets');
+    case 'missing_arg':
+      return _('Missing input for function');
+    case 'incomplete':
+      return _('Your expression appears to be incomplete');
+    case 'div_zero':
+      return _('Division by zero is undefined');
+    case 'domain':
+      return docomplex
+        ? _('Your expression cannot be evaluated')
+        : _('Your expression cannot be evaluated as a real number');
+    case 'overflow':
+      return _('Value is too large to evaluate');
+    case 'invalid_root_index':
+      return _('Invalid root index');
+    case 'syntax':
+    default:
+      return _('Could not understand this expression - check your syntax');
+  }
+}
+
+/**
  *  These functions should return:
  *   .str:  the input, formatted for rendering
  *   .dispvalstr: the evaluated string, formatted for display
@@ -1639,53 +1732,71 @@ function roundForDisp(val) {
  */
 
  function processNumber(origstr, format) {
-     var err = '';
+     var errs = [];
      origstr = origstr.replace(/^\s+|\s+$/g, '');
-     if (format.indexOf('set') !== -1) {
-        if (origstr.charAt(0) !== '{' || origstr.substr(-1) !== '}') {
-            err += _('Invalid set notation');
+     var isSet = (format.indexOf('set') !== -1);
+     var isList = (format.indexOf('list') !== -1);
+     var workstr = origstr;
+     if (isSet) {
+        if (workstr.charAt(0) !== '{' || workstr.substr(-1) !== '}') {
+            addErr(errs, _('Invalid set notation'));
         } else {
-            origstr = origstr.slice(1, -1);
+            workstr = workstr.slice(1, -1);
         }
      }
-     if (format.indexOf('list')!== -1 || format.indexOf('set') !== -1) {
-         var strs = origstr.split(/\s*,\s*/);
+     var strs;
+     if (isList || isSet) {
+         strs = workstr.split(/\s*,\s*/);
      } else {
-        if (!commasep && origstr.match(/,/)) {
-          err += _("Invalid use of a comma.");
+        if (commasep) {
+          workstr = workstr.replace(/(\d)\s*,\s*(?=\d{3}(?!\d))/g, "$1");
         }
-         var strs = [origstr.replace(/,/g,'')];
+        if (workstr.match(/,/)) {
+          addErr(errs, _('Invalid use of a comma'));
+          return {
+            err: joinErrs(errs),
+            dispvalstr: origstr
+          };
+        }
+        strs = [workstr];
      }
      var str;
      var isPercent = (format.match(/(^|,)\s*percent\s*(,|$)/) !== null && format.indexOf('units') === -1);
      for (var j=0;j<strs.length;j++) {
          str = strs[j];
+         if ((isList || isSet) && str.trim() === '') {
+             if (workstr.indexOf(',') !== -1) {
+                 addErr(errs, _('Empty entry in list - check for an extra comma'));
+             } else if (isSet) {
+                 addErr(errs, _('Invalid set notation'));
+             }
+             continue;
+         }
          if (isPercent) {
              if (str.match(/%\s*$/)) {
                  // strip the percent sign so the remainder can be checked as a number
                  str = str.replace(/\s*%\s*$/, '');
              } else {
-                 err += _('Missing percent sign. ');
+                 addErr(errs, _('Missing percent sign'));
              }
          }
          if (format.indexOf('units')!=-1) {
-             var unitformat = _('Units must be given as [decimal number]*[unit]^[power]*[unit]^[power].../[unit]^[power]*[unit]^[power]...');
              if (!str.match(/^\s*(-?\s*\d+\.?\d*|-?\s*\.\d+|-?\s*\d\.?\d*\s*(E|\*\s*10\s*\^)\s*[\-\+]?\d+)/)) {
-                 err += _('Answer must start with a number. ');
+                 addErr(errs, _('Answer must start with a number'));
              }
              // disallow (sq|cu|square|cubic|squared|cubed)^power
              if (str.match(/\b(sq|square|cu|cubic|squared|cubed)\s*\^\s*[\-\+]?\s*\d+/)) {
-               err += _('Invalid base for exponent. ');
+               addErr(errs, _('Invalid base for exponent'));
                str = str.replace(/\^/,'');
              }
              // disallow (sq|square|cu|cubic)per
              if (str.match(/\b(sq|square|cu|cubic)\s+per\b/)) {
-               err += _('Missing unit before "per". ');
+               addErr(errs, _('Missing unit before "per"'));
                str = str.replace(/per\b/,'');
              }
              // disallow per(squared|cubed)
              if (str.match(/\bper\s+(squared|cubed)/)) {
-               err += _('Missing unit after "per". ');
+               addErr(errs, _('Missing unit after "per"'));
                str = str.replace(/\bper/,'');
              }
              // strip unit^number (squared|cubed)
@@ -1705,11 +1816,11 @@ function roundForDisp(val) {
              // strip word^power since those are valid
              str = str.replace(/([a-zA-Z]\w*)\^[\-\+]?\d+/g, '$1');
              if (str.match(/\^/)) {
-                 err += _('Invalid exponents. ');
+                 addErr(errs, _('Invalid exponents'));
                  str = str.replace(/\^/g,'');
              }
              if ((str.match(/\//g) || []).length > 1) {
-                 err += _('Only one division symbol allowed in the units. ');
+                 addErr(errs, _('Only one division symbol allowed in the units'));
              }
              
              str = str.replace(/\//g,'*').replace(/^\s*\*/,'').trim();
@@ -1743,7 +1854,7 @@ function roundForDisp(val) {
                  var pts = str.split(/\s*\*\s*/);
                  for (var i=0; i<pts.length; i++) {
                     // get matches
-                    unitsregexmatch = pts[i].match(unitsregexfull101);
+                    var unitsregexmatch = pts[i].match(unitsregexfull101);
                     let unitsbadcase = false;
                     // It should have three defined matches:  [fullmatch, prefix, unit]
                     if (unitsregexmatch && typeof unitsregexmatch[1] !== 'undefined') {
@@ -1754,55 +1865,83 @@ function roundForDisp(val) {
                         }
                      }
                      if ((!unitsregexfull.test(pts[i]) && !unitsregexfull100.test(pts[i]) && !unitsregexfull001.test(pts[i]) && !unitsregexfull101.test(pts[i]) && !unitsregexfull201.test(pts[i]) && !unitsregexfull011.test(pts[i]) && !unitsregexfull211.test(pts[i])) || unitsbadcase) {
-                         err += _('Unknown unit ')+'"'+pts[i]+'". ';
+                         addErr(errs, _('Unknown unit ') + '"' + htmlEntities(pts[i]) + '"');
                      }
                  }
              } else {
-                 err += _("Missing units");
+                 addErr(errs, _('Missing units'));
              }
          } else if (format.indexOf('integer')!=-1) {
              if (!str.match(/^\s*\-?\d+\s*$/)) {
-                 err += _('This is not an integer.');
+                 addErr(errs, (isList || isSet)
+                   ? _('A value in your answer is not an integer')
+                   : _('This is not an integer'));
              }
          } else {
              if (!str.match(/^\s*(\+|\-)?(\d+\.?\d*|\.\d+|\d*\.?\d*\s*E\s*[\-\+]?\d+)\s*$/)) {
-                 err += _('This is not a decimal or integer value.');
+                 addErr(errs, (isList || isSet)
+                   ? _('A value in your answer is not a decimal or integer value')
+                   : _('This is not a decimal or integer value'));
              }
          }
      }
      return {
-         err: err,
+         err: joinErrs(errs),
          dispvalstr: origstr
      };
  }
 
 function processCalculated(fullstr, format) {
   // give error instead.  fullstr = fullstr.replace(/=/,'');
+  var errs = [];
   if (format.indexOf('allowplusminus')!=-1) {
     fullstr = fullstr.replace(/(.*?)\+\-(.*?)(,|$)/g, '$1+$2,$1-$2$3');
   }
-  if (format.indexOf('list')!=-1) {
-	  var strarr = fullstr.split(/,/);
-  } else if (format.indexOf('set')!=-1) {
-  	var strarr = fullstr.replace(/[\{\}]/g,'').split(/,/);
+  var isList = (format.indexOf('list') != -1);
+  var isSet = (format.indexOf('set') != -1);
+  var strarr;
+  var workstr = fullstr;
+  if (isSet) {
+    if (fullstr.charAt(0) !== '{' || fullstr.slice(-1) !== '}') {
+      addErr(errs, _('Invalid set notation'));
+      workstr = fullstr.replace(/[\{\}]/g,'');
+    } else {
+      workstr = fullstr.slice(1, -1);
+    }
+    strarr = workstr.split(/,/);
+  } else if (isList) {
+    strarr = fullstr.split(/,/);
   } else {
-	  var strarr = [fullstr];
+    strarr = [fullstr];
   }
-  var err = '', res, outvals = [];
+  var res, outvals = [], str;
   for (var sc=0;sc<strarr.length;sc++) {
     str = strarr[sc];
-    err += singlevalsyntaxcheck(str, format);
-    err += syntaxcheckexpr(str, format);
+    if ((isList || isSet) && str.trim() === '') {
+      if (workstr.indexOf(',') !== -1) {
+        addErr(errs, _('Empty entry in list - check for an extra comma'));
+      } else if (isSet) {
+        addErr(errs, _('Invalid set notation'));
+      }
+      outvals.push(NaN);
+      continue;
+    }
+    var itemErrs = [];
+    addErrs(itemErrs, singlevalsyntaxcheck(str, format, (isList || isSet) ? 'part' : ''));
+    addErrs(itemErrs, syntaxcheckexpr(str, format));
     res = singlevaleval(str, format);
-    err += res[1];
+    if (itemErrs.length === 0 && res[1]) {
+      addErr(itemErrs, res[1]);
+    }
+    addErrs(errs, itemErrs);
     outvals.push(res[0]);
   }
   var dispstr = roundForDisp(outvals).join(', ');
-  if (format.indexOf('set')!=-1) {
+  if (isSet) {
     dispstr = '{' + dispstr + '}';
   }
   return {
-    err: err,
+    err: joinErrs(errs),
     dispvalstr: dispstr,
     submitstr:  outvals.join(',')
   };
@@ -1817,8 +1956,8 @@ function processCalcInterval(fullstr, format, ineqvar) {
     if (conv.length>1) { // has error
       return {
         err: (conv[1]=='wrongvar')?
-          _('you may have used the wrong variable'):
-          _('invalid inequality notation')
+          _('You may have used the wrong variable') + '.':
+          _('Invalid inequality notation') + '.'
       }
     }
     fullstr = conv[0];
@@ -1844,8 +1983,8 @@ function processCalcInterval(fullstr, format, ineqvar) {
      strarr = fullstr.split(/\s*U\s*/i);
   }
 
-  var err = ''; var str, vals, res, calcvals = [], calcvalsdisp = [];
-  for (i=0; i<strarr.length; i++) {
+  var errs = []; var str, vals, res, calcvals = [], calcvalsdisp = [], sm, em;
+  for (var i=0; i<strarr.length; i++) {
     str = strarr[i];
     sm = str.charAt(0);
     em = str.charAt(str.length-1);
@@ -1854,25 +1993,38 @@ function processCalcInterval(fullstr, format, ineqvar) {
     // check right basic format
     if (vals.length != 2 || ((sm != '(' && sm != '[') || (em != ')' && em != ']'))) {
       if (format.indexOf('inequality')!=-1) {
-        err += _("invalid inequality notation") + '. ';
+        addErr(errs, _('Invalid inequality notation'));
       } else {
-        err += _("invalid interval notation") + '. ';
+        addErr(errs, _('Invalid interval notation'));
       }
       break;
     }
-    for (j=0; j<2; j++) {
+    for (var j=0; j<2; j++) {
+      if (vals[j].trim() === '') {
+        if (format.indexOf('inequality')!=-1) {
+          addErr(errs, _('Invalid inequality notation'));
+        } else {
+          addErr(errs, _('Missing an endpoint in your interval'));
+        }
+        calcvals[j] = NaN;
+        continue;
+      }
       if (format.indexOf('decimal')!=-1 && vals[j].match(/[\d\.]e\-?\d/)) {
         vals[j] = vals[j].replace(/e/,"E"); // allow 3e-4 in place of 3E-4 for decimal answers
       }
-      err += singlevalsyntaxcheck(vals[j], format);
-      err += syntaxcheckexpr(vals[j], format);
+      var itemErrs = [];
+      addErrs(itemErrs, singlevalsyntaxcheck(vals[j], format, 'part'));
+      addErrs(itemErrs, syntaxcheckexpr(vals[j], format));
       if (vals[j].match(/^\s*\-?\+?oo\s*$/)) {
         calcvals[j] = vals[j];
       } else {
         res = singlevaleval(vals[j], format);
-        err += res[1];
+        if (itemErrs.length === 0 && res[1]) {
+          addErr(itemErrs, res[1]);
+        }
         calcvals[j] = res[0];
       }
+      addErrs(errs, itemErrs);
     }
     calcvalsdisp = roundForDisp(calcvals);
     submitstrarr[i] = sm + calcvals[0] + ',' + calcvals[1] + em;
@@ -1895,13 +2047,13 @@ function processCalcInterval(fullstr, format, ineqvar) {
   }
   if (format.indexOf('inequality')!=-1) {
     return {
-      err: err,
+      err: joinErrs(errs),
       dispvalstr: dispstrarr.join(' "or" '),
       submitstr:  submitstrarr.join(joinchar)
     };
   } else {
     return {
-      err: err,
+      err: joinErrs(errs),
       dispvalstr: dispstrarr.join(' uu '),
       submitstr: submitstrarr.join(joinchar)
     };
@@ -1913,16 +2065,17 @@ function processCalcNtuple(qn, fullstr, format, qtype) {
   var outcalceddisp = '';
   var NCdepth = 0;
   var lastcut = 0;
-  var err = "";
-  var notationok = true;
+  var errs = [];
+  var badDelims = false;
+  var emptyEntry = false;
   var res = NaN;
-  var dec;
+  var dec, sub;
   // Need to be able to handle (2,3),(4,5) and (2(2),3),(4,5) while avoiding (2)(3,4)
   fullstr = normalizemathunicode(fullstr);
   fullstr = fullstr.replace(/(\s+,\s+|,\s+|\s+,)/g, ',').replace(/(^,|,$)/g,'');
   fullstr = fullstr.replace(/<<(.*?)>>/g, '<$1>');
   if (!fullstr.charAt(0).match(/[\(\[\<\{]/)) {
-    notationok=false;
+    badDelims = true;
   }
   var componentcnt = 0;
   for (var i=0; i<fullstr.length; i++) {
@@ -1935,10 +2088,10 @@ function processCalcNtuple(qn, fullstr, format, qtype) {
         if (!fullstr.substring(i+1).match(/^\s*[\(\[\<\{]/) ||
           !fullstr.substring(0,i).match(/[\)\]\>\}]\s*$/)
         ) {
-          notationok=false;
+          badDelims = true;
         } 
       } else if (i > 0 && fullstr.charAt(i-1) != ',') {
-        notationok=false;
+        badDelims = true;
       }
     }
     if (fullstr.charAt(i).match(/[\(\[\<\{]/)) {
@@ -1949,17 +2102,23 @@ function processCalcNtuple(qn, fullstr, format, qtype) {
     }
     if ((NCdepth==0 && dec) || (NCdepth==1 && fullstr.charAt(i)==',')) {
       sub = fullstr.substring(lastcut,i).replace(/^\s+/,'').replace(/\s+$/,'');
-      if (sub == '') {notationok = false;}
       componentcnt++;
       if (NCdepth==0 && dec) {
         if (allParams[qn].ntupledim && allParams[qn].ntupledim != componentcnt) {
-          err += allParams[qn].dimwarn+'. ';
+          addErr(errs, allParams[qn].dimwarn);
         }
         componentcnt = 0;
       }
+      if (sub === '') {
+        emptyEntry = true;
+        outcalced += fullstr.charAt(i);
+        outcalceddisp += fullstr.charAt(i);
+        lastcut = i+1;
+        continue;
+      }
       if (qtype.match(/complex/) && !sub.match(/^\s*-?oo\s*$/)) {
         res = evalcheckcomplex(sub, format);
-        err += res.err;
+        addErrs(errs, res.err);
         outcalceddisp += res.outstrdisp;
         outcalceddisp += fullstr.charAt(i);
         if (res.outstr) {
@@ -1968,12 +2127,16 @@ function processCalcNtuple(qn, fullstr, format, qtype) {
         }
       } else if (qtype === 'algntuple') {
         res = processNumfunc(qn, sub, format);
-        err += res.err;
+        addErrs(errs, res.err);
       } else {
-        err += singlevalsyntaxcheck(sub, format);
-        err += syntaxcheckexpr(sub, format);
+        var itemErrs = [];
+        addErrs(itemErrs, singlevalsyntaxcheck(sub, format, 'part'));
+        addErrs(itemErrs, syntaxcheckexpr(sub, format));
         res = singlevaleval(sub, format);
-        err += res[1];
+        if (itemErrs.length === 0 && res[1]) {
+          addErr(itemErrs, res[1]);
+        }
+        addErrs(errs, itemErrs);
         outcalced += res[0];
         outcalceddisp += roundForDisp(res[0]);
         outcalced += fullstr.charAt(i);
@@ -1982,12 +2145,17 @@ function processCalcNtuple(qn, fullstr, format, qtype) {
       lastcut = i+1;
     }
   }
-  if (NCdepth!=0) {
-    notationok = false;
+  var prefixErrs = [];
+  if (NCdepth != 0) {
+    addErr(prefixErrs, _('Unmatched parentheses or brackets'));
   }
-  if (notationok==false) {
-    err = _("Invalid notation")+". " + err;
+  if (badDelims) {
+    addErr(prefixErrs, _('Invalid notation - check your parentheses, brackets, and commas'));
   }
+  if (emptyEntry) {
+    addErr(prefixErrs, _('Empty entry - check for an extra comma'));
+  }
+  addErrs(prefixErrs, errs);
   if (qtype === 'algntuple') {
     outcalceddisp = '';
   }
@@ -1995,7 +2163,7 @@ function processCalcNtuple(qn, fullstr, format, qtype) {
     outcalced = '';
   }
   return {
-    err: err,
+    err: joinErrs(prefixErrs),
     dispvalstr: outcalceddisp,
     submitstr: outcalced
   };
@@ -2005,17 +2173,18 @@ function processCalcComplex(fullstr, format) {
   if (format.indexOf('allowplusminus')!=-1) {
     fullstr = fullstr.replace(/(.*?)\+\-(.*?)(,|$)/g, '$1+$2,$1-$2$3');
   }
-  var err = '';
+  var errs = [];
   var arr = fullstr.split(',');
-  var str = '';
-  var outstr = '';
-  var outstrdisp = '';
   var outarr = [];
   var outarrdisp = [];
-  var real, imag, imag2, prep, res;
+  var res;
   for (var cnt=0; cnt<arr.length; cnt++) {
+    if (arr.length > 1 && arr[cnt].trim() === '') {
+      addErr(errs, _('Empty entry in list - check for an extra comma'));
+      continue;
+    }
     res = evalcheckcomplex(arr[cnt], format);
-    err += res.err;
+    addErrs(errs, res.err);
     outarrdisp.push(res.outstrdisp);
     if (res.outstr) {
         outarr.push(res.outstr);
@@ -2023,19 +2192,19 @@ function processCalcComplex(fullstr, format) {
   }
   if (format.indexOf("generalcomplex")!=-1) {
     return {
-      err: err,
+      err: joinErrs(errs),
       dispvalstr: outarrdisp.join(', ')
     };
   } else {
     return {
-      err: err,
+      err: joinErrs(errs),
       dispvalstr: outarrdisp.join(', '),
       submitstr: outarr.join(',')
     };
   }
 }
 
-function processSizedMatrix(qn) {
+function processSizedMatrix(qn, cellVals) {
   var params = allParams[qn];
   var size = params.matrixsize;
   var format = '';
@@ -2047,31 +2216,51 @@ function processSizedMatrix(qn) {
   var outsub = [];
   var count = 0;
   var str, res;
-  var err = '';
+  var errs = [];
+  var hasBlank = false;
+  var hasNonBlank = false;
   for (var row=0; row < size[0]; row++) {
     out[row] = [];
     outcalc[row] = [];
     for (var col=0; col<size[1]; col++) {
-      str = document.getElementById('qn' + qn + '-' + count).value;
-      str = normalizemathunicode(str);
+      if (cellVals) {
+        str = (count < cellVals.length && cellVals[count] != null) ? String(cellVals[count]) : '';
+      } else {
+        str = document.getElementById('qn' + qn + '-' + count).value;
+      }
+      str = normalizemathunicode(str).replace(/^\s+|\s+$/g, '');
+      if (str === '') {
+        hasBlank = true;
+        out[row][col] = '';
+        outcalc[row][col] = '';
+        outsub.push('');
+        count++;
+        continue;
+      }
+      hasNonBlank = true;
       if (params.qtype.match(/complex/)) {
         res = evalcheckcomplex(str, format);
-        err += res.err;
+        addErrs(errs, res.err);
+        out[row][col] = str;
         outcalc[row][col] = res.outstrdisp;
         if (res.outstr) {
             outsub.push(res.outstr);
         }
       } else if (params.qtype === 'algmatrix') {
         res = processNumfunc(qn, str, format);
-        err += res.err;
+        addErrs(errs, res.err);
+        out[row][col] = str;
+        outcalc[row][col] = '';
       } else {
-        if (str !== '') {
-            err += syntaxcheckexpr(str,format);
-            err += singlevalsyntaxcheck(str,format);
-        }
+        var itemErrs = [];
+        addErrs(itemErrs, syntaxcheckexpr(str, format));
+        addErrs(itemErrs, singlevalsyntaxcheck(str, format, 'part'));
         out[row][col] = str;
         res = singlevaleval(str, format);
-        err += res[1];
+        if (itemErrs.length === 0 && res[1]) {
+          addErr(itemErrs, res[1]);
+        }
+        addErrs(errs, itemErrs);
         outcalc[row][col] = res[0];
         outsub.push(res[0]);
       }
@@ -2080,8 +2269,11 @@ function processSizedMatrix(qn) {
     out[row] = '(' + out[row].join(',') + ')';
     outcalc[row] = '(' + roundForDisp(outcalc[row]).join(',') + ')';
   }
+  if (hasBlank && hasNonBlank) {
+    addErr(errs, _('No elements of the matrix should be left blank'));
+  }
   return {
-    err: err,
+    err: joinErrs(errs),
     str: '[' + out.join(',') + ']',
     dispvalstr: (params.qtype.match(/calc/))?('[' + outcalc.join(',') + ']'):'',
     submitstr: outsub.join('|')
@@ -2100,8 +2292,8 @@ function processCalcMatrix(qn, fullstr, format, anstype) {
   }
   fullstr = fullstr.substring(1,fullstr.length-1);
  
-  var err = '';
-  var blankerr = '';
+  var errs = [];
+  var hasBlank = false;
   var rowlist = [];
   var lastcut = 0;
   var MCdepth = 0;
@@ -2137,24 +2329,28 @@ function processCalcMatrix(qn, fullstr, format, anstype) {
     for (var j=0; j<collist.length; j++) {
       str = collist[j].replace(/^\s+/,'').replace(/\s+$/,'');
       if (str == '') {
-        blankerr = _('No elements of the matrix should be left blank.');
+        hasBlank = true;
         outcalc[i][j] = '';
         outsub.push('');
       } else if (anstype === 'algmatrix') {
         res = processNumfunc(qn, str, format);
-        err += res.err;
+        addErrs(errs, res.err);
       } else if (anstype.match(/complex/)) {
         res = evalcheckcomplex(str, format);
-        err += res.err;
+        addErrs(errs, res.err);
         outcalc[i][j] = res.outstrdisp;
         if (res.outstr) {
             outsub.push(res.outstr);
         }
       } else {
-        err += syntaxcheckexpr(str,format);
-        err += singlevalsyntaxcheck(str,format);
+        var itemErrs = [];
+        addErrs(itemErrs, syntaxcheckexpr(str, format));
+        addErrs(itemErrs, singlevalsyntaxcheck(str, format, 'part'));
         res = singlevaleval(str, format);
-        err += res[1];
+        if (itemErrs.length === 0 && res[1]) {
+          addErr(itemErrs, res[1]);
+        }
+        addErrs(errs, itemErrs);
         outcalc[i][j] = roundForDisp(res[0]);
         outsub.push(res[0]);
       }
@@ -2162,11 +2358,14 @@ function processCalcMatrix(qn, fullstr, format, anstype) {
     outcalc[i] = '(' + outcalc[i].join(',') + ')';
   }
   if (!okformat) {
-    err = _('Invalid matrix format')+'. ';
+    errs = [];
+    addErr(errs, _('Invalid matrix format'));
   }
-  err += blankerr;
+  if (hasBlank) {
+    addErr(errs, _('No elements of the matrix should be left blank'));
+  }
   return {
-    err: err,
+    err: joinErrs(errs),
     dispvalstr: '[' + outcalc.join(',') + ']',
     submitstr: outsub.join('|')
   };
@@ -2176,71 +2375,84 @@ function processCalcMatrix(qn, fullstr, format, anstype) {
 function processNumfunc(qn, fullstr, format) {
   var params = allParams[qn];
   var vars = params.vars;
-  var fvars = params.fvars;
+  var fvars = params.fvars || [];
   var domain = params.domain;
   var iseqn = format.match(/equation/);
   var isdoubleineq = format.match(/doubleinequality/);
   var isineq = format.match(/inequality/);
-  var err = '';
+  var isList = format.match(/list/);
+  var errs = [];
   var primes = [2, 3, 5, 7, 11, 13, 17, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
 
   var strprocess = AMnumfuncPrepVar(qn, fullstr);
 
-  var totesteqn;
+  var totesteqn, rawItem;
   var totestarr;
-  if (format.match(/list/)) {
+  if (isList) {
       totestarr = strprocess[0].split(/,/);
   } else {
-      if (!commasep && strprocess[0].match(/,/)) {
-        err += _("Invalid use of a comma.");
-      }
       totestarr = [strprocess[0]];
   }
   var i,j,totest,testval,res;
   var successfulEvals = 0;
   for (var tti=0; tti < totestarr.length; tti++) {
-    totesteqn = totestarr[tti];
+    rawItem = totestarr[tti];
+    if (isList && rawItem.trim() === '') {
+      addErr(errs, _('Empty entry in list - check for an extra comma'));
+      continue;
+    }
+    var itemErrs = [];
+    totesteqn = rawItem;
+    if (!isList) {
+      if (commasep) {
+        totesteqn = totesteqn.replace(/(\d)\s*,\s*(?=\d{3}(?!\d))/g, "$1");
+      }
+      if (totesteqn.match(/,/)) {
+        addErr(itemErrs, _('Invalid use of a comma'));
+      }
+    }
     totesteqn = totesteqn.replace(/,/g,"").replace(/^\s+/,'').replace(/\s+$/,'').replace(/degree/g,'');
     var remapVars = strprocess[2].split('|');
 
     if (totesteqn.match(/(<=|>=|<|>|!=)/)) {
         if (!isineq) {
             if (iseqn) {
-                err += _("syntax error: you gave an inequality, not an equation") + '. ';
+                addErr(itemErrs, _('You gave an inequality, not an equation'));
             } else {
-                err += _("syntax error: you gave an inequality, not an expression")+ '. ';
+                addErr(itemErrs, _('You gave an inequality, not an expression'));
             }
         } else if (totesteqn.match(/(<=|>=|<|>|!=)/g).length>1 && !isdoubleineq) {
-            err += _("syntax error: your inequality should only contain one inequality symbol")+ '. ';
+            addErr(itemErrs, _('Your inequality should only contain one inequality symbol'));
         } else if (totesteqn.match(/(<=|>=|<|>|!=)/g).length!=2 && isdoubleineq) {
-            err += _("syntax error: your inequality should contain two inequality symbols")+ '. ';
+            addErr(itemErrs, _('Your inequality should contain two inequality symbols'));
         } else if (totesteqn.match(/(^(<|>|!))|(=|>|<)$/)) {
-            err += _("syntax error: your inequality should have expressions on both sides")+ '. ';
+            addErr(itemErrs, _('Your inequality should have expressions on both sides'));
         }
         totesteqn = totesteqn.replace(/(.*)(<=|>=|<|>|!=)(.*)/,"$1-($3)");
     } else if (totesteqn.match(/=/)) {
         if (isineq && !iseqn) {
-            err += _("syntax error: you gave an equation, not an inequality")+ '. ';
+            addErr(itemErrs, _('You gave an equation, not an inequality'));
         } else if (!iseqn) {
-            err += _("syntax error: you gave an equation, not an expression")+ '. ';
+            addErr(itemErrs, _('You gave an equation, not an expression'));
         } else if (totesteqn.match(/=/g).length>1) {
-            err += _("syntax error: your equation should only contain one equal sign")+ '. ';
+            addErr(itemErrs, _('Your equation should only contain one equal sign'));
         } else if (totesteqn.match(/(^=)|(=$)/)) {
-            err += _("syntax error: your equation should have expressions on both sides")+ '. ';
+            addErr(itemErrs, _('Your equation should have expressions on both sides'));
         }
         totesteqn = totesteqn.replace(/(.*)=(.*)/,"$1-($2)");
     } else if (iseqn && isineq) {
-        err += _("syntax error: this is not an equation or inequality")+ '. ';
+        addErr(itemErrs, _('This is not an equation or inequality'));
     } else if (iseqn) {
-        err += _("syntax error: this is not an equation")+ '. ';
+        addErr(itemErrs, _('This is not an equation'));
     } else if (isineq) {
-        err += _("syntax error: this is not an inequality")+ '. ';
+        addErr(itemErrs, _('This is not an inequality'));
     }
+    addErrs(itemErrs, syntaxcheckexpr(rawItem, format + ',isnumfunc', vars.map(escapeRegExp).join('|')));
     if (!format.match(/generalcomplex/)) {
-      var parser = makeMathFunction(totesteqn, remapVars.join('|'), [], fvars.join('|'), format.match(/generalcomplex/));
+      var parsed = makeMathFunctionDetail(totesteqn, remapVars.join('|'), [], fvars.join('|'), false);
       successfulEvals = 0;
       var mult, loc;
-      if (parser !== false) {
+      if (parsed.fn !== null) {
         for (j=0; j < 20; j++) {
             totest = {'DNE': 1};
             for (i=0; i < remapVars.length - 1; i++) {  // -1 to skip DNE pushed to end
@@ -2259,21 +2471,23 @@ function processNumfunc(qn, fullstr, format) {
               }
               totest[remapVars[i]] = testval;
             }
-            res = parser(totest);
+            res = parsed.fn(totest);
             if (res !== '' && !isNaN(res)) {
               successfulEvals++;
               break;
             }
         }
-      }
-      if (successfulEvals === 0) {
-          err += _("syntax error") + '. ';
+        if (successfulEvals === 0 && itemErrs.length === 0) {
+          addErr(itemErrs, _('Expression could not be evaluated - check for undefined or non-real values'));
+        }
+      } else if (itemErrs.length === 0) {
+        addErr(itemErrs, formatMathParseError(parsed.errCode, parsed.errToken, format, true, false));
       }
     }
-    err += syntaxcheckexpr(strprocess[0], format + ',isnumfunc', vars.map(escapeRegExp).join('|'));
+    addErrs(errs, itemErrs);
   }
   return {
-    err: err
+    err: joinErrs(errs)
   };
 }
 
@@ -2361,8 +2575,7 @@ function ineqtointerval(strw, intendedvar) {
 }
 
 function evalcheckcomplex(str, format) {
-    var err = '';
-    var out = '';
+    var errs = [];
     var outstr = '';
     var outstrdisp = '';
     str = str.replace(/^\s+/,'').replace(/\s+$/,'');
@@ -2370,41 +2583,48 @@ function evalcheckcomplex(str, format) {
         str = str.replace(/j/g,'i');
     }
     // general check
-    err += syntaxcheckexpr(str, format);
+    addErrs(errs, syntaxcheckexpr(str, format));
     if (format.indexOf("generalcomplex")!=-1) {
         // no eval
         return {
-            err: err,
+            err: joinErrs(errs),
             outstrdisp: str
         }
-    } else if (format.indexOf("sloppycomplex")==-1) {
+    } else if (format.indexOf("sloppycomplex")==-1 && errs.indexOf(_('Unmatched parentheses or brackets') + '.') === -1) {
         // regular a+bi complex; check formats
         var cparts = parsecomplex(str);
         if (typeof cparts == 'string') {
-            err += cparts;
+            addErr(errs, cparts);
         } else {
-            err += singlevalsyntaxcheck(cparts[0], format);
-            err += singlevalsyntaxcheck(cparts[1], format);
+            addErrs(errs, singlevalsyntaxcheck(cparts[0], format, 'complex'));
+            addErrs(errs, singlevalsyntaxcheck(cparts[1], format, 'complex'));
         }
     }
     
-    // evals
+    // evals (only reached when generalcomplex is off; matches PHP parsesloppycomplex)
     if (str !== '') {
-        var res = evalMathParser(str, true);
-        if (!Array.isArray(res)) {
-          err += _("syntax incomplete");
-          real = NaN;
+        var parsed = makeMathFunctionDetail(str, 'i', [], '', false);
+        if (parsed.fn === null) {
+          if (errs.length === 0) {
+            addErr(errs, formatMathParseError(parsed.errCode, parsed.errToken, format, false, true));
+          }
         } else {
-            var real = res[0];
-            var imag = res[1];
-            outstr = Math.abs(real)<1e-16?'':real;
-            outstrdisp = Math.abs(real)<1e-16?'':roundForDisp(real);
-            outstr += Math.abs(imag)<1e-16?'':((imag>0&&outstr!=''?'+':'')+imag+'i');
-            outstrdisp += Math.abs(imag)<1e-16?'':((imag>0&&outstr!=''?'+':'')+roundForDisp(imag)+'i');
+            var real = parsed.fn({ 'i': 0 });
+            var apb = parsed.fn({ 'i': 4 });
+            var amb = parsed.fn({ 'i': -4 }); // catch i's inside sqrt, log
+            if (!isNaN(real) && isFinite(real) && !isNaN(apb) && isFinite(apb) && !isNaN(amb) && isFinite(amb)) {
+                var imag = (apb - real) / 4;
+                if (Math.abs((real - amb) / 4 - imag) < 1e-8) {
+                    outstr = Math.abs(real)<1e-16?'':real;
+                    outstrdisp = Math.abs(real)<1e-16?'':roundForDisp(real);
+                    outstr += Math.abs(imag)<1e-16?'':((imag>0&&outstr!=''?'+':'')+imag+'i');
+                    outstrdisp += Math.abs(imag)<1e-16?'':((imag>0&&outstr!=''?'+':'')+roundForDisp(imag)+'i');
+                }
+            }
         }
     }
     return {
-        err: err,
+        err: joinErrs(errs),
         outstrdisp: outstrdisp,
         outstr: outstr
     };
@@ -2420,7 +2640,7 @@ function parsecomplex(v) {
 	//preg_match_all('/(\bi|i\b)/',v,matches,PREG_OFFSET_CAPTURE);
 	//if (count(matches[0])>1) {
 	if (v.split("i").length>2) {
-		return _('error - more than 1 i in expression');
+		return _('Write your complex number in standard a+bi form (combine imaginary terms)');
 	} else {
 		p = v.indexOf('i');
 		if (p==-1) {
@@ -2441,7 +2661,7 @@ function parsecomplex(v) {
 			}
 			if (L<0) {L=0;}
 			if (nd != 0) {
-				return _('error - invalid form');
+				return _('Write your complex number in standard a+bi form');
 			}
 			//look right
 			nd = 0;
@@ -2457,7 +2677,7 @@ function parsecomplex(v) {
 				}
 			}
 			if (nd != 0) {
-				return _('error - invalid form');
+				return _('Write your complex number in standard a+bi form');
 			}
 			//which is bigger?
 			if (p-L>0 && R-p>0 && (R==len || L==0)) {
@@ -2468,7 +2688,7 @@ function parsecomplex(v) {
 					real = v.substr(R);
 					imag = v.substr(0,p);
 				} else {
-					return _('error - invalid form');
+					return _('Write your complex number in standard a+bi form');
 				}
 				imag += '*'+v.substr(p+1+(v.charAt(p+1)=='*'?1:0),R-p-1);
 				imag = imag.replace("-*","-1*").replace("+*","+1*");
@@ -2479,7 +2699,7 @@ function parsecomplex(v) {
 			} else if (R-p>1) {
 				if (p>0) {
 					if (v.charAt(p-1)!='+' && v.charAt(p-1)!='-') {
-						return _('error - invalid form');
+						return _('Write your complex number in standard a+bi form');
 					}
 					imag = v.charAt(p-1)+ v.substr(p+1+(v.charAt(p+1)=='*'?1:0),R-p-1);
 					real = v.substr(0,p-1) + v.substr(R);
@@ -2517,9 +2737,9 @@ function parsecomplex(v) {
 				real = real.substr(1);
 			}
 		}
-		real = real.replace(/s\$n/g,"sin");
+		real = real.replace(/s\$n/g,"sin").replace(/^([+-])\s+/,'$1').replace(/^\s+|\s+$/g,'');
 		real = real.replace(/p\$/g,"pi");
-		imag = imag.replace(/s\$n/g,"sin");
+		imag = imag.replace(/s\$n/g,"sin").replace(/^([+-])\s+/,'$1').replace(/^\s+|\s+$/g,'');
 		imag = imag.replace(/p\$/g,"pi");
 		imag = imag.replace(/\*\//g,"/");
 		return [real,imag];
@@ -2528,16 +2748,17 @@ function parsecomplex(v) {
 
 var onlyAscii = /^[\u0000-\u007f]*$/;
 
-function singlevalsyntaxcheck(str,format) {
+function singlevalsyntaxcheck(str,format,ctx) {
+  str = str.replace(/^\s+|\s+$/g, '');
   if (commasep) {
-    str = str.replace(/(\d)\s*,\s*(?=\d{3}\b)/g,"$1");
+    str = str.replace(/(\d)\s*,\s*(?=\d{3}(?!\d))/g,"$1");
   }
 	if (str.match(/DNE/i)) {
 		 return '';
 	} else if (str.match(/-?\+?oo$/) || str.match(/-?\+?oo\W/)) {
 		 return '';
 	} else if (str.match(/,/)) {
-    return _("Invalid use of a comma.");
+    return _('Invalid use of a comma');
   } else if (format.indexOf('allowmixed')!=-1 &&
 		str.match(/^\s*\-?\s*\d+\s*(_|\s)\s*(\d+|\(\d+\))\s*\/\s*(\d+|\(\d+\))\s*$/)) {
 		//if allowmixed and it's mixed, stop checking
@@ -2545,17 +2766,32 @@ function singlevalsyntaxcheck(str,format) {
 	} else if (format.indexOf('fracordec')!=-1) {
 		  str = str.replace(/([0-9])\s+([0-9])/g,"$1*$2").replace(/\s/g,'');
 		  if (!str.match(/^\(?\-?\(?\d+\)?\/\(?\d+\)?$/) && !str.match(/^\(?\d+\)?\/\(?\-?\d+\)?$/) && !str.match(/^\-?\d+$/) && !str.match(/^\-?(\d+|\d+\.\d*|\d*\.\d+)$/)) {
-			return (_(" invalid entry format")+". ");
+			if (ctx === 'complex') {
+				return _('Real and imaginary parts must be fractions or decimals');
+			} else if (ctx === 'part') {
+				return _('A value in your answer is not a valid fraction or decimal');
+			}
+			return _('Not a valid fraction or decimal');
 		  }
 	} else if (format.indexOf('fraction')!=-1 || format.indexOf('reducedfraction')!=-1) {
 		  str = str.replace(/([0-9])\s+([0-9])/g,"$1*$2").replace(/\s/g,'');
 		 // if (!str.match(/^\s*\-?\(?\d+\s*\/\s*\-?\d+\)?\s*$/) && !str.match(/^\s*?\-?\d+\s*$/)) {
 		  if (!str.match(/^\(?\-?\(?\d+\)?\/\(?\-?\d+\)?$/) && !str.match(/^\s*?\-?\d+\s*$/)) {
-			return (_("not a valid fraction")+". ");
+			if (ctx === 'complex') {
+				return _('Real and imaginary parts must be integers or fractions');
+			} else if (ctx === 'part') {
+				return _('A value in your answer is not a valid fraction');
+			}
+			return _('Not a valid fraction');
 		  }
 	} else if (format.indexOf('mixednumber')!=-1) {
 		  if (!str.match(/^\(?\-?\s*\(?\d+\)?\/\(?\d+\)?$/) && !str.match(/^\(?\d+\)?\/\(?\-?\d+\)?$/) && !str.match(/^\s*\-?\s*\d+\s*(_|\s)\s*(\d+|\(\d+\))\s*\/\s*(\d+|\(\d+\))\s*$/) && !str.match(/^\s*\-?\s*\d+\s*$/)) {
-			return (_("not a valid mixed number")+". ");
+			if (ctx === 'complex') {
+				return _('Real and imaginary parts must be valid mixed numbers');
+			} else if (ctx === 'part') {
+				return _('A value in your answer is not a valid mixed number');
+			}
+			return _('Not a valid mixed number');
 		  }
 		  str = str.replace(/_/,' ');
 	} else if (format.indexOf('scinot')!=-1) {
@@ -2563,36 +2799,56 @@ function singlevalsyntaxcheck(str,format) {
 		  str = str.replace(/(xx|x|X|\u00D7)/,"xx");
 		  if (!str.match(/^\-?[1-9](\.\d*)?(\*|xx)10\^(\(?\(?\-?\d+\)?\)?)$/)) {
 		  	if (format.indexOf('scinotordec')==-1) { //not scinotordec
-		  		return (_("not valid scientific notation")+". ");
+		  		if (ctx === 'complex') {
+		  			return _('Real and imaginary parts must be in scientific notation');
+		  		} else if (ctx === 'part') {
+		  			return _('A value in your answer is not valid scientific notation');
+		  		}
+		  		return _('Not valid scientific notation');
 		  	} else if (!str.match(/^\-?(\d+|\d+\.\d*|\d*\.\d+)([eE]\-?\d+)?$/)) {
-		  		return (_("not valid decimal or scientific notation")+". ");
+		  		if (ctx === 'complex') {
+		  			return _('Real and imaginary parts must be decimals or in scientific notation');
+		  		} else if (ctx === 'part') {
+		  			return _('A value in your answer is not valid decimal or scientific notation');
+		  		}
+		  		return _('Not valid decimal or scientific notation');
 		  	}
 		  }
 	} else if (format.indexOf('decimal')!=-1 && format.indexOf('nodecimal')==-1) {
 		if (!str.match(/^\-?(\d+|\d+\.\d*|\d*\.\d+)([eE]\-?\d+)?$/)) {
-			return (_(" not a valid integer or decimal number")+". ");
+			if (ctx === 'complex') {
+				return _('Real and imaginary parts must be integers or decimals');
+			} else if (ctx === 'part') {
+				return _('A value in your answer is not a valid integer or decimal number');
+			}
+			return _('Not a valid integer or decimal number');
 		}
 	} else if (format.indexOf('integer')!=-1) {
     if (!str.match(/^\s*\-?\d+(\.0*)?\s*$/)) {
-      return (_(" not an integer number")+". ");
+      if (ctx === 'complex') {
+        return _('Real and imaginary parts must be integers');
+      } else if (ctx === 'part') {
+        return _('A value in your answer is not a valid integer');
+      }
+      return _('Not a valid integer');
     }
   } else if (!onlyAscii.test(str)) {
-		return _("Your answer contains an unrecognized symbol")+". ";
+		return _('Your answer contains an unrecognized symbol');
   } 
 	return '';
 }
 
 function syntaxcheckexpr(str,format,vl) {
-	  var err = '';
+	  var errs = [];
 	  if (format.indexOf('notrig')!=-1 && str.match(/(sin|cos|tan|cot|sec|csc)/i)) {
-		  err += _("no trig functions allowed")+". ";
+		  addErr(errs, _('No trig functions allowed'));
 	  } else if (format.indexOf('nodecimal')!=-1 && str.indexOf('.')!=-1) {
-		  err += _("no decimals allowed")+". ";
+		  addErr(errs, _('No decimals allowed'));
 	  } else if (format.indexOf('mixed')==-1 &&
 		str.match(/\-?\s*\d+\s*(_|\s)\s*(\d+|\(\d+\))\s*\/\s*(\d+|\(\d+\))/)) {
-		err += _("mixed numbers are not allowed")+". ";
+		addErr(errs, _('Mixed numbers are not allowed'));
 	  } else if (format.indexOf('allowdegrees')==-1 && str.match(/degree/)) {
-        err += _("no degree symbols allowed")+". ";
+        addErr(errs, _('No degree symbols allowed'));
       } 
 	  var Pdepth = 0; var Bdepth = 0; var Adepth = 0;
 	  for (var i=0; i<str.length; i++) {
@@ -2609,19 +2865,20 @@ function syntaxcheckexpr(str,format,vl) {
 		}
 	  }
 	  if (Pdepth!=0 || Bdepth!=0) {
-		  err += " ("+_("unmatched parens")+"). ";
+		  addErr(errs, _('Unmatched parentheses or brackets'));
 	  }
 	  if (Adepth!=0) {
-	  	  err += " ("+_("unmatched absolute value bars")+"). ";
+	  	  addErr(errs, _('Unmatched absolute value bars'));
 	  }
+	  var reg;
 	  if (vl) {
-	  	  reg = new RegExp("(sqrt|ln|log|exp|sinh|cosh|tanh|sech|csch|coth|sin|cos|tan|sec|csc|cot|abs)\s*("+vl+"|\\d+)", "i");
+	  	  reg = new RegExp("(arcsinh|arccosh|arctanh|arcsech|arccsch|arccoth|arcsin|arccos|arctan|arcsec|arccsc|arccot|sqrt|ln|log|exp|sinh|cosh|tanh|sech|csch|coth|sin|cos|tan|sec|csc|cot|abs)(?!h\\s*\\()\\s*("+vl+"|\\d+)", "i");
 	  } else {
-	  	  reg = new RegExp("(sqrt|ln|log|exp|sinh|cosh|tanh|sech|csch|coth|sin|cos|tan|sec|csc|cot|abs)\s*(\\d+)", "i");
+	  	  reg = new RegExp("(arcsinh|arccosh|arctanh|arcsech|arccsch|arccoth|arcsin|arccos|arctan|arcsec|arccsc|arccot|sqrt|ln|log|exp|sinh|cosh|tanh|sech|csch|coth|sin|cos|tan|sec|csc|cot|abs)\\s*(\\d+)", "i");
 	  }
-	  errstuff = str.match(reg);
+	  var errstuff = str.match(reg);
 	  if (errstuff!=null) {
-		  err += "["+_("use function notation")+" - "+_("use $1 instead of $2",errstuff[1]+"("+errstuff[2]+")",errstuff[0])+"]. ";
+		  addErr(errs, _('Use function notation: write $1 instead of $2', errstuff[1]+"("+errstuff[2]+")", errstuff[0]));
 	  }
 	  if (vl) {
       if (format.match(/casesensitivevars/)) {
@@ -2632,50 +2889,52 @@ function syntaxcheckexpr(str,format,vl) {
         reglist.sort(function(x,y) { return y.length - x.length});
         let reg2 = new RegExp("("+reglist.join('|')+")", "g");
         if (str.replace(/repvars\d+/g,'').replace(reg1,'').replace(reg2,'').match(/[a-zA-Z]/)) {
-          err += _(" Check your variables - you might be using an incorrect one")+". ";
+          addErr(errs, _('Check your variables - you might be using an incorrect one'));
         }
       } else {
         var reglist = 'degree|arc|arg|ar|sqrt|root|ln|log|exp|sinh|cosh|tanh|sech|csch|coth|sin|cos|tan|sec|csc|cot|abs|pi|sign|DNE|e|oo'.split('|').concat(vl.split('|'));
         reglist.sort(function(x,y) { return y.length - x.length});
 	  	  let reg = new RegExp("("+reglist.join('|')+")", "ig");
         if (str.replace(/repvars\d+/g,'').replace(reg,'').match(/[a-zA-Z]/)) {
-          err += _(" Check your variables - you might be using an incorrect one")+". ";
+          addErr(errs, _('Check your variables - you might be using an incorrect one'));
         }
       }
       
 	  }
 	  if ((str.match(/\|/g)||[]).length>2) {
 	  	  var regex = /\|.*?\|\s*(.|$)/g;
+	  	  var match;
 	  	  while (match = regex.exec(str)) {
 	  	  	if (match[1]!="" && match[1].match(/[^+\-\*\/\^\)]/)) {
-	  	  		err += _(" You may want to use abs(x) instead of |x| for absolute values to avoid ambiguity")+". ";
+	  	  		addErr(errs, _('You may want to use abs(x) instead of |x| for absolute values to avoid ambiguity'));
 	  	  		break;
 	  	  	}
 	  	  }
 	  }
     if (str.match(/\(\s*\)/)) {
-      err += _(" Empty function input or parentheses") + ". ";
+      addErr(errs, _('Missing input inside parentheses'));
     }
 	  if (str.match(/%/) && !str.match(/^\s*[+-]?\s*((\d+(\.\d*)?)|(\.\d+))\s*%\s*$/)) {
-	  	  err += _(" Do not use the percent symbol, %")+". ";
+	  	  addErr(errs, _('Do not use the percent symbol, %'));
 	  }
       if (str.match(/=/) && !format.match(/isnumfunc/)) {
-        err += _("You gave an equation, not an expression")+ '. ';
+        addErr(errs, _('You gave an equation, not an expression'));
       }
 
-	  return err;
+	  return errs;
 }
 
 // returns [numval, errmsg]
 function singlevaleval(evalstr, format) {
   if (commasep) {
-    evalstr = evalstr.replace(/(\d)\s*,\s*(?=\d{3}\b)/g,"$1");
+    evalstr = evalstr.replace(/(\d)\s*,\s*(?=\d{3}(?!\d))/g,"$1");
   }
   if (evalstr.match(/^\s*-?oo\s*$/)) {
     return [evalstr, ''];
   }
   if (evalstr.match(/,/)) {
-    return [NaN, _("syntax incomplete")+". "];
+    // comma error already reported by singlevalsyntaxcheck
+    return [NaN, ''];
   }
   if (evalstr.match(/^\s*[+-]?\s*((\d+(\.\d*)?)|(\.\d+))\s*%\s*$/)) {//single percent
     evalstr = evalstr.replace(/%/g,'') + '/100';
@@ -2689,15 +2948,11 @@ function singlevaleval(evalstr, format) {
   if (format.indexOf('scinot')!=-1) {
       evalstr = evalstr.replace("xx","*");
   }
-  try {
-    var res = evalMathParser(evalstr);
-    if (isNaN(res) || res === '') {
-      return [NaN, _("syntax incomplete")+". "];
-    }
-    return [res, ''];
-  } catch(e) {
-    return [NaN, _("syntax incomplete")+". "];
+  var res = evalMathParserDetail(evalstr, false);
+  if (res.errCode !== null) {
+    return [NaN, formatMathParseError(res.errCode, res.errToken, format, false, false)];
   }
+  return [res.val, ''];
 }
 
 function escapeRegExp(string) {
@@ -3786,7 +4041,8 @@ return {
   syntaxCheckMQ: syntaxCheckMQ,
   clearTips: clearTips,
   handleMQenter: handleMQenter,
-  toggleMQfillins: toggleMQfillins
+  toggleMQfillins: toggleMQfillins,
+  checkInput: checkInput
 };
 
 }(jQuery));

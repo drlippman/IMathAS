@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>IMathAS Syntax Check &amp; Error Feedback Tests</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 1100px; margin: 20px auto; padding: 0 16px; color: #222; }
+    h1, h2 { margin-bottom: 8px; }
+    .summary { padding: 10px 14px; border-radius: 6px; margin: 12px 0; font-weight: 600; }
+    .summary.pass { background: #e6f4ea; color: #137333; border: 1px solid #a8dab5; }
+    .summary.fail { background: #fce8e6; color: #a50e0e; border: 1px solid #f5c2c0; }
+    .controls { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 24px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f5f5f5; position: sticky; top: 0; }
+    tr.pass td.status { color: #137333; font-weight: 600; }
+    tr.fail { background: #fff5f5; }
+    tr.fail td.status { color: #a50e0e; font-weight: 700; }
+    tr.group-row td { background: #eef2f7; font-weight: 700; font-size: 14px; }
+    code { background: #f3f3f3; padding: 1px 4px; border-radius: 3px; font-size: 12px; }
+    .playground { border: 1px solid #ccc; border-radius: 6px; padding: 14px; background: #fafafa; margin-top: 24px; }
+    .playground label { display: inline-block; margin-right: 12px; margin-bottom: 8px; font-size: 13px; }
+    .playground input, .playground select { padding: 4px 6px; font-size: 13px; }
+    .pg-out { margin-top: 10px; padding: 10px; background: #fff; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; }
+    .err-text { color: #a50e0e; font-weight: 600; }
+    .ok-text { color: #137333; }
+  </style>
+  <script src="../javascript/jquery.min.js"></script>
+  <script>
+    // Minimal translation helper matching javascript/general.js
+    function _(txt) {
+      var outtxt = txt;
+      if (arguments.length > 1) {
+        for (var i = 1; i < arguments.length; i++) {
+          outtxt = outtxt.replace('$' + i, arguments[i]);
+        }
+      }
+      return outtxt;
+    }
+    var commasep = true;
+  </script>
+  <script src="../javascript/mathparser.js"></script>
+  <script src="../javascript/AMhelpers2.js"></script>
+</head>
+<body>
+  <h1>Syntax Check &amp; Error Feedback Regression Tests</h1>
+  <div class="controls">
+    <button type="button" onclick="runTests()">Run Tests</button>
+    <label><input type="checkbox" id="failonly" onchange="renderResults()"> Show failures only</label>
+  </div>
+  <div id="summary" class="summary"></div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:60px;">Status</th>
+        <th style="width:150px;">Type / Format</th>
+        <th style="width:170px;">Input</th>
+        <th>Expected Error</th>
+        <th>Actual Error</th>
+      </tr>
+    </thead>
+    <tbody id="results"></tbody>
+  </table>
+
+  <div class="playground">
+    <h2>Interactive Playground</h2>
+    <div>
+      <label>qtype:
+        <select id="pg-qtype" onchange="runPlayground()">
+          <option value="calculated">calculated</option>
+          <option value="number">number</option>
+          <option value="numfunc">numfunc</option>
+          <option value="interval">interval</option>
+          <option value="calcinterval">calcinterval</option>
+          <option value="ntuple">ntuple</option>
+          <option value="calcntuple">calcntuple</option>
+          <option value="complex">complex</option>
+          <option value="calccomplex">calccomplex</option>
+          <option value="complexntuple">complexntuple</option>
+          <option value="matrix">matrix</option>
+          <option value="calcmatrix">calcmatrix</option>
+          <option value="complexmatrix">complexmatrix</option>
+        </select>
+      </label>
+      <label>calcformat:
+        <input id="pg-format" type="text" placeholder="e.g. list, decimal, equation" oninput="runPlayground()">
+      </label>
+      <label>vars (comma-sep):
+        <input id="pg-vars" type="text" value="x" size="10" oninput="runPlayground()">
+      </label>
+      <label>commasep:
+        <input id="pg-commasep" type="checkbox" checked onchange="runPlayground()">
+      </label>
+    </div>
+    <div style="margin-top:6px;">
+      <label style="width:100%;">Input:
+        <input id="pg-input" type="text" style="width:60%;" placeholder="Type a student answer..." oninput="runPlayground()">
+      </label>
+    </div>
+    <div id="pg-out" class="pg-out">Type an answer above to inspect feedback.</div>
+  </div>
+
+  <script>
+    var numfuncBase = {
+      qtype: 'numfunc',
+      calcformat: '',
+      vars: ['x'],
+      fvars: [],
+      domain: [[-5, 5, false]]
+    };
+
+    function nfParams(overrides) {
+      return Object.assign({}, numfuncBase, overrides || {});
+    }
+
+    var testGroups = [
+      {
+        name: 'Calculated: Basic & Incomplete Expressions',
+        cases: [
+          { params: { qtype: 'calculated', calcformat: '' }, input: 'sin(3)', expect: '' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '2/3 + 1/6', expect: '' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '1,000 + 500', expect: '' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '50%', expect: '' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: 'DNE', expect: '' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '-oo', expect: '' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '2/3+', expect: 'Your expression appears to be incomplete.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '3*', expect: 'Your expression appears to be incomplete.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '2^', expect: 'Your expression appears to be incomplete.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '-', expect: 'Your expression appears to be incomplete.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '(2+)', expect: 'Your expression appears to be incomplete.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '2+*3', expect: 'Could not understand this expression - check your syntax.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '*3', expect: 'Could not understand this expression - check your syntax.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: 'sin', expect: 'Missing input for function.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: 'sin()', expect: 'Missing input inside parentheses.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: 'log_()(5)', expect: 'Missing input inside parentheses.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: 'sin 3', expect: 'Use function notation: write sin(3) instead of sin 3.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: 'sin3', expect: 'Use function notation: write sin(3) instead of sin3.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '(2+3', expect: 'Unmatched parentheses or brackets.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '2+3)', expect: 'Unmatched parentheses or brackets.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '|2+3', expect: 'Unmatched absolute value bars.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '2x+3', expect: 'Unexpected variable or unrecognized text.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: 'sni(3)', expect: 'Unexpected variable or unrecognized text.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '5 inches', expect: 'Unexpected variable or unrecognized text.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '$25.50', expect: 'Unrecognized symbol: $.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '2;3', expect: 'Unrecognized symbol: ;.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '5€', expect: 'Your answer contains an unrecognized symbol.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '2x = 5', expect: 'You gave an equation, not an expression.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '50% + 10%', expect: 'Do not use the percent symbol, %.' }
+        ]
+      },
+      {
+        name: 'Calculated: Commas, Lists, Sets & Domain Errors',
+        cases: [
+          { params: { qtype: 'calculated', calcformat: '' }, input: '2,', expect: 'Invalid use of a comma.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '2,3', expect: 'Invalid use of a comma.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '1,000', commasep: false, expect: 'Invalid use of a comma.' },
+          { params: { qtype: 'calculated', calcformat: 'list' }, input: '2, 3+1', expect: '' },
+          { params: { qtype: 'calculated', calcformat: 'list' }, input: '2,', expect: 'Empty entry in list - check for an extra comma.' },
+          { params: { qtype: 'calculated', calcformat: 'list' }, input: '2,,3', expect: 'Empty entry in list - check for an extra comma.' },
+          { params: { qtype: 'calculated', calcformat: 'list' }, input: ',2', expect: 'Empty entry in list - check for an extra comma.' },
+          { params: { qtype: 'calculated', calcformat: 'list' }, input: '2+, 3+', expect: 'Your expression appears to be incomplete.' },
+          { params: { qtype: 'calculated', calcformat: 'set' }, input: '{1, 2/4}', expect: '' },
+          { params: { qtype: 'calculated', calcformat: 'set' }, input: '1, 2', expect: 'Invalid set notation.' },
+          { params: { qtype: 'calculated', calcformat: 'set' }, input: '{2,}', expect: 'Empty entry in list - check for an extra comma.' },
+          { params: { qtype: 'calculated', calcformat: 'set' }, input: '{}', expect: 'Invalid set notation.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '1/0', expect: 'Division by zero is undefined.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: 'sqrt(-4)', expect: 'Your expression cannot be evaluated as a real number.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: 'ln(-2)', expect: 'Your expression cannot be evaluated as a real number.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: 'arcsin(2)', expect: 'Your expression cannot be evaluated as a real number.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '(-3)!', expect: 'Your expression cannot be evaluated as a real number.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '0^0', expect: 'Your expression cannot be evaluated as a real number.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '200!', expect: 'Value is too large to evaluate.' }
+        ]
+      },
+      {
+        name: 'Calculated: Format Constraints (No Duplicate Errors)',
+        cases: [
+          { params: { qtype: 'calculated', calcformat: 'decimal' }, input: '3.14', expect: '' },
+          { params: { qtype: 'calculated', calcformat: 'decimal' }, input: '1/2', expect: 'Not a valid integer or decimal number.' },
+          { params: { qtype: 'calculated', calcformat: 'decimal' }, input: '2x', expect: 'Not a valid integer or decimal number.' },
+          { params: { qtype: 'calculated', calcformat: 'integer' }, input: '42', expect: '' },
+          { params: { qtype: 'calculated', calcformat: 'integer' }, input: '3.5', expect: 'Not a valid integer.' },
+          { params: { qtype: 'calculated', calcformat: 'fraction' }, input: '-3/4', expect: '' },
+          { params: { qtype: 'calculated', calcformat: 'fraction' }, input: '2/3+', expect: 'Not a valid fraction.' },
+          { params: { qtype: 'calculated', calcformat: 'fracordec' }, input: '3/4', expect: '' },
+          { params: { qtype: 'calculated', calcformat: 'fracordec' }, input: '0.75', expect: '' },
+          { params: { qtype: 'calculated', calcformat: 'fracordec' }, input: 'sqrt(2)', expect: 'Not a valid fraction or decimal.' },
+          { params: { qtype: 'calculated', calcformat: 'mixednumber' }, input: '2 1/3', expect: '' },
+          { params: { qtype: 'calculated', calcformat: 'mixednumber' }, input: '1.5', expect: 'Not a valid mixed number.' },
+          { params: { qtype: 'calculated', calcformat: 'scinot' }, input: '3.2*10^4', expect: '' },
+          { params: { qtype: 'calculated', calcformat: 'scinot' }, input: '32000', expect: 'Not valid scientific notation.' },
+          { params: { qtype: 'calculated', calcformat: 'scinotordec' }, input: '32000', expect: '' },
+          { params: { qtype: 'calculated', calcformat: 'scinotordec' }, input: '1/2', expect: 'Not valid decimal or scientific notation.' },
+          { params: { qtype: 'calculated', calcformat: 'notrig' }, input: 'sin(1)', expect: 'No trig functions allowed.' },
+          { params: { qtype: 'calculated', calcformat: 'nodecimal' }, input: '1.5', expect: 'No decimals allowed.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '2 1/3', expect: 'Mixed numbers are not allowed.' },
+          { params: { qtype: 'calculated', calcformat: '' }, input: '30°', expect: 'No degree symbols allowed.' },
+          { params: { qtype: 'calculated', calcformat: 'allowdegrees' }, input: 'sin(30°)', expect: '' }
+        ]
+      },
+      {
+        name: 'Number',
+        cases: [
+          { params: { qtype: 'number', calcformat: '' }, input: '1,234.5', expect: '' },
+          { params: { qtype: 'number', calcformat: '' }, input: '2,', expect: 'Invalid use of a comma.' },
+          { params: { qtype: 'number', calcformat: '' }, input: '2,3', expect: 'Invalid use of a comma.' },
+          { params: { qtype: 'number', calcformat: '' }, input: '2/3', expect: 'This is not a decimal or integer value.' },
+          { params: { qtype: 'number', calcformat: 'integer' }, input: '2.5', expect: 'This is not an integer.' },
+          { params: { qtype: 'number', calcformat: 'list' }, input: '2, 3', expect: '' },
+          { params: { qtype: 'number', calcformat: 'list' }, input: '2,', expect: 'Empty entry in list - check for an extra comma.' },
+          { params: { qtype: 'number', calcformat: 'list' }, input: '2, , 3', expect: 'Empty entry in list - check for an extra comma.' },
+          { params: { qtype: 'number', calcformat: 'set' }, input: '{1, 2}', expect: '' },
+          { params: { qtype: 'number', calcformat: 'set' }, input: '1, 2', expect: 'Invalid set notation.' },
+          { params: { qtype: 'number', calcformat: 'set' }, input: '{}', expect: 'Invalid set notation.' },
+          { params: { qtype: 'number', calcformat: 'percent' }, input: '25%', expect: '' },
+          { params: { qtype: 'number', calcformat: 'percent' }, input: '25', expect: 'Missing percent sign.' },
+          { params: { qtype: 'number', calcformat: 'units' }, input: '5 m/s^2', expect: '' },
+          { params: { qtype: 'number', calcformat: 'units' }, input: '5', expect: 'Missing units.' },
+          { params: { qtype: 'number', calcformat: 'units' }, input: '5 foobars', expect: 'Unknown unit "foobars".' }
+        ]
+      },
+      {
+        name: 'Interval & Inequality (calcinterval)',
+        cases: [
+          { params: { qtype: 'calcinterval', calcformat: '' }, input: '(-oo, 3] U (4, oo)', expect: '' },
+          { params: { qtype: 'calcinterval', calcformat: '' }, input: '(2,)', expect: 'Missing an endpoint in your interval.' },
+          { params: { qtype: 'calcinterval', calcformat: '' }, input: '(,5)', expect: 'Missing an endpoint in your interval.' },
+          { params: { qtype: 'calcinterval', calcformat: '' }, input: '(2, 3+)', expect: 'Your expression appears to be incomplete.' },
+          { params: { qtype: 'calcinterval', calcformat: '' }, input: '(2, x)', expect: 'Unexpected variable or unrecognized text.' },
+          { params: { qtype: 'calcinterval', calcformat: '' }, input: '2, 5', expect: 'Invalid interval notation.' },
+          { params: { qtype: 'calcinterval', calcformat: 'inequality', vars: 'x' }, input: '-2 <= x < 5', expect: '' },
+          { params: { qtype: 'calcinterval', calcformat: 'inequality', vars: 'x' }, input: 'y > 2', expect: 'You may have used the wrong variable.' },
+          { params: { qtype: 'calcinterval', calcformat: 'inequality', vars: 'x' }, input: 'x > ', expect: 'Invalid inequality notation.' },
+          { params: { qtype: 'calcinterval', calcformat: 'inequality', vars: 'x' }, input: 'x > 2+', expect: 'Your expression appears to be incomplete.' }
+        ]
+      },
+      {
+        name: 'N-tuple (calcntuple / algntuple)',
+        cases: [
+          { params: { qtype: 'calcntuple', calcformat: '' }, input: '(1, 2/3)', expect: '' },
+          { params: { qtype: 'calcntuple', calcformat: '' }, input: '(1, 2), (3, 4)', expect: '' },
+          { params: { qtype: 'calcntuple', calcformat: '' }, input: '<1, 2, 3>', expect: '' },
+          { params: { qtype: 'calcntuple', calcformat: '' }, input: '(2,)', expect: 'Empty entry - check for an extra comma.' },
+          { params: { qtype: 'calcntuple', calcformat: '' }, input: '(,2)', expect: 'Empty entry - check for an extra comma.' },
+          { params: { qtype: 'calcntuple', calcformat: '' }, input: '(1, 2', expect: 'Unmatched parentheses or brackets.' },
+          { params: { qtype: 'calcntuple', calcformat: '' }, input: '1, 2', expect: 'Invalid notation - check your parentheses, brackets, and commas.' },
+          { params: { qtype: 'calcntuple', calcformat: '' }, input: '(1,2)(3,4)', expect: 'Invalid notation - check your parentheses, brackets, and commas.' },
+          { params: { qtype: 'calcntuple', calcformat: '' }, input: '(1, 2x)', expect: 'Unexpected variable or unrecognized text.' },
+          { params: { qtype: 'calcntuple', calcformat: '' }, input: '(1, 2+)', expect: 'Your expression appears to be incomplete.' },
+          { params: { qtype: 'calcntuple', calcformat: '' }, input: '(1, 1/0)', expect: 'Division by zero is undefined.' },
+          { params: { qtype: 'calcntuple', calcformat: '', ntupledim: 2, dimwarn: 'Enter an ordered pair' }, input: '(1, 2, 3)', expect: 'Enter an ordered pair.' },
+          { params: { qtype: 'algntuple', calcformat: '', vars: ['x'], fvars: [], domain: [[-5, 5, false]] }, input: '(x, 2x+1)', expect: '' },
+          { params: { qtype: 'algntuple', calcformat: '', vars: ['x'], fvars: [], domain: [[-5, 5, false]] }, input: '(x, 2y)', expect: 'Check your variables - you might be using an incorrect one.' }
+        ]
+      },
+      {
+        name: 'Complex (calccomplex)',
+        cases: [
+          { params: { qtype: 'calccomplex', calcformat: '' }, input: '2+3i', expect: '', expectDisp: '2+3i', expectSubmit: '2+3i' },
+          { params: { qtype: 'calccomplex', calcformat: '' }, input: '1+2i, 3-4i', expect: '', expectDisp: '1+2i, 3-4i' },
+          { params: { qtype: 'calccomplex', calcformat: 'allowjcomplex' }, input: '2+3j', expect: '', expectDisp: '2+3i' },
+          { params: { qtype: 'calccomplex', calcformat: '' }, input: 'sqrt(-4)', expect: '', expectDisp: '', expectSubmit: '' },
+          { params: { qtype: 'calccomplex', calcformat: 'sloppycomplex' }, input: 'sqrt(-4)', expect: '', expectDisp: '', expectSubmit: '' },
+          { params: { qtype: 'calccomplex', calcformat: 'sloppycomplex' }, input: 'i^2', expect: '', expectDisp: '', expectSubmit: '' },
+          { params: { qtype: 'calccomplex', calcformat: 'sloppycomplex' }, input: '1/i', expect: '', expectDisp: '', expectSubmit: '' },
+          { params: { qtype: 'calccomplex', calcformat: '' }, input: '2+i+3i', expect: 'Write your complex number in standard a+bi form (combine imaginary terms).' },
+          { params: { qtype: 'calccomplex', calcformat: '' }, input: '(2+3i)/5', expect: 'Write your complex number in standard a+bi form.' },
+          { params: { qtype: 'calccomplex', calcformat: 'sloppycomplex' }, input: '(2+3i)/5', expect: '', expectDisp: '0.4+0.6i' },
+          { params: { qtype: 'calccomplex', calcformat: '' }, input: '2+3i+', expect: 'Your expression appears to be incomplete.' },
+          { params: { qtype: 'calccomplex', calcformat: '' }, input: '2x+3i', expect: 'Unexpected variable or unrecognized text.' },
+          { params: { qtype: 'calccomplex', calcformat: '' }, input: '2+3i,', expect: 'Empty entry in list - check for an extra comma.' }
+        ]
+      },
+      {
+        name: 'Matrix (calcmatrix & sized matrix)',
+        cases: [
+          { params: { qtype: 'calcmatrix', calcformat: '' }, input: '[(1,2),(3,4)]', expect: '' },
+          { params: { qtype: 'calcmatrix', calcformat: '' }, input: '[(1,),(3,4)]', expect: 'No elements of the matrix should be left blank.' },
+          { params: { qtype: 'calcmatrix', calcformat: '' }, input: '[(1,2),(3)]', expect: 'Invalid matrix format.' },
+          { params: { qtype: 'calcmatrix', calcformat: '' }, input: '[(1,2x),(3,4)]', expect: 'Unexpected variable or unrecognized text.' },
+          { params: { qtype: 'calcmatrix', calcformat: '', matrixsize: [2, 2] }, input: ['1', '2', '3', '4'], expect: '' },
+          { params: { qtype: 'calcmatrix', calcformat: '', matrixsize: [2, 2] }, input: ['', '', '', ''], expect: '' },
+          { params: { qtype: 'calcmatrix', calcformat: '', matrixsize: [2, 2] }, input: ['1', '', '', ''], expect: 'No elements of the matrix should be left blank.' },
+          { params: { qtype: 'calcmatrix', calcformat: '', matrixsize: [2, 2] }, input: ['1', '2x', '3', '4'], expect: 'Unexpected variable or unrecognized text.' },
+          { params: { qtype: 'calcmatrix', calcformat: '', matrixsize: [2, 2] }, input: ['1', '2+', '3+', '4'], expect: 'Your expression appears to be incomplete.' },
+          { params: { qtype: 'algmatrix', calcformat: '', matrixsize: [1, 2], vars: ['x'], fvars: [], domain: [[-5, 5, false]] }, input: ['2x', ''], expect: 'No elements of the matrix should be left blank.' }
+        ]
+      },
+      {
+        name: 'Function / Expression (numfunc)',
+        cases: [
+          { params: nfParams(), input: '2x+3', expect: '' },
+          { params: nfParams(), input: '1,000x + 2,500', expect: '' },
+          { params: nfParams(), input: '2x+', expect: 'Your expression appears to be incomplete.' },
+          { params: nfParams(), input: '2+*x', expect: 'Could not understand this expression - check your syntax.' },
+          { params: nfParams(), input: '2y+3', expect: 'Check your variables - you might be using an incorrect one.' },
+          { params: nfParams(), input: '(2x+1', expect: 'Unmatched parentheses or brackets.' },
+          { params: nfParams(), input: 'sin()', expect: 'Missing input inside parentheses.' },
+          { params: nfParams(), input: 'sin x', expect: 'Use function notation: write sin(x) instead of sin x.' },
+          { params: nfParams({ vars: ['x', 'h'], domain: [[-5, 5, false], [-5, 5, false]] }), input: 'sinh(x)+h', expect: '' },
+          { params: nfParams(), input: '2x,', expect: 'Invalid use of a comma.' },
+          { params: nfParams({ calcformat: 'list' }), input: '2x, 3x', expect: '' },
+          { params: nfParams({ calcformat: 'list' }), input: '2x,', expect: 'Empty entry in list - check for an extra comma.' },
+          { params: nfParams(), input: '2x = 5', expect: 'You gave an equation, not an expression.' },
+          { params: nfParams(), input: '2x < 5', expect: 'You gave an inequality, not an expression.' },
+          { params: nfParams({ calcformat: 'equation', vars: ['x', 'y'], domain: [[-5, 5, false], [-5, 5, false]] }), input: 'y = 2x + 1', expect: '' },
+          { params: nfParams({ calcformat: 'equation', vars: ['x', 'y'], domain: [[-5, 5, false], [-5, 5, false]] }), input: 'y = 2x + ', expect: 'Your expression appears to be incomplete.' },
+          { params: nfParams({ calcformat: 'equation', vars: ['x', 'y'], domain: [[-5, 5, false], [-5, 5, false]] }), input: 'y =', expect: 'Your equation should have expressions on both sides.' },
+          { params: nfParams({ calcformat: 'equation' }), input: '2x+1', expect: 'This is not an equation.' },
+          { params: nfParams({ calcformat: 'inequality' }), input: '2x < 5', expect: '' },
+          { params: nfParams({ calcformat: 'inequality' }), input: '2x = 5', expect: 'You gave an equation, not an inequality.' },
+          { params: nfParams({ calcformat: 'inequality,equation' }), input: '2x = 5', expect: '' },
+          { params: nfParams({ calcformat: 'inequality,equation' }), input: '2x < 5', expect: '' },
+          { params: nfParams({ calcformat: 'doubleinequality' }), input: '1 < x < 5', expect: '' },
+          { params: nfParams({ calcformat: 'doubleinequality' }), input: 'x < 5', expect: 'Your inequality should contain two inequality symbols.' },
+          { params: nfParams(), input: 'sqrt(-x^2 - 1)', expect: 'Expression could not be evaluated - check for undefined or non-real values.' },
+          { params: nfParams({ calcformat: 'generalcomplex' }), input: 'sqrt(-x^2 - 1)', expect: '' },
+          { params: nfParams(), input: '$5x', expect: 'Unrecognized symbol: $.' }
+        ]
+      },
+      {
+        name: 'Non-Calculated Compound Types (complex, interval, ntuple, matrix)',
+        cases: [
+          { params: { qtype: 'complex', calcformat: 'decimal' }, input: '2+3i', expect: '' },
+          { params: { qtype: 'complex', calcformat: 'decimal' }, input: '2 + 3i', expect: '' },
+          { params: { qtype: 'complex', calcformat: 'decimal' }, input: '2 - 3i', expect: '' },
+          { params: { qtype: 'complex', calcformat: 'decimal' }, input: '2+3+i', expect: 'Real and imaginary parts must be integers or decimals.' },
+          { params: { qtype: 'complex', calcformat: 'decimal' }, input: '2+(3/4)i', expect: 'Real and imaginary parts must be integers or decimals.' },
+          { params: { qtype: 'complex', calcformat: 'decimal' }, input: '(2+3i', expect: 'Unmatched parentheses or brackets.' },
+          { params: { qtype: 'calccomplex', calcformat: 'fraction' }, input: '1/2+3/4i', expect: '' },
+          { params: { qtype: 'calccomplex', calcformat: 'fraction' }, input: '0.5+3i', expect: 'Real and imaginary parts must be integers or fractions.' },
+          { params: { qtype: 'interval', calcformat: 'decimal' }, input: '(2, 5]', expect: '' },
+          { params: { qtype: 'interval', calcformat: 'decimal' }, input: '(-oo, 5)', expect: '' },
+          { params: { qtype: 'interval', calcformat: 'decimal' }, input: '(2+3, 5)', expect: 'A value in your answer is not a valid integer or decimal number.' },
+          { params: { qtype: 'interval', calcformat: 'inequality,decimal', vars: 'x' }, input: 'x > 2+3', expect: 'A value in your answer is not a valid integer or decimal number.' },
+          { params: { qtype: 'ntuple', calcformat: 'decimal' }, input: '(2, 5)', expect: '' },
+          { params: { qtype: 'ntuple', calcformat: 'decimal' }, input: '(2+3, 5)', expect: 'A value in your answer is not a valid integer or decimal number.' },
+          { params: { qtype: 'complexntuple', calcformat: 'decimal' }, input: '(2+3i, 5-i)', expect: '' },
+          { params: { qtype: 'complexntuple', calcformat: 'decimal' }, input: '(2+3+i, 5)', expect: 'Real and imaginary parts must be integers or decimals.' },
+          { params: { qtype: 'matrix', calcformat: 'decimal' }, input: '[(2, 5),(1, 3)]', expect: '' },
+          { params: { qtype: 'matrix', calcformat: 'decimal' }, input: '[(2+3, 5),(1, 3)]', expect: 'A value in your answer is not a valid integer or decimal number.' },
+          { params: { qtype: 'matrix', calcformat: 'decimal', matrixsize: [1, 2] }, input: ['2+3', '5'], expect: 'A value in your answer is not a valid integer or decimal number.' },
+          { params: { qtype: 'complexmatrix', calcformat: 'decimal' }, input: '[(2+3+i, 5)]', expect: 'Real and imaginary parts must be integers or decimals.' },
+          { params: { qtype: 'calculated', calcformat: 'list,decimal' }, input: '2, 5', expect: '' },
+          { params: { qtype: 'calculated', calcformat: 'list,decimal' }, input: '2, 3+4', expect: 'A value in your answer is not a valid integer or decimal number.' },
+          { params: { qtype: 'number', calcformat: 'list' }, input: '2, 3+4', expect: 'A value in your answer is not a decimal or integer value.' },
+          { params: { qtype: 'number', calcformat: 'list,integer' }, input: '2, 3.5', expect: 'A value in your answer is not an integer.' }
+        ]
+      },
+      {
+        name: 'MathParser Structured Error Codes (evalMathParserDetail)',
+        isParserDetail: true,
+        cases: [
+          { input: 'sin(0)+2^3', expectCode: null },
+          { input: '   ', expectCode: 'empty' },
+          { input: '2/3+', expectCode: 'incomplete' },
+          { input: '-', expectCode: 'incomplete' },
+          { input: '2+*3', expectCode: 'syntax' },
+          { input: '2x+3', expectCode: 'unknown_word' },
+          { input: '$5', expectCode: 'unknown_symbol' },
+          { input: '(2+3', expectCode: 'parens' },
+          { input: 'sin', expectCode: 'missing_arg' },
+          { input: 'sin()', expectCode: 'missing_arg' },
+          { input: '1/0', expectCode: 'div_zero' },
+          { input: 'sqrt(-4)', expectCode: 'domain' },
+          { input: '200!', expectCode: 'overflow' },
+          { input: 'root+2', expectCode: 'invalid_root_index' },
+          { input: 'sqrt(-4)', docomplex: true, expectCode: null, expectVal: [0, 2] }
+        ]
+      }
+    ];
+
+    var lastResults = [];
+
+    function escHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function runTests() {
+      lastResults = [];
+      for (var g = 0; g < testGroups.length; g++) {
+        var group = testGroups[g];
+        var groupResults = { name: group.name, rows: [] };
+        for (var i = 0; i < group.cases.length; i++) {
+          var tc = group.cases[i];
+          if (group.isParserDetail) {
+            var det = evalMathParserDetail(tc.input, !!tc.docomplex);
+            var ok = (det.errCode === tc.expectCode);
+            var extraExp = '', extraAct = '';
+            if (tc.expectVal && Array.isArray(tc.expectVal)) {
+              ok = ok && Array.isArray(det.val) &&
+                Math.abs(det.val[0] - tc.expectVal[0]) < 1e-8 &&
+                Math.abs(det.val[1] - tc.expectVal[1]) < 1e-8;
+              extraExp = ' val=' + JSON.stringify(tc.expectVal);
+              extraAct = ' val=' + JSON.stringify(Array.isArray(det.val) ? det.val.map(function(n) { return Math.round(n * 1e8) / 1e8; }) : det.val);
+            }
+            groupResults.rows.push({
+              ok: ok,
+              typeStr: 'evalMathParserDetail' + (tc.docomplex ? ' (complex)' : ''),
+              inputStr: tc.input,
+              expected: String(tc.expectCode) + extraExp,
+              actual: String(det.errCode) + (det.errToken ? ' (' + det.errToken + ')' : '') + extraAct
+            });
+          } else {
+            var prevComma = commasep;
+            commasep = (tc.commasep !== undefined) ? tc.commasep : true;
+            var res;
+            try {
+              res = imathasAssess.checkInput(tc.params, tc.input);
+            } catch (e) {
+              res = { err: 'EXCEPTION: ' + e.message };
+            }
+            commasep = prevComma;
+            var actual = res.err || '';
+            var ok = (actual === tc.expect);
+            var expExtra = '', actExtra = '';
+            if (tc.expectDisp !== undefined) {
+              var actDisp = res.dispvalstr || '';
+              if (actDisp !== tc.expectDisp) { ok = false; }
+              expExtra += ' [disp=' + JSON.stringify(tc.expectDisp) + ']';
+              actExtra += ' [disp=' + JSON.stringify(actDisp) + ']';
+            }
+            if (tc.expectSubmit !== undefined) {
+              var actSub = res.submitstr || '';
+              if (actSub !== tc.expectSubmit) { ok = false; }
+              expExtra += ' [sub=' + JSON.stringify(tc.expectSubmit) + ']';
+              actExtra += ' [sub=' + JSON.stringify(actSub) + ']';
+            }
+            var typeStr = tc.params.qtype;
+            if (tc.params.calcformat) { typeStr += ' (' + tc.params.calcformat + ')'; }
+            if (tc.params.matrixsize) { typeStr += ' [' + tc.params.matrixsize.join('x') + ']'; }
+            if (tc.commasep === false) { typeStr += ' [commasep=false]'; }
+            groupResults.rows.push({
+              ok: ok,
+              typeStr: typeStr,
+              inputStr: Array.isArray(tc.input) ? JSON.stringify(tc.input) : tc.input,
+              expected: tc.expect + expExtra,
+              actual: actual + actExtra
+            });
+          }
+        }
+        lastResults.push(groupResults);
+      }
+      renderResults();
+    }
+
+    function renderResults() {
+      var failOnly = document.getElementById('failonly').checked;
+      var total = 0, passed = 0, failed = 0;
+      var html = '';
+      for (var g = 0; g < lastResults.length; g++) {
+        var group = lastResults[g];
+        var groupHtml = '';
+        for (var i = 0; i < group.rows.length; i++) {
+          var r = group.rows[i];
+          total++;
+          if (r.ok) { passed++; } else { failed++; }
+          if (failOnly && r.ok) { continue; }
+          groupHtml += '<tr class="' + (r.ok ? 'pass' : 'fail') + '">' +
+            '<td class="status">' + (r.ok ? 'PASS' : 'FAIL') + '</td>' +
+            '<td><code>' + escHtml(r.typeStr) + '</code></td>' +
+            '<td><code>' + escHtml(r.inputStr) + '</code></td>' +
+            '<td>' + (r.expected === '' ? '<em>(no error)</em>' : escHtml(r.expected)) + '</td>' +
+            '<td>' + (r.actual === '' ? '<em>(no error)</em>' : escHtml(r.actual)) + '</td>' +
+            '</tr>';
+        }
+        if (groupHtml !== '') {
+          html += '<tr class="group-row"><td colspan="5">' + escHtml(group.name) + '</td></tr>' + groupHtml;
+        }
+      }
+      var sumEl = document.getElementById('summary');
+      sumEl.className = 'summary ' + (failed === 0 ? 'pass' : 'fail');
+      sumEl.textContent = (failed === 0 ? 'All ' + total + ' tests passed!' : failed + ' of ' + total + ' tests failed (' + passed + ' passed).');
+      document.getElementById('results').innerHTML = html || '<tr><td colspan="5"><em>No failures to display.</em></td></tr>';
+    }
+
+    function runPlayground() {
+      var qtype = document.getElementById('pg-qtype').value;
+      var format = document.getElementById('pg-format').value.trim();
+      var varsRaw = document.getElementById('pg-vars').value.split(',').map(function(s) { return s.trim(); }).filter(Boolean);
+      var input = document.getElementById('pg-input').value;
+      var prevComma = commasep;
+      commasep = document.getElementById('pg-commasep').checked;
+      if (['interval', 'ntuple', 'complex', 'complexntuple', 'matrix', 'complexmatrix'].indexOf(qtype) !== -1 &&
+          format.indexOf('decimal') === -1) {
+        format = (format ? format + ',' : '') + 'decimal';
+      }
+      var params = { qtype: qtype, calcformat: format };
+      if (qtype === 'numfunc') {
+        params.vars = varsRaw.length ? varsRaw : ['x'];
+        params.fvars = [];
+        params.domain = params.vars.map(function() { return [-5, 5, false]; });
+      } else if (qtype === 'calcinterval' || qtype === 'interval') {
+        params.vars = varsRaw[0] || 'x';
+      }
+      var res = imathasAssess.checkInput(params, input);
+      commasep = prevComma;
+      var out = document.getElementById('pg-out');
+      out.innerHTML =
+        '<div><strong>Error:</strong> ' + (res.err ? '<span class="err-text">' + escHtml(res.err) + '</span>' : '<span class="ok-text">(none)</span>') + '</div>' +
+        '<div><strong>dispvalstr:</strong> <code>' + escHtml(res.dispvalstr || '') + '</code> &nbsp; <strong>submitstr:</strong> <code>' + escHtml(res.submitstr || '') + '</code></div>';
+    }
+
+    window.addEventListener('DOMContentLoaded', runTests);
+  </script>
+</body>
+</html>

@@ -1,29 +1,101 @@
 "use strict";
 /**
- * Utility front-end for Parser
- * Returns a function that can be evaluated
+ * Creates an Error with a structured code (and optional offending token)
+ * so callers can distinguish parse/eval failure causes.
  */
-function makeMathFunction(str, vars, allowedfuncs, fvlist, docomplex) {
+function makeMathError(message, code, token) {
+  var err = new Error(message);
+  err.code = code;
+  if (token !== undefined) {
+    err.token = token;
+  }
+  return err;
+}
+
+/**
+ * Utility front-end for Parser with structured error details.
+ * Returns { fn: Function|null, errCode: string|null, errToken: string|null, errMsg: string|null }
+ */
+function makeMathFunctionDetail(str, vars, allowedfuncs, fvlist, docomplex) {
   vars = vars || '';
   allowedfuncs = allowedfuncs || [];
   fvlist = fvlist || '';
   docomplex = (docomplex === undefined) ? false : docomplex;
   if (str.trim() === '') {
-    return false;
+    return { fn: null, errCode: 'empty', errToken: null, errMsg: 'Empty expression' };
   }
   try {
     var parser = new MathParser(vars, allowedfuncs, fvlist, docomplex);
     parser.parse(str);
-    return function (varvals) {
-      try {
-        return parser.evaluate(varvals);
-      } catch (error) {
-        return Math.sqrt(-1); // NaN
-      }
+    return {
+      fn: function (varvals) {
+        try {
+          return parser.evaluate(varvals);
+        } catch (error) {
+          return Math.sqrt(-1); // NaN
+        }
+      },
+      errCode: null,
+      errToken: null,
+      errMsg: null
     };
   } catch (error) {
     console.error("Parse error on: " + str + ". Error: " + error.message);
-    return false;
+    return {
+      fn: null,
+      errCode: error.code || 'syntax',
+      errToken: error.token || null,
+      errMsg: error.message
+    };
+  }
+}
+
+/**
+ * Utility front-end for Parser
+ * Returns a function that can be evaluated
+ */
+function makeMathFunction(str, vars, allowedfuncs, fvlist, docomplex) {
+  var res = makeMathFunctionDetail(str, vars, allowedfuncs, fvlist, docomplex);
+  return res.fn ? res.fn : false;
+}
+
+/**
+ * Front-end for math parser with structured error details.
+ * Returns { val: number|Array|NaN, errCode: string|null, errToken: string|null, errMsg: string|null }
+ */
+function evalMathParserDetail(str, docomplex) {
+  docomplex = (docomplex === undefined) ? false : docomplex;
+
+  if (str.trim() === '') {
+    return { val: NaN, errCode: 'empty', errToken: null, errMsg: 'Empty expression' };
+  }
+  var parser;
+  try {
+    parser = new MathParser('', [], '', docomplex);
+    parser.parse(str);
+  } catch (error) {
+    console.error("Parse error on: " + str + ". Error: " + error.message);
+    return {
+      val: NaN,
+      errCode: error.code || 'syntax',
+      errToken: error.token || null,
+      errMsg: error.message
+    };
+  }
+  try {
+    var val = parser.evaluate();
+    if (val === '' || (docomplex ? (!Array.isArray(val) || isNaN(val[0]) || isNaN(val[1])) : isNaN(val))) {
+      return { val: NaN, errCode: 'domain', errToken: null, errMsg: 'Result is undefined or not a real number' };
+    }
+    return { val: val, errCode: null, errToken: null, errMsg: null };
+  } catch (error) {
+    console.error("Eval error on: " + str + ". Error: " + error.message);
+    return {
+      val: NaN,
+      errCode: error.code || 'domain',
+      errToken: error.token || null,
+      errMsg: error.message
+    };
   }
 }
 
@@ -32,19 +104,8 @@ function makeMathFunction(str, vars, allowedfuncs, fvlist, docomplex) {
  * Returns NaN on parse or eval error
  */
 function evalMathParser(str, docomplex) {
-  docomplex = (docomplex === undefined) ? false : docomplex;
-
-  if (str.trim() === '') {
-    return Math.sqrt(-1); // NaN
-  }
-  try {
-    var parser = new MathParser('', [], '', docomplex);
-    parser.parse(str);
-    return parser.evaluate();
-  } catch (error) {
-    console.error("Parse error on: " + str + ". Error: " + error.message);
-    return Math.sqrt(-1); // NaN
-  }
+  var res = evalMathParserDetail(str, docomplex);
+  return res.errCode === null ? res.val : Math.sqrt(-1);
 }
 
 /**
@@ -154,7 +215,7 @@ MathParser.prototype.initializeOperators = function () {
       evalfunc: function (a, b) {
         if (_this.docomplex) {
           if (Math.abs(b[0]) < 1e-50 && Math.abs(b[1]) < 1e-50) {
-            throw new Error("Division by zero");
+            throw makeMathError("Division by zero", "div_zero");
           }
           var den = b[0] * b[0] + b[1] * b[1];
           return [
@@ -163,7 +224,7 @@ MathParser.prototype.initializeOperators = function () {
           ];
         } else {
           if (Math.abs(b) < 1e-50) {
-            throw new Error("Division by zero");
+            throw makeMathError("Division by zero", "div_zero");
           }
           return a / b;
         }
@@ -457,14 +518,18 @@ MathParser.prototype.tokenize = function (str) {
                 };
                 n += sub[0].length;
               } else {
-                throw new Error("Invalid root index");
+                throw makeMathError("Invalid root index", "invalid_root_index");
               }
             }
           }
         }
         continue;
       }
-      throw new Error('Don\'t know how to handle symbol: ' + c);
+      if (/[a-zA-Z]/.test(c)) {
+        var wordMatch = str.substring(n).match(/^[a-zA-Z]+/);
+        throw makeMathError('Don\'t know how to handle symbol: ' + c, 'unknown_word', wordMatch ? wordMatch[0] : c);
+      }
+      throw makeMathError('Don\'t know how to handle symbol: ' + c, 'unknown_symbol', c);
     }
   }
 
@@ -510,7 +575,7 @@ MathParser.prototype.buildTree = function () {
     var token = this.tokens[tokenindex];
 
     if (token.symbol === ')') {
-      this.handleSubExpression(tokenindex);
+      this.handleSubExpression(tokenindex, lastNode);
     } else if (token.type === 'number' || token.type === 'variable') {
       this.operandStack.push(token);
     } else if (token.type === 'function') {
@@ -528,7 +593,7 @@ MathParser.prototype.buildTree = function () {
         }
       } else {
         if (this.operandStack.length === 0) {
-          throw new Error("Syntax error: ! without something to apply it to");
+          throw makeMathError("Syntax error: ! without something to apply it to", "syntax");
         }
         var op = this.operandStack.pop();
         this.operandStack.push({
@@ -560,7 +625,7 @@ MathParser.prototype.buildTree = function () {
             (tokeninfo.precedence === peekinfo.precedence &&
               tokeninfo.assoc === 'left')) {
             var popped = this.operatorStack.pop();
-            var handled = this.handleExpression(popped);
+            var handled = this.handleExpression(popped, false);
             this.operandStack.push(handled);
           } else {
             break;
@@ -578,14 +643,17 @@ MathParser.prototype.buildTree = function () {
     }
   }
 
+  var trailingOp = !!(lastNode && lastNode.type === 'operator' &&
+    lastNode.symbol !== ')' && lastNode.symbol !== '!');
+
   while (this.operatorStack.length > 0) {
     var popped = this.operatorStack.pop();
-    var handled = this.handleExpression(popped);
+    var handled = this.handleExpression(popped, trailingOp);
     this.operandStack.push(handled);
   }
 
   if (this.operandStack.length > 1) {
-    throw new Error("Syntax error - expression didn't terminate");
+    throw makeMathError("Syntax error - expression didn't terminate", "syntax");
   }
 
   this.AST = this.operandStack.pop();
@@ -604,15 +672,18 @@ MathParser.prototype.isUnary = function (token, lastNode) {
   return false;
 }
 
-MathParser.prototype.handleExpression = function (node) {
-  if (node.type === 'function' || node.symbol === '(') {
-    throw new Error("Syntax error - parentheses mismatch");
+MathParser.prototype.handleExpression = function (node, trailingOp) {
+  if (node.type === 'function') {
+    throw makeMathError("Syntax error - missing function input", "missing_arg", node.symbol);
+  }
+  if (node.symbol === '(') {
+    throw makeMathError("Syntax error - parentheses mismatch", "parens");
   }
 
   if (node.symbol === '~' || node.symbol === 'not') {
     var left = this.operandStack.pop();
     if (left === undefined) {
-      throw new Error("Syntax error - unary negative with nothing following");
+      throw makeMathError("Syntax error - unary negative with nothing following", "incomplete");
     }
     node.left = left;
     return node;
@@ -621,14 +692,22 @@ MathParser.prototype.handleExpression = function (node) {
   var right = this.operandStack.pop();
   var left = this.operandStack.pop();
   if (left === undefined || right === undefined) {
-    throw new Error("Syntax error");
+    throw makeMathError(
+      trailingOp ? "Syntax error - incomplete expression" : "Syntax error",
+      trailingOp ? "incomplete" : "syntax"
+    );
   }
   node.left = left;
   node.right = right;
   return node;
 }
 
-MathParser.prototype.handleSubExpression = function (tokenindex) {
+MathParser.prototype.handleSubExpression = function (tokenindex, lastNode) {
+  if (lastNode && lastNode.type === 'operator' &&
+    lastNode.symbol !== ')' && lastNode.symbol !== '!' && lastNode.symbol !== '('
+  ) {
+    throw makeMathError("Syntax error - incomplete expression", "incomplete");
+  }
   var clean = false;
   var popped;
 
@@ -637,12 +716,12 @@ MathParser.prototype.handleSubExpression = function (tokenindex) {
       clean = true;
       break;
     }
-    var node = this.handleExpression(popped);
+    var node = this.handleExpression(popped, false);
     this.operandStack.push(node);
   }
 
   if (!clean) {
-    throw new Error("Syntax error - parentheses mismatch");
+    throw makeMathError("Syntax error - parentheses mismatch", "parens");
   }
 
   if (this.operatorStack.length > 0) {
@@ -653,7 +732,7 @@ MathParser.prototype.handleSubExpression = function (tokenindex) {
 
       if (node.symbol === 'log_') {
         if (operand === undefined) {
-          throw new Error("Syntax error - missing index");
+          throw makeMathError("Syntax error - missing index", "missing_arg");
         }
         node.symbol = 'log';
         node.index = operand;
@@ -665,7 +744,7 @@ MathParser.prototype.handleSubExpression = function (tokenindex) {
         return;
       } else if (node.symbol === 'root(') {
         if (operand === undefined) {
-          throw new Error("Syntax error - missing index");
+          throw makeMathError("Syntax error - missing index", "missing_arg");
         }
         node.symbol = 'nthroot';
         node.index = operand;
@@ -677,7 +756,7 @@ MathParser.prototype.handleSubExpression = function (tokenindex) {
         return;
       } else {
         if (operand === undefined) {
-          throw new Error("Syntax error - missing function input");
+          throw makeMathError("Syntax error - missing function input", "missing_arg");
         }
         node.input = operand;
       }
@@ -709,7 +788,7 @@ MathParser.prototype.handleSubExpression = function (tokenindex) {
 
 MathParser.prototype.evalNode = function (node) {
   if (!node) {
-    throw new Error("Cannot evaluate an empty expression");
+    throw makeMathError("Cannot evaluate an empty expression", "empty");
   }
 
   if (node.type === 'number') {
@@ -736,7 +815,7 @@ MathParser.prototype.evalNode = function (node) {
     } else if (this.docomplex && node.symbol === 'i') {
       return [0, 1];
     } else {
-      throw new Error("Variable found without a provided value");
+      throw makeMathError("Variable found without a provided value", "unknown_word", node.symbol);
     }
   } else if (node.type === 'function') {
     var insideval = this.evalNode(node.input);
@@ -752,29 +831,29 @@ MathParser.prototype.evalNode = function (node) {
       switch (funcname) {
         case 'sqrt':
           if (insideval < 0) {
-            throw new Error('Invalid input to ' + funcname);
+            throw makeMathError('Invalid input to ' + funcname, 'domain');
           }
           break;
         case 'log':
           if (insideval <= 0) {
-            throw new Error('Invalid input to ' + funcname);
+            throw makeMathError('Invalid input to ' + funcname, 'domain');
           }
           if (indexval <= 0) {
-            throw new Error('Invalid base to ' + funcname);
+            throw makeMathError('Invalid base to ' + funcname, 'domain');
           }
           break;
         case 'arcsin':
         case 'arccos':
           var rounded = Math.round(insideval * 1e12) / 1e12;
           if (rounded < -1 || rounded > 1) {
-            throw new Error('Invalid input to ' + funcname);
+            throw makeMathError('Invalid input to ' + funcname, 'domain');
           }
           break;
         case 'factorial':
           if (Math.round(insideval) !== Math.floor(insideval) || insideval < 0) {
-            throw new Error('invalid factorial input ' + insideval);
+            throw makeMathError('invalid factorial input ' + insideval, 'domain');
           } else if (insideval > 150) {
-            throw new Error('too big of factorial input ' + insideval);
+            throw makeMathError('too big of factorial input ' + insideval, 'overflow');
           }
           break;
       }
@@ -817,7 +896,7 @@ MathParser.prototype.evalNode = function (node) {
       this.evalNode(node.right)
     );
   } else {
-    throw new Error("Syntax error");
+    throw makeMathError("Syntax error", "syntax");
   }
 }
 
@@ -854,7 +933,7 @@ MathParser.prototype.callFunction = function (funcname) {
     }
     return tocall.apply(null, args);
   } else {
-    throw new Error('Unknown function: ' + funcname);
+    throw makeMathError('Unknown function: ' + funcname, 'unknown_word', funcname);
   }
 }
 
@@ -880,9 +959,9 @@ function nthroot(x, n) {
   if (Math.floor(n) !== n) {
     return safepow(x, 1 / n);
   } else if (n % 2 === 0 && x < 0) {
-    throw new Error("Can't take even root of negative value");
+    throw makeMathError("Can't take even root of negative value", "domain");
   } else if (n === 0) {
-    throw new Error("Can't take 0th root");
+    throw makeMathError("Can't take 0th root", "domain");
   } else if (x < 0) {
     return -1 * Math.exp((1 / n) * Math.log(Math.abs(x)));
   } else {
@@ -1061,7 +1140,7 @@ function cplx_mult(a, b) {
 function cplx_div(n, d) {
   var ds = d[0] * d[0] + d[1] * d[1];
   if (ds === 0) {
-    throw new Error("Cannot divide by zero in complex division");
+    throw makeMathError("Cannot divide by zero in complex division", "div_zero");
   }
   return [(n[0] * d[0] + n[1] * d[1]) / ds, (n[1] * d[0] - n[0] * d[1]) / ds];
 }
@@ -1071,10 +1150,11 @@ function cplx_sqrt(z) {
 }
 
 function cplx_nthroot(z, b) {
+  var n = Array.isArray(b) ? b[0] : b;
   var r = z[0] * z[0] + z[1] * z[1];
-  var m = safepow(r, b / (2 * b));
-  var t = Math.atan2(z[1], z[0]);
-  return [m * Math.cos(t / b), m * Math.sin(t / b)];
+  var m = safepow(r, 1 / (2 * n));
+  var t = Math.atan2(z[1] === 0 ? 0 : z[1], z[0]);
+  return [m * Math.cos(t / n), m * Math.sin(t / n)];
 }
 
 function cplx_log(z, b = Math.E) {
@@ -1213,7 +1293,7 @@ function cplx_factorial(z) {
   if (z[1] === 0) {
     return [factorial(z[0]), 0];
   }
-  throw new Error("Complex factorial not fully implemented");
+  throw makeMathError("Complex factorial not fully implemented", "domain");
 }
 
 function cplx_funcvar(input, v) {
