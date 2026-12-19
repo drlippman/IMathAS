@@ -608,7 +608,7 @@ function lti11_apply_assess_dates(int $aid, int $userid, int $now): array {
     global $DBH, $installname;
 
     $stm = $DBH->prepare(
-        "SELECT id,courseid,startdate,enddate,reviewdate,LPcutoff,avail,ltisecret,allowlate,date_by_lti "
+        "SELECT id,courseid,startdate,enddate,reviewdate,LPcutoff,avail,allowlate,date_by_lti "
         . "FROM imas_assessments WHERE id=:id"
     );
     $stm->execute(array(':id' => $aid));
