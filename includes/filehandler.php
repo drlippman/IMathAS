@@ -289,6 +289,31 @@ function storeimportfile($id, $ext = '.imas') {
 	}
 }
 
+function storeimportcontent($content, $ext = '.json', $key = null) {
+	if ($key === null) {
+		$key = str_replace('.', '', uniqid('', true)) . $ext;
+	}
+	$key = Sanitize::sanitizeFilePathAndCheckBlacklist($key);
+	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
+		$s3 = new S3($GLOBALS['AWSkey'],$GLOBALS['AWSsecret']);
+		if ($s3->putObject($content,$GLOBALS['AWSbucket'],'import/'.$key,'private')) {
+			return $key;
+		} else {
+			return false;
+		}
+	} else {
+		$base = rtrim(dirname(dirname(__FILE__)), '/\\').'/admin/import/';
+		if (!is_dir($base)) {
+			mkdir_recursive($base);
+		}
+		if (file_put_contents($base.$key, $content) !== false) {
+			return $key;
+		} else {
+			return false;
+		}
+	}
+}
+
 function getimportfilepath($key) {
 	$key = Sanitize::sanitizeFilePathAndCheckBlacklist($key);
 	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
@@ -300,13 +325,15 @@ function getimportfilepath($key) {
 	}
 }
 function deleteimport($key) {
+	$key = Sanitize::sanitizeFilePathAndCheckBlacklist($key);
 	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
 		$s3 = new S3($GLOBALS['AWSkey'],$GLOBALS['AWSsecret']);
 		$s3->deleteObject($GLOBALS['AWSbucket'],'import/'.$key);
 	} else {
 		$base = rtrim(dirname(dirname(__FILE__)), '/\\').'/admin/import/';
+		$realbase = realpath($base);
 		$targetPath = realpath($base.$key);
-		if ($targetPath !== false && strpos($targetPath, $base) === 0) {
+		if ($targetPath !== false && $realbase !== false && strpos($targetPath, $realbase . DIRECTORY_SEPARATOR) === 0) {
 			@unlink($targetPath);
 		}
 	}

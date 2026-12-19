@@ -23,6 +23,7 @@ $db_fields['drill'] = 'itemdescr,itemids,scoretype,showtype,n,showtostu,name,sum
 //added qimgs field if hasimg==1
 //includecodefrom(EID___) uses export ID
 $db_fields['questionset'] = 'uniqueid,adddate,lastmoddate,ownerid,author,userights,description,qtype,control,qcontrol,qtext,answer,hasimg,extref,deleted,broken,replaceby,solution,solutionopts,license,ancestorauthors,otherattribution,a11yalttype,a11yalt';
+$db_fields['libraries'] = 'uniqueid,adddate,lastmoddate,name,ownerid,userights,sortorder,parent';
 
 //fields that must be present in an import file (in at least the first record of
 //each type) or the import will be rejected. Everything else in $db_fields is optional
@@ -40,7 +41,8 @@ $db_required = array(
 	'questions'=>array('questionsetid'),
 	'assessment'=>array('name','itemorder'),
 	'drill'=>array('name','itemids'),
-	'questionset'=>array('description','qtype','control','qtext')
+	'questionset'=>array('description','qtype','control','qtext'),
+	'libraries'=>array('name')
 );
 
 //maps item type names in the export file to $db_required keys
@@ -95,12 +97,31 @@ function checkImportRequiredFields($data) {
 	};
 	//top-level sections: db_required key => key in import data
 	$sections = array('gbcats'=>'gbcats', 'offline'=>'offline', 'calitems'=>'calitems',
-		'forum_posts'=>'stickyposts', 'questions'=>'questions', 'questionset'=>'questionset');
+		'forum_posts'=>'stickyposts', 'questions'=>'questions', 'questionset'=>'questionset',
+		'libraries'=>'libraries');
 	foreach ($sections as $key => $datakey) {
 		if (isset($data[$datakey]) && is_array($data[$datakey]) && count($data[$datakey]) > 0) {
 			$check($key, reset($data[$datakey]));
 			foreach ($data[$datakey] as $record) {
 				$checkTypes($key, $record);
+			}
+		}
+	}
+	if (isset($data['libitems'])) {
+		if (!is_array($data['libitems'])) {
+			$badfields['libitems']['libitems'] = true;
+		} else {
+			foreach ($data['libitems'] as $libqids) {
+				if (!is_array($libqids)) {
+					$badfields['libitems']['libitems'] = true;
+					break;
+				}
+				foreach ($libqids as $qid) {
+					if (!is_scalar($qid)) {
+						$badfields['libitems']['libitems'] = true;
+						break 2;
+					}
+				}
 			}
 		}
 	}
