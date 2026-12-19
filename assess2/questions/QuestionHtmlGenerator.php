@@ -1930,8 +1930,10 @@ class QuestionHtmlGenerator
 
     /**
      * Whether question writer content has scripts meant to run: script tags,
-     * on* handlers, javascript: URLs, or iframe srcdoc. jsxgraph boards don't
-     * count: without scripts they still run, in their own sandboxed frame.
+     * on* handlers, javascript: URLs, or iframe srcdoc. Inline <svg> and
+     * <math> count too: the sanitizer strips them, and the sandbox keeps them.
+     * jsxgraph boards don't count: without scripts they still run, in their
+     * own sandboxed frame.
      *
      * @param mixed $val A string, or an array of them (nested arrays are
      *                   checked a few levels deep). Other values are ignored.
@@ -1961,7 +1963,7 @@ class QuestionHtmlGenerator
             }
         }
         $val = preg_replace('/<script\b[^>]*\bdata-jsx(board|lib)\b[^>]*>.*?<\/script>/is', '', $val) ?? $val;
-        return preg_match('/<script\b|<[a-z][^>]*\son[a-z]+\s*=|javascript\s*:|<iframe\b[^>]*\bsrcdoc\b/i', $val) === 1;
+        return preg_match('/<script\b|<[a-z][^>]*\son[a-z]+\s*=|javascript\s*:|<iframe\b[^>]*\bsrcdoc\b|<(svg|math)\b/i', $val) === 1;
     }
 
     /**
