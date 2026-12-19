@@ -93,8 +93,7 @@ $out['questions'] = $questions;
 
 $out['useMQ'] = (!isset($_SESSION['userprefs']['useeqed']) ||
     $_SESSION['userprefs']['useeqed'] == 1);
-$out['srready'] = ($_SESSION['userprefs']['drawentry'] == 0 &&
-    !empty($_SESSION['userprefs']['useeqed'] ?? 1));
+$out['srready'] = ($_SESSION['userprefs']['drawentry'] == 0 && !$out['useMQ']);
 
 echo json_encode($out, JSON_INVALID_UTF8_IGNORE);
 

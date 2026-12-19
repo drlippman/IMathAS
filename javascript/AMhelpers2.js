@@ -369,7 +369,14 @@ function setupTips(id, tip, longtip) {
     $("body").append($("<div>", {class:"hidden", id:"tips"+ref}).html(longtip));
   }
   el.setAttribute('aria-describedby', 'tips'+ref);
-  $("#mqinput-" + id).find(".mq-textarea > [tabindex=0]").attr('aria-describedby', 'tips'+ref);
+  var mqta = $("#mqinput-" + id).find(".mq-textarea > [tabindex=0]");
+  if (mqta.length > 0) {
+    var curDesc = (mqta.attr('aria-describedby') || '').split(/\s+/).filter(Boolean);
+    if (curDesc.indexOf('tips' + ref) === -1) {
+      curDesc.push('tips' + ref);
+    }
+    mqta.attr('aria-describedby', curDesc.join(' '));
+  }
   el.addEventListener('focus', function() {
     showehdd(id, tip, ref);
   });
@@ -3857,6 +3864,11 @@ function qsbMqField(entry, id) {
     },
     remote: function (cmdtype, cmdval, fromKey) {
       qsbPost(entry, { type: 'mqcmd', t: cmdtype, v: cmdval, k: !!fromKey });
+    },
+    disable: function () {
+      entry.enableMQ = false;
+      try { entry.iframe.focus(); } catch (e) {}
+      qsbPost(entry, { type: 'mqtoggle', enableMQ: false, focus: id, announce: true });
     }
   };
   return field;
@@ -3983,6 +3995,13 @@ function qsbOnMessage(e) {
     if (entry.mqfield && MQeditor.isCurrent(entry.mqfield)) {
       MQeditor.focusPalette();
     }
+  } else if (d.type === 'mqdisable') {
+    if (entry.enableMQ && entry.mqfield) {
+      entry.enableMQ = false;
+      if (typeof MQeditor === 'object' && typeof MQeditor.triggerDisable === 'function') {
+        MQeditor.triggerDisable();
+      }
+    }
   }
 }
 
@@ -4026,6 +4045,17 @@ function initQuestionSandboxes(paramarr, enableMQ, baseel) {
   return handled;
 }
 
+function toggleSandboxMQ(enableMQ) {
+  qsbCleanup();
+  var want = !!enableMQ;
+  qsbEntries.forEach(function (entry) {
+    entry.enableMQ = want;
+    if (entry.started) {
+      qsbPost(entry, { type: 'mqtoggle', enableMQ: want });
+    }
+  });
+}
+
 // Asks the frames for the given questions (array of question numbers, or
 // 'all') to send their final values, running their pre-submit callbacks.
 // Returns a Promise resolved once they have (or after a timeout), or null if
@@ -4064,6 +4094,7 @@ return {
   init: init,
   initJsxSandboxes: initJsxSandboxes,
   flushSandboxes: flushSandboxes,
+  toggleSandboxMQ: toggleSandboxMQ,
   clearparams: clearparams,
   preSubmitForm: preSubmitForm,
   preSubmit: preSubmit,

@@ -1143,12 +1143,19 @@ export const actions = {
     window.$('span[id^=p] span[id^=lpbuf]').empty();
     window.MQeditor.toggleMQAll('input[data-mq]', true);
     window.imathasAssess.toggleMQfillins(true);
+    if (window.imathasAssess.toggleSandboxMQ) {
+      window.imathasAssess.toggleSandboxMQ(true);
+    }
   },
   disableMQ () {
     store.enableMQ = false;
+    window.MQeditor.resetEditor();
     window.$('input[type=button][id^=pbtn],button[id^=pbtn]').show().trigger('click');
     window.MQeditor.toggleMQAll('input[data-mq]', false);
     window.imathasAssess.toggleMQfillins(false);
+    if (window.imathasAssess.toggleSandboxMQ) {
+      window.imathasAssess.toggleSandboxMQ(false);
+    }
   },
   copySettings (response) {
     // overwrite existing questions with new data

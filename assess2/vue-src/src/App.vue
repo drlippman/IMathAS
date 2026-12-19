@@ -160,6 +160,13 @@ export default {
     }
   },
   created () {
+    if (window.MQeditor && window.MQeditor.setConfig) {
+      window.MQeditor.setConfig({
+        onDisable: () => {
+          actions.disableMQ();
+        }
+      });
+    }
     window.$(document).on('click', function (e) {
       store.lastPos = e.pageY;
     });

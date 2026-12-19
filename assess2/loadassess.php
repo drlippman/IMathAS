@@ -278,7 +278,7 @@ $assessInfoOut['session_life'] = $CFG['GEN']['sessionmaxlife'] ?? 432000;
 
 $assessInfoOut['summary'] = filter($assessInfoOut['summary']);
 
-$assessInfoOut['srready'] = ($_SESSION['userprefs']['drawentry'] == 0 && $_SESSION['userprefs']['useeqed']);
+$assessInfoOut['srready'] = ($_SESSION['userprefs']['drawentry'] == 0 && !$assessInfoOut['useMQ']);
 
 //prep date display
 prepDateDisp($assessInfoOut);

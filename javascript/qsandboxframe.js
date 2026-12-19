@@ -28,6 +28,7 @@
 //     {type: 'mqpos', r}        the field moved or changed size
 //     {type: 'mqblur'}          the field lost focus
 //     {type: 'mqpalette'}       Alt+Down: move focus into the palette
+//     {type: 'mqdisable'}       Alt+Shift+E: disable the equation editor
 //     {type: 'enter', n}        Enter pressed in an answer box
 //     {type: 'upload', id, f, attach}   upload File f for the essay editor
 //                                       (images, or attachments if attach)
@@ -48,6 +49,7 @@
 //                                  it's shown here, under the field
 //     {type: 'mqfocus'}            focus the equation editor field
 //     {type: 'mqclose'}            blur it (palette closed)
+//     {type: 'mqtoggle', enableMQ, focus, announce}  toggle MQ on/off in frame
 //     {type: 'view', t, h}         part of the frame showing on the page, for
 //                                  placing dialogs
 //     {type: 'progress', id, p}    upload progress, percent
@@ -88,6 +90,7 @@
   var uploadCounter = 0;
   var mqEl = null;      // equation editor field the page's palette is for
   var mqTipEl = null;   // the field its entry tip is showing under, if any
+  var mqEnabled = true; // whether the equation editor is currently enabled
   var view = null;      // {t, h}: part of the frame showing on the page
   var baseUrl = '';     // the page's URL (no query), for links and the editor's URLs
 
@@ -334,7 +337,8 @@
     if (msg.drawmode === 'kb' || msg.drawmode === 'mouse') {
       window.imathasDrawMode = msg.drawmode;
     }
-    window.imathasAssess.init(params, !!msg.enableMQ, qwrap);
+    mqEnabled = !!msg.enableMQ;
+    window.imathasAssess.init(params, mqEnabled, qwrap);
 
     if (msg.remotemq) {
       setupRemotePalette();
@@ -588,11 +592,48 @@
           if (!mqEl) { return false; }
           post({ type: 'mqpalette' });
           return true;
+        },
+        disable: function () {
+          mqEnabled = false;
+          mqEl = null;
+          mqTipEl = null;
+          post({ type: 'mqdisable' });
         }
       }
     });
     // sideways scrolling moves the field
     window.addEventListener('scroll', function () { postMqPos(); });
+  }
+
+  function toggleMQ(enable, focusId, announce) {
+    var want = !!enable;
+    if (mqEnabled !== want) {
+      mqEnabled = want;
+      if (want) {
+        window.imathasAssess.clearLivePreviewTimeouts();
+        $(qwrap).find('input[type=button][id^=pbtn],button[id^=pbtn]').hide();
+        $(qwrap).find('span[id^=p] span[id^=lpbuf]').empty();
+        window.MQeditor.toggleMQAll('input[data-mq]', true);
+        window.imathasAssess.toggleMQfillins(true, qwrap);
+      } else {
+        mqEl = null;
+        mqTipEl = null;
+        window.MQeditor.resetEditor();
+        $(qwrap).find('input[type=button][id^=pbtn],button[id^=pbtn]').show().trigger('click');
+        window.MQeditor.toggleMQAll('input[data-mq]', false);
+        window.imathasAssess.toggleMQfillins(false, qwrap);
+      }
+      scheduleResize();
+    }
+    if (!want && typeof focusId === 'string' && focusId !== '') {
+      var target = document.getElementById(focusId);
+      if (target && isAnswerInput(target) && !target.disabled && target.type !== 'hidden') {
+        target.focus();
+      }
+    }
+    if (!want && announce && window.MQeditor && typeof window.MQeditor.announceStatus === 'function') {
+      window.MQeditor.announceStatus(typeof _ === 'function' ? _('Equation editor disabled.') : 'Equation editor disabled.', 200);
+    }
   }
 
   // The page's palette is the on-screen keyboard, which has no room for the
@@ -757,6 +798,8 @@
       window.MQeditor.focusField();
     } else if (d.type === 'mqclose') {
       window.MQeditor.blurField();
+    } else if (d.type === 'mqtoggle') {
+      toggleMQ(d.enableMQ, d.focus, d.announce);
     } else if (d.type === 'view') {
       var t = parseInt(d.t, 10), h = parseInt(d.h, 10);
       view = (isNaN(t) || isNaN(h)) ? null : { t: t, h: h };

@@ -24,6 +24,8 @@ var MQeditor = (function($) {
   var curMQfield = null;
   var blurTimer = null;
   var keyRepeatInterval = null;
+  var srHintCleared = false;
+  var statusTimer = null;
   var MQ = MathQuill.getInterface(MathQuill.getInterface.MAX);
   var greekletters = ['alpha','beta','chi','delta','epsilon','gamma','varphi','phi','psi','sigma','rho','theta','lambda','mu','nu','omega','tau'];
 
@@ -36,14 +38,16 @@ var MQeditor = (function($) {
     getLayout: a function that returns a layout. Gets passed the MQ element.
     getLayoutstyle: a function that returns a value for layoutstyle.
     onShow: a callback for when editor is shown. Gets passed the MQ element.
+    onDisable: optional callback for disabling MQ globally (e.g. assess2 store).
     toMQ:  function to convert text to MQ latex
     fromMQ: function to convert MQ latex to input
     remote: for a page in an iframe whose palette is shown by the parent page
       (the question sandbox; see javascript/qsandboxframe.js). Instead of
       building a palette, the editor calls remote.show(mqel) on focus,
       remote.position(mqel) when the field moves or changes, remote.blur()
-      when it loses focus, and remote.focusPalette() for Alt+Down. The parent
-      sends palette actions back with remoteCmd, focusField and blurField.
+      when it loses focus, remote.focusPalette() for Alt+Down, and
+      remote.disable() for Alt+Shift+E. The parent sends palette actions back
+      with remoteCmd, focusField and blurField.
    */
   function setConfig(newconfig) {
     for (var i in newconfig) {
@@ -255,9 +259,143 @@ var MQeditor = (function($) {
    */
   function toggleMQAll(selector, state) {
     var newstate = (typeof state === 'boolean') ? state : null;
-    $(selector).each(function(i,el) {
+    $(selector).not('.qsb-mirrors input').each(function(i,el) {
       toggleMQ(el, newstate, true);
     });
+  }
+
+  function ensureSrHint() {
+    var el = document.getElementById('mq-sr-hint');
+    if (!el) {
+      el = document.createElement('span');
+      el.id = 'mq-sr-hint';
+      el.className = 'hidden';
+      el.hidden = true;
+      el.textContent = _('The equation editor is not recommended for screen readers. Press Alt+Shift+E to disable the editor.');
+      document.body.appendChild(el);
+    }
+    return el.id;
+  }
+
+  function clearSrHint() {
+    if (srHintCleared) {
+      return;
+    }
+    srHintCleared = true;
+    var el = document.getElementById('mq-sr-hint');
+    if (el) {
+      el.textContent = '';
+    }
+    $('.mq-textarea > [tabindex=0]').each(function(i, ta) {
+      var desc = (ta.getAttribute('aria-describedby') || '').split(/\s+/).filter(function(tok) {
+        return tok && tok !== 'mq-sr-hint';
+      });
+      if (desc.length > 0) {
+        ta.setAttribute('aria-describedby', desc.join(' '));
+      } else {
+        ta.removeAttribute('aria-describedby');
+      }
+    });
+  }
+
+  function announceStatus(msg, delay) {
+    clearTimeout(statusTimer);
+    var el = document.getElementById('statusmsg');
+    var created = false;
+    if (!el) {
+      el = document.createElement('span');
+      el.id = 'statusmsg';
+      el.className = 'sr-only';
+      el.setAttribute('aria-live', 'polite');
+      el.setAttribute('aria-atomic', 'true');
+      document.body.appendChild(el);
+      created = true;
+    }
+    var wait = (typeof delay === 'number') ? delay : (created ? 50 : 0);
+    if (el.textContent === msg) {
+      el.textContent = '';
+      wait = Math.max(wait, 50);
+    }
+    if (wait > 0) {
+      statusTimer = setTimeout(function() {
+        el.textContent = msg;
+      }, wait);
+    } else {
+      el.textContent = msg;
+    }
+  }
+
+  function isDisableShortcut(e) {
+    if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) {
+      return false;
+    }
+    var k = e.key || '';
+    if (/^[a-z]$/i.test(k)) {
+      return k.toLowerCase() === 'e';
+    }
+    return e.code === 'KeyE';
+  }
+
+  function disableLocally(scope, inputId) {
+    if (scope && scope.length > 0) {
+      scope.find('input[type=button][id^=pbtn],button[id^=pbtn]').show().trigger('click');
+      toggleMQAll(scope.find('input[data-mq]'), false);
+      if (typeof window.imathasAssess === 'object' && typeof window.imathasAssess.toggleMQfillins === 'function') {
+        window.imathasAssess.toggleMQfillins(false, scope[0]);
+      }
+    } else if (inputId) {
+      var inputEl = document.getElementById(inputId);
+      if (inputEl) {
+        toggleMQ(inputEl, false, true);
+      }
+    }
+  }
+
+  function disableFromField(mqNode) {
+    if (!mqNode) {
+      return;
+    }
+    clearSrHint();
+    var inputId = (mqNode.id || '').replace(/^(?:mqinput-|mqinner-)/, '');
+    var isRemoteField = (curMQfield && typeof curMQfield.remote === 'function' && curMQfield.el() === mqNode);
+    if (isRemoteField) {
+      var remoteField = curMQfield;
+      resetEditor();
+      if (typeof remoteField.disable === 'function') {
+        remoteField.disable();
+      }
+      if (typeof config.onDisable === 'function') {
+        config.onDisable(inputId);
+      }
+      return;
+    }
+    resetEditor();
+    if (config.remote) {
+      var qwrap = $(mqNode).closest('.questionwrap, [id^=questionwrap]');
+      disableLocally(qwrap.length > 0 ? qwrap : $(document.body), inputId);
+      if (typeof config.remote.disable === 'function') {
+        config.remote.disable();
+      }
+    } else if (typeof config.onDisable === 'function') {
+      config.onDisable(inputId);
+    } else {
+      var scope = $(mqNode).closest('.questionwrap, [id^=questionwrap]');
+      disableLocally(scope, inputId);
+    }
+    if (inputId) {
+      var target = document.getElementById(inputId);
+      if (target && !target.disabled && target.type !== 'hidden') {
+        target.focus();
+      }
+    }
+    announceStatus(_('Equation editor disabled.'), 200);
+  }
+
+  function triggerDisable() {
+    resetEditor();
+    if (typeof config.onDisable === 'function') {
+      config.onDisable();
+    }
   }
 
   /*
@@ -266,8 +404,17 @@ var MQeditor = (function($) {
    */
   function attachEditor(mqel) {
     // set up editor to display on focus
-    $(mqel).find(".mq-textarea > [tabindex=0]")
-      .attr('aria-keyshortcuts', 'Alt+ArrowDown')
+    var ta = $(mqel).find(".mq-textarea > [tabindex=0]");
+    if (!srHintCleared) {
+      var hintId = ensureSrHint();
+      var desc = (ta.attr('aria-describedby') || '').split(/\s+/).filter(Boolean);
+      if (desc.indexOf(hintId) === -1) {
+        desc.unshift(hintId);
+        ta.attr('aria-describedby', desc.join(' '));
+      }
+    }
+    ta
+      .attr('aria-keyshortcuts', 'Alt+ArrowDown Alt+Shift+E')
       .off('keydown.mqeditorpalette')
       .on('keydown.mqeditorpalette', function(e) {
         // Alt+Down moves focus from the entry box into the palette
@@ -276,10 +423,15 @@ var MQeditor = (function($) {
             e.preventDefault();
             e.stopPropagation();
           }
+        } else if (isDisableShortcut(e)) {
+          e.preventDefault();
+          e.stopPropagation();
+          disableFromField($(mqel)[0]);
         }
       })
       .on('focus.mqeditor', showEditor)
       .on('blur.mqeditor', function(e) {
+        clearSrHint();
         if (e.relatedTarget && $(e.relatedTarget).closest("#mqeditor").length > 0) {
           // do not hide editor if focus moved inside editor
           return;
@@ -352,7 +504,7 @@ var MQeditor = (function($) {
       $("body").append($("<div/>", {
         id:"mqeditor",
         class:"mqeditor",
-        role:"group",
+        role:"application",
         "aria-label":"Equation editor palette"
       }));
       // prevent clicks in editor from triggering blur in MQ field
@@ -1111,6 +1263,14 @@ var MQeditor = (function($) {
   function onPaletteKeydown(event) {
     var key = event.key;
     var btn = event.currentTarget;
+    if (isDisableShortcut(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (curMQfield) {
+        disableFromField(curMQfield.el());
+      }
+      return;
+    }
     if (event.altKey || event.metaKey) {
       return;
     }
@@ -1199,7 +1359,9 @@ var MQeditor = (function($) {
     isCurrent: isCurrent,
     remoteCmd: remoteCmd,
     focusField: focusField,
-    blurField: blurField
+    blurField: blurField,
+    triggerDisable: triggerDisable,
+    announceStatus: announceStatus
   }
 })(jQuery);
 
