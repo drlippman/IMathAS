@@ -71,15 +71,15 @@ if (!isset($_POST['versions'])) {
 	echo 'paste into Word or another word processor and adjust layout for printing</p>';
 
 	echo "<form method=post action=\"printlayoutbare.php?cid=$cid&aid=$aid&from=$from\">\n";
-	echo '<span class="form">Number of different versions to generate:</span><span class="formright"><input type=text name=versions value="1" size="3"></span><br class="form"/>';
-	echo '<span class="form">Format?</span><span class="formright"><input type="radio" name="format" value="trad" checked="checked" /> Form A: 1 2 3, Form B: 1 2 3<br/><input type="radio" name="format" value="inter"/> 1a 1b 2a 2b</span><br class="form"/>';
-	echo '<span class="form">Generate answer keys?</span><span class="formright"> <input type=radio name=keys value=1 checked=1>Yes <input type=radio name=keys value=0>No</span><br class="form"/>';
-	echo '<span class="form">Question separator:</span><span class="formright"><input type=text name="qsep" value="" /></span><br class="form"/>';
-	echo '<span class="form">Version separator:</span><span class="formright"><input type=text name="vsep" value="+++++++++++++++" /> </span><br class="form"/>';
-	echo '<span class="form">Math display:</span><span class="formright"><input type="radio" name="mathdisp" value="img" checked="checked" /> Images <input type="radio" name="mathdisp" value="text"/> Text <input type="radio" name="mathdisp" value="tex"/> TeX <input type="radio" name="mathdisp" value="textandimg"/> Images, then again in text<br/><input type="radio" name="mathdisp" value="rendered"/> Rendered math (may not copy well)</span><br class="form"/>';
-	echo '<span class="form">Include question numbers and point values:</span><span class="formright"><input type="checkbox" name="showqn" checked="checked" /> </span><br class="form"/>';
-	echo '<span class="form">Hide text entry lines?</span><span class="formright"><input type=checkbox name=hidetxtboxes ></span><br class="form"/>';
-	echo '<span class="form">Include detailed solutions?</span><span class="formright"><input type=checkbox name=detsoln ></span><br class="form"/>';
+	echo '<label for="versions" class="form">Number of different versions to generate:</label><span class="formright"><input type=text name=versions id=versions value="1" size="3"></span><br class="form"/>';
+	echo '<span class="form" id="formatlabel">Format?</span><span class="formright" role="radiogroup" aria-labelledby="formatlabel"><label><input type="radio" name="format" value="trad" checked="checked" /> Form A: 1 2 3, Form B: 1 2 3</label><br/><label><input type="radio" name="format" value="inter"/> 1a 1b 2a 2b</label></span><br class="form"/>';
+	echo '<span class="form" id="keyslabel">Generate answer keys?</span><span class="formright" role="radiogroup" aria-labelledby="keyslabel"> <label><input type=radio name=keys value=1 checked=1>Yes</label> <label><input type=radio name=keys value=0>No</label></span><br class="form"/>';
+	echo '<label for="qsep" class="form">Question separator:</label><span class="formright"><input type=text name="qsep" id="qsep" value="" /></span><br class="form"/>';
+	echo '<label for="vsep" class="form">Version separator:</label><span class="formright"><input type=text name="vsep" id="vsep" value="+++++++++++++++" /> </span><br class="form"/>';
+	echo '<span class="form" id="mathdisplabel">Math display:</span><span class="formright" role="radiogroup" aria-labelledby="mathdisplabel"><label><input type="radio" name="mathdisp" value="img" checked="checked" /> Images</label> <label><input type="radio" name="mathdisp" value="text"/> Text</label> <label><input type="radio" name="mathdisp" value="tex"/> TeX</label> <label><input type="radio" name="mathdisp" value="textandimg"/> Images, then again in text</label><br/><label><input type="radio" name="mathdisp" value="rendered"/> Rendered math (may not copy well)</label></span><br class="form"/>';
+	echo '<label for="showqn" class="form">Include question numbers and point values:</label><span class="formright"><input type="checkbox" name="showqn" id="showqn" checked="checked" /> </span><br class="form"/>';
+	echo '<label for="hidetxtboxes" class="form">Hide text entry lines?</label><span class="formright"><input type=checkbox name=hidetxtboxes id=hidetxtboxes ></span><br class="form"/>';
+	echo '<label for="detsoln" class="form">Include detailed solutions?</label><span class="formright"><input type=checkbox name=detsoln id=detsoln ></span><br class="form"/>';
 
 	echo '<div class="submit"><input type=submit class="primary" value="Continue"></div></form>';
 	require_once "../footer.php";

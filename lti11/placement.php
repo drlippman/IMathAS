@@ -383,9 +383,9 @@ function lti11_connect_course_for_aid(int $userid, int $placeaid, int $aidsource
     $advuseother = '';
     if (count($otherForUse) > 0) {
         $advuseother .= '<li><button type="button" class="linkbutton small" style="margin-left:20px;" onclick="$(this).hide().next(\'span\').show();return false;">' . _('Show advanced options') . '</button> ';
-        $advuseother .= '<span style="display:none;"><input name="docoursecopy" type="radio" value="useother" /> ';
+        $advuseother .= '<span style="display:none;"><label id="useotherlabel"><input name="docoursecopy" type="radio" value="useother" /> ';
         $advuseother .= _('Associate this LMS course with an existing course: ');
-        $advuseother .= '<select name="useothercoursecid">';
+        $advuseother .= '</label><select name="useothercoursecid" aria-labelledby="useotherlabel">';
         foreach ($otherForUse as $k => $v) {
             $advuseother .= '<option value="' . $k . '">' . Sanitize::encodeStringForDisplay($v . ' (Course ID ' . $k . ')') . '</option>';
         }
@@ -406,10 +406,10 @@ function lti11_connect_course_for_aid(int $userid, int $placeaid, int $aidsource
             . "a copy of the $safeInstall assignments can be made for you automatically and associated with "
             . "this LMS course.</p>"
             . "<ul class=\"nomark\">"
-            . "<li><input name=\"docoursecopy\" type=\"radio\" value=\"useexisting\" checked onclick=\"$('#usenew').hide()\" /> Associate this LMS course with my existing course (ID $aidsourcecid) on $safeInstall</li>"
-            . "<li><input name=\"docoursecopy\" type=\"radio\" value=\"makecopy\" onclick=\"$('#usenew').show()\"/> Create a copy of my existing course (ID $aidsourcecid) on $safeInstall</li>";
+            . "<li><label><input name=\"docoursecopy\" type=\"radio\" value=\"useexisting\" checked onclick=\"$('#usenew').hide()\" /> Associate this LMS course with my existing course (ID $aidsourcecid) on $safeInstall</label></li>"
+            . "<li><label><input name=\"docoursecopy\" type=\"radio\" value=\"makecopy\" onclick=\"$('#usenew').show()\"/> Create a copy of my existing course (ID $aidsourcecid) on $safeInstall</label></li>";
         if (count($othercourses) > 0 && !$blockLTICopyOfCopies) {
-            echo '<li><input name="docoursecopy" type="radio" value="copyother" onclick="$(\'#usenew\').show()" /> Create a copy of another course: <select name="othercoursecid">';
+            echo '<li><label id="copyotherlabel"><input name="docoursecopy" type="radio" value="copyother" onclick="$(\'#usenew\').show()" /> Create a copy of another course: </label><select name="othercoursecid" aria-labelledby="copyotherlabel">';
             foreach ($othercourses as $k => $v) {
                 echo '<option value="' . $k . '">' . Sanitize::encodeStringForDisplay($v . ' (Course ID ' . $k . ')') . '</option>';
             }
@@ -419,7 +419,7 @@ function lti11_connect_course_for_aid(int $userid, int $placeaid, int $aidsource
         echo "</ul>";
         if ($sourceUIver == 1) {
             if (!empty($CFG['assess_upgrade_optout'])) {
-                echo '<p id="usenew" style="display:none;"><input type="checkbox" name="usenewassess" value="1" checked /> Use new assessment interface (only applies if copying)</p>';
+                echo '<p id="usenew" style="display:none;"><label><input type="checkbox" name="usenewassess" value="1" checked /> Use new assessment interface (only applies if copying)</label></p>';
             } else {
                 echo '<input type="hidden" name="usenewassess" value="1">';
             }
@@ -436,8 +436,8 @@ function lti11_connect_course_for_aid(int $userid, int $placeaid, int $aidsource
             . "without affecting the original course, and will ensure your student records are housed in your own "
             . "$safeInstall course.</p>";
         if (count($othercourses) > 0 && !$blockLTICopyOfCopies) {
-            echo "<ul class=\"nomark\"><li><input name=\"docoursecopy\" type=\"radio\" value=\"makecopy\" checked /> Create a copy of the original course (ID $aidsourcecid) on $safeInstall</li>";
-            echo '<li><input name="docoursecopy" type="radio" value="copyother" /> Create a copy of another course: <select name="othercoursecid">';
+            echo "<ul class=\"nomark\"><li><label><input name=\"docoursecopy\" type=\"radio\" value=\"makecopy\" checked /> Create a copy of the original course (ID $aidsourcecid) on $safeInstall</label></li>";
+            echo '<li><label id="copyotherlabel"><input name="docoursecopy" type="radio" value="copyother" /> Create a copy of another course: </label><select name="othercoursecid" aria-labelledby="copyotherlabel">';
             foreach ($othercourses as $k => $v) {
                 echo '<option value="' . $k . '">' . Sanitize::encodeStringForDisplay($v . ' (Course ID ' . $k . ')') . '</option>';
             }
@@ -449,7 +449,7 @@ function lti11_connect_course_for_aid(int $userid, int $placeaid, int $aidsource
         }
         if ($sourceUIver == 1) {
             if (!empty($CFG['assess_upgrade_optout'])) {
-                echo '<p><input type="checkbox" name="usenewassess" value="1" checked /> Use new assessment interface (only applies if copying)</p>';
+                echo '<p><label><input type="checkbox" name="usenewassess" value="1" checked /> Use new assessment interface (only applies if copying)</label></p>';
             } else {
                 echo '<input type="hidden" name="usenewassess" value="1">';
             }

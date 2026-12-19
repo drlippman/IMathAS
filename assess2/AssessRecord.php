@@ -4699,6 +4699,7 @@ class AssessRecord
           $qrefarr = array_flip($GLOBALS['choicesdata'][$partref][0]);
           $outptarr = array();
           foreach ($pts as $k=>$ptval) {
+            if (!isset($qrefarr[$k])) { continue; }
             $outptarr[$qrefarr[$k]] = ($ptval=="") ? "" : ($GLOBALS['choicesdata'][$partref][1][$ptval] ?? $ptval);
           }
           ksort($outptarr);
