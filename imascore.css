@@ -621,6 +621,18 @@ span.left {
     overflow: visible;
     color: #000;
 }
+button.drawmodebtn:not(.sr-only),
+button.drawmodebtn.showonfocus:focus,
+button.drawmodebtn.showonfocus:active {
+    padding: 2px;
+    line-height: 0;
+    border: 1px solid #ccc;
+}
+button.drawmodebtn.sr-only:not(:focus):not(:active) {
+    background: transparent;
+    margin: 0;
+    clip-path: inset(50%);
+}
 
 br.form {
 	clear: left;

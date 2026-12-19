@@ -837,8 +837,13 @@ function setupDraw(qn) {
         }
       }
     });
-    $("#qnwrap"+qn+" .drawcanvas").before($('<span>', {class: 'sr-only', text: _('If you are using a screenreader, you should enable the keyboard drawing entry alternative in user preferences')}));
+    if (document.getElementById('drawdual'+qn) === null) {
+      $("#qnwrap"+qn+" .drawcanvas").before($('<span>', {class: 'sr-only', text: _('If you are using a screenreader, you should enable the keyboard drawing entry alternative in user preferences')}));
+    }
   }
+  $("#drawdual"+qn+" .drawmodebtn").off("click.drawmode").on("click.drawmode", function() {
+    imathasDraw.toggleDualMode(qn);
+  });
   $("#qn"+qn).parent().find(".a11ydrawadd:not(.inited)").off("click.adda11ydraw").on("click.adda11ydraw", function(event) {
     var qn = event.target.getAttribute('data-qn');
     $(event.target).addClass("inited");
@@ -3530,6 +3535,11 @@ function qsbMaybeStart(entry) {
       disabled.push({ n: el.name, v: (el.type === 'radio' || el.type === 'checkbox') ? el.value : null });
     }
   });
+  var drawmode = null;
+  try {
+    var stored = window.localStorage.getItem('imathasdrawmode');
+    if (stored === 'kb' || stored === 'mouse') { drawmode = stored; }
+  } catch (e) {}
   qsbPost(entry, {
     type: 'init',
     qn: entry.qn,
@@ -3537,6 +3547,7 @@ function qsbMaybeStart(entry) {
     params: entry.params,
     enableMQ: !!entry.enableMQ,
     disabled: disabled,
+    drawmode: drawmode,
     // for resolving relative URLs only: no query string or hash, which can
     // carry ids (the student's uid on gradebook views)
     baseurl: window.location.origin + window.location.pathname,

@@ -30,6 +30,6 @@ div.nobreak {
 .headerwrapper {
 	display:none;
 }
-.drawtools {
+.drawtools, .drawmodebtn {
 	display:none;
 }

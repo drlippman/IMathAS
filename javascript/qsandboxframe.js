@@ -331,6 +331,9 @@
         return tinyInit.apply(this, arguments);
       };
     }
+    if (msg.drawmode === 'kb' || msg.drawmode === 'mouse') {
+      window.imathasDrawMode = msg.drawmode;
+    }
     window.imathasAssess.init(params, !!msg.enableMQ, qwrap);
 
     if (msg.remotemq) {

@@ -162,6 +162,16 @@ function clearcanvas(tarnum, overridedis) {
     if (targets[tarnum].type == 'canvas') {
         drawTarget();
     }
+    if (targets[tarnum].dual) {
+        // keyboard entry rows now match the (empty) canvas; also clear any leftover 6th typed-text section
+        $("#a11ydraw"+tarnum).empty();
+        updateA11yEmpty(tarnum);
+        targets[tarnum].a11ydirty = false;
+        if (targetOuts[tarnum] && targetOuts[tarnum].value !== '' && targetOuts[tarnum].value !== ';;;;;;;;') {
+            targetOuts[tarnum].value = ';;;;;;;;';
+            $(targetOuts[tarnum]).trigger("input").trigger("change");
+        }
+    }
 	curTarget = null;
 	curLine = null;
 	dragObj = null;
@@ -180,9 +190,11 @@ function clearlastline(tarnum) {
 
 function addA11yTarget(canvdata, thisdrawla, imgpath) {
 	var tarnum = canvdata[0];
+	// dual: canvas target already created by addTarget; this adds keyboard entry to it
+	var dual = !!canvdata[14];
 	var ansformats = canvdata[13].split(',');
     var vispreview = true;
-    if (ansformats[ansformats.length - 1] == 'noprev') {
+    if (!dual && ansformats[ansformats.length - 1] == 'noprev') {
         vispreview = false;
         ansformats.pop();
     }
@@ -212,6 +224,17 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
 			$(canvel).replaceWith(newdiv);
 		}
 	}
+    if (tarel) {
+        // Enter in a points field commits it (same as blur) without submitting
+        // the question or moving focus. Delegated to .a11ydrawpts so it covers
+        // rows added later without intercepting piecewise bound (.a11ybx) inputs.
+        $(tarel).off("keydown.a11ydraw").on("keydown.a11ydraw", "input.a11ydrawpts", function(ev) {
+            if (ev.key === 'Enter' && !ev.isComposing) {
+                ev.preventDefault();
+                updatea11ydraw(this, true);
+            }
+        });
+    }
     targetOuts[tarnum] = document.getElementById('qn'+tarnum);
     var activedraw = !!document.getElementById("a11ydrawnew"+tarnum);
     if (targetOuts[tarnum].disabled) {
@@ -220,12 +243,25 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
         }
         $(".a11ydrawadd[data-qn="+tarnum+"]").prop('disabled', true);
     }
-	targets[tarnum] = {type:'a11y', el: tarel, vispreview: vispreview, piecewise: piecewise, xmin: xmin, xmax: xmax, ymin: ymin, ymax: ymax, imgborder: imgborder, imgwidth: imgwidth, imgheight: imgheight};
-    if (vispreview) {
-        targets[tarnum].canv = document.getElementById("canvas"+tarnum);
-    } 
-	targets[tarnum].pixperx = (imgwidth - 2*imgborder)/(xmax-xmin);
-	targets[tarnum].pixpery = (ymin==ymax)?1:((imgheight - 2*imgborder)/(ymax-ymin));
+	if (dual) {
+		targets[tarnum].dual = true;
+		targets[tarnum].vispreview = true;
+		targets[tarnum].a11yel = tarel;
+		targets[tarnum].kbmode = false;
+		targets[tarnum].a11ydirty = false;
+	} else {
+		targets[tarnum] = {type:'a11y', el: tarel, a11yel: tarel, vispreview: vispreview, xmin: xmin, xmax: xmax, ymin: ymin, ymax: ymax, imgborder: imgborder, imgwidth: imgwidth, imgheight: imgheight};
+		if (vispreview) {
+			targets[tarnum].canv = document.getElementById("canvas"+tarnum);
+		}
+		targets[tarnum].pixperx = (imgwidth - 2*imgborder)/(xmax-xmin);
+		targets[tarnum].pixpery = (ymin==ymax)?1:((imgheight - 2*imgborder)/(ymax-ymin));
+	}
+	targets[tarnum].piecewise = piecewise;
+	// keyboard-entry conversions use these; they can differ from the canvas
+	// target's own ymin/pixpery for numberlines
+	targets[tarnum].aymin = ymin;
+	targets[tarnum].apixpery = (ymin==ymax)?1:((imgheight - 2*imgborder)/(ymax-ymin));
 	var afgroup;
 	targets[tarnum].isnumberline = (ansformats[0]=="numberline");
 	//massae ansformats array to account for default behaviors
@@ -352,6 +388,14 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
 	targets[tarnum].inputmodes = inputmodes;
 	targets[tarnum].selects = selects;
 	targets[tarnum].moderef = moderef;
+	// modes that can represent a drawn line (used to label canvas-drawn lines)
+	var linemodes = [];
+	for (var i=0;i<inputmodes.length;i++) {
+		if (inputmodes[i] < 1 && inputmodes[i] != 0.8 && inputmodes[i] != 0.9 && linemodes.indexOf(inputmodes[i]) == -1) {
+			linemodes.push(inputmodes[i]);
+		}
+	}
+	targets[tarnum].linemodes = linemodes;
 
 	//how can we restore what the student entered, if we're allowing
 	//things like (2/3, 0)?  Either we convert that to a decimal, or
@@ -361,32 +405,7 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
     //TODO:  Check if thisdrawla was defined
     if (activedraw || !vispreview) {
         if (thisdrawla == null && lines.hasOwnProperty(tarnum)) {
-            for (var i=0;i<lines[tarnum].length;i++) {
-                adda11ydraw(tarnum, 0, pixcoordstopointlist(lines[tarnum][i], tarnum));
-            }
-            for (var i=0;i<dots[tarnum].length;i++) {
-                adda11ydraw(tarnum, 1, pixcoordstopointlist(dots[tarnum][i], tarnum));
-            }
-            for (var i=0;i<odots[tarnum].length;i++) {
-                adda11ydraw(tarnum, 2, pixcoordstopointlist(odots[tarnum][i], tarnum));
-            }
-            for (var i=0;i<tplines[tarnum].length;i++) {
-                var tpvals = [];
-                for (var j=0;j<tplines[tarnum][i].length;j++) {
-                    tpvals.push(pixcoordstopointlist(tplines[tarnum][i][j], tarnum));
-                }
-                var boundstr = '';
-                if (tpIsBounded(tarnum, i)) {
-                    var dom = tplines[tarnum][i].dom, bparts = [];
-                    if (dom.l !== null) { bparts.push('l:' + dom.ls + ':' + pixxtocoord(dom.l, tarnum)); }
-                    if (dom.r !== null) { bparts.push('r:' + dom.rs + ':' + pixxtocoord(dom.r, tarnum)); }
-                    boundstr = bparts.join('|');
-                }
-                adda11ydraw(tarnum, tptypes[tarnum][i], tpvals.join(","), boundstr);
-            }
-            for (var i=0;i<ineqlines[tarnum].length;i++) {
-                adda11ydraw(tarnum, ineqtypes[tarnum][i], pixcoordstopointlist(ineqlines[tarnum][i][0], tarnum)+","+pixcoordstopointlist(ineqlines[tarnum][i][1], tarnum)+","+pixcoordstopointlist(ineqlines[tarnum][i][2], tarnum));
-            }
+            rebuildA11yRows(tarnum);
         } else if (thisdrawla != null) {
             for (var i=0;i<thisdrawla.length;i++) {
                 //format:  mode, "entered answer"[, "piecewise bounds"]
@@ -396,10 +415,126 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
             }
         }
     }
-    if (vispreview) {
+    updateA11yEmpty(tarnum);
+    if (dual) {
+        targets[tarnum].a11ydirty = false;
+        var wrap = document.getElementById("drawdual"+tarnum);
+        var startkb = (wrap && wrap.getAttribute('data-mode') === 'kb');
+        var stored = null;
+        try {
+            stored = window.localStorage.getItem('imathasdrawmode');
+        } catch (e) {}
+        if (!stored && typeof window.imathasDrawMode === 'string') {
+            stored = window.imathasDrawMode;
+        }
+        if (stored === 'kb') { startkb = true; }
+        else if (stored === 'mouse') { startkb = false; }
+        setDualMode(tarnum, startkb, false);
+    } else if (vispreview) {
         initBackground(targets[tarnum].canv, tarnum, imgpath, imgwidth, imgheight, true);
     }
 
+}
+
+/*
+  Rebuild the keyboard-entry rows from the arrays of drawn objects
+  (what the canvas tools produce).
+*/
+function rebuildA11yRows(tarnum) {
+	var thistarg = targets[tarnum];
+	var moderef = thistarg.moderef;
+	var lm = thistarg.linemodes;
+	$("#a11ydraw"+tarnum).empty();
+	updateA11yEmpty(tarnum);
+	var fmt = function(pts) {
+		return thistarg.isnumberline ? pixcoordstovalues(pts, tarnum) : pixcoordstopointlist(pts, tarnum);
+	};
+	var add = function(mode, val, bounds) {
+		if (moderef.hasOwnProperty(mode)) {
+			adda11ydraw(tarnum, mode, val, bounds);
+		}
+	};
+	for (var i=0;i<lines[tarnum].length;i++) {
+		var pts = lines[tarnum][i];
+		if (lm.length == 0 || pts.length < 2) { continue; }
+		var m = pts.linemode;
+		if (m === undefined || lm.indexOf(m) == -1) {
+			m = lm[0];
+		}
+		if (m == 0.5 && pts.length != 2) {
+			// segment mode can't hold this many points
+			m = lm.indexOf(0) != -1 ? 0 : (lm.indexOf(0.7) != -1 ? 0.7 : m);
+		}
+		add(m, fmt(pts));
+	}
+	for (var i=0;i<dots[tarnum].length;i++) {
+		add(1, fmt(dots[tarnum][i]));
+	}
+	for (var i=0;i<odots[tarnum].length;i++) {
+		add(2, fmt(odots[tarnum][i]));
+	}
+	for (var i=0;i<tplines[tarnum].length;i++) {
+		if (tplines[tarnum][i].length != tpModeN[tptypes[tarnum][i]]) { continue; } // incomplete
+		var boundstr = '';
+		if (tpIsBounded(tarnum, i)) {
+			var dom = tplines[tarnum][i].dom, bparts = [];
+			if (dom.l !== null) { bparts.push('l:' + dom.ls + ':' + pixxtocoord(dom.l, tarnum)); }
+			if (dom.r !== null) { bparts.push('r:' + dom.rs + ':' + pixxtocoord(dom.r, tarnum)); }
+			boundstr = bparts.join('|');
+		}
+		add(tptypes[tarnum][i], fmt(tplines[tarnum][i]), boundstr);
+	}
+	for (var i=0;i<ineqlines[tarnum].length;i++) {
+		if (ineqlines[tarnum][i].length < 3) { continue; } // incomplete
+		add(ineqtypes[tarnum][i], fmt(ineqlines[tarnum][i]));
+	}
+	thistarg.a11ydirty = false;
+}
+
+/*
+  Switch a combined (dual) drawing item between mouse and keyboard entry.
+  userinit is true when triggered by the student, rather than at setup
+*/
+function setDualMode(tarnum, kb, userinit) {
+	var t = targets[tarnum];
+	if (!t || !t.dual) { return; }
+	if (kb && !t.kbmode && t.a11ydirty) {
+		rebuildA11yRows(tarnum);
+	}
+	if (kb) {
+		// abandon anything half-drawn with the mouse
+		curLine = null; curTPcurve = null; curIneqcurve = null; dragObj = null; epHover = null;
+		if (curTarget == tarnum) { curTarget = null; }
+	}
+	t.kbmode = kb;
+	var wrap = $("#drawdual"+tarnum);
+	wrap.attr('data-mode', kb ? 'kb' : 'mouse');
+	wrap.find('.drawmouse').prop('hidden', kb);
+	wrap.find('.drawkb').prop('hidden', !kb);
+	var btn = wrap.find('.drawmodebtn');
+	var btnlabel = kb ? _('Switch to mouse drawing') : _('Switch to keyboard entry');
+	btn.attr({'aria-label': btnlabel, title: btnlabel});
+	btn.find('img').attr('src', kb ? btn.attr('data-mouseicon') : btn.attr('data-kbicon'));
+	// in mouse mode the button is visually hidden until focused
+	btn.toggleClass('sr-only showonfocus', !kb);
+	if (userinit) {
+		try { window.localStorage.setItem('imathasdrawmode', kb ? 'kb' : 'mouse'); } catch (e) {}
+		// redraw canvas so mouse control handles hide in keyboard mode and show in mouse mode
+		var oldCur = curTarget;
+		curTarget = tarnum;
+		drawTarget(null, null, true);
+		curTarget = oldCur;
+		setariastatus(kb ? _('Switched to keyboard entry') : _('Switched to mouse drawing'));
+		if (kb) {
+			var first = wrap.find('.a11ydrawrow input').first();
+			if (first.length) { first.focus(); } else { $("#a11ydrawnew"+tarnum).focus(); }
+		}
+	}
+}
+function toggleDualMode(tarnum) {
+	if (targets[tarnum] && targets[tarnum].dual) {
+		setDualMode(tarnum, !targets[tarnum].kbmode, true);
+	}
 }
 
 function adda11ydraw(tarnum,initmode,defval,defbounds) {
@@ -408,21 +543,21 @@ function adda11ydraw(tarnum,initmode,defval,defbounds) {
 		? document.getElementById("a11ydrawnew"+tarnum).value : initmode;
 	var val = defval || "";
     var afgroup = thistarg.afgroup;
-    var n = thistarg.el.getElementsByTagName("li").length+1;
+    var n = thistarg.a11yel.getElementsByTagName("li").length+1;
     var disabled = targetOuts[tarnum].disabled ? ' disabled ' : '';
     var numname = '<span class="sr-only draweln">'+_('Drawing element ') + n + '</span>';
     html = numname;
     html += thistarg.moderef[mode].descr + '.<br/>';
 	html += '<label><span class="a11ydrawinstr"></span><br/>';
     html += '<input type="text" class="a11ydrawpts" data-n="'+thistarg.moderef[mode].inN+'" ' + disabled;
-    html += 'onblur="imathasDraw.updatea11ydraw(this)" ';
-    html += 'onkeydown="if(event.key===\'Enter\'){event.preventDefault();imathasDraw.updatea11ydraw(this,true);}"/></label>';
+    html += 'onblur="imathasDraw.updatea11ydraw(this)"/></label>';
 	html += '<button type="button" class="imgbutton" onclick="imathasDraw.removea11ydraw(this)"' + disabled + '>';
 	html += _("Remove")+' '+numname+'</button>';
 	var li = $("<li>", {class:"a11ydrawrow", "data-mode":mode}).html(html);
 	// val is a saved student answer: set it as a value, never as markup
 	li.find("input.a11ydrawpts").val(val);
-	$(thistarg.el).append(li);
+	$(thistarg.a11yel).append(li);
+	updateA11yEmpty(tarnum);
 	li.find(".a11ydrawinstr").text(thistarg.moderef[mode].input);
 	if (thistarg.piecewise && tpPiecewiseTypes.hasOwnProperty(mode)) {
 		var addbtn = $("<button>", {type: "button", class: "a11yaddbound", text: _("Add bound")})
@@ -484,7 +619,7 @@ function adda11ybound(li, tarnum, side, style, xval, dofocus) {
 	stylesel.on('change', function() { updatea11ybound(row); });
 	xin.on('blur', function() { updatea11ybound(row); });
 	xin.on('keydown', function(event) {
-		if (event.key === 'Enter') {
+		if (event.key === 'Enter' && !event.isComposing) {
 			event.preventDefault();
 			updatea11ybound(row, true);
 		}
@@ -593,7 +728,7 @@ function readA11yBounds(li, tarnum, tpidx) {
 			} else {
 				dom[res.side] = res.xp;
 				dom[res.side+'s'] = res.style;
-				res.yv = Math.round(((thistarg.imgheight - yp - thistarg.imgborder)/thistarg.pixpery + thistarg.ymin)*100)/100;
+				res.yv = Math.round(((thistarg.imgheight - yp - thistarg.imgborder)/thistarg.apixpery + thistarg.aymin)*100)/100;
 			}
 		}
 		$(vals[k][0]).data('bres', res);
@@ -614,10 +749,19 @@ function showA11yBoundErrors(tarnum) {
 	});
 }
 
+// show "no elements" message only while the keyboard-entry list is empty
+function updateA11yEmpty(tarnum) {
+	var ul = document.getElementById("a11ydraw"+tarnum);
+	if (ul) {
+		$(ul).next('.empty-state').prop('hidden', ul.children.length > 0);
+	}
+}
+
 function removea11ydraw(el) {
     setariastatus(_('Removed drawing element'));
     var ul = $(el).closest("ul");
     $(el).parent().remove();
+    updateA11yEmpty(ul.attr("id").substring(8));
     ul.find("li").each(function(i,el) {
         var numname = _('Drawing element ') + (i+1);
         $(el).find(".draweln").html(numname);
@@ -684,6 +828,7 @@ function updatea11ydraw(el, fromEnter) {
 
 	encodea11ydraw(qn);
 }
+// vals is a point [x,y] or a list of points; returns "(x,y)" or "(x,y),(x,y),..."
 function pixcoordstopointlist(vals,tarnum) {
 	var thistarg = targets[tarnum];
 	if (Array.isArray(vals[0])) {
@@ -692,7 +837,7 @@ function pixcoordstopointlist(vals,tarnum) {
 	}
 	var x,y;
 	x = (vals[0] - thistarg.imgborder)/thistarg.pixperx + thistarg.xmin;
-	y = (thistarg.imgheight - vals[1] - thistarg.imgborder)/thistarg.pixpery + thistarg.ymin;
+	y = (thistarg.imgheight - vals[1] - thistarg.imgborder)/thistarg.apixpery + thistarg.aymin;
 	x = Math.round(x*100)/100;
 	y = Math.round(y*100)/100;
 	return "("+x+","+y+")";
@@ -700,6 +845,17 @@ function pixcoordstopointlist(vals,tarnum) {
 function pixxtocoord(xp, tarnum) {
 	var thistarg = targets[tarnum];
 	return Math.round(((xp - thistarg.imgborder)/thistarg.pixperx + thistarg.xmin)*100)/100;
+}
+// numberlines: vals is a point or list of points; returns "x" or "x1,x2,..."
+function pixcoordstovalues(vals,tarnum) {
+	var thistarg = targets[tarnum];
+	if (!Array.isArray(vals[0])) { vals = [vals]; }
+	var out = [];
+	for (var i=0; i<vals.length; i++) {
+		var x = (vals[i][0] - thistarg.imgborder)/thistarg.pixperx + thistarg.xmin;
+		out.push(Math.round(x*100)/100);
+	}
+	return out.join(",");
 }
 function encodea11ydraw(qn) {
     if (typeof qn == 'undefined') {
@@ -709,7 +865,9 @@ function encodea11ydraw(qn) {
 	for (var tarnum in targets) {  
         if (qn > -1 && qn != tarnum) { continue; }
         var thistarg = targets[tarnum];
-        if (thistarg.type != 'a11y') { continue; }
+        // dual targets only encode from the keyboard rows while in keyboard mode;
+        // otherwise the rows may be stale vs the canvas
+        if (thistarg.type != 'a11y' && !(thistarg.dual && thistarg.kbmode)) { continue; }
         if (qn > -1 && qn == tarnum) {
             curTarget = tarnum;
         }
@@ -742,7 +900,7 @@ function encodea11ydraw(qn) {
 			var outptsraw = [];
 			if (targets[tarnum].isnumberline && !input.match(/\(/)) {
 				// numberline list of values
-				var yorig = thistarg.imgheight - (0 - thistarg.ymin)*thistarg.pixpery - thistarg.imgborder;
+				var yorig = thistarg.imgheight - (0 - thistarg.aymin)*thistarg.apixpery - thistarg.imgborder;
 				input = input.split(/\s*,\s*/);
 				for (var i=0;i<input.length;i+=1) {
 					if (input[i] === 'oo') {
@@ -790,7 +948,7 @@ function encodea11ydraw(qn) {
 						input[i] = NaN;
 					}
 					input[i-1] = (input[i-1] - thistarg.xmin)*thistarg.pixperx + thistarg.imgborder;
-					input[i] = thistarg.imgheight - (input[i] - thistarg.ymin)*thistarg.pixpery - thistarg.imgborder;
+					input[i] = thistarg.imgheight - (input[i] - thistarg.aymin)*thistarg.apixpery - thistarg.imgborder;
 					outpts.push(Math.round(input[i-1])+','+Math.round(input[i]));
 					outptsraw.push([input[i-1], input[i]]);
 				}
@@ -806,6 +964,7 @@ function encodea11ydraw(qn) {
                 odots[tarnum].push(outptsraw);
 			} else if (mode<1) {
 				enclines.push('('+outpts.join('),(')+')');
+                outptsraw.linemode = parseFloat(mode);
                 lines[tarnum].push(outptsraw);
 			} else if (mode>=4 && mode<10) {
                 tplines[tarnum].push(outptsraw);
@@ -837,7 +996,7 @@ function encodea11ydraw(qn) {
     curTarget = oldCurTarget;
 }
 
-function addTarget(tarnum,target,imgpath,formel,xmin,xmax,ymin,ymax,imgborder,imgwidth,imgheight,defmode,dotline,locky,snaptogrid) {
+function addTarget(tarnum,target,imgpath,formel,xmin,xmax,ymin,ymax,imgborder,imgwidth,imgheight,defmode,dotline,locky,snaptogrid,skipencode) {
 	var tarel = document.getElementById(target);
 
 	if ($(tarel).is(":hidden")) {
@@ -879,7 +1038,7 @@ function addTarget(tarnum,target,imgpath,formel,xmin,xmax,ymin,ymax,imgborder,im
 		drawstyle[tarnum] = 0;
 	}
     drawlocky[tarnum] = locky;
-	initBackground(tarel, tarnum, imgpath, imgwidth, imgheight, false);
+	initBackground(tarel, tarnum, imgpath, imgwidth, imgheight, !!skipencode);
 }
 
 function initBackground(tarel, tarnum, imgpath, imgwidth, imgheight, skipencode) {
@@ -1309,7 +1468,7 @@ function drawTarget(x,y,skipencode) {
 
 	for (var i=0;i<tplines[curTarget].length; i++) {
 		//draw control points
-		if ((tptypes[curTarget][i]==targets[curTarget].mode || targets[curTarget].mode==-1) && tpModeN[tptypes[curTarget][i]] > 1) {
+		if (!targets[curTarget].kbmode && (tptypes[curTarget][i]==targets[curTarget].mode || targets[curTarget].mode==-1) && tpModeN[tptypes[curTarget][i]] > 1) {
 			ctx.fillStyle = "rgb(255,0,0)";
 			for (var j=0; j<tplines[curTarget][i].length; j++) {
 				ctx.fillRect(tplines[curTarget][i][j][0]-3,tplines[curTarget][i][j][1]-3,6,6);
@@ -2488,7 +2647,7 @@ function drawTPEndpoints(ctx) {
 	ctx.save();
 	ctx.lineWidth = 2;
 	ctx.strokeStyle = "rgb(0,0,255)";
-	var showcontrols = isEndpointMode(targets[curTarget].mode);
+	var showcontrols = !targets[curTarget].kbmode && isEndpointMode(targets[curTarget].mode);
 	for (var i=0; i<tplines[curTarget].length; i++) {
 		if (!tpIsBounded(curTarget, i)) { continue; }
 		var dom = tplines[curTarget][i].dom;
@@ -2753,7 +2912,15 @@ function encodeDraw() {
 		}
 	}
 	out += tpineqout.join(",");
-	if (targetOuts[curTarget].value != out) {
+	var curval = targetOuts[curTarget].value;
+	if (targets[curTarget].dual && curval.split(';;').slice(0,5).join(';;') == out) {
+		// only the typed-text section differs; nothing changed on canvas
+		return;
+	}
+	if (curval != out) {
+		if (targets[curTarget].dual) {
+			targets[curTarget].a11ydirty = true;
+		}
 		var dochange = (targetOuts[curTarget].value != '' || out != ';;;;;;;;');
 		targetOuts[curTarget].value = out;
 		if (dochange) {
@@ -2790,7 +2957,7 @@ function drawMouseDown(ev) {
 	//see if mouse click is inside a target; if so, select it (unless currently in a line from another target)
 	if (curTarget==null || (curLine==null && curTPcurve==null && curIneqcurve==null)) {
 		for (i in targets) {
-			if ($(targets[i].el).is(':hidden') || targets[i].type != 'canvas') {continue;} // skip hidden
+			if ($(targets[i].el).is(':hidden') || targets[i].type != 'canvas' || targets[i].kbmode) {continue;} // skip hidden
 			var tarelpos = getPosition(targets[i].el);
 			if (tarelpos.x<mousePos.x && (tarelpos.x+targets[i].width>mousePos.x) &&
 				tarelpos.y<mousePos.y && (tarelpos.y+targets[i].height>mousePos.y) &&
@@ -2856,6 +3023,7 @@ function drawMouseDown(ev) {
 					if (curLine==null) { //start new line
 						lines[curTarget].push([[mouseOff.x,mouseOff.y]]);
 						curLine = lines[curTarget].length-1;
+						lines[curTarget][curLine].linemode = parseFloat(targets[curTarget].mode);
 					} else {//in existing line
 						lines[curTarget][curLine].push([mouseOff.x,mouseOff.y]);
 					}
@@ -2863,6 +3031,7 @@ function drawMouseDown(ev) {
 					if (curLine==null) { //start new line
 						lines[curTarget].push([[mouseOff.x,mouseOff.y]]);
 						curLine = lines[curTarget].length-1;
+						lines[curTarget][curLine].linemode = 0.5;
 					} else {//in existing line
 						lines[curTarget][curLine].push([mouseOff.x,mouseOff.y]);
 						curLine = null;
@@ -3272,7 +3441,7 @@ function drawMouseMove(ev) {
 	//document.getElementById("ans0-0").innerHTML = dragObj + ';' + curTPcurve;
 	//if (curTarget==null) {
 		for (i in targets) {
-			if ($(targets[i].el).is(':hidden') || targets[i].type != 'canvas') {continue;} // skip hidden
+			if ($(targets[i].el).is(':hidden') || targets[i].type != 'canvas' || targets[i].kbmode) {continue;} // skip hidden
 			var tarelpos = getPosition(targets[i].el);
 			if (tarelpos.x<mousePos.x && (tarelpos.x+targets[i].width>mousePos.x) &&
 				tarelpos.y<mousePos.y && (tarelpos.y+targets[i].height>mousePos.y) &&
@@ -3627,7 +3796,11 @@ function initCanvases(k) {
             } else if (canvases[i][1] !== '') {
                 bgpath = imasroot+'/filter/graph/imgs/'+canvases[i][1];
             }
-			if (canvases[i][13] !== '') {
+			if (canvases[i][14]) {
+				// combined mouse + keyboard entry
+				addTarget(canvases[i][0],'canvas'+canvases[i][0],bgpath,'qn'+canvases[i][0],canvases[i][2],canvases[i][3],canvases[i][4],canvases[i][5],canvases[i][6],canvases[i][7],canvases[i][8],canvases[i][9],canvases[i][10],canvases[i][11],canvases[i][12],true);
+				addA11yTarget(canvases[i], thisdrawla, bgpath);
+			} else if (canvases[i][13] !== '') {
 				addA11yTarget(canvases[i], thisdrawla, bgpath);
 			} else {
 				addTarget(canvases[i][0],'canvas'+canvases[i][0],bgpath,'qn'+canvases[i][0],canvases[i][2],canvases[i][3],canvases[i][4],canvases[i][5],canvases[i][6],canvases[i][7],canvases[i][8],canvases[i][9],canvases[i][10],canvases[i][11],canvases[i][12]);
@@ -3936,6 +4109,7 @@ var drawexport = {
 	addnormslider:addnormslider,
 	chgnormtype:chgnormtype,
 	adda11ydraw:adda11ydraw,
+	toggleDualMode:toggleDualMode,
 	changea11ydraw:changea11ydraw,
 	encodea11ydraw:encodea11ydraw,
 	updatea11ydraw:updatea11ydraw,

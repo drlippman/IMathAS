@@ -212,7 +212,13 @@ class DrawingAnswerBox implements AnswerBox
                 $settings[7] = $newheight;
             }
         }
-        if ($_SESSION['userprefs']['drawentry'] == 1 && $_SESSION['graphdisp'] == 0) {
+        $livepoll = isset($GLOBALS['capturedrawinit']);
+        // Combined mouse + keyboard entry (switchable client-side), except in
+        // livepoll, and when graphs are text-only (then keyboard entry only).
+        $dual = !$livepoll && $_SESSION['graphdisp'] > 0;
+        $kbonly = !$livepoll && $_SESSION['graphdisp'] == 0;
+        $startkb = (($_SESSION['userprefs']['drawentry'] ?? 1) == 0);
+        if ($livepoll && $_SESSION['userprefs']['drawentry'] == 1 && $_SESSION['graphdisp'] == 0) {
             //can't imagine why someone would pick this, but if they do, need to set graphdisp to 2 temporarily
             $revertgraphdisp = true;
             $_SESSION['graphdisp'] = 2;
@@ -260,7 +266,14 @@ class DrawingAnswerBox implements AnswerBox
         } else {
             $out .= '<p class="sr-only">' . $this->answerBoxParams->getQuestionIdentifierString() .
                 (!empty($readerlabel) ? ' ' . Sanitize::encodeStringForDisplay($readerlabel) : '') . '</p>';
-            if ($_SESSION['userprefs']['drawentry'] == 0) { //accessible entry
+            if ($dual) {
+                // must be captured before the toolbar code below modifies $answerformat
+                $a11yinfo = implode(',', $answerformat);
+                if ($piecewise) {
+                    $a11yinfo .= ',piecewise';
+                }
+            }
+            if ($kbonly || ($livepoll && $_SESSION['userprefs']['drawentry'] == 0)) { //accessible entry
                 $def = 0;
                 $a11yinfo = implode(',', $answerformat);
                 if ($piecewise) {
@@ -279,7 +292,7 @@ class DrawingAnswerBox implements AnswerBox
                         $_SESSION['graphdisp'] = 0;
                         $graphwindow = showplot($background, $origxmin, $settings[1], $origymin, $settings[3], $sclinglbl, $sclinggrid, $settings[6], $settings[7]);
                         $_SESSION['graphdisp'] = $tempgraphdisp;
-                        $out .= '<div class="sr-only">' . $graphwindow . '</div>';
+                        $out .= '<div class="sr-only">' . Sanitize::outgoingHtml($graphwindow) . '</div>';
                     }
                     $out .= '<div class="drawcanvas" style="position:relative;width:' . $settings[6] . 'px;height:' . $settings[7] . 'px">';
                     $out .= '<div class="canvasbg" style="position:absolute;top:0px;left:0px;">' . $plot . '</div>';
@@ -303,6 +316,17 @@ class DrawingAnswerBox implements AnswerBox
                 }
                 
             } else {
+                if ($dual) {
+                    $out .= '<div class="drawdual" id="drawdual' . $qn . '" data-mode="' . ($startkb ? 'kb' : 'mouse') . '">';
+                    if (empty($background)) {
+                        // empty background isn't explorable, so force generation of text alternative in sr-only
+                        $tempgraphdisp = $_SESSION['graphdisp'];
+                        $_SESSION['graphdisp'] = 0;
+                        $graphwindow = showplot($background, $origxmin, $settings[1], $origymin, $settings[3], $sclinglbl, $sclinggrid, $settings[6], $settings[7]);
+                        $_SESSION['graphdisp'] = $tempgraphdisp;
+                        $out .= '<div class="sr-only">' . Sanitize::outgoingHtml($graphwindow) . '</div>';
+                    }
+                }
                 $plot = str_replace('<embed', '<embed data-nomag=1', $plot); //hide mag
                 //overlay canvas over SVG.
                 $out .= '<div class="drawcanvas" style="position:relative;width:' . $settings[6] . 'px;height:' . $settings[7] . 'px">';
@@ -311,6 +335,22 @@ class DrawingAnswerBox implements AnswerBox
                 $out .= "<canvas id=\"canvas$qn\" width=\"{$settings[6]}\" height=\"{$settings[7]}\"></canvas>";
                 $out .= '</div></div>';
 
+                if ($dual) {
+                    // bar holds the mode toggle (always visible) and the mouse toolbar
+                    $kbicon = $staticroot . '/img/drawkb.svg';
+                    $mouseicon = $staticroot . '/img/drawmouse.svg';
+                    $btnlabel = $startkb ? _('Switch to mouse drawing') : _('Switch to keyboard entry');
+                    $btnclass = $startkb ? '' : ' sr-only showonfocus';
+                    $out .= '<div class="drawbar" style="display:flex;align-items:center;gap:8px">';
+                    $out .= '<button type="button" class="drawmodebtn' . $btnclass . '" data-qn="' . $qn . '"' .
+                        ' data-kbicon="' . Sanitize::encodeStringForDisplay($kbicon) . '"' .
+                        ' data-mouseicon="' . Sanitize::encodeStringForDisplay($mouseicon) . '"' .
+                        ' aria-label="' . Sanitize::encodeStringForDisplay($btnlabel) . '"' .
+                        ' title="' . Sanitize::encodeStringForDisplay($btnlabel) . '">' .
+                        '<img src="' . Sanitize::encodeStringForDisplay($startkb ? $mouseicon : $kbicon) . '" alt="" width="20" height="20"/></button>';
+                    // toolbar is mouse-only, so hide it from screenreaders
+                    $out .= '<div class="drawmouse" aria-hidden="true"' . ($startkb ? ' hidden' : '') . '>';
+                }
                 $out .= "<div><span id=\"drawtools$qn\" class=\"drawtools\">";
                 $out .= "<span data-drawaction=\"clearcanvas\" data-qn=\"$qn\">" . _('Clear All') . "</span> ";
                 //if ($answerformat[0]=='freehand' && count($answerformat)==1) {
@@ -612,6 +652,17 @@ class DrawingAnswerBox implements AnswerBox
                     $out .= "<span data-drawaction=\"settool\" data-qn=\"$qn\" data-val=\"-1\">" . _('Eraser') . "</span>";
                 }
                 $out .= '</span></div>';
+                if ($dual) {
+                    $out .= '</div></div>'; // .drawmouse, .drawbar
+                    $out .= '<div class="drawkb"' . ($startkb ? '' : ' hidden') . '>';
+                    $out .= '<p tabindex="-1">' . _('Elements to draw:') . '</p>';
+                    $out .= '<ul class="a11ydraw" id="a11ydraw' . $qn . '"></ul>';
+                    $out .= '<p class="empty-state">' . _('No elements have been added yet') . '</p>';
+                    $out .= '<p><label>' . _('Add new drawing element');
+                    $out .= ': <select id="a11ydrawnew' . $qn . '"></select></label> ';
+                    $out .= '<button type="button" class="a11ydrawadd" data-qn="' . $qn . '">' . _('Add') . '</button></p>';
+                    $out .= '</div></div>'; // .drawkb, .drawdual
+                }
             }
             //fix la's that were encoded incorrectly
             $la = str_replace(',,', ',', $la);
@@ -629,6 +680,9 @@ class DrawingAnswerBox implements AnswerBox
 
             $settings = array_map('floatval', $settings);
             $params['canvas'] = [$qn, $bg, $settings[0], $settings[1], $settings[2], $settings[3], 5, $settings[6], $settings[7], $def, $dotline, $locky, $snaptogrid, $a11yinfo];
+            if ($dual) {
+                $params['canvas'][] = 1; // flag combined mouse/keyboard entry
+            }
 
             $out .= '<input ' .
             Sanitize::generateAttributeString($attributes) .
