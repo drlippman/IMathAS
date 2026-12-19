@@ -6,6 +6,12 @@ require_once __DIR__ . "/reqscorefuncs.php";
 require_once __DIR__ . "/courselinkinc.php";
 require_once __DIR__ . "/sectiondates.php";
 
+// This file may be included from inside a function (e.g. lti11/placement.php),
+// so bind these to the real globals rather than the includer's local scope.
+global $CFG, $reqscoretrack, $categoryassessmenttrack, $posttoforumtrack, $forumtrack,
+    $qrubrictrack, $frubrictrack, $assessnewid, $exttooltrack, $itemtypemap,
+    $autoexcusetrack, $blockidmap, $replacebyarr, $removewithdrawn;
+
 //boost operation time
 
 //Look to see if a hook file is defined, and include if it is
