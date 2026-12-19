@@ -1686,6 +1686,11 @@ function formatMathParseError(errCode, errToken, format, allowVars, docomplex) {
   switch (errCode) {
     case 'empty':
       return '';
+    case 'unknown_func':
+      if (allowVars) {
+        return _('Check your variables and function names - you might be using an incorrect variable or unrecognized function');
+      }
+      return _('Unrecognized function name');
     case 'unknown_word':
       if (allowVars) {
         return _('Check your variables - you might be using an incorrect one');
@@ -2881,25 +2886,40 @@ function syntaxcheckexpr(str,format,vl) {
 		  addErr(errs, _('Use function notation: write $1 instead of $2', errstuff[1]+"("+errstuff[2]+")", errstuff[0]));
 	  }
 	  if (vl) {
+      var cleaned = str.replace(/repvars\d+/g,'');
+      var rem, checkWord;
       if (format.match(/casesensitivevars/)) {
         var reglist = 'degree|arc|arg|ar|sqrt|root|ln|log|exp|sinh|cosh|tanh|sech|csch|coth|sin|cos|tan|sec|csc|cot|abs|pi|sign|DNE|e|oo'.split('|');
         reglist.sort(function(x,y) { return y.length - x.length});
         let reg1 = new RegExp("("+reglist.join('|')+")", "ig");
-        var reglist = vl.split('|');
-        reglist.sort(function(x,y) { return y.length - x.length});
-        let reg2 = new RegExp("("+reglist.join('|')+")", "g");
-        if (str.replace(/repvars\d+/g,'').replace(reg1,'').replace(reg2,'').match(/[a-zA-Z]/)) {
-          addErr(errs, _('Check your variables - you might be using an incorrect one'));
-        }
+        var varlist = vl.split('|');
+        varlist.sort(function(x,y) { return y.length - x.length});
+        let reg2 = new RegExp("("+varlist.join('|')+")", "g");
+        checkWord = function(s) { return s.replace(reg1,'').replace(reg2,''); };
+        rem = checkWord(cleaned);
       } else {
         var reglist = 'degree|arc|arg|ar|sqrt|root|ln|log|exp|sinh|cosh|tanh|sech|csch|coth|sin|cos|tan|sec|csc|cot|abs|pi|sign|DNE|e|oo'.split('|').concat(vl.split('|'));
         reglist.sort(function(x,y) { return y.length - x.length});
-	  	  let reg = new RegExp("("+reglist.join('|')+")", "ig");
-        if (str.replace(/repvars\d+/g,'').replace(reg,'').match(/[a-zA-Z]/)) {
+        let reg = new RegExp("("+reglist.join('|')+")", "ig");
+        checkWord = function(s) { return s.replace(reg,''); };
+        rem = checkWord(cleaned);
+      }
+      if (rem.match(/[a-zA-Z]/)) {
+        var hasUnknownFunc = false;
+        var fnRe = /([a-zA-Z]{2,})\s*\(/g;
+        var fnMatch;
+        while ((fnMatch = fnRe.exec(cleaned)) !== null) {
+          if (checkWord(fnMatch[1]).match(/[a-zA-Z]/)) {
+            hasUnknownFunc = true;
+            break;
+          }
+        }
+        if (hasUnknownFunc) {
+          addErr(errs, _('Check your variables and function names - you might be using an incorrect variable or unrecognized function'));
+        } else {
           addErr(errs, _('Check your variables - you might be using an incorrect one'));
         }
       }
-      
 	  }
 	  if ((str.match(/\|/g)||[]).length>2) {
 	  	  var regex = /\|.*?\|\s*(.|$)/g;

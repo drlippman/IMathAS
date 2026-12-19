@@ -527,7 +527,11 @@ MathParser.prototype.tokenize = function (str) {
       }
       if (/[a-zA-Z]/.test(c)) {
         var wordMatch = str.substring(n).match(/^[a-zA-Z]+/);
-        throw makeMathError('Don\'t know how to handle symbol: ' + c, 'unknown_word', wordMatch ? wordMatch[0] : c);
+        var word = wordMatch ? wordMatch[0] : c;
+        if (word.length >= 2 && /^\s*\(/.test(str.substring(n + word.length))) {
+          throw makeMathError('Unknown function: ' + word, 'unknown_func', word);
+        }
+        throw makeMathError('Don\'t know how to handle symbol: ' + c, 'unknown_word', word);
       }
       throw makeMathError('Don\'t know how to handle symbol: ' + c, 'unknown_symbol', c);
     }
