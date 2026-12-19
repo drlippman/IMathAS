@@ -202,8 +202,8 @@ if ($overwriteBody==1) {
       echo '</span>';
 
       echo '<span class="column">';
-      echo '<a href="exportlib.php?cid=admin">',_('Export Libraries'),'</a><br/>';
-      echo '<a href="listdiag.php">',_('Diagnostics'),'</a> ';
+      echo '<a href="listdiag.php">',_('Diagnostics'),'</a> <br/> ';
+      echo '<a href="forms.php?action=findstudent">',_('Find Student'),'</a>';
       echo '</span>';
 
       echo '<span class="column">';
@@ -212,10 +212,6 @@ if ($overwriteBody==1) {
       	      echo '<br/><a href="../util/batchcreateinstr.php?from=admin">'._('Batch Add Instructors').'</a>';
       }
       echo '</span>';
-      echo '<span class="column">';
-      echo '<a href="forms.php?action=findstudent">',_('Find Student'),'</a>';
-      echo '</span>';
-
       echo '<div class=clear></div></div>';
     }
     if ($page=='pickuser') {
