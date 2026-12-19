@@ -474,7 +474,12 @@ class QuestionHtmlGenerator
          * (noSandbox, like a question copied into a message).
          */
         $useSandbox = false;
-        if ($stripScripts && $allowScripts && !$printFormat && !$isbareprint &&
+        $skipSanitize = $isbareprint || $this->questionParams->getNoSanitize();
+        if ($skipSanitize) {
+            // caller isolates the output itself (e.g. printlayoutbare iframe or
+            // printlayoutword inert parser/Weavon), so keep raw HTML (<svg>, <math>)
+            $stripScripts = false;
+        } else if ($stripScripts && $allowScripts && !$printFormat &&
             !$this->questionParams->getNoSandbox()
         ) {
             $useSandbox = $this->usesScripts([$toevalqtxt, $toevalsoln]) ||
@@ -972,8 +977,8 @@ class QuestionHtmlGenerator
             }
         } else {
             // scope CSS, or remove it if not allowed
-            $evaledqtext = $this->scopeStyleBlocks($evaledqtext, $thisq, $allowStyles, !$useSandbox);
-            $evaledsoln = $this->scopeStyleBlocks($evaledsoln, $thisq, $allowStyles, !$useSandbox);
+            $evaledqtext = $this->scopeStyleBlocks($evaledqtext, $thisq, $allowStyles, !$useSandbox, $skipSanitize);
+            $evaledsoln = $this->scopeStyleBlocks($evaledsoln, $thisq, $allowStyles, !$useSandbox, $skipSanitize);
         }
 
         /*
@@ -2226,14 +2231,17 @@ class QuestionHtmlGenerator
      *   question has the page to itself, so its scripts can use its
      *   keyframes by the names it gave them.
      */
-    private function scopeStyleBlocks(string $html, $thisq, bool $allowStyles, bool $renameKeyframes): string
+    private function scopeStyleBlocks(string $html, $thisq, bool $allowStyles, bool $renameKeyframes, bool $limitPositioning = false): string
     {
         if (stripos($html, '<style') === false) {
             return $html;
         }
-        $out = preg_replace_callback(self::STYLE_BLOCK_REGEX, function ($m) use ($thisq, $allowStyles, $renameKeyframes) {
+        $out = preg_replace_callback(self::STYLE_BLOCK_REGEX, function ($m) use ($thisq, $allowStyles, $renameKeyframes, $limitPositioning) {
             if (!$allowStyles) {
                 return '';
+            }
+            if ($limitPositioning) {
+                return $this->safeStyleBlock($m[1], $m[2], $thisq);
             }
             return '<style' . $m[1] . '>' . CssScoper::scope($m[2], ".qscope$thisq", $renameKeyframes, false) . '</style>';
         }, $html);

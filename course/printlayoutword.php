@@ -505,46 +505,63 @@ if ($overwriteBody==1) {
 	<script>
 	// If SVG is selected, render the asciisvg <embed> graphs in the browser,
 	// and replace them in the html with the generated svg (as data-URI images)
-	// before the form is posted to the pandoc server.
+	// before conversion or posting to the pandoc server.
+	// Parse in an inert DOMParser and only mount clean <embed> clones into the
+	// live DOM so unsanitized question HTML never executes on this page.
 	function embedsToSVG(html, darkgrid) {
+		var doc = new DOMParser().parseFromString(html, 'text/html');
+		var srcEmbeds = Array.prototype.slice.call(doc.querySelectorAll('embed[sscr],embed[script]'));
+		if (srcEmbeds.length === 0) {
+			return '<!DOCTYPE html><html lang="en"><body>' + doc.body.innerHTML + '</body></html>';
+		}
 		var wrap = document.createElement('div');
 		wrap.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden';
 		document.body.appendChild(wrap);
-		wrap.innerHTML = html.replace(/^[\s\S]*?<body[^>]*>/i, '').replace(/<\/body>[\s\S]*$/i, '');
 		try {
+			var allowedAttrs = ['sscr', 'script', 'width', 'height', 'alt', 'align'];
+			var clones = [];
+			for (var i = 0; i < srcEmbeds.length; i++) {
+				var srcEmb = srcEmbeds[i];
+				var clone = document.createElement('embed');
+				clone.id = 'pwemb' + i;
+				clone.setAttribute('type', 'image/svg+xml');
+				for (var a = 0; a < allowedAttrs.length; a++) {
+					var name = allowedAttrs[a];
+					if (srcEmb.hasAttribute(name)) {
+						clone.setAttribute(name, srcEmb.getAttribute(name));
+					}
+				}
+				wrap.appendChild(clone);
+				clones.push({ src: srcEmb, id: 'pwemb' + i });
+			}
 			if (typeof window.drawPics === 'function') {
 				window.drawPics(wrap);
 			}
-			var embeds = wrap.querySelectorAll('embed');
-			for (var i = 0; i < embeds.length; i++) {
-				var emb = embeds[i];
-				var id = emb.id.replace(/-embed$/, '');
+			for (var i = 0; i < clones.length; i++) {
+				var item = clones[i];
 				var svg = null;
 				var cands = wrap.querySelectorAll('svg');
 				for (var j = 0; j < cands.length; j++) {
-					if (cands[j].id === id) { svg = cands[j]; break; }
+					if (cands[j].id === item.id) { svg = cands[j]; break; }
 				}
 				if (svg === null) { continue; }
 				// remove interactive/screen-reader extras
 				var junk = svg.querySelectorAll('#magglass1,#magglass2,#magglass3,#pointerpos');
 				for (var k = 0; k < junk.length; k++) { junk[k].remove(); }
-				// remove -live, -help, -srlabel
-				$(wrap).find('[id="' + id + '-live"],[id="' + id + '-help"],[id="' + id + '-srlabel"]').remove();
 				var w = svg.getAttribute('width'), h = svg.getAttribute('height');
 				svg.removeAttribute('style');
 				svg.removeAttribute('aria-hidden');
 				var xml = new XMLSerializer().serializeToString(svg);
 				if (darkgrid) { xml = xml.replace(/stroke="#757575"/gi, 'stroke="#646464"'); }
-				var img = document.createElement('img');
+				var img = doc.createElement('img');
 				img.setAttribute('src', 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(xml))));
 				if (w) { img.setAttribute('width', w); }
 				if (h) { img.setAttribute('height', h); }
-				img.setAttribute('alt', emb.getAttribute('alt') || svg.getAttribute('alt') || 'Graph');
+				img.setAttribute('alt', item.src.getAttribute('alt') || svg.getAttribute('alt') || 'Graph');
 				img.setAttribute('style', 'vertical-align: middle;');
-				svg.remove();
-				emb.parentNode.replaceChild(img, emb);
+				item.src.parentNode.replaceChild(img, item.src);
 			}
-			return '<!DOCTYPE html><html lang="en"><body>' + wrap.innerHTML + '</body></html>';
+			return '<!DOCTYPE html><html lang="en"><body>' + doc.body.innerHTML + '</body></html>';
 		} finally {
 			wrap.remove();
 		}
@@ -849,7 +866,7 @@ function printq2($qn,$qsetid,$seed,$pts,$showqn,$showpts) {
 	);
 	$a2->setState($state);
 	// TODO: Some way to override or rewrite matrix answersize, and choices list numbering
-	$res = $a2->displayQuestion($qn, ['includeans'=>true, 'printformat'=>true, 'showallparts'=>true, 'hideans'=>true]);
+	$res = $a2->displayQuestion($qn, ['includeans'=>true, 'printformat'=>true, 'showallparts'=>true, 'hideans'=>true, 'nosanitize'=>true]);
 
 	$retstrout = "<div class=q>";
 	if ($isfinal) {

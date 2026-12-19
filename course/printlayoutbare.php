@@ -23,10 +23,6 @@ if (!(isset($teacherid))) {
 }
 
 /******* begin html output ********/
-if (isset($_POST['versions'])) {
-	$placeinhead = "<link rel=\"stylesheet\" type=\"text/css\" href=\"$staticroot/assessment/print.css?v=121926\"/>\n";
-}
-
 $nologo = true;
 if ($overwriteBody==1) {
 	require_once "../header.php";
@@ -43,29 +39,10 @@ if (!empty($_GET['from']) && $_GET['from'] == 'addq2') {
     $addq = 'addquestions';
     $from = 'addq';
 }
-$origmathdisp = $_SESSION['mathdisp'];
-if (isset($_POST['mathdisp']) && $_POST['mathdisp']=='text') {
-	$_SESSION['mathdisp'] = 0;
-} else {
-	$_SESSION['mathdisp'] = 2;
-}
-if (isset($_POST['mathdisp']) && $_POST['mathdisp']=='tex') {
-	$GLOBALS['texdisp'] = true;
-}
-if (isset($_POST['mathdisp']) && $_POST['mathdisp']=='textandimg') {
-	$printtwice = 2;
-} else {
-	$printtwice = 1;
-}
-
-$origgraphdisp = $_SESSION['graphdisp'];
-$_SESSION['graphdisp'] = 2;
 $assessver = 2;
 $isdiag = false;
 
-if ($overwriteBody==1) {
-	echo $body;
-} if (!isset($_POST['versions'])) {
+if (!isset($_POST['versions'])) {
 	require_once "../header.php";
     echo "<div class=breadcrumb>$breadcrumbbase ";
     if (empty($_COOKIE['fromltimenu'])) {
@@ -99,23 +76,49 @@ if ($overwriteBody==1) {
 	echo '<span class="form">Generate answer keys?</span><span class="formright"> <input type=radio name=keys value=1 checked=1>Yes <input type=radio name=keys value=0>No</span><br class="form"/>';
 	echo '<span class="form">Question separator:</span><span class="formright"><input type=text name="qsep" value="" /></span><br class="form"/>';
 	echo '<span class="form">Version separator:</span><span class="formright"><input type=text name="vsep" value="+++++++++++++++" /> </span><br class="form"/>';
-	echo '<span class="form">Math display:</span><span class="formright"><input type="radio" name="mathdisp" value="img" checked="checked" /> Images <input type="radio" name="mathdisp" value="text"/> Text <input type="radio" name="mathdisp" value="tex"/> TeX <input type="radio" name="mathdisp" value="textandimg"/> Images, then again in text</span><br class="form"/>';
+	echo '<span class="form">Math display:</span><span class="formright"><input type="radio" name="mathdisp" value="img" checked="checked" /> Images <input type="radio" name="mathdisp" value="text"/> Text <input type="radio" name="mathdisp" value="tex"/> TeX <input type="radio" name="mathdisp" value="textandimg"/> Images, then again in text<br/><input type="radio" name="mathdisp" value="rendered"/> Rendered math (may not copy well)</span><br class="form"/>';
 	echo '<span class="form">Include question numbers and point values:</span><span class="formright"><input type="checkbox" name="showqn" checked="checked" /> </span><br class="form"/>';
 	echo '<span class="form">Hide text entry lines?</span><span class="formright"><input type=checkbox name=hidetxtboxes ></span><br class="form"/>';
 	echo '<span class="form">Include detailed solutions?</span><span class="formright"><input type=checkbox name=detsoln ></span><br class="form"/>';
 
 	echo '<div class="submit"><input type=submit class="primary" value="Continue"></div></form>';
+	require_once "../footer.php";
 
 } else {
-    $useeqnhelper = 0;
-	require_once "../assessment/header.php";
+	$origmathdisp = $_SESSION['mathdisp'] ?? null;
+	$renderedMath = (isset($_POST['mathdisp']) && $_POST['mathdisp'] === 'rendered');
+	if ($renderedMath) {
+		if (isset($_SESSION['userprefs']['mathdisp'])) {
+			$_SESSION['mathdisp'] = $_SESSION['userprefs']['mathdisp'];
+		}
+	} else if (isset($_POST['mathdisp']) && $_POST['mathdisp']=='text') {
+		$_SESSION['mathdisp'] = 0;
+	} else {
+		$_SESSION['mathdisp'] = 2;
+	}
+	if (isset($_POST['mathdisp']) && $_POST['mathdisp']=='tex') {
+		$GLOBALS['texdisp'] = true;
+	}
+	if (isset($_POST['mathdisp']) && $_POST['mathdisp']=='textandimg') {
+		$printtwice = 2;
+	} else {
+		$printtwice = 1;
+	}
+	$origgraphdisp = $_SESSION['graphdisp'] ?? null;
+	$_SESSION['graphdisp'] = 2;
+	$frameMathdisp = $_SESSION['mathdisp'] ?? 0;
+
 	$stm = $DBH->prepare("SELECT itemorder,shuffle,defpoints,name,intro FROM imas_assessments WHERE id=:id AND courseid=:cid");
 	$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 	$line = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($line === false) {
+		$_SESSION['graphdisp'] = $origgraphdisp;
+		$_SESSION['mathdisp'] = $origmathdisp;
 		echo 'Invalid aid';
 		exit;
 	}
+	$loadgraphfilter = true;
+	require_once "../filter/filter.php";
 	if (($introjson=json_decode($line['intro']))!==null) { //is json intro
 		$line['intro'] = $introjson[0];
 	}
@@ -176,26 +179,6 @@ if ($overwriteBody==1) {
 
 	$numq = count($questions);
 
-?>
-	<style type="text/css">
-
-		div.maintest {
-			position: absolute;
-			top: 0px;
-			left: 0px;
-		}
-		.pageb {
-				clear: both;
-				padding: 0px;
-				margin: 0px;
-				page-break-after: always;
-				border-bottom: 1px dashed #aaa;
-			}
-
-	</style>
-
-<?php
-
     if ($courseUIver > 1) {
         require_once '../assess2/AssessStandalone.php';
         $a2 = new AssessStandalone($DBH);
@@ -253,6 +236,7 @@ if ($overwriteBody==1) {
 	}
 	}
 
+	ob_start();
 	for ($pt=0;$pt<$printtwice;$pt++) {
 		if ($pt==1) {
 			$_SESSION['mathdisp'] = 0;
@@ -302,9 +286,9 @@ if ($overwriteBody==1) {
 					for ($i=0; $i<$numq; $i++) {
 						echo '<li>';
 						if (is_array($sa[$j][$i])) {
-							echo Sanitize::outgoingHTML(printfilter(filter(implode(' ~ ',$sa[$j][$i]))));
+							echo printfilter(filter(implode(' ~ ',$sa[$j][$i])));
 						} else {
-						  echo Sanitize::outgoingHTML(printfilter(filter($sa[$j][$i])));
+						  echo printfilter(filter($sa[$j][$i]));
 						}
                         if (!empty($_REQUEST['detsoln']) && !empty($detsol[$j][$i])) {
                             echo printfilter(filter($detsol[$j][$i]));
@@ -351,9 +335,9 @@ if ($overwriteBody==1) {
 				for ($i=0; $i<count($sa); $i++) {
 					echo '<li>';
 					if (is_array($sa[$i])) {
-					  echo Sanitize::outgoingHTML(printfilter(filter(implode(' ~ ',$sa[$i]))));
+					  echo printfilter(filter(implode(' ~ ',$sa[$i])));
 					} else {
-					  echo Sanitize::outgoingHTML(printfilter(filter($sa[$i])));
+					  echo printfilter(filter($sa[$i]));
 					}
                     if (!empty($_REQUEST['detsoln']) && !empty($detsol[$i])) {
                         echo printfilter(filter($detsol[$i]));
@@ -367,14 +351,143 @@ if ($overwriteBody==1) {
 	$licurl = $GLOBALS['basesiteurl'] . '/course/showlicense.php?id=' . implode('-',$qn);
 	echo '<hr/><p style="font-size:70%">License info at: <a href="'.Sanitize::url($licurl).'">'.Sanitize::encodeStringForDisplay($licurl).'</a></p>';
 
-	echo "<div class=cbutn><a href=\"course.php?cid=$cid\">Return to course page</a></div>\n";
+	$printbody = ob_get_clean();
+	$_SESSION['graphdisp'] = $origgraphdisp;
+	$_SESSION['mathdisp'] = $origmathdisp;
 
+	// The sandboxed iframe has an opaque origin (no session cookie), and Word
+	// fetches pasted images without a session too, so re-sign private file URLs
+	// and expand root-relative URLs to the main site origin.
+	if (strpos($printbody, 'getfile.php?') !== false) {
+		require_once __DIR__ . '/../includes/filehandler.php';
+		$printbody = sandboxfileurls($printbody);
+	}
+	$baseParts = parse_url($GLOBALS['basesiteurl']);
+	$siteOrigin = ($baseParts['scheme'] ?? rtrim($urlmode, ':/')) . '://' .
+		($baseParts['host'] ?? Sanitize::domainNameWithPort($_SERVER['HTTP_HOST'])) .
+		(isset($baseParts['port']) ? ':' . $baseParts['port'] : '');
+	if (preg_match('~^https?://~i', $staticroot)) {
+		$absStatic = $staticroot;
+	} else if (strncmp($staticroot, '//', 2) === 0) {
+		$absStatic = rtrim($urlmode, '/') . $staticroot;
+	} else {
+		$absStatic = $siteOrigin . $staticroot;
+	}
+	$printbody = preg_replace('/\b(src|href)=(["\'])\/(?!\/)/i', '$1=$2' . $siteOrigin . '/', $printbody) ?? $printbody;
 
+	$needMathJs = $renderedMath && !empty($frameMathdisp) && $frameMathdisp != 2;
+	$enc = function ($s) {
+		return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	};
+	$lang = isset($CFG['locale']) ? substr($CFG['locale'], 0, 2) : 'en';
+	$baseHref = $GLOBALS['basesiteurl'] . '/course/';
 
+	if (!$needMathJs) {
+		$csp = "script-src 'none'; connect-src 'none'; object-src 'none'; form-action 'none';";
+		$sandboxAttr = 'allow-popups allow-popups-to-escape-sandbox';
+		$mathHead = '';
+	} else {
+		do {
+			$cspNonce = bin2hex(random_bytes(16));
+		} while (strpos($printbody, $cspNonce) !== false);
+		$sandboxAttr = 'allow-scripts allow-popups allow-popups-to-escape-sandbox';
+		$mathHead = '';
+		if ($frameMathdisp == 6) {
+			// KaTeX
+			$csp = "script-src 'nonce-$cspNonce'; connect-src 'none'; object-src 'none'; form-action 'none';";
+			$absMathImg = '';
+			if (!empty($mathimgurl)) {
+				if (preg_match('~^(https?:)?//~i', $mathimgurl)) {
+					$absMathImg = $mathimgurl;
+				} else if ($mathimgurl[0] === '/') {
+					$absMathImg = $siteOrigin . $mathimgurl;
+				} else {
+					$absMathImg = $GLOBALS['basesiteurl'] . '/' . $mathimgurl;
+				}
+			}
+			$mathHead .= '<link rel="stylesheet" href="' . $enc($absStatic . '/katex/katex.min.css') . '">' . "\n";
+			$mathHead .= '<script nonce="' . $cspNonce . '" src="' . $enc($absStatic . '/javascript/jquery.min.js') . '"></script>' . "\n";
+			$mathHead .= '<script nonce="' . $cspNonce . '">var AMTcgiloc = ' .
+				json_encode($absMathImg, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) .
+				'; var noMathRender = false; var usingASCIIMath = true; var AMnoMathML = true; var MathJaxCompatible = true; var mathRenderer = "Katex";</script>' . "\n";
+			$mathHead .= '<script nonce="' . $cspNonce . '" src="' . $enc($absStatic . '/javascript/ASCIIMathTeXImg_min.js?v=121926') . '"></script>' . "\n";
+			$mathHead .= '<script nonce="' . $cspNonce . '" src="' . $enc($absStatic . '/katex/katex.min.js') . '"></script>' . "\n";
+			$mathHead .= '<script nonce="' . $cspNonce . '" src="' . $enc($absStatic . '/katex/auto-render.js?v=121926') . '"></script>' . "\n";
+			$mathHead .= '<script nonce="' . $cspNonce . '">setupKatexAutoRender();</script>' . "\n";
+		} else {
+			// MathJax 3 or 4
+			$uselocaljs = !empty($CFG['GEN']['uselocaljs']);
+			$mj3Base = 'https://cdn.jsdelivr.net/npm/mathjax@3.2.2/';
+			$mj4Base = $uselocaljs ? ($absStatic . '/javascript/mathjax4/') : 'https://cdn.jsdelivr.net/npm/mathjax@4.1.3/';
+			if ($frameMathdisp == 8) {
+				$mjAllowed = $mj3Base;
+				$mjDispInit = 8;
+			} else {
+				$mjAllowed = $mj4Base . ' ' . $mj3Base;
+				$mjDispInit = 9;
+			}
+			$csp = "script-src 'nonce-$cspNonce' $mjAllowed; connect-src $mjAllowed; object-src 'none'; form-action 'none';";
+			$mathHead .= '<script nonce="' . $cspNonce . '">var mathjaxdisp = ' . $mjDispInit .
+				'; var uselocaljs = ' . ($uselocaljs ? 'true' : 'false') .
+				'; var staticroot = ' . json_encode($absStatic, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) .
+				'; function sendLTIresizemsg() {}</script>' . "\n";
+			if ($mjDispInit > 8) {
+				$mathHead .= '<script nomodule nonce="' . $cspNonce . '">mathjaxdisp = 8;</script>' . "\n";
+			}
+			$mathHead .= '<script nonce="' . $cspNonce . '" src="' . $enc($absStatic . '/javascript/mathjaxconfig.js?v=121926') . '"></script>' . "\n";
+			if ($frameMathdisp == 8) {
+				$mathHead .= '<script nonce="' . $cspNonce . '" src="' . $mj3Base . 'es5/startup.js" integrity="sha256-hPTsSQQbEqba3F0Wibq8gPQXQ1z8vYkOxxLjdBUru4g=" crossorigin="anonymous" id="MathJax-script"></script>' . "\n";
+			} else {
+				if ($uselocaljs) {
+					$mathHead .= '<script type="module" nonce="' . $cspNonce . '" src="' . $enc($mj4Base . 'startup.js?v=121926') . '" id="MathJax-script"></script>' . "\n";
+				} else {
+					$mathHead .= '<script type="module" nonce="' . $cspNonce . '" src="' . $mj4Base . 'startup.js" integrity="sha256-E6MD6uh5DFx57dsq/dPSIzi+b+WeC1JuvJLQC4jZih0=" crossorigin="anonymous" id="MathJax-script"></script>' . "\n";
+				}
+				$mathHead .= '<script nomodule nonce="' . $cspNonce . '" src="' . $mj3Base . 'es5/startup.js" integrity="sha256-hPTsSQQbEqba3F0Wibq8gPQXQ1z8vYkOxxLjdBUru4g=" crossorigin="anonymous" id="MathJax-script-fb"></script>' . "\n";
+			}
+			$mathHead .= '<style>span.AM { font-size: 105%; }</style>' . "\n";
+		}
+	}
+
+	$frameHead = '<meta charset="utf-8">' . "\n";
+	$frameHead .= '<meta http-equiv="Content-Security-Policy" content="' . $enc($csp) . '">' . "\n";
+	$frameHead .= '<base href="' . $enc($baseHref) . '" target="_blank">' . "\n";
+	$frameHead .= '<link rel="stylesheet" href="' . $enc($absStatic . '/assessment/mathtest.css?v=121926') . '" type="text/css">' . "\n";
+	$frameHead .= '<link rel="stylesheet" href="' . $enc($absStatic . '/assessment/print.css?v=121926') . '" type="text/css">' . "\n";
+	$frameHead .= $mathHead;
+	$frameHead .= '<style>
+		body { background: #fff; margin: 12px; }
+		.pageb { clear: both; padding: 0; margin: 0; page-break-after: always; border-bottom: 1px dashed #aaa; }
+	</style>' . "\n";
+
+	$srcdoc = '<!DOCTYPE html><html lang="' . $enc($lang) . '"><head>' . $frameHead . '</head><body>' . $printbody . '</body></html>';
+
+	echo '<!DOCTYPE html><html lang="' . $enc($lang) . '"><head><meta charset="utf-8">';
+	echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
+	echo '<title>' . $enc($installname . ' - ' . $pagetitle) . '</title>';
+	echo '<style>
+		html, body { margin: 0; padding: 0; height: 100%; font-family: sans-serif; }
+		body { display: flex; flex-direction: column; }
+		.printbar {
+			display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+			padding: 8px 12px; background: #f3f4f6; border-bottom: 1px solid #ccc;
+			font-size: 14px;
+		}
+		.printbar .printtip { color: #444; }
+		#printframe { flex: 1; width: 100%; border: 0; }
+		@media print { .printbar { display: none; } }
+	</style></head><body>';
+	echo '<div class="printbar">';
+	echo '<a href="course.php?cid=' . $cid . '">Return to course page</a>';
+	echo '<a href="printlayoutbare.php?cid=' . $cid . '&amp;aid=' . $aid . '&amp;from=' . $from . '">Change options</a>';
+	echo '<span class="printtip">Click inside the document below and press Ctrl+A, Ctrl+C (Cmd+A, Cmd+C on Mac) to copy.</span>';
+	echo '</div>';
+	echo '<iframe id="printframe" title="Print Layout" sandbox="' . $sandboxAttr . '" srcdoc="' . $enc($srcdoc) . '"></iframe>';
+	echo '</body></html>';
+	if (isset($DBH)) {
+		$DBH = null;
+	}
 }
-$_SESSION['graphdisp'] = $origgraphdisp;
-$_SESSION['mathdisp'] = $origmathdisp;
-require_once "../footer.php";
 
 function printq2($qn,$qsetid,$seed,$pts,$showpts) {
     global $a2,$isfinal,$imasroot,$urlmode;
@@ -386,7 +499,7 @@ function printq2($qn,$qsetid,$seed,$pts,$showpts) {
 		'qsid' => array($qn => $qsetid)
 	);
 	$a2->setState($state);
-	$res = $a2->displayQuestion($qn, ['includeans'=>true, 'printformat'=>true]);
+	$res = $a2->displayQuestion($qn, ['includeans'=>true, 'printformat'=>true, 'nosanitize'=>true]);
 
 	$retstrout = "<div class=q>";
 	if ($isfinal) {
@@ -533,11 +646,11 @@ function printq($qn,$qsetid,$seed,$pts,$showpts) {
 	if (strpos($toevalqtxt,'$answerbox')===false) {
 		if (is_array($answerbox)) {
 			foreach($answerbox as $iidx=>$abox) {
-			  echo Sanitize::outgoingHTML(printfilter(filter("<div>$abox</div>\n")));
+			  echo printfilter(filter("<div>$abox</div>\n"));
 				echo "<div class=spacer>&nbsp;</div>\n";
 			}
 		} else {  //one question only
-		  echo Sanitize::outgoingHTML(printfilter(filter("<div>$answerbox</div>\n")));
+		  echo printfilter(filter("<div>$answerbox</div>\n"));
 		}
 
 

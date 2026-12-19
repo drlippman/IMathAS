@@ -26,6 +26,7 @@ class QuestionParams
     private $correctAnswerWrongFormat;
     private $printFormat = false;
     private $noSandbox = false;
+    private $noSanitize = false;
 
     // Orig: $doshowans - int, from displayq2.php
     private $showAnswer;    // @see ShowAnswer.php
@@ -614,6 +615,32 @@ class QuestionParams
     public function setNoSandbox(bool $noSandbox): QuestionParams
     {
         $this->noSandbox = $noSandbox;
+        return $this;
+    }
+
+    /**
+     * Get whether question HTML should skip htmLawed sanitization and
+     * per-question sandbox placeholders, because the caller handles isolation
+     * itself (e.g. printlayoutbare's sandboxed iframe or printlayoutword's
+     * inert parser/Weavon export). Keeps <svg> and <math> intact while still
+     * scoping <style> blocks.
+     *
+     * @return bool
+     */
+    public function getNoSanitize(): bool
+    {
+        return $this->noSanitize;
+    }
+
+    /**
+     * Set whether to skip htmLawed sanitization (see getNoSanitize).
+     *
+     * @param bool $noSanitize
+     * @return QuestionParams
+     */
+    public function setNoSanitize(bool $noSanitize): QuestionParams
+    {
+        $this->noSanitize = $noSanitize;
         return $this;
     }
 

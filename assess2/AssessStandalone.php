@@ -278,6 +278,10 @@ class AssessStandalone {
     if (!empty($options['nosandbox'])) {
         $questionParams->setNoSandbox(true);
     }
+    // for callers that isolate/consume HTML without inserting it into the main page DOM
+    if (!empty($options['nosanitize'])) {
+        $questionParams->setNoSanitize(true);
+    }
     if (!empty($options['showteachernotes'])) {
         $questionParams->setTeacherInGb(true);
     }
