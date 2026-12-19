@@ -108,6 +108,7 @@ class ChoicesAnswerBox implements AnswerBox
 
         $preparedChoices = [];
         $hasInteractiveGraphs = false;
+        $hasSeparatedNonInteractive = false;
         if ($displayformat != "select") {
             $orderedChoices = [];
             for ($i = 0; $i < count($randkeys); $i++) {
@@ -115,6 +116,7 @@ class ChoicesAnswerBox implements AnswerBox
             }
             $preparedChoices = ChoiceLabelHelper::prepareChoices($orderedChoices, 'alpha', _('Choice'));
             $hasInteractiveGraphs = ChoiceLabelHelper::hasInteractiveGraphs($preparedChoices);
+            $hasSeparatedNonInteractive = ChoiceLabelHelper::hasSeparatedNonInteractiveContent($preparedChoices);
         }
 
         $describedby = [];
@@ -127,6 +129,12 @@ class ChoicesAnswerBox implements AnswerBox
                 _('Choices include interactive graphs. Press Tab to move to each graph, Enter to explore, or S while on a graph to select its choice.') .
                 '</span>';
             $describedby[] = 'qngraphhint'.$qn;
+        }
+        if ($hasSeparatedNonInteractive) {
+            $out .= '<span id="qncontenthint'.$qn.'" class="sr-only">' .
+                _('Choices include additional content alongside each option. Use reading mode to review the content for each option before selecting.') .
+                '</span>';
+            $describedby[] = 'qncontenthint'.$qn;
         }
         $describedbyAttr = !empty($describedby) ? 'aria-describedby="' . implode(' ', $describedby) . '" ' : '';
 

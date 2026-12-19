@@ -98,10 +98,23 @@ class MatchingAnswerBox implements AnswerBox
          */
         }
 
-        $hasstem = false;
+        $orderedQuestions = [];
+        for ($i = 0; $i < count($randqkeys); $i++) {
+            $orderedQuestions[$i] = $questions[$randqkeys[$i]];
+        }
+        $preparedQuestions = ChoiceLabelHelper::prepareChoices($orderedQuestions, 'numeric', _('Item'));
+        $hasSeparatedNonInteractive = ChoiceLabelHelper::hasSeparatedNonInteractiveContent($preparedQuestions);
+
+        $describedby = [];
         if (!empty($questionstem)) {
             $out .= '<span id="qstem'.$qn.'">'.$questionstem.'</span> ';
-            $hasstem = true;
+            $describedby[] = 'qstem'.$qn;
+        }
+        if ($hasSeparatedNonInteractive) {
+            $out .= '<span id="qncontenthint'.$qn.'" class="sr-only">' .
+                _('Items include additional content alongside each pull-down. Use reading mode to review the content for each item before selecting.') .
+                '</span>';
+            $describedby[] = 'qncontenthint'.$qn;
         }
 
         $ncol = 1;
@@ -124,8 +137,8 @@ class MatchingAnswerBox implements AnswerBox
         if ($colorbox != '') {
             $out .= 'class="' . $colorbox . '" ';
         }
-        if ($hasstem) {
-            $out .= 'aria-describedby="qstem'.$qn.'" ';
+        if (!empty($describedby)) {
+            $out .= 'aria-describedby="' . implode(' ', $describedby) . '" ';
         }
         $out .= 'aria-label="' . $this->answerBoxParams->getQuestionIdentifierString() .
             (!empty($readerlabel) ? ' ' . Sanitize::encodeStringForDisplay($readerlabel) : '') . '">';
@@ -144,12 +157,6 @@ class MatchingAnswerBox implements AnswerBox
         }
 
         $letters = array_slice(explode(',', 'a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,aa,ab,ac,ad,ae,af,ag,ah,ai,aj,ak,al,am,an,ao,ap,aq,ar,as,at,au,av,aw,ax,ay,az'), 0, count($answers));
-
-        $orderedQuestions = [];
-        for ($i = 0; $i < count($randqkeys); $i++) {
-            $orderedQuestions[$i] = $questions[$randqkeys[$i]];
-        }
-        $preparedQuestions = ChoiceLabelHelper::prepareChoices($orderedQuestions, 'numeric', _('Item'));
 
         for ($i = 0; $i < count($randqkeys); $i++) {
             $qitem = $preparedQuestions[$i];

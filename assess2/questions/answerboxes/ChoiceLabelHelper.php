@@ -239,6 +239,20 @@ class ChoiceLabelHelper
     }
 
     /**
+     * Return true if any prepared choice has non-interactive content placed
+     * outside its <label> (e.g. tables or text-mode graph descriptions).
+     */
+    public static function hasSeparatedNonInteractiveContent(array $preparedChoices): bool
+    {
+        foreach ($preparedChoices as $item) {
+            if (!empty($item['separated']) && empty($item['hasInteractiveGraph'])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Add data-graph-label="..." to interactive <embed> tags in $html that don't
      * already have data-noexplore or data-graph-label.
      */
