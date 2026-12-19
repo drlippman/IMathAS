@@ -1496,6 +1496,9 @@ function matrixParseStuans($stu) {
 		return array();
 	} else {
         list($arr,$numrows) = parseMatrixToArray($stu);
+		if ($arr === false) {
+			return []; // make consistent with above
+		}
         return $arr;
         /*
         $start = substr($stu,0,2);
