@@ -141,7 +141,7 @@ class ChoiceLabelHelper
             $token = self::indexToken($i, $prefixStyle);
             $defaultPlainLabel = $srWord . ' ' . $token;
             $visualPrefixHtml = '<span class="choice-prefix"><span class="sr-only">' .
-                $srWordSafe . '&nbsp;</span>' . $token . '.</span>';
+                $srWordSafe . '&nbsp;' . $token . '.</span></span>';
             $alreadyPrefixed = self::hasExplicitPrefix($m['leadText']);
 
             if (!$m['isComplex']) {
