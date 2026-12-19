@@ -142,7 +142,8 @@ function setcalview(n, skipfocus, setcookie) {
 		}
 		$(".cala11y").show();
 		if (setcookie !== false) {
-			setCookie('calview-' +cid, 0);
+			// delete cookie, restore default
+			setCookie('calview-' +cid, 0, -1);
 		}
 	} else if (n==1) {
 		$("table.cal").hide();

@@ -2353,6 +2353,8 @@ function setCookie(name, value, expires) {
 	}
 	if (expires > 0) {
 		cookiestr += '; expires=' + expires;
+	} else if (expires < 0) {
+		cookiestr += '; max-age=0';
 	}
 	// so cookie is accessible in LTI iframes
 	document.cookie = cookiestr;
