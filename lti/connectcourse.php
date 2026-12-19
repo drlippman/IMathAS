@@ -68,18 +68,19 @@ function connect_course(LTI\LTI_Message_Launch $launch, LTI\Database $db, int $u
     echo '<p>'.sprintf(_('To continue connecting, select the %s course to associate this LMS course with'), $installname).'</p>';
     echo '<input type=hidden name=linktype value=assoc >';
     echo '<p><label for=assocselect>'._('Course to use:').'</label>';
-    echo '<select id=assocselect name=assocselect>';
+    echo '<select id=assocselect name=assocselect aria-describedby=assocnote>';
     foreach ($assoccourses as $cid=>$name) {
         echo '<option value="'.$cid.'" '.($last_copied_cid==$cid ? 'selected' : '') . '>';
         echo $cid . ': '.Sanitize::encodeStringForDisplay($name) . '</option>';
     }
     echo '</select></p>';
-    echo '<p>',_('Students will be enrolled into the selected course when they open an assignment.'),'<p>';
+    echo '<p id=assocnote>',_('Students will be enrolled into the selected course when they open an assignment.'),'</p>';
 
   } else {
 
     if (count($assoccourses)>0) {
         echo '<p>'.sprintf(_('You can either have %s create a new course copy for you, or you can link this LMS course with an existing %s course. '), $installname, $installname).'</p>';
+        echo '<div role="radiogroup" aria-label="'._('Connection type').'">';
         echo '<p><input type=radio name=linktype value=copy id=linktypecopy checked> ';
         echo '<label for=linktypecopy>'._('Create a copy of a course').'</label>';
     } else {
@@ -104,7 +105,7 @@ function connect_course(LTI\LTI_Message_Launch $launch, LTI\Database $db, int $u
         echo '<p><input type=radio name=linktype value=assoc id=linktypeassoc> ';
         echo '<label for=linktypeassoc>'._('Use an existing course').'</label>';
         echo '<span class=forassoc style="display:none;"><br><label for=assocselect>'._('Course to use:').'</label>';
-        echo '<select id=assocselect name=assocselect>';
+        echo '<select id=assocselect name=assocselect aria-describedby=assocnote>';
         foreach ($assoccourses as $cid=>$name) {
             echo '<option value="'.$cid.'" '.($last_copied_cid==$cid ? 'selected' : '') . '>';
             echo $cid . ': '.Sanitize::encodeStringForDisplay($name);
@@ -116,7 +117,8 @@ function connect_course(LTI\LTI_Message_Launch $launch, LTI\Database $db, int $u
             echo '</option>';
         }
         echo '</select></p>';
-        echo '<p class=forassoc style="display:none;">',_('Students will be enrolled into the selected course when they open an assignment.'),'<p>';
+        echo '</div>';
+        echo '<p id=assocnote class=forassoc style="display:none;">',_('Students will be enrolled into the selected course when they open an assignment.'),'</p>';
     }
     if ($sourceUIver == 1) {
         echo '<p class=forcopy><label><input type="checkbox" name="usenewassess" checked />';
