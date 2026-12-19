@@ -203,9 +203,9 @@
 		} else {
 			$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/infopages.css\" type=\"text/css\">\n";
 		}
-		$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=121426\" ></script>";
+		$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=121926\" ></script>";
 		if (!empty($CFG['allow_passkeys'])) {
-			$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/passkey-login.js?v=121426\" ></script>";
+			$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/passkey-login.js?v=121926\" ></script>";
 		}
 		if (!empty($CFG['allow_google_login'])) {
 			require_once __DIR__ . '/includes/googleoauth.php';
@@ -214,7 +214,7 @@
 		$challenge = bin2hex(random_bytes(16));
 		$_SESSION['challenge'] = $challenge;
         $_SESSION['newuserstart'] = time();
-		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=121426"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=121426"></script>';
+		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=121926"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=121926"></script>';
 		if (isset($CFG['locale'])) {
 			$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jqvalidatei18n/messages_'.substr($CFG['locale'],0,2).'.min.js"></script>';
 		}

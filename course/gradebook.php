@@ -321,7 +321,7 @@ $placeinhead .= '<style>
  button.prevnext { margin: 0; padding: 2px 6px;}
  </style>';	
 if ($canviewall) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=121426"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=121926"></script>';
 }
 
 if (isset($studentid) || $stu!=0) { //show student view
@@ -331,7 +331,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 		$includeduedate = true;
 	}
 	$pagetitle = _('Gradebook');
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121426\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121926\"></script>\n";
 	$placeinhead .= '<script type="text/javascript">
 		function showfb(id,type,uid,link) {
 			if (type=="all") {
@@ -487,7 +487,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	require_once "../footer.php";
 
 } else { //show instructor view
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121426\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121926\"></script>\n";
 	
 	$showwidthtoggle = (strpos($coursetheme, '_fw')!==false);
 
@@ -1782,7 +1782,7 @@ function gbinstrdisp() {
 		array_splice($gbt,1,0,array($avgrow));
 	}
 	//print_r($gbt);
-	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js?v=121426\"></script>\n"; in placeinhead
+	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js?v=121926\"></script>\n"; in placeinhead
 	echo "<div id=\"tbl-container\">";
 	echo '<div id="bigcontmyTable">';
 	if ($headerslocked) {

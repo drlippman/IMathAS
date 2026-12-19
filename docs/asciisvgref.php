@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <title>ASCIISvg Reference</title>
-<link rel="stylesheet" href="../assessment/libs/help.css?v=121426" type="text/css" />
+<link rel="stylesheet" href="../assessment/libs/help.css?v=121926" type="text/css" />
 </head>
 <body>
 <h1>ASCIIsvg Reference</h1>

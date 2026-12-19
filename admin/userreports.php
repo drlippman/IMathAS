@@ -123,7 +123,7 @@ if ($myrights < 100 && (($myspecialrights&32)!=32)) {
 }
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121426\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121926\"></script>\n";
 require_once "../header.php";
 
 if ($overwriteBody==1) {

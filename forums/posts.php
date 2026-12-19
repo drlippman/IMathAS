@@ -255,7 +255,7 @@ if ($groupsetid>0) {
 }
 $placeinhead = '';
 if ($haspoints && $caneditscore && $rubric != 0) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=121426"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=121926"></script>';
 	require_once "../includes/rubric.php";
 }
 
@@ -270,9 +270,9 @@ $caller = "posts";
 require_once "posthandler.php";
 
 $pagetitle = "Posts";
-$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/forums/forums.css?v=121426" type="text/css" />';
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/posts.js?v=121426c"></script>';
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/forumthreadcache.js?v=121426"></script>';
+$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/forums/forums.css?v=121926" type="text/css" />';
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/posts.js?v=121926"></script>';
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/forumthreadcache.js?v=121926"></script>';
 //$placeinhead = "<style type=\"text/css\">\n@import url(\"$imasroot/forums/forums.css\");\n</style>\n";
 if ($caneditscore && $_SESSION['useed']!=0) {
 	$useeditor = "noinit";

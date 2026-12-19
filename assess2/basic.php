@@ -52,11 +52,11 @@ foreach (array('graphdisp', 'mathdisp', 'useed') as $key) {
 
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";';
 $placeinhead .= 'var basicApp = true; var inTreeReader = 0; var exiturl = "";</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue-basic/css/style.css?v=D2RdWe8F" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue-basic/css/style.css?v=CjEdZfAg" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
-$placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=121426" type="text/javascript"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=121926" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=121426">
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=121926">
   <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 
 $flexwidth = true;
@@ -79,8 +79,8 @@ if (!empty($_SERVER['HTTP_REFERER']) && basename((string) parse_url($_SERVER['HT
   <strong>We're sorry but <?php echo $installname; ?> doesn't work properly without JavaScript enabled. Please enable it to continue.</strong>
 </noscript>
 <div id="app"></div>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic.js?v=M76lAyBN"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic-legacy.js?v=zy9WBr9h"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic.js?v=C6UZqOtp"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue-basic/js/index-basic-legacy.js?v=CJda1HDv"></script>
 <?php
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">
   <span id="ehddtext"></span>

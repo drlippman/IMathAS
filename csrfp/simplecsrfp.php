@@ -102,7 +102,7 @@ if (!defined('__CSRF_PROTECTOR__')) {
 				self::$config['failedAuthAction'] = 'log';
 			}
 
-			self::$config['jsUrl'] = $GLOBALS['basesiteurl'] . "/csrfp/js/simplecsrfprotector.js?v=121426";
+			self::$config['jsUrl'] = $GLOBALS['basesiteurl'] . "/csrfp/js/simplecsrfprotector.js?v=121926";
 
 			// Authorise the incoming request. Gate on any accepted scope
 			// having a session token, not just the primary one, so a request

@@ -177,7 +177,7 @@ function lti11_show_accessibility_page(): void {
 
     $flexwidth = true;
     $nologo = true;
-    $placeinhead = '<script type="text/javascript" src="' . $staticroot . '/javascript/jstz_min.js?v=121426"></script>';
+    $placeinhead = '<script type="text/javascript" src="' . $staticroot . '/javascript/jstz_min.js?v=121926"></script>';
     require_once __DIR__ . '/../header.php';
 
     $isTimedV1 = ($_SESSION['ltiitemtype'] == 0 && !empty($_SESSION['ltitlwrds']));

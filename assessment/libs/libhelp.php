@@ -43,7 +43,7 @@ if ($lib !== '' && preg_match('/^[a-zA-Z0-9_-]+$/', $lib)) {
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<title><?php echo htmlspecialchars($libTitle, ENT_QUOTES, 'UTF-8'); ?></title>
-	<link rel="stylesheet" href="help.css?v=121726" type="text/css" />
+	<link rel="stylesheet" href="help.css?v=121926" type="text/css" />
 <?php echo $libExtraHead; ?>
 </head>
 <body>
@@ -92,6 +92,6 @@ loadlibrary("stats,misc")</pre>
 }
 ?>
 </main>
-<script src="../../help/helpnav.js?v=121726"></script>
+<script src="../../help/helpnav.js?v=121926"></script>
 </body>
 </html>

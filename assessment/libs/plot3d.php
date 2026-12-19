@@ -115,7 +115,7 @@ function plot3d_canvas($params, $width, $height, $label, $alt) {
 	if (!isset($GLOBALS['assessUIver']) || $GLOBALS['assessUIver'] < 2) {
 		// the old assessment player doesn't add the scripts, so they're output here
 		if (!isset($GLOBALS['3dplotcnt'])) {
-			$html .= '<script type="text/javascript" src="'.$staticroot.'/javascript/3dviewer.js?v=121426"></script>';
+			$html .= '<script type="text/javascript" src="'.$staticroot.'/javascript/3dviewer.js?v=121926"></script>';
 		}
 		$GLOBALS['3dplotcnt'] = 1;
 		$html .= '<script type="text/javascript">$(window).on(\'load\',function() { Viewer3D.initAll(); });</script>';

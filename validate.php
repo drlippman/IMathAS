@@ -109,7 +109,7 @@ if (!$hasusername && !$haslogin && isset($CFG['GEN']['guesttempaccts']) &&
             $cid = 0;
         }
 
-        $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=121426\" ></script>";
+        $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=121926\" ></script>";
         // keep guestaccess in the action URL; a POST with a valid challenge
         // isn't re-intercepted, and the URL marks this as a guest creation request
         $qparams = $_GET;

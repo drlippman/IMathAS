@@ -2102,7 +2102,7 @@ class QuestionHtmlGenerator
             return $html;
         }
         return $html .
-            '<script src="' . $GLOBALS['staticroot'] . '/javascript/3dviewer.js?v=121426"></script>' .
+            '<script src="' . $GLOBALS['staticroot'] . '/javascript/3dviewer.js?v=121926"></script>' .
             '<script>Viewer3D.initAll();</script>';
     }
 

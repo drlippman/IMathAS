@@ -29,7 +29,7 @@
 
     function openDrawingDialog() {
       const pluginUrl = editor.options.get('drawing_page_url') ||
-                        (tinymce.PluginManager.urls['drawing'] + '/drawing.html?v=121426');
+                        (tinymce.PluginManager.urls['drawing'] + '/drawing.html?v=121926');
 
       const selectedNode = editor.selection.getNode();
       const initialSrc   = (selectedNode && selectedNode.nodeName === 'IMG')

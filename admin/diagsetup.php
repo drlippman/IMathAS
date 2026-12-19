@@ -328,7 +328,7 @@ if (($myrights<100 && ($myspecialrights&4)!=4) ||
 
 }
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/diag.js?v=121426\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/diag.js?v=121926\"></script>\n";
 
  /******* begin html output ********/
 require_once "../header.php";

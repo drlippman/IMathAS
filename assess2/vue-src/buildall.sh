@@ -40,7 +40,7 @@ npm run build
 
 # Bump version strings.
 #  - init.php $lastvueupdate is YYYYMMDD
-#  - ?v=MMDDYY with an optional trailing letter (e.g. ?v=121426b) is reset to
+#  - ?v=MMDDYY with an optional trailing letter (e.g. ?v=121926) is reset to
 #    ?v=MMDDYY in all tracked files.  The negative lookahead keeps this from
 #    touching the 8-character hashes the Vue build puts in assess2/*.php
 #    (e.g. ?v=D2RdWe8F), even if one happened to start with 6 digits.

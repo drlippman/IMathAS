@@ -13,7 +13,7 @@ if (isset($CFG['hooks']['admin/forms'])) {
 	require_once $CFG['hooks']['admin/forms'];
 }
 
-$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=121426"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=121426"></script>';
+$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=121926"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=121926"></script>';
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
 
 //call hook, if defined

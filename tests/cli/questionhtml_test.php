@@ -455,6 +455,6 @@ foreach ($jsx as $label => [$in, $want]) {
 t_section('addPlot3dScripts');
 t_eq('no canvas', $addPlot3dScripts('<p>x</p>'), '<p>x</p>');
 t_eq('canvas', $addPlot3dScripts('<canvas data-plot3d="e30="></canvas>'),
-    '<canvas data-plot3d="e30="></canvas><script src="/static/javascript/3dviewer.js?v=121426"></script><script>Viewer3D.initAll();</script>');
+    '<canvas data-plot3d="e30="></canvas><script src="/static/javascript/3dviewer.js?v=121926"></script><script>Viewer3D.initAll();</script>');
 
 t_done();

@@ -11,9 +11,9 @@ if ($myrights < 40) {
 }
 
 
-$placeinhead = '<script src="'.$staticroot.'/javascript/copyitemslist.js?v=121426" type="text/javascript"></script>';
-$placeinhead .= '<script src="'.$staticroot.'/javascript/accessibletree.js?v=121426"></script>';
-$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=121426" type="text/css" />';
+$placeinhead = '<script src="'.$staticroot.'/javascript/copyitemslist.js?v=121926" type="text/javascript"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/accessibletree.js?v=121926"></script>';
+$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=121926" type="text/css" />';
 require_once "../header.php";
 
 echo '<div class=breadcrumb>'.$breadcrumbbase.' '._('Add New Course').'</div>';

@@ -53,7 +53,7 @@ if ($foundUserId) {
     ?>
 <!DOCTYPE html>
 <html lang="en"><head><title><?php echo _('Signing in...'); ?></title>
-<script type="text/javascript" src="<?php echo $staticroot; ?>/javascript/jstz_min.js?v=121426"></script>
+<script type="text/javascript" src="<?php echo $staticroot; ?>/javascript/jstz_min.js?v=121926"></script>
 </head>
 <body>
 <form id="googleLoginBridge" method="post" action="<?php echo Sanitize::encodeStringForDisplay($returnTo); ?>">

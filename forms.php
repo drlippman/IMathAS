@@ -31,12 +31,12 @@ if (isset($_GET['greybox'])) {
 } else {
 	$gb = '';
 }
-$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=121426"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=121426"></script>';
+$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=121926"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=121926"></script>';
 if (isset($CFG['locale'])) {
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jqvalidatei18n/messages_'.substr($CFG['locale'],0,2).'.min.js"></script>';
 }
 if ($_GET['action']=='chguserinfo') {
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=121426\" ></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=121926\" ></script>";
 }
 switch($_GET['action']) {
 	case "newuser":
@@ -237,7 +237,7 @@ switch($_GET['action']) {
 		echo '<input type=hidden name=googlelinktoken value="'.Sanitize::encodeStringForDisplay($googlePending['linktoken']).'">';
 		echo '<div class=submit><input type=submit class="primary" value="'._('Log In and Connect').'"></div>';
 		echo '</form>';
-		echo '<script type="text/javascript" src="'.$staticroot.'/javascript/jstz_min.js?v=121426"></script>';
+		echo '<script type="text/javascript" src="'.$staticroot.'/javascript/jstz_min.js?v=121926"></script>';
 		echo '<script type="text/javascript">
 		$(function() {
 			var thedate = new Date();

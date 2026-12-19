@@ -1182,12 +1182,12 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 
 		//$placeinhead .= '<script src="'.$urlmode.'www.youtube.com/player_api"></script>';
 		$placeinhead = "<script>var vidAspectRatio = '$vidar'</script>";
-		$placeinhead .= '<script src="'.$staticroot.'/javascript/ytapi.js?v=121426"></script>';
+		$placeinhead .= '<script src="'.$staticroot.'/javascript/ytapi.js?v=121926"></script>';
 	}
 	if ($testsettings['displaymethod'] == "LivePoll") {
 		$port = $CFG['GEN']['livepollserverport'] ?? '3000';
 		$placeinhead = '<script src="https://'.$CFG['GEN']['livepollserver'].':'.$port.'/socket.io/socket.io.js"></script>';
-		$placeinhead .= '<script src="'.$staticroot.'/javascript/livepoll.js?v=121426"></script>';
+		$placeinhead .= '<script src="'.$staticroot.'/javascript/livepoll.js?v=121926"></script>';
 		$livepollroom = $testsettings['id'].'-'.($_SESSION['isteacher'] ? 'teachers':'students');
 		$now = time();
 		if (isset($CFG['GEN']['livepollpassword'])) {
