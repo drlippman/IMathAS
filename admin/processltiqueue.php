@@ -89,13 +89,19 @@ $RCX->setTimeout(8000); //8 second timeout on each request
 $RCX->setStopAddingTime(45); //stop adding new request after 45 seconds
 $RCX->setCallback('LTIqueueCallback'); //callback after response
 $RCX->setPostdataCallback('LTIqueuePostdataCallback'); //pre-send callback
-//  sometimes needed on localhost
-if (strpos($_SERVER['HTTP_HOST'],'localhost')!==false) {
-	$RCX->setOptions(array(
-		CURLOPT_SSL_VERIFYPEER => 0,
-		CURLOPT_SSL_VERIFYHOST => 0
-	));
+$rcxOptions = [];
+$isLocalhost = (($_SERVER['HTTP_HOST'] ?? '') === 'localhost');
+if (defined('CURLOPT_PROTOCOLS_STR')) {
+	$rcxOptions[CURLOPT_PROTOCOLS_STR] = $isLocalhost ? 'http,https' : 'https';
+} elseif (defined('CURLOPT_PROTOCOLS')) {
+	$rcxOptions[CURLOPT_PROTOCOLS] = $isLocalhost ? (CURLPROTO_HTTPS | CURLPROTO_HTTP) : CURLPROTO_HTTPS;
 }
+//  sometimes needed on localhost
+if (strpos($_SERVER['HTTP_HOST'] ?? '', 'localhost') !== false || !empty($CFG['LTI']['skipsslverify'])) {
+	$rcxOptions[CURLOPT_SSL_VERIFYPEER] = 0;
+	$rcxOptions[CURLOPT_SSL_VERIFYHOST] = 0;
+}
+$RCX->setOptions($rcxOptions);
 
 //pull all lti queue items ready to send; we'll process until we're done or timeout
 $stm = $DBH->prepare('SELECT * FROM imas_ltiqueue WHERE sendon<? AND failures<7 ORDER BY sendon LIMIT 2000');
@@ -116,10 +122,18 @@ while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 		}
 		if ($updater1p3->have_token($platformid)) {
 			if ($updater1p3->token_valid($platformid)) {
-				debuglog('queing request with token for '.$row['hash']);
-				// we have a token, so add an update request
 				$pos = strpos($score_url, '?');
 				$score_url = $pos === false ? $score_url . '/scores' : substr_replace($score_url, '/scores', $pos, 0);
+				$urlCheck = checkQueuedUrlSafety($score_url);
+				if ($urlCheck === 'invalid') {
+					deleteInvalid($row['hash']);
+					continue;
+				} else if ($urlCheck === 'unsafe') {
+					recordQueueFailure($row['hash'], $row['failures'] >= 6);
+					continue;
+				}
+				debuglog('queing request with token for '.$row['hash']);
+				// we have a token, so add an update request
 				$RCX->addRequest(
 					$score_url,  //url to request
 					array( 		//post data; will get transformed before send
@@ -150,20 +164,24 @@ while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 				debuglog('queing token request for '.$row['hash']. ' on platform '.$platformid);
 				// we need to get a token, so add a token request
 				$platforminfo = $updater1p3->get_platform_info($platformid);
-				$RCX->addRequest(
-					$platforminfo['auth_token_url'],  //url to request
-					array( 		//post data; will get transformed before send
-						'ver' => 'LTI1.3',
-						'action' => 'gettoken',
-						'platformid' => $platformid,
-						'platforminfo' => $platforminfo
-					),
-					null, //no special callback
-					array( 	  //user-data; will get passed to response
-						'action' => 'gettoken',
-						'platformid' => $platformid
-					)
-				);
+				if (empty($platforminfo['auth_token_url']) || checkQueuedUrlSafety($platforminfo['auth_token_url']) !== 'ok') {
+					$updater1p3->token_request_failure($platformid, '', 'Invalid token server URL');
+				} else {
+					$RCX->addRequest(
+						$platforminfo['auth_token_url'],  //url to request
+						array( 		//post data; will get transformed before send
+							'ver' => 'LTI1.3',
+							'action' => 'gettoken',
+							'platformid' => $platformid,
+							'platforminfo' => $platforminfo
+						),
+						null, //no special callback
+						array( 	  //user-data; will get passed to response
+							'action' => 'gettoken',
+							'platformid' => $platformid
+						)
+					);
+				}
 				$tokensQueued[] = $platformid;
 			}
 			// add original ltiqueue to round 2, to process after first round is done
@@ -175,6 +193,14 @@ while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
         if (count($sourcedid_parts)==4) {
 		    list($lti_sourcedid,$ltiurl,$ltikey,$keytype) = $sourcedid_parts;
             if (strlen($lti_sourcedid)>1 && strlen($ltiurl)>1 && strlen($ltikey)>1) {
+				$urlCheck = checkQueuedUrlSafety($ltiurl);
+				if ($urlCheck === 'invalid') {
+					deleteInvalid($row['hash']);
+					continue;
+				} else if ($urlCheck === 'unsafe') {
+					recordQueueFailure($row['hash'], $row['failures'] >= 6);
+					continue;
+				}
                 debuglog('queing 1.1 request for '.$row['hash']);
 				if ($row['ptsposs'] > 0) {
 					$grade = $row['grade'] / $row['ptsposs'];
@@ -225,10 +251,18 @@ if (count($round2)>0 &&  $timeused < 40) {
 		list($ltiver,$ltiuserid,$score_url,$platformid) = explode(':|:', $row['sourcedid']);
 		if ($updater1p3->have_token($platformid)) {
 			if ($updater1p3->token_valid($platformid)) {
-				debuglog('queing round2 request for '.$row['hash']);
-				// we have a token, so add an update request
 				$pos = strpos($score_url, '?');
 				$score_url = $pos === false ? $score_url . '/scores' : substr_replace($score_url, '/scores', $pos, 0);
+				$urlCheck = checkQueuedUrlSafety($score_url);
+				if ($urlCheck === 'invalid') {
+					deleteInvalid($row['hash']);
+					continue;
+				} else if ($urlCheck === 'unsafe') {
+					recordQueueFailure($row['hash'], $row['failures'] >= 6);
+					continue;
+				}
+				debuglog('queing round2 request for '.$row['hash']);
+				// we have a token, so add an update request
 				$RCX->addRequest(
 					$score_url,  //url to request
 					array( 		//post data; will get transformed before send
@@ -429,4 +463,32 @@ function giveupQueueItem($hash) {
 	global $DBH;
 	$stm = $DBH->prepare("UPDATE imas_ltiqueue SET failures=7 WHERE hash=?");
     $stm->execute([$hash]);
+}
+
+function recordQueueFailure($hash, $isLastTry = false) {
+	global $DBH, $cntfailure, $cntgiveup;
+	$stm = $DBH->prepare('UPDATE imas_ltiqueue SET sendon=sendon+(failures+1)*(failures+1)*300,failures=failures+1 WHERE hash=?');
+	$stm->execute([$hash]);
+	if ($isLastTry) {
+		$cntgiveup++;
+	} else {
+		$cntfailure++;
+	}
+}
+
+/**
+ * Validate an outbound LTI queue URL, caching DNS/IP checks per host for this run.
+ * @return string 'ok', 'invalid' (malformed/disallowed scheme), or 'unsafe' (private IP or DNS failure)
+ */
+function checkQueuedUrlSafety($url) {
+	static $hostSafeCache = [];
+	if (!lti_is_safe_return_url($url)) {
+		return 'invalid';
+	}
+	$parts = parse_url(trim($url));
+	$host = strtolower(trim($parts['host'], '[]'));
+	if (!array_key_exists($host, $hostSafeCache)) {
+		$hostSafeCache[$host] = lti_is_safe_url($url);
+	}
+	return $hostSafeCache[$host] ? 'ok' : 'unsafe';
 }
