@@ -480,6 +480,8 @@ function setDualMode(tarnum, kb, userinit) {
 	var btnlabel = kb ? _('Switch to mouse drawing') : _('Switch to keyboard entry');
 	btn.attr({'aria-label': btnlabel, title: btnlabel});
 	btn.find('img').attr('src', kb ? btn.attr('data-mouseicon') : btn.attr('data-kbicon'));
+	// in mouse mode the button is visually hidden until focused
+	btn.toggleClass('sr-only showonfocus', !kb);
 	if (userinit) {
 		try { window.localStorage.setItem('imathasdrawmode', kb ? 'kb' : 'mouse'); } catch (e) {}
 		setariastatus(kb ? _('Switched to keyboard entry') : _('Switched to mouse drawing'));

@@ -326,8 +326,9 @@ class DrawingAnswerBox implements AnswerBox
                     $kbicon = $staticroot . '/img/drawkb.svg';
                     $mouseicon = $staticroot . '/img/drawmouse.svg';
                     $btnlabel = $startkb ? _('Switch to mouse drawing') : _('Switch to keyboard entry');
+                    $btnclass = $startkb ? '' : ' sr-only showonfocus';
                     $out .= '<div class="drawbar" style="display:flex;align-items:center;gap:8px">';
-                    $out .= '<button type="button" class="drawmodebtn" data-qn="' . $qn . '"' .
+                    $out .= '<button type="button" class="drawmodebtn' . $btnclass . '" data-qn="' . $qn . '"' .
                         ' data-kbicon="' . Sanitize::encodeStringForDisplay($kbicon) . '"' .
                         ' data-mouseicon="' . Sanitize::encodeStringForDisplay($mouseicon) . '"' .
                         ' aria-label="' . Sanitize::encodeStringForDisplay($btnlabel) . '"' .
