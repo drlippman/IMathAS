@@ -207,7 +207,7 @@
     settings.inline = true;
     settings.fixed_toolbar_container_target = bar;
     settings.toolbar_persist = true;
-    settings.content_css = ''; // the frame has the stylesheets already
+    settings.content_css = false; // the frame has the stylesheets already
     var setup = settings.setup;
     var loaded = false;
     settings.setup = function (editor) {
