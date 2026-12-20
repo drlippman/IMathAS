@@ -489,6 +489,70 @@ function storeuploadedqimage($id,$key,$sec="public-read") {
 		}
 	}
 }
+
+/**
+ * Get the MD5 hex digest of a stored qimage (local file or S3 ETag), or '' if unavailable.
+ */
+function getqimagemd5($filename) {
+	if (!is_string($filename) || $filename === '' || substr($filename, 0, 4) === 'http') {
+		return '';
+	}
+	if (strpos($filename, '/') !== false || strpos($filename, '\\') !== false || $filename === '.' || $filename === '..') {
+		return '';
+	}
+	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
+		$s3 = new S3($GLOBALS['AWSkey'], $GLOBALS['AWSsecret']);
+		$info = $s3->getObjectInfo($GLOBALS['AWSbucket'], 'qimages/' . $filename);
+		if ($info !== false && isset($info['hash'])) {
+			$hash = strtolower(trim($info['hash'], '"'));
+			if (preg_match('/^[0-9a-f]{32}$/', $hash)) {
+				return $hash;
+			}
+		}
+		return '';
+	} else {
+		$path = rtrim(dirname(dirname(__FILE__)), '/\\') . '/assessment/qimages/' . $filename;
+		if (is_file($path)) {
+			$md5 = @md5_file($path);
+			return ($md5 !== false) ? strtolower($md5) : '';
+		}
+		return '';
+	}
+}
+
+/**
+ * Store a temp image file in qimages under a non-colliding filename (never overwrites existing files).
+ * @return string|false  stored filename
+ */
+function storeqimagefile($tmp, $desiredName) {
+	$name = Sanitize::sanitizeFilenameAndCheckBlacklist($desiredName);
+	$dot = strrpos($name, '.');
+	$stem = ($dot === false) ? $name : substr($name, 0, $dot);
+	$ext = ($dot === false) ? '' : substr($name, $dot);
+	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
+		$s3 = new S3($GLOBALS['AWSkey'], $GLOBALS['AWSsecret']);
+		$fn = $name;
+		$t = 0;
+		while ($s3->getObjectInfo($GLOBALS['AWSbucket'], 'qimages/' . $fn, false) !== false) {
+			$fn = $stem . '_' . $t . $ext;
+			$t++;
+		}
+		return $s3->putObjectFile($tmp, $GLOBALS['AWSbucket'], 'qimages/' . $fn, 'public-read') ? $fn : false;
+	} else {
+		$dir = rtrim(dirname(dirname(__FILE__)), '/\\') . '/assessment/qimages';
+		if (!is_dir($dir)) {
+			mkdir_recursive($dir);
+		}
+		$fn = $name;
+		$t = 0;
+		while (file_exists($dir . '/' . $fn)) {
+			$fn = $stem . '_' . $t . $ext;
+			$t++;
+		}
+		return @copy($tmp, $dir . '/' . $fn) ? $fn : false;
+	}
+}
+
 function getasidfileurl($file) {
 	global $imasroot;
 	if (getfilehandlertype('filehandlertype') == 's3') {

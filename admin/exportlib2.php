@@ -374,6 +374,7 @@ if ($myrights < 20) {
 					$allExportQids = array_keys($qsmap);
 					if (count($allExportQids) > 0) {
 						$qimgmap = array();
+						$qimgMd5Cache = array();
 						foreach (array_chunk($allExportQids, 1000) as $chunk) {
 							$cph = Sanitize::generateQueryPlaceholders($chunk);
 							$istm = $DBH->prepare("SELECT qsetid,var,filename,alttext FROM imas_qimages WHERE qsetid IN ($cph)");
@@ -381,7 +382,12 @@ if ($myrights < 20) {
 							while ($iline = $istm->fetch(PDO::FETCH_ASSOC)) {
 								$qsid = (int)$iline['qsetid'];
 								unset($iline['qsetid']);
-								$iline['filename'] = getqimageurl($iline['filename'], true);
+								$origFn = $iline['filename'];
+								if (!array_key_exists($origFn, $qimgMd5Cache)) {
+									$qimgMd5Cache[$origFn] = getqimagemd5($origFn);
+								}
+								$iline['filename'] = getqimageurl($origFn, true);
+								$iline['md5'] = $qimgMd5Cache[$origFn];
 								$qimgmap[$qsid][] = $iline;
 							}
 						}

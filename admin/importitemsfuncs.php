@@ -514,7 +514,6 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 
 	$existingSeen = array();
 	$qimgs = array();
-	$clearQimgs = array();
 	$updateStmCache = array();
 
 	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -621,7 +620,7 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 		if ($hasExportImgs) {
 			$qimgs[$exportqid] = $q['qimgs'];
 		} else if (!empty($row['hasimg'])) {
-			$clearQimgs[] = (int)$row['id'];
+			$qimgs[$exportqid] = array();
 		}
 	}
 
@@ -728,49 +727,12 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 		}
 	}
 
-	// clear old qimages for updated questions that no longer have images
-	if (count($clearQimgs) > 0) {
-		$ph = Sanitize::generateQueryPlaceholders($clearQimgs);
-		$stm = $DBH->prepare("DELETE FROM imas_qimages WHERE qsetid IN ($ph)");
-		$stm->execute($clearQimgs);
-	}
-
-	// add/replace question images
-	$todelqimg = array();
-	$exarr = array();
+	// sync question images (diff by var + md5, avoid unnecessary downloads/uploads, clean up unused files)
 	foreach ($qimgs as $eqsid => $qimgarr) {
 		if (!isset($qsmap[$eqsid])) {
 			continue;
 		}
-		$localId = $qsmap[$eqsid];
-		$gotForThisQ = false;
-		foreach ($qimgarr as $v) {
-			if (!is_array($v) || empty($v['filename']) || !isset($v['var'])) {
-				continue;
-			}
-			// rehost image. prepend with question ID to prevent conflicts
-			$newfn = rehostfile($v['filename'], 'qimages', 'public', $localId . '-');
-			if ($newfn !== false) {
-				$exarr[] = $localId;
-				$exarr[] = $v['var'];
-				$exarr[] = $newfn;
-				$exarr[] = $v['alttext'] ?? '';
-				$gotForThisQ = true;
-			} else {
-				$result['imgwarnings']++;
-			}
-		}
-		if ($gotForThisQ) {
-			$todelqimg[] = $localId;
-		}
-	}
-	if (count($exarr) > 0) {
-		$ph = Sanitize::generateQueryPlaceholders($todelqimg);
-		$stm = $DBH->prepare("DELETE FROM imas_qimages WHERE qsetid IN ($ph)");
-		$stm->execute($todelqimg);
-		$ph = Sanitize::generateQueryPlaceholdersGrouped($exarr, 4);
-		$stm = $DBH->prepare("INSERT INTO imas_qimages (qsetid,var,filename,alttext) VALUES $ph");
-		$stm->execute($exarr);
+		$result['imgwarnings'] += self::syncQuestionImages($qsmap[$eqsid], $qimgarr);
 	}
 
 	// add library items for inserted questions when a target single library is specified (course item import)
@@ -796,6 +758,235 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 	}
 
 	return $result;
+}
+
+/**
+ * Download an image URL to a temp file, validate image type, and sanitize SVGs.
+ * @return array|false  array($tmpPath, $ext) or false on failure
+ */
+private static function downloadQuestionImage($url) {
+	$u = parse_url($url);
+	if ($u === false || empty($u['host']) || isset($u['user']) || isset($u['pass'])) {
+		return false;
+	}
+	$scheme = strtolower($u['scheme'] ?? '');
+	if ($scheme !== 'http' && $scheme !== 'https') {
+		return false;
+	}
+	$maxBytes = 20 * 1024 * 1024;
+	$ctx = stream_context_create(array('http' => array('timeout' => 30)));
+	$data = @file_get_contents($url, false, $ctx, 0, $maxBytes + 1);
+	if ($data === false || strlen($data) === 0 || strlen($data) > $maxBytes) {
+		return false;
+	}
+	$tmp = tempnam(sys_get_temp_dir(), 'qimg');
+	if ($tmp === false || file_put_contents($tmp, $data) === false) {
+		if ($tmp !== false) { @unlink($tmp); }
+		return false;
+	}
+	unset($data);
+
+	$extmap = array(
+		IMAGETYPE_GIF => array('gif'),
+		IMAGETYPE_JPEG => array('jpg', 'jpeg'),
+		IMAGETYPE_PNG => array('png'),
+		IMAGETYPE_WEBP => array('webp'),
+		IMAGETYPE_BMP => array('bmp')
+	);
+	$urlext = strtolower(pathinfo($u['path'] ?? '', PATHINFO_EXTENSION));
+	$info = @getimagesize($tmp);
+	if ($info !== false && isset($extmap[$info[2]])) {
+		$ext = in_array($urlext, $extmap[$info[2]], true) ? $urlext : $extmap[$info[2]][0];
+		return array($tmp, $ext);
+	}
+	$isSvg = false;
+	if (function_exists('mime_content_type')) {
+		$mime = (string)@mime_content_type($tmp);
+		if (strpos($mime, 'svg') !== false) {
+			$isSvg = true;
+		}
+	}
+	if (!$isSvg && $urlext === 'svg') {
+		$head = file_get_contents($tmp, false, null, 0, 1024);
+		if ($head !== false && stripos($head, '<svg') !== false) {
+			$isSvg = true;
+		}
+	}
+	if ($isSvg) {
+		require_once __DIR__ . '/../includes/svg-sanitizer/svgcleaner.php';
+		sanitizeSvg(array('name' => 'image.svg', 'tmp_name' => $tmp));
+		if (filesize($tmp) > 0) {
+			return array($tmp, 'svg');
+		}
+	}
+	@unlink($tmp);
+	return false;
+}
+
+/**
+ * Sync a question's imas_qimages to match an imported qimgs array.
+ * Keeps unchanged images without re-uploading (using URL or MD5 comparison, with
+ * fallback for older exports without an md5 field), avoids filename collisions,
+ * deletes old files only when unused by any other question, and keeps hasimg accurate.
+ *
+ * @param int   $qsetid        Local imas_questionset.id
+ * @param array $incomingImgs  List of ['var'=>..., 'filename'=>url, 'alttext'=>..., 'md5'=>optional]
+ * @return int                 Number of image download/storage failures
+ */
+public static function syncQuestionImages($qsetid, $incomingImgs) {
+	global $DBH;
+
+	$warnings = 0;
+	$qsetid = (int)$qsetid;
+	$stm = $DBH->prepare("SELECT id, var, filename, alttext FROM imas_qimages WHERE qsetid=?");
+	$stm->execute(array($qsetid));
+	$existing = array();
+	$extraDups = array();
+	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+		if (!isset($existing[$row['var']])) {
+			$existing[$row['var']] = $row;
+		} else {
+			$extraDups[] = $row;
+		}
+	}
+
+	$wanted = array();
+	$oldFilenames = array();
+	$updAltStm = null;
+	$updRowStm = null;
+	$insRowStm = null;
+
+	foreach ($incomingImgs as $img) {
+		if (!is_array($img) || empty($img['filename']) || !isset($img['var'])) {
+			continue;
+		}
+		$var = preg_replace('/[^\w\[\]]/', '', (string)$img['var']);
+		if ($var === '' || isset($wanted[$var])) {
+			continue;
+		}
+		$wanted[$var] = true;
+		$url = (string)$img['filename'];
+		$alt = Sanitize::stripHtmlTags((string)($img['alttext'] ?? ''));
+		$incomingMd5 = (isset($img['md5']) && is_string($img['md5']) && preg_match('/^[0-9a-f]{32}$/i', trim($img['md5'])))
+			? strtolower(trim($img['md5']))
+			: '';
+
+		$existingMd5 = null;
+		if (isset($existing[$var])) {
+			$ex = $existing[$var];
+			// Fast path 1: exact same URL (e.g. re-importing from same install/bucket)
+			$unchanged = ($url === $ex['filename'] || $url === getqimageurl($ex['filename'], true));
+			// Fast path 2: export provided MD5 and it matches existing local/S3 file (no download needed)
+			if (!$unchanged && $incomingMd5 !== '') {
+				$existingMd5 = getqimagemd5($ex['filename']);
+				if ($existingMd5 !== '' && $existingMd5 === $incomingMd5) {
+					$unchanged = true;
+				}
+			}
+			if ($unchanged) {
+				if ($ex['alttext'] !== $alt) {
+					if ($updAltStm === null) {
+						$updAltStm = $DBH->prepare("UPDATE imas_qimages SET alttext=? WHERE id=?");
+					}
+					$updAltStm->execute(array($alt, $ex['id']));
+				}
+				continue;
+			}
+		}
+
+		// Need to download the image
+		$dl = self::downloadQuestionImage($url);
+		if ($dl === false) {
+			$warnings++;
+			continue; // keep whatever existing image is there rather than wiping it
+		}
+		list($tmp, $ext) = $dl;
+
+		// Backwards-compatible check for older exports without md5: compare downloaded MD5 to existing
+		if (isset($existing[$var]) && $incomingMd5 === '') {
+			$tmpMd5 = @md5_file($tmp);
+			if ($existingMd5 === null) {
+				$existingMd5 = getqimagemd5($existing[$var]['filename']);
+			}
+			if ($tmpMd5 !== false && $existingMd5 !== '' && strtolower($tmpMd5) === $existingMd5) {
+				if ($existing[$var]['alttext'] !== $alt) {
+					if ($updAltStm === null) {
+						$updAltStm = $DBH->prepare("UPDATE imas_qimages SET alttext=? WHERE id=?");
+					}
+					$updAltStm->execute(array($alt, $existing[$var]['id']));
+				}
+				@unlink($tmp);
+				continue;
+			}
+		}
+
+		// Build a clean stem (strip any leading source-qsetid prefix so names don't accumulate prefixes)
+		$urlPath = (string)(parse_url($url, PHP_URL_PATH) ?: '');
+		$base = basename(rawurldecode($urlPath));
+		$stem = pathinfo($base, PATHINFO_FILENAME);
+		$stem = preg_replace('/^\d+-/', '', $stem);
+		$stem = substr(preg_replace('/[^A-Za-z0-9_\-]/', '', $stem), 0, 60);
+		if ($stem === '') {
+			$stem = 'image';
+		}
+
+		$newfn = storeqimagefile($tmp, $qsetid . '-' . $stem . '.' . $ext);
+		@unlink($tmp);
+		if ($newfn === false) {
+			$warnings++;
+			continue;
+		}
+
+		if (isset($existing[$var])) {
+			if ($updRowStm === null) {
+				$updRowStm = $DBH->prepare("UPDATE imas_qimages SET filename=?, alttext=? WHERE id=?");
+			}
+			$updRowStm->execute(array($newfn, $alt, $existing[$var]['id']));
+			$oldFilenames[$existing[$var]['filename']] = true;
+		} else {
+			if ($insRowStm === null) {
+				$insRowStm = $DBH->prepare("INSERT INTO imas_qimages (qsetid, var, filename, alttext) VALUES (?, ?, ?, ?)");
+			}
+			$insRowStm->execute(array($qsetid, $var, $newfn, $alt));
+		}
+	}
+
+	// Delete any existing image rows whose var is no longer in the imported question (plus any duplicate rows)
+	$delRows = $extraDups;
+	foreach ($existing as $var => $row) {
+		if (!isset($wanted[$var])) {
+			$delRows[] = $row;
+		}
+	}
+	if (count($delRows) > 0) {
+		$delStm = $DBH->prepare("DELETE FROM imas_qimages WHERE id=?");
+		foreach ($delRows as $row) {
+			$delStm->execute(array($row['id']));
+			$oldFilenames[$row['filename']] = true;
+		}
+	}
+
+	// Remove stored image files that are no longer referenced by any question
+	if (count($oldFilenames) > 0) {
+		$cntStm = $DBH->prepare("SELECT COUNT(*) FROM imas_qimages WHERE filename=?");
+		foreach (array_keys($oldFilenames) as $oldFn) {
+			if ($oldFn !== '' && substr($oldFn, 0, 4) !== 'http') {
+				$cntStm->execute(array($oldFn));
+				if ((int)$cntStm->fetchColumn() === 0) {
+					deleteqimage($oldFn);
+				}
+			}
+		}
+	}
+
+	// Keep imas_questionset.hasimg consistent with remaining imas_qimages rows
+	$hstm = $DBH->prepare("SELECT COUNT(*) FROM imas_qimages WHERE qsetid=?");
+	$hstm->execute(array($qsetid));
+	$actualHasImg = ((int)$hstm->fetchColumn() > 0) ? 1 : 0;
+	$ustm = $DBH->prepare("UPDATE imas_questionset SET hasimg=? WHERE id=?");
+	$ustm->execute(array($actualHasImg, $qsetid));
+
+	return $warnings;
 }
 
 /**

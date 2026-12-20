@@ -520,6 +520,7 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 		$ph = Sanitize::generateQueryPlaceholders($toget);
 		//get qimages
 		$qimgmap = array();
+		$qimgMd5Cache = array();
 		$stm = $DBH->prepare("SELECT qsetid,var,filename,alttext FROM imas_qimages WHERE qsetid IN ($ph)");
 		$stm->execute($toget);
 		while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -528,7 +529,12 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 			if (!isset($qimgmap[$qsid])) {
 				$qimgmap[$qsid] = array();
 			}
-			$line['filename'] = getqimageurl($line['filename'],true);
+			$origFn = $line['filename'];
+			if (!array_key_exists($origFn, $qimgMd5Cache)) {
+				$qimgMd5Cache[$origFn] = getqimagemd5($origFn);
+			}
+			$line['filename'] = getqimageurl($origFn, true);
+			$line['md5'] = $qimgMd5Cache[$origFn];
 			$qimgmap[$qsid][] = $line;
 		}
 
