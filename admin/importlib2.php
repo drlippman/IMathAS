@@ -163,7 +163,7 @@ $isadmin = ($myrights == 100);
 $isgrpadmin = ($myrights >= 75 && $myrights < 100);
 
 $authorized = false;
-if ($myrights == 100 || (empty($CFG['GEN']['noimathasimportforgroupadmins']) && $cid === 'admin' && $myrights >= 75)) {
+if ($myrights == 100 || (!empty($CFG['GEN']['importlibforgroupadmins']) && $cid === 'admin' && $myrights >= 75)) {
 	$authorized = true;
 } else if (
 	!empty($allowcourseimport) && 
@@ -1031,7 +1031,7 @@ if ($overwriteBody == 1) {
 				<button type="submit" class="primary"><?php echo _('Upload and Preview'); ?></button>
 			</div>
 		</form>
-		
+
 		<?php
 	} else {
 		$canAllowNonGroupLibs = ($isadmin || !empty($allownongrouplibs) || (($myspecialrights ?? 0) & 8) == 8);
