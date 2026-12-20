@@ -189,7 +189,7 @@ function imas_htmlawed_tag_hook($ele, $attrs = 0, $keepIds = false) {
 /**
  * myhtmLawed config for sanitized question content.
  */
-function imas_question_htmlawed_config() {
+function imas_question_htmlawed_config($keepBad = 2) {
 	return [
 		'deny_attribute' => 'on*',
 		// htmLawed's default drops an id it has already seen in this
@@ -199,7 +199,7 @@ function imas_question_htmlawed_config() {
 		// keep stray text (and [AB]/[PREVIEWLOC]/[SAB] placeholders) inside
 		// elements like <ul> or <table> instead of deleting it, while still
 		// stripping disallowed and invalidly nested tags
-		'keep_bad' => 2,
+		'keep_bad' => $keepBad,
 		'hook_tag' => 'imas_htmlawed_tag_hook_question'
 	];
 }

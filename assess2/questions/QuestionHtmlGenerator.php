@@ -962,8 +962,22 @@ class QuestionHtmlGenerator
         // sanitize if not allowed
         if ($stripScripts) {
             // style blocks, if allowed, are kept, scoped to the question
-            $evaledqtext = $this->sanitizeWriterText($evaledqtext, $thisq, $allowStyles);
-            $evaledsoln = $this->sanitizeWriterText($evaledsoln, $thisq, $allowStyles);
+            if (!empty($GLOBALS['inQuestionTesting'])) {
+                // in testing, check for invalid HTML and show error warning
+                $qtextBadMarkup = false;
+                $solnBadMarkup = false;
+                $evaledqtext = $this->sanitizeWriterText($evaledqtext, $thisq, $allowStyles, $qtextBadMarkup);
+                $evaledsoln = $this->sanitizeWriterText($evaledsoln, $thisq, $allowStyles, $solnBadMarkup);
+                if ($qtextBadMarkup) {
+                    $this->addError(_('Invalid HTML markup detected in Question Text (for example, text or an answerbox directly inside a list or table outside of <li> or <td>).'));
+                }
+                if ($solnBadMarkup) {
+                    $this->addError(_('Invalid HTML markup detected in Detailed Solution (for example, text directly inside a list or table outside of <li> or <td>).'));
+                }
+            } else {
+                $evaledqtext = $this->sanitizeWriterText($evaledqtext, $thisq, $allowStyles);
+                $evaledsoln = $this->sanitizeWriterText($evaledsoln, $thisq, $allowStyles);
+            }
 
             // restore the system markup; [AB#] is filled in below
             if (isset($_sysAnswerbox)) {
@@ -2150,11 +2164,20 @@ class QuestionHtmlGenerator
      *                    handled). Values that aren't strings are left as is.
      * @return mixed
      */
-    private function sanitizeWriterHtml($html)
+    private function sanitizeWriterHtml($html, &$hadInvalidMarkup = null)
     {
+        $checkInvalid = (func_num_args() > 1);
         if (is_array($html)) {
             foreach ($html as $k => $v) {
-                $html[$k] = $this->sanitizeWriterHtml($v);
+                if ($checkInvalid) {
+                    $subInvalid = false;
+                    $html[$k] = $this->sanitizeWriterHtml($v, $subInvalid);
+                    if ($subInvalid) {
+                        $hadInvalidMarkup = true;
+                    }
+                } else {
+                    $html[$k] = $this->sanitizeWriterHtml($v);
+                }
             }
             return $html;
         }
@@ -2163,6 +2186,9 @@ class QuestionHtmlGenerator
         }
         // on a regex failure (null), htmLawed still removes the script tags
         $stripped = preg_replace('/<script.*?<\/script>/is', 'Scripts Disabled', $html);
+        if ($checkInvalid) {
+            return Sanitize::outgoingQuestionHtml($stripped ?? $html, $hadInvalidMarkup);
+        }
         return Sanitize::outgoingQuestionHtml($stripped ?? $html);
     }
 
@@ -2177,7 +2203,7 @@ class QuestionHtmlGenerator
      *
      * @param int|string $thisq
      */
-    private function sanitizeWriterText(string $html, $thisq, bool $allowStyles): string
+    private function sanitizeWriterText(string $html, $thisq, bool $allowStyles, &$hadInvalidMarkup = null): string
     {
         $styles = '';
         if ($allowStyles && stripos($html, '<style') !== false) {
@@ -2192,7 +2218,11 @@ class QuestionHtmlGenerator
                 $html = $nostyles;
             }
         }
-        return $styles . $this->sanitizeWriterHtml($this->sandboxJsxBoards($html));
+        $body = $this->sandboxJsxBoards($html);
+        if (func_num_args() > 3) {
+            return $styles . $this->sanitizeWriterHtml($body, $hadInvalidMarkup);
+        }
+        return $styles . $this->sanitizeWriterHtml($body);
     }
 
     /**
