@@ -375,6 +375,7 @@ if ($myrights < 20) {
 					if (count($allExportQids) > 0) {
 						$qimgmap = array();
 						$qimgMd5Cache = array();
+						$includeQimgMd5 = (getfilehandlertype('filehandlertypecfiles') != 's3');
 						foreach (array_chunk($allExportQids, 1000) as $chunk) {
 							$cph = Sanitize::generateQueryPlaceholders($chunk);
 							$istm = $DBH->prepare("SELECT qsetid,var,filename,alttext FROM imas_qimages WHERE qsetid IN ($cph)");
@@ -383,11 +384,15 @@ if ($myrights < 20) {
 								$qsid = (int)$iline['qsetid'];
 								unset($iline['qsetid']);
 								$origFn = $iline['filename'];
-								if (!array_key_exists($origFn, $qimgMd5Cache)) {
-									$qimgMd5Cache[$origFn] = getqimagemd5($origFn);
-								}
 								$iline['filename'] = getqimageurl($origFn, true);
-								$iline['md5'] = $qimgMd5Cache[$origFn];
+								if ($includeQimgMd5) {
+									if (!array_key_exists($origFn, $qimgMd5Cache)) {
+										$qimgMd5Cache[$origFn] = getqimagemd5($origFn);
+									}
+									if ($qimgMd5Cache[$origFn] !== '') {
+										$iline['md5'] = $qimgMd5Cache[$origFn];
+									}
+								}
 								$qimgmap[$qsid][] = $iline;
 							}
 						}

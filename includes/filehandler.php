@@ -1094,6 +1094,39 @@ function deleteqimage($file) {
 	}
 }
 
+function deleteqimages($files) {
+	if (empty($files)) {
+		return true;
+	}
+	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
+		$s3 = new S3($GLOBALS['AWSkey'], $GLOBALS['AWSsecret']);
+		$fileuris = array();
+		foreach ($files as $file) {
+			$safeFilename = Sanitize::sanitizeFilenameAndCheckBlacklist($file);
+			if ($safeFilename !== '') {
+				$fileuris[] = "qimages/$safeFilename";
+			}
+		}
+		$success = true;
+		foreach (array_chunk($fileuris, 500) as $chunk) {
+			if (!$s3->deleteObjects($GLOBALS['AWSbucket'], $chunk)) {
+				$success = false;
+			}
+		}
+		return $success;
+	} else {
+		$base = rtrim(dirname(dirname(__FILE__)), '/\\') . '/assessment/qimages';
+		$success = true;
+		foreach ($files as $file) {
+			$safeFilename = Sanitize::sanitizeFilenameAndCheckBlacklist($file);
+			if ($safeFilename !== '' && !@unlink($base . "/$safeFilename")) {
+				$success = false;
+			}
+		}
+		return $success;
+	}
+}
+
 function deletefilebykey($key) {
 	$safeFilename = Sanitize::sanitizeFilePathAndCheckBlacklist($key);
 	if (getfilehandlertype('filehandlertype') == 's3') {

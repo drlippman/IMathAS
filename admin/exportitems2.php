@@ -521,6 +521,7 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 		//get qimages
 		$qimgmap = array();
 		$qimgMd5Cache = array();
+		$includeQimgMd5 = (getfilehandlertype('filehandlertypecfiles') != 's3');
 		$stm = $DBH->prepare("SELECT qsetid,var,filename,alttext FROM imas_qimages WHERE qsetid IN ($ph)");
 		$stm->execute($toget);
 		while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -530,11 +531,15 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 				$qimgmap[$qsid] = array();
 			}
 			$origFn = $line['filename'];
-			if (!array_key_exists($origFn, $qimgMd5Cache)) {
-				$qimgMd5Cache[$origFn] = getqimagemd5($origFn);
-			}
 			$line['filename'] = getqimageurl($origFn, true);
-			$line['md5'] = $qimgMd5Cache[$origFn];
+			if ($includeQimgMd5) {
+				if (!array_key_exists($origFn, $qimgMd5Cache)) {
+					$qimgMd5Cache[$origFn] = getqimagemd5($origFn);
+				}
+				if ($qimgMd5Cache[$origFn] !== '') {
+					$line['md5'] = $qimgMd5Cache[$origFn];
+				}
+			}
 			$qimgmap[$qsid][] = $line;
 		}
 

@@ -727,12 +727,16 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 		}
 	}
 
-	// sync question images (diff by var + md5, avoid unnecessary downloads/uploads, clean up unused files)
+	// sync question images (diff by var + md5/ETag, avoid unnecessary downloads/uploads, batch-delete unused files)
+	$oldQimgCandidates = array();
 	foreach ($qimgs as $eqsid => $qimgarr) {
 		if (!isset($qsmap[$eqsid])) {
 			continue;
 		}
-		$result['imgwarnings'] += self::syncQuestionImages($qsmap[$eqsid], $qimgarr);
+		$result['imgwarnings'] += self::syncQuestionImages($qsmap[$eqsid], $qimgarr, $oldQimgCandidates);
+	}
+	if (count($oldQimgCandidates) > 0) {
+		self::cleanupUnusedQimages(array_keys($oldQimgCandidates));
 	}
 
 	// add library items for inserted questions when a target single library is specified (course item import)
@@ -758,6 +762,38 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 	}
 
 	return $result;
+}
+
+/**
+ * Send a lightweight HTTP HEAD request to fetch a remote image's MD5 from its ETag header
+ * (served by S3, CloudFront, etc.), or '' if unavailable.
+ */
+private static function getRemoteImageMd5($url) {
+	$u = parse_url($url);
+	if ($u === false || empty($u['host']) || isset($u['user']) || isset($u['pass'])) {
+		return '';
+	}
+	$scheme = strtolower($u['scheme'] ?? '');
+	if ($scheme !== 'http' && $scheme !== 'https') {
+		return '';
+	}
+	$ctx = stream_context_create(array('http' => array('method' => 'HEAD', 'timeout' => 10)));
+	$http_response_header = array();
+	@file_get_contents($url, false, $ctx);
+	$etag = '';
+	if (!empty($http_response_header) && is_array($http_response_header)) {
+		foreach ($http_response_header as $hdr) {
+			if (stripos($hdr, 'etag:') === 0) {
+				$val = trim(substr($hdr, 5));
+				if (preg_match('/^"?([0-9a-f]{32})"?$/i', $val, $m)) {
+					$etag = strtolower($m[1]);
+				} else {
+					$etag = '';
+				}
+			}
+		}
+	}
+	return $etag;
 }
 
 /**
@@ -829,11 +865,12 @@ private static function downloadQuestionImage($url) {
  * fallback for older exports without an md5 field), avoids filename collisions,
  * deletes old files only when unused by any other question, and keeps hasimg accurate.
  *
- * @param int   $qsetid        Local imas_questionset.id
- * @param array $incomingImgs  List of ['var'=>..., 'filename'=>url, 'alttext'=>..., 'md5'=>optional]
- * @return int                 Number of image download/storage failures
+ * @param int        $qsetid         Local imas_questionset.id
+ * @param array      $incomingImgs   List of ['var'=>..., 'filename'=>url, 'alttext'=>..., 'md5'=>optional]
+ * @param array|null $deferredOldFns Optional associative set (passed by ref) to batch unused-file deletion across questions
+ * @return int                       Number of image download/storage failures
  */
-public static function syncQuestionImages($qsetid, $incomingImgs) {
+public static function syncQuestionImages($qsetid, $incomingImgs, &$deferredOldFns = null) {
 	global $DBH;
 
 	$warnings = 0;
@@ -876,11 +913,16 @@ public static function syncQuestionImages($qsetid, $incomingImgs) {
 			$ex = $existing[$var];
 			// Fast path 1: exact same URL (e.g. re-importing from same install/bucket)
 			$unchanged = ($url === $ex['filename'] || $url === getqimageurl($ex['filename'], true));
-			// Fast path 2: export provided MD5 and it matches existing local/S3 file (no download needed)
-			if (!$unchanged && $incomingMd5 !== '') {
+			// Fast path 2: compare MD5 (from export field, or remote ETag HEAD when export omitted md5)
+			if (!$unchanged) {
 				$existingMd5 = getqimagemd5($ex['filename']);
-				if ($existingMd5 !== '' && $existingMd5 === $incomingMd5) {
-					$unchanged = true;
+				if ($existingMd5 !== '') {
+					if ($incomingMd5 === '') {
+						$incomingMd5 = self::getRemoteImageMd5($url);
+					}
+					if ($incomingMd5 !== '' && $existingMd5 === $incomingMd5) {
+						$unchanged = true;
+					}
 				}
 			}
 			if ($unchanged) {
@@ -902,13 +944,10 @@ public static function syncQuestionImages($qsetid, $incomingImgs) {
 		}
 		list($tmp, $ext) = $dl;
 
-		// Backwards-compatible check for older exports without md5: compare downloaded MD5 to existing
-		if (isset($existing[$var]) && $incomingMd5 === '') {
+		// Fallback check when neither export md5 nor remote ETag was available: compare downloaded MD5 to existing
+		if (isset($existing[$var]) && $incomingMd5 === '' && $existingMd5 !== null && $existingMd5 !== '') {
 			$tmpMd5 = @md5_file($tmp);
-			if ($existingMd5 === null) {
-				$existingMd5 = getqimagemd5($existing[$var]['filename']);
-			}
-			if ($tmpMd5 !== false && $existingMd5 !== '' && strtolower($tmpMd5) === $existingMd5) {
+			if ($tmpMd5 !== false && strtolower($tmpMd5) === $existingMd5) {
 				if ($existing[$var]['alttext'] !== $alt) {
 					if ($updAltStm === null) {
 						$updAltStm = $DBH->prepare("UPDATE imas_qimages SET alttext=? WHERE id=?");
@@ -966,16 +1005,14 @@ public static function syncQuestionImages($qsetid, $incomingImgs) {
 		}
 	}
 
-	// Remove stored image files that are no longer referenced by any question
+	// Remove stored image files that are no longer referenced by any question (or defer for batch delete)
 	if (count($oldFilenames) > 0) {
-		$cntStm = $DBH->prepare("SELECT COUNT(*) FROM imas_qimages WHERE filename=?");
-		foreach (array_keys($oldFilenames) as $oldFn) {
-			if ($oldFn !== '' && substr($oldFn, 0, 4) !== 'http') {
-				$cntStm->execute(array($oldFn));
-				if ((int)$cntStm->fetchColumn() === 0) {
-					deleteqimage($oldFn);
-				}
+		if (is_array($deferredOldFns)) {
+			foreach (array_keys($oldFilenames) as $oldFn) {
+				$deferredOldFns[$oldFn] = true;
 			}
+		} else {
+			self::cleanupUnusedQimages(array_keys($oldFilenames));
 		}
 	}
 
@@ -987,6 +1024,40 @@ public static function syncQuestionImages($qsetid, $incomingImgs) {
 	$ustm->execute(array($actualHasImg, $qsetid));
 
 	return $warnings;
+}
+
+/**
+ * Delete stored qimage files that are no longer referenced in imas_qimages (batched on S3).
+ */
+private static function cleanupUnusedQimages($filenames) {
+	global $DBH;
+	$candidates = array();
+	foreach ($filenames as $fn) {
+		if (is_string($fn) && $fn !== '' && substr($fn, 0, 4) !== 'http') {
+			$candidates[$fn] = true;
+		}
+	}
+	if (count($candidates) === 0) {
+		return;
+	}
+	$stillUsed = array();
+	foreach (array_chunk(array_keys($candidates), 500) as $chunk) {
+		$ph = Sanitize::generateQueryPlaceholders($chunk);
+		$stm = $DBH->prepare("SELECT DISTINCT filename FROM imas_qimages WHERE filename IN ($ph)");
+		$stm->execute($chunk);
+		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+			$stillUsed[$row[0]] = true;
+		}
+	}
+	$toDelete = array();
+	foreach (array_keys($candidates) as $fn) {
+		if (!isset($stillUsed[$fn])) {
+			$toDelete[] = $fn;
+		}
+	}
+	if (count($toDelete) > 0) {
+		deleteqimages($toDelete);
+	}
 }
 
 /**
