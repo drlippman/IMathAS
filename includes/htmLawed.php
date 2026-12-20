@@ -196,6 +196,10 @@ function imas_question_htmlawed_config() {
 		// request, in any call: the solution would lose the ids the
 		// question text uses, as would a question generated twice
 		'unique_ids' => 0,
+		// keep stray text (and [AB]/[PREVIEWLOC]/[SAB] placeholders) inside
+		// elements like <ul> or <table> instead of deleting it, while still
+		// stripping disallowed and invalidly nested tags
+		'keep_bad' => 2,
 		'hook_tag' => 'imas_htmlawed_tag_hook_question'
 	];
 }
