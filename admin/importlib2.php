@@ -7,6 +7,8 @@ ini_set("max_execution_time", "900");
 $isAjaxAction = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']));
 if ($isAjaxAction) {
 	$no_session_handler = 'json_error';
+	// buffer output so stray PHP warnings/notices can't corrupt the JSON response
+	ob_start();
 }
 
 /*** master php includes *******/
@@ -18,6 +20,9 @@ require_once "importitemsfuncs.php";
 const IMPORTLIB2_BATCH_SIZE = 150;
 
 function importlib2_json($arr, $code = 200) {
+	while (ob_get_level() > 0) {
+		ob_end_clean();
+	}
 	http_response_code($code);
 	header('Content-Type: application/json; charset=utf-8');
 	echo json_encode($arr, JSON_INVALID_UTF8_IGNORE | JSON_HEX_TAG);

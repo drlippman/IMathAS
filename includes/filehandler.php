@@ -172,7 +172,7 @@ function rehostfile($url, $keydir, $sec="public", $prependToFilename="") {
 	$parseurl = parse_url($url);
 	$fn =  Sanitize::sanitizeFilenameAndCheckBlacklist($prependToFilename.basename($parseurl['path']));
 	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
-		$copyres = copy($url, $tmpdir.'/'.$fn);
+		$copyres = @copy($url, $tmpdir.'/'.$fn);
         if ($copyres === false) {
             return false;
         }
@@ -203,7 +203,7 @@ function rehostfile($url, $keydir, $sec="public", $prependToFilename="") {
 		if (!is_dir($dir)) {
 			mkdir_recursive($dir);
 		}
-		$copyres = copy($url, $dir.'/'.$fn);
+		$copyres = @copy($url, $dir.'/'.$fn);
         if ($copyres === false) {
             return false;
         }
