@@ -425,6 +425,14 @@ if ($myrights < 20) {
 									}
 									return $matches[0];
 								}, $qline['control']);
+
+								if (empty($qline['qcontrol'])) {
+									unset($qline['qcontrol']);
+								}
+								if (empty($qline['answer'])) {
+									unset($qline['answer']);
+								}
+
 								$qline['qtext'] = preg_replace_callback('/includeqtextfrom\((\d+)\)/', function ($matches) use ($qsmap) {
 									$mid = (int)$matches[1];
 									if (isset($qsmap[$mid])) {

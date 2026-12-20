@@ -163,14 +163,15 @@ $isadmin = ($myrights == 100);
 $isgrpadmin = ($myrights >= 75 && $myrights < 100);
 
 $authorized = false;
-if ($myrights == 100) {
+if ($myrights == 100 || (empty($CFG['GEN']['noimathasimportforgroupadmins']) && $cid === 'admin' && $myrights >= 75)) {
 	$authorized = true;
-} else if (!empty($allowcourseimport) && empty($CFG['GEN']['noimathasimportfornonadmins'])) {
-	if ($cid === 'admin' && $myrights >= 75) {
-		$authorized = true;
-	} else if ($cid !== 'admin' && isset($teacherid) && $myrights >= 20) {
-		$authorized = true;
-	}
+} else if (
+	!empty($allowcourseimport) && 
+	empty($CFG['GEN']['noimathasimportfornonadmins']) && 
+	isset($teacherid) && 
+	$myrights >= 20
+) {
+	$authorized = true;
 }
 
 if (!$authorized) {
