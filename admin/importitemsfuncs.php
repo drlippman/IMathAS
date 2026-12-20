@@ -990,7 +990,7 @@ public static function syncQuestionImages($qsetid, $incomingImgs, &$deferredOldF
 			}
 		}
 
-		// Build a clean stem (strip any leading source-qsetid prefix so names don't accumulate prefixes)
+		// Build a clean stem (strip any leading qsetid prefix from older exports)
 		$urlPath = (string)(parse_url($url, PHP_URL_PATH) ?: '');
 		$base = basename(rawurldecode($urlPath));
 		$stem = pathinfo($base, PATHINFO_FILENAME);
@@ -1000,7 +1000,7 @@ public static function syncQuestionImages($qsetid, $incomingImgs, &$deferredOldF
 			$stem = 'image';
 		}
 
-		$newfn = storeqimagefile($tmp, $qsetid . '-' . $stem . '.' . $ext);
+		$newfn = storeqimagefile($tmp, $stem . '.' . $ext);
 		@unlink($tmp);
 		if ($newfn === false) {
 			$warnings++;
