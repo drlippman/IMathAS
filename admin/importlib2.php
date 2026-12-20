@@ -233,7 +233,6 @@ if ($authorized && $isAjaxAction) {
 		// Determine effective user (self or "import as..." user for admins)
 		$effUserid = (int)$userid;
 		$effGroupid = (int)$groupid;
-		$effRights = (int)$myrights;
 		$effSpecialRights = (int)($myspecialrights ?? 0);
 		$effUserName = $userfullname ?? '';
 
@@ -242,7 +241,7 @@ if ($authorized && $isAjaxAction) {
 			if ($targetUid <= 0) {
 				importlib2_json(array('error' => _('Please search for and select a user to import as.')));
 			}
-			$ustm = $DBH->prepare("SELECT id, groupid, rights, specialrights, FirstName, LastName FROM imas_users WHERE id=?");
+			$ustm = $DBH->prepare("SELECT id, groupid, specialrights, FirstName, LastName FROM imas_users WHERE id=?");
 			$ustm->execute(array($targetUid));
 			$urow = $ustm->fetch(PDO::FETCH_ASSOC);
 			if ($urow === false) {
@@ -250,17 +249,16 @@ if ($authorized && $isAjaxAction) {
 			}
 			$effUserid = (int)$urow['id'];
 			$effGroupid = (int)$urow['groupid'];
-			$effRights = (int)$urow['rights'];
 			$effSpecialRights = (int)$urow['specialrights'];
 			$effUserName = trim($urow['FirstName'] . ' ' . $urow['LastName']);
 		}
+		$useAdminPerms = (($_POST['importperms'] ?? 'user') === 'admin');
 		if ($myrights == 100) {
-			$useAdminPerms = (($_POST['importperms'] ?? 'user') === 'admin');
 			$effIsAdmin = $useAdminPerms;
 			$effIsGrpAdmin = false;
 		} else {
 			$effIsAdmin = false;
-			$effIsGrpAdmin = ($cid === 'admin' && $myrights >= 75);
+			$effIsGrpAdmin = ($cid === 'admin' && $myrights >= 75 && $useAdminPerms);
 		}
 		$canCreateNonGroupLibs = ($myrights == 100 || $effIsAdmin || !empty($allownongrouplibs) || ($effSpecialRights & 8) == 8);
 
@@ -608,7 +606,6 @@ if ($authorized && $isAjaxAction) {
 			'sourceinstall' => $sourceinstall,
 			'effUserid' => $effUserid,
 			'effGroupid' => $effGroupid,
-			'effRights' => $effRights,
 			'effIsAdmin' => $effIsAdmin,
 			'effIsGrpAdmin' => $effIsGrpAdmin,
 			'effUserName' => $effUserName,
@@ -706,7 +703,6 @@ if ($authorized && $isAjaxAction) {
 				array(
 					'ownerid' => $state['effUserid'],
 					'owner_groupid' => $state['effGroupid'],
-					'owner_rights' => $state['effRights'],
 					'isadmin' => $state['effIsAdmin'],
 					'isgrpadmin' => $state['effIsGrpAdmin'],
 					'update' => $state['merge'],
@@ -1035,15 +1031,7 @@ if ($overwriteBody == 1) {
 				<button type="submit" class="primary"><?php echo _('Upload and Preview'); ?></button>
 			</div>
 		</form>
-		<?php if ($isadmin) { ?>
-			<p class="small"><?php
-				printf(
-					_('Need to import an old-format text .imas library file? Use the %slegacy Import Libraries%s page.'),
-					'<a href="importlib.php?cid=' . Sanitize::encodeUrlParam($cid) . '">',
-					'</a>'
-				);
-			?></p>
-		<?php } ?>
+		
 		<?php
 	} else {
 		$canAllowNonGroupLibs = ($isadmin || !empty($allownongrouplibs) || (($myspecialrights ?? 0) & 8) == 8);
@@ -1122,24 +1110,26 @@ if ($overwriteBody == 1) {
 					<?php } ?>
 				</fieldset>
 
-				<?php if ($isadmin) { ?>
+				<?php if ($isadmin || ($isgrpadmin && $cid === 'admin')) { ?>
 					<fieldset style="margin-bottom: 12px;">
-						<legend><?php echo _('Import As (Ownership &amp; Permissions)'); ?></legend>
-						<p>
-							<label><input type="radio" name="importas" value="self" checked="checked" />
-								<?php printf(_('Self (%s)'), Sanitize::encodeStringForDisplay($userfullname ?? '')); ?></label><br/>
-							<label><input type="radio" name="importas" value="other" />
-								<?php echo _('Another user (owns any new libraries/questions)'); ?></label>
-						</p>
-						<div id="importaslookup" style="display:none; margin-left: 20px;">
-							<?php
-							require_once "../includes/userlookupform.php";
-							generateUserLookupForm(_('Import as user:'), 'importasuser', '', false);
-							?>
-						</div>
+						<legend><?php echo $isadmin ? _('Import As (Ownership &amp; Permissions)') : _('Import Permissions'); ?></legend>
+						<?php if ($isadmin) { ?>
+							<p>
+								<label><input type="radio" name="importas" value="self" checked="checked" />
+									<?php printf(_('Self (%s)'), Sanitize::encodeStringForDisplay($userfullname ?? '')); ?></label><br/>
+								<label><input type="radio" name="importas" value="other" />
+									<?php echo _('Another user (owns any new libraries/questions)'); ?></label>
+							</p>
+							<div id="importaslookup" style="display:none; margin-left: 20px;">
+								<?php
+								require_once "../includes/userlookupform.php";
+								generateUserLookupForm(_('Import as user:'), 'importasuser', '', false);
+								?>
+							</div>
+						<?php } ?>
 						<p>
 							<?php echo _('Import using:'); ?>
-							<label><input type="radio" name="importperms" value="admin" /> <?php echo _('admin permissions'); ?></label>
+							<label><input type="radio" name="importperms" value="admin" /> <?php echo $isadmin ? _('admin permissions') : _('group admin permissions'); ?></label>
 							<label style="margin-left: 10px;"><input type="radio" name="importperms" value="user" checked="checked" /> <?php echo _('user permissions'); ?></label>
 						</p>
 					</fieldset>

@@ -81,6 +81,8 @@ if (!(isset($teacherid))) {
     if (isset($adminasteacher) && $adminasteacher && isset($_POST['importasteacher'])) {
         $options['usecourseowner'] = true;
     }
+    $options['isadmin'] = ($myrights == 100 && !isset($_POST['importasteacher']));
+    $options['isgrpadmin'] = ($myrights >= 75 && $myrights < 100 && !isset($_POST['importasteacher']));
     if ($myrights == 100 && isset($_POST['importcopyrighted'])) {
         $options['skipcopyrighted'] = false;
     }
@@ -200,7 +202,7 @@ echo $curBreadcrumb;
             echo '<p class=noticetext>' . _('The import file is for an older assessment version than this course - assessments will be upgraded.') . '</p>';
         }
 
-        if ($myrights == 100) {
+        if ($myrights >= 75) {
             echo '<p><label><input type="checkbox" name="importasteacher" id="importasteacher" checked /> ' . _('Import as course owner (for ownership when updating or adding questions). Without this, your admin rights will apply bypassing permissions checks.') . '</label></p>';
         }
         ?>

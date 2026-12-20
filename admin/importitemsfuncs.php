@@ -63,6 +63,7 @@ private $qimgwarnings = 0;
 private $qunresolvedrefs = 0;
 private $oldqimgfiles = array();
 private $isadmin = false;
+private $isgrpadmin = false;
 private $dates_by_lti = 0;
 
 //do the data import
@@ -71,6 +72,9 @@ private $dates_by_lti = 0;
 //$checked:  The array of checked items to import, or boolean TRUE to import all
 //$options:  Array of options:
 //   	ownerid: set to provide import ownerid. Otherwise executing user is owner
+//	usecourseowner: set true to assign course owner as import owner
+//	isadmin: set true to apply full admin permissions (defaults to false)
+//	isgrpadmin: set true to apply group admin permissions (defaults to false)
 //	importcourseopt: import course settings (overwrites existing)
 //	importgbsetup: import gb scheme and cats (overwrites existing)
 //	update: for questions; 1 for update if newer, 2 for force update, 0 for no update
@@ -80,7 +84,7 @@ private $dates_by_lti = 0;
 //	importoffline: import offline grade items
 //	importcalitems: import calendar items
 public function importdata($data, $cid, $checked, $options) {
-	global $userid, $db_fields, $CFG, $DBH, $myrights;
+	global $userid, $db_fields, $CFG, $DBH;
 
 	$this->data = $data;
 	$this->cid = $cid;
@@ -101,6 +105,8 @@ public function importdata($data, $cid, $checked, $options) {
 	$this->qimgwarnings = 0;
 	$this->qunresolvedrefs = 0;
 	$this->oldqimgfiles = array();
+	$this->isadmin = false;
+	$this->isgrpadmin = false;
 	$this->now = time();
 
 	$DBH->beginTransaction();
@@ -129,9 +135,9 @@ public function importdata($data, $cid, $checked, $options) {
 	if (!empty($this->options['usecourseowner'])) {
 		$this->importowner = $courseowner;
 	}
-	if ($myrights==100 && empty($this->options['usecourseowner'])) {
-		$this->isadmin = true;
-	}
+	// Fail safe to non-admin permissions unless caller explicitly opts in
+	$this->isadmin = !empty($this->options['isadmin']);
+	$this->isgrpadmin = !$this->isadmin && !empty($this->options['isgrpadmin']);
 
 	//set course options
 	if (!empty($this->options['importcourseopt'])) {
@@ -415,7 +421,10 @@ public static function canChangeQuestionMeta($row, $ownerid, $ownerGroupid, $isA
  *
  * @param array $questionset  Map of export_qid => question record
  * @param array $qstoimport   List of export_qids in $questionset to import
- * @param array $options      Keys: ownerid, owner_groupid, owner_rights, isadmin, isgrpadmin,
+ * @param array $options      Keys: ownerid, owner_groupid (the person who will be
+ * 								assigned as owner of any new questions, and who must have permission
+ * 								to update questions), isadmin (bool, default false),
+ * 								isgrpadmin (bool, default false),
  *                            update (1=if newer, 2=force, -1/0=keep), force_requires_admin (bool),
  *                            userights (-1=from export, or 0/2/3/4), defuserights (default 2),
  *                            sourceinstall, now, assign_libid (int|null), resolve_refs (bool),
@@ -427,7 +436,7 @@ public static function canChangeQuestionMeta($row, $ownerid, $ownerGroupid, $isA
  *                            cleanupUnusedQimages() after the enclosing transaction commits)
  */
 public static function importQuestionBatch($questionset, $qstoimport, $options, &$qsmap = array()) {
-	global $DBH, $db_fields, $userid, $groupid, $myrights, $CFG;
+	global $DBH, $db_fields, $userid, $groupid, $CFG;
 
 	$result = array(
 		'added' => 0,
@@ -457,23 +466,21 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 	$resolveRefs = array_key_exists('resolve_refs', $options) ? (bool)$options['resolve_refs'] : true;
 	$uidSeq = isset($options['uid_seq_offset']) ? intval($options['uid_seq_offset']) : 0;
 
-	// Resolve effective user's groupid & rights if not explicitly provided
-	if (isset($options['owner_groupid']) && isset($options['owner_rights'])) {
+	// Resolve effective user's groupid if not explicitly provided
+	if (isset($options['owner_groupid'])) {
 		$ownerGroupid = intval($options['owner_groupid']);
-		$ownerRights = intval($options['owner_rights']);
 	} else if ($ownerid === intval($userid)) {
 		$ownerGroupid = intval($groupid ?? 0);
-		$ownerRights = intval($myrights ?? 0);
 	} else {
-		$ustm = $DBH->prepare("SELECT groupid, rights FROM imas_users WHERE id=?");
+		$ustm = $DBH->prepare("SELECT groupid FROM imas_users WHERE id=?");
 		$ustm->execute(array($ownerid));
 		$urow = $ustm->fetch(PDO::FETCH_ASSOC);
 		$ownerGroupid = $urow ? intval($urow['groupid']) : 0;
-		$ownerRights = $urow ? intval($urow['rights']) : 0;
 	}
 
-	$isAdmin = array_key_exists('isadmin', $options) ? (bool)$options['isadmin'] : ($ownerRights == 100);
-	$isGrpAdmin = array_key_exists('isgrpadmin', $options) ? (bool)$options['isgrpadmin'] : ($ownerRights >= 75 && $ownerRights < 100);
+	// Fail safe to non-admin permissions unless caller explicitly opts in
+	$isAdmin = !empty($options['isadmin']);
+	$isGrpAdmin = !$isAdmin && !empty($options['isgrpadmin']);
 
 	// Normalize uniqueids and deduplicate within this batch
 	$qstoimport = array_values(array_unique($qstoimport));
@@ -1265,6 +1272,7 @@ private function importQuestionSet() {
 	$res = self::importQuestionBatch($this->data['questionset'], $qstoimport, array(
 		'ownerid' => $this->importowner,
 		'isadmin' => $this->isadmin,
+		'isgrpadmin' => $this->isgrpadmin,
 		'update' => $this->options['update'],
 		'force_requires_admin' => true,
 		'userights' => $this->options['userights'],
