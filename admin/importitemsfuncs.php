@@ -58,6 +58,10 @@ private $importowner = 0;
 private $now = 0;
 private $qmodcnt = 0;
 private $qsadded = 0;
+private $qskippednoperm = 0;
+private $qimgwarnings = 0;
+private $qunresolvedrefs = 0;
+private $oldqimgfiles = array();
 private $isadmin = false;
 private $dates_by_lti = 0;
 
@@ -91,6 +95,12 @@ public function importdata($data, $cid, $checked, $options) {
 	$this->qmap = array();
 	$this->typemap = array();
 	$this->toimportbytype = array();
+	$this->qmodcnt = 0;
+	$this->qsadded = 0;
+	$this->qskippednoperm = 0;
+	$this->qimgwarnings = 0;
+	$this->qunresolvedrefs = 0;
+	$this->oldqimgfiles = array();
 	$this->now = time();
 
 	$DBH->beginTransaction();
@@ -226,16 +236,33 @@ public function importdata($data, $cid, $checked, $options) {
 
 	$DBH->commit();
 
-	return array(
+	// delete replaced question image files only now that the transaction is committed
+	if (count($this->oldqimgfiles) > 0) {
+		self::cleanupUnusedQimages($this->oldqimgfiles);
+	}
+
+	$out = array(
 		'Questions Added'=>$this->qsadded,
-		'Questions Updated'=>$this->qmodcnt,
+		'Questions Updated'=>$this->qmodcnt
+	);
+	if ($this->qskippednoperm > 0) {
+		$out[_('Question Updates Skipped (no permission to modify)')] = $this->qskippednoperm;
+	}
+	if ($this->qimgwarnings > 0) {
+		$out[_('Question Images Failed to Rehost')] = $this->qimgwarnings;
+	}
+	if ($this->qunresolvedrefs > 0) {
+		$out[_('Unresolved Question References')] = $this->qunresolvedrefs;
+	}
+	$out += array(
 		'InlineText Imported'=>ecount($this->typemap['InlineText'] ?? 0),
 		'Linked Imported'=>ecount($this->typemap['LinkedText'] ?? 0),
 		'Forums Imported'=>ecount($this->typemap['Forum'] ?? 0),
 		'Assessments Imported'=>ecount($this->typemap['Assessment'] ?? 0),
 		'Drills Imported'=>ecount($this->typemap['Drill'] ?? 0),
 		'Wikis Imported'=>ecount($this->typemap['Wiki'] ?? 0)
-		);
+	);
+	return $out;
 }
 
 //make a list of items to import
@@ -395,7 +422,9 @@ public static function canChangeQuestionMeta($row, $ownerid, $ownerGroupid, $isA
  *                            uid_seq_offset (int)
  * @param array $qsmap        In/out map of export_qid => local imas_questionset.id
  * @return array              Counts and metadata: added, updated, skipped, skipped_noperm,
- *                            added_ids, toresolve, imgwarnings, unresolvedrefs
+ *                            added_ids, toresolve, imgwarnings, unresolvedrefs,
+ *                            oldqimgfiles (replaced/removed qimage filenames; pass to
+ *                            cleanupUnusedQimages() after the enclosing transaction commits)
  */
 public static function importQuestionBatch($questionset, $qstoimport, $options, &$qsmap = array()) {
 	global $DBH, $db_fields, $userid, $groupid, $myrights, $CFG;
@@ -408,7 +437,8 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 		'added_ids' => array(),
 		'toresolve' => array(),
 		'imgwarnings' => 0,
-		'unresolvedrefs' => 0
+		'unresolvedrefs' => 0,
+		'oldqimgfiles' => array()
 	);
 
 	if (empty($questionset) || empty($qstoimport)) {
@@ -727,7 +757,9 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 		}
 	}
 
-	// sync question images (diff by var + md5/ETag, avoid unnecessary downloads/uploads, batch-delete unused files)
+	// sync question images (diff by var + md5/ETag, avoid unnecessary downloads/uploads).
+	// Replaced/removed files are not deleted here: the caller's transaction could still roll back
+	// and restore rows pointing at them. Callers pass oldqimgfiles to cleanupUnusedQimages() after commit.
 	$oldQimgCandidates = array();
 	foreach ($qimgs as $eqsid => $qimgarr) {
 		if (!isset($qsmap[$eqsid])) {
@@ -735,9 +767,7 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 		}
 		$result['imgwarnings'] += self::syncQuestionImages($qsmap[$eqsid], $qimgarr, $oldQimgCandidates);
 	}
-	if (count($oldQimgCandidates) > 0) {
-		self::cleanupUnusedQimages(array_keys($oldQimgCandidates));
-	}
+	$result['oldqimgfiles'] = array_keys($oldQimgCandidates);
 
 	// add library items for inserted questions when a target single library is specified (course item import)
 	if ($assignLibId !== null && count($qstoadd) > 0) {
@@ -778,11 +808,12 @@ private static function getRemoteImageMd5($url) {
 		return '';
 	}
 	$ctx = stream_context_create(array('http' => array('method' => 'HEAD', 'timeout' => 10)));
-	$http_response_header = array();
 	@file_get_contents($url, false, $ctx);
+	// $http_response_header is deprecated as of PHP 8.5; only fall back to it before 8.4
+	$hdrs = function_exists('http_get_last_response_headers') ? http_get_last_response_headers() : ($http_response_header ?? array());
 	$etag = '';
-	if (!empty($http_response_header) && is_array($http_response_header)) {
-		foreach ($http_response_header as $hdr) {
+	if (!empty($hdrs) && is_array($hdrs)) {
+		foreach ($hdrs as $hdr) {
 			if (stripos($hdr, 'etag:') === 0) {
 				$val = trim(substr($hdr, 5));
 				if (preg_match('/^"?([0-9a-f]{32})"?$/i', $val, $m)) {
@@ -1028,8 +1059,9 @@ public static function syncQuestionImages($qsetid, $incomingImgs, &$deferredOldF
 
 /**
  * Delete stored qimage files that are no longer referenced in imas_qimages (batched on S3).
+ * Call only after the transaction that removed the references has committed.
  */
-private static function cleanupUnusedQimages($filenames) {
+public static function cleanupUnusedQimages($filenames) {
 	global $DBH;
 	$candidates = array();
 	foreach ($filenames as $fn) {
@@ -1244,6 +1276,10 @@ private function importQuestionSet() {
 
 	$this->qsadded = $res['added'];
 	$this->qmodcnt = $res['updated'];
+	$this->qskippednoperm = $res['skipped_noperm'];
+	$this->qimgwarnings = $res['imgwarnings'];
+	$this->qunresolvedrefs = $res['unresolvedrefs'];
+	$this->oldqimgfiles = $res['oldqimgfiles'];
 }
 
 private function insertInline() {

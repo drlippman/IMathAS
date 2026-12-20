@@ -710,7 +710,7 @@ if ($authorized && $isAjaxAction) {
 					'isadmin' => $state['effIsAdmin'],
 					'isgrpadmin' => $state['effIsGrpAdmin'],
 					'update' => $state['merge'],
-					'force_requires_admin' => false,
+					'force_requires_admin' => true,
 					'userights' => $state['qrights'],
 					'defuserights' => $state['defqrights'],
 					'sourceinstall' => $state['sourceinstall'],
@@ -727,6 +727,11 @@ if ($authorized && $isAjaxAction) {
 			}
 			importlib2_cleanup_job($jobid);
 			importlib2_json(array('error' => _('Database error importing question batch: ') . $e->getMessage()));
+		}
+
+		// delete replaced question image files only now that the batch is committed
+		if (!empty($batchRes['oldqimgfiles'])) {
+			ImportItemClass::cleanupUnusedQimages($batchRes['oldqimgfiles']);
 		}
 
 		$state['stats']['newqs'] += $batchRes['added'];
@@ -1078,7 +1083,9 @@ if ($overwriteBody == 1) {
 						<?php echo _('If a library or question already exists on this system (matching uniqueid):'); ?><br/>
 						<label><input type="radio" name="merge" value="1" checked="checked" /> <?php echo _('Update existing if newer (and allowed by permissions)'); ?></label><br/>
 						<label><input type="radio" name="merge" value="-1" /> <?php echo _('Keep existing'); ?></label><br/>
+						<?php if ($isadmin) {?>
 						<label><input type="radio" name="merge" value="2" /> <?php echo _('Force update regardless of modification date (if allowed by permissions)'); ?></label><br/>
+						<?php } ?>
 						<span class="small"><?php echo _('Note: Existing libraries keep their current location in the library tree rather than being moved under the parent library selected above.'); ?></span>
 					</p>
 
