@@ -499,7 +499,7 @@ private function importQuestionSet() {
 			if (isset($this->data['questionset'][$exportqid]['dependencies'])) {
 				$toresolve[] = $exportqid;
 			}
-			if ($this->data['questionset'][$exportqid]['hasimg']==1 && count($this->data['questionset'][$exportqid]['qimgs'])>0) {
+			if (!empty($this->data['questionset'][$exportqid]['hasimg']) && count($this->data['questionset'][$exportqid]['qimgs'])>0) {
 				$qimgs[$exportqid] = $this->data['questionset'][$exportqid]['qimgs'];
 			}
 		}
