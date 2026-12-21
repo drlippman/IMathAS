@@ -64,17 +64,9 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 		$blocktree = explode('-',$block);
 		$sub =& $items;
 		for ($i=1;$i<count($blocktree)-1;$i++) {
-			if (!isset($sub[$blocktree[$i]-1]['items']) || !is_array($sub[$blocktree[$i]-1]['items'])) {
-				echo _('Uh oh, something changed.  Please go back and try again');
-				exit;
-			}
 			$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
 		}
 		if (count($blocktree)>1) {
-			if (!isset($sub[$blocktree[$i]-1]['items']) || !is_array($sub[$blocktree[$i]-1]['items'])) {
-				echo _('Uh oh, something changed.  Please go back and try again');
-				exit;
-			}
 			$curblock =& $sub[$blocktree[$i]-1]['items'];
 			$blockloc = $blocktree[$i]-1;
 		} else {
@@ -117,7 +109,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=".Sanitize::courseId($_GET['cid']).$btf . "&r=" . Sanitize::randomQueryStringParam());
 	}
 
-	$stm = $DBH->prepare("SELECT name,itemorder,allowunenroll,msgset,toolset FROM imas_courses WHERE id=:id");
+	$stm = $DBH->prepare("SELECT name,itemorder,allowunenroll,msgset,toolset,latepasshrs FROM imas_courses WHERE id=:id");
 	$stm->execute(array(':id'=>$cid));
 	$line = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($line == null) {
@@ -130,57 +122,16 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	$items = unserialize($line['itemorder']);
 	$msgset = $line['msgset']%5;
 	$toolset = $line['toolset'];
+	$latepasshrs = $line['latepasshrs'];
 	$useleftnav = true;
-
-	if (isset($_GET['blockid']) && $_GET['blockid']!=='') {
-		require_once "../includes/courselinkinc.php";
-		$resolvedpath = findBlockPath($items, intval($_GET['blockid']), isset($studentid));
-		if ($resolvedpath !== false) {
-			// redirect so last-location-tracking sessionstorage can log last block
-			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=".Sanitize::courseId($_GET['cid']).'&folder='.$resolvedpath);
-			exit;
-			//$_GET['folder'] = $resolvedpath;
-		} else {
-			require_once '../header.php';
-			echo _('This item is not available right now');
-			require_once '../footer.php';
-			exit;
-		}
-	} else if (isset($_GET['showinline']) && $_GET['showinline']!=='') {
-		require_once "../includes/courselinkinc.php";
-		$stm = $DBH->prepare("SELECT id FROM imas_items WHERE courseid=:courseid AND itemtype='InlineText' AND typeid=:typeid");
-		$stm->execute(array(':courseid' => $cid, ':typeid' => intval($_GET['showinline'])));
-		$leafitemid = $stm->fetchColumn();
-		if ($leafitemid !== false) {
-			$resolvedpath = findLeafParentPath($items, $leafitemid, isset($studentid));
-			if ($resolvedpath !== false) {
-				header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=".Sanitize::courseId($_GET['cid']).'&folder='.$resolvedpath.'#inline'.intval($_GET['showinline']));
-				exit;
-				//$_GET['folder'] = $resolvedpath;
-			}
-		} else {
-			require_once '../header.php';
-			echo _('This item is not available right now');
-			require_once '../footer.php';
-			exit;
-		}
-	}
 
 	if (isset($teacherid) && isset($_GET['togglenewflag'])) { //handle toggle of NewFlag
 		$sub =& $items;
 		$blocktree = explode('-',$_GET['togglenewflag']);
 		if (count($blocktree)>1) {
 			for ($i=1;$i<count($blocktree)-1;$i++) {
-				if (!isset($sub[$blocktree[$i]-1]['items']) || !is_array($sub[$blocktree[$i]-1]['items'])) {
-					echo _('Uh oh, something changed.  Please go back and try again');
-					exit;
-				}
 				$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
 			}
-		}
-		if (!isset($sub[$blocktree[$i]-1]) || !is_array($sub[$blocktree[$i]-1])) {
-			echo _('Uh oh, something changed.  Please go back and try again');
-			exit;
 		}
 		$sub =& $sub[$blocktree[$i]-1];
 		if (!isset($sub['newflag']) || $sub['newflag']==0) {
@@ -468,10 +419,6 @@ if ($overwriteBody==1) {
 				var toopen = '<?php echo $jsAddress2 ?>add' + type + '.php?block='+blk+'&tb='+tb+'&cid=<?php echo $cid; ?>';
 				window.location = toopen;
 			}
-		}
-		function copyToDialog(item) {
-			GB_show(_("Copy to..."), imasroot+"/course/copytocourse.php?cid="+cid+"&item="+item, 600, "auto", true);
-			return false;
 		}
 		function chgInlineToggler(el,id) {
 			var toopen = '<?php echo $jsAddress2 ?>course.php?inlinetoggle='+id+'&val='+el.value+'&cid=<?php echo $cid; ?>';

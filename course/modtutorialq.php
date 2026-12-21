@@ -883,9 +883,7 @@ if (isset($_GET['id']) && $_GET['id']!='new') {
                 }
             }
             if ($qtype[$n]=="number" || $qtype[$n]=="calculated" || $qtype[$n]=="numfunc") {
-                if (isset($answerloc[$n])) {
-                    $answer[$n] = $answerloc[$n];
-                }
+                $answer[$n] = $answerloc[$n];
             }
         }
 	}
@@ -984,7 +982,6 @@ $ansfmtval = array("","fraction","reducedfraction","fracordec","mixednumber","mi
 $ansfmtlbl = array("none","any fraction","reduced fraction","fraction or decimal","mixed number","mixed number or fraction","scientific notation","no decimal values");
 
 $useeditor = "text,popuptxt";
-$editorquestionids = "text,popuptxt"; //question editors: uploads stored publicly
 
 $placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/codemirror-compressed.js?v=091522"></script>';
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/imathas.js"></script>';

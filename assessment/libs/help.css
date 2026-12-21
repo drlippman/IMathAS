@@ -1,8 +1,5 @@
 body {
 	margin: 10px;
-    padding-bottom: 60px;
-    font-family: sans-serif;
-    line-height: 1.4;
 }
 table td {
 	padding: 1px 10px;
@@ -51,40 +48,4 @@ pre {
     border-radius: 8px;
     padding: 10px;
     margin: 0px 20px;
-}
-details.example {
-    margin-top: 0.25em;
-    margin-left: 1em;
-}
-details.example > summary {
-    cursor: pointer;
-    color: #666;
-    font-size: 0.875em;
-    user-select: none;
-}
-details.example > summary:hover {
-    color: #00c;
-}
-details.example pre {
-    margin: 0.3em 0 0.2em 0;
-    font-size: 0.9em;
-}
-#libhelpback {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    margin: -10px -10px 1em -10px;
-    padding: 8px 10px;
-    background-color: #fff;
-    border-bottom: 1px solid #ddd;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-#floating-top-btn {
-    text-decoration: none;
-    font-size: 0.9em;
-}
-#floating-top-btn:hover {
-    text-decoration: underline;
 }

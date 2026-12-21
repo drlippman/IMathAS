@@ -49,9 +49,12 @@
         :aria-hidden = "curqn != qn"
         :class="{inactive: curqn != qn}"
       >
-        <inter-question-text-skiplist
+        <inter-question-text-list
           pos = "before"
           :qn = "curqn"
+          :active="curqn == qn"
+          :textlist = "textList"
+          :lastq = "lastQ"
         />
         <full-question-header
           v-show = "curqn == qn"
@@ -62,13 +65,12 @@
           :active="curqn == qn"
           :getwork="1"
         />
-        <showwork-single 
-          showheader="true"
-          v-if="showSingleShowwork && curqn == qn && qn == lastQ" 
-        />
-        <inter-question-text-skiplist
+        <inter-question-text-list
           pos = "after"
           :qn = "curqn"
+          :active="curqn == qn"
+          :textlist = "textList"
+          :lastq = "lastQ"
         />
       </div>
     </div>
@@ -95,11 +97,10 @@ Will need to rebuild ytapi.js in the Vue code.
 import AssessHeader from '@/components/AssessHeader.vue';
 import VideocuedNav from '@/components/VideocuedNav.vue';
 import FullQuestionHeader from '@/components/FullQuestionHeader.vue';
-import InterQuestionTextSkiplist from '@/components/InterQuestionTextSkiplist.vue';
+import InterQuestionTextList from '@/components/InterQuestionTextList.vue';
 import VideocuedResultNav from '@/components/VideocuedResultNav.vue';
 import Question from '@/components/question/Question.vue';
 import IntroText from '@/components/IntroText.vue';
-import ShowworkSingle from '@/components/ShowworkSingle.vue';
 import { store } from '@/basicstore';
 
 export default {
@@ -109,10 +110,9 @@ export default {
     VideocuedNav,
     Question,
     VideocuedResultNav,
-    InterQuestionTextSkiplist,
+    InterQuestionTextList,
     AssessHeader,
-    IntroText,
-    ShowworkSingle
+    IntroText
   },
   data: function () {
     return {
@@ -180,9 +180,12 @@ export default {
     lastQ () {
       return store.assessInfo.questions.length - 1;
     },
-    showSingleShowwork () {
-      return ((store.assessInfo.singleshowwork & 8) &&  // single showwork
-              (store.assessInfo.singleshowwork & 1));   // during
+    textList () {
+      if (!store.assessInfo.hasOwnProperty('interquestion_text')) {
+        return [];
+      } else {
+        return store.assessInfo.interquestion_text;
+      }
     }
   },
   methods: {

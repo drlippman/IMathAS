@@ -2,7 +2,6 @@
 // IMathAS: Main launch page for assess2 assessment player
 // (c) 2019 David Lippman
 
-$init_csrfp_scope = 'question';
 require_once '../init.php';
 if (empty($_GET['cid']) || empty($_GET['aid'])) {
   echo 'Error - need to specify course ID and assessment ID in URL';
@@ -31,12 +30,12 @@ if ($isltilimited || $inTreeReader) {
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";';
 $placeinhead .= 'var inTreeReader = ' . ($inTreeReader ? 1 : 0) . ';';
 $placeinhead .= '</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=DKXbNEYb" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=DY_rBLZY" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
-$placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=051926" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=070726">
-  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=032826">
+  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v=020226">';
 if ($isltilimited || $inTreeReader) {
   $placeinhead .= '<script>var exiturl = "";</script>';
 } else if ($isdiag) {
@@ -46,7 +45,6 @@ if ($isltilimited || $inTreeReader) {
 }
 $nologo = true;
 $useeditor = "noinit";
-$editorassessctx = $aid; // assessment id; editor uploads go to a locked folder, see header.php
 $pagetitle = _('Assessment');
 require_once '../header.php';
 
@@ -54,20 +52,11 @@ if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$i
   echo "<div class=breadcrumb>";
   if ((!isset($usernameinheader) || $usernameinheader==false) && $userfullname != ' ') {
     echo '<span class="floatright hideinmobile">';
-    if ($isltilimited && (isset($tutorid) || isset($teacherid))) {
-      // is teacher. See if they have new messages 
-      $stm = $DBH->prepare("SELECT COUNT(id) FROM imas_msgs WHERE msgto=:msgto AND viewed=0 AND deleted<2");
-      $stm->execute(array(':msgto'=>$userid));
-      $msgcnt = $stm->fetchColumn(0);
-      if ($msgcnt > 0) {
-        echo '<a href="../msgs/newmsglist.php?cid=0" class="noticetext" target="_blank">', sprintf(_('New Messages (%d)'), Sanitize::onlyFloat($msgcnt)), '</a> ';
-      }
-    }
     echo "<span id=\"myname\">".Sanitize::encodeStringForDisplay($userfullname)."</span> ";
     echo '</span>';
   }
   if ($isltilimited) {
-    echo "$breadcrumbbase ", _('Assessment'),"</div>";
+    echo "$breadcrumbbase ", _('Assessment'), "</div>";
   } else {
     echo $breadcrumbbase . ' <a href="../course/course.php?cid='.$cid.'">';
     echo Sanitize::encodeStringForDisplay($coursename);
@@ -80,21 +69,10 @@ if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$i
 </noscript>
 <div id="app"></div>
 
-<?php
-$isOldChrome = false;
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=BoeshOeL"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=C8LBlFra"></script>
 
-if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) {
-    $chromeVersion = (int)$matches[1];
-    $isOldChrome = $chromeVersion < 105;
-}
-if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=BHXHG7Ss"></script>';
-} else {
-?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=CSYZD1-D"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=BHXHG7Ss"></script>
 <?php
-}
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">
   <span id="ehddtext"></span>
   <span onclick="showeh(curehdd);" style="cursor:pointer;">'._('[more..]').'</span>

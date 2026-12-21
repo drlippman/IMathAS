@@ -32,7 +32,6 @@ requires PHP 7.4+, and MySQL 5.7+.  PHP has the following recommended or require
     -   `/course/files`
     -   `/filter/graph/imgs`
     -   `/filestore` (if you're not using S3 for file storeage)
-    -   `/privfilestore` (if you're not using S3 for file storage). This holds private user files and must **not** be directly readable from the web; see "Private files" below.
 7.  Log into IMathAS. If you didn't change the initial imathas user settings when running install.php, log in as 'root' with password 'root'.
 8.  Edit `loginpage.php` and `infoheader.php` if desired, which allow you to customize the login page. If you plan to use the new instructor account request page, you may customize `newinstructor.php`.
 
@@ -61,14 +60,12 @@ These are all added to the `config.php` by the install script.
 -   `$imasroot`: The web root of the imathas install.  An empty string if installed at the web root, or something like `'/imathas'` if installed in a directory.
 -   `$mathimgurl`: An absolute path or full url to a [Mimetex](http://www.forkosh.com/mimetex.html) installation, for math image fallback
 -   `$CFG['GEN']['mathcgisvg']`: Set to true if you change $mathimgurl to something that returns svgs instead of images, like [this option](https://github.com/drlippman/IMathAS-Extras/tree/master/mathsvg)
--   `$CFG['GEN']['mathimgurlexport']`: An absolute path or full url for math image fallback to use for exports, if $mathimgurl is domain restricted.
 -   `$colorshift`: Whether icons should change colors as due date approaches. I thought this was cute, but others might find it annoying.
 -   `$smallheaderlogo`: Text or an HTML image tag for a small (120 x 80) logo to display at the top right of course pages.
 -   `$allownongrouplibs`: Whether non-admins should be allowed to create non-group libraries. On a single-school install, set to true; for larger installs that plan to use the Groups features, set to false.
 -   `$allowcourseimport`: Whether anyone should be able to import/export questions and libraries from the course page. Intended for easy sharing between systems, but the course page is cleaner if turned off.
 -   `$enablebasiclti`: Set to true to enable use of IMathAS as an LTI producer (tool).
 -   `$AWSkey, $AWSsecret, $AWSbucket`: To allow students and teachers to upload files through the text editor, and to enable file upload questions, this specifies an Amazon S3 key, secret, and bucket to use for file storage. If not specified, local storage will be used instead.
--   `$CFG['GEN']['filepresecret']`, `$CFG['GEN']['filesigsecret']`: Required. Long random strings used to sign URLs for private files (see "Private files"). `filepresecret` must never change. `filesigsecret` may be an array; to rotate it, put the new secret first and keep the old one(s) in the array so that permanent links in course exports keep working.
 - `$CFG['GEN']['newpasswords']`:  this is now obsolete.  The system now only supports this mode by default.
 - `$CFG['MySQL_ver']`: Set to your MySQL version, as a simple decimal with major version only, like 5.6, 8.0, or 8.1. Only necessary if you're using 8+. If upgrading from 5.x to 8,
 make sure you also edit your config.php and make sure the PDO connection includes a charset.  If it doesn't already, you'll want to add <code>;charset=latin1</code> to 
@@ -77,15 +74,6 @@ the same as the 5.x default after upgrade.  If on a new install, it's better to 
 - `$CFG['YouTubeAPIKey']`: To get caption detection on videos attached to questions to work, set this to your YouTube Data API v3 key, obtained from Google Cloud Platform.
     - To get accessibility reports to process queued caption lookups, the `/util/queuecaptiondata.php` script needs to be called regularly, probably once a day right before midnight Pacific time.  If running on a single server, you can set this up as a cron job.  Alternatively, you could define `$CFG['video']['authcode']` and make a scheduled web call to  `/util/queuecaptiondata.php?authcode=####` using the code you define. 
     - You can define `$CFG['video']['maxpull']` to control the max number of API calls made by queue.
-
-### Security Config
-- `$CFG['GEN']['ratelimit']`: Set to a number of seconds (like 0.2) to limit the rate at
- which pages can be accessed/refreshed.
--  `$CFG['use_csrfp']`: Set this to true to enable cross-site request forgery protection.
-- `$CFG['reqadminmfa']`: Require admins to enable two-factor authentication.
-- `$CFG['allow_passkeys']`: Set to true to enable passkey registration. You'll also need to modify your login page to include a passkey option.
-- `$CFG['allow_google_login']`: Set to true to enable "Sign in with Google". Also requires `$CFG['GOOGLE']['client_id']` and `$CFG['GOOGLE']['client_secret']`, an OAuth 2.0 Client ID/secret from the Google Cloud Console. You must register `<basesiteurl>/googlecallback.php` as an authorized redirect URI in the Google Cloud Console - one entry per hostname your site is reachable under (www vs bare domain, staging vs production, etc), since Google matches the redirect URI exactly.
-- `$CFG['GEN']['embedsecret']`: A hashing salt used on public embed pages for signatures.
 
 ### System Defaults
 
@@ -106,6 +94,7 @@ Many system defaults can be adjusted using config changes.
 - `$CFG['GEN']['enrollonnewinstructor']`:  Set to an array of course IDs that new instructors should automatically be enrolled in upon requesting an account (like a support course or training course).
 - `$CFG['GEN']['enrolloninstructorapproval']`:  Set to an array of course IDs that instructors should automatically be enrolled in when their account is approved.
 - `$CFG['GEN']['guesttempaccts']`: Set to true to allow logging on as `guest` with no password.  Also enables the "guest access" option in course settings, which defines which courses a guest will get auto-enrolled in.
+-  `$CFG['use_csrfp']`: Set this to true to enable cross-site request forgery protection.
 - File Storage:  By default, all user-uploaded files are stored on the webserver.  The system supports using Amazon S3 for file storage instead.  To use S3:
     - Set `$AWSkey`, `$AWSsecret`, `$AWSbucket` to your AWS key, secret, and bucket name respectively.  
     - Set `$CFG['S3']['endpoint']` and `$CFG['S3']['region']`, and optionally `$CFG['S3']['useSSL']`
@@ -123,16 +112,20 @@ where days is the number of days since last login to consider old, and userid is
 - `$CFG['UP']`:  An associative array overriding the default User Preference values.  See the `$prefdefaults` definition in `/includes/userprefs.php` for the appropriate format.
 - `$CFG['GEN']['extrefsize']`: Set to an array of (width,height) to set the popup size for Text and Written Solution question help buttons
 - `$CFG['GEN']['vidextrefsize']`: Set to an array of (width,height) to set the popup size for Video question help buttons
+- `$CFG['GEN']['ratelimit']`: Set to a number of seconds (like 0.2) to limit the rate at
+ which pages can be accessed/refreshed.
 - `$CFG['GEN']['COPPA']`: Set to enable an "I am 13 years old or older" checkbox on new student account creation. If not checked, requires a course ID and key to create an account.
 - `$CFG['assess_upgrade_optout']`: Set to true to allow users to opt out of an upgrade
 to the new assessment interface.
+- `$CFG['reqadminmfa']`: Require admins to enable two-factor authentication.
 - `$CFG['logquestionerrors']`: Enable logging of question errors in database
 - `$CFG['skip_errorlog_question_errors']`: Enable to skip logging question errors to system error_log
 - `$CFG['newrelic_log_question_errors']`: Enable to log question errors to newrelic, if extension is installed
 - `$CFG['GEN']['sessionmaxlife']`: Overrides session.gc_maxlifetime.
 - `$CFG['GEN']['gc_divisor']`: Overrides session.gc_divisor.
-- `$CFG['keep_loginlog']`: Enable login logging to a file. See `includes/LoginLogger.php` for details on 
-    setup.
+- `$CFG['cloudwatch_loginlog']`: Enable login logging to AWS Cloudwatch.  Set to array with keys 
+    `region, logGroup, logStream, accessKey, secretKey`. See `includes/CloudWatchLogger.php` for details on 
+    Cloudwatch setup.
 
 ### Additional Validation
 These provide additional validation options beyond `$loginformat`.
@@ -179,18 +172,6 @@ course list from the course browser options, so you must also have `$CFG['course
   are allowed to point to. Defaults to host domain and amazonaws.com.  Set as stringified
   javascript array like <code>'["site1.com","site2.com"]'</code>
 
-### Private files
-
-Forum attachments, assessment file uploads (student and instructor), and text-editor uploads outside of course-page text
-(e.g. in forum posts, messages, assessment intros/questions, and everything students upload) are private. Course files
-and text-editor uploads in course-page text (item summaries, inline text, linked text) are public.
-Private files are served by `getfile.php` using signed, expiring URLs.
-
-Required setup:
-
--   If using local file storage, ensure `/privfilestore` is writable by the web server, and block direct web access to it.
-    The included `.htaccess` does this for Apache. For nginx, add: `location /privfilestore/ { deny all; }` (nginx ignores `.htaccess`).
--   If using S3, no bucket changes are needed: private files are stored with a private ACL under the same keys.
 
 ### LTI
 
@@ -230,23 +211,19 @@ By default, emails are sent using the built-in PHP `mail()` function.  This can 
 
 ### Push Notifications
 
-If you wish to enable users to request browser push notifications (does not work in all browsers), you'll need to setup an a project with [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging).
+If you wish to enable users to request browser push notifications (does not work in all browsers), you'll need to setup an a project with [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging/), and define these values.
 
-- In the [Firebase Console](https://console.firebase.google.com/), create a Firebase project
-- Under Settings, Cloud Messaging, make sure Firebase Cloud Messaging API (V1) is
-  enabled (you may need to click the icon to Manage API to the Google Cloud Console to enable it)
-- Under Settings, Service Accounts, click Generate new private key. This will download a .json file to your computer.
-- Under Settings, General, Your apps, click the </> web app button. Give it a name and Register app. Click continue to console.
-  Under the SDK setup, click Config and copy the values shown for later reference.
-- Under Settings, Cloud Messaging, Web configuration, click Generate key pair.
-- Edit your config.php, and add:
-    - `$CFG['FCM']['SenderId']`: Your `messagingSenderId`, from the Firebase project console config
-    - `$CFG['FCM']['webApiKey']`: Your `apiKey` key, from the Firebase project console config.
-    - `$CFG['FCM']['project_id']`: your `projectId`, from the Firebase project console config.
-    - `$CFG['FCM']['app_id']`: your `appId`, from the Firebase project console config.
-    - `$CFG['FCM']['vapidKey']`: the value under Key pair on the Cloud Messaging, Web configuration page 
-    - `$CFG['FCM']['icon']` (optional): an absolute URL to an icon to show on notifications.
-    - `$CFG['FCM']['badge']` (optional): an absolute URL to an icon to show as the badge on notifications.
+- `$CFG['FCM']['SenderId']`: Your SenderId, from the Firebase project console.
+- `$CFG['FCM']['webApiKey']`: Your web API key, from the Firebase project console.
+- `$CFG['FCM']['icon']`: an absolute web path to an icon to show on notifications.
+- `$CFG['FCM']['project_id']`: your Project ID, from the Firebase project console.
+- `$CFG['FCM']['app_id']`: your appId, from the Firebase project console.
+- `$CFG['FCM']['vapidKey']`: this is the public key, found under 
+  Project Settings, Cloud Messaging, Web configuration, in the Key pair column.
+- Go to the Firebase console, click on your project, go to Project Settings, click on Service Accounts,
+  and click Generate new private key. This will download a .json file to your computer.
+- In the Project Settings, click on Cloud Messaging, and ensure Firebase Cloud Messaging API (V1) is
+  enabled (you may need to go to the Google Cloud Console to enable it)
 - In your IMathAS install, while logged in as an admin, go to Admin Page, click Utilities, then click
   Set up FCM for push notifications.  Here, paste the contents of the .json file you downloaded, and Save.
 

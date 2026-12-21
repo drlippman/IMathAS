@@ -12,12 +12,6 @@ $loadmathfilter = 1;
 $loadgraphfilter = 1;
 require_once "../filter/filter.php";
 require_once "../includes/filehandler.php";
-require_once "../includes/courselinkinc.php";
-
-if (!empty($CFG['GEN']['mathimgurlexport'])) {
-	$mathimgurl = $CFG['GEN']['mathimgurlexport'];
-}
-
 if (substr($mathimgurl,0,4) !== 'http') {
     // need to make an absolute url
     if (strlen($imasroot) > 0) { 
@@ -165,8 +159,6 @@ if ($linktype=='canvas') {
 
 function filtercapture($str,&$res) {
 	global $newdir,$imgcnt,$imasroot,$addmathabs,$mathimgurl,$filedir,$linktype;
-	$str = stripCourseLinks($str);
-	$str = signfileurlsperm($str); //private files aren't bundled; link with permanent signature
 	$str = forcefiltermath($str);
 	$str = forcefiltergraph($str);
 	$graphfiles = getgraphfilenames($str);
@@ -184,7 +176,7 @@ function filtercapture($str,&$res) {
 		$str = str_replace($imasroot.'/filter/graph/imgs/','',$str);
 	}
 	if ($addmathabs) {
-		$str = str_replace($mathimgurl,'https://'. Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']). $mathimgurl, $str);
+		$str = str_replace($mathimgurl,'http://'. Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']). $mathimgurl, $str);
 	}
 	return $str;
 }
@@ -565,8 +557,8 @@ function getorg($it,$parent,&$res,$ind,$mod_depth) {
 				fwrite($fp,"</head><body>");
 				$stm = $DBH->prepare("SELECT revision FROM imas_wiki_revisions WHERE wikiid=:wikiid AND stugroupid=0 ORDER BY id DESC LIMIT 1");
 				$stm->execute(array(':wikiid'=>$iteminfo[$item][1]));
-				$row = $stm->fetch(PDO::FETCH_NUM);
-				if ($row !== false) {
+				if ($stm->rowCount()>0) {
+					$row = $stm->fetch(PDO::FETCH_NUM);
 					$text = $row[0];
 					if (strlen($text)>6 && substr($text,0,6)=='**wver') {
 						$wikiver = substr($text,6,strpos($text,'**',6)-6);

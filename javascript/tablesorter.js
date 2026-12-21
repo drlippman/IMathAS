@@ -1,59 +1,58 @@
-/************************************************************************************************************
-(C) www.dhtmlgoodies.com, November 2005
+	/************************************************************************************************************
+	(C) www.dhtmlgoodies.com, November 2005
 
-This is a script from www.dhtmlgoodies.com. You will find this and a lot of other scripts at our website.
+	This is a script from www.dhtmlgoodies.com. You will find this and a lot of other scripts at our website.
 
-Terms of use:
-You are free to use this script as long as the copyright message is kept intact. However, you may not
-redistribute, sell or repost it without our permission.
+	Terms of use:
+	You are free to use this script as long as the copyright message is kept intact. However, you may not
+	redistribute, sell or repost it without our permission.
 
-Thank you!
+	Thank you!
 
-www.dhtmlgoodies.com
-Alf Magne Kalleland
+	www.dhtmlgoodies.com
+	Alf Magne Kalleland
 
-************************************************************************************************************/
+	************************************************************************************************************/
 
-(function() {
 	var tableWidget_okToSort = true;
-	var tableWidget_arraySort = [];
-	var tableWidget_tableCounter = 1;
-	var activeColumn = [];
-	var evenodd = [];
-	var dosortlast = [];
-	var skiplast = [];
-	var skipfirst = [];
+	var tableWidget_arraySort = new Array();
+	tableWidget_tableCounter = 1;
+	var activeColumn = new Array();
+	var evenodd = false;
+	var dosortlast = true;
+	var skiplast = 0;
+	var skipfirst = 0;
 
 	function sortNumeric(a,b){
 		var p;
 		try {
-			//reRowText = /(\< *[^\>]*\>|\&nbsp\;|\,|[^\d\.\/])/g;
-			//a = a.replace(reRowText,"");
-			//b = b.replace(reRowText,"");
+		//reRowText = /(\< *[^\>]*\>|\&nbsp\;|\,|[^\d\.\/])/g;
+		//a = a.replace(reRowText,"");
+		//b = b.replace(reRowText,"");
 
-			//a = a.replace(/,/,'.');
-			//b = b.replace(/,/,'.');
-			//a = a.replace(/[^\d\.\/]/g,'');
-			//b = b.replace(/[^\d\.\/]/g,'');
-			//if(a.indexOf('/')>=0) a = eval(a);
-			//if(b.indexOf('/')>=0) b = eval(b);
-			a = a.replace(/\<\s*[^\>]*\>/g,'');
-			b = b.replace(/\<\s*[^\>]*\>/g,'');
-			if (p = a.match(/([\d\.]+)\s*(%|min)/)) {
-				a = parseFloat(p[1]);
-			} else {
-				a = parseFloat(a);
-			}
-			if (p = b.match(/([\d\.]+)\s*(%|min)/)) {
-				b = parseFloat(p[1]);
-			} else {
-				b = parseFloat(b);
-			}
+		//a = a.replace(/,/,'.');
+		//b = b.replace(/,/,'.');
+		//a = a.replace(/[^\d\.\/]/g,'');
+		//b = b.replace(/[^\d\.\/]/g,'');
+		//if(a.indexOf('/')>=0) a = eval(a);
+		//if(b.indexOf('/')>=0) b = eval(b);
+		a = a.replace(/\<\s*[^\>]*\>/g,'');
+		b = b.replace(/\<\s*[^\>]*\>/g,'');
+		if (p = a.match(/([\d\.]+)\s*(%|min)/)) {
+			a = parseFloat(p[1]);
+		} else {
+			a = parseFloat(a);
+		}
+		if (p = b.match(/([\d\.]+)\s*(%|min)/)) {
+			b = parseFloat(p[1]);
+		} else {
+			b = parseFloat(b);
+		}
 
-			if (isNaN(a)) { a=-1; }
-			if (isNaN(b)) { b=-1; }
+		if (isNaN(a)) { a=-1; }
+		if (isNaN(b)) { b=-1; }
 
-			return a/1 - b/1;
+		return a/1 - b/1;
 		} catch(e) {
 			return 0;
 		}
@@ -73,7 +72,6 @@ Alf Magne Kalleland
 	}
 	function sortDate(a,b) {
 		var months = {"jan":1,"feb":2,"mar":3,"apr":4,"may":5,"jun":6,"jul":7,"aug":8,"sep":9,"oct":10,"nov":11,"dec":12};
-		var ar;
 		if (ar = a.match(/(\d+)\/(\d+)\/(\d+),?\s+(\d+):(\d+)\s*(am|pm)/)) {
 			a = ar[3]*10000 + ar[1]*100 + 1*ar[2] + .01*(ar[4]/1-(ar[4]/1==12?12:0)+(ar[6]=='pm'?12:0))+.0001*ar[5]/1;
 		} else if (ar = a.match(/(\d+)\/(\d+)\/(\d+)/)) {
@@ -100,7 +98,7 @@ Alf Magne Kalleland
 			a+='';
 			b+='';
 
-			var reRowText = /(\< *[^\>]*\>|\&nbsp\;)/g;
+			reRowText = /(\< *[^\>]*\>|\&nbsp\;)/g;
 			a = a.replace(reRowText,"");
 			b = b.replace(reRowText,"");
 
@@ -120,7 +118,7 @@ Alf Magne Kalleland
 			a+='';
 			b+='';
 
-			var reRowText = /.*sortby([\d\.]+).*/;
+			reRowText = /.*sortby([\d\.]+).*/;
 			a = a.replace(reRowText,"$1");
 			b = b.replace(reRowText,"$1");
 			if (!isNaN(a/1) && !isNaN(b/1)) {
@@ -143,15 +141,15 @@ Alf Magne Kalleland
 		/* Getting index of current column */
 		var obj = el;
 		var indexThis = 0;
-		while (obj.previousSibling) {
+		while(obj.previousSibling){
 			obj = obj.previousSibling;
-			if (obj.tagName=='TH') indexThis++;
+			if(obj.tagName=='TH')indexThis++;
 		}
 
-		var direction;
-		if(el.getAttribute('aria-sort') || el.direction) {
-			direction = el.getAttribute('aria-sort') ?? el.direction;
-			if (direction=='ascending') {
+		if(el.getAttribute('aria-sort') || el.direction){
+			direction = el.getAttribute('aria-sort');
+			if(navigator.userAgent.indexOf('Opera')>=0)direction = el.direction;
+			if(direction=='ascending'){
 				direction = 'descending';
 				el.setAttribute('aria-sort','descending');
 				el.direction = 'descending';
@@ -160,7 +158,7 @@ Alf Magne Kalleland
 				el.setAttribute('aria-sort','ascending');
 				el.direction = 'ascending';
 			}
-		} else {
+		}else{
 			direction = 'ascending';
 			el.setAttribute('aria-sort','ascending');
 			el.direction = 'ascending';
@@ -169,12 +167,9 @@ Alf Magne Kalleland
 		var tableObj = el.parentNode.parentNode.parentNode;
 		var tBody = tableObj.getElementsByTagName('TBODY')[0];
 		var widgetIndex = tableObj.getAttribute('tableIndex');
-		if(!widgetIndex) widgetIndex = tableObj.tableIndex;
+		if(!widgetIndex)widgetIndex = tableObj.tableIndex;
 
 		var sortMethod = tableWidget_arraySort[widgetIndex][indexThis]; // N = numeric, S = String
-		var tableSkipFirst = skipfirst[widgetIndex] !== undefined ? skipfirst[widgetIndex] : 0;
-		var tableSkipLast = skiplast[widgetIndex] !== undefined ? skiplast[widgetIndex] : 0;
-		var tableEvenOdd = evenodd[widgetIndex] === true;
 		if(activeColumn[widgetIndex] && activeColumn[widgetIndex]!=el){
 			if(activeColumn[widgetIndex])activeColumn[widgetIndex].removeAttribute('aria-sort');
 		}
@@ -185,16 +180,16 @@ Alf Magne Kalleland
 		var cellObjArray = new Array();
 		var cellStartObjArray = new Array();
 		var cellEndObjArray = new Array();
-		for (var no=1; no<1+tableSkipFirst; no++) {
+		for (var no=1; no<1+skipfirst; no++) {
 			cellStartObjArray.push(tableObj.rows[no].cells[indexThis]);
 		}
-		for(var no=1+tableSkipFirst;no<tableObj.rows.length-tableSkipLast;no++){
+		for(var no=1+skipfirst;no<tableObj.rows.length-skiplast;no++){
 			if (indexThis>=tableObj.rows[no].cells.length) {continue;}
 			var content= tableObj.rows[no].cells[indexThis].innerHTML+'';
 			cellArray.push(content);
 			cellObjArray.push(tableObj.rows[no].cells[indexThis]);
 		}
-		for (var no=tableObj.rows.length-tableSkipLast; no<tableObj.rows.length; no++) {
+		for (var no=tableObj.rows.length-skiplast; no<tableObj.rows.length; no++) {
 			cellEndObjArray.push(tableObj.rows[no].cells[indexThis]);
 		}
 
@@ -210,8 +205,8 @@ Alf Magne Kalleland
 			cellArray = cellArray.sort(sortString);
 		}
 
-		if (tableSkipFirst>0) {
-			for (var no=0; no<tableSkipFirst; no++) {
+		if (skipfirst>0) {
+			for (var no=0; no<skipfirst; no++) {
 				tBody.appendChild(cellStartObjArray[no].parentNode);
 			}
 		}
@@ -234,15 +229,15 @@ Alf Magne Kalleland
 				}
 			}
 		}
-		if (tableSkipLast>0) {
-			for (var no=0; no<tableSkipLast; no++) {
+		if (skiplast>0) {
+			for (var no=0; no<skiplast; no++) {
 				tBody.appendChild(cellEndObjArray[no].parentNode);
 			}
 		}
 
 
 
-		if (tableEvenOdd) {
+		if (evenodd) {
 			for(var no=1;no<tableObj.rows.length;no++){
 				if (no%2==0) {
 					tableObj.rows[no].className = 'odd';
@@ -265,10 +260,9 @@ Alf Magne Kalleland
 	function initSortTable(objId,sortArray,switchit,sortlast,sortfirst)
 	{
 		var obj = document.getElementById(objId);
-		var widgetIndex = tableWidget_tableCounter;
-		obj.setAttribute('tableIndex', widgetIndex);
-		obj.tableIndex = widgetIndex;
-		tableWidget_arraySort[widgetIndex] = sortArray;
+		obj.setAttribute('tableIndex',tableWidget_tableCounter);
+		obj.tableIndex = tableWidget_tableCounter;
+		tableWidget_arraySort[tableWidget_tableCounter] = sortArray;
 		var tHead = obj.getElementsByTagName('THEAD')[0];
 		var cells = tHead.getElementsByTagName('TH');
 		for(var no=0;no<cells.length;no++){
@@ -299,35 +293,24 @@ Alf Magne Kalleland
 		//	if(sortArray[no2] && sortArray[no2]=='N')obj.rows[0].cells[no2].style.textAlign='right';
 		//}
 
+		tableWidget_tableCounter++;
+
 		if (switchit==true) {
-			evenodd[widgetIndex] = true;
-		} else {
-			evenodd[widgetIndex] = false;
+			evenodd= true;
 		}
 		if (sortlast==false) {
-			dosortlast[widgetIndex] = false;
-			skiplast[widgetIndex] = 1;
+			dosortlast = false;
+			skiplast = 1;
 		} else if (sortlast==true) {
-			dosortlast[widgetIndex] = true;
-			skiplast[widgetIndex] = 0;
+			skiplast = 0;
 		} else if (sortlast<0) {
-			dosortlast[widgetIndex] = true;
-			skiplast[widgetIndex] = -1*sortlast;
-		} else {
-			dosortlast[widgetIndex] = true;
-			skiplast[widgetIndex] = 0;
+			skiplast = -1*sortlast;
 		}
 		if (sortfirst==false) {
-			skipfirst[widgetIndex] = 1;
+			skipfirst = 1;
 		} else if (sortfirst==true) {
-			skipfirst[widgetIndex] = 0;
+			skipfirst = 0;
 		} else if (sortfirst<0) {
-			skipfirst[widgetIndex] = -1*sortfirst;
-		} else {
-			skipfirst[widgetIndex] = 0;
+			skipfirst = -1*sortfirst;
 		}
-
-		tableWidget_tableCounter++;
 	}
-	window.initSortTable = initSortTable;
-})();

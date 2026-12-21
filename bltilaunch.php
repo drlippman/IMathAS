@@ -69,13 +69,6 @@ function reporterror($err) {
 	exit;
 }
 
-function ltiUserCanTeach($userid) {
-	global $DBH;
-	$stm = $DBH->prepare('SELECT rights FROM imas_users WHERE id=?');
-	$stm->execute(array($userid));
-	return ($stm->fetchColumn(0) > 19);
-}
-
 function generateToolState() {
 	if (function_exists("random_bytes")) {
 		$token = bin2hex(random_bytes(64));
@@ -108,28 +101,6 @@ function do112relaunch() {
 	exit;
 }
 
-/*
- * OAuthRequest::from_request only signs query string, urlencoded POST body,
- * and Authorization header params, while the launch code reads $_REQUEST,
- * which could include unsigned values (e.g. multipart POST body, cookies).
- * After signature verification, replace $_REQUEST with the verified params,
- * and make sure values read before verification weren't different.
- */
-function useVerifiedLaunchParams($request, $ltiuserid, $ltikey) {
-	$params = $request->get_parameters();
-	foreach ($params as $k => $v) {
-		if (is_array($v)) {
-			$params[$k] = end($v);  // same as PHP: last duplicate wins
-		}
-	}
-	if (($params['user_id'] ?? null) !== $ltiuserid ||
-		($params['oauth_consumer_key'] ?? null) !== $ltikey
-	) {
-		reporterror(_("Unable to launch - launch parameters do not match the signed request"));
-	}
-	$_REQUEST = $params;
-}
-
 function verify112relaunch() {
 	if (empty($_SESSION['lti_tool_state'])) {
 		reporterror(_("Invalid tool_state. May have been unable to set cookie."));
@@ -160,7 +131,7 @@ if (
 
 //check to see if accessiblity page is posting back
 if (isset($_GET['launch'])) {
-	if (empty($_SESSION['userid']) || empty($_SESSION['lti_key']) || !isset($_SESSION['ltiitemtype'])) {
+	if (empty($_SESSION['userid'])) {
 		reporterror(_("No authorized session exists. This is most likely caused by your browser blocking third-party cookies.  Please adjust your browser settings and try again. If you are using Safari, you may need to disable Prevent Cross-Site Tracking."));
 	}
 	$userid = $_SESSION['userid'];
@@ -227,7 +198,7 @@ if (isset($_GET['launch'])) {
 	}
 	exit;
 } else if (isset($_GET['accessibility'])) {
-	if (empty($_SESSION['userid']) || empty($_SESSION['lti_key']) || !isset($_SESSION['ltiitemtype'])) {
+	if (empty($_SESSION['userid'])) {
 		reporterror(_("No authorized session exists. This is most likely caused by your browser blocking third-party cookies.  Please adjust your browser settings and try again. If you are using Safari, you may need to disable Prevent Cross-Site Tracking."));
 	}
 	$userid = $_SESSION['userid'];
@@ -236,11 +207,11 @@ if (isset($_GET['launch'])) {
 	$pref = 0;
 	$flexwidth = true;
 	$nologo = true;
-	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
+	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js\" ></script>";
 	require_once "header.php";
 	echo "<h3>Connecting to $installname</h3>";
     echo "<form id=\"postbackform\" method=\"post\" action=\"" . $imasroot . "/bltilaunch.php?launch=true\" ";
-	if ($_SESSION['ltiitemtype']==0 && !empty($_SESSION['ltitlwrds'])) {
+	if ($_SESSION['ltiitemtype']==0 && $_SESSION['ltitlwrds'] != '') {
 		echo "onsubmit='return confirm(\"This assessment has a time limit of "
             .Sanitize::encodeStringForJavascript($_SESSION['ltitlwrds'])
             .".  Click OK to start or continue working on the assessment.\")' >";
@@ -267,7 +238,7 @@ if (isset($_GET['launch'])) {
 			var tz = jstz.determine();
 			document.getElementById("tzname").value = tz.name();
 			<?php
-			if ($_SESSION['ltiitemtype']!=0 || empty($_SESSION['ltitlwrds'])) {
+			if ($_SESSION['ltiitemtype']!=0 || $_SESSION['ltitlwrds'] == '') {
 				//auto submit the form
 				echo 'document.getElementById("postbackform").submit();';
 			}
@@ -306,31 +277,19 @@ if (isset($_GET['launch'])) {
 			if (empty($_POST['firstname']) || empty($_POST['lastname'])) {
 				$infoerr = 'Please provide your name';
 			}
-			if ($ltirole=='learner') {
-				require_once __DIR__.'/includes/newusercommon.php';
-				if (studentTOSRequired() && empty($_POST['agree'])) {
-					$infoerr .= ' '._('You must agree to the Terms of Use to set up an account.');
-				}
-			}
 			$_POST['email'] = 'none@none.com';
 			$msgnot = 0;
 		} else {
 			if (!empty($_POST['curSID']) && !empty($_POST['curPW'])) {
 				//provided current SID/PW pair
-				$stm = $DBH->prepare('SELECT password,id,mfa,jsondata FROM imas_users WHERE SID=:sid');
-				require_once __DIR__.'/includes/loginlimit.php';
+				$stm = $DBH->prepare('SELECT password,id,mfa FROM imas_users WHERE SID=:sid');
 				$stm->execute(array(':sid'=>$_POST['curSID']));
 				//if (mysql_num_rows($result)==0) {
-				$row = $stm->fetch(PDO::FETCH_NUM);
-				if ($row === false) {
+				if ($stm->rowCount()==0) {
 					$infoerr = 'Username (key) is not valid';
 				} else {
-					list($realpw,$tmpuserid,$mfadata,$jsondata) = $row; //DB mysql_result($result,0,0);
-						if (login_isBlocked($jsondata)) {
-							$infoerr = 'Too many invalid logins - please wait a minute before trying again, or use the forgot password link to reset your password';
-							unset($tmpuserid);
-						} else if (password_verify($_POST['curPW'],$realpw)) {
-							login_resetFailures($tmpuserid, $jsondata);
+					list($realpw,$tmpuserid,$mfadata) = $stm->fetch(PDO::FETCH_NUM); //DB mysql_result($result,0,0);
+					if (password_verify($_POST['curPW'],$realpw)) {
                         if ($mfadata != '') {
                             $mfadata = json_decode($mfadata, true);
                             if (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all') {
@@ -351,9 +310,8 @@ if (isset($_GET['launch'])) {
                         $userid= $tmpuserid;
 					} else {
 						$infoerr = 'Existing username/password provided are not valid.';
-						login_recordFailure($tmpuserid, $jsondata);
-						if (isset($CFG['keep_loginlog'])) {
-							require_once __DIR__.'/includes/LoginLogger.php';
+						if (isset($CFG['cloudwatch_loginlog'])) {
+							require_once __DIR__.'/includes/CloudWatchLogger.php';
 							addLoginLog('login_failure', $tmpuserid, [
 								'reason' => 'bad_pw',
 								'via' => 'LTI1.1',
@@ -426,7 +384,7 @@ if (isset($_GET['launch'])) {
 
 					$reqdata = array('added'=>$now, 'actions'=>array(array('on'=>$now, 'status'=>11, 'via'=>'LTI')));
 					$stm = $DBH->prepare("INSERT INTO imas_instr_acct_reqs (userid,status,reqdate,reqdata) VALUES (?,11,?,?)");
-					$stm->execute(array($userid, $now, json_encode($reqdata)));
+					$stm->execute(array($newuserid, $now, json_encode($reqdata)));
 				}
 			}
 			$stm = $DBH->prepare('UPDATE imas_ltiusers SET userid=:userid WHERE id=:localltiuser');
@@ -442,38 +400,23 @@ if (isset($_GET['launch'])) {
 		$nologo = true;
 		$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script>';
 		require_once "header.php";
-		echo '<h1>'.sprintf(_('Connecting to %s'), Sanitize::encodeStringForDisplay($installname)).'</h1>';
 		if (isset($infoerr)) {
 			echo '<p class=noticetext>'.Sanitize::encodeStringForDisplay($infoerr).'</p>';
 		}
 
-		echo "<form method=\"post\" id=\"pageform\" class=\"limitaftervalidate\" action=\"".$imasroot."/bltilaunch.php?userinfo=set\">";
+		echo "<form method=\"post\" id=\"pageform\" class=\"limitaftervalidate\" action=\"".$imasroot."/bltilaunch.php?userinfo=set\" ";
 		if ($name_only) {
 			//using LTI for authentication; don't need username/password
 			//only request name
-			if (empty($_SESSION['LMSfirstname']) || empty($_SESSION['LMSlastname'])) {
-				echo "<p>Please provide a little information about yourself:</p>";
-			}
-			require_once __DIR__.'/includes/newusercommon.php';
-			$needTOS = ($ltirole=='learner' && studentTOSRequired());
-			if (!empty($_SESSION['LMSfirstname']) && !empty($_SESSION['LMSlastname'])) {
-				//already have name from LMS; no need to ask again
-				echo '<input type=hidden name=firstname value="'.Sanitize::encodeStringForDisplay($_SESSION['LMSfirstname']).'">';
-				echo '<input type=hidden name=lastname value="'.Sanitize::encodeStringForDisplay($_SESSION['LMSlastname']).'">';
-			} else {
-				echo "<span class=form><label for=\"firstname\">Enter First Name (given name):</label></span> <input class=form type=text size=20 id=firstname name=firstname autocomplete=\"given-name\" value=\"".Sanitize::encodeStringForDisplay($_SESSION['LMSfirstname'] ?? '')."\"><BR class=form>\n";
-				echo "<span class=form><label for=\"lastname\">Enter Last Name (surname):</label></span> <input class=form type=text size=20 id=lastname name=lastname autocomplete=\"family-name\" value=\"".Sanitize::encodeStringForDisplay($_SESSION['LMSlastname'] ?? '')."\"><BR class=form>\n";
-			}
-			if ($needTOS) {
-				echo getStudentTOSAgreeRow();
-			}
+			echo "<p>Please provide a little information about yourself:</p>";
+			echo "<span class=form><label for=\"firstname\">Enter First Name (given name):</label></span> <input class=form type=text size=20 id=firstname name=firstname autocomplete=\"given-name\"><BR class=form>\n";
+			echo "<span class=form><label for=\"lastname\">Enter Last Name (surname):</label></span> <input class=form type=text size=20 id=lastname name=lastname autocomplete=\"family-name\"><BR class=form>\n";
 			echo "<div class=submit><input type=submit value='Submit'></div>\n";
 			echo '<script type="text/javascript"> $(function() {
 				$("#pageform").validate({
 					rules: {
 						firstname: {required: true},
-						lastname: {required: true}'.($needTOS ? ',
-						agree: {required: true}' : '').'
+						lastname: {required: true}
 					},
 					submitHandler: function(el,evt) {return submitlimiter(evt);}
 				});
@@ -527,12 +470,8 @@ if (isset($_GET['launch'])) {
 				echo "<span class=form><label for=\"lastname\">"._("Enter Last Name:")."</label></span> <input class=form type=text value=\"".Sanitize::encodeStringForDisplay($deflast)."\" size=20 id=lastname name=lastname autocomplete=\"family-name\"><BR class=form>\n";
 				echo "<span class=form><label for=\"email\">"._("Enter E-mail address:")."</label></span>  <input class=form type=email value=\"".Sanitize::encodeStringForDisplay($defemail)."\" size=60 id=email name=email autocomplete=\"email\"><BR class=form>\n";
 				echo "<span class=form><label for=\"msgnot\">"._("Notify me by email when I receive a new message:")."</label></span><input class=floatleft type=checkbox id=msgnot name=msgnot /><BR class=form>\n";
-				require_once __DIR__.'/includes/newusercommon.php';
-				$needTOS = ($ltirole=='learner' && studentTOSRequired());
-				if ($needTOS) {
-					echo getStudentTOSAgreeRow();
-				}
 				echo "<div class=submit><input type=submit value='"._("Create Account")."'></div>\n";
+				require_once __DIR__.'/includes/newusercommon.php';
 				$requiredrules = array(
 					'curSID'=>'{depends: function(element) {return $("#SID").val()==""}}',
 					'curPW'=>'{depends: function(element) {return $("#SID").val()==""}}',
@@ -543,12 +482,7 @@ if (isset($_GET['launch'])) {
 					'lastname'=>'{depends: function(element) {return $("#SID").val()!=""}}',
 					'email'=>'{depends: function(element) {return $("#SID").val()!=""}}',
 				);
-				$extrareq = array('curSID','curPW');
-				if ($needTOS) {
-					$extrareq[] = 'agree';
-					$requiredrules['agree'] = '{depends: function(element) {return $("#SID").val()!=""}}';
-				}
-				showNewUserValidation('pageform',$extrareq, $requiredrules);
+				showNewUserValidation('pageform',array('curSID','curPW'), $requiredrules);
 
 			} else {
 				echo "<p>".sprintf(_("If you do not already have an account on %s, please visit the site to request an account."),$installname)."</p>";
@@ -564,9 +498,6 @@ if (isset($_GET['launch'])) {
 			}
 		}
 		echo "</form>\n";
-		if (!empty($needTOS)) {
-			showStudentTOSText();
-		}
 		require_once "footer.php";
 		exit;
 
@@ -588,11 +519,11 @@ if (isset($_GET['launch'])) {
 	$linkparts = explode("-",$_REQUEST['custom_view_folder']);
 	$stm = $DBH->prepare('SELECT itemorder FROM imas_courses WHERE id=:cid');
 	$stm->execute(array(':cid'=>$linkparts[0]));
-	$row = $stm->fetch(PDO::FETCH_ASSOC); //DB mysql_fetch_row($result2);
-	if ($row === false) {
+	if ($stm->rowCount()==0) {
 		reporterror(_("invalid course identifier in folder view launch"));
 	} else {
 		$cid = intval($linkparts[0]);
+		$row = $stm->fetch(PDO::FETCH_ASSOC); //DB mysql_fetch_row($result2);
 		$items = unserialize($row['itemorder']);
 		function findfolder($items,$n,$loc) {
 			foreach ($items as $k=>$b) {
@@ -685,8 +616,6 @@ if (isset($_GET['launch'])) {
 		reporterror($e->getMessage());
 	}
 	$store->mark_nonce_used($request);
-	useVerifiedLaunchParams($request, $ltiuserid, $ltikey);
-	$ltiorg = empty($_REQUEST['tool_consumer_instance_guid']) ? 'Unknown' : $_REQUEST['tool_consumer_instance_guid'];
 
 	$keyparts = explode('_',$ltikey);
 	$_SESSION['lti_origkey'] = $ltikey;
@@ -789,9 +718,9 @@ if (isset($_GET['launch'])) {
 	//if there was a mixup and multiple records were created, use the first one
 	$query .= "ORDER BY iu.rights, lti.id";
 	$stm = $DBH->prepare($query);
-	$stm->execute(array(':org'=>addcslashes($shortorg, "%_\\").":%", ':ltiuserid'=>$ltiuserid));
-	$userrow = $stm->fetch(PDO::FETCH_ASSOC);
-	if ($userrow !== false) { //yup, we know them
+	$stm->execute(array(':org'=>"$shortorg:%", ':ltiuserid'=>$ltiuserid));
+	if ($stm->rowCount()>0) { //yup, we know them
+		$userrow = $stm->fetch(PDO::FETCH_ASSOC);
 		$userid = $userrow['userid'];
 		if (((!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) || !empty($_REQUEST['lis_person_name_full'])) &&
 		   ((count($keyparts)==1 && $ltirole=='learner') || (count($keyparts)>2 && $keyparts[2]==1 && $ltirole=='learner') )) {
@@ -830,11 +759,8 @@ if (isset($_GET['launch'])) {
 		//has name information (should we skip?)
 		//domain level placement and (student or instructor with acceptable key rights)
 		//a _1 type placement and (student or instructor with acceptable key rights)
-		//but not if a student needs to agree to terms of use first
 
-		require_once __DIR__.'/includes/newusercommon.php';
 		if (((!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) || !empty($_REQUEST['lis_person_name_full'])) &&
-		   !($ltirole=='learner' && studentTOSRequired()) &&
 		   ((count($keyparts)==1 && $ltirole=='learner') || (count($keyparts)>2 && $keyparts[2]==1 && $ltirole=='learner') )) {
 			if (!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) {
 				$firstname = $_REQUEST['lis_person_name_given'];
@@ -876,7 +802,7 @@ if (isset($_GET['launch'])) {
 
 					$reqdata = array('added'=>$now, 'actions'=>array(array('on'=>$now, 'status'=>11, 'via'=>'LTI')));
 					$stm = $DBH->prepare("INSERT INTO imas_instr_acct_reqs (userid,status,reqdate,reqdata) VALUES (?,11,?,?)");
-					$stm->execute(array($userid, $now, json_encode($reqdata)));
+					$stm->execute(array($newuserid, $now, json_encode($reqdata)));
 				}
 			}
 			$stm = $DBH->prepare('UPDATE imas_ltiusers SET userid=:userid WHERE id=:localltiuser');
@@ -936,9 +862,8 @@ $shortorg = $orgparts[0];
 $query = "SELECT placementtype,typeid FROM imas_lti_placements WHERE ";
 $query .= "contextid=:contextid AND linkid=:linkid AND typeid>0 AND org LIKE :org";
 $stm = $DBH->prepare($query);
-$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':linkid'=>$_SESSION['lti_resource_link_id'], ':org'=>addcslashes($shortorg, "%_\\").":%"));
-$placementrow = $stm->fetch(PDO::FETCH_NUM);
-if ($placementrow === false) {
+$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':linkid'=>$_SESSION['lti_resource_link_id'], ':org'=>"$shortorg:%"));
+if ($stm->rowCount()==0) {
 	if (isset($_SESSION['place_aid'])) {
 		$stm = $DBH->prepare('SELECT courseid,name FROM imas_assessments WHERE id=:aid');
 		$stm->execute(array(':aid'=>$_SESSION['place_aid']));
@@ -952,9 +877,8 @@ if ($placementrow === false) {
 
 		//look to see if we've already linked this context_id with a course
 		$stm = $DBH->prepare('SELECT courseid,copiedfrom FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org');
-		$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>addcslashes($shortorg, "%_\\").":%"));
-		$lticourserow = $stm->fetch(PDO::FETCH_NUM);
-		if ($lticourserow === false) {
+		$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>"$shortorg:%"));
+		if ($stm->rowCount()==0) {
             if ($aidsourcecid == -1) { // not enough info to proceed
                 $diaginfo = "(Debug info: 2a-{$_SESSION['place_aid']})";
 			    reporterror(_("The originally linked assignment does not appear to exist anymore.")." $diaginfo");
@@ -965,7 +889,7 @@ if ($placementrow === false) {
 				$copycourse = "notify";
 				$stm = $DBH->prepare('SELECT id FROM imas_teachers WHERE courseid=:aidsourcecid AND userid=:userid');
 				$stm->execute(array(':aidsourcecid'=>$aidsourcecid, ':userid'=>$userid));
-				if ($stm->fetch(PDO::FETCH_NUM) !== false) {
+				if ($stm->rowCount()>0) {
 					$copycourse="ask";
 					if (isset($_POST['docoursecopy']) && $_POST['docoursecopy']=="useexisting") {
 						$destcid = $aidsourcecid;
@@ -983,12 +907,6 @@ if ($placementrow === false) {
 
 				if (isset($_POST['docoursecopy']) && $_POST['docoursecopy']=="useother" && !empty($_POST['useothercoursecid'])) {
 					$destcid = $_POST['useothercoursecid'];
-					// verify teacher on course
-					$stm = $DBH->prepare('SELECT id FROM imas_teachers WHERE courseid=? AND userid=?');
-					$stm->execute([$destcid, $userid]);
-					if ($stm->fetchColumn(0) === false) {
-						reporterror(_("Invalid course."));
-					}
 					$copycourse = "no";
 					$ltilog = ['copy'=>'useother', 'cid'=>$destcid];
 				} else if (isset($_POST['docoursecopy']) && $_POST['docoursecopy']=="makecopy") {
@@ -1100,15 +1018,11 @@ if ($placementrow === false) {
 				reporterror(_("Course link not established yet.  Notify your instructor they need to click this assignment to set it up."));
 			}
 			if ($copycourse == "yes") {
-				if (!ltiUserCanTeach($userid)) {
-					reporterror(_("Your account does not have sufficient rights to create a course."));
-				}
 				//create a course
 				//creating a copy of a template course
 				$blockcnt = 1;
 				$itemorder = serialize(array());
 				$randkey = uniqid();
-				$ltisecret = bin2hex(random_bytes(5)); // 10 chars, independent of enrollkey
 				$allowunenroll = isset($CFG['CPS']['allowunenroll'])?$CFG['CPS']['allowunenroll'][0]:0;
 				$copyrights = isset($CFG['CPS']['copyrights'])?$CFG['CPS']['copyrights'][0]:0;
 				$msgset = isset($CFG['CPS']['msgset'])?$CFG['CPS']['msgset'][0]:0;
@@ -1127,7 +1041,7 @@ if ($placementrow === false) {
 				$stm = $DBH->prepare($query);
 				$stm->execute(array(':name'=>$_SESSION['lti_context_label'], ':ownerid'=>$userid, ':enrollkey'=>$randkey,
 					':allowunenroll'=>$allowunenroll, ':copyrights'=>$copyrights, ':msgset'=>$msgset, ':showlatepass'=>$showlatepass, ':itemorder'=>$itemorder,
-					':available'=>$avail, ':theme'=>$theme, ':ltisecret'=>$ltisecret, ':blockcnt'=>$blockcnt));
+					':available'=>$avail, ':theme'=>$theme, ':ltisecret'=>$randkey, ':blockcnt'=>$blockcnt));
 				$destcid = $DBH->lastInsertId();
 
 				//call hook, if defined
@@ -1183,7 +1097,7 @@ if ($placementrow === false) {
 				$deflatepass = $r[5];
 				$sourceUIver = $r[6];
 				$courselevel = $r[7];
-				if (isset($_POST['usenewassess']) || empty($CFG['assess_upgrade_optout'])) {
+				if (isset($_POST['usenewassess'])) {
 					$destUIver = 2;
 					$convertAssessVer = 2;
 				} else {
@@ -1299,7 +1213,7 @@ if ($placementrow === false) {
 				$ltilog
 			);
 		} else {
-			list($destcid, $copiedfromcid) = $lticourserow;
+			list($destcid, $copiedfromcid) = $stm->fetch(PDO::FETCH_NUM);
 		}
 		if ($destcid==$aidsourcecid) {
 			//aid is in destination course - just make placement
@@ -1313,9 +1227,8 @@ if ($placementrow === false) {
 				$anregex = '^([0-9]+:)?'.$aidtolookfor.MYSQL_RIGHT_WRDBND;
 				$stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE ancestors REGEXP :ancestors AND courseid=:destcid");
 				$stm->execute(array(':ancestors'=>$anregex, ':destcid'=>$destcid));
-				$aidcol = $stm->fetchColumn(0);
-				if ($aidcol !== false) {
-					$aid = $aidcol;
+				if ($stm->rowCount()>0) {
+					$aid = $stm->fetchColumn(0);
 					//echo "here 2: $aid";
 					$foundaid = true;
 					//echo "found 1";
@@ -1334,9 +1247,8 @@ if ($placementrow === false) {
 					for ($i=$ciddepth;$i>=0;$i--) {  //starts one course back from aidsourcecid because of the unshift
 						$stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE ancestors REGEXP :ancestors AND courseid=:cid");
 						$stm->execute(array(':ancestors'=>'^([0-9]+:)?'.$aidtolookfor.MYSQL_RIGHT_WRDBND, ':cid'=>$ancestors[$i]));
-						$aidtolookforcol = $stm->fetchColumn(0);
-						if ($aidtolookforcol !== false) {
-							$aidtolookfor = $aidtolookforcol;
+						if ($stm->rowCount()>0) {
+							$aidtolookfor = $stm->fetchColumn(0);
 						} else {
 							$foundsubaid = false;
 							break;
@@ -1395,19 +1307,18 @@ if ($placementrow === false) {
 
 				$stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE name=:name AND courseid=:courseid");
 				$stm->execute(array(':name'=>$aidsourcename, ':courseid'=>$destcid));
-				$aidcol2 = $stm->fetchColumn(0);
-				if ($aidcol2 !== false) {
-					$aid = $aidcol2;
+				if ($stm->rowCount()>0) {
+					$aid = $stm->fetchColumn(0);
 					//echo "here 7: $aid";
 				} else {
 					// no assessment with same title - need to copy assessment from destination to source course
 					require_once "includes/copyiteminc.php";
 					$stm = $DBH->prepare("SELECT id FROM imas_items WHERE itemtype='Assessment' AND typeid=:typeid");
 					$stm->execute(array(':typeid'=>$_SESSION['place_aid']));
-					$sourceitemid = $stm->fetchColumn(0);
-					if ($sourceitemid === false) {
+					if ($stm->rowCount()==0) {
 						reporterror(sprintf("Error.  Assessment ID %s not found.","'{$_SESSION['place_aid']}'"));
 					}
+					$sourceitemid = $stm->fetchColumn(0);
 					$cid = $destcid;
 
 					$stm = $DBH->prepare("SELECT itemorder,dates_by_lti,UIver FROM imas_courses WHERE id=:id");
@@ -1442,7 +1353,7 @@ if ($placementrow === false) {
 		reporterror(_("This placement is not yet set up"));
 	}
 } else {
-	$row = $placementrow;
+	$row = $stm->fetch(PDO::FETCH_NUM);
 	if ($row[0]=='course') {
 		$linkparts = array('cid',$row[1]);
 	} else if ($row[0]=='assess') {
@@ -1467,14 +1378,13 @@ if ($_SESSION['lti_keytype']=='cc-of') {
 
 	//look to see if we've already linked this context_id with a course
 	$stm = $DBH->prepare("SELECT courseid FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org");
-	$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>addcslashes($shortorg, "%_\\").":%"));
-	$courselinkcid = $stm->fetchColumn(0);
-	if ($courselinkcid === false) {
+	$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>"$shortorg:%"));
+	if ($stm->rowCount()==0) {
 		//if instructor, see if the source course is ours
 		if ($_SESSION['ltirole']=='instructor') {
 			$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE courseid=:courseid AND userid=:userid");
 			$stm->execute(array(':courseid'=>$linkcid, ':userid'=>$userid));
-			if ($stm->fetch(PDO::FETCH_NUM) !== false) {
+			if ($stm->rowCount()>0) {
 				$stm = $DBH->prepare("INSERT INTO imas_lti_courses (org,contextid,courseid,contextlabel) VALUES (:org, :contextid, :courseid, :contextlabel)");
 				$stm->execute(array(
 					':org'=>$_SESSION['ltiorg'],
@@ -1499,6 +1409,7 @@ if ($_SESSION['lti_keytype']=='cc-of') {
 			reporterror(_("Course connection not established yet.  Notify your instructor they need to click this link to set it up."));
 		}
 	} else {
+		$courselinkcid = $stm->fetchColumn(0);
 		if ($courselinkcid != $linkcid) {
 			reporterror(_("This course in the LMS is not associated with the course this link is pointing to."));
 		}
@@ -1572,9 +1483,9 @@ if ($linkparts[0]=='cid') {
 			if (isset($_SESSION['lti_duedate']) && $line['date_by_lti']>0 && $_SESSION['lti_duedate']!=$exceptionrow['enddate']) {
 				//if new due date is later, or no latepass used, then update
 				if ($exceptionrow['islatepass']==0 || $_SESSION['lti_duedate']>$exceptionrow['enddate']) {
-					$stm = $DBH->prepare("UPDATE imas_exceptions SET startdate=:startdate,enddate=:enddate,is_lti=1,islatepass=0,manualexceptionend=:enddate2 WHERE userid=:userid AND assessmentid=:assessmentid AND itemtype='A'");
+					$stm = $DBH->prepare("UPDATE imas_exceptions SET startdate=:startdate,enddate=:enddate,is_lti=1,islatepass=0 WHERE userid=:userid AND assessmentid=:assessmentid AND itemtype='A'");
 					$stm->execute(array(':startdate'=>min($now, $line['startdate'], $exceptionrow['startdate']),
-						':enddate'=>$_SESSION['lti_duedate'], ':enddate2'=>$_SESSION['lti_duedate'], ':userid'=>$userid, ':assessmentid'=>$aid));
+						':enddate'=>$_SESSION['lti_duedate'], ':userid'=>$userid, ':assessmentid'=>$aid));
 				}
 			}
 			require_once "./includes/exceptionfuncs.php";
@@ -1583,8 +1494,8 @@ if ($linkparts[0]=='cid') {
 		} else if ($line['date_by_lti']==3 && isset($_SESSION['lti_duedate']) && ($line['enddate']!=$_SESSION['lti_duedate'] || $now<$line['startdate'])) {
 			//default dates already set by LTI, and users's date doesn't match - create new exception
 			//also create if it's before the default assessment startdate - since they could access via LMS, it should be available.
-			$stm = $DBH->prepare("INSERT INTO imas_exceptions (startdate,enddate,islatepass,is_lti,manualexceptionend,userid,assessmentid,itemtype) VALUES (?,?,?,?,?,?,?,'A')");
-			$stm->execute([min($now,$_SESSION['lti_duedate']), $_SESSION['lti_duedate'], 0, 1, $_SESSION['lti_duedate'], $userid, $aid]);
+			$stm = $DBH->prepare("INSERT INTO imas_exceptions (startdate,enddate,islatepass,is_lti,userid,assessmentid,itemtype) VALUES (?,?,?,?,?,?,'A')");
+			$stm->execute([min($now,$_SESSION['lti_duedate']), $_SESSION['lti_duedate'], 0, 1, $userid, $aid]);
 			$exceptionrow = [
 				'startdate' => min($now,$_SESSION['lti_duedate']), 
 				'enddate' => $_SESSION['lti_duedate'], 
@@ -1620,11 +1531,11 @@ if ($linkparts[0]=='cid') {
 } else if ($linkparts[0]=='folder') {
 	$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
 	$stm->execute(array(':id'=>$linkparts[1]));
-	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row === false) {
+	if ($stm->rowCount()==0) {
 		reporterror(_("invalid course identifier in folder view launch"));
 	} else {
 		$cid = intval($linkparts[1]);
+		$row = $stm->fetch(PDO::FETCH_NUM);
 		$items = unserialize($row[0]);
 		function findfolder($items,$n,$loc) {
 			foreach ($items as $k=>$b) {
@@ -1657,47 +1568,27 @@ if ($linkparts[0]=='cid' || $linkparts[0]=='aid' || $linkparts[0]=='placein' || 
 	if ($_SESSION['ltirole']=='instructor') {
 		$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE userid=:userid AND courseid=:courseid");
 		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
-		if ($stm->fetch(PDO::FETCH_NUM) === false) {
+		if ($stm->rowCount() == 0) {
 			//see if they're a tutor - that's just as good.
 			$stm = $DBH->prepare("SELECT id FROM imas_tutors WHERE userid=:userid AND courseid=:courseid");
 			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
-			if ($stm->fetch(PDO::FETCH_NUM) === false) {
+			if ($stm->rowCount() == 0) {
 				//reporterror("error - you are not an instructor or tutor on the $installname course this link is associated with.  If you are team-teaching this course, have the other instructor add you as a teacher or tutor on $installname then try again.");
-				if (ltiUserCanTeach($userid)) {
-					$stm = $DBH->prepare("INSERT INTO imas_teachers (userid,courseid) VALUES (:userid, :courseid)");
-					$addedAs = 'Add Teachers';
-				} else {
-					// insufficient rights to be a teacher; add as tutor
-					$stm = $DBH->prepare("INSERT INTO imas_tutors (userid,courseid) VALUES (:userid, :courseid)");
-					$addedAs = 'Add Tutors';
-				}
+				$stm = $DBH->prepare("INSERT INTO imas_teachers (userid,courseid) VALUES (:userid, :courseid)");
 				$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
-				require_once 'includes/TeacherAuditLog.php';
-				TeacherAuditLog::addTracking(
-					$cid,
-					"Course Settings Change",
-					null,
-					[
-						'action' => $addedAs,
-						'added' => $userid,
-						'via' => 'auto by LTI'
-					]
-				);
 			}
 		}
 		$timelimitmult = 1;
-		$latepassmult = 1;
 	} else {
-		$stm = $DBH->prepare("SELECT timelimitmult,latepass,latepassmult FROM imas_students WHERE userid=:userid AND courseid=:courseid");
+		$stm = $DBH->prepare("SELECT timelimitmult,latepass FROM imas_students WHERE userid=:userid AND courseid=:courseid");
 		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
-		$studentrow = $stm->fetch(PDO::FETCH_NUM);
-		if ($studentrow === false) {
+		if ($stm->rowCount() == 0) {
 			$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE userid=:userid AND courseid=:courseid");
 			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
-			if ($stm->fetch(PDO::FETCH_NUM) === false) {
+			if ($stm->rowCount() == 0) {
 				$stm = $DBH->prepare("SELECT id FROM imas_tutors WHERE userid=:userid AND courseid=:courseid");
 				$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
-				if ($stm->fetch(PDO::FETCH_NUM) === false) {
+				if ($stm->rowCount() == 0) {
 					$stm = $DBH->prepare("SELECT deflatepass FROM imas_courses WHERE id=:id");
 					$stm->execute(array(':id'=>$cid));
 					$deflatepass = $stm->fetchColumn(0);
@@ -1711,9 +1602,8 @@ if ($linkparts[0]=='cid' || $linkparts[0]=='aid' || $linkparts[0]=='placein' || 
 				$setstuviewon = true;
 			}
 			$timelimitmult = 1;
-			$latepassmult = 1;
 		} else {
-			list($timelimitmult,$latepasses,$latepassmult) = $studentrow;
+			list($timelimitmult,$latepasses) = $stm->fetch(PDO::FETCH_NUM);
 		}
 	}
 }
@@ -1789,7 +1679,7 @@ if ($linkparts[0]=='aid') {
 	if ($SESS['ltirole']!='instructor' && $line['allowlate']>0) {
 		$stm = $DBH->prepare("SELECT latepasshrs FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id'=>$cid));
-		$latepasshrs = $stm->fetchColumn(0) * $latepassmult;
+		$latepasshrs = $stm->fetchColumn(0);
 		require_once "./includes/exceptionfuncs.php";
 		$exceptionfuncs = new ExceptionFuncs($userid, $cid, true, $latepasses, $latepasshrs);
 		list($useexception, $canundolatepass, $canuselatepass) = $exceptionfuncs->getCanUseAssessException($exceptionrow, $line);
@@ -1846,10 +1736,8 @@ $_SESSION['userid'] = $userid;
 $_SESSION['time'] = $now;
 $_SESSION['started'] = $now;
 if ($createnewsession) {
-	// identity here is asserted by the LMS, not by password/MFA; see validate.php
-	$_SESSION['is_lti_login'] = true;
-	if (isset($CFG['keep_loginlog'])) {
-		require_once __DIR__.'/includes/LoginLogger.php';
+	if (isset($CFG['cloudwatch_loginlog'])) {
+		require_once __DIR__.'/includes/CloudWatchLogger.php';
 		addLoginLog('login_success', $userid, [
 			'via' => 'LTI1.1',
 			'ltiuser' => [$_SESSION['ltiuserid'], $_SESSION['lti_key']]
@@ -1899,7 +1787,7 @@ if (!$promptforsettings && !$createnewsession && !($linkparts[0]=='aid' && $tlwr
 
 //check to see if accessiblity page is posting back
 if (isset($_GET['launch'])) {
-	if (empty($_SESSION['userid']) || empty($_SESSION['lti_key']) || !isset($_SESSION['ltiitemtype'])) {
+	if (empty($_SESSION['userid'])) {
 		reporterror(_("No authorized session exists. This is most likely caused by your browser blocking third-party cookies.  Please adjust your browser settings and try again. If you are using Safari, you may need to disable Prevent Cross-Site Tracking."));
 	}
 	$userid = $_SESSION['userid'];
@@ -1967,7 +1855,7 @@ if (isset($_GET['launch'])) {
 	}
 	exit;
 } else if (isset($_GET['accessibility'])) {
-	if (empty($_SESSION['userid']) || empty($_SESSION['lti_key']) || !isset($_SESSION['ltiitemtype'])) {
+	if (empty($_SESSION['userid'])) {
 		reporterror(_("No authorized session exists. This is most likely caused by your browser blocking third-party cookies.  Please adjust your browser settings and try again. If you are using Safari, you may need to disable Prevent Cross-Site Tracking."));
 	}
 	$userid = $_SESSION['userid'];
@@ -1986,11 +1874,11 @@ if (isset($_GET['launch'])) {
 	}*/
 	$flexwidth = true;
 	$nologo = true;
-	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
+	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js\" ></script>";
 	require_once "header.php";
 	echo "<h3>Connecting to $installname</h3>";
     echo "<form id=\"postbackform\" method=\"post\" action=\"".$imasroot."/bltilaunch.php?launch=true\" ";
-	if ($_SESSION['ltiitemtype']==0 && !empty($_SESSION['ltitlwrds'])) {
+	if ($_SESSION['ltiitemtype']==0 && $_SESSION['ltitlwrds'] != '') {
 		echo "onsubmit='return confirm(\"This assessment has a time limit of ".Sanitize::encodeStringForDisplay($_SESSION['ltitlwrds']).".  Click OK to start or continue working on the assessment.\")' >";
 		echo "<p class=noticetext>This assessment has a time limit of ".Sanitize::encodeStringForDisplay($_SESSION['ltitlwrds']).".</p>";
 		echo '<div class="textright"><input type="submit" value="Continue" /></div>';
@@ -2015,7 +1903,7 @@ if (isset($_GET['launch'])) {
 			var tz = jstz.determine();
 			document.getElementById("tzname").value = tz.name();
 			<?php
-			if ($_SESSION['ltiitemtype']!=0 || empty($_SESSION['ltitlwrds'])) {
+			if ($_SESSION['ltiitemtype']!=0 || $_SESSION['ltitlwrds'] == '') {
 				//auto submit the form
 				echo 'document.getElementById("postbackform").submit();';
 			}
@@ -2054,29 +1942,18 @@ if (isset($_GET['launch'])) {
 			if (empty($_POST['firstname']) || empty($_POST['lastname'])) {
 				$infoerr = 'Please provide your name';
 			}
-			if ($ltirole=='learner') {
-				require_once __DIR__.'/includes/newusercommon.php';
-				if (studentTOSRequired() && empty($_POST['agree'])) {
-					$infoerr .= ' '._('You must agree to the Terms of Use to set up an account.');
-				}
-			}
 			$_POST['email'] = 'none@none.com';
 			$msgnot = 0;
 		} else {
 			if (!empty($_POST['curSID']) && !empty($_POST['curPW'])) {
 				//provided current SID/PW pair
-				require_once __DIR__.'/includes/loginlimit.php';
-				$stm = $DBH->prepare("SELECT password,id,mfa,jsondata FROM imas_users WHERE SID=:SID");
+				$stm = $DBH->prepare("SELECT password,id,mfa FROM imas_users WHERE SID=:SID");
 				$stm->execute(array(':SID'=>$_POST['curSID']));
-				$row = $stm->fetch(PDO::FETCH_NUM);
-				if ($row === false) {
+				if ($stm->rowCount()==0) {
 					$infoerr = 'Username (key) is not valid';
 				} else {
-					list($realpw,$queryuserid,$mfadata,$jsondata) = $row;
-					if (login_isBlocked($jsondata)) {
-						$infoerr = 'Too many invalid logins - please wait a minute before trying again, or use the forgot password link to reset your password';
-					} else if (password_verify($_POST['curPW'],$realpw)) {
-						login_resetFailures($queryuserid, $jsondata);
+					list($realpw,$queryuserid,$mfadata) = $stm->fetch(PDO::FETCH_NUM);
+					if (password_verify($_POST['curPW'],$realpw)) {
                         $userid = $queryuserid;
                         if ($mfadata != '') {
                             $mfadata = json_decode($mfadata, true);
@@ -2097,9 +1974,8 @@ if (isset($_GET['launch'])) {
                         }
 					} else {
 						$infoerr = 'Existing username/password provided are not valid.';
-						login_recordFailure($queryuserid, $jsondata);
-						if (isset($CFG['keep_loginlog'])) {
-							require_once __DIR__.'/includes/LoginLogger.php';
+						if (isset($CFG['cloudwatch_loginlog'])) {
+							require_once __DIR__.'/includes/CloudWatchLogger.php';
 							addLoginLog('login_failure', $queryuserid, [
 								'reason' => 'bad_pw',
 								'via' => 'LTI1.1',
@@ -2117,9 +1993,6 @@ if (isset($_GET['launch'])) {
 					} else {
 						require_once __DIR__.'/includes/newusercommon.php';
 						$infoerr = checkNewUserValidation();
-						if ($ltirole=='learner' && studentTOSRequired() && empty($_POST['agree'])) {
-							$infoerr .= '<p>'._('You must agree to the Terms of Use to set up an account.').'</p>';
-						}
 						//new info
 						if (isset($_POST['msgnot'])) {
 							$msgnot = 1;
@@ -2183,38 +2056,23 @@ if (isset($_GET['launch'])) {
 		$flexwidth = true;
 		$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script>';
 		require_once "header.php";
-		echo '<h1>'.sprintf(_('Connecting to %s'), Sanitize::encodeStringForDisplay($installname)).'</h1>';
 		if (isset($infoerr)) {
 			echo '<p class=noticetext>'.Sanitize::encodeStringForDisplay($infoerr).'</p>';
 		}
 
-		echo "<form method=\"post\" id=\"pageform\" class=\"limitaftervalidate\" action=\"".$imasroot."/bltilaunch.php?userinfo=set\">";
+		echo "<form method=\"post\" id=\"pageform\" class=\"limitaftervalidate\" action=\"".$imasroot."/bltilaunch.php?userinfo=set\" ";
 		if ($name_only) {
 			//using LTI for authentication; don't need username/password
 			//only request name
-			if (empty($_SESSION['LMSfirstname']) || empty($_SESSION['LMSlastname'])) {
-				echo "<p>Please provide a little information about yourself:</p>";
-			}
-			require_once __DIR__.'/includes/newusercommon.php';
-			$needTOS = ($ltirole=='learner' && studentTOSRequired());
-			if (!empty($_SESSION['LMSfirstname']) && !empty($_SESSION['LMSlastname'])) {
-				//already have name from LMS; no need to ask again
-				echo '<input type=hidden name=firstname value="'.Sanitize::encodeStringForDisplay($_SESSION['LMSfirstname']).'">';
-				echo '<input type=hidden name=lastname value="'.Sanitize::encodeStringForDisplay($_SESSION['LMSlastname']).'">';
-			} else {
-				echo "<span class=form><label for=\"firstname\">Enter First Name:</label></span> <input class=form type=text size=20 id=firstname name=firstname autocomplete=\"given-name\" value=\"".Sanitize::encodeStringForDisplay($_SESSION['LMSfirstname'] ?? '')."\"><BR class=form>\n";
-				echo "<span class=form><label for=\"lastname\">Enter Last Name:</label></span> <input class=form type=text size=20 id=lastname name=lastname autocomplete=\"family-name\" value=\"".Sanitize::encodeStringForDisplay($_SESSION['LMSlastname'] ?? '')."\"><BR class=form>\n";
-			}
-			if ($needTOS) {
-				echo getStudentTOSAgreeRow();
-			}
+			echo "<p>Please provide a little information about yourself:</p>";
+			echo "<span class=form><label for=\"firstname\">Enter First Name:</label></span> <input class=form type=text size=20 id=firstname name=firstname autocomplete=\"given-name\"><BR class=form>\n";
+			echo "<span class=form><label for=\"lastname\">Enter Last Name:</label></span> <input class=form type=text size=20 id=lastname name=lastname autocomplete=\"family-name\"><BR class=form>\n";
 			echo "<div class=submit><input type=submit value='Submit'></div>\n";
 			echo '<script type="text/javascript"> $(function() {
 				$("#pageform").validate({
 					rules: {
 						firstname: {required: true},
-						lastname: {required: true}'.($needTOS ? ',
-						agree: {required: true}' : '').'
+						lastname: {required: true}
 					},
 					submitHandler: function(el,evt) {return submitlimiter(evt);}
 				});
@@ -2271,12 +2129,8 @@ if (isset($_GET['launch'])) {
 				echo "<span class=form><label for=\"lastname\">Enter Last Name:</label></span> <input class=form type=text autocomplete=\"family-name\" value=\"".Sanitize::encodeStringForDisplay($deflast)."\" size=20 id=lastname name=lastname><BR class=form>\n";
 				echo "<span class=form><label for=\"email\">Enter E-mail address:</label></span>  <input class=form type=email autocomplete=\"email\" value=\"".Sanitize::encodeStringForDisplay($defemail)."\" size=60 id=email name=email><BR class=form>\n";
 				echo "<span class=form><label for=\"msgnot\">Notify me by email when I receive a new message:</label></span><input class=floatleft type=checkbox id=msgnot name=msgnot /><BR class=form>\n";
-				require_once __DIR__.'/includes/newusercommon.php';
-				$needTOS = ($ltirole=='learner' && studentTOSRequired());
-				if ($needTOS) {
-					echo getStudentTOSAgreeRow();
-				}
 				echo "<div class=submit><input type=submit value='Create Account'></div>\n";
+				require_once __DIR__.'/includes/newusercommon.php';
 				$requiredrules = array(
 					'curSID'=>'{depends: function(element) {return $("#SID").val()==""}}',
 					'curPW'=>'{depends: function(element) {return $("#SID").val()==""}}',
@@ -2287,12 +2141,7 @@ if (isset($_GET['launch'])) {
 					'lastname'=>'{depends: function(element) {return $("#SID").val()!=""}}',
 					'email'=>'{depends: function(element) {return $("#SID").val()!=""}}',
 				);
-				$extrareq = array('curSID','curPW');
-				if ($needTOS) {
-					$extrareq[] = 'agree';
-					$requiredrules['agree'] = '{depends: function(element) {return $("#SID").val()!=""}}';
-				}
-				showNewUserValidation('pageform',$extrareq, $requiredrules);
+				showNewUserValidation('pageform',array('curSID','curPW'), $requiredrules);
 			} else {
 				echo "<p>If you do not already have an account on $installname, please visit the site to request an account.</p>";
 				echo '<script type="text/javascript"> $(function() {
@@ -2307,9 +2156,6 @@ if (isset($_GET['launch'])) {
 			}
 		}
 		echo "</form>\n";
-		if (!empty($needTOS)) {
-			showStudentTOSText();
-		}
 		require_once "footer.php";
 		exit;
 
@@ -2392,8 +2238,6 @@ if (isset($_GET['launch'])) {
 		reporterror($e->getMessage());
 	}
 	$store->mark_nonce_used($request);
-	useVerifiedLaunchParams($request, $ltiuserid, $ltikey);
-	$ltiorg = empty($_REQUEST['tool_consumer_instance_guid']) ? 'Unknown' : $_REQUEST['tool_consumer_instance_guid'];
 
 	$keyparts = explode('_',$ltikey);
 	$_SESSION['lti_origkey'] = $ltikey;
@@ -2547,10 +2391,9 @@ if (isset($_GET['launch'])) {
 	//if there was a mixup and multiple records were created, use the first one
 	$query .= "ORDER BY iu.rights, lti.id";
 	$stm = $DBH->prepare($query);
-	$stm->execute(array(':org'=>addcslashes($shortorg, "%_\\").":%", ':ltiuserid'=>$ltiuserid));
-	$useridcol = $stm->fetchColumn(0);
-	if ($useridcol !== false) {
-		$userid = $useridcol;
+	$stm->execute(array(':org'=>"$shortorg:%", ':ltiuserid'=>$ltiuserid));
+	if ($stm->rowCount() > 0) {
+		$userid = $stm->fetchColumn(0);
 	} else {
 		//student is not known.  Bummer.  Better figure out what to do with them :)
 
@@ -2559,9 +2402,7 @@ if (isset($_GET['launch'])) {
 		//domain level placement and (student or instructor with acceptable key rights)
 		//a _1 type placement and (student or instructor with acceptable key rights)
 
-		require_once __DIR__.'/includes/newusercommon.php';
 		if (((!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) || !empty($_REQUEST['lis_person_name_full'])) &&
-		   !($ltirole=='learner' && studentTOSRequired()) &&
 		   ((count($keyparts)==1 && $ltirole=='learner') || (count($keyparts)==1 && $keytype=='cc-vf' && $_SESSION['lti_keyrights']>75) ||
 		   (count($keyparts)>2 && $keyparts[2]==1 && $ltirole=='learner'))) {
 			if (!empty($_REQUEST['lis_person_name_given']) && !empty($_REQUEST['lis_person_name_family'])) {
@@ -2666,22 +2507,20 @@ if (((count($keyparts)==1 || $_SESSION['lti_keytype']=='gc') && $_SESSION['lti_k
 	$query = "SELECT placementtype,typeid FROM imas_lti_placements WHERE ";
     $query .= "contextid=:contextid AND linkid=:linkid AND typeid>0 AND org LIKE :org";
 	$stm = $DBH->prepare($query);
-	$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':linkid'=>$_SESSION['lti_resource_link_id'], ':org'=>addcslashes($shortorg, "%_\\").":%"));
-	$placementrow2 = $stm->fetch(PDO::FETCH_NUM);
-	if ($placementrow2 === false) {
+	$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':linkid'=>$_SESSION['lti_resource_link_id'], ':org'=>"$shortorg:%"));
+	if ($stm->rowCount()==0) {
 		if (isset($_SESSION['place_aid'])) {
 			//look to see if we've already linked this context_id with a course
 			$stm = $DBH->prepare("SELECT courseid FROM imas_lti_courses WHERE contextid=:contextid AND org LIKE :org");
-			$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>addcslashes($shortorg, "%_\\").":%"));
-			$lticourserow2 = $stm->fetchColumn(0);
-			if ($lticourserow2 === false) {
+			$stm->execute(array(':contextid'=>$_SESSION['lti_context_id'], ':org'=>"$shortorg:%"));
+			if ($stm->rowCount()==0) {
 				if ($_SESSION['lti_keytype']=='cc-g') {
 					//if instructor, see if the source course is ours
 					$copycourse = true;
 					if ($_SESSION['ltirole']=='instructor') {
 						$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE courseid=:courseid AND userid=:userid");
 						$stm->execute(array(':courseid'=>$_SESSION['place_aid'][0], ':userid'=>$userid));
-						if ($stm->fetch(PDO::FETCH_NUM) !== false) {
+						if ($stm->rowCount()>0) {
 							$copycourse=false;
 							$destcid = intval($_SESSION['place_aid'][0]);
 						}
@@ -2689,15 +2528,11 @@ if (((count($keyparts)==1 || $_SESSION['lti_keytype']=='gc') && $_SESSION['lti_k
 						reporterror(_("Course link not established yet"));
 					}
 					if ($copycourse) {
-						if (!ltiUserCanTeach($userid)) {
-							reporterror(_("Your account does not have sufficient rights to create a course."));
-						}
 						//create a course
 						//creating a copy of a template course
 						$blockcnt = 1;
 						$itemorder = serialize(array());
 						$randkey = uniqid();
-						$ltisecret = bin2hex(random_bytes(5)); // 10 chars, independent of enrollkey
 						$allowunenroll = isset($CFG['CPS']['allowunenroll'])?$CFG['CPS']['allowunenroll'][0]:0;
 						$copyrights = isset($CFG['CPS']['copyrights'])?$CFG['CPS']['copyrights'][0]:0;
 						$msgset = isset($CFG['CPS']['msgset'])?$CFG['CPS']['msgset'][0]:0;
@@ -2713,7 +2548,7 @@ if (((count($keyparts)==1 || $_SESSION['lti_keytype']=='gc') && $_SESSION['lti_k
 						$stm = $DBH->prepare($query);
 						$stm->execute(array(':name'=>$_SESSION['lti_context_label'], ':ownerid'=>$userid, ':enrollkey'=>$randkey, 
 							':allowunenroll'=>$allowunenroll, ':copyrights'=>$copyrights, ':msgset'=>$msgset, ':showlatepass'=>$showlatepass, ':itemorder'=>$itemorder,
-							':available'=>$avail, ':theme'=>$theme, ':ltisecret'=>$ltisecret, ':blockcnt'=>$blockcnt));
+							':available'=>$avail, ':theme'=>$theme, ':ltisecret'=>$randkey, ':blockcnt'=>$blockcnt));
 						$destcid  = $DBH->lastInsertId();
 
 						//call hook, if defined
@@ -2768,7 +2603,7 @@ if (((count($keyparts)==1 || $_SESSION['lti_keytype']=='gc') && $_SESSION['lti_k
 					);
 				}
 			} else {
-				$destcid = $lticourserow2;
+				$destcid = $stm->fetchColumn(0);
 			}
 			if ($destcid==$_SESSION['place_aid'][0]) {
 				//aid is in destination course - just make placement
@@ -2777,9 +2612,8 @@ if (((count($keyparts)==1 || $_SESSION['lti_keytype']=='gc') && $_SESSION['lti_k
 				//aid is in source course.  Let's see if we already copied it.
 				$stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE ancestors REGEXP :ancregex AND courseid=:destcid");
 				$stm->execute(array(':ancregex'=>'^([0-9]+:)?'.intval($_SESSION['place_aid'][1]).MYSQL_RIGHT_WRDBND, ':destcid'=>$destcid));
-				$aidcol3 = $stm->fetchColumn(0);
-				if ($aidcol3 !== false) {
-					$aid = $aidcol3;
+				if ($stm->rowCount()>0) {
+					$aid = $stm->fetchColumn(0);
 				} else {
 					//aid is in source course.  Let's look and see if there's an assessment in destination with the same title.
 					//THIS SHOULD BE REMOVED - only included to accomodate people doing things the wrong way.
@@ -2788,9 +2622,8 @@ if (((count($keyparts)==1 || $_SESSION['lti_keytype']=='gc') && $_SESSION['lti_k
 					$sourceassessname = $stm->fetchColumn(0);
 					$stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE name=:name AND courseid=:courseid");
 					$stm->execute(array(':name'=>$sourceassessname, ':courseid'=>$destcid));
-					$aidcol4 = $stm->fetchColumn(0);
-					if ($aidcol4 !== false) {
-						$aid = $aidcol4;
+					if ($stm->rowCount()>0) {
+						$aid = $stm->fetchColumn(0);
 					} else {
 						// no assessment with same title - need to copy assessment from destination to source course
 						require_once "includes/copyiteminc.php";
@@ -2802,12 +2635,11 @@ if (((count($keyparts)==1 || $_SESSION['lti_keytype']=='gc') && $_SESSION['lti_k
 
 						$stm = $DBH->prepare("SELECT id FROM imas_items WHERE itemtype='Assessment' AND typeid=:typeid");
 						$stm->execute(array(':typeid'=>$_SESSION['place_aid'][1]));
-						$newitemsrc = $stm->fetchColumn(0);
-						if ($newitemsrc === false) {
+						if ($stm->rowCount()==0) {
 							reporterror(sprintf(_("Error.  Assessment ID %s not found."),"'{$_SESSION['place_aid'][1]}'"));
 						}
 
-						$newitem = copyitem($newitemsrc,array());
+						$newitem = copyitem($stm->fetchColumn(0),array());
 						$stm = $DBH->prepare("SELECT typeid FROM imas_items WHERE id=:id");
 						$stm->execute(array(':id'=>$newitem));
 						$aid = $stm->fetchColumn(0);
@@ -2829,7 +2661,7 @@ if (((count($keyparts)==1 || $_SESSION['lti_keytype']=='gc') && $_SESSION['lti_k
 			reporterror(_("This placement is not yet set up"));
 		}
 	} else {
-        $row = $placementrow2;
+        $row = $stm->fetch(PDO::FETCH_NUM);
 		if ($row[0]=='course') {
 			$keyparts = array('cid',$row[1]);
 		} else if ($row[0]=='assess') {
@@ -2907,9 +2739,9 @@ if ($keyparts[0]=='cid' || $keyparts[0]=='placein' || $keyparts[0]=='LTIkey') {
             if (isset($_SESSION['lti_duedate']) && $line['date_by_lti']>0 && $_SESSION['lti_duedate']!=$exceptionrow['enddate']) {
 				//if new due date is later, or no latepass used, then update
 				if ($exceptionrow['islatepass']==0 || $_SESSION['lti_duedate']>$exceptionrow['enddate']) {
-					$stm = $DBH->prepare("UPDATE imas_exceptions SET startdate=:startdate,enddate=:enddate,is_lti=1,islatepass=0,manualexceptionend=:enddate2 WHERE userid=:userid AND assessmentid=:assessmentid AND itemtype='A'");
+					$stm = $DBH->prepare("UPDATE imas_exceptions SET startdate=:startdate,enddate=:enddate,is_lti=1,islatepass=0 WHERE userid=:userid AND assessmentid=:assessmentid AND itemtype='A'");
 					$stm->execute(array(':startdate'=>min($now, $line['startdate'], $exceptionrow['startdate']),
-						':enddate'=>$_SESSION['lti_duedate'], ':enddate2'=>$_SESSION['lti_duedate'], ':userid'=>$userid, ':assessmentid'=>$aid));
+						':enddate'=>$_SESSION['lti_duedate'], ':userid'=>$userid, ':assessmentid'=>$aid));
 				}
 			}
 			require_once "./includes/exceptionfuncs.php";
@@ -2918,8 +2750,8 @@ if ($keyparts[0]=='cid' || $keyparts[0]=='placein' || $keyparts[0]=='LTIkey') {
 		} else if ($line['date_by_lti']==3 && isset($_SESSION['lti_duedate']) && ($line['enddate']!=$_SESSION['lti_duedate'] || $now<$line['startdate'])) {
 			//default dates already set by LTI, and users's date doesn't match - create new exception
 			//also create if it's before the default assessment startdate - since they could access via LMS, it should be available.
-			$stm = $DBH->prepare("INSERT INTO imas_exceptions (startdate,enddate,islatepass,is_lti,manualexceptionend,userid,assessmentid,itemtype) VALUES (?,?,?,?,?,?,?,'A')");
-			$stm->execute([min($now,$_SESSION['lti_duedate']), $_SESSION['lti_duedate'], 0, 1, $_SESSION['lti_duedate'], $userid, $aid]);
+			$stm = $DBH->prepare("INSERT INTO imas_exceptions (startdate,enddate,islatepass,is_lti,userid,assessmentid,itemtype) VALUES (?,?,?,?,?,?,'A')");
+			$stm->execute([min($now,$_SESSION['lti_duedate']), $_SESSION['lti_duedate'], 0, 1, $userid, $aid]);
 			$exceptionrow = [
 				'startdate' => min($now,$_SESSION['lti_duedate']), 
 				'enddate' => $_SESSION['lti_duedate'], 
@@ -2955,8 +2787,7 @@ if ($keyparts[0]=='cid' || $keyparts[0]=='placein' || $keyparts[0]=='LTIkey') {
 } else if ($keyparts[0]=='folder') {
 	$stm2 = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
 	$stm2->execute(array(':id'=>$keyparts[1]));
-	$row = $stm2->fetch(PDO::FETCH_NUM);
-	if ($row === false) {
+	if ($stm2->rowCount()==0) {
 		reporterror(_("invalid course identifier in folder view launch"));
 	} else {
 		$cid = intval($keyparts[1]);
@@ -2966,10 +2797,11 @@ if ($keyparts[0]=='cid' || $keyparts[0]=='placein' || $keyparts[0]=='LTIkey') {
 			$query .= "imas_tutors.courseid=:courseid AND imas_users.SID=:SID";
 			$stm3 = $DBH->prepare($query);
 			$stm3->execute(array(':courseid'=>$cid, ':SID'=>$usid[0]));
-			if ($stm3->fetch(PDO::FETCH_NUM) === false) {
+			if ($stm3->rowCount()==0) {
 				reporterror(_("not authorized to view folders in this course"));
 			}
 		}
+		$row = $stm2->fetch(PDO::FETCH_NUM);
 		$items = unserialize($row[0]);
 		function findfolder($items,$n,$loc) {
 			foreach ($items as $k=>$b) {
@@ -3005,38 +2837,25 @@ if ($keyparts[0]=='cid' || $keyparts[0]=='aid' || $keyparts[0]=='placein' || $ke
 	if ($_SESSION['ltirole']=='instructor') {
 		$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE userid=:userid AND courseid=:courseid");
 		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
-		if ($stm->fetch(PDO::FETCH_NUM) === false) {
+		if ($stm->rowCount() == 0) {
 			$stm = $DBH->prepare("SELECT id FROM imas_tutors WHERE userid=:userid AND courseid=:courseid");
 			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
-			if ($stm->fetch(PDO::FETCH_NUM) === false) {
+			if ($stm->rowCount() == 0) {
 				$stm = $DBH->prepare("INSERT INTO imas_tutors (userid,courseid,section) VALUES (:userid, :courseid, :section)");
 				$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':section'=>$_SESSION['lti_context_label']));
-				require_once 'includes/TeacherAuditLog.php';
-				TeacherAuditLog::addTracking(
-					$cid,
-					"Roster Action",
-					null,
-					array(
-						'action' => 'Add Tutors',
-						'IDs' => $userid,
-						'via' => 'auto by LTI'
-					)
-				);
 			}
 		}
 		$timelimitmult = 1;
-		$latepassmult = 1;
 	} else {
-		$stm = $DBH->prepare("SELECT timelimitmult,latepass,latepassmult FROM imas_students WHERE userid=:userid AND courseid=:courseid");
+		$stm = $DBH->prepare("SELECT timelimitmult,latepass FROM imas_students WHERE userid=:userid AND courseid=:courseid");
 		$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
-		$studentrow2 = $stm->fetch(PDO::FETCH_NUM);
-		if ($studentrow2 === false) {
+		if ($stm->rowCount() == 0) {
 			$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE userid=:userid AND courseid=:courseid");
 			$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
-			if ($stm->fetch(PDO::FETCH_NUM) === false) {
+			if ($stm->rowCount() == 0) {
 				$stm = $DBH->prepare("SELECT id FROM imas_tutors WHERE userid=:userid AND courseid=:courseid");
 				$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid));
-				if ($stm->fetch(PDO::FETCH_NUM) === false) {
+				if ($stm->rowCount() == 0) {
 					$stm = $DBH->prepare("SELECT deflatepass FROM imas_courses WHERE id=:id");
 					$stm->execute(array(':id'=>$cid));
 					$deflatepass = $stm->fetchColumn(0);
@@ -3050,9 +2869,8 @@ if ($keyparts[0]=='cid' || $keyparts[0]=='aid' || $keyparts[0]=='placein' || $ke
 				$setstuviewon = true;
 			}
 			$timelimitmult = 1;
-			$latepassmult = 1;
 		} else {
-            list($timelimitmult,$latepasses,$latepassmult) = $studentrow2;
+            list($timelimitmult,$latepasses) = $stm->fetch(PDO::FETCH_NUM);
 		}
 	}
 }
@@ -3127,7 +2945,7 @@ if ($keyparts[0]=='aid') {
 	if ($SESS['ltirole']!='instructor' && $line['allowlate']>0 && isset($latepasses) && isset($exceptionrow)) {
 		$stm = $DBH->prepare("SELECT latepasshrs FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id'=>$cid));
-		$latepasshrs = $stm->fetchColumn(0) * $latepassmult;
+		$latepasshrs = $stm->fetchColumn(0);
 		require_once "./includes/exceptionfuncs.php";
 		$exceptionfuncs = new ExceptionFuncs($userid, $cid, true, $latepasses, $latepasshrs);
 		list($useexception, $canundolatepass, $canuselatepass) = $exceptionfuncs->getCanUseAssessException($exceptionrow, $line);
@@ -3191,10 +3009,8 @@ $_SESSION['userid'] = $userid;
 $_SESSION['time'] = $now;
 $_SESSION['started'] = $now;
 if ($createnewsession) {
-	// identity here is asserted by the LMS, not by password/MFA; see validate.php
-	$_SESSION['is_lti_login'] = true;
-	if (isset($CFG['keep_loginlog'])) {
-		require_once __DIR__.'/includes/LoginLogger.php';
+	if (isset($CFG['cloudwatch_loginlog'])) {
+		require_once __DIR__.'/includes/CloudWatchLogger.php';
 		addLoginLog('login_success', $userid, [
 			'via' => 'LTI1.1',
 			'ltiuser' => [$_SESSION['ltiuserid'], $_SESSION['lti_key']]

@@ -3,7 +3,6 @@
 //(c) 2006 David Lippman
 
 /*** master php includes *******/
-$init_csrfp_scope = 'question';
 require_once "../init.php";
 
 
@@ -50,9 +49,6 @@ if ($overwriteBody==1) {
 	} else if (isset ($_POST['pw'])) {
 		$ph = Sanitize::onlyFloat($_POST['ph']);
 		$pw = Sanitize::onlyFloat($_POST['pw']);
-	} else {
-		echo 'Invalid data';
-		exit;
 	}
 	$isfinal = isset($_GET['final']);
 	$stm = $DBH->prepare("SELECT itemorder,shuffle,defpoints,name,intro FROM imas_assessments WHERE id=:id AND courseid=:cid");
@@ -513,7 +509,7 @@ function printq($qn,$qsetid,$seed,$pts) {
 	echo "</div>\n";//end qnum div
 	echo "<div class=floatl><div>\n";
 	//echo $toevalqtext;
-	eval(qtextEvalCode('evaledqtext', $toevalqtxt));
+	eval("\$evaledqtext = \"$toevalqtxt\";");
 	echo printfilter(filter($evaledqtext));
 	echo "</div>\n"; //end question div
 

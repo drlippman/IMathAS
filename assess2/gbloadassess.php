@@ -14,7 +14,6 @@
 
 
 $no_session_handler = 'json_error';
-$init_csrfp_scope = 'question';
 require_once "../init.php";
 require_once "./common_start.php";
 require_once "./AssessInfo.php";
@@ -51,11 +50,6 @@ $assess_info = new AssessInfo($DBH, $aid, $cid, false);
 if ($istutor) {
   $tutoredit = $assess_info->getSetting('tutoredit');
   if ($tutoredit == 2) { // no Access
-    echo '{"error": "no_access"}';
-    exit;
-  }
-  require_once '../includes/checkdata.php';
-  if (!tutor_can_access_user($uid, $cid)) {
     echo '{"error": "no_access"}';
     exit;
   }
@@ -171,13 +165,11 @@ $include_from_assess_info = array(
   'name', 'submitby', 'enddate', 'available', 'can_use_latepass', 'hasexception',
   'original_enddate', 'extended_with', 'latepasses_avail', 'points_possible',
   'latepass_extendto', 'latepass_enddate', 'allowed_attempts', 'keepscore', 'timelimit', 'ver',
-  'scoresingb', 'viewingb', 'latepass_status', 'help_features', 'attemptext',
-  'displaymethod', 'drillsettings'
+  'scoresingb', 'viewingb', 'latepass_status', 'help_features', 'attemptext'
 );
-if (!empty($_REQUEST['loadtexts'])) {
+if ($_REQUEST['loadtexts'] == 1) {
     $include_from_assess_info[] = 'intro';
     $include_from_assess_info[] = 'interquestion_text';
-    $include_from_assess_info[] = 'resources';
 }
 $assessInfoOut = $assess_info->extractSettings($include_from_assess_info);
 
@@ -242,11 +234,6 @@ if ($isActualTeacher || ($istutor && ($tutoredit&1) == 1)) {
     );
   }
   $assessInfoOut['can_message'] = ($coursemsgset < 4);
-  // flag access from multiple IPs on timed/passworded assessments
-  $multiIP = $assess_record->getMultiIPInfo();
-  if ($multiIP !== null) {
-    $assessInfoOut['multi_ip'] = $multiIP;
-  }
 } else {
   $assessInfoOut['can_edit_scores'] = false;
 }
@@ -257,13 +244,6 @@ if (isset($CFG['GEN']['sendquestionproblemsthroughcourse'])) {
 
 // get student's assessment attempt metadata
 $assessInfoOut = array_merge($assessInfoOut, $assess_record->getGbAssessMeta());
-
-// see if this assessment has been excused for the student
-$stm = $DBH->prepare("SELECT id FROM imas_excused WHERE type='A' AND typeid=? AND userid=?");
-$stm->execute(array($aid, $uid));
-if ($stm->fetchColumn(0) !== false) {
-  $assessInfoOut['assess_excused'] = 1;
-}
 
 //get attempt info
 $assessInfoOut['has_active_attempt'] = $assess_record->hasActiveAttempt();

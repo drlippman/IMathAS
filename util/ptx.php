@@ -52,12 +52,9 @@ if (isset($_GET['seed'])) {
 } else {
 	$seed = rand(1,9999);
 }
-$seed = ($seed%10000) + 10000;
 
 foreach ($qsetlist as $qn=>$qsetid) {
-	if (!empty($qsetid)) {
-		mbxproc($qn,$qsetid,$seed);
-	}
+	mbxproc($qn,$qsetid,$seed);
 }
 
 function mbxproc($qn,$qsetid,$seed) {
@@ -67,7 +64,6 @@ function mbxproc($qn,$qsetid,$seed) {
   $stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id=:id");
   $stm->execute(array(':id'=>$qsetid));
   $qdata = $stm->fetch(PDO::FETCH_ASSOC);
-  if ($qdata['userights'] == 0) { return;}
   if ($qdata['hasimg']>0) {
 		$stm = $DBH->prepare("SELECT var,filename,alttext FROM imas_qimages WHERE qsetid=:qsetid");
 		$stm->execute(array(':qsetid'=>$qsetid));
@@ -144,7 +140,7 @@ function mbxproc($qn,$qsetid,$seed) {
 	} else {
 		list($answerbox,$tips[0],$shans[0]) = makeanswerbox($qdata['qtype'],$qn,$la,$options,0);
 	}
-  eval(qtextEvalCode('evaledqtext', $toevalqtxt));
+  eval("\$evaledqtext = \"$toevalqtxt\";");
   $statement = mbxfilter($evaledqtext);
 
   if (strpos($toevalqtxt,'$answerbox')===false) {

@@ -3,7 +3,6 @@
 //(c) 2007 David Lippman
 
 require_once "../includes/exceptionfuncs.php";
-require_once "../includes/reqscorefuncs.php";
 
 if ($GLOBALS['canviewall'] || !isset($studentinfo)) {
 	$GLOBALS['exceptionfuncs'] = new ExceptionFuncs($userid, $cid, false);
@@ -38,10 +37,9 @@ $isdiag = false;
 if ($canviewall) {
 	$stm = $DBH->prepare("SELECT sel1name,sel2name FROM imas_diags WHERE cid=:cid");
 	$stm->execute(array(':cid'=>$cid));
-	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row !== false) {
+	if ($stm->rowCount()>0) {
 		$isdiag = true;
-		list($sel1name, $sel2name) = $row;
+		list($sel1name, $sel2name) = $stm->fetch(PDO::FETCH_NUM);
 		if ($sel1name[0]=='!') {
 			$sel1name = substr($sel1name,1);
 		}
@@ -309,7 +307,7 @@ function gbtable() {
 	$now = time();
 	$query = "SELECT id,name,ptsposs,defpoints,deffeedback,timelimit,minscore,startdate,enddate,LPcutoff,itemorder,gbcategory,cntingb,avail,groupsetid,isgroup,allowlate,date_by_lti,ver,viewingb,scoresingb,deffeedbacktext";
 	if ($limuser>0) {
-		$query .= ',reqscorejson,workcutoff';
+		$query .= ',reqscoreaid,reqscore,reqscoretype,workcutoff';
 	}
 	if (isset($includeendmsg) && $includeendmsg) {
 		$query .= ',endmsg';
@@ -414,8 +412,8 @@ function gbtable() {
 		if (isset($line['endmsg']) && $line['endmsg']!='') {
 			$endmsgs[$kcnt] = unserialize($line['endmsg']);
 		}
-		if ($limuser>0 && $line['reqscorejson'] !== '') {
-			$reqscores[$kcnt] = json_decode($line['reqscorejson'], true);
+		if ($limuser>0) {
+			$reqscores[$kcnt] = array('aid'=>$line['reqscoreaid'], 'score'=>abs($line['reqscore']), 'calctype'=>($line['reqscoretype']&2));
 		}
 		$defFb[$kcnt] = $line['deffeedbacktext'];
 
@@ -617,9 +615,6 @@ function gbtable() {
 	//Pull Categories:  Name, scale, scaletype, chop, drop, weight, hidden, calctype
 	if (in_array(0,$category)) {  //define default category, if used
 		$cats[0] = explode(',',$defaultcat);
-		if (!isset($cats[0][4]) || !is_numeric($cats[0][4])) { // guard against bad weight
-			$cats[0][4] = ($useweights==0) ? -1 : 0;
-		}
 		if (!isset($cats[0][6])) {
 			$cats[0][6] = ($cats[0][3]==0)?0:1;
 		}
@@ -2475,13 +2470,13 @@ function gbtable() {
 				for ($k=0; $k<5; $k++) {
 					$fivenum[] = gbpercentile($avgs,$k*25);
 				}
-				$fivenumsum = 'n = '.count($avgs)."\n";
+				$fivenumsum = 'n = '.count($avgs).'<br/>';
 				$fivenumsum .= implode(',&nbsp;',$fivenum);
 				if ($gb[0][1][$j][2]>0) {
 					for ($k=0; $k<5; $k++) {
 						$fivenum[$k] = round(100*$fivenum[$k]/$gb[0][1][$j][2],1);
 					}
-					$fivenumsum .= "\n".implode('%,&nbsp;',$fivenum).'%';
+					$fivenumsum .= '<br/>'.implode('%,&nbsp;',$fivenum).'%';
 				}
 				if ($limuser==-1 && count($avgtime)>0) {
 					$gb[$ln][1][$j][7] = round(array_sum($avgtime)/count($avgtime),1);
@@ -2602,29 +2597,24 @@ function gbtable() {
 
 		$gb[$ln][4][0] = -1;
 	}
-	if ($limuser>0) { //mark reqscores
-		// two passes: one to gather scores
+	if ($limuser>0) { //mark reqscoreaid
 		foreach ($gb[0][1] as $col=>$gbitem) {
-			if ($gbitem[6]==0) { 
-				$k = $assessidx[$gbitem[7]];
-				$reqScoreData[$gbitem[7]] = [
-					'id'=>$gbitem[7],
-					'name'=>$gbitem[0],
-					'ptsposs'=>$gbitem[2],
-					'score'=>(!empty($gb[1][1][$col][0]) && is_numeric($gb[1][1][$col][0]))?$gb[1][1][$col][0]:0
-				];
-			}
-		}
-		// second pass to mark
-		foreach ($gb[0][1] as $col=>$gbitem) {
-			if ($gbitem[6]==0) { 
+			if ($gbitem[6]==0) {
 				$k = $assessidx[$gbitem[7]];
 				$gb[1][1][$col][13] = 1;
-				if (!empty($reqscores[$k])) {
-					$meets = meetsReqScore($reqscores[$k], false, true, $limuser);
-					if (!$meets) {
-						$gb[1][1][$col][13] = 0;
-					}
+				if (isset($reqscores[$k]) && 
+				    $reqscores[$k]['aid']>0 && 
+				    isset($assesscol[$reqscores[$k]['aid']]) && 
+					(!isset($exceptions[$gbitem[7]][$limuser]) || ($exceptions[$gbitem[7]][$limuser]['waivereqscore']&1) == 0)
+				) {
+                    $colofprereq = $assesscol[$reqscores[$k]['aid']];
+                    if (empty($gb[1][1][$colofprereq][14])) {
+                        if (!isset($gb[1][1][$colofprereq][0]) || is_numeric($gb[1][1][$colofprereq][0]) && (
+                         ($reqscores[$k]['calctype']==0 && $gb[1][1][$colofprereq][0] < $reqscores[$k]['score']) ||
+                         ($reqscores[$k]['calctype']==2 && $gb[0][1][$colofprereq][2] > 0 && 100*$gb[1][1][$colofprereq][0]/$gb[0][1][$colofprereq][2]+1e-4 < $reqscores[$k]['score']))) {
+                            $gb[1][1][$col][13] = 0;
+                        }
+                    }
 				}
 			}
 		}

@@ -14,9 +14,7 @@
 
 
 $no_session_handler = 'json_error';
-$init_csrfp_scope = 'question';
 require_once "../init.php";
-$skipClaimCheck = true;
 require_once "./common_start.php";
 require_once "./AssessInfo.php";
 require_once "./AssessRecord.php";
@@ -70,12 +68,10 @@ $include_from_assess_info = array(
   'name', 'summary', 'available', 'startdate', 'enddate', 'enddate_in',
   'original_enddate', 'extended_with', 'timelimit', 'timelimit_type', 'points_possible',
   'submitby', 'displaymethod', 'groupmax', 'isgroup', 'showscores', 'viewingb', 'scoresingb',
-  'can_use_latepass', 'allowed_attempts', 'retake_penalty', 'exceptionpenalty', 'exceptionpenaltyinterval', 'earlybonus',
-  'active_late_penalty', 'current_late_penalty_pct',
+  'can_use_latepass', 'allowed_attempts', 'retake_penalty', 'exceptionpenalty', 'earlybonus',
   'timelimit_multiplier', 'latepasses_avail', 'latepass_extendto', 'keepscore',
-  'noprint', 'overtime_penalty', 'overtime_grace', 'reqscorevalue', 
-  'attemptext', 'showworktype', 'singleshowwork', 'latepass_enddate', 'latepass_after', 'latepass_reason',
-  'retakewait', 'drillsettings'
+  'noprint', 'overtime_penalty', 'overtime_grace', 'reqscorename', 'reqscorevalue', 
+  'attemptext', 'showworktype', 'latepass_enddate', 'latepass_after', 'latepass_reason'
 );
 $assessInfoOut = $assess_info->extractSettings($include_from_assess_info);
 
@@ -97,7 +93,6 @@ if ($istutor && $assess_info->getSetting('tutoredit') != 2) {
 }
 if ($canViewAll && $userid !== $uid) {
   $assessInfoOut['view_as_stu'] = 1;
-  $assessInfoOut['available'] = 'yes';
   $query = "SELECT iu.FirstName,iu.LastName FROM imas_users AS iu JOIN ";
   $query .= "imas_students AS istu ON istu.userid=iu.id WHERE ";
   $query .= "iu.id=? AND istu.courseid=?";
@@ -132,9 +127,7 @@ $assessInfoOut['has_active_attempt'] = $assess_record->hasActiveAttempt();
 // get time limit extension info 
 if ($assessInfoOut['timelimit'] > 0 && !empty($assess_info->getSetting('timeext'))) {
     $assessInfoOut['timelimit_ext'] = $assess_info->getSetting('timeext');
-    if ($assess_record->hasRecord() &&
-      !$assessInfoOut['has_active_attempt'] &&
-      ($assess_record->getStatus()&64)==64 &&
+    if (!$assessInfoOut['has_active_attempt'] && ($assess_record->getStatus()&64)==64 &&
       $assessInfoOut['timelimit_ext'] > 0 &&
       $assessInfoOut['available'] === 'yes'
     ) {
@@ -184,21 +177,6 @@ if (!$assessInfoOut['has_active_attempt']) {
   }
 }
 
-//get retakewait info
-if ($assessInfoOut['available'] === 'yes' &&
-  $assessInfoOut['retakewait'] > 0 && 
-  !$assessInfoOut['has_active_attempt'] && 
-  $assessInfoOut['can_retake'] && // make sure they'd otherwise be able to retake
-  count($assessInfoOut['prev_attempts']) > 0
-) {
-  $retaketime = $assess_record->getNextRetaketime();
-  if ($retaketime > $now) {
-    $assessInfoOut['can_retake'] = false;
-    $assessInfoOut['retake_time'] = $retaketime;
-    $assessInfoOut['available'] = 'retakewait';
-  }
-}
-
 // get showwork_after, showwork_cutoff (min), showwork_cutoff_in (timestamp)
 getShowWorkAfter($assessInfoOut, $assess_record, $assess_info);
 
@@ -221,7 +199,7 @@ if ($assessInfoOut['isgroup'] > 0 && !$canViewAll) {
   list ($stugroupid, $groupmembers) = AssessUtils::getGroupMembers($uid, $assess_info->getSetting('groupsetid'));
   $assessInfoOut['group_members'] = array_values($groupmembers);
   $assessInfoOut['stugroupid'] = $stugroupid;
-  if ($assessInfoOut['isgroup'] == 2 || $assessInfoOut['isgroup'] == 4) {
+  if ($assessInfoOut['isgroup'] == 2) {
     if (count($assessInfoOut['group_members']) === 0) {
       // no group members yet - add self
       $assessInfoOut['group_members'][] = $userfullname;
@@ -231,17 +209,9 @@ if ($assessInfoOut['isgroup'] > 0 && !$canViewAll) {
     $query .= 'JOIN imas_students AS istu ON istu.userid=iu.id AND istu.courseid=? ';
     $query .= 'WHERE iu.id NOT IN (SELECT isgm.userid FROM imas_stugroupmembers AS isgm ';
     $query .= 'JOIN imas_stugroups as isg ON isg.id=isgm.stugroupid AND ';
-    $query .= 'isg.groupsetid=?) AND iu.id<>? ';
-    if ($assessInfoOut['isgroup'] == 4) {
-      $query .= 'AND istu.section=? ';
-    }
-    $query .= 'ORDER BY iu.FirstName, iu.LastName';
+    $query .= 'isg.groupsetid=?) AND iu.id<>? ORDER BY iu.FirstName, iu.LastName';
     $stm = $DBH->prepare($query);
-    if ($assessInfoOut['isgroup'] == 4) {
-      $stm->execute(array($cid, $assess_info->getSetting('groupsetid'), $uid, $studentinfo['section']));
-    } else {
-      $stm->execute(array($cid, $assess_info->getSetting('groupsetid'), $uid));
-    }
+    $stm->execute(array($cid, $assess_info->getSetting('groupsetid'), $uid));
     $assessInfoOut['group_avail'] = array();
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
       $assessInfoOut['group_avail'][$row['id']] = $row['FirstName'] . ' ' . $row['LastName'];
@@ -277,8 +247,6 @@ $assessInfoOut['can_viewingb'] = $assess_info->reshowQuestionsInGb() ? 1 : 0;
 $assessInfoOut['session_life'] = $CFG['GEN']['sessionmaxlife'] ?? 432000;
 
 $assessInfoOut['summary'] = filter($assessInfoOut['summary']);
-
-$assessInfoOut['srready'] = ($_SESSION['userprefs']['graphdisp'] == 0 && $_SESSION['userprefs']['drawentry'] == 0);
 
 //prep date display
 prepDateDisp($assessInfoOut);

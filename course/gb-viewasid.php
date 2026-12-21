@@ -1,7 +1,6 @@
 <?php
 //IMathAS:  View/Edit and Question breakdown views
 //(c) 2007 David Lippman
-	$init_csrfp_scope = 'question';
 	require_once "../init.php";
 	require_once "../includes/filehandler.php";
   require_once "../includes/TeacherAuditLog.php";
@@ -21,12 +20,10 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 	$cid = Sanitize::courseId($_GET['cid']);
 	if (!isset($_GET['asid'])) {
 		echo '<html>Error - invalid assessment session ID</html>';
-		exit;
 	} else if ($_GET['asid']=='new' && $isteacher) {
 		$asid = 'new';
 	} else {
 		$asid = Sanitize::onlyInt($_GET['asid']);
-		require_once "../includes/checkdata.php";
 		$stm = $DBH->prepare("SELECT ias.userid,ia.courseid 
 			FROM imas_assessment_sessions AS ias
 			JOIN imas_assessments AS ia ON ia.id=ias.assessmentid
@@ -35,8 +32,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		$testdata = $stm->fetch(PDO::FETCH_ASSOC);
 		if ($testdata === false ||
 			(isset($studentid) && $testdata['userid'] != $userid) ||
-			(!isset($studentid) && $testdata['courseid'] != $cid) ||
-			(isset($tutorid) && !tutor_can_access_user($testdata['userid'], $cid))
+			(!isset($studentid) && $testdata['courseid'] != $cid)
 		) {
 			echo 'Invalid asid';
 			exit;
@@ -88,10 +84,10 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 	if ($asid=="new" && $isteacher) {
 		$aid = Sanitize::onlyInt($_GET['aid']);
 		//student could have started, so better check to make sure it still doesn't exist
-		$stm = $DBH->prepare("SELECT ias.id FROM imas_assessment_sessions AS ias JOIN imas_assessments AS ia ON ia.id=ias.assessmentid WHERE ias.userid=:userid AND ias.assessmentid=:assessmentid AND ia.courseid=:courseid ORDER BY ias.id");
-		$stm->execute(array(':userid'=>$get_uid, ':assessmentid'=>$aid, ':courseid'=>$cid));
-		$asid = $stm->fetchColumn(0);
-		if ($asid !== false) {
+		$stm = $DBH->prepare("SELECT id FROM imas_assessment_sessions WHERE userid=:userid AND assessmentid=:assessmentid ORDER BY id");
+		$stm->execute(array(':userid'=>$get_uid, ':assessmentid'=>$aid));
+		if ($stm->rowCount()>0) {
+			$asid = $stm->fetchColumn(0);
 		} else {
 			$stm = $DBH->prepare("SELECT * FROM imas_assessments WHERE id=:id");
 			$stm->execute(array(':id'=>$aid));
@@ -108,9 +104,8 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 				$query .= "WHERE i_sgm.userid=:userid AND i_sg.groupsetid=:groupsetid";
 				$stm = $DBH->prepare($query);
 				$stm->execute(array(':userid'=>$get_uid, ':groupsetid'=>$adata['groupsetid']));
-				$row = $stm->fetchColumn(0);
-				if ($row !== false) {
-					$agroupid = $row;
+				if ($stm->rowCount()>0) {
+					$agroupid = $stm->fetchColumn(0);
 					$stm = $DBH->prepare("SELECT userid FROM imas_stugroupmembers WHERE stugroupid=:stugroupid AND userid<>:uid");
 					$stm->execute(array(':stugroupid'=>$agroupid, ':uid'=>$get_uid));
 					while ($row = $stm->fetch(PDO::FETCH_NUM)) {
@@ -123,9 +118,9 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 					$fieldstocopy = 'assessmentid,agroupid,questions,seeds,scores,attempts,lastanswers,starttime,endtime,bestseeds,bestattempts,bestscores,bestlastanswers,feedback,reviewseeds,reviewattempts,reviewscores,reviewlastanswers,reattempting,reviewreattempting,timeontask,ver';
 					$stm = $DBH->prepare("SELECT $fieldstocopy FROM imas_assessment_sessions WHERE userid IN ($ph) AND assessmentid=? ORDER BY id");
 					$stm->execute(array_merge($stugroupmem, array($aid)));
-					$row = $stm->fetch(PDO::FETCH_ASSOC);
-					if ($row !== false) {
+					if ($stm->rowCount()>0) {
 						$doadd = false;
+						$row = $stm->fetch(PDO::FETCH_ASSOC);
 						$fieldstocopyarr = explode(',',$fieldstocopy);
 						$insrow = ":".implode(',:',$fieldstocopyarr);
 						$query = "INSERT INTO imas_assessment_sessions (userid,$fieldstocopy) ";
@@ -157,7 +152,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			}
 		}
 		header('Location: ' . $GLOBALS['basesiteurl'] ."/course/gb-viewasid.php?stu=$stu&asid=$asid&from=$from&cid=$cid&uid=$get_uid");
-		exit;
+
 	}
 	//PROCESS ANY TODOS
 	if (isset($_REQUEST['clearattempt']) && $isteacher) {
@@ -166,9 +161,8 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$query .= "JOIN imas_assessments AS ia ON ias.assessmentid=ia.id WHERE ias.id=:id AND ia.courseid=:courseid";
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':id'=>$asid, ':courseid'=>$cid));
-			$row = $stm->fetch(PDO::FETCH_NUM);
-			if ($row !== false) {
-				list($aid, $ltisourcedid, $uid, $bestscores) = $row;
+			if ($stm->rowCount()>0) {
+				list($aid, $ltisourcedid, $uid, $bestscores) = $stm->fetch(PDO::FETCH_NUM);
 				if (strlen($ltisourcedid)>1) {
 					require_once "../includes/ltioutcomes.php";
 					updateLTIgrade('delete',$ltisourcedid,$aid,$uid);
@@ -269,7 +263,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$query .= "JOIN imas_assessments AS ia ON ias.assessmentid=ia.id WHERE ias.id=:id AND ia.courseid=:courseid";
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':id'=>$asid, ':courseid'=>$cid));
-			if ($stm->fetch(PDO::FETCH_NUM) !== false) {
+			if ($stm->rowCount()>0) {
 				$qp = getasidquery($asid);
 				$aid = $qp[2];
 				deleteasidfilesbyquery2($qp[0],$qp[1],$qp[2],1);
@@ -620,11 +614,11 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		} else {
 			$stm->execute(array(':id'=>$asid, ':courseid'=>$cid));
 		}
-		$line=$stm->fetch(PDO::FETCH_ASSOC);
-		if ($line === false) {
+		if ($stm->rowCount()==0) {
 			echo "uh oh.  Bad assessment id";
 			exit;
 		}
+		$line=$stm->fetch(PDO::FETCH_ASSOC);
 		$GLOBALS['assessver'] = $line['ver'];
 		if (function_exists('onAssessVer')) {
 			onAssessVer($line);
@@ -711,12 +705,11 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$query .= "(SELECT DISTINCT rubric FROM imas_questions WHERE assessmentid=:assessmentid AND rubric>0)";
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':assessmentid'=>$line['assessmentid']));
-			$row = $stm->fetch(PDO::FETCH_NUM);
-			if ($row !== false) {
+			if ($stm->rowCount()>0) {
 				$rubrics = array();
-				do {
+				while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 					$rubrics[] = $row;
-				} while ($row = $stm->fetch(PDO::FETCH_NUM));
+				}
 				echo printrubrics($rubrics);
 			}
 			unset($rubrics);
@@ -781,8 +774,8 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		$stm2 = $DBH->prepare("SELECT startdate,enddate,islatepass,is_lti FROM imas_exceptions WHERE userid=:userid AND assessmentid=:assessmentid AND itemtype='A'");
 		$stm2->execute(array(':userid'=>$get_uid, ':assessmentid'=>$line['assessmentid']));
 		$useexception = false;
-		$exception = $stm2->fetch(PDO::FETCH_ASSOC);
-		if ($exception !== false) {
+		if ($stm2->rowCount()>0) {
+			$exception = $stm2->fetch(PDO::FETCH_ASSOC);
 			$exped = $exception['enddate'];
 			if ($exped>$saenddate) {
 				$saenddate = $exped;
@@ -829,12 +822,12 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		echo "<form id=\"mainform\" method=post action=\"gb-viewasid.php?stu=$stu&cid=$cid&from=$from&asid={$asid}&links=$links&update=true\">\n";
 
 		if ($isteacher) {
-			echo "<div class=\"cpmid\"><a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid={$asid}&from=$from&uid=$get_uid&clearattempt=true\" data-tip=\"Clear everything, resetting things like the student never started.  Student will get new versions of questions.\">Clear Attempt</a> | ";
-			echo "<a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid={$asid}&from=$from&uid=$get_uid&clearscores=true\" data-tip=\"Clear scores and attempts, but keep same versions of questions\">Clear Scores</a> | ";
-			echo "<a href=\"#\" onclick=\"markallfullscore();$('#uppersubmit').show();return false;\" data-tip=\"Change all scores to full credit\">All Full Credit</a> ";
+			echo "<div class=\"cpmid\"><a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid={$asid}&from=$from&uid=$get_uid&clearattempt=true\" onmouseover=\"tipshow(this,'Clear everything, resetting things like the student never started.  Student will get new versions of questions.')\" onmouseout=\"tipout()\">Clear Attempt</a> | ";
+			echo "<a href=\"gb-viewasid.php?stu=$stu&cid=$cid&asid={$asid}&from=$from&uid=$get_uid&clearscores=true\" onmouseover=\"tipshow(this,'Clear scores and attempts, but keep same versions of questions')\" onmouseout=\"tipout()\">Clear Scores</a> | ";
+			echo "<a href=\"#\" onclick=\"markallfullscore();$('#uppersubmit').show();return false;\" onmouseover=\"tipshow(this,'Change all scores to full credit')\" onmouseout=\"tipout()\">All Full Credit</a> ";
 			echo '<input style="display:none;" id="uppersubmit" type="submit" value="Record Changed Grades"> | ';
-			echo "<a href=\"$imasroot/assessment/showtest.php?cid=$cid&id={$line['assessmentid']}&actas=$get_uid\" data-tip=\"Take on role of this student, bypassing date restrictions, to submit answers\">View as student</a> | ";
-			echo "<a href=\"$imasroot/assessment/printtest.php?cid=$cid&asid={$asid}\" target=\"_blank\" data-tip=\"Pull up a print version of this student's assessment\">Print Version</a> ";
+			echo "<a href=\"$imasroot/assessment/showtest.php?cid=$cid&id={$line['assessmentid']}&actas=$get_uid\" onmouseover=\"tipshow(this,'Take on role of this student, bypassing date restrictions, to submit answers')\" onmouseout=\"tipout()\">View as student</a> | ";
+			echo "<a href=\"$imasroot/assessment/printtest.php?cid=$cid&asid={$asid}\" target=\"_blank\" onmouseover=\"tipshow(this,'Pull up a print version of this student\'s assessment')\" onmouseout=\"tipout()\">Print Version</a> ";
 
 			echo "</div>\n";
 		}
@@ -1250,10 +1243,9 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		if ($istutor || $isteacher) {
 			$stm = $DBH->prepare("SELECT sel1name,sel2name FROM imas_diags WHERE cid=:cid");
 			$stm->execute(array(':cid'=>$cid));
-			$row = $stm->fetch(PDO::FETCH_NUM);
-			if ($row !== false) {
+			if ($stm->rowCount()>0) {
 				$isdiag = true;
-				list($sel1name,$sel2name) = $row;
+				list($sel1name,$sel2name) = $stm->fetch(PDO::FETCH_NUM);
 			}
 		}
 		$stm = $DBH->prepare("SELECT FirstName,LastName,SID FROM imas_users WHERE id=:id");
@@ -1619,7 +1611,7 @@ function prepchoicedisp($v,$choicesdata) {
 			$sh = substr($sh,0,15).'...';
 		}
 		if ($sh!=$c) {
-			$choicesdata[1][$k] = '<span data-tip="'.Sanitize::encodeStringForDisplay(trim(str_replace("\n",' ',$c))).'">'.Sanitize::encodeStringForDisplay($sh).'</span>';
+			$choicesdata[1][$k] = '<span onmouseover="tipshow(this,\''.Sanitize::encodeStringForDisplay(trim(str_replace("\n",' ',$c))).'\')" onmouseout="tipout()">'.Sanitize::encodeStringForDisplay($sh).'</span>';
 		}
 	}
 	if ($choicesdata[0]=='choices') {

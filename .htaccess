@@ -21,14 +21,14 @@ AddType application/mathematica ma nb mb
 Options -Indexes
 
 <IfModule mod_php7.c>
-  php_value upload_max_filesize 15M
+  php_value upload_max_filesize 100M
   php_value post_max_size 128M
   php_value max_input_vars 5000
   php_value max_input_time 300
   php_value memory_limit 128M
 </IfModule>
 <IfModule mod_php.c>
-  php_value upload_max_filesize 15M
+  php_value upload_max_filesize 100M
   php_value post_max_size 128M
   php_value max_input_vars 5000
   php_value max_input_time 300

@@ -23,9 +23,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 } elseif (!(isset($_GET['cid']))) {
 	$overwriteBody=1;
 	$body = "You need to access this page from the course page menu";
-} elseif (!isset($_REQUEST['remove'])) {
-	$overwriteBody=1;
-	$body = "You need to access this page from the course page menu";
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
 	$cid = Sanitize::courseId($_GET['cid']);
 	$block = Sanitize::stripHtmlTags($_GET['block']);
@@ -37,8 +34,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		$DBH->beginTransaction();
 		$stm = $DBH->prepare("SELECT id FROM imas_items WHERE typeid=:typeid AND itemtype='LinkedText' AND courseid=:courseid");
 		$stm->execute(array(':typeid'=>$textid, ':courseid'=>$cid));
-		$itemid = $stm->fetchColumn(0);
-		if ($itemid !== false) {
+		if ($stm->rowCount()>0) {
+			$itemid = $stm->fetchColumn(0);
+
 			delitembyid($itemid);
 
 			removeItemFromItemorder($cid, $itemid, $block);

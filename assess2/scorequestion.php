@@ -19,13 +19,11 @@
 
 
 $no_session_handler = 'json_error';
-$init_csrfp_scope = 'question';
 require_once "../init.php";
 require_once "./common_start.php";
 require_once "./AssessInfo.php";
 require_once "./AssessRecord.php";
 require_once './AssessUtils.php';
-require_once './AssessClaim.php';
 
 // validate inputs
 check_for_required('GET', array('aid', 'cid'));
@@ -88,15 +86,12 @@ if ($assess_info->getSetting('available') === 'practice' && !empty($_POST['pract
 // load user's assessment record
 $assess_record = new AssessRecord($DBH, $assess_info, $in_practice);
 $assess_record->loadRecord($uid);
+
 // make sure a record exists
 if (!$assess_record->hasRecord() || !$assess_record->hasActiveAttempt()) {
   echo '{"error": "not_ready"}';
   exit;
 }
-
-// used to skip LTI update if score is unchanged
-$origGbScore = $assess_record->getGbScore()['gbscore'];
-$isFirstChange = ($assess_record->getLastChange() == 0);
 
 // reject start if has current attempt, time limit expired, and is kick out
 if (!$in_practice &&
@@ -128,10 +123,7 @@ if (!$isteacher && $assess_info->getSetting('displaymethod') === 'livepoll') {
   $stm = $DBH->prepare("SELECT * FROM imas_livepoll_status WHERE assessmentid=:assessmentid");
   $stm->execute(array(':assessmentid'=>$aid));
   $livepollStatus = $stm->fetch(PDO::FETCH_ASSOC);
-  if ($livepollStatus === false) {
-    echo '{"error": "not_ready"}';
-    exit;
-  } else if ($livepollStatus['curquestion'] - 1 !== $qns[0]) {
+  if ($livepollStatus['curquestion'] - 1 !== $qns[0]) {
     echo '{"error": "livepoll_wrongquestion"}';
     exit;
   } else if ($livepollStatus['curstate'] != 2) {
@@ -164,7 +156,7 @@ $assess_info->loadLTIMsgPosts($userid, $canViewAll);
 $include_from_assess_info = array(
   'available', 'startdate', 'enddate', 'original_enddate', 'submitby',
   'extended_with', 'allowed_attempts', 'showscores', 'timelimit', 'enddate_in',
-  'lti_showmsg', 'lti_msgcnt', 'lti_forumcnt', 'retakewait', 'drillsettings'
+  'lti_showmsg', 'lti_msgcnt', 'lti_forumcnt'
 );
 $assessInfoOut = $assess_info->extractSettings($include_from_assess_info);
 //get attempt info
@@ -238,9 +230,6 @@ if (count($qns) > 0) {
     if (!empty($errors)) {
       $scoreErrors[$qn] = $errors;
     }
-    if ($assess_info->getSetting('displaymethod') === 'drill') {
-      $assess_record->processDrillProgress($qn);
-    }
   }
 
   // If it's full test, we'll score time at the assessment attempt level
@@ -261,27 +250,7 @@ if (count($qns) > 0) {
   $assess_info->loadQuestionSettings('all', $end_attempt, false);
 }
 
-// Drill mode: make sure the actively-drilling question's timer expiration
-// gets checked even if nothing new was actually submitted for it (e.g. a
-// client-side timer firing on a blank/unanswered try), and that its
-// possibly-updated state ends up in the response. Safe to call even when
-// the question was already handled above (finishDrillTimeout no-ops once
-// the drill is no longer active).
-$activeDrillQn = -1;
-if ($assess_info->getSetting('displaymethod') === 'drill') {
-  $activeDrillQn = $assess_record->getActiveDrillQuestion();
-  if ($activeDrillQn > -1) {
-    if (!in_array($activeDrillQn, $qns)) {
-      // load all question versions' qids, since reTotalAssess scores them all
-      list($activeDrillQid, $activeDrillQidsToload) = $assess_record->getQuestionId($activeDrillQn);
-      $assess_info->loadQuestionSettings($activeDrillQidsToload, true, false);
-    }
-    $assess_record->finishDrillTimeout($activeDrillQn);
-    $assess_record->reTotalAssess(array($activeDrillQn));
-  }
-}
-
-// save autosaves, if set
+// save autosaves, if set 
 $assessInfoOut['saved_autosaves'] = false;
 if (!empty($_POST['autosave-tosaveqn'])) {
     $autosave_qns = json_decode($_POST['autosave-tosaveqn'], true);
@@ -303,11 +272,7 @@ if (!empty($_POST['autosave-tosaveqn'])) {
                 if (!isset($timeactive[$qn])) {
                     $timeactive[$qn] = 0;
                 }
-                if ($qn !== 'gen') {
-                  $ok_to_save = $assess_record->isSubmissionAllowed($qn, $autosave_qids[$qn], $parts);
-                } else {
-                  $ok_to_save = false;
-                }
+                $ok_to_save = $assess_record->isSubmissionAllowed($qn, $autosave_qids[$qn], $parts);
                 foreach ($parts as $part) {
                     if ($ok_to_save === true || !empty($ok_to_save[$part])) {
                      $assess_record->setAutoSave($now, $autosave_timeactive[$qn] ?? 0, $qn, $part);
@@ -356,14 +321,6 @@ if ($end_attempt) {
     $assessInfoOut['can_retake'] = false;
   } else {
     $assessInfoOut['can_retake'] = (count($assessInfoOut['prev_attempts']) < $assessInfoOut['allowed_attempts']);
-    if ($assessInfoOut['retakewait'] > 0) {
-      $retaketime = $assess_record->getNextRetaketime();
-      if ($retaketime > 0) {
-        $assessInfoOut['can_retake'] = false;
-        $assessInfoOut['retake_time'] = $retaketime;
-        $assessInfoOut['available'] = 'retakewait';
-      }
-    }
   }
 
   // get endmsg
@@ -372,13 +329,6 @@ if ($end_attempt) {
       $totalScore,
       $assess_info->getSetting('points_possible')
   );
-
-  if (isset($_SESSION['isdiag']) && $assessInfoOut['submitby'] == 'by_assessment' && !$canViewAll) {
-    AssessUtils::sendDiagResultsEmail(
-      Sanitize::onlyInt($_SESSION['isdiag']), $uid, $aid, $totalScore,
-      $assess_info->getSetting('points_possible'), $assessInfoOut['endmsg']
-    );
-  }
 
   $assessInfoOut['newexcused'] = $assess_record->get_new_excused();
 
@@ -426,9 +376,6 @@ if ($end_attempt) {
   foreach ($qns as $qn) {
     $assessInfoOut['questions'][$qn] = $assess_record->getQuestionObject($qn, $showscores, true, true);
   }
-  if ($activeDrillQn > -1 && !in_array($activeDrillQn, $qns)) {
-    $assessInfoOut['questions'][$activeDrillQn] = $assess_record->getQuestionObject($activeDrillQn, $showscores, true, true);
-  }
   if (!empty($scoreErrors)) {
     $assessInfoOut['scoreerrors'] = $scoreErrors;
   }
@@ -437,13 +384,7 @@ if ($end_attempt) {
 // Record record
 $assess_record->saveRecord();
 
-if ($end_attempt && $isRealStudent && !$in_practice) {
-  AssessClaim::release($aid);
-}
-
-if ($end_attempt || ($assessInfoOut['submitby'] == 'by_question' && !$in_practice &&
-    ($isFirstChange || abs($assess_record->getGbScore()['gbscore'] - $origGbScore) > 1e-9))
-) {
+if (($assessInfoOut['submitby'] == 'by_question' && !$in_practice) || $end_attempt) {
     $assess_record->updateLTIscore($end_attempt, true);
 }
 

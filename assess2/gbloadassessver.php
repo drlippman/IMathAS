@@ -16,7 +16,6 @@
 
 
 $no_session_handler = 'json_error';
-$init_csrfp_scope = 'question';
 require_once "../init.php";
 require_once "./common_start.php";
 require_once "./AssessInfo.php";
@@ -40,11 +39,6 @@ $assess_info = new AssessInfo($DBH, $aid, $cid, false);
 if ($istutor) {
   $tutoredit = $assess_info->getSetting('tutoredit');
   if ($tutoredit == 2) { // no Access
-    echo '{"error": "no_access"}';
-    exit;
-  }
-  require_once '../includes/checkdata.php';
-  if (!tutor_can_access_user($uid, $cid)) {
     echo '{"error": "no_access"}';
     exit;
   }

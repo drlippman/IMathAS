@@ -14,6 +14,7 @@ export const store = reactive({
   autoSaving: false,
   errorMsg: null,
   confirmObj: null,
+  lastLoaded: [],
   inProgress: false,
   autosaveQueue: {},
   autosaveTimeactive: {},
@@ -22,11 +23,15 @@ export const store = reactive({
   initValues: {},
   initTimes: {},
   work: {},
+  autosaveTimer: null,
   somethingDirty: false,
   noUnload: false,
+  timelimit_timer: null,
   timelimit_expired: false,
   timelimit_grace_expired: false,
   timelimit_restricted: 0,
+  enddate_timer: null,
+  showwork_timer: null,
   showwork_expired: false,
   show_enddate_dialog: false,
   inPrintView: false,
@@ -42,24 +47,8 @@ export const store = reactive({
     questionTimelimit: 60
   },
   livepollStuCnt: 0,
-  livepollResults: {},
-  claimOffline: false, // heartbeat failing; cover the questions
-  claimLost: false // another session took over this attempt
+  livepollResults: {}
 });
-
-// non-reactive state: nothing renders or watches these
-let autosaveTimer = null;
-let timelimitTimer = null;
-let enddateTimer = null;
-let showworkTimer = null;
-const lastLoadedTimes = [];
-
-// single-session heartbeat state
-let heartbeatTimer = null;
-let heartbeatCheckTimer = null;
-let heartbeatVisHandler = null;
-let heartbeatAjaxHandler = null;
-let heartbeatLeaveHandler = null;
 
 export const actions = {
   loadAssessData (callback, doreset) {
@@ -90,7 +79,7 @@ export const actions = {
         // reset store
         store.inProgress = false;
         store.timelimit_expired = false;
-        clearTimeout(timelimitTimer);
+        clearTimeout(store.timelimit_timer);
         // parse response
         response = this.processSettings(response);
         store.assessInfo = response;
@@ -150,9 +139,6 @@ export const actions = {
         store.timeActivated = {};
         store.work = {};
         store.inAssess = true;
-        if (response.claim_heartbeat) {
-          this.startHeartbeat(response.claim_heartbeat, response.claim_overlay);
-        }
         // route to correct display
         if (response.error) {
           this.handleError(response.error);
@@ -163,20 +149,14 @@ export const actions = {
             return;
           }
           if (store.assessInfo.displaymethod === 'skip') {
-            if (store.assessInfo.intro !== '' || 
-              store.assessInfo.resources.length > 0 ||
-              !!store.assessInfo?.feedback
-            ) {
+            if (store.assessInfo.intro !== '' || store.assessInfo.resources.length > 0) {
               Router.push('/skip/0');
             } else {
               Router.push('/skip/1');
             }
           } else if (store.assessInfo.displaymethod === 'full') {
             if (store.assessInfo.hasOwnProperty('interquestion_pages')) {
-              if (store.assessInfo.intro !== '' || 
-                store.assessInfo.resources.length > 0 ||
-                !!store.assessInfo?.feedback
-              ) {
+              if (store.assessInfo.intro !== '' || store.assessInfo.resources.length > 0) {
                 Router.push('/full/page/0');
               } else {
                 Router.push('/full/page/1');
@@ -188,15 +168,6 @@ export const actions = {
             Router.push('/videocued');
           } else if (store.assessInfo.displaymethod === 'livepoll') {
             Router.push('/livepoll');
-          } else if (store.assessInfo.displaymethod === 'drill') {
-            if (store.assessInfo.intro !== '' ||
-              store.assessInfo.resources.length > 0 ||
-              !!store.assessInfo?.feedback
-            ) {
-              Router.push('/drill/0');
-            } else {
-              Router.push('/drill/1');
-            }
           }
         }
       })
@@ -207,22 +178,14 @@ export const actions = {
         store.inTransit = false;
       });
   },
-  // drillaction (optional): one of 'start'/'stop'/'next', for drill mode's
-  // own question-version transitions. When set, this skips prepForSave and
-  // any pending autosave data - drill's start/stop/next don't submit or
-  // score anything, so there's nothing of the caller's to flush - and callers
-  // should pass skipdirtycheck too, since drill's nav dropdown fires stop
-  // without waiting on the user's typing to settle.
-  loadQuestion (qn, regen, jumptoans, skipdirtycheck, drillaction) {
-    if (!drillaction) {
-      this.prepForSave('all');
-    }
+  loadQuestion (qn, regen, jumptoans, skipdirtycheck) {
+    this.prepForSave('all');
     if (store.inTransit) {
-      window.setTimeout(() => this.loadQuestion(qn, regen, jumptoans, skipdirtycheck, drillaction), 20);
+      window.setTimeout(() => this.loadQuestion(qn, regen, jumptoans), 20);
       return;
     } else if (store.somethingDirty && skipdirtycheck == null) {
       // if somethingDirty, wait a bit for change event to add to autosavequeue first
-      window.setTimeout(() => this.loadQuestion(qn, regen, jumptoans, true, drillaction), 50);
+      window.setTimeout(() => this.loadQuestion(qn, regen, jumptoans, true), 50);
       return;
     }
     store.inTransit = true;
@@ -239,14 +202,11 @@ export const actions = {
     data.append('practice', store.assessInfo.in_practice);
     data.append('regen', regen ? 1 : 0);
     data.append('jumptoans', jumptoans ? 1 : 0);
-    if (drillaction) {
-      data.append('drillaction', drillaction);
-    }
     if (store.assessInfo.preview_all) {
       data.append('preview_all', true);
     }
 
-    if (!drillaction && Object.keys(store.autosaveQueue).length > 0) {
+    if (Object.keys(store.autosaveQueue).length > 0) {
       actions.clearAutosaveTimer();
       this.addAutosaveData(data);
     }
@@ -297,24 +257,6 @@ export const actions = {
         store.inTransit = false;
       });
   },
-  startDrill (qn) {
-    this.loadQuestion(qn, false, false, true, 'start');
-  },
-  stopDrill (qn) {
-    this.loadQuestion(qn, false, false, true, 'stop');
-  },
-  advanceDrill (qn) {
-    this.loadQuestion(qn, false, false, true, 'next');
-  },
-  handleDrillTimeout (qn) {
-    // go through the normal submit flow (not loadquestion.php) so the usual
-    // submit-time cleanup (MQeditor.resetEditor/imathasAssess.clearTips)
-    // runs and the question closes out properly; force=true since there may
-    // be nothing new to submit (e.g. timer ran out on a blank try) -
-    // scorequestion.php checks the active drill question's timeout
-    // regardless of whether anything was actually submitted for it
-    this.submitQuestion([qn], false, true);
-  },
   prepForSave (qns) { // qns is array of ids, or 'all' to callback on all
     for (let k in window.callbackstack) {
       k = parseInt(k);
@@ -344,11 +286,6 @@ export const actions = {
       const nQuestions = store.assessInfo.questions.length;
       if (qAttempted !== nQuestions) {
         warnMsg = 'header-confirm_assess_unattempted_submit';
-      } else if ((store.assessInfo.singleshowwork & 8) &&  // single showwork, during only
-          (store.assessInfo.singleshowwork & 3)==1 &&
-          (!store.work.hasOwnProperty('gen') || store.work['gen'] == '' || store.work['gen'] == '<p></p>')
-      ) {
-        warnMsg = 'header-confirm_assess_nowork_submit';
       }
       store.confirmObj = {
         body: warnMsg,
@@ -382,19 +319,11 @@ export const actions = {
     const data = {};
     // get values again, in case event trigger didn't happen
     window.$('.swbox').each(function () {
-      if (this.id === 'swgen') {
-        if (!store.assessInfo.hasOwnProperty('swgen') ||
-          this.value !== store.assessInfo.swgen
-        ) {
-          store.work['gen'] = this.value;
-        }
-      } else {
-        const qn = parseInt(this.id.substr(2));
-        if (!store.assessInfo.questions[qn].hasOwnProperty('work') ||
-          this.value !== store.assessInfo.questions[qn].work
-        ) {
-          store.work[qn] = this.value;
-        }
+      const qn = parseInt(this.id.substr(2));
+      if (!store.assessInfo.questions[qn].hasOwnProperty('work') ||
+        this.value !== store.assessInfo.questions[qn].work
+      ) {
+        store.work[qn] = this.value;
       }
     });
     for (const qn in store.work) {
@@ -435,11 +364,7 @@ export const actions = {
         }
         // copy into questions for reload later if needed
         for (const qn in store.work) {
-          if (qn === 'gen') {
-            store.assessInfo.swgen = store.work['gen'];
-          } else {
-            store.assessInfo.questions[parseInt(qn)].work = store.work[qn];
-          }
+          store.assessInfo.questions[parseInt(qn)].work = store.work[qn];
           delete store.work[qn];
         }
 
@@ -458,11 +383,11 @@ export const actions = {
         store.inTransit = false;
       });
   },
-  submitQuestion (qns, endattempt, force) {
+  submitQuestion (qns, endattempt) {
     store.somethingDirty = false;
     this.clearAutosaveTimer();
     if (store.inTransit) {
-      window.setTimeout(() => this.submitQuestion(qns, endattempt, force), 20);
+      window.setTimeout(() => this.submitQuestion(qns, endattempt), 20);
       return;
     }
     store.inTransit = true;
@@ -486,7 +411,7 @@ export const actions = {
         changedWork = true;
       }
     }
-    if (Object.keys(changedQuestions).length === 0 && !changedWork && !endattempt && !force) {
+    if (Object.keys(changedQuestions).length === 0 && !changedWork && !endattempt) {
       store.errorMsg = 'nochange';
       store.inTransit = false;
       return;
@@ -553,7 +478,7 @@ export const actions = {
       if (store.work[qn] && store.work[qn] !== actions.getInitValue(qn, 'sw' + qn)) {
         data.append('sw' + qn, store.work[qn]);
       }
-      lastLoaded[k] = lastLoadedTimes[qn].getTime();
+      lastLoaded[k] = store.lastLoaded[qn].getTime();
     }
     data.append('toscoreqn', JSON.stringify(changedQuestions));
     data.append('timeactive', timeactive.join(','));
@@ -620,7 +545,13 @@ export const actions = {
           this.updateTreeReader();
         }
 
-        const hasShowWorkAfter = this.getHasShowworkAfter();
+        let hasShowWorkAfter = false;
+        for (let k = 0; k < store.assessInfo.questions.length; k++) {
+          if (store.assessInfo.questions[k].showwork & 2) {
+            hasShowWorkAfter = true;
+            break;
+          }
+        }
 
         if (endattempt) {
           store.inProgress = false;
@@ -629,7 +560,7 @@ export const actions = {
           } else {
             Router.push('/summary');
           }
-        } else if (qns.length === 1 && store.assessInfo.displaymethod !== 'drill') {
+        } else if (qns.length === 1) {
           // get new value
           const hasSeqNext = (qns.length === 1 && store.assessInfo.questions[qns[0]].jsparams &&
             store.assessInfo.questions[qns[0]].jsparams.hasseqnext);
@@ -637,19 +568,12 @@ export const actions = {
           nextTick(() => {
             var el;
             if (!hasSeqNext) {
-              const wrapper = document.getElementById('questionwrap' + qns[0]);
-              if (!wrapper) {
-                return;
-              }
-              el = wrapper.parentNode.parentNode;
+              el = document.getElementById('questionwrap' + qns[0]).parentNode.parentNode;
               window.$(el).find('.scoreresult').focus();
             } else {
               el = window.$('#questionwrap' + qns[0]).find('.seqsepwrap').last();
               el.focus();
               el = el[0];
-            }
-            if (!el) {
-              return;
             }
             var bounding = el.getBoundingClientRect();
             if (bounding.top < 0 || bounding.bottom > document.documentElement.clientHeight) {
@@ -666,7 +590,14 @@ export const actions = {
       });
   },
   gotoSummary () {
-    const hasShowWorkAfter = this.getHasShowworkAfter();
+    let hasShowWorkAfter = false;
+    for (let k = 0; k < store.assessInfo.questions.length; k++) {
+      if (store.assessInfo.questions[k].showwork & 2) {
+        hasShowWorkAfter = true;
+        store.assessInfo.showwork_after = true;
+        break;
+      }
+    }
 
     if (store.assessInfo.submitby === 'by_question') {
       if (hasShowWorkAfter && !store.assessInfo.in_practice) {
@@ -692,8 +623,8 @@ export const actions = {
       store.autosaveQueue[qn].push(partnum);
     }
     store.autosaveTimeactive[qn] = timeactive;
-    if (autosaveTimer === null) {
-      autosaveTimer = window.setTimeout(() => { this.submitAutosave(true); }, 60 * 1000);
+    if (store.autosaveTimer === null) {
+      store.autosaveTimer = window.setTimeout(() => { this.submitAutosave(true); }, 60 * 1000);
     }
   },
   clearAutosave (qns) {
@@ -707,8 +638,8 @@ export const actions = {
     }
   },
   clearAutosaveTimer () {
-    window.clearTimeout(autosaveTimer);
-    autosaveTimer = null;
+    window.clearTimeout(store.autosaveTimer);
+    store.autosaveTimer = null;
   },
   addAutosaveData (data, skip) {
     skip = skip || [];
@@ -721,7 +652,7 @@ export const actions = {
         continue; // skip it
       }
       tosaveqn[qn] = store.autosaveQueue[qn];
-      if (qn !== 'gen' && store.autosaveQueue[qn].length === 1 && store.autosaveQueue[qn][0] === 0) {
+      if (store.autosaveQueue[qn].length === 1 && store.autosaveQueue[qn][0] === 0) {
         // one part, might be single part
         valstr = window.imathasAssess.preSubmit(qn);
         if (valstr !== false) {
@@ -747,25 +678,23 @@ export const actions = {
           data.append('qn' + subqn + '-val', valstr);
         }
       }
-      if (qn !== 'gen') {
-        var regex = new RegExp('^(qn|tc|qs)(' + regexpts.join('\\b|') + '\\b)');
-        window.$('#questionwrap' + qn).find('input,select,textarea').each(function (i, el) {
-          if (el.name.match(regex)) {
-            if ((el.type !== 'radio' && el.type !== 'checkbox') || el.checked) {
-              if (el.type === 'file') {
-                if (el.files.length === 0) {
-                  data.append(el.name, '');
-                } else {
-                  data.append(el.name, el.files[0]);
-                }
+      var regex = new RegExp('^(qn|tc|qs)(' + regexpts.join('\\b|') + '\\b)');
+      window.$('#questionwrap' + qn).find('input,select,textarea').each(function (i, el) {
+        if (el.name.match(regex)) {
+          if ((el.type !== 'radio' && el.type !== 'checkbox') || el.checked) {
+            if (el.type === 'file') {
+              if (el.files.length === 0) {
+                data.append(el.name, '');
               } else {
-                data.append(el.name, window.imathasAssess.preSubmitString(el.name, el.value));
+                data.append(el.name, el.files[0]);
               }
+            } else {
+              data.append(el.name, window.imathasAssess.preSubmitString(el.name, el.value));
             }
           }
-        });
-        lastLoaded[qn] = lastLoadedTimes[qn].getTime();
-      }
+        }
+      });
+      lastLoaded[qn] = store.lastLoaded[qn].getTime();
     }
     data.append('autosave-tosaveqn', JSON.stringify(tosaveqn));
     data.append('autosave-lastloaded', JSON.stringify(lastLoaded));
@@ -778,10 +707,6 @@ export const actions = {
   },
   markAutosavesDone () {
     for (const qn in store.autosaveQueue) {
-      if (qn === 'gen') { 
-        store.assessInfo.swgen = store.work['gen'];
-        continue;
-      }
       for (const k in store.autosaveQueue[qn]) {
         if (store.assessInfo.questions[parseInt(qn)].hasOwnProperty('parts_entered')) {
           if (store.assessInfo.questions[parseInt(qn)].parts_entered.indexOf(store.autosaveQueue[qn][k]) === -1) {
@@ -1067,7 +992,6 @@ export const actions = {
     const byQuestion = (store.assessInfo.submitby === 'by_question');
     const assessRegen = store.assessInfo.prev_attempts.length;
     for (const qn in qns) {
-      if (qn === 'gen') { continue; }
       const parttries = [];
       const qdata = store.assessInfo.questions[qn];
       for (let pn = 0; pn < qdata.parts.length; pn++) {
@@ -1079,21 +1003,6 @@ export const actions = {
       };
     }
     return out;
-  },
-  getHasShowworkAfter () {
-    let hasShowWorkAfter = false;
-    for (let k = 0; k < store.assessInfo.questions.length; k++) {
-      if (store.assessInfo.questions[k].showwork & 2) {
-        hasShowWorkAfter = true;
-        store.assessInfo.showwork_after = true;
-        break;
-      }
-    }
-    if ((store.assessInfo.singleshowwork & 8) &&  // single showwork after
-        (store.assessInfo.singleshowwork & 2)) {
-        hasShowWorkAfter = true;
-    }
-    return hasShowWorkAfter;
   },
   setInitValue (qn, fieldname, val) {
     if (!store.initValues.hasOwnProperty(qn)) {
@@ -1133,24 +1042,6 @@ export const actions = {
     } else {
       return store.initValues[qn][fieldname];
     }
-  },
-  /*
-   * Compare two HTML strings by parsed DOM, so differences in entity
-   * encoding (&amp;), attribute order, and self-closing slashes are ignored.
-   */
-  htmlEquivalent (a, b) {
-    if (typeof a !== 'string' || typeof b !== 'string' ||
-      a.indexOf('<') === -1 || b.indexOf('<') === -1
-    ) {
-      return false;
-    }
-    // DOMParser gives an inert document: no scripts run, no resources load
-    const parser = new DOMParser();
-    const d1 = parser.parseFromString(a.trim(), 'text/html').body;
-    const d2 = parser.parseFromString(b.trim(), 'text/html').body;
-    d1.normalize();
-    d2.normalize();
-    return d1.isEqualNode(d2);
   },
   clearInitValue (qn) {
     store.initValues[qn] = {};
@@ -1204,10 +1095,7 @@ export const actions = {
           } else if (el.type === 'file' && document.getElementById(el.name + '-autosave') !== null) {
             thisChanged = true; // file with autosave input
           } else {
-            const curVal = el.value.trim();
-            if (curVal !== '' && curVal !== actions.getInitValue(qn, el.name) &&
-              !(el.tagName === 'TEXTAREA' && actions.htmlEquivalent(curVal, actions.getInitValue(qn, el.name)))
-            ) {
+            if (el.value.trim() !== actions.getInitValue(qn, el.name) && el.value.trim() !== '') {
               thisChanged = true;
             }
           }
@@ -1249,125 +1137,9 @@ export const actions = {
     }
     return changed;
   },
-  // Timed/passworded assessments: only one session may own the attempt. The
-  // server refuses other sessions once they've taken over, but the page would
-  // keep showing the questions, so we ping regularly and cover the page if
-  // the pings fail or the attempt has been claimed elsewhere. The overlay delay
-  // is shorter than the server's stale time, so the questions are always
-  // covered before another session can take over.
-  startHeartbeat (interval, overlayAfter) {
-    this.stopHeartbeat();
-    store.claimOffline = false;
-    store.claimLost = false;
-    // monotonic clock, so changing the system clock doesn't help
-    let lastOk = performance.now();
-    const check = () => {
-      if (!store.inProgress) {
-        this.stopHeartbeat();
-        return;
-      }
-      store.claimOffline = (performance.now() - lastOk > overlayAfter * 1000);
-    };
-    const beat = () => {
-      if (!store.inProgress) {
-        this.stopHeartbeat();
-        return;
-      }
-      window.$.ajax({
-        url: store.APIbase + 'heartbeat.php' + store.queryString,
-        dataType: 'json',
-        xhrFields: {
-          withCredentials: true
-        },
-        crossDomain: true
-      })
-        .done(response => {
-          if (response.hasOwnProperty('error')) {
-            if (response.error === 'attempt_in_use') {
-              this.handleError(response.error);
-            } else if (response.error === 'no_session') {
-              store.errorMsg = null;
-              this.handleError(response.error);
-            }
-            return;
-          }
-          lastOk = performance.now();
-          store.claimOffline = false;
-        })
-        .always(() => {
-          check();
-          schedule(); // retry after failures too
-        });
-    };
-    // (re)start the countdown to the next ping
-    const schedule = () => {
-      if (heartbeatAjaxHandler === null) {
-        return; // stopped
-      }
-      window.clearTimeout(heartbeatTimer);
-      heartbeatTimer = window.setTimeout(beat, interval * 1000);
-    };
-    // Successful requests to endpoints that verify the claim (common_start.php)
-    // refresh it server-side, so they count as a heartbeat and push back the
-    // next ping.
-    heartbeatAjaxHandler = (event, xhr, settings, data) => {
-      const url = settings.url || '';
-      if (url.indexOf(store.APIbase) === 0 &&
-        url.indexOf('loadassess.php') === -1 && // doesn't check the claim
-        data && typeof data === 'object' && !data.hasOwnProperty('error')
-      ) {
-        lastOk = performance.now();
-        store.claimOffline = false;
-        schedule();
-      }
-    };
-    window.$(document).on('ajaxSuccess', heartbeatAjaxHandler);
-    schedule();
-    heartbeatCheckTimer = window.setInterval(check, 5000);
-    // background tabs throttle timers, and sleeping devices stop them
-    heartbeatVisHandler = () => {
-      if (document.visibilityState === 'visible') {
-        check();
-        beat();
-      }
-    };
-    document.addEventListener('visibilitychange', heartbeatVisHandler);
-    // release the claim when leaving the page, so the student can pick the
-    // assessment back up elsewhere without waiting for it to go stale
-    heartbeatLeaveHandler = () => {
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon(store.APIbase + 'releaseclaim.php' + store.queryString);
-      }
-    };
-    window.addEventListener('pagehide', heartbeatLeaveHandler);
-  },
-  stopHeartbeat () {
-    window.clearTimeout(heartbeatTimer);
-    window.clearInterval(heartbeatCheckTimer);
-    heartbeatTimer = null;
-    heartbeatCheckTimer = null;
-    if (heartbeatAjaxHandler !== null) {
-      window.$(document).off('ajaxSuccess', heartbeatAjaxHandler);
-      heartbeatAjaxHandler = null;
-    }
-    if (heartbeatVisHandler !== null) {
-      document.removeEventListener('visibilitychange', heartbeatVisHandler);
-      heartbeatVisHandler = null;
-    }
-    if (heartbeatLeaveHandler !== null) {
-      window.removeEventListener('pagehide', heartbeatLeaveHandler);
-      heartbeatLeaveHandler = null;
-    }
-    store.claimOffline = false;
-  },
   handleError (error) {
-    if (error === 'attempt_in_use' && store.inProgress) {
-      // lost the attempt mid-way; permanent overlay, not a dismissable dialog
-      this.stopHeartbeat();
-      store.claimLost = true;
-      return;
-    }
-    if (store.assessInfo?.is_lti &&
+    if (store.assessInfo.hasOwnProperty('is_lti') &&
+      store.assessInfo.is_lti &&
       error === 'no_session'
     ) {
       error = 'lti_no_session';
@@ -1495,7 +1267,7 @@ export const actions = {
           data.questions[i].jsparams.hasseqnext = false;
         }
 
-        lastLoadedTimes[i] = new Date();
+        store.lastLoaded[i] = new Date();
       }
     }
     if (data.hasOwnProperty('showscores')) {
@@ -1508,30 +1280,30 @@ export const actions = {
       store.enableMQ = data.enableMQ;
     }
     if (data.hasOwnProperty('enddate_in') && data.enddate_in > 0 &&
-      timelimitTimer === null &&
+      store.timelimit_timer === null &&
       data.enddate_in < 20 * 24 * 60 * 60 // over 20 days causes int overlow
     ) {
-      window.clearTimeout(enddateTimer);
+      window.clearTimeout(store.enddate_timer);
       const now = new Date().getTime();
       const dueat = data.enddate_in * 1000;
       data.enddate_local = now + dueat;
-      enddateTimer = setTimeout(() => { this.handleDueDate(); }, dueat);
+      store.enddate_timer = setTimeout(() => { this.handleDueDate(); }, dueat);
     }
     if (data.hasOwnProperty('showwork_cutoff_in')) {
-      window.clearTimeout(showworkTimer);
+      window.clearTimeout(store.showwork_timer);
       const now = new Date().getTime();
       const expires = data.showwork_cutoff_in * 1000;
       data.showwork_local_cutoff_expires = now + expires;
       if (expires > 0) {
-        showworkTimer = setTimeout(() => { this.handleShowworklimitUp(); }, expires);
+        store.showwork_timer = setTimeout(() => { this.handleShowworklimitUp(); }, expires);
         store.showwork_expired = false;
       } else {
         store.showwork_expired = true;
       }
     }
     if (data.hasOwnProperty('timelimit_expiresin')) {
-      window.clearTimeout(timelimitTimer);
-      window.clearTimeout(enddateTimer); // no need for it w timelimit timer
+      window.clearTimeout(store.timelimit_timer);
+      window.clearTimeout(store.enddate_timer); // no need for it w timelimit timer
       const now = new Date().getTime();
       if (data.hasOwnProperty('timelimit_expires')) {
         if (data.timelimit_expires === data.enddate) {
@@ -1551,9 +1323,9 @@ export const actions = {
       }
       if (expires > 0) {
         if (data.timelimit_gracein > 0) {
-          timelimitTimer = setTimeout(() => { this.handleTimelimitUp(); }, grace);
+          store.timelimit_timer = setTimeout(() => { this.handleTimelimitUp(); }, grace);
         } else {
-          timelimitTimer = setTimeout(() => { this.handleTimelimitUp(); }, expires);
+          store.timelimit_timer = setTimeout(() => { this.handleTimelimitUp(); }, expires);
         }
         store.timelimit_expired = false;
         store.timelimit_grace_expired = false;
@@ -1562,7 +1334,7 @@ export const actions = {
         store.timelimit_grace_expired = true;
         if (data.timelimit_gracein > 0) {
           if (grace > 0) {
-            timelimitTimer = setTimeout(() => { this.handleTimelimitUp(); }, grace);
+            store.timelimit_timer = setTimeout(() => { this.handleTimelimitUp(); }, grace);
             store.timelimit_grace_expired = false;
           }
         }

@@ -61,11 +61,11 @@ class LTI_OIDC_Login {
 
         // Generate State.
         // Set cookie (short lived)
-        $state = 'state-' . bin2hex(random_bytes(16));
+        $state = str_replace('.', '_', uniqid('state-', true));
         $this->cookie->set_cookie("lti1p3_$state", $state, 60);
 
         // Generate Nonce.
-        $nonce = 'nonce-' . bin2hex(random_bytes(16));
+        $nonce = uniqid('nonce-', true);
         $this->cache->cache_nonce($nonce);
 
         // Build Response.

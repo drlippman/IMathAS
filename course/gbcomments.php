@@ -118,7 +118,7 @@
 
 		echo "<form enctype=\"multipart/form-data\" method=post action=\"gbcomments.php?cid=$cid&gbmode=".Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."&comtype=".Sanitize::encodeUrlParam($comtype)."&upload=true\">\n";
 
-		echo "<input type=\"hidden\" name=\"MAX_FILE_SIZE\" value=\"3000000\" />\n";
+		echo "<input type=\"hidden\" name=\"MAX_FILE_SIZE\" value=\"30000000\" />\n";
 		echo "<label for=userfile class=form>Grade file (CSV): </label><span class=formright><input name=\"userfile\" id=\"userfile\" type=\"file\" /></span><br class=form>\n";
 		echo '<label class=form for="hashdr">File has header row?</label>
 			<span class=formright>

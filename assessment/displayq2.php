@@ -496,8 +496,8 @@ function displayq($qnidx,$qidx,$seed,$doshowans,$showhints,$attemptn,$returnqtxt
 
 	//echo $toevalqtext;
 	try {
-		eval(qtextEvalCode('evaledqtext', $toevalqtxt));
-		eval(qtextEvalCode('evaledsoln', $toevalsoln));
+		eval("\$evaledqtext = \"$toevalqtxt\";");
+		eval("\$evaledsoln = \"$toevalsoln\";");
 	} catch (Throwable $t) {
 		if ($myrights>10) {
 			echo '<p>Caught error in evaluating the question text or solution text in this question: ';
@@ -6238,14 +6238,12 @@ function scorepart($anstype,$qn,$givenans,$options,$multi) {
 							$hparabs[] = array($pts[1],$pts[2],$y,$x);
 						}
 					} else if ($pts[0]==6.5) {//sqrt
-						if ($pts[3]!=$pts[1]) {
-							$flip = ($pts[3] < $pts[1])?-1:1;
-							$stretch = ($pts[4] - $pts[2])/sqrt($flip*($pts[3]-$pts[1]));
+						$flip = ($pts[3] < $pts[1])?-1:1;
+						$stretch = ($pts[4] - $pts[2])/sqrt($flip*($pts[3]-$pts[1]));
 
-							$secxp = $pts[1] + ($x4p-$x0p)/5*$flip;  //over 1/5 of grid width
-							$secyp = $stretch*sqrt($flip*($secxp - $pts[1]))+($pts[2]);
-							$sqrts[] = array($pts[1],$pts[2],$secyp,$flip);
-						}
+						$secxp = $pts[1] + ($x4p-$x0p)/5*$flip;  //over 1/5 of grid width
+						$secyp = $stretch*sqrt($flip*($secxp - $pts[1]))+($pts[2]);
+						$sqrts[] = array($pts[1],$pts[2],$secyp,$flip);
 					} else if ($pts[0]==6.3) {
 						//cubic
 						if ($pts[4]==$pts[2]) {

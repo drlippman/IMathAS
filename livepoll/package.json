@@ -1,0 +1,14 @@
+{
+  "name": "livepoll-server",
+  "version": "0.0.1",
+  "description": "IMathAS LivePoll server",
+  "dependencies": {
+    "crypto": "^1.0.1",
+    "express": "^4.19.2",
+    "fs": "^0.0.1-security",
+    "https": "^1.0.0",
+    "os": "^0.1.1",
+    "socket.io": "^4.7.5",
+    "spdy": "^4.0.2"
+  }
+}

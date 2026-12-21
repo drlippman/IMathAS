@@ -117,7 +117,6 @@ class QuestionHtmlGenerator
 
         $doShowAnswer = $this->questionParams->getShowAnswer();
         $doShowAnswerParts = $this->questionParams->getShowAnswerParts();
-        $noDetailedSoln = $this->questionParams->getNoDetailedSoln();
 
         if (ShowAnswer::ALWAYS == $doShowAnswer) {
             $nosabutton = true;
@@ -139,7 +138,6 @@ class QuestionHtmlGenerator
         $correctAnswerWrongFormat = $this->questionParams->getCorrectAnswerWrongFormat();
         $printFormat = $this->questionParams->getPrintFormat();
         $teacherInGb = $this->questionParams->getTeacherInGb();
-        $showGbDetails = $this->questionParams->getShowGbDetails();
         $graphdispmode = $_SESSION['userprefs']['graphdisp'] ?? 1;
         $drawentrymode = $_SESSION['userprefs']['drawentry'] ?? 1;
 
@@ -401,7 +399,6 @@ class QuestionHtmlGenerator
             foreach ($defaults as $kidx => $atIdx) {
                 if (!in_array($kidx, self::ALLOWED_QUESTION_WRITER_VARS)) { continue; }
                 if ($quesData['qtype'] == "multipart" && is_array($anstypes)) {
-                    if (isset(${$kidx}) && !is_array(${$kidx})) { continue; } // scalar applies to all parts
                     for ($_pnidx=0; $_pnidx < count($anstypes); $_pnidx++) {
                         if (!isset(${$kidx}[$_pnidx])) {
                             ${$kidx}[$_pnidx] = $atIdx;
@@ -477,38 +474,20 @@ class QuestionHtmlGenerator
                 }
                 if (isset($answeights)) {
         			if (!is_array($answeights)) {
-        				$answeights = explode(",",$answeights);
-                    }
-                    if (count(array_filter(array_keys($answeights), 'is_int')) != count($answeights)) {
-                        echo 'Error: All keys of $answeights should be numbers';
-                        $answeights = array_fill_keys(array_keys($anstypes), 1);
-                    }
-                    if (count(array_filter($answeights, 'is_array')) > 0) {
-                        echo 'Error: All elements of $answeights should be numbers, not arrays';
-                        $answeights = array_fill_keys(array_keys($anstypes), 1);
+        					$answeights = explode(",",$answeights);
                     }
                     $answeights = array_map('trim', $answeights);
                     if (count($answeights) != count($anstypes)) {
-                        echo 'Error: length $answeights and $anstypes do not match';
                         $answeights = array_fill_keys(array_keys($anstypes), 1); 
                     }
                     $answeights = array_map(function($v) {
                         if (is_numeric($v)) { 
                             return $v;
                         } else {
-                            $v = evalbasic($v);
-                            return is_numeric($v) ? $v : 0;
+                            return evalbasic($v);
                         }
                     }, $answeights);
                     ksort($answeights);
-                    if (count(array_diff_key($anstypes, $answeights)) > 0) {
-                        echo 'Error: length or keys of $answeights and $anstypes do not match';
-                        // keys of $answeights don't match keys of $anstypes
-                        $answeights = array_fill_keys(array_keys($anstypes), 1);
-                    }
-                    if (array_sum($answeights) == 0) {
-                        $answeights = array_fill_keys(array_keys($anstypes), 1);
-                    }
                 } else {
                     if (count($anstypes)>1) {
                         $answeights = array_fill_keys(array_keys($anstypes), 1);
@@ -622,7 +601,6 @@ class QuestionHtmlGenerator
                     ->setAssessmentId($this->questionParams->getAssessmentId())
                     ->setStudentLastAnswers($lastAnswersAllParts[$atIdx] ?? '')
                     ->setColorboxKeyword($questionColor)
-                    ->setShowGbDetails($showGbDetails)
                     ->setCorrectAnswerWrongFormat($correctAnswerWrongFormat[$atIdx] ?? false);
 
                 try {
@@ -641,9 +619,6 @@ class QuestionHtmlGenerator
                 $qnRef = ($this->questionParams->getDisplayQuestionNumber()+1)*1000 + $atIdx;
                 $jsParams[$qnRef] = $answerBoxGenerator->getJsParams();
                 $jsParams[$qnRef]['qtype'] = $anstype;
-                if (!empty($disablePartsWhenCorrect[$atIdx]) || (!empty($disablePartsWhenCorrect) && !is_array($disablePartsWhenCorrect))) {
-                    $jsParams[$qnRef]['disableoncorrect'] = 1;
-                }
                 $displayedAnswersForParts[$atIdx] = $answerBoxGenerator->getCorrectAnswerForPart();
                 $previewloc[$atIdx] = $answerBoxGenerator->getPreviewLocation();
 
@@ -718,7 +693,6 @@ class QuestionHtmlGenerator
                 ->setIsConditional(false)
                 ->setStudentLastAnswers($lastAnswer)
                 ->setColorboxKeyword($questionColor)
-                ->setShowGbDetails($showGbDetails)
                 ->setCorrectAnswerWrongFormat($correctAnswerWrongFormat[0] ?? false);
 
             try {
@@ -810,11 +784,7 @@ class QuestionHtmlGenerator
         $GLOBALS['qgenbreak1'] = __LINE__;
         try {
           $prep = \genVarInit($qtextvars);
-          $evalcode = $prep . "\$evaledqtext = \"$toevalqtxt\";";
-          if (($evalerr = \validateInterpretedCode($evalcode)) !== '') {
-              throw new \RuntimeException($evalerr);
-          }
-          eval($evalcode); // This creates $evaledqtext.
+          eval($prep . "\$evaledqtext = \"$toevalqtxt\";"); // This creates $evaledqtext.
 
         /*
          * Eval the solution code.
@@ -823,11 +793,7 @@ class QuestionHtmlGenerator
          */
          $GLOBALS['qgenbreak2'] = __LINE__;
          $prep = \genVarInit($solnvars);
-         $evalcode = $prep . "\$evaledsoln = \"$toevalsoln\";";
-         if (($evalerr = \validateInterpretedCode($evalcode)) !== '') {
-             throw new \RuntimeException($evalerr);
-         }
-         eval($evalcode); // This creates $evaledsoln.
+         eval($prep . "\$evaledsoln = \"$toevalsoln\";"); // This creates $evaledsoln.
        } catch (\Throwable $t) {
           $this->addError(
               _('Caught error while evaluating the text in this question: ')
@@ -1080,7 +1046,7 @@ class QuestionHtmlGenerator
           }
         }
         // display detailed solution, if allowed and set
-        if (!$noDetailedSoln && ($doShowAnswer || $doShowDetailedSoln) && ($quesData['solutionopts']&4)==4 && $quesData['solution'] != '') {
+        if (($doShowAnswer || $doShowDetailedSoln) && ($quesData['solutionopts']&4)==4 && $quesData['solution'] != '') {
           if (($quesData['solutionopts']&1)==0) {
             $evaledsoln = "<div class=\"qscope$thisq\">".'<i>'._('This solution is for a similar problem, not your specific version').'</i><br/>'.$evaledsoln.'</div>';
           }

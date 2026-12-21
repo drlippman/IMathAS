@@ -19,19 +19,6 @@ function showNewUserValidation($formname, $extrarequired=array(), $requiredrules
   echo '<script type="text/javascript">
   $(function() {
 	$("#'.Sanitize::simpleString($formname).'").validate({
-    onkeyup: function(element, event) {
-      if (element.name === "SID") {
-        // no live (remote) validation on SID; just clear a stale error
-        if ([16,17,18,20,35,36,37,38,39,40,45,144,225].indexOf(event.keyCode) !== -1) { return; }
-        if ($(element).hasClass(this.settings.errorClass)) {
-          this.settings.unhighlight.call(this, element, this.settings.errorClass, this.settings.validClass);
-          this.hideThese(this.errorsFor(element));
-          $("#errorlive").text("");
-        }
-        return;
-      }
-      $.validator.defaults.onkeyup.call(this, element, event);
-    },
     showErrors: function(m, l) {
         let txt = "";
         for (const id in m) {
@@ -102,41 +89,6 @@ echo '},
   </script>';
 }
 
-/**
- * Whether a terms-of-use agreement is configured for new student accounts
- */
-function studentTOSRequired() {
-  global $CFG, $studentTOS;
-  return (isset($studentTOS) || isset($CFG['GEN']['TOSpage']));
-}
-
-/**
- * Returns the HTML for the "I agree to the terms of use" form row
- */
-function getStudentTOSAgreeRow() {
-  global $CFG, $studentTOS;
-  if (isset($studentTOS)) {
-    $label = _('I have read and agree to the Terms of Use (below)');
-  } else if (isset($CFG['GEN']['TOSpage'])) {
-    $t1 = _('Terms of Use');
-    $ta = sprintf("<a href=\"#\" onclick=\"GB_show('%s','".$CFG['GEN']['TOSpage']."',700,500);return false;\">%s</a>", $t1, $t1);
-    $label = sprintf(_('I have read and agree to the %s'), $ta);
-  } else {
-    return '';
-  }
-  return "<span class=form><label for=\"agree\">".$label."</label></span><span class=formright><input type=checkbox name=agree id=agree></span><br class=form />\n";
-}
-
-/**
- * Outputs the full TOS text below the form, if a $studentTOS file is configured
- */
-function showStudentTOSText() {
-  global $studentTOS;
-  if (isset($studentTOS)) {
-    require_once $studentTOS;
-  }
-}
-
 function checkFormatAgainstRegex($val, $regexs) {
   if (!is_array($regexs)) {
     $regexs = array($regexs);
@@ -146,29 +98,6 @@ function checkFormatAgainstRegex($val, $regexs) {
     $isok = $isok && preg_match($regex, $val);
   }
   return $isok;
-}
-
-/**
- * Checks a new password against the configured policy (format and minimum length).
- * Returns an array of error messages; empty if the password is acceptable.
- */
-function getPasswordPolicyErrors($pw) {
-  global $CFG;
-
-  $errors = array();
-  $pw = (string) $pw;
-  if (isset($CFG['acct']['passwordFormat']) && !checkFormatAgainstRegex($pw, $CFG['acct']['passwordFormat'])) {
-    $errors[] = "Invalid password format.";
-  }
-  if (isset($CFG['acct']['passwordMinlength'])) {
-    $pwminlen = Sanitize::onlyInt($CFG['acct']['passwordMinlength']);
-  } else {
-    $pwminlen =  6;
-  }
-  if (strlen($pw) < $pwminlen) {
-    $errors[] = "Password must be at least $pwminlen characters.";
-  }
-  return $errors;
 }
 
 function checkNewUserValidation($required = array('SID','firstname','lastname','email','pw1','pw2')) {
@@ -189,7 +118,7 @@ function checkNewUserValidation($required = array('SID','firstname','lastname','
 	  $sid_value = Sanitize::stripHtmlTags($_POST['SID']);
 	  $stm = $DBH->prepare('SELECT id FROM imas_users WHERE SID=:sid');
 	  $stm->execute(array(':sid'=>$sid_value));
-	  if ($stm->fetch(PDO::FETCH_NUM) !== false) {
+	  if ($stm->rowCount()>0) {
 	    $errors[] =  "$loginprompt '" . Sanitize::encodeStringForDisplay($sid_value) . "' is already used. ";
 	  }
 	}
@@ -201,7 +130,17 @@ function checkNewUserValidation($required = array('SID','firstname','lastname','
 	  }
 	}
 	if (in_array('pw1',$required)) {
-	  $errors = array_merge($errors, getPasswordPolicyErrors($_POST['pw1']));
+	  if (isset($CFG['acct']['passwordFormat']) && !checkFormatAgainstRegex($_POST['pw1'], $CFG['acct']['passwordFormat'])) {
+	    $errors[] = "Invalid password format.";
+	  }
+	  if (isset($CFG['acct']['passwordMinlength'])) {
+	    $pwminlen = Sanitize::onlyInt($CFG['acct']['passwordMinlength']);
+	  } else {
+	    $pwminlen =  6;
+	  }
+	  if (strlen($_POST['pw1']) <$pwminlen ) {
+	    $errors[] = "Password must be at least $pwminlen characters.";
+	  }
 	  if (in_array('pw2',$required) && $_POST['pw1'] != $_POST['pw2']) {
 	    $errors[] = "Passwords don't match.";
 	  }

@@ -17,13 +17,11 @@
 
 
 $no_session_handler = 'json_error';
-$init_csrfp_scope = 'question';
 require_once "../init.php";
 require_once "./common_start.php";
 require_once "./AssessInfo.php";
 require_once "./AssessRecord.php";
 require_once './AssessUtils.php';
-require_once './AssessClaim.php';
 
 check_for_required('GET', array('aid', 'cid'));
 $cid = Sanitize::onlyInt($_GET['cid']);
@@ -68,9 +66,6 @@ if ($assess_record->hasActiveAttempt()) {
   // just reuse existing question scores
   $assess_record->reTotalAssess(array());
   $assess_record->saveRecord();
-  if ($isRealStudent) {
-    AssessClaim::release($aid);
-  }
 } else {
   echo '{"error": "no_active_attempt"}';
   exit;
@@ -82,8 +77,7 @@ $assess_record->updateLTIscore(true, true);
 // grab any assessment info fields that may have updated:
 $include_from_assess_info = array(
   'available', 'startdate', 'enddate', 'original_enddate', 'submitby',
-  'extended_with', 'allowed_attempts', 'showscores', 'timelimit', 'points_possible',
-  'retakewait'
+  'extended_with', 'allowed_attempts', 'showscores', 'timelimit', 'points_possible'
 );
 $assessInfoOut = $assess_info->extractSettings($include_from_assess_info);
 
@@ -109,14 +103,6 @@ if ($assessInfoOut['submitby'] == 'by_question') {
   $assessInfoOut['can_retake'] = false;
 } else {
   $assessInfoOut['can_retake'] = (count($assessInfoOut['prev_attempts']) < $assessInfoOut['allowed_attempts']);
-  if ($assessInfoOut['retakewait'] > 0) {
-      $retaketime = $assess_record->getNextRetaketime();
-      if ($retaketime > 0) {
-        $assessInfoOut['can_retake'] = false;
-        $assessInfoOut['retake_time'] = $retaketime;
-        $assessInfoOut['available'] = 'retakewait';
-      }
-    }
 }
 
 // get endmsg
@@ -125,13 +111,6 @@ $assessInfoOut['endmsg'] = AssessUtils::getEndMsg(
     $totalScore,
     $assess_info->getSetting('points_possible')
 );
-
-if (isset($_SESSION['isdiag']) && $assessInfoOut['submitby'] == 'by_assessment' && !$canViewAll) {
-  AssessUtils::sendDiagResultsEmail(
-    Sanitize::onlyInt($_SESSION['isdiag']), $uid, $aid, $totalScore,
-    $assess_info->getSetting('points_possible'), $assessInfoOut['endmsg']
-  );
-}
 
 $assessInfoOut['newexcused'] = $assess_record->get_new_excused();
 

@@ -39,17 +39,12 @@ if (!(isset($teacherid))) {
 		$query .= " AND imas_teachers.userid=:userid AND imas_courses.id=:id";
 		$stm = $DBH->prepare($query);
 		$stm->execute(array(':userid'=>$userid, ':id'=>$ctc));
-		if ($stm->fetch() === false) {
+		if ($stm->rowCount()==0) {
 			$stm = $DBH->prepare("SELECT enrollkey,copyrights,termsurl FROM imas_courses WHERE id=:id");
 			$stm->execute(array(':id'=>$ctc));
 			list($ekey, $copyrights, $termsurl) = $stm->fetch(PDO::FETCH_NUM);
 			if ($copyrights<2) {
 				$oktocopy = 0;
-				if ($copyrights<0) {
-					// copying by others not allowed
-					$overwriteBody = 1;
-					$body = _("This course is not available for copying.")."  <a href=\"copyitems.php?cid=$cid\">"._("Try Again")."</a>";
-				}
 				if ($copyrights==1) {
 					$query = "SELECT imas_users.groupid FROM imas_courses,imas_users,imas_teachers WHERE imas_courses.id=imas_teachers.courseid ";
 					$query .= "AND imas_teachers.userid=imas_users.id AND imas_courses.id=:id";
@@ -62,8 +57,8 @@ if (!(isset($teacherid))) {
 						}
 					}
 				}
-				if ($oktocopy==0 && $copyrights>=0) {
-					if (trim($ekey)=='' || !isset($_POST['ekey']) || strtolower(trim($ekey)) != strtolower(trim($_POST['ekey']))) {
+				if ($oktocopy==0) {
+					if (!isset($_POST['ekey']) || strtolower(trim($ekey)) != strtolower(trim($_POST['ekey']))) {
 						$overwriteBody = 1;
 						$body = _("Invalid enrollment key entered.")."  <a href=\"copyitems.php?cid=$cid\">"._("Try Again")."</a>";
 					} else {
@@ -168,8 +163,7 @@ if (!(isset($teacherid))) {
 						$gb_cat_src = $DBH->prepare("SELECT id FROM imas_gbcats WHERE courseid=:courseid AND name=:name");
 					}
 					$gb_cat_src->execute(array(':courseid'=>$cid, ':name'=>$row['name']));
-					$srcrow = $gb_cat_src->fetch(PDO::FETCH_NUM);
-					if ($srcrow === false) {
+					if ($gb_cat_src->rowCount()==0) {
 						if ($gb_cat_ins===null) {
 							$query = "INSERT INTO imas_gbcats (courseid,name,scale,scaletype,chop,dropn,weight,hidden,calctype) VALUES ";
 							$query .= "(:courseid, :name, :scale, :scaletype, :chop, :dropn, :weight, :hidden, :calctype)";
@@ -179,7 +173,7 @@ if (!(isset($teacherid))) {
 							':chop'=>$row['chop'], ':dropn'=>$row['dropn'], ':weight'=>$row['weight'], ':hidden'=>$row['hidden'], ':calctype'=>$row['calctype']));
 						$gbcats[$row['id']] = $DBH->lastInsertId();
 					} else {
-						$rpid = $srcrow[0];
+						$rpid = $gb_cat_src->fetchColumn(0);
 						if ($gb_cat_upd===null) {
 							$query = "UPDATE imas_gbcats SET scale=:scale,scaletype=:scaletype,chop=:chop,dropn=:dropn,weight=:weight,hidden=:hidden,calctype=:calctype ";
 							$query .= "WHERE id=:id";
@@ -232,40 +226,8 @@ if (!(isset($teacherid))) {
 
                 $stm = $DBH->prepare("SELECT outcomes FROM imas_courses WHERE id=:id");
 				$stm->execute(array(':id'=>$cid));
-				$oldoutcomes = $stm->fetchColumn(0);
-				$outcomesarr = unserialize($oldoutcomes);
-				if (!is_array($outcomesarr)) {
-					$outcomesarr = array();
-				}
-				$stm = $DBH->prepare("SELECT outcomes FROM imas_courses WHERE id=:id");
-				$stm->execute(array(':id'=>$ctc));
-				$inoutcomes = $stm->fetchColumn(0);
-				$inoutcomesarr = unserialize($inoutcomes);
-				if (is_array($inoutcomesarr)) {
-					function mapoutcomes($arr, $outcomes, $newoutcomes) {
-						$out = [];
-						foreach ($arr as $k=>$v) {
-							if (is_array($v)) {
-								$mappedinner = mapoutcomes($arr[$k]['outcomes'], $outcomes, $newoutcomes);
-								if (!empty($mappedinner)) {
-									$outel = $v;
-									$outel['outcomes'] = $mappedinner;
-									$out[] = $outel;
-								}
-							} else if (in_array($outcomes[$v], $newoutcomes)) { // only add outcome if new
-								$out[] = $outcomes[$v];
-							}
-						}
-						return $out;
-					}
-					$mappedinoutcomes = mapoutcomes($inoutcomesarr, $outcomes, $newoutcomes);
-					if (!empty($mappedinoutcomes)) {
-						foreach ($mappedinoutcomes as $v) {
-							$outcomesarr[] = $v;
-						}
-					}
-				}
-				/*if ($row[0] != '') {
+				$row = $stm->fetch(PDO::FETCH_NUM);
+				if ($row[0] != '') {
 					//already has outcomes, so we'll just add to the end of the existing list new outcomes
 					$stm = $DBH->prepare("SELECT outcomes FROM imas_courses WHERE id=:id");
 					$stm->execute(array(':id'=>$cid));
@@ -298,7 +260,6 @@ if (!(isset($teacherid))) {
 					}
 					updateoutcomes($outcomesarr);
 				}
-				*/
 				$newoutcomearr = serialize($outcomesarr);
 				$stm = $DBH->prepare("UPDATE imas_courses SET outcomes=:outcomes WHERE id=:id");
 				$stm->execute(array(':outcomes'=>$newoutcomearr, ':id'=>$cid));
@@ -363,14 +324,14 @@ if (!(isset($teacherid))) {
 				$stm->execute(array(':id'=>$cid));
 				$items = unserialize($stm->fetchColumn(0));
 				if ($_POST['addto']=="none") {
-					array_splice($items,$_POST['addwhere']=='top' ? 0 : count($items),0,$newitems);
+					array_splice($items,count($items),0,$newitems);
 				} else {
 					$blocktree = explode('-',$_POST['addto']);
 					$sub =& $items;
 					for ($i=1;$i<count($blocktree);$i++) {
 						$sub =& $sub[$blocktree[$i]-1]['items']; //-1 to adjust for 1-indexing
 					}
-					array_splice($sub,$_POST['addwhere']=='top' ? 0 : count($sub),0,$newitems);
+					array_splice($sub,count($sub),0,$newitems);
 				}
 				$itemorder = serialize($items);
 				if ($itemorder!='') {
@@ -479,8 +440,8 @@ if (!(isset($teacherid))) {
 
 if (!isset($_GET['loadothers']) && !isset($_GET['loadothergroup'])) {
 $placeinhead = '<script src="'.$staticroot.'/javascript/copyitemslist.js?v=081125" type="text/javascript"></script>';
-$placeinhead .= '<script src="'.$staticroot.'/javascript/accessibletree.js?v=072126"></script>';
-$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=072126" type="text/css" />';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/accessibletree.js?v=070625"></script>';
+$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=070625" type="text/css" />';
 
 require_once "../header.php";
 }
@@ -715,15 +676,6 @@ $excludeAssess = ($sourceUIver > $destUIver);
 			<?php
 writeHtmlSelect ("addto",$page_blockSelect['val'],$page_blockSelect['label'],$selectedVal=null,$defaultLabel=_("Main Course Page"),$defaultVal="none",$actions=null);
 ?>
-		</li>
-		<li class="selectonly">
-			<label for=addwhere>
-				<?php echo _('Add where in block:'); ?>
-			</label>
-			<select id=addwhere name=addwhere>
-				<option value="top"><?php echo _('Top of block');?></option>
-				<option value="end" selected><?php echo _('End of block');?></option>
-			</select>
 		</li>
 
 <?php

@@ -54,8 +54,7 @@ if ($stm->rowCount()==0) {
 	exit;
 }
 $qarr = array();
-$now = time();
-$query = "INSERT INTO imas_library_items (libid,qsetid,ownerid,lastmoddate) VALUES ";
+$query = "INSERT INTO imas_library_items (libid,qsetid,ownerid) VALUES ";
 $first = true;
 while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 	if ($first) {
@@ -63,8 +62,8 @@ while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 	} else {
 		$query .= ',';
 	}
-	$query .= "(?,?,?,?)";
-	array_push($qarr, $tolib, $row[0], $row[1], $now);
+	$query .= "(?,?,?)";
+	array_push($qarr, $tolib, $row[0], $row[1]);
 }
 $stm = $DBH->prepare($query);
 $stm->execute($qarr);

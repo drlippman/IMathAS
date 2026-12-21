@@ -20,14 +20,11 @@
 
 
 $no_session_handler = 'json_error';
-$init_csrfp_scope = 'question';
 require_once "../init.php";
-$skipClaimCheck = true;
 require_once "./common_start.php";
 require_once "./AssessInfo.php";
 require_once "./AssessRecord.php";
 require_once './AssessUtils.php';
-require_once './AssessClaim.php';
 
 // validate inputs
 check_for_required('GET', array('aid', 'cid'));
@@ -123,19 +120,6 @@ if (!$in_practice && $assess_info->getSetting('timelimit') > 0 &&
     }
 }
 
-// only one session at a time may work on a timed or passworded assessment
-$use_claim = (!$in_practice && $isRealStudent && AssessClaim::applies($assess_info));
-if ($use_claim) {
-  $claimResult = AssessClaim::claim($uid, $aid, true);
-  if ($claimResult === 'in_use') {
-    AssessClaim::log($uid, $cid, $aid, 'assessblocked');
-    echo '{"error": "attempt_in_use"}';
-    exit;
-  } else if ($claimResult === 'takeover') {
-    AssessClaim::log($uid, $cid, $aid, 'assesstakeover');
-  }
-}
-
 // reject start if has current attempt, time limit expired, and is kick out
 if (!$in_practice &&
   $assess_record->hasActiveAttempt() &&
@@ -149,17 +133,8 @@ if (!$in_practice &&
   exit;
 }
 
-// reject start if retakewait and not waited
-if (!$in_practice &&
-  !$assess_record->hasActiveAttempt() &&
-  $assess_record->getNextRetaketime() > $now
-) {
-  echo '{"error": "no_retake_wait"}';
-  exit;
-}
-
 // add any new group members, if allowed
-if (!$canViewAll && ($assess_info->getSetting('isgroup') == 2 || $assess_info->getSetting('isgroup') == 4)) {
+if (!$canViewAll && $assess_info->getSetting('isgroup') == 2) {
   $groupsetid = $assess_info->getSetting('groupsetid');
   // get current group and members
   list($stugroupid, $current_members) = AssessUtils::getGroupMembers($uid, $groupsetid);
@@ -306,12 +281,6 @@ if (!$set_lti_sourcedid) {
 
 $assessInfoOut = array();
 
-// tell the client to send heartbeats
-if ($use_claim) {
-  $assessInfoOut['claim_heartbeat'] = AssessClaim::HEARTBEAT_INTERVAL;
-  $assessInfoOut['claim_overlay'] = AssessClaim::OVERLAY_AFTER;
-}
-
 //get prev attempt info before switching to practice mode
 $assessInfoOut['prev_attempts'] = $assess_record->getSubmittedAttempts();
 $assessInfoOut['scored_attempt'] = $assess_record->getScoredAttempt();
@@ -319,7 +288,6 @@ $assessInfoOut['scored_attempt'] = $assess_record->getScoredAttempt();
 // If in practice, now we overwrite settings
 if ($in_practice) {
   $assess_info->overridePracticeSettings();
-  $assessInfoOut['isgroup'] = $assess_info->getSetting('isgroup');
 }
 
 // See if we need to do anything to the intro, since we're sending it
@@ -338,7 +306,7 @@ $include_from_assess_info = array(
   'extended_with', 'timelimit', 'timelimit_type', 'allowed_attempts',
   'showscores', 'intro', 'interquestion_text', 'resources', 'category_urls',
   'help_features', 'points_possible', 'showcat', 'enddate_in', 'displaymethod',
-  'lti_showmsg', 'lti_msgcnt', 'lti_forumcnt', 'retakewait', 'drillsettings'
+  'lti_showmsg', 'lti_msgcnt', 'lti_forumcnt'
 );
 if ($in_practice) {
   array_push($include_from_assess_info, 'showscores', 'allowed_attempts');
@@ -376,10 +344,8 @@ $assessInfoOut['has_active_attempt'] = ($assess_record->hasActiveAttempt() ||
 if ($assessInfoOut['has_active_attempt'] && $assessInfoOut['timelimit'] > 0) {
   // These values are adjusted for timelimit multiplier, but are not limited
   // by the due date
-  $assessInfoOut['timelimit_expires'] = $assess_record->getTimeLimitExpires();
-  $assessInfoOut['timelimit_expiresin'] = $assessInfoOut['timelimit_expires'] - $now;
-  $assessInfoOut['timelimit_grace'] = $assess_record->getTimeLimitGrace();
-  $assessInfoOut['timelimit_gracein'] = max($assessInfoOut['timelimit_grace'] - $now, 0);
+  $assessInfoOut['timelimit_expiresin'] = $assess_record->getTimeLimitExpires() - $now;
+  $assessInfoOut['timelimit_gracein'] = max($assess_record->getTimeLimitGrace() - $now, 0);
 }
 
 // grab video cues if needed
@@ -396,13 +362,12 @@ if ($assess_info->getSetting('displaymethod') === 'video_cued') {
 if ($assess_info->getSetting('displaymethod') === 'livepoll') {
   $stm = $DBH->prepare("SELECT curquestion,curstate,seed,startt FROM imas_livepoll_status WHERE assessmentid=:assessmentid");
   $stm->execute(array(':assessmentid'=>$aid));
-  $row = $stm->fetch(PDO::FETCH_ASSOC);
-  if ($row === false) {
+  if ($stm->rowCount()==0) {
     $assessInfoOut['livepoll_status'] = array("curquestion"=>0, "curstate"=>0, "seed"=>0, "startt"=>0);
     $stm = $DBH->prepare("INSERT INTO imas_livepoll_status (assessmentid,curquestion,curstate) VALUES (:assessmentid, :curquestion, :curstate) ON DUPLICATE KEY UPDATE curquestion=curquestion");
     $stm->execute(array(':assessmentid'=>$aid, ':curquestion'=>0, ':curstate'=>0));
   } else {
-    $assessInfoOut['livepoll_status'] = array_map('intval', $row);
+    $assessInfoOut['livepoll_status'] = array_map('intval', $stm->fetch(PDO::FETCH_ASSOC));
 
   }
   $livepollroom = $aid.'-'.($isteacher ? 'teachers':'students');
@@ -421,16 +386,6 @@ $showscores = $assess_info->showScoresDuring();
 $generate_html = ($assess_info->getSetting('displaymethod') == 'full' || !empty($_POST['in_print']));
 $assessInfoOut['questions'] = $assess_record->getAllQuestionObjects($showscores, $generate_html, $generate_html);
 
-// get gen feedback if showing scores
-if ($showscores) {
-  $assessInfoOut['feedback'] = $assess_record->getGenFeedback();
-}
-
-// get single work
-if ($assess_info->getSetting('singleshowwork') & 8) {
-  [$assessInfoOut['swgen'], $assessInfoOut['swgentime']] = $assess_record->getGenShowwork();
-}
-
 // if practice, add that
 $assessInfoOut['in_practice'] = $in_practice;
 
@@ -448,9 +403,6 @@ if ($in_practice) {
 
 //prep date display
 prepDateDisp($assessInfoOut);
-
-// 
-$assessInfoOut['drawalt'] = (($_SESSION['userprefs']['drawentry'] ?? 1)==0);
 
 //output JSON object
 echo json_encode($assessInfoOut, JSON_INVALID_UTF8_IGNORE);

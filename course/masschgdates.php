@@ -311,11 +311,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$query .= "ON DUPLICATE KEY UPDATE startdate=VALUES(startdate),enddate=VALUES(enddate),avail=VALUES(avail)";
 			$stm = $DBH->prepare($query);
 			$stm->execute($inlinetoupdate);
-			// fix oncal for avail=2
-			$stm = $DBH->prepare("UPDATE imas_inlinetext SET oncal=1 WHERE avail=2 AND startdate>0 AND courseid=?");
-			$stm->execute([$cid]);
-			$stm = $DBH->prepare("UPDATE imas_inlinetext SET oncal=0 WHERE avail=2 AND startdate=0 AND courseid=?");
-			$stm->execute([$cid]);
 		}
 		if (count($linktoupdate)>0) {
 			$placeholders = Sanitize::generateQueryPlaceholdersGrouped($linktoupdate, 4);
@@ -323,11 +318,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$query .= "ON DUPLICATE KEY UPDATE startdate=VALUES(startdate),enddate=VALUES(enddate),avail=VALUES(avail)";
 			$stm = $DBH->prepare($query);
 			$stm->execute($linktoupdate);
-			// fix oncal for avail=2
-			$stm = $DBH->prepare("UPDATE imas_linkedtext SET oncal=1 WHERE avail=2 AND startdate>0 AND courseid=?");
-			$stm->execute([$cid]);
-			$stm = $DBH->prepare("UPDATE imas_linkedtext SET oncal=0 WHERE avail=2 AND startdate=0 AND courseid=?");
-			$stm->execute([$cid]);
 		}
 		if (count($wikitoupdate)>0) {
 			$placeholders = Sanitize::generateQueryPlaceholdersGrouped($wikitoupdate, 4);
@@ -526,7 +516,7 @@ if ($overwriteBody==1) {
 		<option value="r">Review Date</option>
 		<option value="lp">LatePass Cutoff</option>
 		<option value="fp">Forum Post By</option>
-		<option value="fr">Forum Reply By</option>
+		<option value="fp">Forum Reply By</option>
 		</select>';
 	echo ' to <select id="swapselected" aria-label="new attribute value">
 		<option value="0">Hidden</option>
@@ -560,7 +550,6 @@ if ($overwriteBody==1) {
 					    flattenitems($item['items'],$addto,$parent.'-'.($k+1),$pre.' ');
                     }
 				} else {
-					if (!isset($itemsassoc[$item])) { continue; } // orphaned item id
 					$addto[] = $itemsassoc[$item];
 					$prefix[$itemsassoc[$item]] = $pre;
 				}
@@ -597,7 +586,7 @@ if ($overwriteBody==1) {
 			$avails[] = $row[5];
 			$LPcutoffs[] = $row[6]*1;
 			if (isset($prefix['Assessment'.$row[4]])) {$pres[] = $prefix['Assessment'.$row[4]];} else {$pres[] = '';}
-			if ($orderby==3) {$courseorder[] = ($itemscourseorder['Assessment'.$row[4]] ?? PHP_INT_MAX);}
+			if ($orderby==3) {$courseorder[] = $itemscourseorder['Assessment'.$row[4]];}
 		}
 	}
 	if ($filter=='all' || $filter=='inlinetext') {
@@ -614,7 +603,7 @@ if ($overwriteBody==1) {
 			$avails[] = $row[4];
 			$LPcutoffs[] = -1;
 			if (isset($prefix['InlineText'.$row[3]])) {$pres[] = $prefix['InlineText'.$row[3]];} else {$pres[] = '';}
-			if ($orderby==3) {$courseorder[] = ($itemscourseorder['InlineText'.$row[3]] ?? PHP_INT_MAX);}
+			if ($orderby==3) {$courseorder[] = $itemscourseorder['InlineText'.$row[3]];}
 		}
 	}
 	if ($filter=='all' || $filter=='linkedtext') {
@@ -631,7 +620,7 @@ if ($overwriteBody==1) {
 			$avails[] = $row[4];
 			$LPcutoffs[] = -1;
 			if (isset($prefix['LinkedText'.$row[3]])) {$pres[] = $prefix['LinkedText'.$row[3]];} else {$pres[] = '';}
-			if ($orderby==3) {$courseorder[] = ($itemscourseorder['LinkedText'.$row[3]] ?? PHP_INT_MAX);}
+			if ($orderby==3) {$courseorder[] = $itemscourseorder['LinkedText'.$row[3]];}
 		}
 	}
 	if ($filter=='all' || $filter=='forums') {
@@ -649,7 +638,7 @@ if ($overwriteBody==1) {
 			$avails[] = $row[4];
 			$LPcutoffs[] = -1;
 			if (isset($prefix['Forum'.$row[3]])) {$pres[] = $prefix['Forum'.$row[3]];} else {$pres[] = '';}
-			if ($orderby==3) {$courseorder[] = ($itemscourseorder['Forum'.$row[3]] ?? PHP_INT_MAX);}
+			if ($orderby==3) {$courseorder[] = $itemscourseorder['Forum'.$row[3]];}
 		}
 	}
 	if ($filter=='all' || $filter=='wikis') {
@@ -666,7 +655,7 @@ if ($overwriteBody==1) {
 			$avails[] = $row[4];
 			$LPcutoffs[] = -1;
 			if (isset($prefix['Wiki'.$row[3]])) {$pres[] = $prefix['Wiki'.$row[3]];} else {$pres[] = '';}
-			if ($orderby==3) {$courseorder[] = ($itemscourseorder['Wiki'.$row[3]] ?? PHP_INT_MAX);}
+			if ($orderby==3) {$courseorder[] = $itemscourseorder['Wiki'.$row[3]];}
 		}
 	}
 	if ($filter=='all' || $filter=='blocks') {
@@ -680,7 +669,7 @@ if ($overwriteBody==1) {
 				if (is_array($item)) {
 					$ids[] = $parent.'-'.($k+1).'-'.$item['id'];
 					$types[] = "Block";
-					if ($orderby==3) {$courseorder[] = ($itemscourseorder['Block'.$parent.'-'.($k+1)] ?? PHP_INT_MAX);}
+					if ($orderby==3) {$courseorder[] = $itemscourseorder['Block'.$parent.'-'.($k+1)];}
 					$names[] = $item['name'];
 					$startdates[] = $item['startdate'];
 					$enddates[] = $item['enddate'];
@@ -689,7 +678,7 @@ if ($overwriteBody==1) {
 					$LPcutoffs[] = -1;
 					$fpdates[] = -1; $frdates[] = -1;
 					if (isset($prefix['Block'.$parent.'-'.($k+1)])) {$pres[] = $prefix['Block'.$parent.'-'.($k+1)];} else {$pres[] = '';}
-					if (!empty($item['items']) && is_array($item['items'])) {
+					if (count($item['items'])>0) {
 						getblockinfo($item['items'],$parent.'-'.($k+1));
 					}
 				}

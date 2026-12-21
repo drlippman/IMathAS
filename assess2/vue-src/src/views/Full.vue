@@ -34,10 +34,6 @@
         :active = "showTexts"
         :html = "intro"
       />
-      <feedback 
-        :active = "showTexts"
-        qn = "general"
-      />
 
       <div
         v-for="curqn in questionArray" :key="curqn"
@@ -52,10 +48,6 @@
           :active = "showTexts"
         />
         <full-question-header :qn = "curqn" />
-        <feedback 
-          :active = "showTexts"
-          :qn = "curqn"
-        />
         <question
           :qn="curqn"
           active="true"
@@ -72,10 +64,6 @@
         :active = "showTexts"
       />
     </div>
-    <showwork-single 
-      showheader="true"
-      v-if="showSingleShowwork" 
-    />
     <p v-if = "showSubmit">
       <button
         type = "button"
@@ -94,8 +82,6 @@ import FullQuestionHeader from '@/components/FullQuestionHeader.vue';
 import Question from '@/components/question/Question.vue';
 import InterQuestionTextList from '@/components/InterQuestionTextList.vue';
 import IntroText from '@/components/IntroText.vue';
-import Feedback from '@/components/Feedback.vue';
-import ShowworkSingle from '@/components/ShowworkSingle.vue';
 import { store, actions } from '@/basicstore';
 
 export default {
@@ -110,9 +96,7 @@ export default {
     AssessHeader,
     FullQuestionHeader,
     InterQuestionTextList,
-    IntroText,
-    Feedback,
-    ShowworkSingle
+    IntroText
   },
   computed: {
     intro () {
@@ -152,10 +136,6 @@ export default {
     },
     questionsLink () {
       return '../course/addquestions2.php?aid=' + store.aid + '&cid=' + store.cid;
-    },
-    showSingleShowwork () {
-      return ((store.assessInfo.singleshowwork & 8) &&  // single showwork
-              (store.assessInfo.singleshowwork & 1));   // during
     }
   },
   methods: {

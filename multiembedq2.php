@@ -30,10 +30,6 @@ if (isset($_POST['state'])) {
     $QS = $_GET;
 }
 
-if (!isset($QS['id'])) {
-    echo 'Need to supply id';
-    exit;
-}
 if (!is_array($QS['id'])) {
     $QS['id'] = explode('-', $QS['id']);
 }
@@ -84,30 +80,9 @@ $eqnhelper = 4;
 $useeqnhelper = 4;
 $showtips = 2;
 
-// load question data, dropping questions that don't exist or aren't shared
-$QS['id'] = array_values($QS['id']);
-$ph = Sanitize::generateQueryPlaceholders($QS['id']);
-$stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id IN ($ph)");
-$stm->execute($QS['id']);
-$qsdata = array();
-while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-    if ($row['userights'] == 0 || $row['deleted'] > 0) { continue; }
-    $qsdata[$row['id']] = $row;
-}
-if (!isset($_POST['state'])) {
-    // with a signed state, the ids must stay aligned with the state arrays
-    $QS['id'] = array_values(array_filter($QS['id'], function ($id) use ($qsdata) {
-        return isset($qsdata[$id]);
-    }));
-    if (empty($QS['id'])) {
-        echo 'No accessible questions found';
-        exit;
-    }
-}
-
 $numq = count($QS['id']);
 
-$a2= new AssessStandalone($DBH);
+$a2 = new AssessStandalone($DBH);
 
 if (isset($_POST['state'])) {
     $state = json_decode(json_encode(JWT::decode($_POST['state'], $statesecret)), true);
@@ -213,7 +188,11 @@ if (isset($_POST['toscoreqn'])) {
     }
     $qsid = $QS['id'][$qn];
 
-    $a2->setQuestionData($qsid, $qsdata[$qsid]);
+    // load question data
+    $stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id=:id");
+    $stm->execute(array(':id' => $qsid));
+    $line = $stm->fetch(PDO::FETCH_ASSOC);
+    $a2->setQuestionData($qsid, $line);
 
     $res = $a2->scoreQuestion($qn, $parts_to_score);
     $jwtcontents = array(
@@ -248,7 +227,11 @@ if (isset($_POST['toscoreqn'])) {
     $state['useda11yalt'][$qn] = false;
     $a2->setState($state);
     
-    $a2->setQuestionData($qsid, $qsdata[$qsid]);
+    // load question data
+    $stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id=:id");
+    $stm->execute(array(':id' => $qsid));
+    $line = $stm->fetch(PDO::FETCH_ASSOC);
+    $a2->setQuestionData($qsid, $line);
     $disp = $a2->displayQuestion($qn);
     if ($disp['useda11yalt'] != $state['useda11yalt'][$qn]) {
         $state['useda11yalt'][$qn] = $disp['useda11yalt'];
@@ -262,7 +245,15 @@ if (isset($_POST['toscoreqn'])) {
     exit;
 }
 
-// load/set state
+// load question data and load/set state
+$ph = Sanitize::generateQueryPlaceholders($QS['id']);
+$stm = $DBH->prepare("SELECT * FROM imas_questionset WHERE id IN ($ph)");
+$stm->execute($QS['id']);
+$qsdata = array();
+while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+    $qsdata[$row['id']] = $row;
+}
+
 $disps = array();
 
 for ($qn=0; $qn < $numq; $qn++) {
@@ -291,7 +282,7 @@ if (isset($_GET['theme'])) {
 
 $placeinhead = '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/assess2/vue/css/style.css?v=' . $lastvueupdate . '" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/assess2/print.css?v=' . $lastvueupdate . '" media="print">';
-$placeinhead .= '<script src="' . $staticroot . '/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
+$placeinhead .= '<script src="' . $staticroot . '/mathquill/mathquill.min.js?v=051926" type="text/javascript"></script>';
 if (!empty($CFG['assess2-use-vue-dev'])) {
     $placeinhead .= '<script src="' . $staticroot . '/javascript/drawing.js?v=041920" type="text/javascript"></script>';
     $placeinhead .= '<script src="' . $staticroot . '/javascript/AMhelpers2.js?v=052120" type="text/javascript"></script>';
@@ -304,8 +295,8 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
 }
 
 $placeinhead .= '<script src="' . $staticroot . '/javascript/assess2supp.js?v=092224" type="text/javascript"></script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=070726">
-  <link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=032826">
+  <link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mqeditor.css?v=020226">';
 
 // setup resize message sender
 $placeinhead .= '<script type="text/javascript">
@@ -390,7 +381,7 @@ echo '<a href="embedq2prefs.php" target="_blank" class="sr-only">'._('Edit displ
 
 echo '<div><ul id="errorslist" style="display:none" class="small"></ul></div>';
 for ($qn=0; $qn < $numq; $qn++) {
-    echo '<div class="questionwrap skipmathrender">';
+    echo '<div class="questionwrap">';
     if (!$state['jssubmit']) {
         echo '<div id="results'.$qn.'"></div>';
     }

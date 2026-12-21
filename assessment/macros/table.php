@@ -7,8 +7,7 @@ array_push(
     'showarrays',
     'showrecttable',
     'horizshowarrays',
-    'showdataarray',
-    'addcopytablebutton'
+    'showdataarray'
 );
 
 function showarrays() {
@@ -102,11 +101,7 @@ function showarrays() {
                 $out .= '<td>';
             }
             if (isset($alist[2 * $i + 1][$j])) {
-                if (is_float($alist[2 * $i + 1][$j]) && is_nan($alist[2 * $i + 1][$j])) {
-                    $out .= _('Undefined');
-                } else {
-                    $out .= $alist[2 * $i + 1][$j];
-                }
+                $out .= $alist[2 * $i + 1][$j];
             }
 
             $out .= "</td>";
@@ -164,12 +159,7 @@ function showrecttable($m, $clabel, $rlabel, $opts = '') {
             } else {
                 $out .= '<td>';
             }
-            if (is_float($m[$j][$i]) && is_nan($m[$j][$i])) {
-                $out .= _('Undefined');
-            } else {
-                $out .= $m[$j][$i];
-            } 
-            $out .= '</td>';
+            $out .= $m[$j][$i] . '</td>';
         }
         $out .= "</tr>";
     }
@@ -334,14 +324,4 @@ function showdataarray($a, $n = 1, $opts = null) {
         $out .= '</tbody></table>';
     }
     return $out;
-}
-
-function addcopytablebutton($table, $btntext = '') {
-  if ($btntext === '') {
-    $btntext = _('Copy to clipboard');
-  }
-  return '<div class="copytablewrap">' . $table . '<div>'
-    . '<button type="button" class="copytablebtn" data-copied="'
-    . Sanitize::encodeStringForDisplay(_('Copied!')) . '">'
-    . Sanitize::encodeStringForDisplay($btntext) . '</button></div></div>';
 }

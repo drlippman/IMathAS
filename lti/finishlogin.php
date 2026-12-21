@@ -48,20 +48,14 @@ if ($localuserid === false) {
     $role=='Instructor'
   )) {
     // check login
-    require_once '../includes/loginlimit.php';
-    $stm = $DBH->prepare('SELECT password,id,groupid,mfa,jsondata FROM imas_users WHERE SID=:sid');
+    $stm = $DBH->prepare('SELECT password,id,groupid,mfa FROM imas_users WHERE SID=:sid');
     $stm->execute(array(':sid'=>$_POST['curSID']));
-    $row = $stm->fetch(PDO::FETCH_NUM);
-    if ($row === false) {
+    if ($stm->rowCount()==0) {
       $err = _('Existing username or password is not valid');
     } else {
-      list($realpw,$tmpuserid,$tmpgroupid,$mfadata,$jsondata) = $row;
-      if (login_isBlocked($jsondata)) {
-        $err = _('Too many invalid logins - please wait a minute before trying again, or use the forgot password link to reset your password');
-        unset($tmpuserid);
-      } else if (password_verify($_POST['curPW'],$realpw)) {
+      list($realpw,$tmpuserid,$tmpgroupid,$mfadata) = $stm->fetch(PDO::FETCH_NUM);
+      if (password_verify($_POST['curPW'],$realpw)) {
         // valid login
-        login_resetFailures($tmpuserid, $jsondata);
         if ($mfadata !== '') {
             $mfadata = json_decode($mfadata, true);
             if (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all') {
@@ -84,9 +78,8 @@ if ($localuserid === false) {
         }
       } else {
         $err = _('Existing username or password is not valid');
-        login_recordFailure($tmpuserid, $jsondata);
-        if (isset($CFG['keep_loginlog'])) {
-            require_once __DIR__.'/../includes/LoginLogger.php';
+        if (isset($CFG['cloudwatch_loginlog'])) {
+            require_once __DIR__.'/../includes/CloudWatchLogger.php';
             addLoginLog('login_failure', $tmpuserid, [
                 'reason' => 'bad_pw',
                 'via' => 'LTI1.3',
@@ -103,27 +96,24 @@ if ($localuserid === false) {
     // create new account
     require_once __DIR__.'/../includes/newusercommon.php';
     $err = checkNewUserValidation();
-    if ($role == 'Learner' && studentTOSRequired() && empty($_POST['agree'])) {
-      $err .= '<p>' . _('You must agree to the Terms of Use to set up an account.') . '</p>';
-    }
 
     $groupid = 0;
     if ($role == 'Instructor') {
       $rights = isset($CFG['LTI']['instrrights']) ? $CFG['LTI']['instrrights'] : 40;
-      $groups = $db->get_groups($platform_id, $launch->get_deployment_id());
+      $groups = $this->db->get_groups($platform_id, $launch->get_deployment_id());
       if (count($groups)==1) {
         $groupid = $groups[0]['id'];
-      } else if (count($groups)>1 && in_array($_POST['groupid'] ?? '', array_column($groups, 'id'))) {
+      } else if (count($groups)>1 && in_array($_POST['groupid'], $groups)) {
         $groupid = intval($_POST['groupid']);
       } else {
-        $err .= _('Invalid group id');
+        $err = _('Invalid group id');
       }
     } else {
       $rights = 10;
     }
 
     if ($err == '') {
-      $localuserid = $db->create_user_account([
+      $localuserid = $db->create_user_account($DBH, [
         'SID' => $_POST['SID'],
         'pwhash' => password_hash($_POST['pw1'], PASSWORD_DEFAULT),
         'rights' => $rights,
@@ -137,10 +127,7 @@ if ($localuserid === false) {
   } else if ($role=='Learner') {
     // create no-direct-login student account
     $email = '';
-    require_once __DIR__.'/../includes/newusercommon.php';
-    if (studentTOSRequired() && empty($_POST['agree'])) {
-      $err = _('You must agree to the Terms of Use to set up an account.');
-    } else if (!empty($_POST['firstname'])) {
+    if (!empty($_POST['firstname'])) {
       $firstname = $_POST['firstname'];
       $lastname = $_POST['lastname'];
     } else if ($name = parse_name_from_launch($launch->get_launch_data())) {
@@ -189,12 +176,9 @@ if (isset($_SESSION['userid']) && $_SESSION['userid'] != $localuserid) {
   $_SESSION = [];
 } 
 if (!isset($_SESSION['userid'])) {
-  // new login; issue a new session id so a pre-login session id can't be reused
-  session_regenerate_id(true);
-  // identity here is asserted by the LMS, not by password/MFA; see validate.php
-  $_SESSION['is_lti_login'] = true;
-  if (isset($CFG['keep_loginlog'])) {
-      require_once __DIR__.'/../includes/LoginLogger.php';
+  // new login
+  if (isset($CFG['cloudwatch_loginlog'])) {
+      require_once __DIR__.'/../includes/CloudWatchLogger.php';
       addLoginLog('login_success', $localuserid, [
           'via' => 'LTI1.3',
           'ltiuser' => [$ltiuserid, $platform_id]

@@ -163,7 +163,7 @@ class FunctionExpressionAnswerBox implements AnswerBox
         }
 
         if ($answer !== '' && !is_array($answer) && !$isConditional) {
-            if ($nosolntype > 0 || $answer === 'DNE') {
+            if ($nosolntype > 0) {
                 $sa = $answer;
             } else {
                 if ($GLOBALS['myrights'] > 10 && strpos($answer, '|') !== false) {

@@ -3,7 +3,6 @@
 //(c) 2006 David Lippman
 
 /*** master php includes *******/
-$init_csrfp_scope = 'question';
 require_once "../init.php";
 require_once '../assess2/AssessStandalone.php';
 
@@ -87,7 +86,7 @@ if ($myrights<20) {
         //first, try to undelete the unassigned library item for any question with no undeleted library items
         $query = "UPDATE imas_library_items AS ili JOIN (SELECT qsetid FROM imas_library_items GROUP BY qsetid HAVING min(deleted)=1) AS tofix ON ili.qsetid=tofix.qsetid ";
         $query .= "JOIN imas_questionset AS iq ON ili.qsetid=iq.id ";
-        $query .= "SET ili.deleted=0,ili.lastmoddate=".time()." WHERE ili.libid=0 AND iq.deleted=0";
+        $query .= "SET ili.deleted=0 WHERE ili.libid=0 AND iq.deleted=0";
         $stm = $DBH->query($query);
         
         //if any still have no undeleted library items, then they must not have an unassigned entry to undelete, so add it
@@ -104,7 +103,7 @@ if ($myrights<20) {
 	} else {
 		$onlychk = 0;
 	}
-  	$qsetid = Sanitize::onlyInt($_GET['qsetid'] ?? 0);
+  	$qsetid = Sanitize::onlyInt($_GET['qsetid']);
 	if (empty($qsetid)) {
 		echo 'Missing qsetid';
 		exit;
@@ -168,8 +167,7 @@ if ($myrights<20) {
       'scorenonzero' => array(($qn+1) => -1),
       'scoreiscorrect' => array(($qn+1) => -1),
       'partattemptn' => array($qn => array()),
-      'rawscores' => array($qn => array()),
-	  'useda11yalt' => array($qn => false)
+      'rawscores' => array($qn => array())
     );
   }
   $a2->setState($state);
@@ -257,7 +255,7 @@ if ($myrights<20) {
 		SELECT l.id, l.name, l.parent, a.depth + 1, a.root_libid
 		FROM imas_libraries l
 		INNER JOIN ancestors a ON l.id = a.parent
-		WHERE a.parent != 0 AND a.depth < 20
+		WHERE a.parent != 0
 		),
 		breadcrumbs AS (
 		SELECT root_libid AS libid,
@@ -291,7 +289,7 @@ $useeqnhelper = $eqnhelper ?? 0;
 $placeinhead = '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 if (!empty($CFG['assess2-use-vue-dev'])) {
-  $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
+  $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=051926" type="text/javascript"></script>';
   $placeinhead .= '<script src="'.$staticroot.'/javascript/drawing.js?v=041920" type="text/javascript"></script>';
   $placeinhead .= '<script src="'.$staticroot.'/javascript/AMhelpers2.js?v=071122" type="text/javascript"></script>';
   $placeinhead .= '<script src="'.$staticroot.'/javascript/eqntips.js?v=041920" type="text/javascript"></script>';
@@ -299,13 +297,13 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
   $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqeditor.js?v=021121" type="text/javascript"></script>';
   $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqedlayout.js?v=071122" type="text/javascript"></script>';
 } else {
-  $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
+  $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=051926" type="text/javascript"></script>';
   $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
 }
 
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2supp.js?v=041522" type="text/javascript"></script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=070726">
-  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=032826">
+  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v=020226">';
 $placeinhead .= '<style>form > hr { border: 0; border-bottom: 1px solid #ddd;}</style>';
 $placeinhead .= '<script>
   function loadNewVersion() {
@@ -555,11 +553,6 @@ if ($overwriteBody==1) {
     'showallparts' => ($hasSeqParts && !empty($_GET['showallparts'])),
     'showteachernotes' => true
   ]);
-  //update useda11yalt if changed
-  if ($disp['useda11yalt'] != $state['useda11yalt'][$qn]) {
-	$state['useda11yalt'][$qn] = $disp['useda11yalt'];
-	$a2->setState($state);
-  }
   $gentime = microtime(true) - $starttime;
   if (isset($_SESSION['userprefs']['useeqed']) && $_SESSION['userprefs']['useeqed'] == 0) {
       $disp['jsparams']['noMQ'] = true;
@@ -571,7 +564,7 @@ if ($overwriteBody==1) {
     }
     echo '</ul>';
   }
-  echo '<div class="questionpane skipmathrender">';
+  echo '<div class="questionpane">';
   echo '<div class="question" id="questionwrap'.$qn.'">';
   echo $disp['html'];
   echo '</div></div>';

@@ -50,7 +50,7 @@ function getvideoid($url) {
 
 // temp store so we don't scan the same video twice in one script
 $youtubeCaptionDatastore = [];
-function getCaptionDataByVidId($vidid, $fallback = false) {
+function getCaptionDataByVidId($vidid) {
     global $CFG, $DBH, $youtubeCaptionDatastore;
     
     if (isset($youtubeCaptionDatastore[$vidid])) {
@@ -69,7 +69,7 @@ function getCaptionDataByVidId($vidid, $fallback = false) {
             if (function_exists('http_get_last_response_headers')) {
                 $http_response_header = http_get_last_response_headers(); // PHP 8.4+
             }
-            $code = explode(' ', $http_response_header[0] ?? '')[1] ?? '';
+            $code = explode(' ', $http_response_header[0])[1];
             if ($code == '404') {
                 $query = "INSERT INTO imas_captiondata (vidid, captioned, status, lastchg) VALUES (?,0,3,?) ";
                 $query .= "ON DUPLICATE KEY UPDATE status=IF(status=0 OR status=3,VALUES(status),status),";
@@ -77,15 +77,6 @@ function getCaptionDataByVidId($vidid, $fallback = false) {
                 $query .= "captioned=IF(status=0 OR status=3,VALUES(captioned),captioned)";
                 $novid = $DBH->prepare($query);
                 $novid->execute([$vidid, time()]);
-                if ($fallback) {
-                    $stm = $DBH->prepare("SELECT captioned,status FROM imas_captiondata WHERE vidid=?");
-                    $stm->execute([$vidid]);
-                    $row = $stm->fetch(PDO::FETCH_ASSOC);
-                    if ($row && ($row['status'] == 1 || $row['status'] == 2)) {
-                        $youtubeCaptionDatastore[$vidid] = (int)$row['captioned'];
-                        return (int)$row['captioned'];
-                    }
-                }
                 return '404';
             }
             return false;

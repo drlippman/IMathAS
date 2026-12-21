@@ -32,7 +32,7 @@ class DrawingScorePart implements ScorePart
 
         $defaultreltol = .0015;
 
-        $optionkeys = ['overridescore', 'grid', 'snaptogrid', 'answerformat', 'scoremethod', 'reltolerance', 'abstolerance'];
+        $optionkeys = ['grid', 'snaptogrid', 'answerformat', 'scoremethod', 'reltolerance', 'abstolerance'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
         }
@@ -53,9 +53,6 @@ class DrawingScorePart implements ScorePart
 
         if ($multi) { $qn = ($qn+1)*1000+$partnum; }
         $scorePartResult->setLastAnswerAsGiven($givenans);
-        if (isset($overridescore) && is_numeric($overridescore)) {
-            return $scorePartResult;
-        }
 
         if ($givenans=='') {
             $scorePartResult->setRawScore(0);
@@ -92,8 +89,8 @@ class DrawingScorePart implements ScorePart
                 if ($grid[$i]!='') {
                     if (strpos($grid[$i],':')!==false) {
                         $pts = explode(':',$grid[$i]);
-                        for ($k=0; $k<min(2,count($pts));$k++) {
-                            $pts[$k] = evalbasic($pts[$k],true);
+                        foreach ($pts as $k=>$v) {
+                            $pts[$k] = evalbasic($v,true);
                         }
                         $settings[$i] = implode(':',$pts);
                     } else {
@@ -305,10 +302,6 @@ class DrawingScorePart implements ScorePart
             $ansrats = array();
             $ansellipses = array();
             $anshyperbolas = array();
-            $ansrects = array();
-            $anstrapapprox = array();
-            $anstriangles = array();
-            $anssquares = array();
             $epsilon = ($settings[1]-$settings[0])/499;
             $x0 = $settings[0] - 3*$epsilon;
             $x1 = 1/4*$settings[1] + 3/4*$settings[0] - $epsilon;
@@ -355,17 +348,13 @@ class DrawingScorePart implements ScorePart
                 //curves: function
                 //    function, xmin, xmax
                 //dot:  x,y
-                //  x,y,"closed" or "open" or "triangle" or "square"
+                //  x,y,"closed" or "open"
                 //form: function, color, xmin, xmax, startmaker, endmarker
-                if (count($function)==2 || (count($function)==3 && in_array($function[2], ['open','closed','triangle','square']))) { //is dot
+                if (count($function)==2 || (count($function)==3 && ($function[2]=='open' || $function[2]=='closed'))) { //is dot
                     $pixx = (evalbasic($function[0],true) - $settings[0])*$pixelsperx + $imgborder;
                     $pixy = $settings[7] - (evalbasic($function[1],true)-$settings[2])*$pixelspery - $imgborder;
                     if (count($function)==2 || $function[2]=='closed') {
                         $ansdots[$key] = array($pixx,$pixy);
-                    } else if ($function[2]=='triangle') {
-                        $anstriangles[$key] = array($pixx,$pixy);
-                    } else if ($function[2]=='square') {
-                        $anssquares[$key] = array($pixx,$pixy);
                     } else {
                         $ansodots[$key] = array($pixx,$pixy);
                     }
@@ -381,22 +370,6 @@ class DrawingScorePart implements ScorePart
                     $ansellipses[$key] = array(($function[1] - $settings[0])*$pixelsperx + $imgborder,$settings[7] - ($function[2]-$settings[2])*$pixelspery - $imgborder,$function[3]*$pixelsperx,$function[3]*$pixelspery);
                 } else if ($function[0]=='ellipse') {  //form ellipse,x_center,y_center,x_radius,y_radius
                     $ansellipses[$key] = array(($function[1] - $settings[0])*$pixelsperx + $imgborder,$settings[7] - ($function[2]-$settings[2])*$pixelspery - $imgborder,abs($function[3]*$pixelsperx),abs($function[4]*$pixelspery));
-                } else if ($function[0]=='rect') {  //form rect,x1,y1,x2,y2 (opposite corners, any order)
-                    $rx1 = $xtopix(evalbasic($function[1],true));
-                    $ry1 = $ytopix(evalbasic($function[2],true));
-                    $rx2 = $xtopix(evalbasic($function[3],true));
-                    $ry2 = $ytopix(evalbasic($function[4],true));
-                    $ansrects[$key] = array(min($rx1,$rx2), min($ry1,$ry2), max($rx1,$rx2), max($ry1,$ry2));
-                } else if ($function[0]=='trapapprox') {  //form trapapprox,x1,y1,x2,y2 (top points, any order)
-                    $tx1 = $xtopix(evalbasic($function[1],true));
-                    $ty1 = $ytopix(evalbasic($function[2],true));
-                    $tx2 = $xtopix(evalbasic($function[3],true));
-                    $ty2 = $ytopix(evalbasic($function[4],true));
-                    if ($tx1 <= $tx2) {
-                        $anstrapapprox[$key] = array($tx1, $ty1, $tx2, $ty2);
-                    } else {
-                        $anstrapapprox[$key] = array($tx2, $ty2, $tx1, $ty1);
-                    }
                 } else if ($function[0]=='verthyperbola') {  //form verthyperbola,x_center,y_center,horiz "radius",vert "radius"
                     $anshyperbolas[$key] = array(($function[1] - $settings[0])*$pixelsperx + $imgborder,$settings[7] - ($function[2]-$settings[2])*$pixelspery - $imgborder,abs($function[4]*$pixelspery),abs($function[3]*$pixelsperx),'vert');
                 } else if ($function[0]=='horizhyperbola') {  //form verthyperbola,x_center,y_center,horiz "radius",vert "radius"
@@ -838,25 +811,14 @@ class DrawingScorePart implements ScorePart
             $rats = array();
             $ellipses = array();
             $hyperbolas = array();
-            $rects = array();
-            $trapapprox = array();
             $cubics = array();
             $cuberoots = array();
-            $markers = array('4.1'=>array(), '4.2'=>array());
             if ($tplines=='') {
                 $tplines = array();
             } else {
                 $tplines = explode('),(', substr($tplines,1,strlen($tplines)-2));
                 foreach ($tplines as $k=>$val) {
                     $pts = array_map('floatval', explode(',',$val));
-                    if ($pts[0]==4.1 || $pts[0]==4.2) {
-                        //single point markers: 4.1 solid triangle, 4.2 solid square
-                        if (count($pts)>2) {
-                            $markers[(string)$pts[0]][] = array($pts[1],$pts[2]);
-                        }
-                        unset($tplines[$k]);
-                        continue;
-                    }
                     if ($pts[1]==$pts[3] && $pts[2]==$pts[4] && $pts[0]!==5.4) {
                       //the points are the same; skip it except for vectors
                       unset($tplines[$k]);
@@ -968,16 +930,6 @@ class DrawingScorePart implements ScorePart
                     } else if ($pts[0]==7.5) {
                         //horiz hyperbola
                         $hyperbolas[] = array($pts[1],$pts[2],abs($pts[3]-$pts[1]),abs($pts[4]-$pts[2]),'horiz');
-                    } else if ($pts[0]==5.9) {
-                        //rectangle - normalize corners so draw order doesn't matter
-                        $rects[] = array(min($pts[1],$pts[3]), min($pts[2],$pts[4]), max($pts[1],$pts[3]), max($pts[2],$pts[4]));
-                    } else if ($pts[0]==5.8) {
-                        //trapezoid approx - order top points by x, keeping y's attached
-                        if ($pts[1] <= $pts[3]) {
-                            $trapapprox[] = array($pts[1], $pts[2], $pts[3], $pts[4]);
-                        } else {
-                            $trapapprox[] = array($pts[3], $pts[4], $pts[1], $pts[2]);
-                        }
                     } else if ($pts[0]==8) {
                         //abs
                         if ($pts[1]==$pts[3]) {
@@ -1094,7 +1046,6 @@ class DrawingScorePart implements ScorePart
             }
 
             $scores = array(array(), array());
-            $dupstoignore = 0;
 
             foreach ($ansdots as $key=>$ansdot) {
                 $scores[$scoretype[$key]][$key] = 0;
@@ -1115,23 +1066,10 @@ class DrawingScorePart implements ScorePart
                 }
             }
 
-            foreach (['4.1'=>$anstriangles, '4.2'=>$anssquares] as $mtype=>$ansmarkers) {
-                foreach ($ansmarkers as $key=>$ansmarker) {
-                    $scores[$scoretype[$key]][$key] = 0;
-                    foreach ($markers[$mtype] as $marker) {
-                        if (($marker[0]-$ansmarker[0])*($marker[0]-$ansmarker[0]) + ($marker[1]-$ansmarker[1])*($marker[1]-$ansmarker[1]) <= 25*max(1,$reltolerance)) {
-                            $scores[$scoretype[$key]][$key] = 1;
-                            break;
-                        }
-                    }
-                }
-            }
-
             $deftol = .1;
             $defpttol = 5;
 
             $usedline = [];
-            $linedups = [];
             foreach ($anslines as $key=>$ansline) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($lines); $i++) {
@@ -1162,21 +1100,13 @@ class DrawingScorePart implements ScorePart
                             continue;
                         }
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) { 
-                        $linedups[] = $i;
-                        $dupstoignore++; 
-                    } else { 
-                        $usedline[$i] = 1; 
-                        if (in_array($i, $linedups)) {
-                            $dupstoignore--;
-                        }
-                    }
+                    $usedline[$i] = 1;
                     $scores[$scoretype[$key]][$key] = 1;
+                    break;
                 }
             }
 
             $usedcirc = [];
-            $circdups = [];
             foreach ($anscircs as $key=>$anscirc) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($circs); $i++) {
@@ -1190,21 +1120,13 @@ class DrawingScorePart implements ScorePart
                     if (abs($anscirc[2]-$circs[$i][2])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $circdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedcirc[$i] = 1;
-                        if (in_array($i, $circdups)) {
-                            $dupstoignore--;
-                        }
-                    }
+                    $usedcirc[$i] = 1;
                     $scores[$scoretype[$key]][$key] = 1;
+                    break;
                 }
             }
 
             $usedellipse = [];
-            $ellipsedups = [];
             foreach ($ansellipses as $key=>$ansellipse) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($ellipses); $i++) {
@@ -1221,76 +1143,13 @@ class DrawingScorePart implements ScorePart
                     if (abs($ansellipse[3]-$ellipses[$i][3])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $ellipsedups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedellipse[$i] = 1;
-                        if (in_array($i, $ellipsedups)) {
-                            $dupstoignore--;
-                        }
-                    }
+                    $usedellipse[$i] = 1;
                     $scores[$scoretype[$key]][$key] = 1;
-                }
-            }
-
-            $usedrect = [];
-            $rectdups = [];
-            foreach ($ansrects as $key=>$ansrect) {
-                $scores[$scoretype[$key]][$key] = 0;
-                for ($i=0; $i<count($rects); $i++) {
-                    if (!empty($usedrect[$i])) { continue; }
-                    if (abs($ansrect[0]-$rects[$i][0])>$defpttol*$reltolerance) {
-                        continue;
-                    }
-                    if (abs($ansrect[1]-$rects[$i][1])>$defpttol*$reltolerance) {
-                        continue;
-                    }
-                    if (abs($ansrect[2]-$rects[$i][2])>$defpttol*$reltolerance) {
-                        continue;
-                    }
-                    if (abs($ansrect[3]-$rects[$i][3])>$defpttol*$reltolerance) {
-                        continue;
-                    }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $rectdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedrect[$i] = 1;
-                        if (in_array($i, $rectdups)) {
-                            $dupstoignore--;
-                        }
-                    }
-                    $scores[$scoretype[$key]][$key] = 1;
-                }
-            }
-
-            $usedtrap = [];
-            $trapdups = [];
-            foreach ($anstrapapprox as $key=>$anstrap) {
-                $scores[$scoretype[$key]][$key] = 0;
-                for ($i=0; $i<count($trapapprox); $i++) {
-                    if (!empty($usedtrap[$i])) { continue; }
-                    for ($j=0; $j<4; $j++) {
-                        if (abs($anstrap[$j]-$trapapprox[$i][$j])>$defpttol*$reltolerance) {
-                            continue 2;
-                        }
-                    }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $trapdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedtrap[$i] = 1;
-                        if (in_array($i, $trapdups)) {
-                            $dupstoignore--;
-                        }
-                    }
-                    $scores[$scoretype[$key]][$key] = 1;
+                    break;
                 }
             }
 
             $usedhyperbola = [];
-            $hyperboladups = [];
             foreach ($anshyperbolas as $key=>$anshyperbola) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($hyperbolas); $i++) {
@@ -1308,16 +1167,9 @@ class DrawingScorePart implements ScorePart
                     if (abs($anshyperbola[3]-$hyperbolas[$i][3])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $hyperboladups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedhyperbola[$i] = 1;
-                        if (in_array($i, $hyperboladups)) {
-                            $dupstoignore--;
-                        }
-                    }
+                    $usedhyperbola[$i] = 1;
                     $scores[$scoretype[$key]][$key] = 1;
+                    break;
                 }
             }
 
@@ -1491,7 +1343,6 @@ class DrawingScorePart implements ScorePart
             }
 
             $usedparab = [];
-            $parabdups = [];
             foreach ($ansparabs as $key=>$ansparab) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($parabs); $i++) {
@@ -1514,21 +1365,13 @@ class DrawingScorePart implements ScorePart
                             continue;
                         }
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $parabdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedparab[$i] = 1;
-                        if (in_array($i, $parabdups)) {
-                            $dupstoignore--;
-                        }
-                    }
+                    $usedparab[$i] = 1;
                     $scores[$scoretype[$key]][$key] = 1;
+                    break;
                 }
             }
 
             $usedhparab = [];
-            $hparabdups = [];
             foreach ($anshparabs as $key=>$ansparab) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($hparabs); $i++) {
@@ -1548,20 +1391,12 @@ class DrawingScorePart implements ScorePart
                             continue;
                         }
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $hparabdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedhparab[$i] = 1;
-                        if (in_array($i, $hparabdups)) {
-                            $dupstoignore--;
-                        }
-                    }
+                    $usedhparab[$i] = 1;
                     $scores[$scoretype[$key]][$key] = 1;
+                    break;
                 }
             }
             $usedcubic = [];
-            $cubicdups = [];
             foreach ($anscubics as $key=>$anscubic) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($cubics); $i++) {
@@ -1575,22 +1410,14 @@ class DrawingScorePart implements ScorePart
                     if (abs($anscubic[2]-$cubics[$i][2])/abs($anscubic[2]) > $deftol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $cubicdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedcubic[$i] = 1;
-                        if (in_array($i, $cubicdups)) {
-                            $dupstoignore--;
-                        }
-                    }
+                    $usedcubic[$i] = 1;
                     $scores[$scoretype[$key]][$key] = 1;
+                    break;
                 }
             }
             //print_r($anscuberoots);
             //print_r($cuberoots);
             $usedcuberoot = [];
-            $cuberootdups = [];
             foreach ($anscuberoots as $key=>$anscuberoot) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($cuberoots); $i++) {
@@ -1604,20 +1431,12 @@ class DrawingScorePart implements ScorePart
                     if (abs($anscuberoot[2]-$cuberoots[$i][2])/abs($anscuberoot[2]) > $deftol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $cuberootdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedcuberoot[$i] = 1;
-                        if (in_array($i, $cuberootdups)) {
-                            $dupstoignore--;
-                        }
-                    }
+                    $usedcuberoot[$i] = 1;
                     $scores[$scoretype[$key]][$key] = 1;
+                    break;
                 }
             }
             $usedsqrt = [];
-            $sqrtdups = [];
             foreach ($anssqrts as $key=>$anssqrt) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($sqrts); $i++) {
@@ -1634,20 +1453,12 @@ class DrawingScorePart implements ScorePart
                     if (abs($anssqrt[2]-$sqrts[$i][2])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $sqrtdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedsqrt[$i] = 1;
-                        if (in_array($i, $sqrtdups)) {
-                            $dupstoignore--;
-                        }
-                    }
+                    $usedsqrt[$i] = 1;
                     $scores[$scoretype[$key]][$key] = 1;
+                    break;
                 }
             }
             $usedrat = [];
-            $ratdups = [];
             foreach ($ansrats as $key=>$ansrat) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($rats); $i++) {
@@ -1661,20 +1472,12 @@ class DrawingScorePart implements ScorePart
                     if (sqrt(2)*abs($ansrat[2]-$rats[$i][2])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $ratdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedrat[$i] = 1;
-                        if (in_array($i, $ratdups)) {
-                            $dupstoignore--;
-                        }
-                    }
+                    $usedrat[$i] = 1;
                     $scores[$scoretype[$key]][$key] = 1;
+                    break;
                 }
             }
             $usedexp = [];
-            $expdups = [];
 
             foreach ($ansexps as $key=>$ansexp) {
                 $scores[$scoretype[$key]][$key] = 0;
@@ -1691,25 +1494,20 @@ class DrawingScorePart implements ScorePart
                     if (abs($ansexp[2]-$exps[$i][5])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    //check the point closer to the asymptote, regardless of entry order
-                    $pi = (abs($exps[$i][1]) <= abs($exps[$i][3])) ? 0 : 2;
-                    if (abs($ansexp[0]*safepow($ansexp[1],$exps[$i][$pi]) - $exps[$i][$pi+1]) >$defpttol*$reltolerance) {
+                    //check left point if base>1
+                    if ($ansexp[1]>1 && abs($ansexp[0]*safepow($ansexp[1],$exps[$i][0]) - $exps[$i][1]) >$defpttol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $expdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedexp[$i] = 1;
-                        if (in_array($i, $expdups)) {
-                            $dupstoignore--;
-                        }
+                    //check right point if base<=
+                    if ($ansexp[1]<=1 && abs($ansexp[0]*safepow($ansexp[1],$exps[$i][2]) - $exps[$i][3]) >$defpttol*$reltolerance) {
+                        continue;
                     }
+                    $usedexp[$i] = 1;
                     $scores[$scoretype[$key]][$key] = 1;
+                    break;
                 }
             }
             $usedlogs = [];
-            $logsdups = [];
             foreach ($anslogs as $key=>$anslog) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($logs); $i++) {
@@ -1722,25 +1520,20 @@ class DrawingScorePart implements ScorePart
                     if (abs($anslog[2]-$logs[$i][5])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    //check the point closer to the asymptote, regardless of entry order
-                    $pi = (abs($logs[$i][1]) <= abs($logs[$i][3])) ? 0 : 2;
-                    if (abs($anslog[0]*safepow($anslog[1],$logs[$i][$pi]) - $logs[$i][$pi+1]) >$defpttol*$reltolerance) {
+                    //check bottom point if base>1
+                    if ($anslog[1]>1 && abs($anslog[0]*safepow($anslog[1],$logs[$i][0]) - $logs[$i][1]) >$defpttol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $logsdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedlogs[$i] = 1;
-                        if (in_array($i, $logsdups)) {
-                            $dupstoignore--;
-                        }
+                    //check top point if base<=
+                    if ($anslog[1]<=1 && abs($anslog[0]*safepow($anslog[1],$logs[$i][2]) - $logs[$i][3]) >$defpttol*$reltolerance) {
+                        continue;
                     }
+                    $usedlogs[$i] = 1;
                     $scores[$scoretype[$key]][$key] = 1;
+                    break;
                 }
             }
             $usedcos = [];
-            $cosdups = [];
             foreach ($anscoss as $key=>$anscos) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($coss); $i++) {
@@ -1763,20 +1556,12 @@ class DrawingScorePart implements ScorePart
                     if (abs($anscos[3]-$coss[$i][3])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $cosdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedcos[$i] = 1;
-                        if (in_array($i, $cosdups)) {
-                            $dupstoignore--;
-                        }
-                    }
                     $scores[$scoretype[$key]][$key] = 1;
+                    $usedcos[$i] = 1;
+                    break;
                 }
             }
             $usedsec = [];
-            $secdups = [];
             foreach ($anssecs as $key=>$anssec) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($secs); $i++) {
@@ -1799,20 +1584,12 @@ class DrawingScorePart implements ScorePart
                     if (abs($anssec[3]-$secs[$i][3])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $secdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedsec[$i] = 1;
-                        if (in_array($i, $secdups)) {
-                            $dupstoignore--;
-                        }
-                    }
                     $scores[$scoretype[$key]][$key] = 1;
+                    $usedsec[$i] = 1;
+                    break;
                 }
             }
             $usedtan = [];
-            $tandups = [];
             foreach ($anstans as $key=>$atan) {
                 $period = 4*($atan[2]-$atan[0]);
                 $scores[$scoretype[$key]][$key] = 0;
@@ -1836,20 +1613,12 @@ class DrawingScorePart implements ScorePart
                     if (abs($atan[3]-$tans[$i][3])>$defpttol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $tandups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedtan[$i] = 1;
-                        if (in_array($i, $tandups)) {
-                            $dupstoignore--;
-                        }
-                    }
                     $scores[$scoretype[$key]][$key] = 1;
+                    $usedtan[$i] = 1;
+                    break;
                 }
             }
             $usedabs = [];
-            $absdups = [];
             foreach ($ansabs as $key=>$aabs) {
                 $scores[$scoretype[$key]][$key] = 0;
                 for ($i=0; $i<count($abs); $i++) {
@@ -1865,21 +1634,13 @@ class DrawingScorePart implements ScorePart
                     if (abs($aabs[2]-$abs[$i][2])/(abs($aabs[2])+$toladj)>$deftol*$reltolerance) {
                         continue;
                     }
-                    if ($scores[$scoretype[$key]][$key] == 1) {
-                        $absdups[] = $i;
-                        $dupstoignore++;
-                    } else {
-                        $usedabs[$i] = 1;
-                        if (in_array($i, $absdups)) {
-                            $dupstoignore--;
-                        }
-                    }
                     $scores[$scoretype[$key]][$key] = 1;
+                    $usedabs[$i] = 1;
+                    break;
                 }
             }
             //extra stuff is total count of drawn items - # of scored items - # of correct optional items
-            $numstuff = count($tplines)+count($dots)+count($odots)+count($markers['4.1'])+count($markers['4.2']);
-            $extrastuffpenalty = max(($numstuff-count($scores[0])-array_sum($scores[1])-$dupstoignore)/(max(count($scores[0]),$numstuff)),0);
+            $extrastuffpenalty = max((count($tplines)+count($dots)+count($odots)-count($scores[0])-array_sum($scores[1]))/(max(count($scores[0]),count($tplines)+count($dots)+count($odots))),0);
             // don't need optional scores anymore
             $scores = $scores[0];
         } else if ($answerformat[0]=="inequality") {
@@ -2161,6 +1922,7 @@ class DrawingScorePart implements ScorePart
                     if ($lines[$k][0] < 1) { $lines[$k][0] = 1; }
                     if ($lines[$k][1] > $settings[6]-1) { $lines[$k][1] = $settings[6]-1; }
                 }
+                
                 $newlines = array($lines[0]);
                 for ($i=1;$i<count($lines);$i++) {
                     $overlap = -1;
@@ -2186,7 +1948,6 @@ class DrawingScorePart implements ScorePart
                         $newlines = array_values($newlines);
                     }
                 }
-                $lines = $newlines;
             }
             $defpttol = 5;
             if ($dots=='') {
@@ -2324,10 +2085,8 @@ class DrawingScorePart implements ScorePart
                     $x = $k*$step;
                     $coordx = ($x - $imgborder)/$pixelsperx + $settings[0]+1E-10;
                     $coordy = $func(['x'=>$coordx]);
-                    $coordypix = $settings[7] - ($coordy-$settings[2])*$pixelspery - $imgborder;
-                    // same bounds test (with tolerance) as used for the student's drawn points
-                    if ($coordypix>$imgborder-1e-6 && $coordypix<($settings[7]-$imgborder+1e-6)) {
-                        $anslines[$key][$k] = $coordypix;
+                    if ($coordy>$settings[2] && $coordy<$settings[3]) {
+                        $anslines[$key][$k] = $settings[7] - ($coordy-$settings[2])*$pixelspery - $imgborder;
                         if (!isset($anslineptcnt[$k])) {
                             $anslineptcnt[$k] =1;
                         } else {
@@ -2385,9 +2144,7 @@ class DrawingScorePart implements ScorePart
                         if (!isset($linedata[$k])) { $linedata[$k] = []; }
                         $x = $k*$step;
                         $y = round($line[$i-1][1] + $m*($x-$line[$i-1][0]),10);
-                        // tolerance so a point exactly on the grid edge counts as inside,
-                        // matching how the answer points are sampled above
-                        if ($y>$imgborder-1e-6 && $y<($settings[7]-$imgborder+1e-6)) {
+                        if ($y>$imgborder && $y<($settings[7]-$imgborder)) {
                             if ($scoremethod != 'ignoreoverlap' || !in_array($y,$linedata[$k])) {
                                 $linedata[$k][] = $y;
                                 $totinterp++;

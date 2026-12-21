@@ -13,23 +13,15 @@ class IMathASLTIOAuthDataStore extends OAuthDataStore {
         if (isset($GLOBALS['LTImode']) && $GLOBALS['LTImode']=="consumer") {
         	$stm = $DBH->prepare("SELECT secret FROM imas_external_tools WHERE ltikey=:ltikey");
         	$stm->execute(array(':ltikey'=>$consumer_key));
-          $secret = $stm->fetchColumn(0);
-        	if ($secret === false) {
+        	if ($stm->rowCount()==0) {
         		return NULL;
         	}
+          $secret = $stm->fetchColumn(0);
         	$consumer = new OAuthConsumer($consumer_key,$secret);
 		      return $consumer;
         }
 
       	$keyparts = explode('_',$consumer_key);
-
-      	if (in_array($keyparts[0], ['cid','placein','LTIkey','aid']) &&
-      		(!isset($keyparts[1]) || !ctype_digit($keyparts[1]))
-      	) {
-      		//course/assessment id must be purely numeric; MySQL would otherwise
-      		//accept things like "123%" or "123abc" as id 123
-      		return NULL;
-      	}
 
       	if ($keyparts[0]=='cid' || $keyparts[0]=='placein' || $keyparts[0]=='LTIkey') {
       		$stm = $DBH->prepare("SELECT ltisecret FROM imas_courses WHERE id=:id");
@@ -47,8 +39,8 @@ class IMathASLTIOAuthDataStore extends OAuthDataStore {
       		$stm = $DBH->prepare("SELECT password,rights,groupid FROM imas_users WHERE SID=:SID AND (rights=11 OR rights=76 OR rights=77)");
       		$stm->execute(array(':SID'=>$keyparts[0]));
       	}
-      	$row = $stm->fetch(PDO::FETCH_NUM);
-      	if ($row !== false) {
+      	if ($stm->rowCount()>0) {
+          $row = $stm->fetch(PDO::FETCH_NUM);
           $secret = $row[0];
       		if ($keyparts[0]=='cid' || $keyparts[0]=='aid' || $keyparts[0]=='placein' || $keyparts[0]=='LTIkey') {
       			$rights = 11;
@@ -77,9 +69,8 @@ class IMathASLTIOAuthDataStore extends OAuthDataStore {
         global $DBH;
         $stm = $DBH->prepare("SELECT id FROM imas_ltinonces WHERE nonce=:nonce");
         $stm->execute(array(':nonce'=>$nonce));
-      	$noncecol = $stm->fetchColumn(0);
-      	if ($noncecol !== false) {
-      		return $noncecol;
+      	if ($stm->rowCount()>0) {
+      		return $stm->fetchColumn(0);
       	} else {
       		return NULL;
       	}

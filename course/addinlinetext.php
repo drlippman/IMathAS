@@ -33,7 +33,6 @@ function generatemoveselect($count,$num) {
 $overwriteBody = 0;
 $body = "";
 $useeditor = "text";
-$editorpublicids = "text"; //editors for course-page text: uploads stored publicly (instructors only)
 $cid = Sanitize::courseId($_GET['cid']);
 
 
@@ -54,8 +53,7 @@ if (isset($_GET['tb'])) {
 if (isset($_GET['id'])) {
 	$stm = $DBH->prepare("SELECT courseid FROM imas_inlinetext WHERE id=?");
 	$stm->execute(array(intval($_GET['id'])));
-	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row === false || $row[0] != $_GET['cid']) {
+	if ($stm->rowCount()==0 || $stm->fetchColumn(0) != $_GET['cid']) {
 		echo "Invalid ID";
 		exit;
 	}
@@ -149,7 +147,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 					if (substr($row[2],0,4)!='http') {
 						$filestoremove[] = $row[0];
 						$src_file_stm->execute(array(':filename'=>$row[2]));
-						if ($src_file_stm->fetch(PDO::FETCH_NUM) === false) {
+						if ($src_file_stm->rowCount()==0) {
 							//$uploaddir = rtrim(dirname(__FILE__), '/\\') .'/files/';
 							//unlink($uploaddir . $row[2]);
 							deletecoursefile($row[2]);
@@ -194,7 +192,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 		}
 		$DBH->commit();
-		if (!empty($_FILES['userfile']['name'])) {
+		if ($_FILES['userfile']['name']!='') {
 			$uploaddir = rtrim(dirname(__FILE__), '/\\') .'/files/';
 			$userfilename = Sanitize::sanitizeFilenameAndCheckBlacklist(basename(str_replace('\\','/',$_FILES['userfile']['name'])));
 			$filename = $userfilename;
@@ -347,12 +345,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		$page_fileorderCount = count($fileorder);
 		$i = 0;
 		$page_FileLinks = array();
-		$row = $stm->fetch(PDO::FETCH_NUM);
-		if ($row !== false) {
-			do {
+		if ($stm->rowCount()>0) {
+			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 				$filedescr[$row[0]] = $row[1];
 				$filenames[$row[0]] = $row[2];
-			} while ($row = $stm->fetch(PDO::FETCH_NUM));
+			}
 			foreach ($fileorder as $k=>$fid) {
 				$page_FileLinks[$k]['link'] = $filenames[$fid];
 				$page_FileLinks[$k]['desc'] = $filedescr[$fid];
@@ -481,7 +478,7 @@ $(function() { chghidetitle(); });
 	}
 ?>
 
-		<input type="hidden" name="MAX_FILE_SIZE" value="10000000" />
+		<input type="hidden" name="MAX_FILE_SIZE" value="100000000" />
 		<label for="userfile">New file</label><sup>*</sup>: <input type="file" id=userfile name="userfile"/><br/>
 		<label>Description: <input type="text" name="newfiledescr"/></label><br/>
 		<input type=submit name="submitbtn" value="Add / Update Files"/>

@@ -50,11 +50,10 @@ $stm = $DBH->prepare('SELECT kid,publickey,created_at FROM imas_lti_keys WHERE k
 $stm->execute(array($keyseturl));
 echo '<form method="post" action="privkeys.php">';
 echo '<ul class=nomark>';
-$row = $stm->fetch(PDO::FETCH_ASSOC);
-if ($row === false) {
+if ($stm->rowCount()===0) {
   echo '<li>'._('No private keys').'</li>';
 }
-while ($row !== false) {
+while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
   echo '<li>'._('Key ID: ').Sanitize::encodeStringForDisplay($row['kid']).', '._('Created: ');
   echo date("M j Y ", strtotime($row['created_at']));
   $pubkey = Sanitize::encodeStringForJavascript('<pre>'.$row['publickey'].'</pre>');
@@ -64,7 +63,6 @@ while ($row !== false) {
   echo 'onclick="return confirm(\''._('Are you SURE you want to delete this key?').'\');">';
   echo _('Delete').'</button>';
   echo '</li>';
-  $row = $stm->fetch(PDO::FETCH_ASSOC);
 }
 echo '</ul>';
 echo '<p><button type=submit name="newkey" value=1>'._('Add New Key').'</button></p>';

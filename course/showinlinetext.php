@@ -40,15 +40,14 @@
 	
 	$stm = $DBH->prepare("SELECT id,description,filename FROM imas_instr_files WHERE itemid=:itemid");
 	$stm->execute(array(':itemid'=>$inlinetextid));
-	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row !== false) {
+	if ($stm->rowCount()>0) {
 	   echo '<ul class="fileattachlist">';
 	   $filenames = array();
 	   $filedescr = array();
-	   do {
+	   while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 		   $filenames[$row[0]] = $row[2];
 		   $filedescr[$row[0]] = $row[1];
-	   } while ($row = $stm->fetch(PDO::FETCH_NUM));
+	   }
 	   foreach (explode(',',$fileorder) as $fid) {
 		   //echo "<li><a href=\"$imasroot/course/files/{$filenames[$fid]}\" target=\"_blank\">{$filedescr[$fid]}</a></li>";
 		   echo "<li><a href=\"".getcoursefileurl($filenames[$fid])."\" target=\"_blank\">".Sanitize::encodeStringForDisplay($filedescr[$fid])."</a></li>";

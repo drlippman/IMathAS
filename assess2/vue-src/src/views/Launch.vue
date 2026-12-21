@@ -3,14 +3,7 @@
     <div style="flex-grow: 1">
       <h1>{{ aInfo.name }}</h1>
 
-      <div v-if="!aInfo.srready" class="sr-only">
-        {{ $t('launch-a11ywarn') }}
-        <button @click="showUserPrefs">
-          {{ $t('lti-userprefs') }}
-        </button>
-      </div>
-
-      <div v-if="aInfo.summary !== ''" class="med-below introtext" v-html="aInfo.summary" ref="summary"></div>
+      <div class="med-below" v-html="aInfo.summary" ref="summary"></div>
 
       <settings-list />
 
@@ -48,13 +41,6 @@
           {{ timeLimitExt }}
         </span>
         <span v-else>
-          <span v-if = "hasRetakes">
-            {{  $t('setlist-submitretake') }}
-          </span>
-          <span v-else>
-            {{  $t('setlist-submitnote') }}
-          </span>
-          <br/>
           <button
             type="button"
             class="primary"
@@ -256,11 +242,6 @@ export default {
     showTutorLinks () {
       return this.aInfo.hasOwnProperty('tutor_gblinks');
     },
-    hasRetakes () {
-      return (this.aInfo.submitby === 'by_assessment' &&
-        this.aInfo.prev_attempts.length + (this.aInfo.has_active_attempt ? 1 : 0) < this.aInfo.allowed_attempts
-      );
-    },
     showGbLink () {
       return (this.aInfo.is_lti &&
         this.aInfo.viewingb === 'immediately' &&
@@ -303,8 +284,7 @@ export default {
     reallyStartAssess () {
       const pwval = this.password;
       this.password = '';
-      // if we got back here after starting practice, resume in practice mode
-      actions.startAssess(!!this.aInfo.in_practice, pwval, this.newGroupMembers);
+      actions.startAssess(false, pwval, this.newGroupMembers);
     },
     endAssess () {
       actions.endAssess();
@@ -317,14 +297,6 @@ export default {
     },
     exitAssess () {
       window.location = window.exiturl;
-    },
-    showUserPrefs () {
-      window.GB_show(
-        this.$t('lti-userprefs'),
-        store.APIbase + '../admin/ltiuserprefs.php?cid=' + store.cid + '&greybox=true',
-        800, 'auto', true, 0, 0,
-        { label: 'Update Info', func: 'doSubmit' }
-      );
     }
   },
   mounted () {
@@ -340,10 +312,8 @@ export default {
       document.head.appendChild(tag);
     }
     setTimeout(window.drawPics, 50);
-    if (this.$refs.summary) {
-      window.rendermathnode(this.$refs.summary);
-      window.initlinkmarkup(this.$refs.summary);
-    }
+    window.rendermathnode(this.$refs.summary);
+    window.initlinkmarkup(this.$refs.summary);
   }
 };
 </script>

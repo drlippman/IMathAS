@@ -88,12 +88,11 @@
 	}
 	$stm = $DBH->prepare("SELECT text,title FROM imas_linkedtext WHERE id=:id AND courseid=:cid");
 	$stm->execute(array(':id'=>intval($_GET['id']), ':cid'=>$cid));
-	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row === false) {
+	if ($stm->rowCount()==0) {
 		echo "Invalid ID";
 		exit;
 	}
-	list($text,$title) = $row;
+	list($text,$title) = $stm->fetch(PDO::FETCH_NUM);
 	$titlesimp = strip_tags($title);
 
 	require_once "../header.php";

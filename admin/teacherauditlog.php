@@ -68,9 +68,7 @@ function getAllNames($allactions) {
             }
         } else if ($action['action'] == 'Unenroll') {
             $data = json_decode($action['metadata'], true);
-            if (!empty($data['unenrolled'])) { // may be missing if metadata was truncated
-                $uids = array_merge($uids, explode(',', $data['unenrolled']));
-            }
+            $uids = array_merge($uids, explode(',', $data['unenrolled']));
         }
     }
     $uids = array_values(array_unique($uids));
@@ -110,10 +108,6 @@ function mapMetadata($action) {
         $action['metadata'] = json_encode($data);
     } else if ($action['action'] == 'Unenroll') {
         $data = json_decode($action['metadata'], true);
-        if (!is_array($data) || !isset($data['unenrolled'], $data['grades'])) {
-            // bad or truncated metadata; leave as raw text
-            return $action;
-        }
         $data['unenrolled'] = explode(',',$data['unenrolled']);
         foreach ($data['unenrolled'] as $k=>$v) {
             $data['unenrolled'][$k] = $stunames[$v] ?? $v;
@@ -211,8 +205,7 @@ $curBreadcrumb .= "Teacher Audit Log\n";
 if (isset($_GET['id'])) {
 	$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=?");
 	$stm->execute(array(intval($_GET['id'])));
-	$courseid = $stm->fetchColumn(0);
-	if ($courseid === false || $courseid != $_GET['cid']) {
+	if ($stm->rowCount()==0 || $stm->fetchColumn(0) != $_GET['cid']) {
 		echo "Invalid ID";
 		exit;
 	}
@@ -293,7 +286,7 @@ if ($overwriteBody==1) {
             echo '<tr class="'.$c.'">';
             echo '<td>' . formatdate($action['created_at']) . '</td>';
             echo "<td><span class='pii-full-name'>";
-						echo Sanitize::encodeStringForDisplay($stunames[$action['userid']] ?? _('Unknown'));
+						echo Sanitize::encodeStringForDisplay($stunames[$action['userid']]);
 						echo " (" . Sanitize::onlyInt($action['userid']) . ')</span></td>';
             echo '<td>' . Sanitize::encodeStringForDisplay($action['action']) . '</td>';
             echo '<td>' . Sanitize::onlyInt($action['itemid']) . '</td>';

@@ -16,7 +16,7 @@
    $cid = Sanitize::courseId($_GET['cid']);
    require_once "../filter/filter.php";
 
-   $stm = $DBH->prepare("SELECT name,itemorder,allowunenroll,msgset FROM imas_courses WHERE id=:id");
+   $stm = $DBH->prepare("SELECT name,itemorder,allowunenroll,msgset,latepasshrs FROM imas_courses WHERE id=:id");
    $stm->execute(array(':id'=>$cid));
    $line = $stm->fetch(PDO::FETCH_ASSOC);
    if ($line == null) {
@@ -27,25 +27,7 @@
    $pagetitle = $line['name'];
    $items = unserialize($line['itemorder']);
    $msgset = $line['msgset']%5;
-
-   if (isset($_GET['blockid']) && $_GET['blockid']!=='') {
-	   require_once "../includes/courselinkinc.php";
-	   $resolvedpath = findBlockPath($items, intval($_GET['blockid']));
-	   if ($resolvedpath !== false) {
-		   $_GET['folder'] = $resolvedpath;
-	   }
-   } else if (isset($_GET['showinline']) && $_GET['showinline']!=='') {
-	   require_once "../includes/courselinkinc.php";
-	   $stm = $DBH->prepare("SELECT id FROM imas_items WHERE courseid=:courseid AND itemtype='InlineText' AND typeid=:typeid");
-	   $stm->execute(array(':courseid' => $cid, ':typeid' => intval($_GET['showinline'])));
-	   $leafitemid = $stm->fetchColumn();
-	   if ($leafitemid !== false) {
-		   $resolvedpath = findLeafParentPath($items, $leafitemid);
-		   if ($resolvedpath !== false) {
-			   $_GET['folder'] = $resolvedpath;
-		   }
-	   }
-   }
+   $latepasshrs = $line['latepasshrs'];
 
     //get exceptions
    $now = time();

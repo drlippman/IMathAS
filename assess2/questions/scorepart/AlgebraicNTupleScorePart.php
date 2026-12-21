@@ -33,9 +33,9 @@ class AlgebraicNTupleScorePart implements ScorePart
 
         $defaultreltol = .0015;
 
-        $optionkeys = ['overridescore', 'answer', 'reltolerance', 'abstolerance', 
+        $optionkeys = ['answer', 'reltolerance', 'abstolerance', 
             'answerformat', 'requiretimes', 'requiretimeslistpart', 'ansprompt', 
-            'scoremethod', 'partweights', 'domain', 'variables', 'scoremethod'];
+            'scoremethod', 'partweights', 'domain', 'variables'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
         }
@@ -64,9 +64,6 @@ class AlgebraicNTupleScorePart implements ScorePart
         }
 
         $scorePartResult->setLastAnswerAsGiven($givenans);
-        if (isset($overridescore) && is_numeric($overridescore)) {
-            return $scorePartResult;
-        }
 
         $givenans = str_replace(' ','',$givenans);
 
@@ -331,12 +328,8 @@ class AlgebraicNTupleScorePart implements ScorePart
 
         //$score = $correct/count($anarr) - count($gaarr)/$extrapennum;
         if ($score<0) { $score = 0; }
-        if ($score < .99 && $scoremethod == 'allornothing' && count($anarr)>1) {
-            $score = 0;
-        }
 
         $scorePartResult->setRawScore($score);
-        
         return $scorePartResult;
     }
 }

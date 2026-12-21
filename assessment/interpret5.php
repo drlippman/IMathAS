@@ -18,9 +18,9 @@ array_push($GLOBALS['allowedmacros'],"loadlibrary","importcodefrom","includecode
 $GLOBALS['disallowedvar'] = array('$link','$qidx','$qnidx','$seed','$qdata','$toevalqtxt','$la',
   '$laarr','$shanspt','$GLOBALS','$laparts','$anstype','$kidx','$iidx','$tips',
   '$optionsPack','$partla','$partnum','$score','$disallowedvar','$allowedmacros','$allowedConstants',
-  '$wherecount','$whilecount','$forloopcnt','$_forends','$countcnt','$myrights','$myspecialrights',
+  '$wherecount','$forloopcnt','$countcnt','$myrights','$myspecialrights',
   '$this', '$quesData', '$toevalsoln', '$doShowAnswer', '$doShowAnswerParts','$teacherInGb',
-  '$_SERVER','$_POST','$_GET','$_FILES','$_REQUEST','$_SESSION','$_COOKIE','$_ENV','$DBH','$stm');
+  '$_SERVER','$_POST','$_GET','$_FILES','$_REQUEST','$_SESSION','$_COOKIE','$_ENV');
 
 //main interpreter function.  Returns PHP code string, or HTML if blockname==qtext
 function interpret($blockname,$anstype,$str,$countcnt=1,$included_qs=[])
@@ -47,20 +47,9 @@ function interpret($blockname,$anstype,$str,$countcnt=1,$included_qs=[])
 		if ($r === 'error;') { 
 			return $r;
 		}
-        if ($countcnt==1) {
-            $r = 'loopreset();' . $r;
-        }
+        $r = '$wherecount[0]=0;$whilecount[0]=0;' . $r;
         if ($countcnt==1 && count($GLOBALS['interpretcurvars']) > 0) {
             $r = genVarInit(array_unique($GLOBALS['interpretcurvars'])) . $r;
-        }
-        if ($countcnt==1) {
-            // independent check of the final PHP, in case the transpiler
-            // above emitted something it should not have
-            $err = validateInterpretedCode($r);
-            if ($err !== '') {
-                echo sprintf(_('Eeek.. unsafe code: %s'), Sanitize::encodeStringForDisplay($err));
-                return 'error;';
-            }
         }
 		return $r;
 	}
@@ -74,12 +63,11 @@ function getquestionqtext($m, $included_qs) {
 	}
 	$stm = $DBH->prepare("SELECT qtext FROM imas_questionset WHERE id=:id");
 	$stm->execute(array(':id'=>$m[2]));
-	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row === false) {
+	if ($stm->rowCount()==0) {
 		echo _('bad question id in includeqtextfrom');
 		return "";
 	} else {
-		$str = $row[0];
+		$str = $stm->fetchColumn(0);
 		$included_qs[] = $m[2];
 		$str = preg_replace_callback('/(include|import)qtextfrom\((\d+)\)/',function($m) use ($included_qs) { return getquestionqtext($m, $included_qs); }, $str);
 		return $str;
@@ -87,7 +75,6 @@ function getquestionqtext($m, $included_qs) {
 }
 //interpreter some code text.  Returns a PHP code string.
 function interpretline($str,$anstype,$countcnt,$included_qs=[]) {
-	$str = trim($str);
 	$str .= ';';
 	$bits = array();
 	$lines = array();
@@ -99,8 +86,6 @@ function interpretline($str,$anstype,$countcnt,$included_qs=[]) {
     $foreachloc = -1;
 	$whereloc = -1;
 	$whileloc = -1;
-	$hdrat = array(); //bit indexes of (...) tokens directly following a control word
-	$braceat = array(); //bit indexes of {...} tokens
 	$lastsym = '';
 	$lasttype = -1;
 	$closeparens = 0;
@@ -184,123 +169,105 @@ function interpretline($str,$anstype,$countcnt,$included_qs=[]) {
 				continue;
 			}
     
-			//a line that is just "if (cond)", "for (...)", etc. with nothing after the
-			//header, followed by a { on the next line: join the lines.
-			//Does not apply if there's already a body, so "if ($a) $b=3 \n {$c=3}" is left alone.
-			if (count($bits)==2 && isset($hdrat[1]) &&
-				($forloc===0 || $foreachloc===0 || $whileloc===0 || $ifloc===0)
-			) {
-				$m = $k + 1;
-				while ($m<$symlen && $syms[$m][1]==7) {
-					$m++;
-				}
-				if ($m<$symlen && $syms[$m][1]==5) {
-					$lastsym = $sym;
-					$lasttype = $type;
-					$cnt++;
-					$k = $m; //skip the end-of-line tokens
-					continue;
-				}
-			}
-
 			//check for for, if, where and rearrange bits if needed
-			if ($forloc===0) {
+			if ($forloc>-1) {
 				//convert for($i=a..b) {todo}
-				$split = interpretSplitBlock($bits, $forloc, count($bits), $hdrat, $braceat);
-				if ($split === false) {
-					echo _('error with for code.. must be "for ($var=a..b) {todo}" where a and b are whole numbers or variables only');
-					return 'error';
+				$j = $forloc;
+				while ($j<count($bits) && $bits[$j][0]!='{') {
+					$j++;
 				}
-				list($cond, $todo) = $split;
-
+				$cond = implode('',array_slice($bits,$forloc+1,$j-$forloc-1));
+				$todo = implode('',array_slice($bits,$j));
 				//might be $a..$b or 3.*.4  (remnant of implicit handling)
 				//if (preg_match('/^\s*\(\s*(\$\w+)\s*\=\s*(-?\d+|\$[\w\[\]]+)\s*\.\s?\.\s*(-?\d+|\$[\w\[\]]+)\s*\)\s*$/',$cond,$matches)) {
                 if (preg_match('/^\s*\(\s*(\$\w+)\s*\=\s*(.*?)\s*\.\s?\.\s*(.*?)\s*\)\s*$/',$cond,$matches)) {
 					$forcond = array_slice($matches,1,3);
-					if (!interpretParensBalanced($forcond[1]) || !interpretParensBalanced($forcond[2])) {
-						echo _('error with for code.. parentheses must be balanced within each part of the for loop');
-						return 'error';
-					}
-					$bits = array( "if (is_nan({$forcond[2]}) || is_nan({$forcond[1]})) {echo 'part of for loop is not a number';} else {for ({$forcond[0]}=(int)ceil(round(floatval({$forcond[1]}),4)),loopstart('for',{$countcnt});{$forcond[0]}<=(int)floor(round(floatval({$forcond[2]}),4)) && loopstep('for',{$countcnt}); {$forcond[0]}++) {".$todo.";};}");
-				} else if (preg_match('/^\s*\(\s*([^;]*?);\s*([^;]*?);\s*([^;]*?)\s*\)\s*$/',$cond,$matches)) {
-					$forcond = array_slice($matches,1,3);
-					if (!interpretParensBalanced($forcond[0]) || !interpretParensBalanced($forcond[1]) || !interpretParensBalanced($forcond[2])) {
-						echo _('error with for code.. parentheses must be balanced within each part of the for loop');
-						return 'error';
-					}
-					$bits = array( "for ({$forcond[0]},loopstart('for',{$countcnt});({$forcond[1]}) && loopstep('for',{$countcnt}); ({$forcond[2]})) {".$todo.";};");
+					$bits = array( "if (is_nan({$forcond[2]}) || is_nan({$forcond[1]})) {echo 'part of for loop is not a number';} else {for ({$forcond[0]}=intval({$forcond[1]}),\$forloopcnt[{$countcnt}]=0;{$forcond[0]}<=round(floatval({$forcond[2]}),0) && \$forloopcnt[{$countcnt}]<1000;{$forcond[0]}++, \$forloopcnt[{$countcnt}]++) ".$todo."}; if (\$forloopcnt[{$countcnt}]>=1000) {echo \"for loop exceeded 1000 iterations - giving up\";}");
 				} else {
 					echo _('error with for code.. must be "for ($var=a..b) {todo}" where a and b are whole numbers or variables only');
 					return 'error';
 				}
-			} else if ($foreachloc===0) {
+			} else if ($foreachloc>-1) {
 				//convert foreach($arr AS $k=>$v) {todo}
-				$split = interpretSplitBlock($bits, $foreachloc, count($bits), $hdrat, $braceat);
-				if ($split === false) {
-					echo _('error with foreach code.. must be "foreach ($arr as $a=>$b) {todo}" where $arr, $a and $b are variables only');
-					return 'error';
+				$j = $foreachloc;
+				while ($j<count($bits) && $bits[$j][0]!='{') {
+					$j++;
 				}
-				list($cond, $todo) = $split;
-
+				$cond = implode('',array_slice($bits,$foreachloc+1,$j-$foreachloc-1));
+				$todo = implode('',array_slice($bits,$j));
 				//should be $arr as $k=>$v
 				if (preg_match('/^\s*\(\s*(\$\w+)\*?\s*as\s*(\$\w+)\s*=>\s*(\$\w+)\s*\)\s*$/i',$cond,$matches)) {
 					$foreachcond = array_slice($matches,1,3);
-					$bits = array("if (!is_array({$foreachcond[0]})) {echo 'input of foreach must be an array';} else {loopstart('for',{$countcnt});foreach ({$foreachcond[0]} as {$foreachcond[1]}=>{$foreachcond[2]}) {if (!loopstep('for',{$countcnt})) { break; }{ $todo ;}};}");
+					$bits = array("if (!is_array({$foreachcond[0]})) {echo 'input of foreach must be an array';} else {
+                        \$forloopcnt[{$countcnt}]=0; 
+                        foreach ({$foreachcond[0]} as {$foreachcond[1]}=>{$foreachcond[2]}) { 
+                            \$forloopcnt[{$countcnt}]++;
+                            if (\$forloopcnt[{$countcnt}]==1000) { break; }
+                            $todo
+                        }; 
+                        if (\$forloopcnt[{$countcnt}]>=1000) {echo \"foreach loop exceeded 1000 iterations - giving up\";}}");
 				} else {
 					echo _('error with foreach code.. must be "foreach ($arr as $a=>$b) {todo}" where $arr, $a and $b are variables only');
 					return 'error';
 				}
 			} else if ($whileloc === 0) {
 				//convert while(cond) {todo}
-				$split = interpretSplitBlock($bits, $whileloc, count($bits), $hdrat, $braceat);
-				if ($split === false) {
-					echo _('error with for code.. must be "while(condition) {todo}"');
-					return 'error';
+				$j = $whileloc;
+				while ($j<count($bits) && $bits[$j][0]!='{') {
+					$j++;
 				}
-				list($cond, $todo) = $split;
-
+				$cond = implode('',array_slice($bits,$whileloc+1,$j-$whileloc-1));
+				$todo = implode('',array_slice($bits,$j));
                 if ($todo !== '' && $cond !== '') {
-					$bits = array("loopstart('while',{$countcnt});while (({$cond}) && loopstep('while',{$countcnt})) {{$todo};};");
+					if ($countcnt==1) {
+						$bits = array('$whilecount[0]=0;$whilecount['.$countcnt.']=0;while (('.$cond.') && $whilecount['.$countcnt.']<200 && $whilecount[0]<1000) {$whilecount['.$countcnt.']++;$whilecount[0]++;'.$todo.';}; if ($whilecount['.$countcnt.']==200) {echo "while not terminated in 200 iterations";}; if ($whilecount[0]>=1000 && $whilecount[0]<2000 ) {echo "nested while not terminated in 1000 iterations";}');
+					} else {
+						$bits = array('$whilecount['.$countcnt.']=0;while (('.$cond.') && $whilecount['.$countcnt.']<200 && $whilecount[0]<1000) {$whilecount['.$countcnt.']++;$whilecount[0]++;'.$todo.';}; if ($whilecount['.$countcnt.']==200) {echo "while not terminated in 200 iterations";$whilecount[0]=5000;}; ');
+					}
 				} else {
 					echo _('error with for code.. must be "while(condition) {todo}"');
 					return 'error';
 				}
 			} else if ($ifloc == 0) {
 				//this is if at beginning of line, form:  if ($a==3) {todo}
-				$end = count($elseloc)==0 ? count($bits) : $elseloc[0][0];
-				$split = interpretSplitBlock($bits, 0, $end, $hdrat, $braceat);
-				if ($split === false) {
+				$j = 0;
+				while ($j<count($bits) && $bits[$j][0]!='{') {
+					$j++;
+				}
+				if ($j==count($bits)) {
 					echo _('need curlys for if statement at beginning of line');
 					return 'error';
 				}
-				list($cond, $todo) = $split;
-				$out = "if ($cond) { $todo ;}";
-
+				$cond = implode('',array_slice($bits,1,$j-1));
+				if (count($elseloc)==0) {
+					$todo = implode('',array_slice($bits,$j));
+				} else {
+					$todo = implode('',array_slice($bits,$j,$elseloc[0][0]-$j));
+				}
+				$out = "if ($cond) $todo";
 				for ($i=0; $i<count($elseloc); $i++) {
-					$kw = $elseloc[$i][0];
-					$end = ($i==count($elseloc)-1) ? count($bits) : $elseloc[$i+1][0];
-					if ($elseloc[$i][1]=='elseif') {
-						$split = interpretSplitBlock($bits, $kw, $end, $hdrat, $braceat);
-						if ($split === false) {
-							echo _('need curlys for elseif statement');
-							return 'error';
-						}
-						list($cond, $todo) = $split;
-						if ($cond === '') {
+					$j = $elseloc[$i][0];
+					while ($j<count($bits) && $bits[$j][0]!='{') {
+						$j++;
+					}
+					if ($j==count($bits)) {
+						echo _('need curlys for else statement');
+						return 'error';
+					}
+					if ($i==count($elseloc)-1) {
+						$todo = implode('',array_slice($bits,$j));
+					} else {
+						$todo = implode('',array_slice($bits,$j,$elseloc[$i+1][0]-$j));
+					}
+					if ($j-$elseloc[$i][0]==1) { //no condition
+						if ($elseloc[$i][1]=='elseif') {
 							echo _('need condition for elseif');
 							return 'error';
 						}
-						$out .= " else if ($cond) { $todo ;}";
-					} else { //else: no condition, so the body starts at a { if there is one
-						$j = $kw + 1;
-						while ($j<$end && !isset($braceat[$j])) {
-							$j++;
-						}
-						if ($j == $end) {
-							$j = $kw + 1;
-						}
-						$todo = implode('',array_slice($bits,$j,$end-$j));
-						$out .= " else { $todo ;}";
+						$out .= " else $todo";
+					} else { //has condition
+						$cond = implode('',array_slice($bits,$elseloc[$i][0]+1,$j-$elseloc[$i][0]-1));
+						$out .= " else if ($cond) $todo";
 					}
 				}
 				$bits = array($out);
@@ -316,34 +283,38 @@ function interpretline($str,$anstype,$countcnt,$included_qs=[]) {
 					return 'error';
 				}
 				$wheretodo = implode('',array_slice($bits,0,$whereloc));
-				if ($whereloc+1 >= count($bits)) {
-					echo _('missing condition after where');
-					return 'error';
-				}
 
 				if ($ifloc>-1) {
 					//handle $a = rand() where ($a==b) if ($c==0)
 					$wherecond = implode('',array_slice($bits,$whereloc+1,$ifloc-$whereloc-1));
 					$ifcond = implode('',array_slice($bits,$ifloc+1));
-						$bits = array("if ({$ifcond}) {loopstart('where',{$countcnt});do{{$wheretodo};} while (!({$wherecond}) && loopstep('where',{$countcnt}));}");
+					if ($countcnt==1) { //if outermost
+						$bits = array('if ('.$ifcond.') {$wherecount[0]=0;$wherecount['.$countcnt.']=0;do{$wherecount['.$countcnt.']++;$wherecount[0]++;'.$wheretodo.';} while (!('.$wherecond.') && $wherecount['.$countcnt.']<200 && $wherecount[0]<1000); if ($wherecount['.$countcnt.']==200) {echo "where not met in 200 iterations";}; if ($wherecount[0]>=1000 && $wherecount[0]<2000) {echo "nested where not met in 1000 iterations";}}');
+					} else {
+						$bits = array('if ('.$ifcond.') {$wherecount['.$countcnt.']=0;do{$wherecount['.$countcnt.']++;$wherecount[0]++;'.$wheretodo.';} while (!('.$wherecond.') && $wherecount['.$countcnt.']<200 && $wherecount[0]<1000); if ($wherecount['.$countcnt.']==200) {echo "where not met in 200 iterations";$wherecount[0]=5000;} }');
+					}
 				} else if (count($elseloc)==1 && $elseloc[0][1]=='else' && $elseloc[0][0]>$whereloc) {
                     $wherecond = implode('',array_slice($bits,$whereloc+1,$elseloc[0][0]-$whereloc-1));
                     $elsetodo = implode('',array_slice($bits, $elseloc[0][0]+1));
-                    $bits = array("loopstart('where',{$countcnt},true);do{{$wheretodo};} while (!({$wherecond}) && loopstep('where',{$countcnt})); if (loopcut('where',{$countcnt})) {{$elsetodo};};");
+                    if ($countcnt==1) {
+						$bits = array('$wherecount[0]=0;$wherecount['.$countcnt.']=0;do{$wherecount['.$countcnt.']++;$wherecount[0]++;'.$wheretodo.';} while (!('.$wherecond.') && $wherecount['.$countcnt.']<200 && $wherecount[0]<1000); if ($wherecount['.$countcnt.']==200 || $wherecount[0]>=1000) {'.$elsetodo.';};');
+					} else {
+						$bits = array('$wherecount['.$countcnt.']=0;do{$wherecount['.$countcnt.']++;$wherecount[0]++;'.$wheretodo.';} while (!('.$wherecond.') && $wherecount['.$countcnt.']<200 && $wherecount[0]<1000); if ($wherecount['.$countcnt.']==200) {'.$elsetodo.';}; ');
+					}
                 } else {
 					$wherecond = implode('',array_slice($bits,$whereloc+1));
-						$bits = array("loopstart('where',{$countcnt});do{{$wheretodo};} while (!({$wherecond}) && loopstep('where',{$countcnt}));");
+					if ($countcnt==1) {
+						$bits = array('$wherecount[0]=0;$wherecount['.$countcnt.']=0;do{$wherecount['.$countcnt.']++;$wherecount[0]++;'.$wheretodo.';} while (!('.$wherecond.') && $wherecount['.$countcnt.']<200 && $wherecount[0]<1000); if ($wherecount['.$countcnt.']==200) {echo "where not met in 200 iterations";}; if ($wherecount[0]>=1000 && $wherecount[0]<2000 ) {echo "nested where not met in 1000 iterations";}');
+					} else {
+						$bits = array('$wherecount['.$countcnt.']=0;do{$wherecount['.$countcnt.']++;$wherecount[0]++;'.$wheretodo.';} while (!('.$wherecond.') && $wherecount['.$countcnt.']<200 && $wherecount[0]<1000); if ($wherecount['.$countcnt.']==200) {echo "where not met in 200 iterations";$wherecount[0]=5000;}; ');
+					}
 				}
 
 			} else if ($ifloc > 0) {
 				//handle $a = b if ($c==0)
 				$todo = implode('',array_slice($bits,0,$ifloc));
 				$cond = implode('',array_slice($bits,$ifloc+1));
-				if ($cond === '') {
-					//also happens if the if follows a for/foreach/while statement
-					echo _('missing condition after if');
-					return 'error';
-				}
+
 
 				$bits = array("if ($cond) { $todo ; }");
 			}
@@ -353,8 +324,6 @@ function interpretline($str,$anstype,$countcnt,$included_qs=[]) {
 			$ifloc = -1;
 			$whereloc = -1;
 			$whileloc = -1;
-			$hdrat = array();
-			$braceat = array();
 			$sawequals = false;
 			$elseloc = array();
 			//collapse bits to a line, add to lines array
@@ -389,12 +358,7 @@ function interpretline($str,$anstype,$countcnt,$included_qs=[]) {
 			//implicit 3(4) (5)(3)  $v(2)
 			if ($lasttype==3 || $lasttype==4 || $lasttype==1) {
 				$bits[] = '*';
-			} else if ($lasttype==8) {
-				//possible header of a control statement: if (cond), for (...), etc.
-				$hdrat[count($bits)] = true;
 			}
-		} else if ($type==5) { //is curly
-			$braceat[count($bits)] = true;
 		} else if ($type==8) { //is control
 			//mark location of control symbol
 			if ($sym=='if') {
@@ -438,43 +402,6 @@ function interpretline($str,$anstype,$countcnt,$included_qs=[]) {
 	return implode(";\n",$lines);
 }
 
-//Splits the bits of a block statement (if, elseif, for, foreach, while) into
-//its condition and its body.
-//  $bits: bits of the line, $kw: index of the keyword bit,
-//  $end: index just past the last bit of this statement (or branch of an if),
-//  $hdrat, $braceat: sets of bit indexes of (...) tokens that directly follow a
-//    control word, and of {...} tokens
-//Returns array($cond, $todo), or false if the statement has no usable form.
-//If there is a {...} body, then the condition is everything between the keyword and
-//the {, and can be any expression:  if $a==1 {todo}  or  if ($a)||($b) {todo}
-//If not, the condition has to be the single (...) token after the keyword, and the
-//body is the rest:  if ($a==1) todo
-function interpretSplitBlock($bits, $kw, $end, $hdrat, $braceat) {
-	$j = $kw + 1;
-	while ($j<$end && !isset($braceat[$j])) {
-		$j++;
-	}
-	if ($j < $end) {
-		return array(
-			implode('',array_slice($bits,$kw+1,$j-$kw-1)),
-			implode('',array_slice($bits,$j,$end-$j))
-		);
-	}
-	if (isset($hdrat[$kw+1]) && $kw+2<$end && strlen($bits[$kw+1])>2) {
-		$j = $kw + 2;
-		if ($bits[$j]=='*') { //implicit multiplication between header and body
-			$j++;
-		}
-		if ($j>=$end || strpos('/*+-%<>=&|^.,?:', $bits[$j][0]) !== false) {
-			//body starts with an operator, so the (...) was only part of the condition:
-			//if ($a-3) > ($a-5) $c=1  needs curlys or a fully parenthesized condition
-			return false;
-		}
-		return array($bits[$kw+1], implode('',array_slice($bits,$j,$end-$j)));
-	}
-	return false;
-}
-
 //get tokens
 //eat up extra whitespace at end
 //return array of arrays: array($symbol,$symtype)
@@ -484,7 +411,7 @@ function tokenize($str,$anstype,$countcnt,$included_qs=[]) {
 	global $DBH, $allowedmacros;
 	global $mathfuncs;
 	global $disallowedvar;
-	$allowedConstants = interpretAllowedConstants();
+	$allowedConstants = ['PREG_SET_ORDER','PREG_PATTERN_ORDER'];
 	$i = 0;
 	$connecttolast = 0;
 	$len = strlen($str);
@@ -508,7 +435,7 @@ function tokenize($str,$anstype,$countcnt,$included_qs=[]) {
                 }
             }
         }
-		if (($c=='/' && $str[$i+1]=='/') || $c=='#') { //comment
+		if ($c=='/' && $str[$i+1]=='/') { //comment
 			while ($c!="\n" && $i<$len) {
                 $i++;
                 if ($i<$len) {
@@ -727,7 +654,7 @@ function tokenize($str,$anstype,$countcnt,$included_qs=[]) {
 						$thisn--; //decrease nesting depth
 						if ($thisn==0) {
 							//read inside of brackets, send recursively to interpreter
-                            $toprocess = trim(substr($str,$i+1,$j-$i-1));
+                            $toprocess = substr($str,$i+1,$j-$i-1);
                             $inside = interpretline($toprocess,$anstype,$countcnt+1,$included_qs);
 
 							if ($inside=='error') {
@@ -877,12 +804,11 @@ function tokenize($str,$anstype,$countcnt,$included_qs=[]) {
                 } else {
                     $stm = $DBH->prepare("SELECT control,qtype FROM imas_questionset WHERE id=:id");
                     $stm->execute(array(':id'=>$out));
-                    $row = $stm->fetch(PDO::FETCH_NUM);
-                    if ($row === false) {
+                    if ($stm->rowCount()==0) {
                         //was an error, return error token
                         return array(array('',9));
                     } else {
-                        list($thiscontrol, $thisqtype) = $row;
+                        list($thiscontrol, $thisqtype) = $stm->fetch(PDO::FETCH_NUM);
                         //$inside = interpretline(mysql_result($result,0,0),$anstype);
                         $inside = interpret('control',$anstype,$thiscontrol,$countcnt+1, [$out, ...$included_qs ]);
                         if ($thisqtype!=$anstype) {
@@ -902,10 +828,7 @@ function tokenize($str,$anstype,$countcnt,$included_qs=[]) {
 				}
 			} else if (strlen($out)>0 && $out[0]=='{' && $lastsym[0]=='$') { //var var
 				//conditional value based on if allowed
-				// the name expression is evaluated once, inside checkvarvarname
-                    $syms[count($syms)-1][0] = '${checkvarvarname('.substr($out,1,-1).')}';
-					// placeholder returned for disallowed names; make sure it's initialized
-					$GLOBALS['interpretcurvars'][] = '$invalidvariable';
+				$syms[count($syms)-1][0] = '((checkvarvarisallowed('.substr($out,1,-1).'))?$'.$out.':0)';
 				$connecttolast = 0;
 			} else {
 				$syms[count($syms)-1][0] .= $out;
@@ -1043,28 +966,13 @@ function checkvarvarisallowed($inside) {
 	return false;
 }
 
-//variable-variable support: returns the variable name if it is a plain word
-//that isn't disallowed, otherwise a harmless placeholder name.
-function checkvarvarname($inside) {
-	global $disallowedvar;
-	if (is_scalar($inside) && preg_match('/^\w+$/', (string)$inside) &&
-		!in_array('$'.$inside, $disallowedvar, true)
-	) {
-		return (string)$inside;
-	}
-	echo _('Invalid variable: ') . Sanitize::encodeStringForDisplay(is_scalar($inside) ? (string)$inside : '');
-	return 'invalidvariable';
-}
-
 //loads a macro library
 function loadlibrary($str) {
-	$str = str_replace('"',"",$str);
+	$str = str_replace(array("/",".",'"'),"",$str);
 	$libs = explode(",",$str);
 	$libdir = rtrim(dirname(__FILE__), '/\\') .'/libs/';
 	foreach ($libs as $lib) {
-		if (!preg_match('/^[A-Za-z0-9_]+$/', $lib)) {
-			echo sprintf(_("Error loading library %s\n"), Sanitize::encodeStringForDisplay($lib));
-		} else if (is_file($libdir . $lib.".php")) {
+		if (is_file($libdir . $lib.".php")) {
 			require_once $libdir.$lib.".php";
 		} else {
 			echo sprintf(_("Error loading library %s\n"), Sanitize::encodeStringForDisplay($lib));
@@ -1079,7 +987,7 @@ function setseed($ns,$ref=0) {
 		if (isset($GLOBALS['teacherid']) && isset($GLOBALS['teacherreview'])) { //reviewing in gradebook
 			$RND->srand($GLOBALS['teacherreview']);
 		} else { //in assessment
-			$RND->srand($GLOBALS['userid'] ?? 0);
+			$RND->srand($GLOBALS['userid']);
 		}
 	} else if ($ns=="from") {
 		if (isset($GLOBALS['seeds']) && isset($GLOBALS['seeds'][$ref-1])) {
@@ -1088,318 +996,6 @@ function setseed($ns,$ref=0) {
 	} else {
 		$RND->srand($ns);
 	}
-}
-
-//Loop budgets.  State lives in a static, so question code cannot see or alter it.
-//  loopstart($kind,$depth[,$quiet]) - call when a loop begins; resets that loop's count
-//     (and the shared total, if it's an outermost loop)
-//  loopstep($kind,$depth) - call before each iteration; false means stop looping
-//  loopcut($kind,$depth) - true if the last loop at that depth was cut off
-//  loopreset() - clear everything; call at the start of each block of question code
-function &loopstate() {
-	static $state = ['n'=>[], 'tot'=>[], 'cut'=>[], 'quiet'=>[], 'dead'=>[], 'told'=>[]];
-	return $state;
-}
-function loopreset() {
-	$st = &loopstate();
-	$st = ['n'=>[], 'tot'=>[], 'cut'=>[], 'quiet'=>[], 'dead'=>[], 'told'=>[]];
-	return true;
-}
-function loopstart($kind, $depth, $quiet = false) {
-	$st = &loopstate();
-	$st['n'][$kind][$depth] = 0;
-	$st['cut'][$kind][$depth] = false;
-	$st['quiet'][$kind][$depth] = $quiet;
-	if ($depth == 1) {
-		$st['tot'][$kind] = 0;
-		$st['dead'][$kind] = false;
-		$st['told'][$kind] = [];
-	}
-	return true;
-}
-function loopstep($kind, $depth) {
-	//per-loop limit, shared limit across nested loops, message
-	static $limits = [
-		'for' => [1000, 12000, 'for loop exceeded 1000 iterations - giving up'],
-		'while' => [200, 1000, 'while not terminated in 200 iterations'],
-		'where' => [199, 1000, 'where not met in 200 iterations'],
-	];
-	if (!isset($limits[$kind])) { return false; }
-	$st = &loopstate();
-	if (!empty($st['dead'][$kind])) {
-		//shared budget already used up earlier in this outermost loop; stop quietly
-		$st['cut'][$kind][$depth] = true;
-		return false;
-	}
-	$st['n'][$kind][$depth] = ($st['n'][$kind][$depth] ?? 0) + 1;
-	$st['tot'][$kind] = ($st['tot'][$kind] ?? 0) + 1;
-	if ($st['n'][$kind][$depth] <= $limits[$kind][0] && $st['tot'][$kind] <= $limits[$kind][1]) {
-		return true;
-	}
-	$st['cut'][$kind][$depth] = true;
-	if ($st['n'][$kind][$depth] > $limits[$kind][0]) {
-		//this loop ran too long.  Other loops, including siblings, are unaffected,
-		//but only report it once per outermost loop.
-		$why = 'loop';
-		$msg = _($limits[$kind][2]);
-	} else {
-		//shared budget used up: no more loops of this kind in this outermost loop
-		$why = 'total';
-		$msg = sprintf(_('nested %s loops exceeded %d iterations - giving up'), $kind, $limits[$kind][1]);
-		$st['dead'][$kind] = true;
-	}
-	if (empty($st['quiet'][$kind][$depth]) && empty($st['told'][$kind][$why])) {
-		echo $msg;
-	}
-	$st['told'][$kind][$why] = true;
-	return false;
-}
-function loopcut($kind, $depth) {
-	$st = &loopstate();
-	return !empty($st['cut'][$kind][$depth]);
-}
-
-function interpretAllowedConstants() {
-	return ['PREG_SET_ORDER','PREG_PATTERN_ORDER'];
-}
-
-//functions the transpiler itself emits (beyond $allowedmacros)
-function interpretInternalFunctions() {
-	return ['is_nan','floatval','ceil','floor','round','is_array','exp','safepow','factorial',
-		'is_nicenumber','log10','log','safeasin','safeacos','atan','asec','acsc','acot',
-		'asinh','acosh','atanh','asech','acsch','acoth','checkvarvarname',
-		'loopreset','loopstart','loopstep','loopcut'];
-}
-
-//true if parens/brackets/braces in $s are balanced, ignoring quoted strings
-function interpretParensBalanced($s) {
-	$stack = [];
-	$pairs = [')'=>'(', ']'=>'[', '}'=>'{'];
-	$len = strlen($s);
-	for ($i=0; $i<$len; $i++) {
-		$c = $s[$i];
-		if ($c=='"' || $c=="'") {
-			for ($i++; $i<$len && $s[$i]!=$c; $i++) {
-				if ($s[$i]=='\\') { $i++; }
-			}
-		} else if ($c=='(' || $c=='[' || $c=='{') {
-			$stack[] = $c;
-		} else if (isset($pairs[$c])) {
-			if (array_pop($stack) !== $pairs[$c]) { return false; }
-		}
-	}
-	return count($stack)==0;
-}
-
-//Second line of defense.  Takes PHP code about to be eval'd and checks it with
-//PHP's own tokenizer against an allowlist, independent of how the code was
-//generated.  Returns '' if OK, otherwise a short description of the problem.
-function validateInterpretedCode($code) {
-	global $allowedmacros, $disallowedvar;
-	static $okIds = null;
-	if ($okIds === null) {
-		$okIds = [];
-		foreach (['T_LNUMBER','T_DNUMBER','T_CONSTANT_ENCAPSED_STRING','T_IF','T_ELSE','T_ELSEIF',
-			'T_DO','T_AS','T_BREAK','T_CONTINUE','T_ECHO','T_LIST','T_ARRAY','T_ISSET','T_DOUBLE_ARROW',
-			'T_INC','T_DEC','T_BOOLEAN_AND','T_BOOLEAN_OR','T_LOGICAL_AND','T_LOGICAL_OR','T_LOGICAL_XOR',
-			'T_IS_EQUAL','T_IS_NOT_EQUAL','T_IS_IDENTICAL','T_IS_NOT_IDENTICAL','T_IS_SMALLER_OR_EQUAL',
-			'T_IS_GREATER_OR_EQUAL','T_PLUS_EQUAL','T_MINUS_EQUAL','T_MUL_EQUAL','T_DIV_EQUAL',
-			'T_CONCAT_EQUAL','T_MOD_EQUAL','T_POW','T_POW_EQUAL','T_SL','T_SR','T_SPACESHIP',
-			'T_COALESCE','T_INT_CAST','T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG',
-				'T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG'] as $name) {
-			if (defined($name)) { $okIds[] = constant($name); }
-		}
-	}
-	$okChars = '+-*/%=<>!.,;:?&|^~';	$funcs = interpretInternalFunctions();
-	$consts = array_merge(interpretAllowedConstants(), ['M_PI']);
-
-	$toks = [];
-	foreach (token_get_all('<?php '.$code) as $k=>$t) {
-		if ($k === 0) { continue; } //open tag
-		if (is_array($t)) {
-			if ($t[0] === T_WHITESPACE) { continue; }
-			if ($t[0] === T_NAME_FULLY_QUALIFIED && substr_count($t[1], '\\') === 1) {
-				//\round( is the same as round(; the checks below still apply to the bare name
-				$t[0] = T_STRING;
-				$t[1] = substr($t[1], 1);
-			}
-			$toks[] = [$t[0], $t[1]];
-		} else {
-			$toks[] = [$t, $t];
-		}
-	}
-	$n = count($toks);
-	$stack = [];
-	$inDq = false;
-	$prevId = null;
-	$prevIsValue = false; //previous token ends a value, so a following ( would be a dynamic call
-	for ($i=0; $i<$n; $i++) {
-		list($id, $txt) = $toks[$i];
-		$nextId = $toks[$i+1][0] ?? null;
-		if ($id === '"') { //start/end of an interpolated string
-			$inDq = !$inDq;
-			$prevIsValue = !$inDq;
-			$prevId = $id;
-			continue;
-		}
-		if ($inDq) {
-			if ($id === T_ENCAPSED_AND_WHITESPACE || $id === T_NUM_STRING || $id === '[' || $id === ']' || $id === '-') {
-				//ok
-			} else if ($id === T_VARIABLE) {
-				if (in_array($txt, $disallowedvar, true)) { return 'disallowed variable '.$txt; }
-			} else if ($id === T_STRING && ($prevId === '[' || $prevId === T_OBJECT_OPERATOR)) {
-				//ok: "$a[key]" or "$a->prop"
-			} else if ($id === T_OBJECT_OPERATOR && $prevId === T_VARIABLE && $nextId === T_STRING) {
-				//ok
-			} else {
-				return 'unexpected '.(is_int($id) ? token_name($id) : $id).' in string';
-			}
-			$prevId = $id;
-			continue;
-		}
-		$isValue = false;
-		if ($id === T_VARIABLE) {
-			if ($txt === '$GLOBALS') {
-				//only allowed as the rand() rewrite:  $GLOBALS['RND']->rand(
-				if (($toks[$i+1][0] ?? null) === '[' && ($toks[$i+2][1] ?? '') === "'RND'" &&
-					($toks[$i+3][0] ?? null) === ']' && ($toks[$i+4][0] ?? null) === T_OBJECT_OPERATOR &&
-					($toks[$i+5][1] ?? '') === 'rand' && ($toks[$i+6][0] ?? null) === '('
-				) {
-					$i += 5;
-					$prevId = T_STRING;
-					$prevIsValue = false;
-					continue;
-				}
-				return 'disallowed variable $GLOBALS';
-			}
-			if (in_array($txt, $disallowedvar, true)) {
-				return 'disallowed variable '.$txt;
-			}
-			$isValue = true;
-		} else if ($id === '$') {
-			//only the variable-variable rewrite:  ${checkvarvarname(
-			if (($toks[$i+1][0] ?? null) === '{' && ($toks[$i+2][0] ?? null) === T_STRING &&
-				$toks[$i+2][1] === 'checkvarvarname' && ($toks[$i+3][0] ?? null) === '('
-			) {
-				$stack[] = '{vv';
-				$stack[] = '(vv';
-				$i += 3;
-				$prevId = '(';
-				$prevIsValue = false;
-				continue;
-			}
-			return 'variable variable';
-		} else if ($id === T_STRING) {
-			if ($nextId === '(') {
-				if (!in_array($txt, $allowedmacros, true) && !in_array($txt, $funcs, true)) {
-					return 'function not allowed: '.$txt;
-				}
-			} else {
-				if (!in_array(strtolower($txt), ['true','false','null'], true) && !in_array($txt, $consts, true)) {
-					return 'constant not allowed: '.$txt;
-				}
-				$isValue = true;
-			}
-		} else if ($id === T_FOR || $id === T_FOREACH || $id === T_WHILE) {
-			$err = interpretCheckLoopGuard($toks, $i);
-			if ($err !== '') { return $err; }
-		} else if ($id === '(') {
-			if ($prevIsValue) { return 'dynamic function call'; }
-			$stack[] = '(';
-		} else if ($id === ')') {
-			$top = array_pop($stack);
-			if ($top === '(vv') {
-				if ($nextId !== '}') { return 'malformed variable variable'; }
-			} else if ($top !== '(') {
-				return 'unbalanced parentheses';
-			}
-			$isValue = true;
-		} else if ($id === '[') {
-			$stack[] = '[';
-		} else if ($id === ']') {
-			if (array_pop($stack) !== '[') { return 'unbalanced brackets'; }
-			$isValue = true;
-		} else if ($id === '{') {
-			$stack[] = '{';
-		} else if ($id === '}') {
-			$top = array_pop($stack);
-			if ($top !== '{' && $top !== '{vv') { return 'unbalanced braces'; }
-			$isValue = ($top === '{vv');
-		} else if (in_array($id, $okIds, true) || (is_string($id) && strpos($okChars, $id) !== false)) {
-			$isValue = ($id === T_LNUMBER || $id === T_DNUMBER || $id === T_CONSTANT_ENCAPSED_STRING);
-		} else {
-			return 'not allowed: '.(is_int($id) ? token_name($id) : $id);
-		}
-		$prevId = $id;
-		$prevIsValue = $isValue;
-	}
-	if ($inDq || count($stack) > 0) {
-		return 'unbalanced code';
-	}
-	return '';
-}
-
-//Builds the code to eval qtext/solution text into variable $varname
-//(without the $), after checking it.  Use as: eval(qtextEvalCode('evaledqtext', $toevalqtxt));
-//The eval must happen in the caller's scope, so this returns code rather than running it.
-function qtextEvalCode($varname, $text) {
-	$code = "\$$varname = \"$text\";";
-	$err = validateInterpretedCode($code);
-	if ($err !== '') {
-		return "\$$varname = " . var_export(sprintf(_('Eeek.. unsafe code: %s'), Sanitize::encodeStringForDisplay($err)), true) . ';';
-	}
-	return $code;
-}
-
-//Loops must call loopstep().  It has to be ANDed at the top level of the loop
-//condition (no ||, ?:, etc. there), and foreach must call it first thing in the body.
-function interpretCheckLoopGuard($toks, $i) {
-	$id = $toks[$i][0];
-	$n = count($toks);
-	if (($toks[$i+1][0] ?? null) !== '(') { return 'loop without condition'; }
-	$depth = 0;
-	$segs = [[]];
-	for ($j = $i+1; $j < $n; $j++) {
-		$t = $toks[$j][0];
-		if ($t === '(' || $t === '[' || $t === '{') {
-			$depth++;
-			if ($depth === 1) { continue; }
-		} else if ($t === ')' || $t === ']' || $t === '}') {
-			$depth--;
-			if ($depth === 0) { break; }
-		} else if ($depth === 1 && $t === ';' && $id === T_FOR) {
-			$segs[] = [];
-			continue;
-		}
-		$segs[count($segs)-1][] = [$depth, $toks[$j], $toks[$j+1][0] ?? null];
-	}
-	if ($j >= $n) { return 'unterminated loop header'; }
-	if ($id === T_FOREACH) {
-		// body must start:  { if ( ! loopstep (
-		if (($toks[$j+1][0] ?? null) === '{' && ($toks[$j+2][0] ?? null) === T_IF &&
-			($toks[$j+3][0] ?? null) === '(' && ($toks[$j+4][0] ?? null) === '!' &&
-			($toks[$j+5][1] ?? '') === 'loopstep' && ($toks[$j+6][0] ?? null) === '('
-		) {
-			return '';
-		}
-		return 'unguarded foreach loop';
-	}
-	if ($id === T_FOR) {
-		if (count($segs) !== 3) { return 'malformed for loop'; }
-		$cond = $segs[1];
-	} else {
-		$cond = $segs[0];
-	}
-	$found = false;
-	foreach ($cond as list($d, $tk, $nextId)) {
-		if ($d !== 1) { continue; }
-		if ($tk[0] === T_STRING && $tk[1] === 'loopstep' && $nextId === '(') {
-			$found = true;
-		} else if (in_array($tk[0], [T_BOOLEAN_OR, T_LOGICAL_OR, T_LOGICAL_XOR, T_COALESCE, '?', ','], true)) {
-			return 'unguarded loop condition';
-		}
-	}
-	return $found ? '' : 'unguarded loop';
 }
 
 function genVarInit($vars) {

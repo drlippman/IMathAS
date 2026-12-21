@@ -62,11 +62,8 @@ function tipshow(el,tip, e) {
 		document.getElementsByTagName("body")[0].appendChild(tipobj);
 	}
 	curtipel = el;
-	// data-tip is plain text (it may come from user-authored content); newlines are kept.
-	// HTML is only allowed via the tip argument, which must come from trusted code.
-	tipobj.style.whiteSpace = "pre-line";
 	if (el.hasAttribute("data-tip")) {
-		tipobj.textContent = el.getAttribute("data-tip");
+		tipobj.innerHTML = el.getAttribute("data-tip");
 	} else {
 		tipobj.innerHTML = tip;
 	}
@@ -84,37 +81,34 @@ function tipshow(el,tip, e) {
 	var p = findPos(el);
 
 	if (self.innerHeight) {
-		x = self.innerWidth;
-	} else if (document.documentElement && document.documentElement.clientHeight) {
-		x = document.documentElement.clientWidth;
-	} else if (document.body) {
-		x = document.body.clientWidth;
-	}
-	var scrOfX = 0;
-	if( typeof( window.pageYOffset ) == 'number' ) {
+                x = self.innerWidth;
+        } else if (document.documentElement && document.documentElement.clientHeight) {
+                x = document.documentElement.clientWidth;
+        } else if (document.body) {
+                x = document.body.clientWidth;
+        }
+        var scrOfX = 0;
+        if( typeof( window.pageYOffset ) == 'number' ) {
 	    scrOfX = window.pageXOffset;
-	} else if( document.body && ( document.body.scrollLeft || document.body.scrollTop ) ) {
-		scrOfX = document.body.scrollLeft;
-	} else if( document.documentElement && ( document.documentElement.scrollLeft || document.documentElement.scrollTop ) ) {
-		scrOfX = document.documentElement.scrollLeft;
-	}
+	  } else if( document.body && ( document.body.scrollLeft || document.body.scrollTop ) ) {
+	    scrOfX = document.body.scrollLeft;
+	  } else if( document.documentElement && ( document.documentElement.scrollLeft || document.documentElement.scrollTop ) ) {
+	    scrOfX = document.documentElement.scrollLeft;
+	  }
 
-    x += scrOfX;
-	if ((p[0] + 15 + tipobj.offsetWidth)>x-10) {
-		p[0] = x - tipobj.offsetWidth - 30;
-		$(tipobj).addClass("tipright");
-	} else {
-		$(tipobj).removeClass("tipright");
-	}
-	tipobj.style.left = Math.max(5, p[0]+15) + "px";
-	// measure height only after final horizontal placement, since the
-	// available width (and so line wrapping) depends on left position
-	var tiptop = p[1] - tipobj.offsetHeight;
-	var scrY = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
-	if (tiptop - scrY < 5) { // not enough room above in the visible viewport
+        x += scrOfX;
+        if ((p[0] + tipobj.offsetWidth)>x-10) {
+        	p[0] = x - tipobj.offsetWidth - 30;
+        	$(tipobj).addClass("tipright");
+        } else {
+        	$(tipobj).removeClass("tipright");
+        }
+
+	tipobj.style.left = (p[0]+15) + "px";
+	if (p[1] < 30) {
 		tipobj.style.top = (p[1]+20) + "px";
 	} else {
-		tipobj.style.top = tiptop + "px";
+		tipobj.style.top = (p[1]-tipobj.offsetHeight) + "px";
 	}
 }
 
@@ -127,15 +121,6 @@ function tipout(e) {
 		curtipel.removeAttribute("aria-describedby");
 	}
 	curtipel = null;
-}
-// set up tip show/hide listeners on elements with data-tip within base.
-// Skips form fields (data-tip there is used by the question entry tips)
-function setupTooltips(base) {
-	jQuery(base || 'body').find('[data-tip]')
-		.not('input, textarea, select, .tipready')
-		.addClass('tipready')
-		.on('mouseenter focus', function() { tipshow(this); })
-		.on('mouseleave blur', function() { tipout(); });
 }
 jQuery(function() {
 	jQuery(document).on('keyup', function(e) {
@@ -571,7 +556,6 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 	var cssmode = css || false;
 	var inlinemode = inline || false;
 	var selectorstr = '';
-	var usertype = window.usertype || 0;
 	if (edmode=="exact") { //list of IDs
 		selectorstr = '#'+edids.split(/,/).join(",#");
 	} else if (edmode=="textareas") { //class-based selection
@@ -585,16 +569,15 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		selector: selectorstr,
 		inline: inlinemode,
 		license_key: 'gpl',
-		cache_suffix: '?v=111126',
-		plugins: "lists advlist autolink image charmap anchor searchreplace code link media table rollups asciimath asciisvg attach snippet emoticons accordion ableplayer drawing mathquill" + (usertype>0?" courselink":""),
+		cache_suffix: '?v=031626',
+		plugins: "lists advlist autolink image charmap anchor searchreplace code link media table rollups asciimath asciisvg attach snippet emoticons accordion ableplayer",
 		menubar: false,
 		toolbar1: "myEdit myInsert styles | bold italic underline subscript superscript | forecolor backcolor | snippet code",
-		toolbar2: " alignleft aligncenter alignright | bullist numlist outdent indent  | attach link unlink image | table | asciimath mathquill asciisvg | saveclose",
+		toolbar2: " alignleft aligncenter alignright | bullist numlist outdent indent  | attach link unlink image | table | asciimath asciimathcharmap asciisvg | saveclose",
 		extended_valid_elements : 'iframe[src|width|height|name|align|allowfullscreen|frameborder|style|class],param[name|value],@[sscr],asvg[sscr|src|type|style|alt]',
 		custom_elements: 'asvg',
-        content_css : inline ? '' : (staticroot+(cssmode==1?'/assessment/mathtest.css,':'/imascore.css,')+staticroot+'/themes/'+coursetheme),
+        content_css : staticroot+(cssmode==1?'/assessment/mathtest.css,':'/imascore.css,')+staticroot+'/themes/'+coursetheme,
 		AScgiloc : imasroot+'/filter/graph/svgimg.php',
-		mathquill_latex_endpoint : AMTcgiloc,
 		convert_urls: false,
 		file_picker_callback: filePickerCallBackFunc,
 		file_picker_types: 'file image',
@@ -620,11 +603,10 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 		branding: false,
 		promotion: false,
 		sandbox_iframes: false,
-		draggable_modal: true,
-		resize: !inline ? "both" : false,
+		resize: "both",
 		width: '100%',
 		height: 150,
-		content_style: "body.mce-content-body {background-color: " + (coursetheme.match(/_dark/) ? "#000" : "#fff") + " !important;}",
+		content_style: "body {background-color: " + (coursetheme.match(/_dark/) ? "#000" : "#fff") + " !important;}",
 		table_class_list: [{title: "None", value:''},
 			{title:"Gridded", value:"gridded"},
 			{title:"Gridded Centered", value:"gridded centered"}],
@@ -633,7 +615,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
         autolink_pattern: /^(https?:\/\/|www\.)(.+)$/i,
 		text_patterns: false,
 		mobile: {
-			toolbar_mode: 'wrap'
+			toolbar_mode: 'sliding'
 		},
 		init_instance_callback: function(editor) {
 			if (inIframe()) {
@@ -694,7 +676,7 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 	// on smaller start, move bold to bottom for longer retention while resizing
 	if (document.documentElement.clientWidth<465) {
 		edsetup.toolbar1 = "myEdit myInsert styles forecolor backcolor";
-		edsetup.toolbar2 = "bullist numlist outdent indent bold italic asciimath mathquill asciisvg saveclose";
+		edsetup.toolbar2 = "bullist numlist outdent indent bold italic asciimath asciisvg saveclose";
 	}
 	// handle these in CSS for better responsiveness
 	/*
@@ -723,37 +705,11 @@ function initeditor(edmode,edids,css,inline,setupfunction,extendsetup){
 				e.preventDefault();
 			}
 		});
-		// The image plugin's upload tab has no hook for extra content, so add the
-		// "uploads are public" notice below its dropzone when this editor uploads publicly.
-		editor.on('OpenWindow', function() {
-			var uctx = getEditorUploadCtx();
-			// assessment uploads are private, so no "public" notice
-			if (!uctx || uctx.indexOf('assess.') === 0 || !window.editorPublicNotice) {
-				return;
-			}
-			var dialog = document.querySelector('.tox-dialog');
-			if (!dialog) { return; }
-			var addNotice = function() {
-				// image plugin dropzone, or the attach plugin's file input
-				var dz = dialog.querySelector('.tox-dropzone-container') ||
-					dialog.querySelector('#attach-upload');
-				if (dz && !dialog.querySelector('.editor-public-notice')) {
-					var n = document.createElement('div');
-					n.className = 'notice editor-public-notice';
-					n.textContent = window.editorPublicNotice;
-					dz.parentNode.insertBefore(n, dz.nextSibling);
-				}
-			};
-			addNotice();
-			// dropzone is rendered when the Upload tab is selected
-			var obs = new MutationObserver(addNotice);
-			obs.observe(dialog, {childList: true, subtree: true});
-			editor.once('CloseWindow', function() { obs.disconnect(); });
-		});
 		if (setupfunction) {
 			setupfunction.call(this, editor);
 		}
 	}
+	
     if (extendsetup) {
         edsetup = Object.assign(edsetup, extendsetup);
     }
@@ -776,10 +732,6 @@ function filePickerCallBack(callback, value, meta) {
 			connector += "?type=files";
 			break;
 	}
-	var uploadctx = getEditorUploadCtx();
-	if (uploadctx) {
-		connector += "&ctx=" + encodeURIComponent(uploadctx);
-	}
 	tinyMCE.activeEditor.windowManager.openUrl({
 		url : connector,
 		title : 'File Manager',
@@ -795,24 +747,7 @@ function filePickerCallBack(callback, value, meta) {
         }
 	});
 }
-// Server-issued token (see header.php) letting course-page text editors store
-// uploads publicly.  Map of editor id -> token; absent means uploads are private.
-function getEditorUploadCtx() {
-	try {
-		if (window.editorUploadCtx && window.tinymce && tinymce.activeEditor) {
-			// '*' applies to editors whose ids aren't known in advance (assessments)
-			return window.editorUploadCtx[tinymce.activeEditor.id] || window.editorUploadCtx['*'] || '';
-		}
-	} catch (e) {}
-	return '';
-}
 const image_upload_handler = (blobInfo, progress, isattach) => new Promise((resolve, reject) => {
-  // Inline SVGs (e.g. asciimath plugin's rendered equations) must stay as data: URIs.
-  // Resolving with the same data URI leaves the img src unchanged.
-  if (!isattach && blobInfo.blob().type === 'image/svg+xml') {
-	resolve('data:image/svg+xml;base64,' + blobInfo.base64());
-	return;
-  }
   const xhr = new XMLHttpRequest();
 
   xhr.withCredentials = false;
@@ -827,8 +762,9 @@ const image_upload_handler = (blobInfo, progress, isattach) => new Promise((reso
   };
 
   xhr.onload = () => {
+	console.log(xhr);
     if (xhr.status === 403) {
-      reject({ message: _('Upload not permitted. If this page has been open for a long time, reload it and try again.'), remove: true });
+      reject({ message: 'HTTP Error: ' + xhr.statusText, remove: true });
       return;
     }
 
@@ -858,39 +794,18 @@ const image_upload_handler = (blobInfo, progress, isattach) => new Promise((reso
 	if (isresized) {
 		filename = filename.replace(/\.\w+$/,'.jpg');
 	}
-	var maxFileSize = 15000*1024; // 15MB
+	var maxFileSize = 150000*1024; // 150MB
 	if (res.size > maxFileSize) {
-		reject({message:'This file is too large - maximum size is 15MB', remove:true});
+		reject({message:'This file is too large - maximum size is 150MB', remove:true});
 		return;
 	}
 	formData.append('file', res, filename);
 	if (isattach === true) {
 		formData.append('type', 'attach');
 	}
-	var uploadctx = getEditorUploadCtx();
-	if (uploadctx) {
-		formData.append('ctx', uploadctx);
-	}
   	xhr.send(formData);
   });
   
-});
-
-// fix for tinymce inline menubuttons not working in android chrome
-var tiny_blockResize = false;
-$(function() {
-	window.addEventListener('resize', function(e) {
-		if (tiny_blockResize) {
-			e.stopImmediatePropagation();
-			tiny_blockResize = false;
-		}
-	}, true);
-
-	document.addEventListener('pointerdown', function(e) {
-	if (e.target.closest(".tox-tbtn--select")) {
-		tiny_blockResize = true;
-	}
-	},true);
 });
 
 function imascleanup(type, value) {
@@ -1221,7 +1136,7 @@ jQuery(function() {
 	if (m = window.location.href.match(/course\.php.*cid=(\d+).*folder=([\d\-]+)/)) {
 		window.sessionStorage.setItem('btf'+m[1], m[2]);
 	}
-	jQuery('a[href*="course.php"]:not(.courselink)').each(function(i,el) {
+	jQuery('a[href*="course.php"]').each(function(i,el) {
 		if (!el.href.match(/folder=/) && (m=el.href.match(/cid=(\d+)/))) {
 			var btf = window.sessionStorage.getItem('btf'+m[1]) || '';
 			if (btf !== '') {
@@ -1247,12 +1162,7 @@ function convertheic(href, divid) {
 	})
   .then(function(conversionResult) {
     var url = URL.createObjectURL(conversionResult);
-    var container = document.getElementById(divid);
-    container.textContent = '';
-    var img = document.createElement('img');
-    img.src = url;
-    img.addEventListener('click', function() { rotateimg(img); });
-    container.appendChild(img);
+    document.getElementById(divid).innerHTML = '<img src="' + url + '" onclick="rotateimg(this)">';
   })
   .catch(function(e) {
     console.log(e);
@@ -1266,12 +1176,7 @@ function convertheic2(href, divid) {
 	})
   .then(function(conversionResult) {
     var url = URL.createObjectURL(conversionResult);
-    var container = document.getElementById(divid);
-    container.textContent = '';
-    var img = document.createElement('img');
-    img.src = url;
-    img.addEventListener('click', function() { rotateimg(img); });
-    container.appendChild(img);
+    document.getElementById(divid).innerHTML = '<img src="' + url + '" onclick="rotateimg(this)">';
   })
   .catch(function(e) {
     console.log(e);
@@ -1441,48 +1346,6 @@ jQuery(document).ready(function($) {
 });
 
 
-function setupCopyTableButtons(base) {
-	$(base).find('button.copytablebtn').not('.prepped').each(function(i,btn) {
-		$(btn).addClass('prepped').on('click', function() {
-			var tb = $(btn).closest('div.copytablewrap').find('table').get(0);
-			if (!tb) { return; }
-			var rows = [];
-			for (var i = 0; i < tb.rows.length; i++) {
-				var row = [];
-				for (var j = 0; j < tb.rows[i].cells.length; j++) {
-					var c = tb.rows[i].cells[j];
-					row.push(c.textContent.replace(/\s+/g, ' ').trim());
-					for (var k = 1; k < (parseInt(c.colSpan) || 1); k++) {
-						row.push('');
-					}
-				}
-				rows.push(row.join('\t'));
-			}
-			var t = rows.join('\n');
-			var orig = btn.textContent;
-			var done = function() {
-				btn.textContent = btn.getAttribute('data-copied') || _('Copied!');
-				setTimeout(function() { btn.textContent = orig; }, 1500);
-			};
-			var fallback = function() {
-				var a = document.createElement('textarea');
-				a.value = t;
-				a.style.position = 'fixed';
-				a.style.opacity = 0;
-				document.body.appendChild(a);
-				a.select();
-				try { document.execCommand('copy'); done(); } catch (e) {}
-				document.body.removeChild(a);
-			};
-			if (navigator.clipboard && navigator.clipboard.writeText) {
-				navigator.clipboard.writeText(t).then(done, fallback);
-			} else {
-				fallback();
-			}
-		});
-	});
-}
-
 function initlinkmarkup(base) {
 	if (typeof isImathasAssessment != 'undefined') {
 		$(base).find('a:not([target])').not('.textsegment a, .mce-content-body a').each(addBlankTarget);
@@ -1496,9 +1359,7 @@ function initlinkmarkup(base) {
 	setIframeSpinner(base);
     setupToggler(base);
 	setupToggler2(base);
-	setupCopyTableButtons(base);
     setupPopuplinks(base);
-	setupTooltips(base);
     //setupToggleResize(base);
 	$(base).fitVids();
     resizeResponsiveIframes(base, true);
@@ -1581,27 +1442,17 @@ jQuery.fn.isolatedScroll = function() {
 jQuery(document).ready(function($) {
 	var fixedonscrollel = $('.fixedonscroll');
 	var initialtop = [];
-	var fixedbottom = [];
 	for (var i=0;i<fixedonscrollel.length;i++) {
 		initialtop[i] = $(fixedonscrollel[i]).offset().top;
 		if ($(fixedonscrollel[i]).height()>$(window).height()) { //skip if element is taller than window
 			initialtop[i] = -1;
-		}
-		if (fixedonscrollel[i].hasAttribute('data-fixedend')) {
-			const refel = $('#'+fixedonscrollel[i].getAttribute('data-fixedend'));
-			fixedbottom[i] = refel.offset().top + refel.outerHeight() - 50;
-		} else {
-			fixedbottom[i] = 0;
-		}
-		if ($(fixedonscrollel[i]).next(".fixedonscrollpad").length == 0) {
-			$(fixedonscrollel[i]).after('<div class="fixedonscrollpad"></div>');
 		}
 	}
 	if (fixedonscrollel.length>0) { // && $(fixedonscrollel[0]).css('float')=="left") {
 		$(window).scroll(function() {
 			var winscrolltop = $(window).scrollTop();
 			for (var i=0;i<fixedonscrollel.length;i++) {
-				if (winscrolltop > initialtop[i] && initialtop[i]>0 && (fixedbottom[i] == 0 || winscrolltop < fixedbottom[i])) {
+				if (winscrolltop > initialtop[i] && initialtop[i]>0) {
 					$(fixedonscrollel[i]).next(".fixedonscrollpad").height($(fixedonscrollel[i]).height() + 5);
 					$(fixedonscrollel[i]).css('position','fixed').css('top','5px').attr("data-fixed",true);
 				} else {
@@ -1611,19 +1462,6 @@ jQuery(document).ready(function($) {
 			}
 		});
 	}
-
-	$(".stickyonscroll").each(function(i, el) {
-		var $el = $(el);
-		var parentBg = $el.parent().css('background-color');
-		// walk up if parent is transparent
-		var $ancestor = $el.parent();
-		while (parentBg === 'rgba(0, 0, 0, 0)' || parentBg === 'transparent') {
-			$ancestor = $ancestor.parent();
-			if (!$ancestor.length) break;
-			parentBg = $ancestor.css('background-color');
-		}
-		$el.css('background-color', parentBg);
-	});
 });
 
 
@@ -1790,9 +1628,9 @@ function initFileAlt(el) {
                 var fileName = '';
                 fileName = el.value.split(/(\\|\/)/g).pop();
                 if (fileName) {
-                    var maxFileSize = 15000*1024; // 15MB
+                    var maxFileSize = 150000*1024; // 150MB
                     if (el.files[0].size > maxFileSize) {
-                        alert(_('This file is too large - maximum size is 15MB'));
+                        alert(_('This file is too large - maximum size is 150MB'));
                         $(el).val('');
                         label.html('');
                     } else {
@@ -1993,12 +1831,6 @@ function setActiveTab(el) {
 	jQuery(el).closest(".tabwrap").find(".tabpanel").hide().attr("aria-hidden",true);
 	var tabpanelid = el.getAttribute('aria-controls');
 	jQuery(el).closest(".tabwrap").find("#"+tabpanelid).show().attr("aria-hidden",false);
-	var curtop = $("#"+tabpanelid).offset().top - jQuery(el).closest(".tablist").height();
-	if (curtop < window.scrollY) {
-		window.scrollTo({
-			top: curtop
-		});
-	}
 }
 
 function setCookie(name, value, expires) {
@@ -2216,7 +2048,7 @@ function doImageUploadResize(el, callback) {
 	let inputtype;
 	let originalFile;
 	let that;
-	if (el instanceof HTMLElement && el.files) {
+	if (el instanceof HTMLElement) {
 		that = el; // input node
     	originalFile = el.files[0];
 		inputtype = 'file';
@@ -2236,10 +2068,7 @@ function doImageUploadResize(el, callback) {
         var img = document.createElement('img');
         var canvas = document.createElement('canvas');
 
-        img.src = e.target.result;
-		img.onerror = function () {
-			callback(el, false);
-		};
+        img.src = e.target.result
         img.onload = function () {
             var ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0);
@@ -2252,10 +2081,7 @@ function doImageUploadResize(el, callback) {
                 width = Math.round(img.width * ratio);
                 height = Math.round(img.height * ratio);
                 prefix = 'resized_';
-            } else if (originalFile.type === 'image/gif' || originalFile.type === 'image/png') {
-				callback(el, false);
-				return;
-			}
+            }
 
             canvas.width = width;
             canvas.height = height;
@@ -2264,10 +2090,6 @@ function doImageUploadResize(el, callback) {
             ctx.drawImage(img, 0, 0, width, height);
 
             canvas.toBlob(function (blob) {
-				if (!blob) {
-					callback(el, false);
-					return;
-				}
 				if (inputtype === 'blob') {
 					if (typeof callback === 'function') {
 						callback(blob, true);
@@ -2291,9 +2113,6 @@ function doImageUploadResize(el, callback) {
             }, 'image/jpeg', .95);
         }
     }
-	reader.onerror = function () {
-		callback(el, false);
-	};
     reader.readAsDataURL(originalFile);
 }
 

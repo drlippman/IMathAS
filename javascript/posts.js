@@ -38,11 +38,11 @@ function toggleitem(butn) {
 	let newopen = true;
 	if (blockitems.hasClass("hidden")) {
 		blockitems.removeClass("hidden");
-		butn.textContent = _('Hide');
+		butn.value = _('Hide');
 		newopen = true;
 	} else {
 		blockitems.addClass("hidden");
-		butn.textContent = _('Show');
+		butn.value = _('Show');
 		newopen = false;
 	}
 	butn.setAttribute("aria-expanded", newopen);

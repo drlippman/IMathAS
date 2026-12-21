@@ -6,18 +6,46 @@ class Sanitize
 {
 	/*
 	private static $blacklistedFilenames = array(
-		'/^\./',
+		'/^\./',		// Hidden dotfiles
+		// PHP and related
 		'/\.php\d?$/',
+		'/\.phps$/',
+		'/\.phpt$/',
 		'/\.phar$/',
-		'/\.bat$/',
-		'/\.com$/',
-		'/\.exe$/',
-		'/\.pl$/',
 		'/\.ph\d$/',
 		'/\.phtml?$/',
+		'/\.p$/',
+
+		// Server-side scripts
+		 '/\.asp$/',
+		'/\.aspx$/',
+		'/\.jsp$/',
+		'/\.wml$/',
+		'/\.cgi$/',
+		'/\.fcgi$/',
+		'/\.fpl$/',
+
+		// Executables
+		'/\.exe$/',
+		'/\.com$/',
+		'/\.bat$/',
+		'/\.jar$/',
+		'/\.war$/',
+
+		// Scripting languages
+		'/\.pl$/',
+		'/\.pm$/',
+		'/\.py$/',
+		'/\.pyc$/',
+		'/\.pyo$/',
 		'/\.sh$/',
-		'/\.asp$/',
-		'/\.p$/'
+		'/\.rc$/',
+
+		// Compiled languages
+		'/\.c$/',
+		'/\.cpp$/',
+		'/\.h$/',
+		'/\.java$/'
 	);
 
 	private static $localBlacklistedFilenames = array(
@@ -35,9 +63,9 @@ class Sanitize
 		'.zip', '.rar',  '.7z',   '.gz',   
 		'.mp4', '.mov',  '.mkv',  '.mp3',  '.m4a',  '.vtt',  '.srt',
 		'.nb',  '.nbp',  '.mw',   '.mws',  '.m',    '.mat',  '.mlx',   '.omv',
-		'.sas', '.sav',  '.r',    '.rda',  '.rds',  '.dta',  '.rdata', '.rmd', '.spv',
+		'.sas', '.sav',  '.r',    '.rda',  '.rds',  '.dta',  '.rdata', '.rmd',  
 		'.sps', '.qmd',  '.mpx',  '.mpj',  '.mwx',  '.mtw',  '.jmp',   '.jrn', '.jrp', 
-		'.dat',  '.json', '.jasp', '.cap', '.cmbl', '.gambl',
+		'.dat',  '.json', '.jasp',
 		'.imas', '.imscc', '.ggb',
 		'.ipynb', '.pages', '.numbers'
 	];
@@ -73,12 +101,9 @@ class Sanitize
 	 *
 	 * @param $uncleanPath string The file path to sanitize and check.
 	 *   example:  ufiles/1/filename.doc
-	 * @param $keepInnerDots bool If true, don't collapse extra periods in the
-	 *   filename to underscores. Only use when referencing an already-existing
-	 *   file (legacy uploads may be named like a.b.pdf), never for naming new files.
 	 * @return string A sanitized file path.
 	 */
-	public static function sanitizeFilePathAndCheckBlacklist($uncleanPath, $keepInnerDots = false)
+	public static function sanitizeFilePathAndCheckBlacklist($uncleanPath)
 	{
 		$saferFilePath = preg_replace('/[^\da-z\._\-\/]/i', '', $uncleanPath);
 		//prevent ../ paths
@@ -87,10 +112,8 @@ class Sanitize
 			$saferFilePath = str_replace('../','',$saferFilePath,$cnt);
 		}
 
-		if (!$keepInnerDots) {
-			$saferFilePath = self::singleExtension($saferFilePath);
-		}
-
+		$saferFilePath = self::singleExtension($saferFilePath);
+		
 		if (self::isFilenameBlacklisted(basename($saferFilePath)) || basename($saferFilePath)=='') {
 			print("Invalid filename used! Halting.\n");
 			// Normally, an exception would be thrown here, but we don't have exception handling. Yet! :)
@@ -640,8 +663,7 @@ class Sanitize
 	 * @return string The sanitized content.
 	 */
 	public static function outgoingHtml($unsafeContent) {
-		// pre-signed private file URLs -> URLs signed for the current viewer
-		return signfileurls(myhtmLawed($unsafeContent));
+		return myhtmLawed($unsafeContent);
 	}
 
 

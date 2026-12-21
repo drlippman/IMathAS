@@ -21,13 +21,6 @@
           {{ $t('gradebook-'+ (aData.timelimit_ext > 0 ? 'has_timeext' : 'used_timeext'),
             {n: Math.abs(aData.timelimit_ext)}) }}
         </span>
-        <span v-if="aData.multi_ip" class="noticetext">
-          <br/>
-          {{ $t('gradebook-multi_ip') }}
-          <span v-if="aData.multi_ip.blocked > 0">
-            {{ $t('gradebook-multi_ip_blocked', { n: aData.multi_ip.blocked }) }}
-          </span>
-        </span>
       </div>
 
       <div>
@@ -114,17 +107,6 @@
           {{ $t('gradebook-' + (showExcused ? 'hide' : 'show') + '_excused') }}
         </button>
       </div>
-      <div v-if="aData.assess_excused">
-        {{ $t('gradebook-assess_excused') }}
-        <button
-          v-if="canEdit"
-          type="button"
-          class="slim"
-          @click="unexcuse"
-        >
-          {{ $t('gradebook-unexcuse') }}
-        </button>
-      </div>
       <div v-if="canEdit && aData.scoresingb === 'manual'">
         {{ $t('gradebook-manualstatus' + aData.manual_released) }}
         <button
@@ -188,15 +170,6 @@
               @click="setVerAsLast"
             >
               {{ $t('gradebook-set_as_last') }}
-            </button>
-          </div>
-          <div v-if="canEdit && hasUnscoredAutosaves">
-            {{ $t('gradebook-has_autosaves') }}
-            <button
-              type="button"
-              @click="submitVersion"
-            >
-              {{ $t('gradebook-score_autosaves') }}
             </button>
           </div>
           <div v-if="isUnsubmitted">
@@ -342,19 +315,6 @@
         </div>
 
         <div v-if="viewFull">
-          <div v-if="hasSingleShowwork" class="bigquestionwrap">
-            <div class="headerpane">
-              <strong>{{ $t('work-gbtitle') }}</strong>
-            </div>
-            <gb-showwork
-              :work = "aData.assess_versions[curAver].swgen"
-              :worktime = "aData.assess_versions[curAver].swgentime"
-              :showwork = "1"
-              :showall = "showAllWork"
-              :previewfiles = "op_previewFiles"
-            />
-          </div>
-
           <inter-question-text
             v-if = "aData.hasOwnProperty('intro') && aData.intro !== ''"
             v-show = "!hidetexts"
@@ -362,21 +322,6 @@
             :textobj = "{html: aData.intro}"
             class = "questionpane introtext"
           />
-          <div v-if = "!hidetexts && aData.hasOwnProperty('resources') && aData.resources.length > 0"
-            class = "questionpane introtext"  
-          >
-            <b>{{ $t('header-resources_header') }}</b>
-            <ul class = "nomark">
-              <li v-for="(curResource,index) in aData.resources" :key="index">
-                <a :href="curResource.link" target="_blank">
-                  {{ curResource.label }}
-                </a>
-              </li>
-            </ul>
-          </div>
-          <div v-if="isDrill" class="questionpane introtext">
-            {{ drillGoalLabel(aData.drillsettings) }}
-          </div>
           <div
             v-for = "(qdata,qn) in curQuestions"
             :key = "qn"
@@ -416,17 +361,6 @@
                 </span>
                 <span v-if="qdata[curQver[qn]].useda11yalt"> ({{ $t('gradebook-a11yalt') }})</span>
               </div>
-              <div
-                v-if="isDrill && curDrillData[qn] && curDrillData[qn].drillresults.length > 0"
-                class="drill-history headerpane"
-              >
-                <strong>{{ $t('drill-history_title') }}</strong>
-                <ul>
-                  <li v-for="(r, idx) in curDrillData[qn].drillresults" :key="idx">
-                    {{ r.completed_disp }}: {{ drillResultLabel(r) }}
-                  </li>
-                </ul>
-              </div>
               <div class="sidebyside" :class="{sidebysideon:sidebysideon}">
                 <div class="scrollpane">
                   <gb-question
@@ -440,7 +374,6 @@
                     v-if="!sidebysideon"
                     :work = "qdata[curQver[qn]].work"
                     :worktime = "qdata[curQver[qn]].worktime"
-                    :showwork = "qdata[curQver[qn]].showwork"
                     :showall = "showAllWork"
                     :previewfiles = "op_previewFiles"
                   />
@@ -452,7 +385,6 @@
                     v-if="sidebysideon"
                     :work = "qdata[curQver[qn]].work"
                     :worktime = "qdata[curQver[qn]].worktime"
-                    :showwork = "qdata[curQver[qn]].showwork"
                     :showall = "showAllWork"
                     :previewfiles = "op_previewFiles"
                   />
@@ -475,14 +407,6 @@
             :lastq = "lastQ"
             :textlist = "textList"
           />
-        </div>
-        <div v-if="canEdit">
-          <strong>
-            {{ $t('gradebook-attempt_score') }}: {{ curAttemptScore }}.
-          </strong>
-          <span v-if="scoreDirty">
-            {{ $t('gradebook-scoredirty' )}}.
-          </span>
         </div>
         <gb-feedback
           qn="gen"
@@ -528,7 +452,7 @@
             {{ $t('gradebook-savenext') }}
           </button>
           <span v-if="savedMsg !== ''" class="noticetext">
-            {{ savedMsg }}&nbsp;
+            {{ savedMsg }}
           </span>
           <button
             v-if="hasExit"
@@ -627,7 +551,6 @@ import GbFeedback from '@/gbviewassess/GbFeedback.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import InterQuestionTextList from '@/components/InterQuestionTextList.vue';
 import InterQuestionText from '@/components/InterQuestionText.vue';
-import { drillGoalMixin } from '@/mixins/drillGoalMixin';
 
 import '../assess2.css';
 
@@ -646,7 +569,6 @@ export default {
     InterQuestionTextList,
     InterQuestionText
   },
-  mixins: [drillGoalMixin],
   data: function () {
     return {
       showOverride: false,
@@ -732,15 +654,6 @@ export default {
         return [];
       }
       return this.aData.assess_versions[store.curAver].questions;
-    },
-    isDrill () {
-      return this.aData.displaymethod === 'drill';
-    },
-    curDrillData () {
-      if (!this.isDrill) {
-        return {};
-      }
-      return this.aData.assess_versions[store.curAver].drilldata || {};
     },
     curAver () {
       return store.curAver;
@@ -877,18 +790,6 @@ export default {
       return (this.aData.submitby === 'by_assessment' &&
         this.aData.assess_versions[store.curAver].status === 0);
     },
-    hasUnscoredAutosaves () {
-      // by_question only; the server only sends autosaves to teachers,
-      // and only for the last version
-      if (!this.canEdit || this.aData.submitby !== 'by_question' || store.curAver !== 0) {
-        return false;
-      }
-      const qs = this.aData?.assess_versions?.[store.curAver]?.questions;
-      if (!qs) {
-        return false;
-      }
-      return qs.some(qvers => qvers.some(qv => qv.hasOwnProperty('autosaves')));
-    },
     hasError () {
       return (store.errorMsg !== null);
     },
@@ -910,16 +811,6 @@ export default {
     },
     hasExit () {
       return (window.exiturl && window.exiturl !== '');
-    },
-    hasSingleShowwork () {
-      return (this.aData.assess_versions[store.curAver].hasOwnProperty('swgen'));   // during
-    },
-    curAttemptScore () {
-      const aver = this.aData.assess_versions[store.curAver];
-      return aver.score + '/' + this.aData.points_possible;
-    },
-    scoreDirty () {
-      return store.scoreDirty;
     }
   },
   methods: {
@@ -1019,9 +910,6 @@ export default {
     },
     clearLPblock () {
       actions.clearLPblock();
-    },
-    unexcuse () {
-      actions.unexcuse();
     },
     submitVersion () {
       actions.endAssess();
@@ -1195,13 +1083,6 @@ export default {
 .bigquestionwrap .headerpane {
   padding: 8px;
   background-color: #eee;
-}
-.bigquestionwrap .drill-history {
-  background-color: #fff;
-}
-.drill-history ul {
-  list-style-type: none;
-  padding-left:10px;
 }
 .hoverbox {
   background-color: #fff; z-index: 9; box-shadow: 0px -3px 5px 0px rgb(0 0 0 / 75%);

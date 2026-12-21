@@ -15,7 +15,6 @@ require_once "../init.php";
 require_once "../includes/filehandler.php";
 require_once "../includes/copyiteminc.php";
 require_once "../includes/loaditemshowdata.php";
-require_once "../includes/reqscorefuncs.php";
 require_once "itemexportfields.php";
 
 mb_substitute_character("none");
@@ -73,7 +72,6 @@ function makeFilestoreAbs($str) {
 	global $imasroot, $storebase, $storebaseenc, $absbase, $absbaseenc;
 	$str = str_replace('"'.$storebase, '"'.$absbase, $str);
 	$str = str_replace('"'.$storebaseenc, '"'.$absbaseenc, $str);
-	$str = signfileurlsperm($str);
 	return $str;
 }
 
@@ -89,7 +87,7 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 	$body = "You need to log in as a teacher to access this page";
 } elseif (isset($_POST['export'])) { //STEP 2 DATA PROCESSING, OUTPUT FILE HERE
 
-	$checked = $_POST['checked'] ?? [];
+	$checked = $_POST['checked'];
 	$output = array();
 	$output['sourceinstall'] = $installname;
 
@@ -178,7 +176,7 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 				}
 				$line['fileorder'] = $newfileorder;
 			}
-			$line['text'] = stripCourseLinks(makeFilestoreAbs($line['text']));
+			$line['text'] = makeFilestoreAbs($line['text']);
 			$output['items'][$output_item_id] = array('type'=>'InlineText', 'data'=>$line);
 		}
 	}
@@ -208,9 +206,9 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 					$line['text'] = 'exttool:'.implode('~~',$parts);
 				}
 			} else {
-				$line['text'] = stripCourseLinks(makeFilestoreAbs($line['text']));
+				$line['text'] = makeFilestoreAbs($line['text']);
 			}
-			$line['summary'] = stripCourseLinks(makeFilestoreAbs($line['summary']));
+			$line['summary'] = makeFilestoreAbs($line['summary']);
 			$output['items'][$output_item_id] = array('type'=>'LinkedText', 'data'=>$line, 'rehostfile'=>$rehostfile);
 		}
 	}
@@ -232,9 +230,9 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 			} else {
 				$line['gbcategory'] = 0;
 			}
-			$line['description'] = stripCourseLinks(makeFilestoreAbs($line['description']));
-			$line['postinstr'] = stripCourseLinks(makeFilestoreAbs($line['postinstr']));
-			$line['replyinstr'] = stripCourseLinks(makeFilestoreAbs($line['replyinstr']));
+			$line['description'] = makeFilestoreAbs($line['description']);
+			$line['postinstr'] = makeFilestoreAbs($line['postinstr']);
+			$line['replyinstr'] = makeFilestoreAbs($line['replyinstr']);
 			$output['items'][$output_item_id] = array('type'=>'Forum', 'data'=>$line);
 		}
 
@@ -248,11 +246,11 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 				if ($line['files']!='') {
 					$files = explode('@@',$line['files']);
 					for ($i=0;$i<count($files)/2;$i++) {
-						$files[2*$i+1] = getprivfileurl('ffiles/'.$line['forumid'].'/'.$files[2*$i+1], 'perm', true);
+						$files[2*$i+1] = getuserfileurl('ffiles/'.$line['forumid'].'/'.$files[2*$i+1]);
 					}
 					$line['files'] = $files;
 				}
-				$line['message'] = stripCourseLinks(makeFilestoreAbs($line['message']));
+				$line['message'] = makeFilestoreAbs($line['message']);
 				//remap forum id
 				$line['forumid'] = $forummap[$line['forumid']];
 				$output['stickyposts'][] = $line;
@@ -271,7 +269,6 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 		while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
 			$output_item_id = $itemtypebackref['Wiki'][$line['id']];
 			unset($line['id']);
-			$line['description'] = stripCourseLinks($line['description']);
 			$output['items'][$output_item_id] = array('type'=>'Wiki', 'data'=>$line);
 		}
 	}
@@ -362,19 +359,6 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 			//unserialize endmsg
 			if ($line['endmsg']!='') {
 				$line['endmsg'] = unserialize($line['endmsg']);
-				if (is_array($line['endmsg'])) {
-					if (!empty($line['endmsg']['def'])) {
-						$line['endmsg']['def'] = stripCourseLinks($line['endmsg']['def']);
-					}
-					if (!empty($line['endmsg']['commonmsg'])) {
-						$line['endmsg']['commonmsg'] = stripCourseLinks($line['endmsg']['commonmsg']);
-					}
-					if (!empty($line['endmsg']['msgs']) && is_array($line['endmsg']['msgs'])) {
-						foreach ($line['endmsg']['msgs'] as $sc=>$msg) {
-							$line['endmsg']['msgs'][$sc] = stripCourseLinks($msg);
-						}
-					}
-				}
 			}
 			//change itemorder into an array and remap question id
 			if ($line['itemorder']=='') {
@@ -412,21 +396,20 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 					}
 				}
 			}
-			$line['summary'] = stripCourseLinks(makeFilestoreAbs($line['summary']));
-			// intro is sometimes a JSON-encoded array of per-question intro
-			// sections rather than plain HTML -- see transformAssessmentIntro()
-			$line['intro'] = transformAssessmentIntro($line['intro'], function ($html) {
-				return stripCourseLinks(makeFilestoreAbs($html));
-			});
-			$line['deffeedbacktext'] = stripCourseLinks($line['deffeedbacktext']);
+			$line['summary'] = makeFilestoreAbs($line['summary']);
+			$line['intro'] = makeFilestoreAbs($line['intro']);
 			$line['itemorder'] = $neworder;
 			$output['items'][$output_item_id] = array('type'=>'Assessment', 'data'=>$line);
 		}
-		//remap reqscore aid's
+		//remap reqscoreaid
 		foreach ($assessmap as $sourceid=>$outputid) {
-			if ($output['items'][$outputid]['data']['reqscorejson']!='') {
-				$newjson = remapReqScore(json_decode($output['items'][$outputid]['data']['reqscorejson'], true), $assessmap, false);
-				$output['items'][$outputid]['data']['reqscorejson'] = empty($newjson)?'':json_encode($newjson);
+			if ($output['items'][$outputid]['data']['reqscoreaid']>0) {
+				if (isset($assessmap[$output['items'][$outputid]['data']['reqscoreaid']])) {
+					$output['items'][$outputid]['data']['reqscoreaid'] = $assessmap[$output['items'][$outputid]['data']['reqscoreaid']];
+				} else {
+					//unset
+					$output['items'][$outputid]['data']['reqscoreaid'] = 0;
+				}
 			}
 		}
 	}
@@ -459,8 +442,6 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 				}
 			}
 			$line['itemids'] = $itemids;
-			$line['summary'] = stripCourseLinks($line['summary']);
-			$line['itemdescr'] = stripCourseLinks($line['itemdescr']);
 			$output['items'][$output_item_id] = array('type'=>'Drill', 'data'=>$line);
 		}
 	}
@@ -478,41 +459,42 @@ if (!(isset($teacherid))) {   //NO PERMISSIONS
 			$qsmap[$line['replaceby']] = $endpoint;
 		}
 		$toget = array_keys($qsmap);
+		$ph = Sanitize::generateQueryPlaceholders($toget);
 
-		//look up any include___from's, following them transitively
+		//look up any include___from's
+		$query = "SELECT id,control,qtext FROM imas_questionset WHERE id IN ($ph)";
+		$query .= " AND (control LIKE '%includecodefrom%' OR qtext LIKE '%includeqtextfrom%')";
+		$stm = $DBH->prepare($query);
+		$stm->execute($toget);
+		$includedqs = array();
 		$dependencies = array();
-		$tocheck = $toget;
-		while (count($tocheck) > 0) {
-			$cph = Sanitize::generateQueryPlaceholders($tocheck);
-			$query = "SELECT id,control,qtext,a11yalt,replaceby FROM imas_questionset WHERE id IN ($cph)";
-			$query .= " AND (control LIKE '%includecodefrom%' OR qtext LIKE '%includeqtextfrom%' OR a11yalt>0)";
-			$stm = $DBH->prepare($query);
-			$stm->execute($tocheck);
-			$includedqs = array();
-			while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
-				$dependencies[$line['id']] = array();
-				if (preg_match_all('/includecodefrom\((\d+)\)/',$line['control'],$matches,PREG_PATTERN_ORDER) >0) {
-					$includedqs = array_merge($includedqs,$matches[1]);
-					$dependencies[$line['id']] = array_merge($dependencies[$line['id']], $matches[1]);
-				}
-				if (preg_match_all('/includeqtextfrom\((\d+)\)/',$line['qtext'],$matches,PREG_PATTERN_ORDER) >0) {
-					$includedqs = array_merge($includedqs,$matches[1]);
-					$dependencies[$line['id']] = array_merge($dependencies[$line['id']], $matches[1]);
-				}
-				if ($line['a11yalt'] > 0) {
-					$includedqs[] = $line['a11yalt'];
-					$dependencies[$line['id']][] = $line['a11yalt'];
-				}
-				$dependencies[$line['id']] = array_unique($dependencies[$line['id']]);
+		while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
+			$dependencies[$line['id']] = array();
+			if (preg_match_all('/includecodefrom\((\d+)\)/',$line['control'],$matches,PREG_PATTERN_ORDER) >0) {
+				$includedqs = array_merge($includedqs,$matches[1]);
+				$dependencies[$line['id']] = array_merge($dependencies[$line['id']], $matches[1]);
 			}
-			$tocheck = array();
-			foreach (array_unique($includedqs) as $v) {
-				if (!isset($qsmap[$v])) {
-					$qsmap[$v] = $qscnt;
-					$qscnt++;
-					$tocheck[] = $v;
-				}
+			if (preg_match_all('/includeqtextfrom\((\d+)\)/',$line['qtext'],$matches,PREG_PATTERN_ORDER) >0) {
+				$includedqs = array_merge($includedqs,$matches[1]);
+				$dependencies[$line['id']] = array_unique(array_merge($dependencies[$line['id']], $matches[1]));
 			}
+		}
+		$query = "SELECT id,a11yalt FROM imas_questionset WHERE id IN ($ph) AND a11yalt>0";
+		$stm = $DBH->prepare($query);
+		$stm->execute($toget);
+		while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
+			if (!isset($dependencies[$line['id']])) {
+				$dependencies[$line['id']] = [];
+			}
+			$dependencies[$line['id']][] = $line['a11yalt'];
+			$includedqs[] = $line['a11yalt'];
+			$dependencies[$line['id']] = array_unique($dependencies[$line['id']]);
+		}
+
+		$qstoadd = array_diff(array_unique($includedqs),$toget);
+		foreach ($qstoadd as $v) {
+			$qsmap[$v] = $qscnt;
+			$qscnt++;
 		}
 
 		$toget = array_keys($qsmap);

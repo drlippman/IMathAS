@@ -4,7 +4,6 @@
 require_once "../init.php";
 require_once "../includes/password.php";
 require_once "../includes/TeacherAuditLog.php";
-require_once "../includes/chglog.php";
 
 //Look to see if a hook file is defined, and include if it is
 if (isset($CFG['hooks']['admin/actions'])) {
@@ -48,15 +47,6 @@ if ($from=='admin') {
     $breadcrumbbase .= '<a href="'.$backloc.'">'._('Unhide Courses').'</a> &gt; ';
 }
 
-// extra safety check
-$referer = $_SERVER['HTTP_REFERER'] ?? '';
-if (strpos($referer, $GLOBALS['basesiteurl'].'/admin/forms.php') !== 0 &&
-	strpos($referer, $GLOBALS['basesiteurl'].'/admin/actions.php') !== 0 &&
-	strpos($referer, $GLOBALS['basesiteurl'].'/index.php') !== 0) {
-	echo _('Invalid request');
-	exit;
-}
-
 switch($_POST['action']) {
 	case "chgrights":
 		if ($myrights < 75 && ($myspecialrights&16)!=16 && ($myspecialrights&32)!=32) {
@@ -70,14 +60,14 @@ switch($_POST['action']) {
 		if ($_POST['newrights']>$myrights) {
 			$_POST['newrights'] = $myrights;
 		}
-		$stm = $DBH->prepare("SELECT rights,groupid,jsondata,SID,FirstName,LastName,email,specialrights,mfa FROM imas_users WHERE id=:id");
+		$stm = $DBH->prepare("SELECT rights,groupid,jsondata FROM imas_users WHERE id=:id");
 		$stm->execute(array(':id'=>$_GET['id']));
 		$row = $stm->fetch(PDO::FETCH_NUM);
 		if ($row === false) {
 			echo _("invalid id");
 			exit;
-		}
-		list($oldrights,$oldgroupid,$oldjsondata,$oldSID,$oldFirst,$oldLast,$oldemail,$oldspecialrights,$oldmfa) = $row;
+		} 
+		list($oldrights,$oldgroupid,$oldjsondata) = $row;
 		if ($myrights < 100 && ($myspecialrights&32)!=32 && $oldgroupid!=$groupid) {
 			echo "You don't have the authority for this action";
 			exit;
@@ -181,7 +171,6 @@ switch($_POST['action']) {
 			$query .= " WHERE id=:id";
 			$stm = $DBH->prepare($query);
 			$stm->execute($arr);
-			$userUpdated = $stm->rowCount() > 0;
 			$stm = $DBH->prepare("UPDATE imas_libraries SET groupid=:groupid WHERE ownerid=:ownerid");
 			$stm->execute(array(':groupid'=>$newgroup, ':ownerid'=>$_GET['id']));
 		} else {
@@ -205,49 +194,11 @@ switch($_POST['action']) {
 			$query .= " WHERE id=:id AND groupid=:groupid AND rights<100";
 			$stm = $DBH->prepare($query);
 			$stm->execute($arr);
-			$userUpdated = $stm->rowCount() > 0;
 
 			if (!empty($_POST['removefromgroup'])) {
 				// fix library group
 				$stm = $DBH->prepare("UPDATE imas_libraries SET groupid=0 WHERE ownerid=:ownerid");
 				$stm->execute(array(':ownerid'=>$_GET['id']));
-			}
-		}
-
-		//record account changes in the change log
-		if ($userUpdated) {
-			$chglog = [];
-			if ($chgSID && Sanitize::stripHtmlTags($_POST['SID']) != $oldSID) {
-				$chglog['oldusername'] = $oldSID;
-			}
-			if ($arr[':FirstName'] != $oldFirst || $arr[':LastName'] != $oldLast) {
-				$chglog['oldname'] = $oldLast . ', ' . $oldFirst;
-			}
-			if ($arr[':email'] != $oldemail) {
-				$chglog['oldemail'] = $oldemail;
-				$chglog['newemail'] = $arr[':email'];
-			}
-			if (isset($_POST['doresetpw'])) {
-				$chglog['resetpw'] = 1;
-			}
-			if ($_POST['newrights'] != $oldrights) {
-				$chglog['oldrights'] = $oldrights;
-				$chglog['newrights'] = $_POST['newrights'];
-			}
-			if ($specialrights != $oldspecialrights) {
-				$chglog['oldspecialrights'] = $oldspecialrights;
-				$chglog['newspecialrights'] = $specialrights;
-			}
-			if ($newgroup != $oldgroupid) {
-				$chglog['oldgroupid'] = $oldgroupid;
-				$chglog['newgroupid'] = $newgroup;
-			}
-			if ($myrights == 100 && $_GET['id'] != $userid && !isset($_SESSION['emulateuseroriginaluser']) && !empty($_POST['clearMFA']) && $oldmfa != '') {
-				$chglog['clearmfa'] = 1;
-			}
-			if (!empty($chglog)) {
-				$chglog['by'] = $userid;
-				addAccountChangeLog($_GET['id'], $chglog);
 			}
 		}
 
@@ -326,9 +277,6 @@ switch($_POST['action']) {
 			$stm = $DBH->prepare("UPDATE imas_users SET password=:password WHERE id=:id");
 			$stm->execute(array(':password'=>$pwhash, ':id'=>$_GET['id']));
 		}
-		if ($stm->rowCount() > 0) {
-			addAccountChangeLog($_GET['id'], ['resetpw'=>1, 'by'=>$userid]);
-		}
 		break;
 	case "anonuser":
 		if ($myrights < 100) { echo "You don't have the authority for this action"; break;}
@@ -344,7 +292,6 @@ switch($_POST['action']) {
 		}
 		$stm = $DBH->prepare($query);
 		$stm->execute($qarr);
-		addAccountChangeLog($deluid, ['anonymized'=>1, 'by'=>$userid]);
 		break;
 	case "deladmin":
 		if ($myrights < 75) { echo "You don't have the authority for this action"; break;}
@@ -357,21 +304,9 @@ switch($_POST['action']) {
 			$stm->execute(array(':id'=>$deluid));
 		}
 		if ($stm->rowCount()==0) { break;}
-		//content_track only has student activity, and lacks a userid-only index,
-		//so delete using the (courseid,userid) index. courseid 0 is for msgs outside a course.
-		//Must be done before the imas_students rows are deleted.
-		$stm = $DBH->prepare("SELECT courseid FROM imas_students WHERE userid=?");
-		$stm->execute(array($deluid));
-		$trackcourseids = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
-		$trackcourseids[] = 0;
-		$ph = Sanitize::generateQueryPlaceholders($trackcourseids);
-		$stm = $DBH->prepare("DELETE FROM imas_content_track WHERE courseid IN ($ph) AND userid=?");
-		$stm->execute(array_merge($trackcourseids, array($deluid)));
-
 		$toDelTable = array('user_prefs', 'students', 'teachers', 'tutors',
-			'assessment_sessions', 'assessment_records', 'exceptions', 'bookmarks',
-			'forum_views', 'forum_subscriptions', 'grades', 'ltiusers', 'stugroupmembers',
-				'assess_claims');
+			'assessment_sessions', 'assessment_records', 'exceptions', 'bookmarks', 'content_track',
+			'forum_views', 'forum_subscriptions', 'grades', 'ltiusers', 'stugroupmembers');
 		foreach ($toDelTable as $table) {
 			$stm = $DBH->prepare("DELETE FROM imas_$table WHERE userid=:userid");
 			$stm->execute(array(':userid'=>$deluid));
@@ -863,7 +798,7 @@ switch($_POST['action']) {
 			$chars = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 			$ltisecret = '';
 			for ($i=0;$i<8;$i++) {
-				$ltisecret .= substr($chars,random_int(0,56),1);
+				$ltisecret .= substr($chars,rand(0,56),1);
 			}
 			$courseownerid = $userid;
 			if (($myrights >= 75 || ($myspecialrights&32)==32) && isset($_POST['for']) && $_POST['for']>0) {
@@ -885,9 +820,7 @@ switch($_POST['action']) {
 				$stm = $DBH->prepare($query);
 				$stm->execute(array(':id'=>intval($_POST['usetemplate'])));
 				$ctcinfo = $stm->fetch(PDO::FETCH_ASSOC);
-				if ($ctcinfo['copyrights']<0 && $ctcinfo['ownerid'] != $courseownerid) {
-					$_POST['usetemplate'] = 0; //copying not allowed
-				} else if (($ctcinfo['copyrights']==0 && $ctcinfo['ownerid'] != $courseownerid) ||
+				if (($ctcinfo['copyrights']==0 && $ctcinfo['ownerid'] != $courseownerid) ||
 					($ctcinfo['copyrights']==1 && $ctcinfo['groupid']!=$groupid)) {
 					if ($ctcinfo['enrollkey'] != '' && $ctcinfo['enrollkey'] != $_POST['ctcekey']) {
 						//did not provide valid enrollment key
@@ -896,9 +829,6 @@ switch($_POST['action']) {
 				}
 				if ($_POST['usetemplate'] > 0 && $ctcinfo['UIver'] > 1) {
 					$destUIver = $ctcinfo['UIver'];
-				} else if ($_POST['usetemplate'] > 0 && empty($CFG['assess_upgrade_optout'])) {
-					//upgrade is mandatory unless opt-out is allowed
-					$destUIver = 2;
 				}
 			}
 
@@ -1077,18 +1007,14 @@ switch($_POST['action']) {
 			*/
 			$DBH->commit();
 
-			$auditData = [
-				'action' => 'Course Created',
-				'via' => 'Home'
-			];
-			if (isset($_POST['usetemplate']) && $_POST['usetemplate']>0) {
-				$auditData['copied_from'] = intval($_POST['usetemplate']);
-			}
 			TeacherAuditLog::addTracking(
 				$cid,
 				"Course Settings Change",
 				null,
-				$auditData
+				[
+					'action' => 'Course Created',
+					'via' => 'Home'
+				]
 			);
 
 			$stm = $DBH->prepare("SELECT id FROM imas_users WHERE (rights=11 OR rights=76 OR rights=77) AND groupid=?");
@@ -1132,7 +1058,7 @@ switch($_POST['action']) {
 			if ($myrights < 75) {
 				$stm = $DBH->prepare("SELECT id FROM imas_courses WHERE id=:id AND ownerid=:ownerid");
 				$stm->execute(array(':id'=>$_GET['id'], ':ownerid'=>$userid));
-				if ($stm->fetchColumn() !== false) {
+				if ($stm->rowCount()>0) {
 					$oktodel = true;
 				}
 			} else if ($myrights==100) {
@@ -1140,7 +1066,7 @@ switch($_POST['action']) {
 			} else {
 				$stm = $DBH->prepare("SELECT imas_courses.id FROM imas_courses,imas_users WHERE imas_courses.id=:id AND imas_courses.ownerid=imas_users.id AND imas_users.groupid=:groupid");
 				$stm->execute(array(':id'=>$_GET['id'], ':groupid'=>$groupid));
-				if ($stm->fetchColumn() !== false) {
+				if ($stm->rowCount()>0) {
 					$oktodel = true;
 				}
 			}
@@ -1227,8 +1153,6 @@ switch($_POST['action']) {
 				$stm->execute(array(':userid'=>$uid));
 				$stm = $DBH->prepare("DELETE FROM imas_assessment_records WHERE userid=:userid");
 				$stm->execute(array(':userid'=>$uid));
-				$stm = $DBH->prepare("DELETE FROM imas_assess_claims WHERE userid=:userid");
-				$stm->execute(array(':userid'=>$uid));
 				$stm = $DBH->prepare("DELETE FROM imas_exceptions WHERE userid=:userid");
 				$stm->execute(array(':userid'=>$uid));
 				$stm = $DBH->prepare("DELETE FROM imas_grades WHERE userid=:userid");
@@ -1254,7 +1178,7 @@ switch($_POST['action']) {
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
 		$stm = $DBH->prepare("SELECT id FROM imas_groups WHERE name=:name");
 		$stm->execute(array(':name'=>$_POST['gpname']));
-		if ($stm->fetchColumn() !== false) {
+		if ($stm->rowCount()>0) {
 			echo "<html><body>Group name already exists.  <a href=\"forms.php?action=listgroups\">Try again</a></body></html>\n";
 			exit;
 		}
@@ -1267,7 +1191,7 @@ switch($_POST['action']) {
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
 		$stm = $DBH->prepare("SELECT id FROM imas_groups WHERE name=:name AND id<>:id");
 		$stm->execute(array(':name'=>$_POST['gpname'], ':id'=>$_GET['id']));
-		if ($stm->fetchColumn() !== false) {
+		if ($stm->rowCount()>0) {
 			echo "<html><body>Group name already exists.  <a href=\"forms.php?action=modgroup&id=".Sanitize::encodeUrlParam($_GET['id'])."\">Try again</a></body></html>\n";
 			exit;
 		}
@@ -1333,34 +1257,6 @@ switch($_POST['action']) {
 		break;
 	case "modfedpeers":
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
-		require_once "../includes/federationfuncs.php";
-		// a secret that is new or changed must be long enough; an unchanged existing one is left alone
-		$newsecret = (string) ($_POST['secret'] ?? '');
-		$checksecret = true;
-		if ($_GET['id'] != 'new') {
-			$stm = $DBH->prepare("SELECT secret FROM imas_federation_peers WHERE id=:id");
-			$stm->execute(array(':id'=>$_GET['id']));
-			$oldsecret = $stm->fetchColumn();
-			if ($oldsecret !== false && $oldsecret === $newsecret) { $checksecret = false; }
-		}
-		$fedErr = '';
-		if ($checksecret && strlen($newsecret) < FED_MIN_SECRET_LENGTH) {
-			$fedErr = sprintf(_('The shared secret must be at least %d characters. Use a long random value.'), FED_MIN_SECRET_LENGTH);
-		} else if ($checksecret && strlen($newsecret) > FED_MAX_SECRET_LENGTH) {
-			$fedErr = sprintf(_('The shared secret can be at most %d characters.'), FED_MAX_SECRET_LENGTH);
-		}
-		if ($fedErr !== '') {
-			$pagetitle = _('Federation Peer');
-			require_once "../header.php";
-			echo '<p class="noticetext">' . Sanitize::encodeStringForDisplay($fedErr) . '</p>';
-			if ($_GET['id'] == 'new') {
-				echo '<p><a href="forms.php?action=listfedpeers&from=' . Sanitize::encodeUrlParam($from) . '">' . _('Go back') . '</a></p>';
-			} else {
-				echo '<p><a href="forms.php?action=modfedpeers&id=' . Sanitize::onlyInt($_GET['id']) . '&from=' . Sanitize::encodeUrlParam($from) . '">' . _('Go back') . '</a></p>';
-			}
-			require_once "../footer.php";
-			exit;
-		}
 		if ($_GET['id']=='new') {
 			$query = "INSERT INTO imas_federation_peers (peername,peerdescription,secret,url,lastpull) VALUES ";
 			$query .= "(:peername, :peerdescription, :secret, :url, 0)";
@@ -1378,14 +1274,8 @@ switch($_POST['action']) {
 		break;
 	case "delfedpeers":
 		if ($myrights <100) { echo "You don't have the authority for this action"; break;}
-		// also remove what was recorded about syncing with this peer
-		$delpeerid = intval($_GET['id']);
-		foreach (array('imas_federation_items', 'imas_federation_staged', 'imas_federation_pulls') as $feddeltable) {
-			$stm = $DBH->prepare("DELETE FROM $feddeltable WHERE peerid=:id");
-			$stm->execute(array(':id'=>$delpeerid));
-		}
 		$stm = $DBH->prepare("DELETE FROM imas_federation_peers WHERE id=:id");
-		$stm->execute(array(':id'=>$delpeerid));
+		$stm->execute(array(':id'=>$_GET['id']));
 		header('Location: ' . $GLOBALS['basesiteurl'] . '/admin/forms.php?action=listfedpeers&from='.Sanitize::encodeUrlParam($from));
 		exit;
 		break;
@@ -1405,20 +1295,39 @@ switch($_POST['action']) {
 		$stm = $DBH->prepare("SELECT mfa FROM imas_users WHERE id=:id");
 		$stm->execute(array(':id'=>$userid));
 		$mfadata = $stm->fetchColumn(0);
+		$error = '';
 		if ($mfadata != '') {
 			$mfadata = json_decode($mfadata, true);
-			require_once '../includes/mfa.php';
-			$formaction = $GLOBALS['basesiteurl'] . '/admin/actions.php?from=' . Sanitize::encodeUrlParam($_GET['from'] ?? '');
-			// on failure this shows the entry form and exits
-			mfa_verify($mfadata, $formaction, $userid, true, true);
-			$_SESSION['mfaadminverified'] = true;
-			if (isset($_POST['mfatrust'])) {
-				$pagetitle = _('MFA Confirmation');
-				require_once "../header.php";
-				echo '<p>This device is now trusted; you will not be asked for your 2-factor authentication on this device again.</p>';
-				echo '<p>If you ever need to un-trust this device, you can clear all cookies, or disable 2-factor authentication in your account settings.</p>';
-				echo '<p><a href="../index.php">Continue</a></p>';
-				require_once "../footer.php";
+			require_once '../includes/GoogleAuthenticator.php';
+			$MFA = new GoogleAuthenticator();
+			//check that code is valid and not a replay
+			if ($MFA->verifyCode($mfadata['secret'], $_POST['mfatoken']) &&
+			   ($_POST['mfatoken'] != $mfadata['last'] || time() - $mfadata['laston'] > 600)) {
+				$_SESSION['mfaadminverified'] = true;
+				$mfadata['last'] = $_POST['mfatoken'];
+				$mfadata['laston'] = time();
+				if (isset($_POST['mfatrust'])) {
+					$trusttoken = $MFA->createSecret();
+					setsecurecookie('gat', $trusttoken, time()+60*60*24*365*10, true);
+					if (!isset($mfadata['trusted'])) {
+						$mfadata['trusted'] = array();
+					}
+					$mfadata['trusted'][] = $trusttoken;
+				}
+				$stm = $DBH->prepare("UPDATE imas_users SET mfa = :mfa WHERE id = :uid");
+				$stm->execute(array(':uid'=>$userid, ':mfa'=>json_encode($mfadata)));
+				if (isset($_POST['mfatrust'])) {
+					$pagetitle = _('MFA Confirmation');
+					require_once "../header.php";
+					echo '<p>This device is now trusted; you will not be asked for your 2-factor authentication on this device again.</p>';
+					echo '<p>If you ever need to un-trust this device, you can clear all cookies, or disable 2-factor authentication in your account settings.</p>';
+					echo '<p><a href="../index.php">Continue</a></p>';
+					require_once "../footer.php";
+					exit;
+				}
+
+			} else {
+				header('Location: ' . $GLOBALS['basesiteurl'] . "/admin/forms.php?action=entermfa&error=true");
 				exit;
 			}
 		}

@@ -11,22 +11,6 @@ require_once "../includes/parsedatetime.php";
 
 ini_set("max_execution_time", "120");
 
-/**
- * Check that a stored course file path ("courseid/filename") belongs to a
- * course the given user teaches, so it is OK for them to overwrite it.
- */
-function canOverwriteCourseFile($filepath, $uid) {
-	global $DBH;
-	$parts = explode('/', $filepath);
-	if (count($parts) != 2 || !ctype_digit($parts[0]) || $parts[1] === '') {
-		return false;
-	}
-	$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE userid=? AND courseid=?");
-	$stm->execute(array($uid, intval($parts[0])));
-	return ($stm->fetchColumn(0) !== false);
-}
-
-
 
 
 
@@ -36,7 +20,6 @@ function canOverwriteCourseFile($filepath, $uid) {
 $overwriteBody = 0;
 $body = "";
 $useeditor = "text,summary";
-$editorpublicids = "text,summary"; //editors for course-page text: uploads stored publicly (instructors only)
 
 $cid = Sanitize::courseId($_GET['cid']);
 
@@ -58,8 +41,7 @@ if (isset($_GET['tb'])) {
 if (!empty($_GET['id'])) {
 	$stm = $DBH->prepare("SELECT courseid FROM imas_linkedtext WHERE id=?");
 	$stm->execute(array($linkid));
-	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row === false || $row[0] != $cid) {
+	if ($stm->rowCount()==0 || $stm->fetchColumn(0) != $cid) {
 		echo _("Invalid ID");
 		exit;
 	}
@@ -136,38 +118,15 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 						$_POST['text'] = _("File upload error")." - $errormsg";
 						$uploaderror = true;
 					} else {
-						$overwriteKey = '';
-						if (!empty($_POST['overwritefile']) && !empty($_POST['curfile'])) {
-							// verify rights to overwrite, and that filename matches
-							$chkfile = Sanitize::sanitizeFilePathAndCheckBlacklist($_POST['curfile']);
-							if (canOverwriteCourseFile($chkfile, $userid) && basename($chkfile) === $filename) {
-								$overwriteKey = $chkfile;
-							}
-						}
-						if ($overwriteKey !== '') {
-							$filename = storeuploadedcoursefile('userfile',$overwriteKey,"public-read",true);
-						} else {
-							$filename = storeuploadedcoursefile('userfile',$cid.'/'.$filename);
-						}
-						if ($filename===false) {
+						if (($filename=storeuploadedcoursefile('userfile',$cid.'/'.$filename))===false) {
 							$errormsg = _("Try again");
 							$_POST['text'] = _("File upload error")." - $errormsg";
 							$uploaderror = true;
 						} else {
 							$_POST['text'] = "file:$filename";
-							$stm = $DBH->prepare("SELECT id FROM imas_linked_files WHERE filename=?");
+							$stm = $DBH->prepare("INSERT INTO imas_linked_files (filename) VALUES (?) ");
 							$stm->execute(array($filename));
-							$newfileid = $stm->fetchColumn(0);
-							if ($newfileid === false) {
-								$stm = $DBH->prepare("INSERT INTO imas_linked_files (filename) VALUES (?) ");
-								$stm->execute(array($filename));
-								$newfileid = $DBH->lastInsertId();
-							}
-							if ($overwriteKey !== '') {
-								// bump version so cached copies of the old file get bypassed
-								$stm = $DBH->prepare("UPDATE imas_linked_files SET ver=ver+1 WHERE id=?");
-								$stm->execute(array($newfileid));
-							}
+							$newfileid = $DBH->lastInsertId();
 						}
 
 					}
@@ -203,7 +162,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			} else if (!empty($_POST['curfile'])) {
 				//$uploaddir = rtrim(dirname(__FILE__), '/\\') .'/files/';
 				///if (!file_exists($uploaddir . $_POST['curfile'])) {
-				$curfile = Sanitize::sanitizeFilePathAndCheckBlacklist($_POST['curfile'], true);
+				$curfile = Sanitize::sanitizeFilePathAndCheckBlacklist($_POST['curfile']);
 				if (!doesfileexist('cfile', $curfile)) {
 					$processingerror = true;
 				} else {
@@ -274,7 +233,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 						// no file id - old file, so do it the old way
 						$stm = $DBH->prepare("SELECT id FROM imas_linkedtext WHERE text=:text LIMIT 2");
 						$stm->execute(array(':text'=>$text));
-						if (count($stm->fetchAll(PDO::FETCH_NUM))==1) {
+						if ($stm->rowCount()==1) {
 							//$uploaddir = rtrim(dirname(__FILE__), '/\\') .'/files/';
 							$filename = substr($text,5);
 							deletecoursefile($filename);
@@ -335,8 +294,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		if ($uploaderror == true || $processingerror == true) {
 			if ($uploaderror == true) {
 				$body = "<p>"._("Error uploading file!")." $errormsg</p>\n";
-			} else if (!empty($_POST['curfile'])) {
-				$body = "<p>"._("Error with your submission"). '. '._('The previously uploaded file may no longer be allowed. You may need to replace it, or download and reupload it.') . "</p>";			
 			} else {
 				$body = "<p>"._("Error with your submission")."</p>";
 			}
@@ -382,22 +339,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$type = 'file';
 				$filename = substr($line['text'],5);
 				$line['text'] = "";
-				$filever = 0;
-				if ($line['fileid'] > 0) {
-					$stm = $DBH->prepare("SELECT ver FROM imas_linked_files WHERE id=?");
-					$stm->execute(array($line['fileid']));
-					$filever = $stm->fetchColumn(0) ?: 0;
-				}
-				$canOverwrite = false;
-				$fileUsedElsewhere = false;
-				if ($line['fileid'] > 0) { // older files without a fileid can't be checked cheaply
-					$canOverwrite = canOverwriteCourseFile($filename, $userid);
-					if ($canOverwrite) {
-						$stm = $DBH->prepare("SELECT COUNT(id) FROM imas_linkedtext WHERE id<>? AND fileid=?");
-						$stm->execute(array($linkid, $line['fileid']));
-						$fileUsedElsewhere = ($stm->fetchColumn(0) > 0);
-					}
-				}
 			} else if (substr($line['text'],0,8)=='exttool:') {
 				$type = 'tool';
 				$points= $line['points'];
@@ -495,10 +436,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		$stm->execute(array(':courseid'=>$cid));
 		$page_gbcatSelect = array('val'=>[], 'label'=>[]);
 		$i=0;
-		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-			$page_gbcatSelect['val'][$i] = $row[0];
-			$page_gbcatSelect['label'][$i] = $row[1];
-			$i++;
+		if ($stm->rowCount()>0) {
+			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+				$page_gbcatSelect['val'][$i] = $row[0];
+				$page_gbcatSelect['label'][$i] = $row[1];
+				$i++;
+			}
 		}
 		$page_tutorSelect['label'] = array(_("No access to scores"),_("View Scores"),_("View and Edit Scores"));
 		$page_tutorSelect['val'] = array(2,0,1);
@@ -605,40 +548,18 @@ if ($overwriteBody==1) {
 		</div>
 		<div id="fileinput" <?php if ($type != 'file') {echo 'style="display:none;"';}?>>
 			<label for=userfile class="form">File</label>
-			<input type="hidden" name="MAX_FILE_SIZE" value="15000000" />
+			<input type="hidden" name="MAX_FILE_SIZE" value="150000000" />
 			<span class="formright">
 			<?php if ($filename != '') {
 				require_once "../includes/filehandler.php";
 				echo '<input type="hidden" name="curfile" value="'.Sanitize::encodeStringForDisplay($filename).'"/>';
-				$alink = getcoursefileurl($filename, false, $filever ?? 0);
+				$alink = getcoursefileurl($filename);
 				echo _('Current file:').' <a target="_blank" href="' . Sanitize::url($alink) . '">'.Sanitize::encodeStringForDisplay(basename($filename)).'</a><br/>'._('Replace').' ';
 			} else {
 				echo _('Attach ');
 			}
 			?>
 			file (Max 15MB): <input name="userfile" id=userfile type="file" />
-			<?php if (!empty($canOverwrite)) { ?>
-				<div id="overwriteopt" style="display:none;margin-top:5px">
-					<?php echo _('This file has the same filename as the current file.'); ?><br/>
-					<?php if ($fileUsedElsewhere) { ?>
-						<span class="noticetext"><?php echo _('Warning: this file is used in other places. Overwriting it will change the file everywhere it is used.'); ?></span><br/>
-					<?php } ?>
-					<label><input type="checkbox" name="overwritefile" value="1" />
-						<?php echo _('Overwrite the existing file. If you do not, the new file will be assigned a different filename.'); ?></label>
-				</div>
-				<script type="text/javascript">
-				$(function() {
-					var curname = <?php echo json_encode(basename($filename)); ?>;
-					var usedElsewhere = <?php echo $fileUsedElsewhere ? 'true' : 'false'; ?>;
-					$("#userfile").on("change", function() {
-						var f = this.files && this.files.length ? this.files[0].name : '';
-						var same = (f !== '' && f === curname);
-						$("#overwriteopt").toggle(same);
-						$("#overwriteopt input").prop("checked", same && !usedElsewhere);
-					});
-				});
-				</script>
-			<?php } ?>
 			</span><br class="form">
 		</div>
 		<div id="toolinput" <?php if ($type != 'tool') {echo 'style="display:none;"';}?>>

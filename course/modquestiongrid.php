@@ -11,7 +11,6 @@
 	if (!empty($_GET['process'])) {
 		require_once "../includes/updateptsposs.php";
 		require_once "../includes/TeacherAuditLog.php";
-		require_once "../includes/viddatautil.php";
 		if (isset($_POST['add'])) { //adding new questions
 			$stm = $DBH->prepare("SELECT itemorder,viddata,defpoints FROM imas_assessments WHERE id=:id AND courseid=:cid");
 			$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
@@ -27,15 +26,8 @@
 			if (isset($_POST['addasgroup'])) {
 				$points = trim($_POST['points'.$_POST['firstqsetid']]);
 			}
-			$qsetidlist = array_values(array_unique(array_filter(array_map('intval', explode(',',$_POST['qsetids'])))));
-			if (count($qsetidlist) > 0) {
-				$stm = $DBH->prepare('SELECT id FROM imas_questionset WHERE deleted=0 AND id IN ('.Sanitize::generateQueryPlaceholders($qsetidlist).')');
-				$stm->execute($qsetidlist);
-				$validqsetids = array_flip($stm->fetchAll(PDO::FETCH_COLUMN, 0));
-				$qsetidlist = array_values(array_filter($qsetidlist, function($v) use ($validqsetids) { return isset($validqsetids[$v]); }));
-			}
-			foreach ($qsetidlist as $k=>$qsetid) {
-				for ($i=0; $i<intval($_POST['copies'.$qsetid] ?? 0);$i++) {
+			foreach (explode(',',$_POST['qsetids']) as $k=>$qsetid) {
+				for ($i=0; $i<$_POST['copies'.$qsetid];$i++) {
 					if (!isset($_POST['addasgroup'])) {
 						$points = trim($_POST['points'.$qsetid]);
 					}
@@ -63,8 +55,33 @@
 				}
 			}
 
-			$numnew = substr_count($newitemorder,',')+1;
-			$viddata = appendBlankVidSegments($itemorder, $numnew, $viddata);
+			if ($viddata != '') {
+				$nextnum = 0;
+				if ($itemorder!='') {
+					foreach (explode(',', $itemorder) as $iv) {
+						if (strpos($iv,'|')!==false) {
+							$choose = explode('|', $iv);
+							$nextnum += $choose[0];
+						} else {
+							$nextnum++;
+						}
+					}
+				}
+				$numnew= substr_count($newitemorder,',')+1;
+				$viddata = unserialize($viddata);
+				if (!isset($viddata[count($viddata)-1][1])) {
+					$finalseg = array_pop($viddata);
+				} else {
+					$finalseg = '';
+				}
+				for ($i=$nextnum;$i<$nextnum+$numnew;$i++) {
+					$viddata[] = array('','',$i);
+				}
+				if ($finalseg != '') {
+					$viddata[] = $finalseg;
+				}
+				$viddata = serialize($viddata);
+			}
 
 			if ($itemorder == '') {
 				$itemorder = $newitemorder;
@@ -77,14 +94,13 @@
 			updatePointsPossible($aid, $itemorder, $defpoints);
 
 		} else if (isset($_POST['mod'])) { //modifying existing
-			$stm = $DBH->prepare("SELECT itemorder,viddata,defpoints FROM imas_assessments WHERE id=:id AND courseid=:cid");
+			$stm = $DBH->prepare("SELECT itemorder,defpoints FROM imas_assessments WHERE id=:id AND courseid=:cid");
 			$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
-			list($itemorder, $viddata, $defpoints) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null];
+			list($itemorder, $defpoints) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null];
 			if ($itemorder === null || $itemorder === false) {
 				echo 'Invalid aid';
 				exit;
 			}
-			$olditemorder = $itemorder;
 			// get old settings
 			$stm = $DBH->prepare("SELECT * FROM imas_questions WHERE assessmentid=?");
 			$stm->execute(array($aid));
@@ -140,11 +156,8 @@
 					$changes
 				);
 			}
-			if ($viddata != '') {
-				$viddata = remapVidData($olditemorder, $itemorder, $viddata);
-			}
-			$stm = $DBH->prepare("UPDATE imas_assessments SET itemorder=:itemorder,viddata=:viddata WHERE id=:id");
-			$stm->execute(array(':itemorder'=>$itemorder, ':viddata'=>$viddata, ':id'=>$aid));
+			$stm = $DBH->prepare("UPDATE imas_assessments SET itemorder=:itemorder WHERE id=:id");
+			$stm->execute(array(':itemorder'=>$itemorder, ':id'=>$aid));
 
 			updatePointsPossible($aid, $itemorder, $defpoints);
 		}

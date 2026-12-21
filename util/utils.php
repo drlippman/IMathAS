@@ -62,7 +62,7 @@ if (isset($_GET['fixorphanqs'])) {
 	//first, try to undelete the unassigned library item for any question with no undeleted library items
 	$query = "UPDATE imas_library_items AS ili JOIN (SELECT qsetid FROM imas_library_items GROUP BY qsetid HAVING min(deleted)=1) AS tofix ON ili.qsetid=tofix.qsetid ";
 	$query .= "JOIN imas_questionset AS iq ON ili.qsetid=iq.id ";
-	$query .= "SET ili.deleted=0,ili.lastmoddate=".time()." WHERE ili.libid=0 AND iq.deleted=0";
+	$query .= "SET ili.deleted=0 WHERE ili.libid=0 AND iq.deleted=0";
 	$stm = $DBH->query($query);
 	$n1 = $stm->rowCount();
 
@@ -80,7 +80,7 @@ if (isset($_GET['fixorphanqs'])) {
 
 	//make unassigned deleted if there's also an undeleted other library
 	$query = "UPDATE imas_library_items AS A JOIN imas_library_items AS B ON A.qsetid=B.qsetid AND A.deleted=0 AND B.deleted=0 ";
-	$query .= "SET A.deleted=1,A.lastmoddate=".time()." WHERE A.libid=0 AND B.libid>0";
+	$query .= "SET A.deleted=1 WHERE A.libid=0 AND B.libid>0";
 	$stm = $DBH->query($query);
 
 	echo '<p>'.($n1+$n2+$n3). ' questions with no libraries fixed</p>';
@@ -108,7 +108,6 @@ if (isset($_POST['setupfcm'])) {
 if (isset($_POST['updatecaption'])) {
 	$vids = array_map('trim', explode(',', $_POST['updatecaption']));
 	$chg = 0;
-	$captionedids = array();
 	foreach ($vids as $vidid) {
 		if (strlen($vidid)!=11 || preg_match('/[^A-Za-z0-9_\-]/',$vidid)) {
 			echo '<p>Invalid video ID</p>';
@@ -127,37 +126,20 @@ if (isset($_POST['updatecaption'])) {
 			$captioned = getCaptionDataByVidId($vidid);
 		}
 		
-		if ($captioned==1) {
-			$captionedids[] = $vidid;
-		}
-	}
-	// do all question updates in a single scan, after the caption lookups
-	if (count($captionedids) > 0 && empty($_POST['skipquestionupdate'])) {
-		$likes = array();
-		$likeparams = array();
-		foreach ($captionedids as $vidid) {
-			$likes[] = 'extref LIKE ?';
-			$likeparams[] = '%'.str_replace('_', '\\_', $vidid).'%';
-		}
-		$idregex = '/\b(?:'.implode('|', array_map('preg_quote', $captionedids)).')\b/';
-		$upd = $DBH->prepare("UPDATE imas_questionset SET extref=?,lastmoddate=? WHERE id=?");
-		$stm = $DBH->prepare("SELECT id,extref FROM imas_questionset WHERE ".implode(' OR ', $likes));
-		$stm->execute($likeparams);
-
-		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-			$parts = explode('~~', $row[1]);
-			$changed = false;
-			foreach ($parts as $k=>$v) {
-				if (preg_match($idregex, $v)) {
-					$newv = preg_replace('/!!0$/', '!!1', $v);
-					if ($newv !== $v) {
-						$parts[$k] = $newv;
-						$changed = true;
+		if ($captioned==1 && empty($_POST['skipquestionupdate'])) {
+			$upd = $DBH->prepare("UPDATE imas_questionset SET extref=? WHERE id=?");
+			$stm = $DBH->prepare("SELECT id,extref FROM imas_questionset WHERE extref REGEXP ?");
+			$stm->execute(array(MYSQL_LEFT_WRDBND.$vidid.MYSQL_RIGHT_WRDBND));
+			
+			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+				$parts = explode('~~', $row[1]);
+				foreach ($parts as $k=>$v) {
+					if (preg_match('/\b'.$vidid.'\b/', $v)) {
+						$parts[$k] = preg_replace('/!!0$/', '!!1', $v);
 					}
 				}
-			}
-			if ($changed) {
-				$upd->execute(array(implode('~~', $parts), time(), $row[0]));
+				$newextref = implode('~~', $parts);
+				$upd->execute(array($newextref, $row[0]));
 				$chg += $upd->rowCount();
 			}
 		}
@@ -171,7 +153,7 @@ if (isset($_POST['updatecaptionbyqids'])) {
 		echo "Must provide question IDs";
 		exit;
 	}
-	$upd = $DBH->prepare('UPDATE imas_questionset SET extref=?,lastmoddate=? WHERE id=?');
+	$upd = $DBH->prepare('UPDATE imas_questionset SET extref=? WHERE id=?');
 	$ph = Sanitize::generateQueryPlaceholders($qids);
 	$stm = $DBH->prepare("SELECT id,extref FROM imas_questionset WHERE id IN ($ph)");
 	$stm->execute($qids);
@@ -184,7 +166,7 @@ if (isset($_POST['updatecaptionbyqids'])) {
 			if ($parts[2] == 0) { // not captioned. if it's a video getvideoid will tell
 				$vidid = getvideoid($parts[1]);
 				if ($vidid !== '') {
-					$captioned = getCaptionDataByVidId($vidid, true);
+					$captioned = getCaptionDataByVidId($vidid);
 					if ($captioned == 1) {
 						$parts[2] = 1;
 						$extrefs[$k] = implode('!!', $parts);
@@ -195,7 +177,7 @@ if (isset($_POST['updatecaptionbyqids'])) {
 		}
 		if ($changed) {
 			$updatedcnt++;
-			$upd->execute([implode('~~', $extrefs), time(), $row['id']]);
+			$upd->execute([implode('~~', $extrefs), $row['id']]);
 		}
 	}
 	
@@ -558,10 +540,6 @@ if (isset($_GET['form'])) {
 	echo '<a href="blocksearch.php">Search Block titles</a><br/>';
 	echo '<a href="itemsearch.php">Search inline/linked items</a><br/>';
     echo '<a href="utils.php?form=setupfcm">Set up FCM for push notifications</a><br/>';
-	echo '<a href="ipeds_admin.php">Edit IPEDS</a><br/>';
-	if (!empty($CFG['LTI']['usequeue'])) {
-		echo '<a href="ltiqueuestatus.php">LTI queue check</a><br/>';
-	}
 	require_once "../footer.php";
 }
 ?>

@@ -93,10 +93,7 @@ function toMQwVars(str, elid) {
         str = AMnumfuncPrepVar(qn, str)[1];
     }
     var nomatrices = !(qtype.match(/matrix/) || qtype === 'string');
-    var conv = AMtoMQ(str, elid, nomatrices);
-    // strip out paired invis brackets, introduced to fix n! display and separate variable f
-    conv = conv.replace(/{\\left\\linvis(\s*)\\right\\rinvis}/g,'').replace(/\\left\\linvis(.*?)\\right\\rinvis/g,'{$1}');
-    return conv;
+    return AMtoMQ(str, elid, nomatrices);
 }
 function fromMQwText(str, elid) {
     str = MQtoAM(str);
@@ -122,13 +119,6 @@ function init(paramarr, enableMQ, baseel) {
     //save the params to the master record
     allParams[qn] = paramarr[qn];
     params = paramarr[qn];
-
-    if (params.disableoncorrect) {
-      el = document.getElementById("qn"+qn);
-      if (el.classList.contains("ansgrn")) {
-        el.setAttribute('disabled', true);
-      }
-    }
 
     if (params.helper && params.qtype.match(/^(calc|numfunc|string|interval|matrix|chemeqn|complexmatrix|alg)/)) { //want mathquill
       el = document.getElementById("qn"+qn);
@@ -280,13 +270,9 @@ function init(paramarr, enableMQ, baseel) {
             loadedscripts.push(paramarr.scripts[i][1]);
         }
     }
-
     if (scriptqueue.length > 0 && processingscriptsqueue === false) {
         processScriptQueue();
     }
-  }
-  if (initstack.length > 0 && processingscriptsqueue === false) {
-    processScriptQueueNext();
   }
 }
 
@@ -322,7 +308,7 @@ function processScriptQueueNext() {
 function setupTips(id, tip, longtip) {
   var el = document.getElementById(id);
   if (!el) { return; }
-  el.setAttribute('data-entrytip', tip);
+  el.setAttribute('data-tip', tip);
   var ref = id.substr(2).split(/-/)[0];
   if (!document.getElementById("tips"+ref)) {
     $("body").append($("<div>", {class:"hidden", id:"tips"+ref}).html(longtip));
@@ -345,15 +331,6 @@ function clearTips() {
 function initqsclickchange() {
 	$('input[id^=qs][value=spec]').each(function(i,qsel) {
 		$(qsel).siblings('input[type=text]').off('keyup.qsclickchange')
-		 .on('keyup.qsclickchange', function(e) {
-			if (e.keyCode != 8 && e.keyCode != 46) {
-				$(qsel).prop("checked",true);
-			}
-		 });
-	});
-  // simulate nosoln behavior for inputs in choices label
-  $('input[id^=qn][type=radio]').each(function(i,qsel) {
-		$(qsel).siblings('label').find('input[id^=qn][type=text]').off('keyup.qsclickchange')
 		 .on('keyup.qsclickchange', function(e) {
 			if (e.keyCode != 8 && e.keyCode != 46) {
 				$(qsel).prop("checked",true);
@@ -422,9 +399,10 @@ function setScoreMarkers(base) {
           "aria-label": _('Incorrect, wrong format'),
           "data-tip": _('Your answer is equivalent to the correct answer, but is not simplified or is in the wrong format'),
           "data-tooltipclass": "dropdown-pane tooltip-pane"
-      }).html('<svg style="vertical-align:middle;margin-left:3px;" viewBox="0 0 24 24" width="18" height="18" stroke="rgb(255,85,0)" stroke-width="2" stroke-linecap="round" fill="none" role="img" aria-hidden=true><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12" y2="16"></line></svg>')
+      }).on('mouseover focus', function () {tipshow(this)})
+      .on('mouseleave blur', tipout)
+      .html('<svg style="vertical-align:middle;margin-left:3px;" viewBox="0 0 24 24" width="18" height="18" stroke="rgb(255,85,0)" stroke-width="2" stroke-linecap="round" fill="none" role="img" aria-hidden=true><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12" y2="16"></line></svg>')
   );
-  setupTooltips(base);
 }
 
 function initClearScoreMarkers() {
@@ -1337,21 +1315,6 @@ function AMnumfuncPrepVar(qn,str) {
   	  str = str.replace(/lamda/, 'lambda');
   }
 
-  // normalize compound variables like "d x" so "dx" is accepted, unless
-  // all the parts are also variables, in which case "dx" would be ambiguous
-  for (var i=0; i<vars.length; i++) {
-    if (vars[i].match(/^[a-zA-Z]\w*( [a-zA-Z]\w*)+$/)) {
-      var cvparts = vars[i].split(' ');
-      if (cvparts.every(function(p) { return vars.indexOf(p) != -1; })) {
-        continue;
-      }
-      str = str.replace(
-        new RegExp('(?<![a-zA-Z])' + cvparts.map(escapeRegExp).join('\\s*') + '(?![a-zA-Z])', 'g'),
-        vars[i]
-      );
-    }
-  }
-
   var foundaltcap = [];
   var dispstr = str;
 
@@ -1439,25 +1402,6 @@ function AMnumfuncPrepVar(qn,str) {
 		  	//this repvars was needed to workaround with mathjs confusion with subscripted variables
 		  	str = str.replace(new RegExp(varpts[0],"g"), " repvars"+i);
 		  	vars[i] = "repvars"+i;
-		  } else if (!isgreek && vars[i].match(/^[a-zA-Z]\w*( [a-zA-Z]\w*)+$/)) {
-        // space-separated compound variable like "d theta".
-        // Single letters and greek names stay bare; other words get quoted
-        var cparts = vars[i].split(' ').map(function(part) {
-          if (part.length>1 && greekletters.indexOf(part.toLowerCase())==-1) {
-            return '"'+part+'"';
-          }
-          return part;
-        });
-        dispstr = dispstr.split(vars[i]).join('{:'+cparts.join(' ')+':}');
-		  } else if (!isgreek && vars[i].match(/^(hat|bar|vec)\([^\(]*?\)$/)) {
-        // hat(x), bar(x), vec(x): leave alone unless the base is a
-        // multi-letter non-greek word, in which case quote just the base
-        var hm = vars[i].match(/^(hat|bar|vec)\(([^\(]*?)\)$/);
-        if (hm[2].length>1 && /^[a-zA-Z0-9]+$/.test(hm[2]) &&
-          greekletters.indexOf(hm[2].toLowerCase())==-1
-        ) {
-          dispstr = dispstr.split(vars[i]).join(hm[1]+'("'+hm[2]+'")');
-        }
 		  } else if (!isgreek && vars[i].replace(/[^\w_]/g,'').length>1) {
 			  varstoquote.push(vars[i]);
 		  }
@@ -1480,12 +1424,12 @@ function AMnumfuncPrepVar(qn,str) {
 
   //Correct rendering when f or g is a variable not a function
   if (vl.match(/\bf\b/) && !fvarslist.match(/\bf\b/)) {
-  	  dispstr = dispstr.replace(/([^a-zA-Z]|^)f\^([\d\.]+)([^\d\.])/g, "$1f^$2{: :}$3");
-  	  dispstr = dispstr.replace(/([^a-zA-Z]|^)f\s*\(/g, "$1f{: :}(");
+  	  dispstr = dispstr.replace(/([^a-zA-Z])f\^([\d\.]+)([^\d\.])/g, "$1f^$2{::}$3");
+  	  dispstr = dispstr.replace(/([^a-zA-Z])f\(/g, "$1f{::}(");
   }
   if (vl.match(/\bg\b/) && !fvarslist.match(/\bg\b/)) {
-  	  dispstr = dispstr.replace(/([^a-zA-Z])g\^([\d\.]+)([^\d\.])/g, "$1g^$2{: :}$3");
-  	  dispstr = dispstr.replace(/([^a-zA-Z])g\s*\(/g, "$1g{: :}(");
+  	  dispstr = dispstr.replace(/([^a-zA-Z])g\^([\d\.]+)([^\d\.])/g, "$1g^$2{::}$3");
+  	  dispstr = dispstr.replace(/([^a-zA-Z])g\(/g, "$1g{::}(");
   }
   return [str,dispstr,vars.join("|"),submitstr];
 }
@@ -1500,9 +1444,9 @@ function roundForDisp(val) {
         return val.map(roundForDisp);
     } else if (typeof val == 'number') {
         if (Math.abs(val) < 1) {
-            return val.toPrecision(4).replace(/\.?0+(?=[eE]|$)/,'');
+            return val.toPrecision(4).replace(/\.?0+$/,'');
         } else {
-            return val.toFixed(4).replace(/\.0+$/,'').replace(/(\.\d*[1-9])0+$/,'$1');
+            return val.toFixed(4).replace(/\.?0+$/,'');
         }
     } else {
         return val;

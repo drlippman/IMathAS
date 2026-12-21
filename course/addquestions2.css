@@ -271,16 +271,6 @@ tr.textsegmentrow td {
   input[type=number] {
     -moz-appearance: textfield;
   }
-.fixedonscroll[data-fixed=true] {
-    z-index: 100;
-    margin-top: -5px;
-    padding: 5px 0px;
-    background-color: #fff;
-    width: 100%;
-}
-div.tox-tinymce {
-    z-index: 101 !important; /* to put over stickyonscroll */
-}
 @media (max-width: 740px) {
 	.tox-tbtn[data-mce-name="alignright"] {
 		display: none !important;
@@ -311,14 +301,14 @@ div.tox-tinymce {
 		display: none !important;
 	}
 }
-@media (max-width: 435px) {
+@media (max-width: 410px) {
 	.tox-tbtn[data-mce-name="link"],
     .tox-tbtn[data-mce-name="numlist"],
     .tox-tbtn[data-mce-name="numlist-chevron"] {
 		display: none !important;
 	}
 }
-@media (max-width: 395px) {
+@media (max-width: 370px) {
 	.tox-tbtn[data-mce-name="indent"],
     .tox-tbtn[data-mce-name="outdent"] {
 		display: none !important;

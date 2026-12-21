@@ -39,13 +39,13 @@ function normalcurve($mu, $sigma, $a, $b, $axislabel='',$x=null, $dirx='left', $
 
       $alt .= sprintf(_('The peak of the curve is centered at %d. '), $mu);
       
-      if ($dirx == 'right' && $diry == 'left' && $x !== null && $y !== null) {
+      if ($dirx == 'right' && $diry == 'left') {
          $alt .= sprintf(_('The area from %d to %d is shaded.'), $x, $y);
-      } else if ($dirx == 'left' && $diry == 'right' && $x !== null && $y !== null) {
+      } else if ($dirx == 'left' && $diry == 'right') {
          $alt .= sprintf(_('The area left of %d and right of %d is shaded.'), $x, $y);
-      } else if ($dirx == 'left' && $x !== null) {
+      } else if ($dirx == 'left') {
          $alt .= sprintf(_('The area left of %d is shaded.'), $x);
-      } else if ($dirx == 'right' && $x !== null) {
+      } else if ($dirx == 'right') {
          $alt .= sprintf(_('The area right of %d is shaded.'), $x);
       }
       return $alt;

@@ -32,7 +32,7 @@ class StringScorePart implements ScorePart
 
         $defaultreltol = .0015;
 
-        $optionkeys = ['overridescore', 'answer', 'strflags', 'scoremethod', 'answerformat', 'variables', 'requiretimes', 'scoremethod'];
+        $optionkeys = ['answer', 'strflags', 'scoremethod', 'answerformat', 'variables', 'requiretimes'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
         }
@@ -47,9 +47,6 @@ class StringScorePart implements ScorePart
             $givenans = trim($givenans, " ,");
         }
         $scorePartResult->setLastAnswerAsGiven($givenans);
-        if (isset($overridescore) && is_numeric($overridescore)) {
-            return $scorePartResult;
-        }
 
         if (!empty($scoremethod) &&
             (($scoremethod=='takeanything' && trim($givenans)!='') ||
@@ -134,14 +131,14 @@ class StringScorePart implements ScorePart
             foreach($gaarr as $j=>$givenans) {
                 $givenans = trim($givenans);
                 
-                if ($answerformat == "logic" && $scoremethod !== "default") {
+                if ($answerformat == "logic") {
                     if (comparelogic($givenans, $answer, $variables)) {
                         $correct += 1;
                         $foundloc = $j;
                     } 
                     continue; // skip normal processing
                 }
-                if ($answerformat == "setexp" && $scoremethod !== "default") {
+                if ($answerformat == "setexp") {
                     if (comparesetexp($givenans, $answer, $variables)) {
                         $correct += 1;
                         $foundloc = $j;
@@ -224,9 +221,6 @@ class StringScorePart implements ScorePart
                             if (empty($flags['all_words'])) {
                                 $foundloc = $j;
                                 break 2;
-                            } else {
-                                // if there are multiple 'or' answers, don't want to check all; move to next $answer
-                                continue 2;
                             }
                         }
                     } else if (isset($flags['regex'])) {
@@ -263,9 +257,6 @@ class StringScorePart implements ScorePart
             $score = $correct/count($anarr) - ($gaarrcnt-count($anarr))/($gaarrcnt+count($anarr));
         }
         if ($score<0) { $score = 0; }
-        if ($score < .99 && $scoremethod == 'allornothing' && $answerformat == 'list') {
-            $score = 0;
-        }
         $scorePartResult->setRawScore($score);
         return $scorePartResult;
         //return $correct;

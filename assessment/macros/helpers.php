@@ -153,10 +153,6 @@ function gettwopointdata($str, $type, $xmin = null, $xmax = null, $ymin = null, 
         $code = 7;
     } else if ($type == 'ellipse' || $type == 'ellipserad') {
         $code = 7.2;
-    } else if ($type == 'rect' || $type == 'rectdim') {
-        $code = 5.9;
-    } else if ($type == 'trapapprox') {
-        $code = 5.8;
     } else if ($type == 'sin') {
         $code = 9.1;
     } else if ($type == 'cos') {
@@ -165,10 +161,6 @@ function gettwopointdata($str, $type, $xmin = null, $xmax = null, $ymin = null, 
         $code = 9.2;
     } else if ($type == 'vector') {
         $code = 5.4;
-    } else if ($type == 'triangledot') {
-        $code = 4.1;
-    } else if ($type == 'squaredot') {
-        $code = 4.2;
     } else {
         $code = -1;
     }
@@ -185,14 +177,10 @@ function gettwopointdata($str, $type, $xmin = null, $xmax = null, $ymin = null, 
         $pts = explode(',', $val);
         if ($pts[0] == $code) {
             $pts[1] = ($pts[1] - $imgborder) / $pixelsperx + $xmin;
+            $pts[3] = ($pts[3] - $imgborder) / $pixelsperx + $xmin;
             $pts[2] = ($h - $pts[2] - $imgborder) / $pixelspery + $ymin;
-            if ($code < 5) {
-                $outpt = [$pts[1], $pts[2]];
-            } else {
-                $pts[3] = ($pts[3] - $imgborder) / $pixelsperx + $xmin;
-                $pts[4] = ($h - $pts[4] - $imgborder) / $pixelspery + $ymin;
-                $outpt = array($pts[1], $pts[2], $pts[3], $pts[4]);
-            }
+            $pts[4] = ($h - $pts[4] - $imgborder) / $pixelspery + $ymin;
+            $outpt = array($pts[1], $pts[2], $pts[3], $pts[4]);
             if ($type == 'ellipserad') {
                 $pts[3] = abs($pts[3] - $pts[1]);
                 $pts[4] = abs($pts[4] - $pts[2]);
@@ -200,8 +188,6 @@ function gettwopointdata($str, $type, $xmin = null, $xmax = null, $ymin = null, 
             } else if ($type == 'circlerad') {
                 $pts[3] = sqrt(pow($pts[3] - $pts[1], 2) + pow($pts[4] - $pts[2], 2));
                 $outpt = array($pts[1], $pts[2], $pts[3]);
-            } else if ($type == 'rectdim') {
-                $outpt = array(abs($pts[3] - $pts[1]), abs($pts[4] - $pts[2]));
             } else if ($type == 'genexp' || $type == 'genlog') {
                 $pts[5] = ($pts[5] - $imgborder) / $pixelsperx + $xmin;
                 $pts[6] = ($h - $pts[6] - $imgborder) / $pixelspery + $ymin;
@@ -702,7 +688,7 @@ function checksigfigs($givenans, $anans, $reqsigfigs, $exactsigfig, $reqsigfigof
                 return true;
             }
         } else {
-            if (abs($anans - $givenans) / (abs($anans) + $epsilon) < $sigfigscoretype[1] + $epsilon) {
+            if (abs($anans - $givenans) / (abs($anans) + $epsilon) < $sigfigscoretype[1] / 100 + $epsilon) {
                 return true;
             }
         }
@@ -777,7 +763,7 @@ function checksigfigs_old($givenans, $anans, $reqsigfigs, $exactsigfig, $reqsigf
 		if ($anans==0) {
 			if (abs($anans - $givenans) < $sigfigscoretype[1]+$epsilon) {return true;}
 		} else {
-			if (abs($anans - $givenans)/(abs($anans)+$epsilon) < $sigfigscoretype[1]+$epsilon) {return true;}
+			if (abs($anans - $givenans)/(abs($anans)+$epsilon) < $sigfigscoretype[1]/100+$epsilon) {return true;}
 		}
 	}
 	return false;
@@ -850,15 +836,11 @@ function stuansready($stu, $qn, $parts = null, $anstypes = null, $answerformat =
             if (!isset($stu[$qn][$v])) {
                 continue;
             }
-            if ($anstypes !== null && $stu[$qn][$v] !== '') {
-                if (!isset($anstypes[$v])) {
-                    // treat single anstype as type for this part 
-                    $anstypes[$v] = count($anstypes)==1 ? ($anstypes[0] ?? '') : '';
-                }
+            if ($anstypes !== null && $answerformat !== null && $stu[$qn][$v] !== '') {
                 $thisaf = '';
-                if ($answerformat !== null && is_array($answerformat) && !empty($answerformat[$v])) {
+                if (is_array($answerformat) && !empty($answerformat[$v])) {
                     $thisaf = $answerformat[$v];
-                } else if ($answerformat !== null && !is_array($answerformat)) {
+                } else if (!is_array($answerformat)) {
                     $thisaf = $answerformat;
                 }
                 if (($anstypes[$v] == 'calculated' || $anstypes[$v] == 'number') && strpos($thisaf, 'checknumeric') !== false) {
@@ -869,7 +851,7 @@ function stuansready($stu, $qn, $parts = null, $anstypes = null, $answerformat =
                     if (!checkanswerformat($stu[$qn][$v], $thisaf)) {
                         continue;
                     }
-                } else if ($anstypes[$v] == 'ntuple' || $anstypes[$v] == 'calcntuple' || $anstypes[$v] == 'algntuple') {
+                } else if ($anstypes[$v] == 'ntuple' || $anstypes[$v] == 'calcntuple') {
                     $ntuples = parseNtuple($stu[$qn][$v], false, false);
                     if (!is_array($ntuples) || !isset($ntuples[0])) {
                         continue;
@@ -882,30 +864,8 @@ function stuansready($stu, $qn, $parts = null, $anstypes = null, $answerformat =
                             if (!is_numeric($pv)) {
                                 continue 2;
                             }
-                        } else if ($thisaf !== '' && $anstypes[$v] == 'calcntuple') {
+                        } else if ($thisaf !== '') {
                             if (!checkanswerformat($pv, $thisaf)) {
-                                continue 2;
-                            }
-                        }
-                    }
-                } else if ($anstypes[$v] == 'complexntuple' || $anstypes[$v] == 'calccomplexntuple') {
-                    $ntuples = parseNtuple($stu[$qn][$v], false, false, true);
-                    if (!is_array($ntuples) || !isset($ntuples[0])) {
-                        continue;
-                    }
-                    $checknumeric = (strpos($thisaf, 'checknumeric') !== false);
-                    foreach ($ntuples[0]['vals'] as $k=>$pv) {
-                        $cv = $ntuples[0]['cvals'][$k];
-                        if ($pv === '') {
-                            continue 2;
-                        } if (!is_array($cv) && $cv != 'oo' && $cv != '-oo') {
-                            continue 2;  
-                        } else if ($checknumeric) {
-                            if (!is_array($cv) || !is_numeric($cv[0]) || !is_numeric($cv[1])) {
-                                continue 2;
-                            }
-                        } else if ($thisaf !== '' && $anstypes[$v] == 'calccomplexntuple') {
-                            if (is_array($cv) && (!checkanswerformat($cv[0], $thisaf) || !checkanswerformat($cv[1], $thisaf))) {
                                 continue 2;
                             }
                         }
@@ -986,19 +946,19 @@ function checkreqtimes($tocheck,$rtimes) {
 		$cleanans = ltrim($cleanans,'0');
 	}
 	$ignore_case = true;
-    $skip_space_minimizing = false;
 	if ($rtimes != '') {
 		$list = array_map('trim',explode(",",$rtimes));
 		for ($i=0;$i < count($list);$i+=2) {
 			if ($list[$i]=='') {continue;}
 			if (!isset($list[$i+1]) ||
-			   (strlen($list[$i+1])<2 && $list[$i]!='ignore_case' && $list[$i]!='ignore_commas' && $list[$i]!='ignore_symbol' && $list[$i]!='ignore_spaces')) {
+			   (strlen($list[$i+1])<2 && $list[$i]!='ignore_case' && $list[$i]!='ignore_commas' && $list[$i]!='ignore_symbol')) {
 				if ($myrights>10) {
 					echo "Invalid requiretimes - check format";
 				}
 				continue;
 			}
-            if ($list[$i]=='ignore_case') {
+			$list[$i+1] = trim($list[$i+1]);
+			if ($list[$i]=='ignore_case') {
 				$ignore_case = ($list[$i+1]==='1' || $list[$i+1]==='true' || $list[$i+1]==='=1');
 				continue;
 			} else if ($list[$i]=='ignore_commas') {
@@ -1012,27 +972,9 @@ function checkreqtimes($tocheck,$rtimes) {
 			} else if ($list[$i]=='ignore_spaces') {
 				if ($list[$i+1]==='1' || $list[$i+1]==='true' || $list[$i+1]==='=1') {
 					$cleanans = str_replace(' ','',$cleanans);
-				} else if ($list[$i+1]==='0' || $list[$i+1]==='false' || $list[$i+1]==='=0') {
-                    $skip_space_minimizing = true;
-                }
+				}
 				continue;
             }
-        }
-        if (!$skip_space_minimizing) {
-            // remove spaces except between numbers
-            $cleanans = preg_replace('/(?<!\d)\s|\s(?!\d)/', '', $cleanans);
-            $cleanans = preg_replace('/\s+/', ' ', $cleanans);
-        }
-        for ($i=0;$i < count($list);$i+=2) {
-			if ($list[$i]=='') {continue;}
-			if (!isset($list[$i+1]) ||
-			   (strlen($list[$i+1])<2 && $list[$i]!='ignore_case' && $list[$i]!='ignore_commas' && $list[$i]!='ignore_symbol' && $list[$i]!='ignore_spaces')) {
-				continue;
-			}
-			$list[$i+1] = trim($list[$i+1]);
-			if ($list[$i]=='ignore_case' || $list[$i]=='ignore_commas' || $list[$i]=='ignore_symbol' || $list[$i]=='ignore_spaces') {
-				continue; // handled above
-			} 
 			$comp = substr($list[$i+1],0,1);
 			if (substr($list[$i+1],1,1)==='=') { //<=, >=, ==, !=
 				if ($comp=='<' || $comp=='>') {
@@ -1063,11 +1005,6 @@ function checkreqtimes($tocheck,$rtimes) {
 					$regex = str_replace('/','\\/',substr($lookfor,6));
 					$nummatch = preg_match_all('/'.$regex.'/'.($ignore_case?'i':''),$cleanans,$m);
 				} else {
-                    if (!$skip_space_minimizing) {
-                        // remove spaces except between numbers
-                        $lookfor = preg_replace('/(?<!\d)\s|\s(?!\d)/', '', $lookfor);
-                        $lookfor = preg_replace('/\s+/', ' ', $lookfor);
-                    }
 					if ($ignore_case || in_array($lookfor, $mathfuncs)) {
 						$nummatch = substr_count(strtolower($cleanans),strtolower($lookfor));
 					} else {

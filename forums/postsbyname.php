@@ -44,7 +44,7 @@
             */
             $stm2 = $DBH->prepare("SELECT lastview FROM imas_forum_views WHERE userid=:userid AND threadid=:threadid");
 			$stm2->execute(array(':userid'=>$userid, ':threadid'=>$row[0]));
-			if ($stm2->fetch(PDO::FETCH_NUM) !== false) {
+			if ($stm2->rowCount()>0) {
 				$stm2 = $DBH->prepare("UPDATE imas_forum_views SET lastview=:lastview WHERE userid=:userid AND threadid=:threadid");
 				$stm2->execute(array(':lastview'=>$now, ':userid'=>$userid, ':threadid'=>$row[0]));
 			} else{
@@ -90,7 +90,7 @@
 	if (!$canviewall && $postbeforeview) {
 		$stm = $DBH->prepare("SELECT id FROM imas_forum_posts WHERE forumid=:forumid AND parent=0 AND userid=:userid LIMIT 1");
 		$stm->execute(array(':forumid'=>$forumid, ':userid'=>$userid));
-		if ($stm->fetch(PDO::FETCH_NUM) === false) {
+		if ($stm->rowCount()==0) {
 			echo '<p>This page is blocked. In this forum, you must post your own thread before you can read those posted by others.</p>';
 			require_once "../footer.php";
 			exit;
@@ -103,22 +103,22 @@
 	   var butn = document.getElementById('butn'+bnum);
 	   if (node.className == 'blockitems') {
 	       node.className = 'hidden';
-	       butn.textContent = '+';
+	       butn.value = '+';
 	   } else {
 	       node.className = 'blockitems';
-	       butn.textContent = '-';
+	       butn.value = '-';
 	   }
-	   butn.setAttribute("aria-expanded", butn.textContent == '-');
+	   butn.setAttribute("aria-expanded", butn.value == '-');
 	}
 	function toggleshowall() {
 	  for (var i=0; i<bcnt; i++) {
 	    var node = document.getElementById('m'+i);
 	    var butn = document.getElementById('butn'+i);
 	    node.className = 'blockitems';
-	    butn.textContent = '-';
+	    butn.value = '-';
 		butn.setAttribute("aria-expanded", true);
 	  }
-	  document.getElementById("toggleall").textContent = _('Collapse All');
+	  document.getElementById("toggleall").value = 'Collapse All';
 	  document.getElementById("toggleall").onclick = togglecollapseall;
 	}
 	function onsubmittoggle() {
@@ -132,10 +132,10 @@
 	    var node = document.getElementById('m'+i);
 	    var butn = document.getElementById('butn'+i);
 	    node.className = 'hidden';
-	    butn.textContent = '+';
+	    butn.value = '+';
 		butn.setAttribute("aria-expanded", false);
 	  }
-	  document.getElementById("toggleall").textContent = _('Expand All');
+	  document.getElementById("toggleall").value = 'Expand All';
 	  document.getElementById("toggleall").onclick = toggleshowall;
 	}
 	function toggleposts(el) {
@@ -145,15 +145,6 @@
 		} else {
 			$(el).text(_("Show Posts"));
 			$(".initialpost").addClass("pseudohidden");
-		}
-	}
-	function togglelocked(el) {
-		if ($(el).text()==_("Hide Locked Students")) {
-			$(el).text(_("Show Locked Students"));
-			$(".lockedstu").hide();
-		} else {
-			$(el).text(_("Hide Locked Students"));
-			$(".lockedstu").show();
 		}
 	}
 	function togglereplies(el) {
@@ -202,8 +193,8 @@
 	if ($haspoints && $caneditscore && $rubric != 0) {
 		$stm = $DBH->prepare("SELECT id,rubrictype,rubric FROM imas_rubrics WHERE id=:id");
 		$stm->execute(array(':id'=>$rubric));
-		$row = $stm->fetch(PDO::FETCH_NUM);
-		if ($row !== false) {
+		if ($stm->rowCount()>0) {
+			$row = $stm->fetch(PDO::FETCH_NUM);
 			// $row data is sanitized by printrubrics().
 			echo printrubrics(array($row));
 		}
@@ -225,9 +216,8 @@
 		$query .= "WHERE i_sgm.userid=:userid AND i_sg.groupsetid=:groupsetid";
 		$stm = $DBH->prepare($query);
 		$stm->execute(array(':userid'=>$userid, ':groupsetid'=>$groupsetid));
-		$groupidcol = $stm->fetchColumn(0);
-		if ($groupidcol !== false) {
-			$groupid = $groupidcol;
+		if ($stm->rowCount()>0) {
+			$groupid = $stm->fetchColumn(0);
 		} else {
 			$groupid=0;
 		}
@@ -242,7 +232,7 @@
 			$blockreplythreads[] = $row[0];
 		}
 	}
-	$query = "SELECT imas_forum_posts.*,imas_users.FirstName,imas_users.LastName,imas_users.email,imas_users.hasuserimg,ifv.lastview,imas_students.id AS stuid,imas_students.locked FROM imas_forum_posts JOIN ";
+	$query = "SELECT imas_forum_posts.*,imas_users.FirstName,imas_users.LastName,imas_users.email,imas_users.hasuserimg,ifv.lastview,imas_students.id AS stuid FROM imas_forum_posts JOIN ";
 	$query .= "imas_forum_threads AS ift ON ift.id=imas_forum_posts.threadid AND ift.lastposttime<:now JOIN imas_users ";
 	$query .= "ON imas_forum_posts.userid=imas_users.id LEFT JOIN (SELECT DISTINCT threadid,lastview FROM imas_forum_views WHERE userid=:userid) AS ifv ON ";
 	$query .= "ifv.threadid=imas_forum_posts.threadid ";
@@ -260,21 +250,19 @@
 	$stm = $DBH->prepare($query);
 	$stm->execute($arr);
 
-	echo "<button type=\"button\" onclick=\"toggleshowall()\" id=\"toggleall\">"._('Expand All')."</button> ";
+	$laststu = -1;
+	$cnt = 0;
+	echo "<input type=\"button\" value=\"Expand All\" onclick=\"toggleshowall()\" id=\"toggleall\"/> ";
 	echo '<button type="button" onclick="toggleposts(this)">'._("Hide Posts").'</button> ';
 	echo '<button type="button" onclick="togglereplies(this)">'._("Hide Replies").'</button> ';
-	if ($canviewall) {
-		echo '<button type="button" onclick="togglelocked(this)">'._("Hide Locked Students").'</button> ';
-	}
 	echo "<button type=\"button\" onclick=\"window.location.href='postsbyname.php?cid=$cid&forum=$forumid&markallread=true'\">"._('Mark all Read')."</button><br/>";
 
 	if ($caneditscore && $haspoints) {
 		echo "<form method=post action=\"thread.php?cid=$cid&forum=$forumid&page=".Sanitize::onlyInt($page)."&score=true\" onsubmit=\"onsubmittoggle()\">";
 	}
 	$curdir = rtrim(dirname(__FILE__), '/\\');
-	function printuserposts($name, $uid, $content, $postcnt, $replycnt, $hasuserimg, $locked = 0) {
-        global $imasroot, $urlmode, $canviewall;
-		echo '<div class="stublock'.(($locked > 0 && $canviewall) ? ' lockedstu' : '').'">';
+	function printuserposts($name, $uid, $content, $postcnt, $replycnt, $hasuserimg) {
+        global $imasroot, $urlmode;
 		printf("<b><pii class='pii-full-name'>%s</span></b> (", Sanitize::encodeStringForDisplay($name));
 		echo $postcnt.($postcnt==1?' post':' posts').', '.$replycnt. ($replycnt==1?' reply':' replies').')';
 		if ($hasuserimg==1) {
@@ -287,18 +275,29 @@
 			echo '</button>';
 		}
 		echo '<div class="forumgrp">'.$content.'</div>';
-		echo '</div>';
 	}
-	function renderpost($line, $cnt) {
-		global $haspoints, $caneditscore, $canviewscore, $rubric, $pointspos, $scores, $feedback, $userid, $myrights, $allowreply;
-		$content = '';
-		if ($line['parent']!=0) {
-			$content .= '<div class="reply"><div class="block flexgroup">';
-		} else {
-			$content .= '<div class="initialpost"><div class="block flexgroup">';
+	$content = ''; $postcnt = 0; $replycnt = 0; $lastname = ''; $lasthasuserimg = 0;
+	while ($line =  $stm->fetch(PDO::FETCH_ASSOC)) {
+		if ($line['userid']!=$laststu) {
+			if ($laststu!=-1) {
+				printuserposts($lastname, $laststu, $content, $postcnt, $replycnt, $lasthasuserimg);
+				$content = '';  $postcnt = 0; $replycnt = 0;
+			}
+            $laststu = $line['userid'];
+            $lasthasuserimg = $line['hasuserimg'];
+			$lastname = Sanitize::encodeStringForDisplay($line['LastName']).", " . Sanitize::encodeStringForDisplay($line['FirstName']);
 		}
 
-		$content .= "<button type=\"button\" onclick=\"toggleshow($cnt)\" id=\"butn$cnt\" aria-controls=\"m$cnt\" aria-expanded=\"false\">+</button>";
+		if ($line['parent']!=0) {
+			if ($line['userid']!=$userid && in_array($line['threadid'], $blockreplythreads)) { continue;}
+			$content .= '<div class="reply"><div class="block flexgroup">';
+			$replycnt++;
+		} else {
+			$content .= '<div class="initialpost"><div class="block flexgroup">';
+			$postcnt++;
+		}
+
+		$content .= "<input type=\"button\" value=\"+\" onclick=\"toggleshow($cnt)\" id=\"butn$cnt\" aria-controls=\"m$cnt\" aria-expanded=\"false\" />";
 		$content .= '<span style="flex-grow:1">';
 		if ($line['parent']!=0) {
 			$content .= '<span style="color:#060">';
@@ -386,29 +385,12 @@
 			}
 		}
 		$content .= '</div></div>';
-		return $content;
+		$cnt++;
 	}
-
-	//group posts by user; SQL ordering is preserved by insertion order
-	$students = array();
-	while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
-		if ($line['parent']!=0 && $line['userid']!=$userid && in_array($line['threadid'], $blockreplythreads)) { continue; }
-		$students[$line['userid']][] = $line;
-	}
-	$cnt = 0;
-	foreach ($students as $uid => $posts) {
-		$first = $posts[0];
-		$content = ''; $postcnt = 0; $replycnt = 0;
-		foreach ($posts as $line) {
-			if ($line['parent']!=0) { $replycnt++; } else { $postcnt++; }
-			$content .= renderpost($line, $cnt++);
-		}
-		$name = Sanitize::encodeStringForDisplay($first['LastName']).", ".Sanitize::encodeStringForDisplay($first['FirstName']);
-		printuserposts($name, $uid, $content, $postcnt, $replycnt, $first['hasuserimg'], intval($first['locked'] ?? 0));
-	}
+	printuserposts($lastname, $laststu, $content, $postcnt, $replycnt, $lasthasuserimg);
 	echo "<script>var bcnt = $cnt;</script>";
 	if ($caneditscore && $haspoints) {
-		echo "<div><button type=\"submit\">"._('Save Grades')."</button></div>";
+		echo "<div><input type=submit value=\"Save Grades\" /></div>";
 		echo "</form>";
 	}
 

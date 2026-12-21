@@ -6,7 +6,6 @@
 require_once "../init.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
-require_once "../includes/viddatautil.php";
 
 /*** pre-html data manipulation, including function code *******/
 
@@ -111,7 +110,34 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			} else {
 				$itemorder  = $row[0] . "," . implode(",",$qids);
 			}
-			$viddata = appendBlankVidSegments($row[0], count($checked), $row[1]);
+			$viddata = $row[1];
+			if ($viddata != '') {
+				$nextnum = 0;
+				if ($row[0]!='') {
+					foreach (explode(',', $row[0]) as $iv) {
+						if (strpos($iv,'|')!==false) {
+							$choose = explode('|', $iv);
+							$nextnum += $choose[0];
+						} else {
+							$nextnum++;
+						}
+					}
+				}
+				$numnew= count($checked);
+				$viddata = unserialize($viddata);
+				if (!isset($viddata[count($viddata)-1][1])) {
+					$finalseg = array_pop($viddata);
+				} else {
+					$finalseg = '';
+				}
+				for ($i=$nextnum;$i<$nextnum+$numnew;$i++) {
+					$viddata[] = array('','',$i);
+				}
+				if ($finalseg != '') {
+					$viddata[] = $finalseg;
+				}
+				$viddata = serialize($viddata);
+			}
 			$stm = $DBH->prepare("UPDATE imas_assessments SET itemorder=:itemorder,viddata=:viddata WHERE id=:id");
 			$stm->execute(array(':itemorder'=>$itemorder, ':viddata'=>$viddata, ':id'=>$aid));
 
@@ -1301,7 +1327,7 @@ if ($overwriteBody==1) {
 		var itemarray = <?php echo json_encode($jsarr, JSON_HEX_QUOT|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_INVALID_UTF8_IGNORE); ?>;
 		var beentaken = <?php echo ($beentaken) ? 1:0; ?>;
         var displaymethod = "<?php echo Sanitize::encodeStringForDisplay($displaymethod); ?>";
-        var lastitemhash = "<?php echo md5($itemorder . $assessintro); ?>";
+        var lastitemhash = "<?php echo md5($itemorder); ?>";
 		//$(refreshTable);
 		refreshTable();
 	</script>
@@ -1343,13 +1369,13 @@ if ($overwriteBody==1) {
 		<br>
 		<?php echo _('Search') ?>:
 		<input type=text size=15 name=search value="<?php echo Sanitize::encodeStringForDisplay($search); ?>">
-		<span tabindex="0" data-tip="Search all libraries, not just selected ones">
+		<span tabindex="0" data-tip="Search all libraries, not just selected ones" onmouseenter="tipshow(this)" onfocus="tipshow(this)" onmouseleave="tipout()" onblur="tipout()">
 		<input type=checkbox name="searchall" value="1" <?php writeHtmlChecked($searchall,1,0) ?> />
 		<?php echo _('Search all libs'); ?></span>
-		<span tabindex="0" data-tip="List only questions I own">
+		<span tabindex="0" data-tip="List only questions I own" onmouseenter="tipshow(this)" onfocus="tipshow(this)" onmouseleave="tipout()" onblur="tipout()">
 		<input type=checkbox name="searchmine" value="1" <?php writeHtmlChecked($searchmine,1,0) ?> />
 		<?php echo _('Mine only'); ?></span>
-		<span tabindex="0" data-tip="Exclude questions already in assessment">
+		<span tabindex="0" data-tip="Exclude questions already in assessment" onmouseenter="tipshow(this)" onfocus="tipshow(this)" onmouseleave="tipout()" onblur="tipout()">
 		<input type=checkbox name="newonly" value="1" <?php writeHtmlChecked($newonly,1,0) ?> />
 		<?php echo _('Exclude added'); ?></span>
 		<button type="submit"><?php echo _("Search"); ?></button>
@@ -1376,9 +1402,9 @@ if ($overwriteBody==1) {
 				<tr><th>&nbsp;</th><th><?php echo _('Description'); ?></th><th>&nbsp;</th><th>ID</th><th><?php echo _('Preview'); ?></th><th><?php echo _('Type'); ?></th>
 					<?php echo $page_libRowHeader ?>
 					<th><?php echo _('Times Used'); ?></th>
-					<?php if ($page_useavgtimes) {?><th><span data-tip="<?php echo Sanitize::encodeStringForDisplay(_('Average time, in minutes, this question has taken students')); ?>"><?php echo _('Avg Time'); ?></span></th><?php } ?>
+					<?php if ($page_useavgtimes) {?><th><span onmouseenter=<?php echo "\"tipshow(this,'". _('Average time, in minutes, this question has taken students')."')\""; ?> onmouseleave="tipout()"><?php echo _('Avg Time'); ?></span></th><?php } ?>
 					<th><?php echo _('Mine'); ?></th><th><?php echo _('Actions'); ?></th>
-					<?php if ($searchall==0) { echo '<th><span data-tip="'.Sanitize::encodeStringForDisplay(_('Flag a question if it is in the wrong library')).'">'._('Wrong Lib').'</span></th>';} ?>
+					<?php if ($searchall==0) { echo '<th><span onmouseenter="tipshow(this,\''._('Flag a question if it is in the wrong library').'\')" onmouseleave="tipout()">'._('Wrong Lib').'</span></th>';} ?>
 				</tr>
 			</thead>
 			<tbody>
@@ -1421,9 +1447,8 @@ if ($overwriteBody==1) {
 					</td>
 					<?php if ($page_useavgtimes) {?><td class="c"><?php
 					if (isset($page_questionTable[$qid]['qdata'])) {
-						$tip = _('Avg score on first try: ').round($page_questionTable[$qid]['qdata'][0]).'%';
-						$tip .= "\n"._('Avg time on first try: ').round($page_questionTable[$qid]['qdata'][1]/60,1).' min'."\nN=".$page_questionTable[$qid]['qdata'][2];
-						echo '<span data-tip="'.Sanitize::encodeStringForDisplay($tip).'">';
+						echo '<span onmouseenter="tipshow(this,\''._('Avg score on first try: ').round($page_questionTable[$qid]['qdata'][0]).'%';
+						echo '<br/>'._('Avg time on first try: ').round($page_questionTable[$qid]['qdata'][1]/60,1).' min<br/>N='.$page_questionTable[$qid]['qdata'][2].'\')" onmouseleave="tipout()">';
                         echo $page_questionTable[$qid]['meantime'].'</span>';
 					}
 					?></td> <?php }?>

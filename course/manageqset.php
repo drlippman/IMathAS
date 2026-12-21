@@ -452,8 +452,8 @@ if ($myrights<20) {
           ':qcontrol'=>$row['qcontrol'], ':qtext'=>$row['qtext'], ':answer'=>$row['answer'], ':hasimg'=>$row['hasimg'],
           ':ancestors'=>$ancestors, ':ancestorauthors'=>$ancestorauthors, ':license'=>$row['license']));
 				$nqid = $DBH->lastInsertId();
-				$stm = $DBH->prepare("INSERT INTO imas_library_items (libid,qsetid,ownerid,lastmoddate) VALUES (:libid, :qsetid, :ownerid, :now)");
-				$stm->execute(array(':libid'=>$lib, ':qsetid'=>$nqid, ':ownerid'=>$userid, ':now'=>$now));
+				$stm = $DBH->prepare("INSERT INTO imas_library_items (libid,qsetid,ownerid) VALUES (:libid, :qsetid, :ownerid)");
+				$stm->execute(array(':libid'=>$lib, ':qsetid'=>$nqid, ':ownerid'=>$userid));
 				$stm = $DBH->prepare("SELECT var,filename,alttext FROM imas_qimages WHERE qsetid=:qsetid");
 				$stm->execute(array(':qsetid'=>$qid));
         $img_ins_stm = $DBH->prepare("INSERT INTO imas_qimages (qsetid,var,filename,alttext) VALUES (:qsetid, :var, :filename, :alttext)");
@@ -485,24 +485,24 @@ if ($myrights<20) {
 			$qtochg = implode(',', array_map('intval', explode(',',$_POST['qtochg'])));
 			if ($_POST['sellicense']!=-1) {
 				if (!$isadmin) {
-          $query = "UPDATE imas_questionset SET license=:license,lastmoddate=".time()." WHERE id IN ($qtochg)";
+          $query = "UPDATE imas_questionset SET license=:license WHERE id IN ($qtochg)";
 					$query .= " AND ownerid=:ownerid";
 					$stm = $DBH->prepare($query);
 					$stm->execute(array(':license'=>$_POST['sellicense'], ':ownerid'=>$userid));
 				} else {
-          $stm = $DBH->prepare("UPDATE imas_questionset SET license=:license,lastmoddate=".time()." WHERE id IN ($qtochg)");
+          $stm = $DBH->prepare("UPDATE imas_questionset SET license=:license WHERE id IN ($qtochg)");
           $stm->execute(array(':license'=>$_POST['sellicense']));
         }
 			}
 			if ($_POST['otherattribtype']!=-1) {
 				if ($_POST['otherattribtype']==0) {
 					if (!$isadmin) {
-            $query = "UPDATE imas_questionset SET otherattribution=:otherattribution,lastmoddate=".time()." WHERE id IN ($qtochg)";
+            $query = "UPDATE imas_questionset SET otherattribution=:otherattribution WHERE id IN ($qtochg)";
 						$query .= " AND ownerid=:ownerid";
 						$stm = $DBH->prepare($query);
 						$stm->execute(array(':otherattribution'=>$_POST['addattr'], ':ownerid'=>$userid));
 					} else {
-            $stm = $DBH->prepare("UPDATE imas_questionset SET otherattribution=:otherattribution,lastmoddate=".time()." WHERE id IN ($qtochg)");
+            $stm = $DBH->prepare("UPDATE imas_questionset SET otherattribution=:otherattribution WHERE id IN ($qtochg)");
             $stm->execute(array(':otherattribution'=>$_POST['addattr']));
           }
 				} else {
@@ -514,7 +514,7 @@ if ($myrights<20) {
 					} else {
             $stm = $DBH->query("SELECT id,otherattribution FROM imas_questionset WHERE id IN ($qtochg)");
           }
-          $upd_stm = $DBH->prepare("UPDATE imas_questionset SET otherattribution=:otherattribution,lastmoddate=".time()." WHERE id=:id");
+          $upd_stm = $DBH->prepare("UPDATE imas_questionset SET otherattribution=:otherattribution WHERE id=:id");
 					while ($row = $stm->fetch(PDO::FETCH_NUM)) {
             $attr = $row[1] . $_POST['addattr'];
 						$upd_stm->execute(array(':otherattribution'=>$attr, ':id'=>$row[0]));
@@ -549,17 +549,17 @@ if ($myrights<20) {
 				}
 				if (count($tochg)>0) {
 					$chglist = implode(',',$tochg);
-					$stm = $DBH->prepare("UPDATE imas_questionset SET userights=:userights,lastmoddate=".time()." WHERE id IN ($chglist)");
+					$stm = $DBH->prepare("UPDATE imas_questionset SET userights=:userights WHERE id IN ($chglist)");
 					$stm->execute(array(':userights'=>$_POST['newrights']));
 				}
 			} else {
 				if (!$isadmin) {
-          $query = "UPDATE imas_questionset SET userights=:userights,lastmoddate=".time()." WHERE id IN ($chglist)";
+          $query = "UPDATE imas_questionset SET userights=:userights WHERE id IN ($chglist)";
 					$query .= " AND ownerid=:ownerid";
 					$stm = $DBH->prepare($query);
 					$stm->execute(array(':userights'=>$_POST['newrights'], ':ownerid'=>$userid));
 				} else {
-          $stm = $DBH->prepare("UPDATE imas_questionset SET userights=:userights,lastmoddate=".time()." WHERE id IN ($chglist)");
+          $stm = $DBH->prepare("UPDATE imas_questionset SET userights=:userights WHERE id IN ($chglist)");
           $stm->execute(array(':userights'=>$_POST['newrights']));
         }
 			}
@@ -630,9 +630,7 @@ if ($myrights<20) {
         // do initial search
         require_once '../includes/questionsearch.php';
         $search_parsed = parseSearchString($searchterms);
-        require_once "../includes/userprefs.php";
-        $qscolmask = getQsearchColMask('manageq');
-        $searchoptions = ['includelastmod' => ($qscolmask & 32) ? 1 : 0, 'includeowner' => ($cid=='admin'?1:0)];
+        $searchoptions = ['includelastmod' => 1, 'includeowner' => ($cid=='admin'?1:0)];
         if ($isadmin) {
             $searchoptions['isadmin'] = true;
         } else if ($isgrpadmin) {
@@ -643,12 +641,10 @@ if ($myrights<20) {
 }
 
 $testqpage = ($courseUIver>1) ? 'testquestion2.php' : 'testquestion.php';
-require_once "../includes/userprefs.php";
-$qscolmask = getQsearchColMask('manageq');
 
 /******* begin html output ********/
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111026\"></script>";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111925\"></script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '" . $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=060823\" type=\"text/css\" />";
@@ -657,7 +653,6 @@ $placeinhead .= "<script type=\"text/javascript\">
         var qsearchaddr = '$imasroot/course/qsearch.php?cid=$cid';
         var aselectaddr = '$imasroot/course/assessselect.php?cid=$cid';
         var assessver = 2;
-        var qscolmask = $qscolmask;
         var curaid = 0;
         var curcid = \"$cid\";
         function postWSform(val) {
@@ -665,8 +660,8 @@ $placeinhead .= "<script type=\"text/javascript\">
         }
 		</script>";
 if (!empty($_POST['chglib'])) {
-	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=072126" type="text/css" />';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/accessibletree.js?v=072126"></script>';
+	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css" type="text/css" />';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/accessibletree.js?v=031111"></script>';
 }
 $placeinhead .= '<style>
   .qisprivate {
@@ -935,17 +930,12 @@ if (isset($searchtype)) {
 		echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=082913\"></script>\n";
 		echo "<form id=\"selq\" method=post action=\"manageqset.php?cid=$cid\">\n";
 		//echo "Check/Uncheck All: <input type=\"checkbox\" name=\"ca2\" value=\"1\" onClick=\"chkAll(this.form, 'nchecked[]', this.checked)\">\n";
-		echo '<div class="stickyonscroll">Check: <a href="#" onclick="return chkAllNone(\'selq\',\'nchecked[]\',true)">All</a> <a href="#" onclick="return chkAllNone(\'selq\',\'nchecked[]\',false)">None</a> ';
+		echo '<div class=pdiv>Check: <a href="#" onclick="return chkAllNone(\'selq\',\'nchecked[]\',true)">All</a> <a href="#" onclick="return chkAllNone(\'selq\',\'nchecked[]\',false)">None</a> ';
 
         echo '<span class="dropdown">';
 		echo ' <a role=button tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
 		echo _('With Selected').'</a>';
 		echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">';
-		if (!$isadmin && !$isgrpadmin) {
-			echo "<li><span class=small>(Delete and Transfer only apply to your questions)</span></li>";
-		} else if ($isgrpadmin) {
-			echo "<li><span class=small>(Delete and Transfer only apply to group's questions)</span></li>";
-		}
 		echo ' <li><a href="#" onclick="postWSform(\'transfer\');return false;" title="',_("Transfer question ownership"),'">', _('Transfer'), "</a></li>";
 		echo ' <li><a href="#" onclick="postWSform(\'remove\');return false;">', _('Delete'), "</a></li>";
 		echo ' <li><a href="#" onclick="postWSform(\'chglib\');return false;" title="',_("Change library assignments"),'">',_('Library Assignment'), "</a></li>";
@@ -955,7 +945,11 @@ if (isset($searchtype)) {
 
         echo " <input type=button value=\"Add New Question\" onclick=\"window.location='moddataset.php?cid=$cid'\">\n";
 
-		
+		if (!$isadmin && !$isgrpadmin) {
+			echo "<br/>(Delete and Transfer only applies to your questions)\n";
+		} else if ($isgrpadmin) {
+			echo "<br/>(Delete and Transfer only apply to group's questions)\n";
+		}
         echo '</div>';
 		echo '<table cellpadding="5" id="myTable" class="gb zebra potential-question-list" style="clear:both; position:relative;" tabindex="-1"></table>';
         echo '<p><span id="searchnums">' . _('Showing') . ' <span id="searchnumvals"></span></span>

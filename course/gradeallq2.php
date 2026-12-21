@@ -7,7 +7,6 @@
 
 // TODO: rework one-stu-at-a-time to use userid as selector
 
-	$init_csrfp_scope = 'question';
 	require_once "../init.php";
 	require_once "../assess2/AssessInfo.php";
 	require_once "../assess2/AssessRecord.php";
@@ -176,9 +175,7 @@
 		$updatedata = array();
 		$changesToLog = array();
 
-		require_once "../includes/checkdata.php";
 		while($line=$stm->fetch(PDO::FETCH_ASSOC)) {
-			if (isset($tutorid) && !tutor_can_access_user($line['userid'], $cid)) { continue; }
 
 			$GLOBALS['assessver'] = $line['ver'];
 
@@ -230,11 +227,9 @@
 				$adjustedFeedbacks = $assess_record->convertGbFeedbacks($feedbackToSet);
 				$changes = $assess_record->setGbScoreOverrides($adjustedScores);
 				$assess_record->setGbFeedbacks($adjustedFeedbacks);
-				$manuallastchange = null;
 				if (!empty($_POST['domanualrelease'])) {
 					if ($assess_record->setManuallyReleased(true)) {
 						$changes['manually_released'] = 1;
-						$manuallastchange = $assess_record->getLastChange();
 					}
 				}
 
@@ -256,7 +251,7 @@
 					//update LTI score
 					require_once "../includes/ltioutcomes.php";
 					$gbscore = $assess_record->getGbScore();
-					calcandupdateLTIgrade($line['lti_sourcedid'],$aid,$line['userid'],$gbscore['gbscore'],true, -1, !empty($changes['manually_released']), $manuallastchange);
+					calcandupdateLTIgrade($line['lti_sourcedid'],$aid,$line['userid'],$gbscore['gbscore'],true, -1, false);
 				}
 			}
 		}
@@ -376,7 +371,7 @@
 
 
 	$useeditor='review';
-	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=100526"></script>';
+	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=101025"></script>';
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
@@ -389,12 +384,12 @@
         $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqeditor.js?v=041920" type="text/javascript"></script>';
         $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqedlayout.js?v=041920" type="text/javascript"></script>';
     } else {
-        $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
+        $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=051926" type="text/javascript"></script>';
         $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
     }
     
-	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=070726">
-	  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
+	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=032826">
+	  <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v=020226">';
 
 	$placeinhead .= "<script type=\"text/javascript\">";
 	$placeinhead .= 'function jumptostu() { ';
@@ -437,7 +432,7 @@
 	';
 	$placeinhead .= '</script>';
 	if ($_SESSION['useed']!=0) {
-		$placeinhead .= '<script type="text/javascript"> initeditor("divs","fbbox",null,true);</script>';
+		$placeinhead .= '<script type="text/javascript"> initeditor("divs","fbbox",1,true);</script>';
 	}
 	$placeinhead .= '<style type="text/css"> 
         .fixedbottomright {position: fixed; right: 10px; bottom: 10px; z-index:10;}
@@ -686,14 +681,7 @@
 
         $locdata = $assess_record->getQuestionLocs($qid,$ver);
 
-		if ($submitby != 'by_assessment') {
-			$singlework = $assess_record->getGenShowwork('last'); // there's only one aver for by_question
-		}
-
         foreach ($locdata as $vernum=>$lockeys) {
-			if ($submitby == 'by_assessment') {
-				$singlework = $assess_record->getGenShowwork($vernum);
-			}
             foreach ($lockeys as $loc) {
                 $teacherreview = $line['userid'];
                 $qdata = $assess_record->getGbQuestionVersionData($loc, true, $vernum, $cnt);
@@ -705,6 +693,8 @@
                     $classes = 'qfilter-perfect';
                 } else if ($qdata['gbscore']>0) {
                     $classes = 'qfilter-nonzero';
+                } else if ($qdata['status'] != 'unattempted') {
+                    $classes = 'qfilter-zero';
                 } else {
                     // it's possible only one part is unattempted
                     $unattempted = true;
@@ -778,15 +768,6 @@
                     }
                     echo  $qdata['work'].'</div></div>';
                 }
-				if (!empty($singlework[0])) {
-					echo '<div class="questionpane viewworkwrap">';
-                    echo '<button type="button" onclick="toggleWork(this)">'._('View Work').'</button>';
-                    echo '<div class="introtext" style="display:none;">';
-                    if ($singlework[1] !== '') {
-                        echo '<div class="small">' . _('Last Changed').': '.$singlework[1].'</div>';
-                    }
-                    echo  $singlework[0].'</div></div>';
-				}
                 echo '</div>';
                 echo "<div class=scoredetails>";
                 echo '<span class="person">'.Sanitize::encodeStringForDisplay($line['LastName']).', '.Sanitize::encodeStringForDisplay($line['FirstName']).': </span>';

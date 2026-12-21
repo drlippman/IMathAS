@@ -3,7 +3,6 @@
 //(c) 2006 David Lippman
 
 /*** master php includes *******/
-$init_csrfp_scope = 'question';
 require_once "../init.php";
 
 
@@ -501,7 +500,7 @@ function printq($qn,$qsetid,$seed,$pts,$showpts) {
 	}
 	echo "<div>\n";
 	//echo $toevalqtext;
-	eval(qtextEvalCode('evaledqtext', $toevalqtxt));
+	eval("\$evaledqtext = \"$toevalqtxt\";");
   // fix [AB] fields
   if (strpos($evaledqtext,'[AB')!==false) {
 		if (is_array($answerbox)) {

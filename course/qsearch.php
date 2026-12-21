@@ -19,17 +19,11 @@ if (isset($_GET['aid']) && isset($teacherid)) {
 }
 
 
-if (isset($_POST['libs']) && $_POST['libs'] !== '') {
-    $libs = explode(',', $_POST['libs']);
-} else {
-    $libs = [];
-}
-$searchtype = $_POST['searchtype'] ?? 'libs';
-$searchstr = $_POST['search'] ?? '';
-$_SESSION['searchtype'.$searchcontext.$aid] = $searchtype;
+$libs = explode(',', $_POST['libs']);
+$_SESSION['searchtype'.$searchcontext.$aid] = $_POST['searchtype'];
 $_SESSION['searchin'.$searchcontext.$aid] = $libs;
-$_SESSION['lastsearch'.$searchcontext.$aid] = $searchstr;
-if ($searchtype == 'libs') {
+$_SESSION['lastsearch'.$searchcontext.$aid] = $_POST['search'];
+if ($_POST['searchtype'] == 'libs') {
     $_SESSION['lastsearchlibs'.$searchcontext.$aid] = $_POST['libs'];
 } else {
     unset($_SESSION['lastsearchlibs'.$searchcontext.$aid]);
@@ -78,8 +72,8 @@ if (isset($_GET['getassess']) && $cid > 0) {
 
 require_once '../includes/questionsearch.php';
 
-$search = parseSearchString($searchstr);
-$offset = intval($_POST['offset'] ?? 0);
+$search = parseSearchString($_POST['search']);
+$offset = intval($_POST['offset']);
 
 $options = [];
 if (!empty($search['unused']) && $searchcontext!='c') {
@@ -92,20 +86,18 @@ if (!empty($search['unused']) && $searchcontext!='c') {
     $stm->execute(array($aid, $cid));
     $options['existing'] = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
 }
-// only fetch lastmod if the user's column preferences include it
-require_once '../includes/userprefs.php';
-if (getQsearchColMask($searchcontext=='c' ? 'manageq' : 'addq') & 32) {
+if ($searchcontext=='c') {
     $options['includelastmod'] = 1;
 }
-
 if ($_GET['cid'] === 'admin') {
+    $options['includeowner'] = 1;
     if ($myrights == 100) {
         $options['isadmin'] = true;
     } else if ($myrights > 74) {
         $options['isgroupadmin'] = $groupid;
     }
 }
-$res = searchQuestions($search, $userid, $searchtype, $libs, $options, $offset);
+$res = searchQuestions($search, $userid, $_POST['searchtype'], $libs, $options, $offset);
 
 echo json_encode($res, JSON_INVALID_UTF8_IGNORE);
 

@@ -20,10 +20,7 @@ if (!(isset($_GET['cid'])) || !(isset($_GET['block']))) { //if the cid is missin
 } elseif (!(isset($teacherid))) {  //there is a cid but the user isn't a teacher
 	$overwriteBody = 1;
 	$body = "You need to log in as a teacher to access this page";
-} elseif (!isset($_REQUEST['remove'])) {
-	$overwriteBody = 1;
-	$body = "You need to access this page from the link on the course page";
-} else { // a valid delete request loaded the page
+} elseif (isset($_REQUEST['remove'])) { // a valid delete request loaded the page
 	$cid = Sanitize::courseId($_GET['cid']);
 	$block = Sanitize::stripHtmlTags($_GET['block']);
     $wikiid = Sanitize::onlyInt($_GET['id']);
@@ -32,8 +29,9 @@ if (!(isset($_GET['cid'])) || !(isset($_GET['block']))) { //if the cid is missin
 		$DBH->beginTransaction();
 		$stm = $DBH->prepare("SELECT id FROM imas_items WHERE typeid=:typeid AND itemtype='Wiki' AND courseid=:courseid");
 		$stm->execute(array(':typeid'=>$wikiid, ':courseid'=>$cid));
-		$itemid = $stm->fetchColumn(0);
-		if ($itemid !== false) {
+		if ($stm->rowCount()>0) {
+			$itemid = $stm->fetchColumn(0);
+
 			delitembyid($itemid);
 
 			removeItemFromItemorder($cid, $itemid, $block);

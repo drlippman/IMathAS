@@ -296,18 +296,23 @@ if (!(isset($teacherid))) {
 			$qarr[':reviewdate'] = isset($_POST['doreview'])?2000000000:0;
 		}
 		if (isset($_POST['chgreqscoreaid'])) {
-			$sets[] = "reqscorejson=:reqscorejson";
+			$sets[] = "reqscore=:reqscore";
 			if ($_POST['reqscoreaid'] > 0) {
-				$reqscore = Sanitize::onlyInt($_POST['reqscore']);
-				$reqscoreaid = Sanitize::onlyInt($_POST['reqscoreaid']);
-				$reqscorecalctype = ($_POST['reqscorecalctype']==1)?1:0;
-				$qarr[':reqscorejson'] = json_encode([$reqscoreaid, $reqscore, $reqscorecalctype]);
+				$qarr[':reqscore'] = Sanitize::onlyInt($_POST['reqscore']);
 			} else {
-				$qarr[':reqscorejson'] = '';
+				$qarr[':reqscore'] = 0;
+			}
+			$sets[] = "reqscoreaid=:reqscoreaid";
+			$qarr[':reqscoreaid'] = Sanitize::onlyInt($_POST['reqscoreaid']);
+			if ($_POST['reqscorecalctype']==1) {
+				$sets[] = "reqscoretype=(reqscoretype | 2)";
+			} else {
+				$sets[] = "reqscoretype=(reqscoretype & ~2)";
 			}
 		}
 		if (isset($_POST['chgreqscoretype'])) {
 			if ($_POST['reqscoretype']==0) {
+				$sets[] = 'reqscore=ABS(reqscore)';
 				$sets[] = 'reqscoretype=(reqscoretype & ~1)';
 			} else {
 				$sets[] = 'reqscoretype=(reqscoretype | 1)';
@@ -427,8 +432,6 @@ if (!(isset($teacherid))) {
 		$line['caltag'] = isset($CFG['AMS']['caltag'])?$CFG['AMS']['caltag']:'?';
 		$line['calrtag'] = isset($CFG['AMS']['calrtag'])?$CFG['AMS']['calrtag']:'R';
 		$line['showtips'] = isset($CFG['AMS']['showtips'])?$CFG['AMS']['showtips']:1;
-		$line['posttoforum'] = 0;
-        $line['msgtoinstr'] = isset($CFG['AMS']['msgtoinstr'])?$CFG['AMS']['msgtoinstr']:0;
 		if ($line['defpenalty'][0]==='L') {
 			$line['defpenalty'] = substr($line['defpenalty'],1);
 			$skippenalty=10;
@@ -453,14 +456,13 @@ if (!(isset($teacherid))) {
 		getsubinfo($items,'0','','Assessment','&nbsp;&nbsp;');
 		$stm = $DBH->prepare("SELECT id,name,gbcategory FROM imas_assessments WHERE courseid=:courseid ORDER BY name");
 		$stm->execute(array(':courseid'=>$cid));
-		$assessrows = $stm->fetchAll(PDO::FETCH_NUM);
-		if (count($assessrows)==0) {
+		if ($stm->rowCount()==0) {
 			$page_assessListMsg = "<li>No Assessments to change</li>\n";
 		} else {
 			$page_assessListMsg = "";
 			$i=0;
 			$page_assessSelect = array();
-			foreach ($assessrows as $row) {
+			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 				$page_assessSelect['val'][$i] = $row[0];
 				$page_assessSelect['label'][$i] = $row[1];
 				$agbcats[$row[0]] = $row[2];
@@ -473,10 +475,12 @@ if (!(isset($teacherid))) {
 		$page_gbcatSelect = array('val'=>[], 'label'=>[]);
 		$page_gbcatSelect['val'][0] = 0;
 		$page_gbcatSelect['label'][0] ='Default';
-		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-			$page_gbcatSelect['val'][$i] = $row[0];
-			$page_gbcatSelect['label'][$i] = $row[1];
-			$i++;
+		if ($stm->rowCount()>0) {
+			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+				$page_gbcatSelect['val'][$i] = $row[0];
+				$page_gbcatSelect['label'][$i] = $row[1];
+				$i++;
+			}
 		}
 
 		$page_forumSelect = array();
@@ -837,8 +841,8 @@ $(function() {
 			<tr class="coptr">
 				<td><input type="checkbox" name="chgdefpenalty" class="chgbox"/></td>
 				<td class="r">Default penalty:</td>
-				<td><input type=text size=4 name=defpenalty value="<?php echo $line['defpenalty'];?>">%
-   					<select name="skippenalty">
+				<td><input type=text size=4 name=defpenalty value="<?php echo $line['defpenalty'];?>" <?php if ($taken) {echo 'disabled=disabled';}?>>%
+   					<select name="skippenalty" <?php if ($taken) {echo 'disabled=disabled';}?>>
 						<option value="0" <?php if ($skippenalty==0) {echo "selected=1";} ?>>per missed attempt</option>
 						<option value="1" <?php if ($skippenalty==1) {echo "selected=1";} ?>>per missed attempt, after 1</option>
 						<option value="2" <?php if ($skippenalty==2) {echo "selected=1";} ?>>per missed attempt, after 2</option>

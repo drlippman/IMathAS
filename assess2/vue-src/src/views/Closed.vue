@@ -3,8 +3,6 @@
     <div style="flex-grow: 1">
       <h1>{{ settings.name }}</h1>
 
-      <div v-if="settings.summary !== ''" class="med-below introtext" v-html="settings.summary" ref="summary"></div>
-
       <p>{{ closedMessage }}</p>
 
       <p v-if="showTutorLinks">
@@ -163,11 +161,13 @@ export default {
         // past due
         return this.$t('closed-pastdue', { ed: this.settings.enddate_disp });
       } else if (this.settings.available === 'needprereq') {
-        return this.$t('closed-needprereq') + ': ' + this.settings.reqscorevalue;
+        return this.$t('closed-needprereq') + ' ' +
+          this.$t('closed-prereqreq', {
+            score: this.settings.reqscorevalue,
+            name: this.settings.reqscorename
+          });
       } else if (this.settings.hasOwnProperty('pasttime')) {
         return this.$t('closed-pasttime');
-      } else if (this.settings.available === 'retakewait') {
-        return this.$t('closed-retakewait', { date: this.settings.retake_time_disp });
       } else if (this.settings.has_active_attempt === false && this.settings.can_retake === false) {
         return this.$t('closed-no_attempts');
       }
@@ -193,7 +193,6 @@ export default {
     },
     showLatePassOffer () {
       return (this.settings.available !== 'needprereq' &&
-        this.settings.available !== 'retakewait' &&
         !this.settings.hasOwnProperty('pasttime'));
     },
     latepassExtendMsg () {
@@ -250,8 +249,7 @@ export default {
       return (
         !this.canViewAll &&
         this.settings.can_viewingb === 1 &&
-        (this.settings.prev_attempts.length > 0 || 
-          (this.settings.submitby === 'by_question' && this.settings.has_active_attempt === true))
+        (this.settings.prev_attempts.length > 0 || this.settings.submitby === 'by_question')
       );
     },
     canViewAll () {
@@ -330,13 +328,6 @@ export default {
     },
     endAssess () {
       actions.endAssess();
-    }
-  },
-  mounted () {
-    setTimeout(window.drawPics, 50);
-    if (this.$refs.summary) {
-      window.rendermathnode(this.$refs.summary);
-      window.initlinkmarkup(this.$refs.summary);
     }
   }
 };

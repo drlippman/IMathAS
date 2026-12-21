@@ -6,7 +6,6 @@
 require_once "../init.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
-require_once "../includes/viddatautil.php";
 
 //set some page specific variables and counters
 $overwriteBody = 0;
@@ -43,14 +42,13 @@ if (!(isset($teacherid))) {
     $curBreadcrumb .= _("Modify Question Settings");
 
     if (!empty($_GET['process'])) {
-        $stm = $DBH->prepare("SELECT itemorder,viddata,defpoints,intro FROM imas_assessments WHERE id=:id AND courseid=:cid");
+        $stm = $DBH->prepare("SELECT itemorder,defpoints,intro FROM imas_assessments WHERE id=:id AND courseid=:cid");
         $stm->execute(array(':id' => $aid, ':cid'=>$cid));
-        list($itemorder, $viddata, $defpoints, $intro) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null];
+        list($itemorder, $defpoints, $intro) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null];
         if ($itemorder === null || $itemorder === false) {
             echo 'Invalid aid';
             exit;
         }
-        $olditemorder = $itemorder;
         if (isset($_GET['usedef'])) {
             $points = 9999;
             $attempts = 9999;
@@ -116,22 +114,14 @@ if (!(isset($teacherid))) {
 				echo 'Invalid id';
 				exit;
 			}
-            $replacementid = intval($_POST['replacementid'] ?? 0);
-            if ($replacementid > 0) {
-                $stm = $DBH->prepare("SELECT id FROM imas_questionset WHERE id=? AND deleted=0");
-                $stm->execute([$replacementid]);
-                if ($stm->fetchColumn() === false) {
-                    $replacementid = 0;
-                }
-            }
-            if ($replacementid > 0) {
+            if (isset($_POST['replacementid']) && $_POST['replacementid'] != '' && intval($_POST['replacementid']) != 0) {
                 $query = "UPDATE imas_questions SET points=:points,attempts=:attempts,penalty=:penalty,regen=:regen,showans=:showans,showwork=:showwork,rubric=:rubric,showhints=:showhints,fixedseeds=:fixedseeds";
                 $query .= ',questionsetid=:questionsetid,extracredit=:extracredit WHERE id=:id';
                 $stm = $DBH->prepare($query);
                 $settings = array(':points' => $points, ':attempts' => $attempts,
                     ':penalty' => $penalty, ':regen' => $regen, ':showans' => $showans, ':showwork' => $showwork,
                     ':rubric' => $rubric, ':showhints' => $showhints, ':fixedseeds' => $fixedseeds,
-                    ':questionsetid' => $replacementid,':extracredit' => $extracredit, 
+                    ':questionsetid' => $_POST['replacementid'], ':extracredit' => $extracredit, 
                     ':id' => $_GET['id']);
                 $stm->execute($settings);
             } else {
@@ -221,11 +211,8 @@ if (!(isset($teacherid))) {
                     $intro = json_encode($jsonintro);
                 }
             } 
-            if ($viddata != '') {
-                $viddata = remapVidData($olditemorder, $itemorder, $viddata);
-            }
-            $stm = $DBH->prepare("UPDATE imas_assessments SET itemorder=:itemorder,viddata=:viddata,intro=:intro WHERE id=:id");
-            $stm->execute(array(':itemorder' => $itemorder, ':viddata' => $viddata, ':intro' => $intro, ':id' => $aid));
+            $stm = $DBH->prepare("UPDATE imas_assessments SET itemorder=:itemorder,intro=:intro WHERE id=:id");
+            $stm->execute(array(':itemorder' => $itemorder, ':intro' => $intro, ':id' => $aid));
 
             updatePointsPossible($aid, $itemorder, $defpoints);
         } else {

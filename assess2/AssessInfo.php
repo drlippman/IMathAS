@@ -102,7 +102,7 @@ class AssessInfo
     } else if (!$isstu) {
       $this->setException($uid, false, $isstu, $latepasses, $latepasshrs, $courseenddate);
     } else {
-      $query = "SELECT startdate,enddate,islatepass,is_lti,exceptionpenalty,exceptionpenaltyinterval,exceptionpenaltyscope,manualexceptionend,waivereqscore,timeext,attemptext ";
+      $query = "SELECT startdate,enddate,islatepass,is_lti,exceptionpenalty,waivereqscore,timeext,attemptext ";
       $query .= "FROM imas_exceptions WHERE userid=? AND assessmentid=? AND itemtype='A'";
       $stm = $this->DBH->prepare($query);
       $stm->execute(array($uid, $this->curAid));
@@ -127,8 +127,7 @@ class AssessInfo
         $courseenddate = $GLOBALS['courseenddate'] ?? 2000000000;
     }
     // resets, in case we're using setException multiple times
-    $resetkeys = ['overridepenalty','overrideinterval','overridescope','manualexceptionend',
-        'current_late_penalty_pct','active_late_penalty','original_enddate','extended_with',
+    $resetkeys = ['exceptionpenalty','original_enddate','extended_with',
         'timeext','attemptext', 'startdate', 'enddate', 'enddate_in',
         'latepasses_avail', 'latepass_extendto', 'latepass_enddate'];
     if (empty($this->resetdata)) { // set reset data on first run
@@ -155,35 +154,9 @@ class AssessInfo
     $this->assessData['hasexception'] = ($this->exception !== false);
 
     if ($this->exception !== false && isset($this->exception['exceptionpenalty']) && $this->exception['exceptionpenalty'] !== null) {
-      //per-student override of the default exception/latepass penalty. Note assessData's
-      //own 'exceptionpenalty'/'exceptionpenaltyinterval' are left as the assessment's
-      //default - the override is tracked separately so scope-aware calculations (see
-      //getLatePenaltyParams()) can consider both the override and the default.
-      $this->assessData['overridepenalty'] = $this->exception['exceptionpenalty'];
-      $this->assessData['overrideinterval'] = $this->exception['exceptionpenaltyinterval'] ?? 0;
-      $this->assessData['overridescope'] = $this->exception['exceptionpenaltyscope'] ?? 'both';
-      $this->assessData['manualexceptionend'] = isset($this->exception['manualexceptionend']) ? intval($this->exception['manualexceptionend']) : null;
-    }
-
-    //precompute the currently-effective late penalty (using the true original due date,
-    //before assessData['enddate'] potentially gets swapped below to a latepass-extended date)
-    $origEnddate = $this->assessData['enddate'];
-    $defaultPenalty = $this->assessData['exceptionpenalty'] ?? 0;
-    $defaultInterval = $this->assessData['exceptionpenaltyinterval'] ?? 0;
-    $overridePenalty = $this->assessData['overridepenalty'] ?? null;
-    $overrideInterval = $this->assessData['overrideinterval'] ?? null;
-    $overrideScope = $this->assessData['overridescope'] ?? 'both';
-    $manualExceptionEnd = $this->assessData['manualexceptionend'] ?? null;
-    $now = time();
-    $this->assessData['current_late_penalty_pct'] = ExceptionFuncs::calcEffectiveLatePenaltyPct(
-      $now, $origEnddate, $defaultPenalty, $defaultInterval,
-      $overridePenalty, $overrideInterval, $overrideScope, $manualExceptionEnd
-    );
-    if ($overridePenalty !== null && ($overrideScope !== 'exception_only' || $manualExceptionEnd === null || $now <= $manualExceptionEnd)) {
-      $this->assessData['active_late_penalty'] = ['penalty'=>$overridePenalty, 'interval'=>$overrideInterval];
-    } else {
-      $this->assessData['active_late_penalty'] = ['penalty'=>$defaultPenalty, 'interval'=>$defaultInterval];
-    }
+      //override default exception penalty
+      $this->assessData['exceptionpenalty'] = $this->exception['exceptionpenalty'];
+    } 
 
     if ($this->exception !== false && isset($this->exception['waivereqscore']) && ($this->exception['waivereqscore']&2) == 2) {
       //remove work cutoff
@@ -323,7 +296,6 @@ class AssessInfo
   */
   public function loadQuestionSettings($qids = 'all', $get_code = false, $get_cats = true) {
     if (is_array($qids)) {
-      if (count($qids) == 0) { return; }
       $ph = Sanitize::generateQueryPlaceholders($qids);
       $stm = $this->DBH->prepare("SELECT * FROM imas_questions WHERE id IN ($ph)");
       $stm->execute(array_values($qids));
@@ -451,9 +423,6 @@ class AssessInfo
     if (isset($this->assessData['textmap'][$id])) {
         $out['text'] = $this->assessData['textmap'][$id];
     }
-    // Note: 'dispname' for drill mode is computed in AssessRecord::getQuestionObject()
-    // instead of here, since group/pool questions need the question NUMBER (not just
-    // the qid) to compute a stable per-slot numbered label - see getDrillDispname().
     return $out;
   }
 
@@ -470,24 +439,6 @@ class AssessInfo
     } else {
       return false;
     }
-  }
-
-  /**
-   * Get the late-penalty settings needed to resolve the effective penalty at any
-   * given submission timestamp (assessment default + optional per-student override).
-   * Pass these (in order) to ExceptionFuncs::calcEffectiveLatePenaltyPct().
-   * @return array [defaultPenalty, defaultInterval, overridePenalty, overrideInterval,
-   *                overrideScope, manualExceptionEnd]
-   */
-  public function getLatePenaltyParams() {
-    return [
-      $this->assessData['exceptionpenalty'] ?? 0,
-      $this->assessData['exceptionpenaltyinterval'] ?? 0,
-      $this->assessData['overridepenalty'] ?? null,
-      $this->assessData['overrideinterval'] ?? null,
-      $this->assessData['overridescope'] ?? 'both',
-      $this->assessData['manualexceptionend'] ?? null,
-    ];
   }
 
   /**
@@ -539,8 +490,7 @@ class AssessInfo
     if (!isset($this->questionSetData[$qsid])) {
       $stm = $this->DBH->prepare("SELECT * FROM imas_questionset WHERE id=?");
       $stm->execute([$qsid]);
-      // null (not false) if no such question, so it fits ?array type hints
-      $this->questionSetData[$qsid] = $stm->fetch(PDO::FETCH_ASSOC) ?: null;
+      $this->questionSetData[$qsid] = $stm->fetch(PDO::FETCH_ASSOC);
     }
     return $this->questionSetData[$qsid];
   }
@@ -682,16 +632,40 @@ class AssessInfo
    */
   public function checkPrereq($uid) {
     if ($this->assessData['available'] == 'practice') { return; } // don't block in practice mode
-    if ($this->assessData['reqscorejson'] != '' &&
+    if ($this->assessData['reqscore'] > 0 &&
+        $this->assessData['reqscoreaid'] > 0 &&
         !$this->waiveReqScore()
     ) {
-      require_once '../includes/reqscorefuncs.php';
+      $stm = $this->DBH->prepare("SELECT id FROM imas_excused WHERE userid=? AND type='A' AND typeid=?");
+      $stm->execute(array($uid, $this->assessData['reqscoreaid']));
+      if ($stm->rowCount() > 0) {
+          // has excusal for prereq - ignore prereq score
+          return;
+      }
 
-      [$meetsPrereq, $prereqStr] = meetsReqScore(json_decode($this->assessData['reqscorejson'],true), true);
-      
-      if (!$meetsPrereq) {
+      $query = "SELECT iar.score,ia.ptsposs,ia.name FROM imas_assessments AS ia LEFT JOIN ";
+			$query .= "imas_assessment_records AS iar ON iar.assessmentid=ia.id AND iar.userid=? ";
+			$query .= "WHERE ia.id=?";
+      $stm = $this->DBH->prepare($query);
+      $stm->execute(array($uid, $this->assessData['reqscoreaid']));
+      list($prereqscore,$reqscoreptsposs,$prereqname) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null];
+      if ($prereqscore === null) {
+				$isBlocked = true;
+			} else {
+        $isBlocked = false;
+        if ($this->assessData['reqscoretype']&2) { //using percent-based
+            if ($reqscoreptsposs>0 && round(100*$prereqscore/$reqscoreptsposs,1)+.02<abs($this->assessData['reqscore'])) {
+                $isBlocked = true;
+            }
+        } else if ($prereqscore+.02<abs($this->assessData['reqscore'])) { //points based
+            $isBlocked = true;
+        }
+      }
+      if ($isBlocked) {
         $this->assessData['available'] = 'needprereq';
-        $this->assessData['reqscorevalue'] = $prereqStr;
+        $this->assessData['reqscorename'] = $prereqname;
+        $this->assessData['reqscorevalue'] = ($this->assessData['reqscore']) .
+          (($this->assessData['reqscoretype']&2) ? '%' : ' '._('points'));
       }
     }
   }
@@ -852,35 +826,10 @@ class AssessInfo
       if ($this->assessData['shuffle']&4) { //all students same seed
         $seeds = array_fill(0, count($qout), $ispractice?$this->curAid+100:$this->curAid);
       } else {
-        $fixedseeds = false;
-        // if there are fixedseeds, pick one from the intersection
-        // if no intersection, pick randomly and ignore them
-        foreach ($qout as $i=>$qid) {
-          if (!empty($this->questionData[$qid]['fixedseeds'])) {
-            if ($fixedseeds === false) {
-              $fixedseeds = $this->questionData[$qid]['fixedseeds'];
-            } else {
-              $fixedseeds = array_intersect($fixedseeds, $this->questionData[$qid]['fixedseeds']);
-            }
-            if (count($fixedseeds)==0) {
-              break;
-            }
-          }
-        }
-        if ($fixedseeds !== false && count($fixedseeds) > 0) {
-          if (count($fixedseeds)==1) {
-            $newseed = $fixedseeds[0];
-          } else {
-            shuffle($fixedseeds);
-            do {
-              $newseed = array_pop($fixedseeds);
-            } while ($oldseeds !== false && $newseed == $oldseeds[$oldquestions[0]]);
-          }
-        } else {
-          do {
-            $newseed = rand(1,9999);
-          } while ($oldseeds !== false && $newseed == $oldseeds[$oldquestions[0]]);
-        }
+        do {
+          $newseed = rand(1,9999);
+        } while ($oldseeds !== false && $newseed == $oldseeds[$oldquestions[0]]);
+
         $seeds = array_fill(0, count($qout), $newseed);
       }
     } else {
@@ -1025,7 +974,6 @@ class AssessInfo
     $this->assessData['defregens'] = 999; // unlimited
     $this->assessData['shuffle'] &= ~4;  // disable "all stu same version"
     $this->assessData['timelimit'] = 0;
-    $this->assessData['isgroup'] = 0; // no group for practice
     $this->assessData['retake_penalty'] = array('penalty'=>0, 'n'=>1);
     unset($this->assessData['allowed_attempts']);
     foreach ($this->questionData as $i=>$v) {
@@ -1216,11 +1164,7 @@ class AssessInfo
     }
 
     if ($settings['showwork'] == -1) {
-      if ($defaults['singleshowwork']&8) { // single; no question
-        $settings['showwork'] = 0; 
-      } else {
-        $settings['showwork'] = $defaults['showwork'];
-      }
+      $settings['showwork'] = $defaults['showwork'];
     }
 
     if (!empty($settings['fixedseeds'])) {
@@ -1336,7 +1280,6 @@ class AssessInfo
 
     //unpack noprint
     $settings['lock_for_assess'] = ($settings['noprint'] & 2);
-    $settings['no_detailed_soln'] = ($settings['noprint'] & 4);
     $settings['noprint'] = ($settings['noprint'] & 1);
 
     //unpack intro
@@ -1372,20 +1315,6 @@ class AssessInfo
       }
     }
     unset($settings['extrefs']);
-
-    //unpack drilljson
-    $settings['drillsettings'] = array('style' => 'time_maxcorrect', 'n' => 10, 'dispnames' => new stdClass());
-    if ($settings['displaymethod'] === 'drill' && $settings['drilljson'] != '') {
-      $dj = json_decode($settings['drilljson'], true);
-      if (is_array($dj)) {
-        $settings['drillsettings']['style'] = $dj['style'] ?? 'time_maxcorrect';
-        $settings['drillsettings']['n'] = intval($dj['n'] ?? 10);
-        if (!empty($dj['dispnames'])) {
-          $settings['drillsettings']['dispnames'] = $dj['dispnames'];
-        }
-      }
-    }
-    unset($settings['drilljson']);
 
     // handle help features
     $settings['help_features'] = array(
@@ -1428,10 +1357,10 @@ class AssessInfo
     }
 
     // fix old-format reqscore "grey out"
-    /*if ($settings['reqscore'] < 0) {
+    if ($settings['reqscore'] < 0) {
         $settings['reqscoretype'] |= 1;
         $settings['reqscore'] = abs($settings['reqscore']);
-    }*/
+    }
 
     // parse out earlybonus parts
     if (!isset($settings['earlybonus'])) {
@@ -1474,16 +1403,14 @@ class AssessInfo
                 'type' => 'pool',
                 'n' => 1,
                 'replace' => 0,
-                'qids' => array_map('intval', $sub),
-                'grouplabel' => ''
+                'qids' => array_map('intval', $sub)
                 );
             } else {
                 $order[$k] = array(
                 'type' => 'pool',
                 'n' => $pts[0],
                 'replace' => ($pts[1]==1),
-                'qids' => array_map('intval', array_slice($sub, 1)),
-                'grouplabel' => $pts[2] ?? ''
+                'qids' => array_map('intval', array_slice($sub, 1))
                 );
             }
             } else {
@@ -1506,7 +1433,6 @@ class AssessInfo
     }
 
     $settings['showworktype'] = ($settings['showwork'] & 4);
-    $settings['singleshowwork'] = ($settings['showwork'] & 11);
     $settings['showwork'] = ($settings['showwork'] & 3);
 
     return $settings;

@@ -28,7 +28,7 @@ $istutor = isset($tutorid);
 $cansendmsgs = false;
 $threadsperpage = intval($listperpage);
 
-$cid = Sanitize::courseId($_GET['cid'] ?? 0);
+$cid = Sanitize::courseId($_GET['cid']);
 
 if (!isset($_GET['page']) || $_GET['page'] == '') {
 	$page = 1;
@@ -85,10 +85,9 @@ if (isset($_GET['getstulist'])) {
 	} else {
 		$stm = $DBH->prepare("SELECT section FROM imas_students WHERE userid=? AND courseid=? UNION ALL SELECT section FROM imas_tutors WHERE userid=? AND courseid=?");
 		$stm->execute(array($userid, $cid, $userid, $cid));
-		$sectioncol = $stm->fetchColumn(0);
-		if ($sectioncol !== false) {
+		if ($stm->rowCount() > 0) {
 			$isauth = true;
-			$studentinfo = ['section' => $sectioncol];
+			$studentinfo = ['section' => $stm->fetchColumn(0)];
 		}
 	}
 	if (!$isauth) {
@@ -229,9 +228,7 @@ if (isset($_GET['add'])) {
 			exit;
 		}
 
-		// remove the "write your reply above this line" helper text
-		$messagePost = preg_replace('/<p\b[^>]*class="[^"]*\bmsgmarker\b[^"]*"[^>]*>.*?<\/p>\s*/s', '', $_POST['message']);
-		$messagePost = Sanitize::incomingHtml($messagePost);
+		$messagePost = Sanitize::incomingHtml($_POST['message']);
 		$subjectPost = Sanitize::stripHtmlTags($_POST['subject']);
 		if (trim($subjectPost) == '') {
 			$subjectPost = '(' . _('none') . ')';
@@ -426,24 +423,19 @@ if (isset($_GET['add'])) {
 		$ishelpmsg = false;
 
 		if (isset($_GET['toquote']) || isset($_GET['replyto'])) {
-			$stm = $DBH->prepare("SELECT imas_msgs.title,imas_msgs.message,imas_msgs.courseid,imas_msgs.senddate,imas_users.FirstName,imas_users.LastName FROM imas_msgs LEFT JOIN imas_users ON imas_users.id=imas_msgs.msgfrom WHERE imas_msgs.id=:id AND imas_msgs.msgto=:msgto");
+			$stm = $DBH->prepare("SELECT title,message,courseid FROM imas_msgs WHERE id=:id AND msgto=:msgto");
 			$stm->execute(array(':id' => $replyto, ':msgto' => $userid));
-			$row = $stm->fetch(PDO::FETCH_NUM);
-			if ($row === false) {
-				echo 'Invalid message to reply to';
-				exit;
-			}
-			list($title, $message, $courseid, $quotesenddate, $quotefirst, $quotelast) = $row;
+			list($title, $message, $courseid) = $stm->fetch(PDO::FETCH_NUM);
 			$title = _("Re: ") . $title;
 			if (isset($_GET['toquote'])) {
-				$message = '<br/><hr/><p class="small msgmarker"><em>' . _('Write your reply above this line.') . '</em></p><p>' . sprintf(_('On %s at %s, %s wrote:'), tzdate('M j, Y', $quotesenddate), tzdate('g:i a', $quotesenddate),Sanitize::encodeStringForDisplay($quotefirst . ' ' . $quotelast)) . '</p>' . $message;
+				$message = '<br/><hr/>' . _('In reply to:') . '<br/>' . $message;
 			} else {
 				$message = '';
 			}
 		} else if (isset($_GET['quoteq'])) {
 			$parts = explode('-', $_GET['quoteq']);
 			$GLOBALS['assessver'] = Sanitize::onlyInt($parts[4]);
-			if (!isset($courseUIver) || $courseUIver > 1) {
+			if ($courseUIver > 1) {
 				require_once '../assess2/AssessStandalone.php';
 				$a2 = new AssessStandalone($DBH);
 				$state = array(
@@ -468,11 +460,8 @@ if (isset($_GET['add'])) {
 				}, $message);
 			}
 			$message = preg_replace('/(`[^`]*`)/', "<span class=\"AM\">$1</span>", $message);
-			$qinfo = _('Question ID') . ' ' . Sanitize::onlyInt($parts[1]);
-			if ($parts[3] === 'reperr' || isset($teacherid) || isset($tutorid)) {
-				$qinfo .= ', seed ' . Sanitize::onlyInt($parts[2]);
-			}
-			$message = '<br/><hr/><p class="small msgmarker"><em>' . _('Write your message above this line.') . '</em></p><p>' . $qinfo . '</p><br/>' . $message;
+			$qinfo = 'Question ID ' . Sanitize::onlyInt($parts[1]) . ', seed ' . Sanitize::onlyInt($parts[2]);
+			$message = '<br/><hr/>' . $qinfo . '<br/><br/>' . $message;
 			//$message .= '<span class="hidden">QREF::'.htmlentities($_GET['quoteq']).'</span>';
 			if (isset($parts[3]) && $parts[3] === 'reperr') {
 				$title = "Problem with question ID " . Sanitize::onlyInt($parts[1]);
@@ -538,7 +527,7 @@ if (isset($_GET['add'])) {
 			} else if ($courseid != $cid) {
 				$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE userid=:userid AND courseid=:courseid");
 				$stm->execute(array(':userid' => $userid, ':courseid' => $courseid));
-				if ($stm->fetch(PDO::FETCH_NUM) !== false) {
+				if ($stm->rowCount() != 0) {
 					$ismsgsrcteacher = true;
 				}
 			}
@@ -569,9 +558,8 @@ if (isset($_GET['add'])) {
 					$query .= "imas_teachers.courseid=:courseid ORDER BY imas_users.LastName";
 					$stm = $DBH->prepare($query);
 					$stm->execute(array(':courseid' => $courseid));
-					$teacherrows = $stm->fetchAll(PDO::FETCH_NUM);
-					$cnt = count($teacherrows);
-					foreach ($teacherrows as $row) {
+					$cnt = $stm->rowCount();
+					while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 						echo "<option value=\"" . Sanitize::onlyInt($row[0]) . "\"";
 						if ($cnt == 1 && $msgset == 1 && !$isteacher) {
 							echo ' selected="selected"';
@@ -969,12 +957,11 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 
 					$stm = $DBH->prepare($query);
 					$stm->execute($qarr);
-					$line = $stm->fetch(PDO::FETCH_ASSOC);
-					if ($line === false) {
+					if ($stm->rowCount() == 0) {
 						echo "<tr><td></td><td>No messages</td><td></td></tr>";
 					}
 					$cnt = 0;
-					while ($line !== false) {
+					while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
 						if (trim($line['title']) == '') {
 							$line['title'] = '[No Subject]';
 						}
@@ -1047,7 +1034,6 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 						echo "<td>$senddate</td></tr>";
 
 						$cnt++;
-						$line = $stm->fetch(PDO::FETCH_ASSOC);
 					}
 					?>
 				</tbody>

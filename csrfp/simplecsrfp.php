@@ -29,33 +29,6 @@ if (!defined('__CSRF_PROTECTOR__')) {
 		 */
 		private static $isValidHTML = false;
 
-		/*
-		 * Variable: $scope
-		 * Which token pool this page's requests are given a token from, and
-		 * the primary pool rendered into the page. Pages that render untrusted
-		 * (instructor-authored) question content must use a scope other than
-		 * 'default' so that the token exposed to that page can never validate
-		 * a request against a page of a different scope - eg 'default' scope
-		 * endpoints reject a 'question' scoped token, and vice versa. This
-		 * keeps script embedded in a question from ever having access to a
-		 * token usable to forge requests to privileged, non-question-related
-		 * endpoints.
-		 * @var string
-		 */
-		private static $scope = 'default';
-
-		/*
-		 * Variable: $acceptScopes
-		 * The full list of scopes accepted when validating an incoming
-		 * request's token, as passed to init(). The first entry is always
-		 * $scope, the primary scope used for the token issued to the page.
-		 * Additional scopes let a single endpoint accept posts originating
-		 * from pages rendered under a different scope, without widening
-		 * what's exposed to any one page.
-		 * @var array
-		 */
-		private static $acceptScopes = array('default');
-
 		public static $config = array(
 			'failedAuthAction' => 'block',
 			'tokenLength' => 10,
@@ -63,31 +36,12 @@ if (!defined('__CSRF_PROTECTOR__')) {
 			'jsUrl' => ''  //set in init, after basesiteurl is defined
 		);
 
-		/*
-		 * Function: sessionKey
-		 * Returns the $_SESSION key holding the token for the given (or
-		 * current) scope. Scopes other than 'default' get their own key so
-		 * that tokens from different scopes are never interchangeable.
-		 */
-		private static function sessionKey($scope = null)
-		{
-			$scope = $scope ?? self::$scope;
-			return $scope === 'default' ? CSRFP_TOKEN : CSRFP_TOKEN . '-' . $scope;
-		}
-
-		public static function init($length = null, $action = null, $scope = 'default')
+		public static function init($length = null, $action = null)
 		{
 			global $userid;
 			if (empty($userid)) { //only run if $userid is set
 				return;
 			}
-
-			$scopeList = array_values(array_filter(array_map('trim', explode(',', $scope ?: 'default')), 'strlen'));
-			if (empty($scopeList)) {
-				$scopeList = array('default');
-			}
-			self::$scope = $scopeList[0];
-			self::$acceptScopes = $scopeList;
 
 			if ($GLOBALS['CFG']['use_csrfp']==='log') {
 				self::$config['failedAuthAction'] = 'log';
@@ -95,15 +49,12 @@ if (!defined('__CSRF_PROTECTOR__')) {
 
 			self::$config['jsUrl'] = $GLOBALS['basesiteurl'] . "/csrfp/js/simplecsrfprotector.js?v=101525";
 
-			// Authorise the incoming request. Gate on any accepted scope
-			// having a session token, not just the primary one, so a request
-			// carrying a valid secondary-scope token isn't skipped just
-			// because the primary scope hasn't been issued one yet.
-			if (self::anyAcceptedSessionTokenSet()) {
+			// Authorise the incoming request
+			if (isset($_SESSION[CSRFP_TOKEN])) {
 				self::authorizePost();
 			}
 
-			if (!isset($_SESSION[self::sessionKey()])) {
+			if (!isset($_SESSION[CSRFP_TOKEN])) {
 				self::refreshToken();
 			}
 
@@ -157,9 +108,7 @@ if (!defined('__CSRF_PROTECTOR__')) {
 		/*
 		 * Function: isValidToken
 		 * function to check the validity of token in session array
-		 * Checks the token against every scope passed to init(), not just
-		 * the primary scope, so an endpoint can accept posts originating
-		 * from pages rendered under a different (but explicitly listed) scope.
+		 * Function also clears all tokens older than latest one
 		 *
 		 * Parameters:
 		 * $token - the token sent with GET or POST payload
@@ -168,31 +117,8 @@ if (!defined('__CSRF_PROTECTOR__')) {
 		 * bool - true if its valid else false
 		 */
 		private static function isValidToken($token) {
-			foreach (self::$acceptScopes as $scope) {
-				$sessKey = self::sessionKey($scope);
-				if (isset($_SESSION[$sessKey]) && $_SESSION[$sessKey] == $token) {
-					return true;
-				}
-			}
-			return false;
-		}
-
-		/*
-		 * Function: anyAcceptedSessionTokenSet
-		 * Whether any of the accepted scopes (self::$acceptScopes) currently
-		 * has a token in the session, ie there's something for an incoming
-		 * request to be validated against.
-		 *
-		 * Returns:
-		 * bool
-		 */
-		private static function anyAcceptedSessionTokenSet() {
-			foreach (self::$acceptScopes as $scope) {
-				if (isset($_SESSION[self::sessionKey($scope)])) {
-					return true;
-				}
-			}
-			return false;
+			if (!isset($_SESSION[CSRFP_TOKEN])) return false;
+			return ($_SESSION[CSRFP_TOKEN] == $token);
 		}
 
 		/*
@@ -245,7 +171,7 @@ if (!defined('__CSRF_PROTECTOR__')) {
 		{
 			$token = self::generateAuthToken();
 
-			$_SESSION[self::sessionKey()] = $token;
+			$_SESSION[CSRFP_TOKEN] = $token;
 		}
 		/*
 		 * Function: generateAuthToken
@@ -295,7 +221,7 @@ if (!defined('__CSRF_PROTECTOR__')) {
 		private static function get_csrf_input_tag()
 		{
 			$out = '<input type="hidden" name="'.CSRFP_TOKEN.'" ';
-			$out .= 'class="'.CSRFP_TOKEN.'" value="'.$_SESSION[self::sessionKey()].'" />';
+			$out .= 'class="'.CSRFP_TOKEN.'" value="'.$_SESSION[CSRFP_TOKEN].'" />';
 			return $out;
 		}
 
@@ -311,7 +237,7 @@ if (!defined('__CSRF_PROTECTOR__')) {
 		{
 			$out = '<script type="text/javascript" src="' . self::$config['jsUrl'] . '"></script>';
 			$out .= '<script type="text/javascript">';
-			$out .= 'CSRFP.setToken("'.$_SESSION[self::sessionKey()].'");</script>';
+			$out .= 'CSRFP.setToken("'.$_SESSION[CSRFP_TOKEN].'");</script>';
 
 			return $out;
 		}
@@ -371,13 +297,11 @@ if (!defined('__CSRF_PROTECTOR__')) {
 			$log['APACHE_HEADERS'] = apache_request_headers();
 			$log['user_agent'] = $_SERVER['HTTP_USER_AGENT'];
 			$log['query'] = $_POST;
-			$log['csrfp_scope'] = self::$scope;
 
-			$sessKey = self::sessionKey();
-			if (!isset($_SESSION[$sessKey])) {
+			if (!isset($_SESSION[CSRFP_TOKEN])) {
 				$log['csrfp_token'] = "not set";
 			} else {
-				$log['csrfp_token'] = $_SESSION[$sessKey];
+				$log['csrfp_token'] = $_SESSION[CSRFP_TOKEN];
 			}
 
 			$log['session_time'] = $_SESSION['time'];

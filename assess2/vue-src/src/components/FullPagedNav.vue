@@ -21,7 +21,7 @@
         @click="navigate"
         @keypress.enter="navigate"
         role="link"
-        :disabled="disppage <= firstPage"
+        :disabled="page < (this.hasIntro ? 0 : 1)"
         class="secondarybtn"
         id="qprev"
         :aria-label="$t('previous')"
@@ -40,7 +40,7 @@
         @click="navigate"
         @keypress.enter="navigate"
         role="link"
-        :disabled="disppage >= lastPage"
+        :disabled="page>=pagesData.length-1"
         class="secondarybtn"
         id="qnext"
         :aria-label="$t('next')"
@@ -80,10 +80,7 @@ export default {
       return store.assessInfo.interquestion_pages;
     },
     hasIntro () {
-      return (store.assessInfo.intro !== '' || 
-        store.assessInfo.resources.length > 0 ||
-        !!store.assessInfo?.feedback
-      );
+      return (store.assessInfo.intro !== '' || store.assessInfo.resources.length > 0);
     },
     navOptions () {
       var out = [];
@@ -113,29 +110,10 @@ export default {
           numattempted: numAttempted
         };
       }
-      if (this.showSingleShowwork) {
-        const disppage = this.pagesData.length + 1;
-        out[disppage] = {
-          disppage: disppage,
-          title: this.$t('work-add'),
-          internallink: '/full/page/' + disppage,
-          numquestions: 0
-        };
-      }
       return out;
-    },
-    firstPage () {
-      return Math.min(...Object.keys(this.navOptions).map(Number));
-    },
-    lastPage () {
-      return Math.max(...Object.keys(this.navOptions).map(Number));
     },
     showNextPrev () {
       return (Object.keys(this.navOptions).length > 1);
-    },
-    showSingleShowwork () {
-      return ((store.assessInfo.singleshowwork & 8) &&  // single showwork
-              (store.assessInfo.singleshowwork & 1));   // during
     }
   }
 };

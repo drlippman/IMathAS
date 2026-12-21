@@ -35,7 +35,7 @@ class NumMatrixScorePart implements ScorePart
 
         $defaultreltol = .0015;
 
-        $optionkeys = ['overridescore', 'answer', 'reltolerance', 'abstolerance', 'answerformat',
+        $optionkeys = ['answer', 'reltolerance', 'abstolerance', 'answerformat',
             'answersize', 'scoremethod', 'ansprompt'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
@@ -75,24 +75,14 @@ class NumMatrixScorePart implements ScorePart
               $givenanslist = explode('|', $givenans);
               if ($anstype === 'calcmatrix') {
                 foreach ($givenanslist as $i=>$v) {
-                    if ($v !== '') {
                         $givenanslistvals[$i] = evalMathParser($v);
-                        if (is_nan($givenanslistvals[$i])) { // convert to string
-                            $givenanslistvals[$i] = "NaN";
-                        }
-                    } else {
-                        $givenanslistvals[$i] = '';
-                    }
                 }
               }
             } else {
               for ($i=0; $i<$sizeparts[0]*$sizeparts[1]; $i++) {
                   $givenanslist[$i] = $_POST["qn$qn-$i"];
                   if ($anstype === 'calcmatrix' && !$hasNumVal && $_POST["qn$qn-$i"] !== '') {
-                        $givenanslistvals[$i] = evalMathParser($_POST["qn$qn-$i"]);
-                        if (is_nan($givenanslistvals[$i])) { // convert to string
-                            $givenanslistvals[$i] = "NaN";
-                        }
+                      $givenanslistvals[$i] = evalMathParser($_POST["qn$qn-$i"]);
                   }
               }
             }
@@ -105,7 +95,7 @@ class NumMatrixScorePart implements ScorePart
     
             //this may not be backwards compatible
             $scorePartResult->setLastAnswerAsGiven($givenans);
-            if ($givenanslist === false || $givenans === '') { // invalid answer or empty
+            if ($givenanslist === false) { // invalid answer
                 $scorePartResult->setRawScore(0);
                 return $scorePartResult;
             }
@@ -123,9 +113,6 @@ class NumMatrixScorePart implements ScorePart
                 //this may not be backwards compatible
                 $scorePartResult->setLastAnswerAsNumber(implode('|',$givenanslistvals));
             }
-        }
-        if (isset($overridescore) && is_numeric($overridescore)) {
-            return $scorePartResult;
         }
         
         list($answerlist, $ansN) = parseMatrixToArray($answer);

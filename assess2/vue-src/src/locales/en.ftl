@@ -49,17 +49,15 @@ launch-view_as_stu = Acting as student: {$name}
 launch-scorelist = Score List
 launch-itemanalysis = Item Analysis
 launch-gblinks = Gradebook Links
-launch-a11ywarn = If you are using a screenreader, you should turn on the graph and drawing accessibility options.
 
 # Closed section
 closed-hidden = This assessment is not currently available.
 closed-notyet = This assessment is not yet available. It will be available {$sd} until {$ed}.
 closed-pastdue = This assessment was due {$ed}.
 closed-pasttime = The timelimit has expired on this assessment.
-closed-needprereq = You have not yet met the prerequisite requirements to work on this assessment
-closed-prereqreq = Prerequisite: {$str}.
+closed-needprereq = You have not yet met the prerequisite requirements to work on this assessment.
+closed-prereqreq = A score of {$score} on {$name} is required.
 closed-no_attempts = You have used all your attempts at this assessment.
-closed-retakewait = This assessment requires a break between retakes. You can retake the assessment at: {$date}.
 closed-latepassn = 
     { $n ->
         [one] You have one LatePass available.
@@ -110,8 +108,6 @@ setlist-latepass_used =
 setlist-extension = You were granted an extension.
 setlist-penalty = A penalty of {$p}% will be applied.
 setlist-penalty_after = A penalty of {$p}% will be applied after {$date}.
-setlist-penalty_interval = A penalty of {$p}% every {$hrs} hours is being applied for late work; a {$cur}% penalty currently applies.
-setlist-penalty_interval_after = A penalty of {$p}% every {$hrs} hours will be applied after {$date}.
 setlist-earlybonus = A bonus of {$p}% will be applied until {$date}.
 setlist-take = 
     { $n ->
@@ -144,19 +140,12 @@ setlist-timelimit_wgrace_restricted_penalty = Time limit: {$time}, with a grace 
 setlist-timelimit_ext = You have been given a {$n} minute extension on the time limit
 setlist-timelimit_ext_used = You have used a {$n} minute timelimit extension
 setlist-excused = You have been excused from this assignment. It will not be counted in your grade.
-setlist-submitnote = Submit your unsubmitted attempt for scoring.
-setlist-submitretake = Submit your unsubmitted attempt for scoring and to be able to retake the assessment.
 setlist-latepass_needed = 
     { $n ->
         [one] You can redeem one LatePass to extend the due date to {$date}
         *[other] You can redeem {$n} LatePasses to extend the due date to {$date}
     }
-setlist-retakewait = 
-    { $n ->
-        [one] You must wait 1 hour between retakes
-        *[other] You must waitn {$n} hours between retakes
-    }
-    
+
 # Group
 group-isgroup = This is a group assessment.
 group-teacher_auto = This assessment allows students to select their own group members, up to {$n}.
@@ -205,70 +194,9 @@ question-jump_warn = This will use up your remaining tries at this version of th
 question-showwork = Show work here by typing it or attaching a file or picture
 question-showwork_n = Work for question {$n}
 question-uploadwork = Show work here by attaching a file or picture
-question-prep-upload = Preparing upload...
 question-uploading = Uploading...
 question-intronext = To begin, navigate to a question using the selector or > Next button above.
 question-firstq = First Question
-
-# Drill
-drill-goal_time_maxcorrect = Do as many questions as possible in {$n} seconds.
-drill-goal_count_time = Complete {$n} questions as quickly as possible.
-drill-goal_count_correct_time = Complete {$n} questions correctly as quickly as possible.
-drill-goal_count_correct_attempts = Complete {$n} questions correctly with as few errors as possible.
-drill-goal_streak_time = Complete {$n} questions correctly in a row as quickly as possible.
-drill-goal_streak_attempts = Complete {$n} questions correctly in a row with as few errors as possible.
-drill-start = Start
-drill-incorrect_tryagain = Incorrect. Try again.
-drill-partial_tryagain = Partially incorrect. Try again.
-drill-correct_next = Correct. Try the next question.
-drill-incorrect_next = Incorrect, and out of tries. Try the next question.
-drill-partial_next = Partially incorrect, and out of tries. Try the next question.
-drill-outoftries = Out of tries. Review the answer below, then continue.
-drill-next = Next Question
-drill-complete = Nice work!
-drill-restart = Try Again
-drill-result_time_maxcorrect =
-    { $correct ->
-        [one] In {$n} seconds limit, 1 question correct.
-        *[other] In {$n} seconds limit, {$correct} questions correct.
-    }
-drill-result_count_time =
-    { $n ->
-        [one] Attempted 1 question in {$time} seconds.
-        *[other] Attempted {$n} questions in {$time} seconds.
-    }
-drill-result_count_correct_time =
-    { $n ->
-        [one] 1 question correct in {$time} seconds.
-        *[other] {$n} questions correct in {$time} seconds.
-    }
-drill-result_count_correct_attempts =
-    { $n ->
-        [one] 1 question correct in {$attempts} attempts.
-        *[other] {$n} questions correct in {$attempts} attempts.
-    }
-drill-result_streak_time =
-    { $n ->
-        [one] 1 question correct in a row in {$time} seconds.
-        *[other] {$n} questions correct in a row in {$time} seconds.
-    }
-drill-result_streak_attempts =
-    { $n ->
-        [one] 1 question correct in a row in {$attempts} attempts.
-        *[other] {$n} questions correct in a row in {$attempts} attempts.
-    }
-drill-progress_time_maxcorrect =
-    { $count ->
-        [one] Progress: 1 question correct.
-        *[other] Progress: {$count} questions correct.
-    }
-drill-progress_count_time = Progress: {$count} of {$n} questions attempted.
-drill-progress_count_correct = Progress: {$count} of {$n} questions answered correctly.
-drill-progress_streak = Progress: Streak of {$count} out of {$n} correct in a row.
-drill-best_correct = Personal best: {$n} correct
-drill-best_time = Personal best: {$n} seconds
-drill-best_attempts = Personal best: {$n} attempts
-drill-history_title = Drill Attempt History
 
 # Header
 header-score = Score: {$pts}/{$poss}
@@ -279,7 +207,6 @@ header-possible =
         *[other] {$n} points possible
     }
 header-answered = Answered: {$n}/{$tot}
-header-drills_completed = Drills completed: {$n}/{$tot}
 header-assess_submit = Submit and End
 header-done = Done
 header-resources_header = Resources
@@ -300,7 +227,6 @@ header-work_save_avail = Save progress button available
 header-work_saving = Saving...
 header-confirm_assess_submit = After submitting, you will not be able to change your answers on this version of the assessment. Are you ready to submit?
 header-confirm_assess_unattempted_submit = There appears to be unattempted questions. After submitting, you will not be able to change your answers on this version of the assessment. Are you ready to submit?
-header-confirm_assess_nowork_submit = You have not added any work. After submitting, you will not be able to add work on this version of the assessment. Are you ready to submit?
 header-preview_all = Instructor Preview of All Questions
 
 # Resource
@@ -310,12 +236,6 @@ resource-newtab = Open in a new tab
 # Text
 text-hide = Hide text
 text-show = Show question text
-
-# Single-session claim overlay
-claim-lost-title = Assessment opened elsewhere
-claim-lost-body = This assessment attempt has been opened in another browser or session, so it can no longer be used here. Anything you entered here after that point was not saved.
-claim-offline-title = Connection lost
-claim-offline-body = Your connection to the server has been interrupted. The questions are hidden until it is restored. Please check your internet connection; this page will continue automatically once you are back online.
 
 # Errors
 error-error = Error
@@ -339,7 +259,6 @@ error-no_active_attempt = You do not have an active attempt
 error-no_session = Your login session expired. To continue you will need to log in again.
 error-lti_no_session = Your session expired. Please go back to your LMS and open the assignment again.
 error-fast_regen = Hey, how about slowing down and trying the problem before hitting Get a Similar Question? Wait 5 seconds before trying again.
-error-attempt_in_use = This assessment is already open in another browser or device with this account. Close it there, or wait a few minutes and try again.
 error-nochange = Your answers have not changed since your last submission.
 error-noserver = The site is not responding
 error-parseerror = Server sent an invalid response
@@ -373,8 +292,7 @@ scoreresult-submitted = Question submitted.
 scoreresult-see_details = See Details for more.
 scoreresult-manual_grade = This question contains parts that must be graded by your instructor. They will show a score of 0 until they are graded.
 scoreresult-jumptoincorrect = Jump to first changable incorrect part
-scoreresult-jumptoincorrectstart = Jump to start of first changable incorrect part
-scoreresult-jumptolast = Jump to after last submitted part
+scoreresult-jumptolast = Jump to last submitted part
 scoreresult-allpartscorrect = All submitted parts correct.
 scoreresult-onepartincorrect = At least one scored part is incorrect.
 
@@ -631,10 +549,6 @@ gradebook-return = Return to Gradebook
 gradebook-gb_score = Score in Gradebook
 gradebook-override = Override score
 gradebook-overridden = Overridden by teacher
-gradebook-assess_excused = This assessment has been excused.
-gradebook-multi_ip = This student accessed this assessment from more than one IP address, which could be a sign of the assessment being shared. It can also happen innocently, such as when switching between wifi and mobile data.
-gradebook-multi_ip_blocked = { $n } attempt(s) to open it from another session were blocked.
-gradebook-unexcuse = Unexcuse
 gradebook-view_as_stu = View as student
 gradebook-print = Print version
 gradebook-filters = Filters and Options
@@ -669,8 +583,6 @@ gradebook-try_n = Try {$n}
 gradebook-autosaves = Autosaves
 gradebook-autosave_info = Autosaves have been entered by the student but not submitted for grading, so are not included in the scoring.
 gradebook-autosave_byassess = Autosaves will be scored when the assessment attempt is submitted for scoring.
-gradebook-has_autosaves = This student has autosaved answers that have not been submitted for scoring.
-gradebook-score_autosaves = Score autosaves now
 gradebook-view_edit = View/Edit Question
 gradebook-show_all_ans = Show All Answers
 gradebook-show_all_work = Show All Work
@@ -691,8 +603,6 @@ gradebook-latepass_blocked_toofew = Use of a LatePass is currently blocked becau
 gradebook-clear_latepass_block = Clear Block
 gradebook-showwork = View Work
 gradebook-hidework = Hide Work
-gradebook-nowork = No Work Added
-gradebook-workon = ShowWork Enabled
 gradebook-show_excused = Show Auto-Excused
 gradebook-hide_excused = Hide Auto-Excused
 gradebook-excused_list = Based on the results of this assessment, the following assessments have been excused:
@@ -718,8 +628,6 @@ gradebook-manualbutton0 = Release grade
 gradebook-manualstatus1 = Grade has been released to the student
 gradebook-manualbutton1 = Un-Release grade
 gradebook-release_on_save = Release grade to student on Save
-gradebook-attempt_score = Score on this attempt
-gradebook-scoredirty = Score does not reflect unsaved changes
 
 # Work
 work-add = Add Work
@@ -730,8 +638,6 @@ work-duein = Work must be submitted by {$date}
 work-save_continue = Save Work and Continue
 work-add_prev = You can still show or attach work for the previous attempt
 work-remove = Are you sure you want to remove this file?
-work-all = Add work here for all questions
-work-gbtitle = Work
 
 # Regions
 regions-questions = Questions and text
@@ -755,4 +661,3 @@ latepass-reason6 = LatePasses cannot be used because you do not have enough Late
 latepass-reason7 = LatePasses cannot be used because you have opened this assessment in Practice Mode, and that blocks use of LatePasses.
 latepass-reason8 = LatePasses cannot be used because you have reviewed this assessment in the Gradebook, and that blocks use of LatePasses.
 latepass-reason9 = LatePasses cannot be used because you are out of attempts.
-latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.

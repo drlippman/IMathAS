@@ -6,7 +6,6 @@
 require_once "../includes/htmLawed.php";
 require_once "../includes/updateptsposs.php";
 require_once "../includes/migratesettings.php";
-require_once "../includes/reqscorefuncs.php";
 
 //used during confirmation step
 function getsubinfo($items,$parent,$pre) {
@@ -380,10 +379,7 @@ private function importQuestionSet() {
 		if ($this->data['items'][$item]['type']=='Assessment') {
 			$qids = $this->getAssessQids($this->data['items'][$item]['data']['itemorder']);
 			foreach ($qids as $qid) {
-                $qsid = $this->data['questions'][$qid]['questionsetid'] ?? 0;
-                if (empty($qsid) || !isset($this->data['questionset'][$qsid])) {
-                    continue; // malformed export: question references a missing questionset
-                }
+                $qsid = $this->data['questions'][$qid]['questionsetid'];
                 if ($this->data['questionset'][$qsid]['license'] == 0 && $this->options['skipcopyrighted']) {
                     continue; // skip it
                 }
@@ -401,47 +397,15 @@ private function importQuestionSet() {
 	}
 	$qstoimport = array_unique($qstoimport);
 	$qsuidmap = array();
-	$uidalias = array();
-	$uniqueqstoimport = array();
 	foreach ($qstoimport as $qsid) {
-		$uid = $this->data['questionset'][$qsid]['uniqueid'] ?? '';
-		if (is_string($uid) || is_int($uid)) {
-			$uid = trim((string) $uid);
-		} else {
-			$uid = '';
-		}
-		// must be a positive integer string that fits in a signed bigint;
-		// anything else (0, blank, non-numeric, float, overflow) would be stored as 0 or clamped
-		if (!ctype_digit($uid) || ltrim($uid, '0') === '' || strlen(ltrim($uid, '0')) > 19 ||
-			(strlen(ltrim($uid, '0')) == 19 && ltrim($uid, '0') > '9223372036854775807')
-		) {
-			$mt = microtime();
-			$this->data['questionset'][$qsid]['uniqueid'] = substr($mt,11).substr($mt,2,2).str_pad($qsid,4,"0",STR_PAD_LEFT);
-		} else {
-			$this->data['questionset'][$qsid]['uniqueid'] = ltrim($uid, '0'); // normalize
-		}
-		$thisuid = $this->data['questionset'][$qsid]['uniqueid'];
-		if (isset($qsuidmap[$thisuid])) {
-			// same uniqueid appears under multiple export ids; only import the first
-			// and alias the others to it once local ids are known
-			$uidalias[$qsid] = $qsuidmap[$thisuid];
-		} else {
-			$qsuidmap[$thisuid] = $qsid;
-			$uniqueqstoimport[] = $qsid;
-		}
+		$qsuidmap[$this->data['questionset'][$qsid]['uniqueid']] = $qsid;
 	}
-	$qstoimport = $uniqueqstoimport;
 
 	//prep DB fields
 	$db_fields['questionset'] = explode(',', $db_fields['questionset']);
 	//only keep values in db_fields that are also keys of first questionset
 	if (count($this->data['questionset'])>0) {
-		$firstqs = reset($this->data['questionset']);
-		$db_fields['questionset'] = array_values(array_intersect($db_fields['questionset'], array_keys($firstqs)));
-	}
-	// uniqueid is always set on imported questions above, and must always be written
-	if (!in_array('uniqueid', $db_fields['questionset'])) {
-		array_unshift($db_fields['questionset'], 'uniqueid');
+		$db_fields['questionset'] = array_values(array_intersect($db_fields['questionset'], array_keys($this->data['questionset'][0])));
 	}
 	$questionset_sets = implode('=?,', $db_fields['questionset']).'=?';
 	$update_qset_stm = $DBH->prepare("UPDATE imas_questionset SET $questionset_sets WHERE id=?");
@@ -468,8 +432,6 @@ private function importQuestionSet() {
 			} else {
 				$this->data['questionset'][$exportqid]['ownerid'] = $this->getMappedOwnerid($this->data['questionset'][$exportqid]['ownerid']);
 			}
-			// stamp with local time, not the exporting site's, so other installs pulling from this one see the change
-			$this->data['questionset'][$exportqid]['lastmoddate'] = $this->now;
 			foreach ($db_fields['questionset'] as $field) {
 				$exarr[] = $this->data['questionset'][$exportqid][$field];
 			}
@@ -526,12 +488,6 @@ private function importQuestionSet() {
 		$firstqsid = $DBH->lastInsertId();
 		foreach ($tomap as $k=>$tomapeqid) {
 			$this->qsmap[$tomapeqid] = $firstqsid+$k;
-		}
-	}
-	// export ids that shared a uniqueid with an imported question map to the same local question
-	foreach ($uidalias as $dupqid => $canonqid) {
-		if (isset($this->qsmap[$canonqid])) {
-			$this->qsmap[$dupqid] = $this->qsmap[$canonqid];
 		}
 	}
 
@@ -842,7 +798,7 @@ private function insertAssessment() {
 			$thisitemdata['intro'] = json_encode($introjson);
 		}
 		//Sanitize endmsg
-		if (isset($thisitemdata['endmsg']) && is_array($thisitemdata['endmsg'])) {
+		if (is_array($thisitemdata['endmsg'])) {
 			$endmsgdata = $thisitemdata['endmsg'];
 			$endmsgdata['commonmsg'] = Sanitize::incomingHtml($endmsgdata['commonmsg']);
 			$endmsgdata['def'] = Sanitize::incomingHtml($endmsgdata['def']);
@@ -854,7 +810,7 @@ private function insertAssessment() {
 			$thisitemdata['endmsg'] = '';
 		}
 		//we'll resolve these later
-		$thisitemdata['reqscorejson'] = '';
+		$thisitemdata['reqscoreaid'] = 0;
 		$thisitemdata['itemorder'] = '';
 
 		// update settings if needed
@@ -909,8 +865,7 @@ private function insertAssessment() {
 		$qids = $this->getAssessQids($this->data['items'][$toimport]['data']['itemorder']);
 		$exarr = array();
 		foreach ($qids as $qid) {
-            if (empty($this->data['questions'][$qid]['questionsetid']) ||
-                empty($this->qsmap[$this->data['questions'][$qid]['questionsetid']])) {
+            if (!isset($this->qsmap[$this->data['questions'][$qid]['questionsetid']])) {
                 // if question was skipped in import, skip here too
                 continue;
             }
@@ -954,25 +909,15 @@ private function insertAssessment() {
 	}
 
 	//resolve itemorder and reqscoreaid
-	$a_upd_stm = $DBH->prepare("UPDATE imas_assessments SET reqscorejson=?,itemorder=?,ptsposs=? WHERE id=?");
+	$a_upd_stm = $DBH->prepare("UPDATE imas_assessments SET reqscoreaid=?,itemorder=?,ptsposs=? WHERE id=?");
 	foreach ($this->toimportbytype['Assessment'] as $toimport) {
 		$thisitemdata = $this->data['items'][$toimport]['data'];
-		//remap reqscore aids
-		$rsjson = '';
-		if (!empty($thisitemdata['reqscoreaid']) && !empty($thisitemdata['reqscore'])) {
-			// old format
-			if (isset($this->typemap['Assessment'][$thisitemdata['reqscoreaid']])) {
-				$rsjson = json_encode([
-					$this->typemap['Assessment'][$thisitemdata['reqscoreaid']],
-					$thisitemdata['reqscore'],
-					($thisitemdata['reqscoretype']&2)>0 ? 1 : 0
-				]);
-			}
-		} else if (!empty($thisitemdata['reqscorejson'])) { 
-			// new format
-			$newjson = remapReqScore(json_decode($thisitemdata['reqscorejson'], true), $this->typemap['Assessment'], false);
-			$rsjson = empty($newjson) ? '' : json_encode($newjson);
-		} 
+		//remap reqscoreaid
+		if ($thisitemdata['reqscoreaid']>0) {
+			$rsaid = $this->typemap['Assessment'][$thisitemdata['reqscoreaid']];
+		} else {
+			$rsaid = 0;
+		}
 		//remap itemorder and collapse
 		$mappedqpoints = array();
         $mappedqec = array();
@@ -998,9 +943,7 @@ private function insertAssessment() {
                         $newsub[] = $this->qmap[$q[$k]];
                     }
                 }
-                if (count($newsub) == 0) { // every question in the group was skipped
-                    continue;
-                } else if (count($newsub) == 1) { // if only one in group, ungroup
+                if (count($newsub) == 1) { // if only one in group, ungroup
                     if (!$haspreamble) {
                         $newitems[] = $newsub[0];
                     }
@@ -1023,7 +966,7 @@ private function insertAssessment() {
 		if (!isset($thisitemdata['ptsposs']) || $thisitemdata['ptsposs']==-1) {
 			$thisitemdata['ptsposs'] = calcPointsPossible($aitemorder, $mappedqpoints, $mappedqec, $thisitemdata['defpoints']);
 		}
-		$a_upd_stm->execute(array($rsjson, $aitemorder, $thisitemdata['ptsposs'], $this->typemap['Assessment'][$toimport]));
+		$a_upd_stm->execute(array($rsaid, $aitemorder, $thisitemdata['ptsposs'], $this->typemap['Assessment'][$toimport]));
 	}
 }
 

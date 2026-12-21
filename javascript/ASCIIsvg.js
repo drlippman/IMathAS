@@ -79,17 +79,11 @@ function chop(x,n) {
 function prepWithMath(str) {
   // avoid double-prep cased by script wrap of prepWithMath followed by
   // secondary after prepWithMath
-  // String literals are left untouched (so text([2,3],"`sqrt(5)`") is safe);
-  // plot() function strings have any Math. stripped later by makeMathFunction.
-  return str.replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|[^"']+|["']/g, function(m, strlit) {
-    if (strlit) { return m; }
-    m = m.replace(/Ma(t|\(t\)\*)h\./g,'');
-    m = m.replace(/\b(abs|acos|asin|atan|ceil|floor|sign|cos|sin|tan|sqrt|exp|max|min|pow)\(/g, 'Math.$1(');
-    m = m.replace(/\bPI\b/g,'Math.PI'); // bare PI, including what was Math.PI before the strip above
-    m = m.replace(/\(E\)/g,'(Math.E)');
-    m = m.replace(/\((PI|pi)\)/g,'(Math.PI)');
-    return m;
-  });
+  str = str.replace(/Ma(t|\(t\)\*)h\./g,'');
+	str = str.replace(/\b(abs|acos|asin|atan|ceil|floor|sign|cos|sin|tan|sqrt|exp|max|min|pow)\(/g, 'Math.$1(');
+	str = str.replace(/\(E\)/g,'(Math.E)');
+	str = str.replace(/\((PI|pi)\)/g,'(Math.PI)');
+	return str;
 }
 
 function ran(a,b,n) {
@@ -387,9 +381,7 @@ function initPicture(x_min,x_max,y_min,y_max) {
 					picture.removeAttribute("sscr");
 				}
 				if (picture.hasAttribute("script")) {
-          var scr = picture.getAttribute("script");
-          scr = scr.replace(/<img[^>]*?alt="(.*?)".*?>/g,'`$1`');
-					qnode.setAttribute("data-script", scr);
+					qnode.setAttribute("data-script", picture.getAttribute("script"));
 					picture.removeAttribute("script");
 				}
       } else {
@@ -567,16 +559,14 @@ function circle(center,radius,id) { // coordinates in units
   var node;
   if (id!=null) node = doc.getElementById(id);
   if (node==null) {
-    // an ellipse, so the circle is correct in graph units when the axes are unequal
-    node = myCreateElementSVG("ellipse");
+    node = myCreateElementSVG("circle");
     if (id!=null) node.setAttribute("id", id);
     svgpicture.appendChild(node);
   }
 
   node.setAttribute("cx",center[0]*xunitlength+origin[0]);
   node.setAttribute("cy",height-center[1]*yunitlength-origin[1]);
-  node.setAttribute("rx",radius*xunitlength);
-  node.setAttribute("ry",radius*yunitlength);
+  node.setAttribute("r",radius*xunitlength);
   setStrokeFill(node);
 }
 
@@ -706,9 +696,6 @@ function textabs(p,st,pos,angle,id,fontsty) {
   } else {
 	  angle = (360 - angle)%360;
   }
-  if (typeof st == 'string' && st.indexOf('`') > -1 && rendermathnode && (mathRenderer ?? 'none') != "none") {
-    return mathtextabs(p, st, pos, angle);
-  }
   var textanchor = "middle";
   var dx=0; var dy=0;
   if (angle==270) {
@@ -820,112 +807,6 @@ function textabs(p,st,pos,angle,id,fontsty) {
   return p;
 }
 
-function rotatePt(x, y, angle_deg) {
-  const r = angle_deg * Math.PI / 180;
-  return { x: x * Math.cos(r) - y * Math.sin(r),
-           y: x * Math.sin(r) + y * Math.cos(r) };
-}
-
-// How far the AABB extends from the element's center in each screen direction
-function aabbHalfExtents(w, h, angle_deg) {
-  const corners = [
-    rotatePt(-w/2, -h/2, angle_deg),
-    rotatePt( w/2, -h/2, angle_deg),
-    rotatePt( w/2,  h/2, angle_deg),
-    rotatePt(-w/2,  h/2, angle_deg),
-  ];
-  const xs = corners.map(c => c.x), ys = corners.map(c => c.y);
-  return {
-    left:   -Math.min(...xs),
-    right:   Math.max(...xs),
-    top:    -Math.min(...ys),
-    bottom:  Math.max(...ys),
-  };
-}
-
-function mathtextabs(p,st,pos,angle) {
-  var fo = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
-  var div = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
-  var span = document.createElementNS('http://www.w3.org/1999/xhtml', 'span');
-  div.style.fontSize = (fontsize * .9) + 'px';
-  div.style.textAlign = 'left';
-  if (fontfill!="none") { div.style.color = fontfill; }
-  div.innerHTML = st;
-  p[1] = height - p[1];
-  fo.setAttribute('x', p[0] - fontsize/2);
-  fo.setAttribute('y', p[1] - fontsize/2);
-  fo.setAttribute('width', width);
-  fo.setAttribute('height', height);
-  fo.appendChild(div);
-  var ge = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-  ge.appendChild(fo);
-  ge.style.visibility = "hidden";
-  svgpicture.appendChild(ge);
-  var basep = p;
-  rendermathnode(div, function() {
-    var w = div.firstElementChild.getBoundingClientRect().width;
-    var h = div.getBoundingClientRect().height;
-
-    const ext = aabbHalfExtents(w, h, angle);
-    let dx = 0, dy = 0;
-    if (pos!=null) {
-      if (pos.match(/above/))  dy =  ext.bottom;
-      if (pos.match(/below/))  dy = -ext.top;
-      if (pos.match(/left/))   dx =  ext.right;
-      if (pos.match(/right/))  dx = -ext.left;
-    }
-    const cx = basep[0] - dx, cy = basep[1] - dy;
-    ge.setAttribute('transform', `translate(${cx}, ${cy}) rotate(${angle})`);
-    fo.setAttribute('x', -w/2);
-    fo.setAttribute('y', -h/2);
-    ge.style.visibility = "";
-  });
-}
-
-var fraccnt = 0;
-function textfrac(p,n,d,pos) {
-  if (d == 1) {
-    text(p, n, pos);
-    return;
-  }
-  p[0] = p[0]*xunitlength+origin[0];
-	p[1] = p[1]*yunitlength+origin[1];
-  let dy = 0;
-  if (pos!=null) {
-    if (pos.match(/above/)) {
-      dy = -fontsize - 3;
-    } else if (pos.match(/below/)) {
-      dy = fontsize + 3;
-    } 
-  }
-  textabs([p[0],p[1]-dy-.6*fontsize],d,'',0,'asfracd'+fraccnt);
-  textabs([p[0],p[1]-dy+.6*fontsize],n,'',0,'asfracn'+fraccnt);
-  let nnode = document.getElementById('asfracn'+fraccnt);
-  let nnodebox = nnode.getBBox();
-  let dnode = document.getElementById('asfracd'+fraccnt);
-  let dnodebox = dnode.getBBox();
-  let hshift = 0;
-  if (pos!=null && pos.match(/(right|left)/)) {
-    let maxw = Math.max(nnodebox.width,dnodebox.width);
-    if (pos.match(/right/)) {
-      hshift = maxw/2 + 3;
-    } else {
-      hshift = -maxw/2 + -3;
-    }
-    nnode.setAttribute('x', parseFloat(nnode.getAttribute('x')) + hshift);
-    dnode.setAttribute('x', parseFloat(dnode.getAttribute('x')) + hshift);
-  }
-  
-  let fleft = Math.min(nnodebox.x,dnodebox.x) + hshift;
-  let fright = Math.max(nnodebox.x+nnodebox.width, dnodebox.x+dnodebox.width) + hshift;
-  
-  node = myCreateElementSVG("path");
-  node.setAttribute("d","M"+(fleft)+","+(height-p[1]+dy)+" "+(fright)+","+(height-p[1]+dy));
-  node.setAttribute("stroke-width", 1);
-  node.setAttribute("stroke", fontfill);
-  svgpicture.appendChild(node);
-  fraccnt++;
-}
 
 function ASdot(center,radius,s,f) { // coordinates in units, radius in pixel
   if (s==null) s = stroke; if (f==null) f = fill;
@@ -1216,7 +1097,7 @@ function axes(dx,dy,labels,gdx,gdy,dox,doy,smallticks) {
   if (st !== '') {
     pnode = myCreateElementSVG("path");
     pnode.setAttribute("d",st);
-    pnode.setAttribute("stroke-width", .8);
+    pnode.setAttribute("stroke-width", .5);
     pnode.setAttribute("stroke", axesstroke);
     pnode.setAttribute("fill", fill);
     svgpicture.appendChild(pnode);
@@ -1438,7 +1319,6 @@ function drawPics(base) {
 		  } else {
 			  src = picture.hasAttribute("data-script")?picture.getAttribute("data-script"):picture.getAttribute("script"); //script from showplot
 			  if ((src!=null) && (src != "")) {
-          src = src.replace(/<img[^>]*?alt="(.*?)".*?>/g,'`$1`');
 				  try {
 					  eval(prepWithMath(src));
 					  if (!picture.hasAttribute("data-enlarged") && !picture.hasAttribute("data-nomag")) {
@@ -1460,62 +1340,8 @@ function drawPics(base) {
 	}
 }
 
-// Adaptively sample g({x:x}) over [xa,xb].
-// Starts with a uniform grid of nseed intervals, then recursively bisects any
-// interval whose midpoint is more than tol screen pixels from the chord joining
-// its endpoints. y is clamped to [ylo,yhi] before comparing, so wildly
-// off-screen values don't trigger refinement. Intervals with an undefined
-// endpoint or midpoint are also bisected (down to maxdepth) to locate domain
-// edges and asymptotes.
-// A jump discontinuity is flagged when an interval that is still too curved at
-// maxdepth has both ends on screen, a vertical gap over jumppx pixels, and a
-// gap that hasn't shrunk (>=90%) since the previous bisection.
-// Returns {x:[], y:[], brk:{}} where brk[i] is set if point i shouldn't be
-// connected to point i-1.
-function adaptiveSamples(g, xa, xb, ylo, yhi) {
-  var nseed = 47,  // odd, so grid is unlikely to line up with a function's period
-      maxdepth = 7, tol = 0.25, maxpts = 2500, jumppx = 3;
-  var xs = [xa], ys = [g({x:xa})], brk = {};
-  var bad = function(y) { return isNaN(y) || Math.abs(y)=="Infinity"; };
-  var sy = function(y) { return yunitlength*Math.min(yhi, Math.max(ylo, y)); };
-  var rec = function(x0, y0, x1, y1, d, pgap) {
-    var nan0 = bad(y0), nan1 = bad(y1);
-    var gap = (nan0 || nan1) ? 0 : Math.abs(sy(y1) - sy(y0));
-    if (d < maxdepth && xs.length < maxpts) {
-      var xm = (x0 + x1)/2, ym = g({x:xm}), nanm = bad(ym), split;
-      if (nan0 && nan1 && nanm) {
-        split = false;
-      } else if (nan0 || nan1 || nanm) {
-        split = true;
-      } else {
-        split = Math.abs(sy(ym) - (sy(y0) + sy(y1))/2) > tol;
-      }
-      if (split) {
-        rec(x0, y0, xm, ym, d+1, gap);
-        rec(xm, ym, x1, y1, d+1, gap);
-        return;
-      }
-    } else if (d >= maxdepth && !nan0 && !nan1 && gap > jumppx && gap >= 0.9*pgap &&
-      y0 >= ylo && y0 <= yhi && y1 >= ylo && y1 <= yhi) {
-      brk[xs.length] = true;
-    }
-    xs.push(x1);
-    ys.push(y1);
-  };
-  var step = (xb - xa)/nseed, x0 = xa, y0 = ys[0], x1, y1;
-  for (var j = 1; j <= nseed; j++) {
-    x1 = (j == nseed) ? xb : xa + step*j;
-    y1 = g({x:x1});
-    rec(x0, y0, x1, y1, 0, 0);
-    x0 = x1;
-    y0 = y1;
-  }
-  return {x:xs, y:ys, brk:brk};
-}
-
 //modified by David Lippman from original in AsciiSVG.js by Peter Jipsen
 //added min/max type:  0:nothing, 1:arrow, 2:open dot, 3:closed dot
-//non-parametric plots use adaptive sampling unless points is given
 function plot(fun,x_min,x_max,points,id,min_type,max_type) {
   var pth = [];
   var f = function(obj) { return obj.t }, g = fun;
@@ -1535,41 +1361,27 @@ function plot(fun,x_min,x_max,points,id,min_type,max_type) {
   if (max <= min) { return null;}
   //else {
   var inc = max-min-0.000001*(max-min);
-  var ts = [], gs = [], brk = {}, t, gt, i;
-  if (!isParam && ymax > ymin) {
-    var smp = adaptiveSamples(g, min, max-0.000001*(max-min), ymin-(ymax-ymin), ymax+(ymax-ymin));
-    ts = smp.x;
-    gs = smp.y;
-    brk = smp.brk;
-  } else {
-    inc = (points==null?inc/200:inc/points);
-    for (t = min; t <= max; t += inc) {
-      ts.push(t);
-      gs.push(isParam ? g({t:t}) : g({x:t}));
-    }
-  }
-  var firstpts = [];  // first two points, for min_type
+  inc = (points==null?inc/200:inc/points);
+  var gt;
 
-  for (i = 0; i < ts.length; i++) {
-    t = ts[i];
-    gt = gs[i];
+  for (var t = min; t <= max; t += inc) {
+    gt = isParam ? g({t:t}) : g({x:t});
     if (!(isNaN(gt)||Math.abs(gt)=="Infinity")) {
-	    if ((pth.length > 0) && (brk[i] || Math.abs(gt-pth[pth.length-1][1]) > (ymax-ymin))) {
-		    // jump or too steep to connect; end this path and start another
+	    if ((pth.length > 0) && (Math.abs(gt-pth[pth.length-1][1]) > (ymax-ymin))) {
 		    if (pth.length > 1)  path(pth,name);
 		    pth.length=0;
+	    } else {
+		    pth[pth.length] = [f({t:t}), gt];
 	    }
-	    pth[pth.length] = [f({t:t}), gt];
-	    if (firstpts.length < 2) { firstpts.push(pth[pth.length-1]); }
     }
   }
   if (pth.length > 1) path(pth,name);
   if (min_type == 1) {
-	arrowhead(firstpts[1],firstpts[0]);
+	arrowhead(pth[1],pth[0]);
   } else if (min_type == 2) {
-	dot(firstpts[0], "open");
+	dot(pth[0], "open");
   } else if (min_type == 3) {
-	dot(firstpts[0], "closed");
+	dot(pth[0], "closed");
   }
   if (max_type == 1) {
 	arrowhead(pth[pth.length-2],pth[pth.length-1]);

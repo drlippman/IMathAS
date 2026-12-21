@@ -21,9 +21,6 @@
 		exit;
 	}
 
-	// variable names question code and image variables may not use (keep in sync with interpret5.php)
-	$disallowedvar = array('link','qidx','qnidx','seed','qdata','toevalqtxt','la','laarr','shanspt','GLOBALS','laparts','anstype','kidx','iidx','tips','optionsPack','partla','partnum','score','disallowedvar','allowedmacros','allowedConstants','wherecount','whilecount','forloopcnt','_forends','countcnt','myrights','myspecialrights','this','quesData','toevalsoln','doShowAnswer','doShowAnswerParts','teacherInGb','_SERVER','_POST','_GET','_FILES','_REQUEST','_SESSION','_COOKIE','_ENV','DBH','stm');
-
 	// Determine if this is an AJAX quicksave call
 	$quicksave = isset($_GET['quick']) ? true : false;
 
@@ -109,13 +106,6 @@
 			$newextref = array();
 			for ($i=0;$i<count($extref);$i++) {
 				if (!isset($_POST["delhelp-$i"])) {
-					if (!empty($_POST["forcecaptioned-$i"])) {
-						$extrefpt = explode('!!', $extref[$i]);
-						if ($extrefpt[0] == 'video' && count($extrefpt) > 2 && $extrefpt[2] == 0) {
-							$extrefpt[2] = 1;
-							$extref[$i] = implode('!!', $extrefpt);
-						}
-					}
 					$newextref[] = $extref[$i];
 				}
 			}
@@ -135,19 +125,13 @@
 					$captioned = 0;
 				}
 			} else if (isset($CFG['YouTubeAPIKey'])) {
-                $captioned = getCaptionDataByVidId($vidid, true);
+                $captioned = getCaptionDataByVidId($vidid);
 				if ($captioned === false || $captioned === '404') {
 					$captioned = 0;
 				}
             }
             $helpdescr = str_replace(['!!','~~'],'',Sanitize::stripHtmlTags($_POST['helpdescr']));
-			$newextref[] = Sanitize::simpleString($_POST['helptype'])
-				. '!!'
-				. Sanitize::url(trim($_POST['helpurl']))
-				. '!!'
-				. $captioned
-				. '!!'
-				. $helpdescr;
+			$newextref[] = $_POST['helptype'].'!!'.trim($_POST['helpurl']).'!!'.$captioned.'!!'.$helpdescr;
 		}
 		$extref = implode('~~',$newextref);
 		if (isset($_POST['doreplaceby'])) {
@@ -278,15 +262,14 @@
 
 				$stm = $DBH->prepare("SELECT id,filename,var,alttext FROM imas_qimages WHERE qsetid=:qsetid");
 				$stm->execute(array(':qsetid'=>$_GET['id']));
-				$imgrows = $stm->fetchAll(PDO::FETCH_NUM);
-				$imgcnt = count($imgrows);
-				foreach ($imgrows as $row) {
+				$imgcnt = $stm->rowCount();
+				while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 					$_POST['imgvar-'.$row[0]] = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[0]]);
 					if (isset($_POST['delimg-'.$row[0]])) {
 						if (substr($row[1],0,4)!='http') {
-							$stm2 = $DBH->prepare("SELECT COUNT(*) FROM imas_qimages WHERE filename=:filename");
+							$stm2 = $DBH->prepare("SELECT id FROM imas_qimages WHERE filename=:filename");
 							$stm2->execute(array(':filename'=>$row[1]));
-							if ($stm2->fetchColumn()==1) {
+							if ($stm2->rowCount()==1) {
 								deleteqimage($row[1]);
 							}
 						}
@@ -298,8 +281,9 @@
 							$stm2->execute(array(':id'=>$_GET['id']));
 						}
 					} else if ($row[2]!=$_POST['imgvar-'.$row[0]] || $row[3]!=$_POST['imgalt-'.$row[0]]) {
-						$newvar = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[0]]);
-						$newalt = Sanitize::stripHtmlTags($_POST['imgalt-'.$row[0]]);
+						$newvar = $_POST['imgvar-'.$row[0]];
+						$newalt = $_POST['imgalt-'.$row[0]];
+						$disallowedvar = array('link','qidx','qnidx','seed','qdata','toevalqtxt','la','laarr','shanspt','GLOBALS','laparts','anstype','kidx','iidx','tips','optionsPack','partla','partnum','score','disallowedvar','allowedmacros','wherecount','countcnt','myrights','myspecialrights');
 						if (in_array($newvar,$disallowedvar)) {
 							$errmsg .= "<p>".Sanitize::encodeStringForDisplay($newvar)." is not an allowed variable name</p>";
 						} else {
@@ -366,8 +350,9 @@
 					if (!isset($_POST['delimg-'.$row[3]])) {
 						$_POST['imgvar-'.$row[3]] = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[3]]);
 						if ($row[0]!=$_POST['imgvar-'.$row[3]] || $row[2]!=$_POST['imgalt-'.$row[3]]) {
-							$newvar = $_POST['imgvar-'.$row[3]]; // sanitized above
-							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-'.$row[3]]);
+							$newvar = $_POST['imgvar-'.$row[3]];
+							$newalt = $_POST['imgalt-'.$row[3]];
+							$disallowedvar = array('link','qidx','qnidx','seed','qdata','toevalqtxt','la','laarr','shanspt','GLOBALS','laparts','anstype','kidx','iidx','tips','optionsPack','partla','partnum','score','disallowedvar','allowedmacros','wherecount','countcnt','myrights','myspecialrights');
 							if (!in_array($newvar,$disallowedvar)) {
 								$row[0] = $newvar;
 							}
@@ -394,7 +379,8 @@
 		if ($isok) {
 			//upload image files if attached
 			if (!empty($_FILES['imgfile']['name'])) {
-				$newvar = preg_replace('/[^\w\[\]]/','', $_POST['newimgvar']);
+				$disallowedvar = array('link','qidx','qnidx','seed','qdata','toevalqtxt','la','GLOBALS','laparts','anstype','kidx','iidx','tips','options','partla','partnum','score');
+				$_POST['newimgvar'] = preg_replace('/[^\w\[\]]/','', $_POST['newimgvar']);
 				if (!is_uploaded_file($_FILES['imgfile']['tmp_name'])) {
 					switch($_FILES['imgfile']['error']){
 					case 1:
@@ -408,9 +394,9 @@
 					  $errmsg .= _("There was a problem with your upload.");
 					  break;
 						}
-				} else if (trim($newvar)=='') {
+				} else if (trim($_POST['newimgvar'])=='') {
 					$errmsg .= "<p>"._("Need to specify variable for image to be referenced by")."</p>";
-				} else if (in_array($newvar,$disallowedvar)) {
+				} else if (in_array($_POST['newimgvar'],$disallowedvar)) {
 					$errmsg .= "<p>".sprintf(_("%s is not an allowed variable name"),Sanitize::encodeStringForDisplay($newvar))."</p>";
 				} else {
 					$uploaddir = rtrim(dirname(__FILE__), '/\\') .'/../assessment/qimages/';
@@ -436,9 +422,8 @@
 						if (($filename=storeuploadedqimage('imgfile',$filename))!==false) {
 						//if (move_uploaded_file($_FILES['imgfile']['tmp_name'], $uploadfile)) {
 							//echo "<p>File is valid, and was successfully uploaded</p>\n";
-							$newalt = Sanitize::stripHtmlTags($_POST['newimgalt']);
 							$stm = $DBH->prepare("INSERT INTO imas_qimages (var,qsetid,filename,alttext) VALUES (:var, :qsetid, :filename, :alttext)");
-							$stm->execute(array(':var'=>$newvar, ':qsetid'=>$qsetid, ':filename'=>$filename, ':alttext'=>$newalt));
+							$stm->execute(array(':var'=>$_POST['newimgvar'], ':qsetid'=>$qsetid, ':filename'=>$filename, ':alttext'=>$_POST['newimgalt']));
 							$stm = $DBH->prepare("UPDATE imas_questionset SET hasimg=1 WHERE id=:id");
 							$stm->execute(array(':id'=>$qsetid));
 						} else {
@@ -824,20 +809,20 @@
 	$errors = $a11yscan->geterrors();
 	$a11yerr = '';
 	foreach ($errors[1] as $err) {
-		$a11yerr .= Sanitize::encodeStringForDisplay($err[0]).'. ';
+		$a11yerr .= $err[0].'. ';
 	}
 	if (count($extref)>0) {
 		for ($i=0;$i<count($extref);$i++) {
 			$extrefpt = explode('!!',$extref[$i]);
 			if ($extrefpt[0]=='video' && count($extrefpt)>2 && $extrefpt[2]==0) {
-				$a11yerr .= sprintf(_('Uncaptioned video (%s). '), Sanitize::encodeStringForDisplay($extrefpt[1]));
+				$a11yerr .= sprintf(_('Uncaptioned video (%s). '), $extrefpt[1]);
 			}
 		}
 	}
 	if (!empty($images['alttext'])) {
 		foreach ($images['alttext'] as $imn=>$alt) {
 			if (empty($alt)) {
-				$a11yerr .= sprintf(_('Blank alt text on image variable %s'), Sanitize::encodeStringForDisplay($images['vars'][$imn]));
+				$a11yerr .= sprintf(_('Blank alt text on image variable %s'), $images['vars'][$imn]);
 			}
 		}
 	}
@@ -867,11 +852,11 @@
 		$extrefqs = array();
 		for ($i=0;$i<count($extref);$i++) {
 			$extrefpt = explode('!!',$extref[$i]);
-			$type = ucfirst(Sanitize::simpleString($extrefpt[0]));
+			$type = ucfirst($extrefpt[0]);
 			if ($extrefpt[0]=='video' && count($extrefpt)>2 && $extrefpt[2]==1) {
 				$type .= ' (cc)';
 			}
-            $extrefqs[$i] = array($type,Sanitize::encodeUrlForHref($extrefpt[1]));
+            $extrefqs[$i] = array($type,$extrefpt[1]);
             if (!empty($extrefpt[3])) {
                 $extrefqs[$i][2] = Sanitize::encodeStringForDisplay($extrefpt[3]);
             }
@@ -893,9 +878,8 @@
 	$placeinhead = '';
 
 	$useeditor = "noinit";
-	$editorquestionids = "qtext,solution"; //question editors: uploads stored publicly
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/codemirror-compressed.js?v=091522"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/imathas.js?v=102426"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/codemirror/imathas.js?v=040726"></script>';
 	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/codemirror/codemirror_min.css?v=091522">';
 
 	//$placeinhead .= '<script src="//sagecell.sagemath.org/embedded_sagecell.js"></script>'.PHP_EOL;
@@ -918,7 +902,7 @@
 	$placeinhead .= 'var canedit = ' . ($canedit ? "true" : "false") . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=060926"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=041126"></script>';
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=110621\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.CodeMirror {font-size: medium;border: 1px solid #ccc;}
@@ -1014,6 +998,9 @@ if ($viewonly) {
 </p>
 <?php
 if (!isset($line['ownerid']) || isset($_GET['template']) || $line['ownerid']==$userid || ($line['userights']==3 && $line['groupid']==$groupid) || $isadmin || ($isgrpadmin && $line['groupid']==$groupid)) {
+    if (isset($qrightsdef) && $qrightsdef > 0) {
+        echo '<p class=noticetext>'._('Note: The "make questions public by default" setting has been removed. To make a question public you must now explicitly set the use rights.').'</p>';
+    }
     echo '<p>';
 	echo '<label for=userights>'._('Use Rights:').'</label> <select name="userights" id="userights">';
 	echo "<option value=\"0\" ";
@@ -1196,7 +1183,7 @@ if ($line['solution']=='') {
 <textarea style="width: 100%" cols=60 rows=<?php echo min(35,max(10,substr_count($line['solution'],"\n")+1));?> id="solution" name="solution" <?php if (!$canedit) echo "readonly=\"readonly\"";?>><?php echo Sanitize::encodeStringForDisplay($line['solution'], true);?></textarea>
 </div>
 <div id=imgbox>
-<input type="hidden" name="MAX_FILE_SIZE" value="500000" />
+<input type="hidden" name="MAX_FILE_SIZE" value="5000000" />
 <label for=imgfile><?php echo _('Image file:'); ?></label> 
 	<input type="file" name="imgfile" id="imgfile" <?php if (!$canedit) {echo 'disabled';};?>/>
   <label for=newimgvar><?php echo _('assign to variable:'); ?></label> 
@@ -1247,15 +1234,11 @@ if (count($extref)>0) {
 		if ($extrefpt[0]=='video' && count($extrefpt)>2 && $extrefpt[2]==1) {
 			echo ' (cc)';
 		}
-		echo ', URL: <a href="'.Sanitize::url($extrefpt[1]).'">'.Sanitize::encodeStringForDisplay($extrefpt[1])."</a>. ";
-		if (!empty($extrefpt[3])) {
-			echo _('Description') . ': ' . Sanitize::encodeStringForDisplay($extrefpt[3]) . '. ';
-		}
-		echo "<label><input type=\"checkbox\" name=\"delhelp-$i\" ".($canedit?'':'disabled').'/> '._('Delete?').'</label>';
-		if ($extrefpt[0]=='video' && count($extrefpt)>2 && $extrefpt[2]==0) {
-			echo "<input type=\"hidden\" name=\"forcecaptioned-$i\" id=\"forcecaptioned-$i\" value=\"0\" />";
-		}
-		echo '</li>';
+    echo ', URL: <a href="'.Sanitize::url($extrefpt[1]).'">'.Sanitize::encodeStringForDisplay($extrefpt[1])."</a>. ";
+    if (!empty($extrefpt[3])) {
+        echo _('Description') . ': ' . Sanitize::encodeStringForDisplay($extrefpt[3]) . '. ';
+    }
+    echo "<label><input type=\"checkbox\" name=\"delhelp-$i\" ".($canedit?'':'disabled').'/> '._('Delete?').'</label></li>';
 	}
 }
 echo '</ul></div>'; //helpbtnlist, helpbtnwrap

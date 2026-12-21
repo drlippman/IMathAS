@@ -28,13 +28,7 @@ if (!$isRealStudent) {
   $studentinfo = array('latepasses' => 0, 'timelimitmult' => 1);
 }
 
-// If another session owns this attempt (timed/passworded assessments), refuse.
-// startassess and loadassess set $skipClaimCheck: startassess makes the claim
-// itself, and loadassess returns only settings, no question content.
-if ($isRealStudent && empty($skipClaimCheck) && !empty($_GET['aid'])) {
-  require_once __DIR__ . '/AssessClaim.php';
-  AssessClaim::verify($userid, intval($_GET['aid']));
-}
+// extend time for uploads
 
 
 /**
@@ -55,7 +49,7 @@ function check_for_required($method, $required) {
 }
 
 function prepDateDisp(&$out) {
-  $tochg = ['startdate', 'enddate', 'original_enddate', 'timelimit_expires', 'timelimit_grace', 'latepass_extendto', 'showwork_cutoff_expires', 'earlybonusends', 'retake_time'];
+  $tochg = ['startdate', 'enddate', 'original_enddate', 'timelimit_expires', 'timelimit_grace', 'latepass_extendto', 'showwork_cutoff_expires', 'earlybonusends'];
   foreach ($tochg as $key) {
     if (isset($out[$key])) {
       if ($out[$key] == 2000000000) {
@@ -86,6 +80,15 @@ if (!empty($_POST['practice']) && $_POST['practice'] === 'false') {
   $_POST['practice'] = false;
 }
 
+if ($_SERVER['HTTP_HOST'] == 'localhost') {
+  //to help with development, while vue runs on 8080
+  if (!empty($CFG['assess2-use-vue-dev'])) {
+    header('Access-Control-Allow-Origin: '. $CFG['assess2-use-vue-dev-address']);
+  }
+  header("Access-Control-Allow-Credentials: true");
+  header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
+  header("Access-Control-Allow-Headers: Origin");
+} 
 if (empty($_POST['redirect'])) {
   header('Content-Type: application/json; charset=utf-8');
   // server already likely delivers this, but no harm in being explicit

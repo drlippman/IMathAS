@@ -63,8 +63,7 @@ unset($dbpassword);
 		}
 	}
 	$stm = $DBH->query("SELECT ver FROM imas_dbschema WHERE id=1");
-	$verval = ($stm===false) ? false : $stm->fetchColumn(0);
-	if ($verval===false) {//for upgrading older versions
+	if ($stm===false || $stm->rowCount()==0) {//for upgrading older versions
 		$handle = @fopen("upgradecounter.txt",'r');
 		if ($handle===false) {
 			$last = 0;
@@ -76,7 +75,7 @@ unset($dbpassword);
 			fclose($handle);
 		}
 	} else {
-		$last = $verval;
+		$last = $stm->fetchColumn(0);
 	}
 }
 
@@ -171,29 +170,27 @@ unset($dbpassword);
 				$out = '';
 				$query = "SELECT id,ownerid,name FROM imas_diags";
 				$stm = $DBH->query($query);
-				$diagrow = $stm->fetch(PDO::FETCH_NUM);
-				if ($diagrow !== false) {
+				if ($stm->rowCount()>0) {
 					$owners = array();
 					$dnames = array();
-					do {
-						$owners[$diagrow[1]][] = intval($diagrow[0]);
-						$dnames[$diagrow[0]] = intval($diagrow[2]);
-					} while ($diagrow = $stm->fetch(PDO::FETCH_NUM));
+					while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+						$owners[$row[1]][] = intval($row[0]);
+						$dnames[$row[0]] = intval($row[2]);
+					}
 					$ow = array_keys($owners);
 					$users = array();
 					$stm = $DBH->prepare("SELECT id,LastName,FirstName FROM imas_users WHERE groupid=:groupid AND rights>59 ORDER BY id");
 					foreach ($ow as $ogrp) {
 						$stm->execute(array(':groupid'=>$ogrp));
-						$grouprows = $stm->fetchAll(PDO::FETCH_NUM);
-						if (count($grouprows)==0) {
+						if ($stm->rowCount()==0) {
 							echo "Orphaned Diags: ".implode(',',$owners[$ogrp]).'<br/>';
-						} else if (count($grouprows)==1) {
-							$uid = $grouprows[0][0];
+						} else if ($stm->rowCount()==1) {
+							$uid = $stm->fetchColumn(0);
 							$query = "UPDATE imas_diags SET ownerid=$uid WHERE id IN (".implode(',',$owners[$ogrp]).")";
 							$DBH->query($query);
 						} else {
 							$ops = '';
-							foreach ($grouprows as $row) {
+							while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 								$ops .= sprintf('<option value="%d">%s, %s</option>', $row[0],
 									Sanitize::encodeStringForDisplay($row[1]), Sanitize::encodeStringForDisplay($row[2]));
 							}

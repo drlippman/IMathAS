@@ -141,8 +141,6 @@ while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 						'lasttry' => ($row['failures']>=6)
 					)
 				);
-			} else if ($updater1p3->token_giveup($platformid)) {
-				giveupQueueItem($row['hash']);
 			} else {
 				$updater1p3->update_sendon($row['hash'], $platformid);
 			}
@@ -192,9 +190,7 @@ while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
                         'keytype' => $keytype,
                         'url' => $ltiurl,
                         'sourcedid' => $lti_sourcedid,
-                        'grade' => $grade,
-                        'hash' => $row['hash'],
-                        'addedon' => $row['isstu'] ? $row['addedon'] : null
+                        'grade' => $grade
                     ),
                     null, //no special callback
                     array( 	  //user-data; will get passed to response
@@ -251,8 +247,6 @@ if (count($round2)>0 &&  $timeused < 40) {
 						'lasttry' => ($row['failures']>=6)
 					)
 				);
-			} else if ($updater1p3->token_giveup($platformid)) {
-				giveupQueueItem($row['hash']);
 			} else {
 				$updater1p3->update_sendon($row['hash'], $platformid);
 			}
@@ -314,17 +308,15 @@ function LTIqueuePostdataCallback($data) {
 		$keyparts = explode('_',$data['key']);
 		$stm = $DBH->prepare("SELECT ltisecret FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id'=>$keyparts[1]));
-		$fetchedsecret = $stm->fetchColumn(0);
-		if ($fetchedsecret !== false) {
-			$secret = $fetchedsecret;
+		if ($stm->rowCount()>0) {
+			$secret = $stm->fetchColumn(0);
 			$LTIsecrets[$data['key']] = $secret;
 		}
 	} else {
 		$stm = $DBH->prepare("SELECT password FROM imas_users WHERE SID=:SID AND (rights=11 OR rights=76 OR rights=77)");
 		$stm->execute(array(':SID'=>$data['key']));
-		$fetchedsecret = $stm->fetchColumn(0);
-		if ($fetchedsecret !== false) {
-				$secret = $fetchedsecret;
+		if ($stm->rowCount()>0) {
+				$secret = $stm->fetchColumn(0);
 				$LTIsecrets[$data['key']] = $secret;
 		}
 	}
@@ -335,9 +327,7 @@ function LTIqueuePostdataCallback($data) {
 		$secret,
 		$data['url'],
 		$data['sourcedid'],
-		$data['grade'],
-		$data['addedon'],
-		$data['hash']
+		$data['grade']
 	);
 }
 
@@ -444,10 +434,4 @@ function deleteInvalid($hash) {
 	global $DBH;
 	$delfromqueue = $DBH->prepare("DELETE FROM imas_ltiqueue WHERE hash=?");
     $delfromqueue->execute([$hash]);
-}
-
-function giveupQueueItem($hash) {
-	global $DBH;
-	$stm = $DBH->prepare("UPDATE imas_ltiqueue SET failures=7 WHERE hash=?");
-    $stm->execute([$hash]);
 }

@@ -21,11 +21,6 @@ if (!defined('TOOL_HOST')) {
 }
 
 class LTI_Grade_Update {
-  // number of consecutive token-request failures for a platform (at the
-  // 300*n^2-second, 24hr-capped backoff below) before we give up on any
-  // currently-queued grade updates for that platform (~1 week of retries)
-  const TOKEN_FAILURE_GIVEUP = 18;
-
   private $dbh;
   private $access_tokens = [];
   private $private_key = [];
@@ -70,7 +65,6 @@ class LTI_Grade_Update {
       return false;
     } else {
       $row['failed'] = (substr($row['token'],0,6)==='failed');
-      $row['failcount'] = $row['failed'] ? intval(substr($row['token'],6)) : 0;
       $this->access_tokens[$platform_id] = $row;
       return true;
     }
@@ -93,19 +87,6 @@ class LTI_Grade_Update {
   }
 
   /**
-   * Checks if token requests for a platform have been failing long enough
-   * (~1 week) that we should give up on individual queued grade updates
-   * that are stuck waiting on a token for it.
-   * Call after have_token(), which populates the failure count.
-   *
-   * @param  int  $platform_id imas_lti_platforms.id
-   * @return bool
-   */
-  public function token_giveup(int $platform_id): bool {
-    return ($this->access_tokens[$platform_id]['failcount'] ?? 0) >= self::TOKEN_FAILURE_GIVEUP;
-  }
-
-  /**
    * Immediately send grade update (no ltiqueue)
    * @param  string $token            the token string
    * @param  string $score_url        the lineitem url
@@ -116,23 +97,17 @@ class LTI_Grade_Update {
    * @param  string $activityProgress default 'Submitted'
    * @param  string $gradingProgress  default 'FullyGraded'
    * @param  int    $isstu            default 1
-   * @param  ?int    $addedon         default null
    * @param  string $comment          default ''
-   * @param  bool   $detailed         default false. If true, always return an
-   *                                  array with the raw response details, even on failure
-   * @return false|array  false on failure, or array with body and headers.
-   *                      If $detailed, array with success, http_code, error,
-   *                      headers, body (raw string), url
+   * @return false|array  false on failure, or array with body and headers
    */
   public function send_update(string $token, string $score_url, float $score, int $ptsposs,
     string $ltiuserid, string $hash, string $activityProgress='Submitted',
-    string $gradingProgress='FullyGraded', $isstu = 1, ?int $addedon = null, string $comment = '',
-    bool $detailed = false
+    string $gradingProgress='FullyGraded', $isstu = 1, string $comment = ''
   ) {
     $pos = strpos($score_url, '?');
     $score_url = $pos === false ? $score_url . '/scores' : substr_replace($score_url, '/scores', $pos, 0);
 
-    $content = $this->get_update_body($token, $score, $ptsposs, $ltiuserid, $hash, $isstu, $addedon,
+    $content = $this->get_update_body($token, $score, $ptsposs, $ltiuserid, $hash, $isstu, null,
       $activityProgress, $gradingProgress, $comment);
     $this->debuglog('Sending update: '.$content['body']);
     // try to spawn a curl and don't wait for response
@@ -173,8 +148,10 @@ class LTI_Grade_Update {
 
     $response = curl_exec($ch);
     $request_info = curl_getinfo($ch);
-    $curl_errno = curl_errno($ch);
-    $curl_error = curl_error($ch);
+    if (curl_errno($ch) || round(intval($request_info['http_code'])/100) != 2) {
+        $this->debuglog('Grade update Error:' . curl_error($ch));
+        return false;
+    }
     $header_size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
     if (PHP_VERSION_ID >= 80000) {
 			unset($ch);
@@ -182,23 +159,8 @@ class LTI_Grade_Update {
 			curl_close($ch);
 		};
 
-    $resp_headers = ($response === false) ? '' : substr($response, 0, $header_size);
-    $resp_body = ($response === false) ? '' : substr($response, $header_size);
-    $is_success = !$curl_errno && round(intval($request_info['http_code'])/100) == 2;
-    if ($detailed) {
-      return [
-        'success' => $is_success,
-        'http_code' => intval($request_info['http_code']),
-        'error' => $curl_error,
-        'headers' => array_filter(explode("\r\n", $resp_headers)),
-        'body' => $resp_body,
-        'url' => $score_url
-      ];
-    }
-    if (!$is_success) {
-        $this->debuglog('Grade update Error:' . $curl_error);
-        return false;
-    }
+    $resp_headers = substr($response, 0, $header_size);
+    $resp_body = substr($response, $header_size);
     $this->debuglog('Grade update success:' . $resp_body);
     return [
         'headers' => array_filter(explode("\r\n", $resp_headers)),
@@ -214,7 +176,7 @@ class LTI_Grade_Update {
    * @param  string $ltiuserid        the LMS provided userid; imas_ltiusers.ltiuserid
    * @param  string  $hash            the imathas aid-userid
    * @param  boolean    $isstu            default true
-   * @param  ?int    $addedon          the time the submission was added (null for default)
+   * @param  int?   $addedon          the time the submission was added (null for default)
    * @param  string $activityProgress default 'Submitted'
    * @param  string $gradingProgress  default 'FullyGraded'
    * @param  string $comment          default ''
@@ -267,9 +229,9 @@ class LTI_Grade_Update {
   public function get_access_token(int $platform_id, string $client_id='', string $token_server='', string $auth_server='') {
     // see if we already have the token in our private variable cache
     if (isset($this->access_tokens[$platform_id]) &&
-      $this->access_tokens[$platform_id]['expires'] >= time()
+      $this->access_tokens[$platform_id]['expires'] < time()
     ) {
-      return $this->access_tokens[$platform_id]['failed'] ? false : $this->access_tokens[$platform_id]['token'];
+      return $this->access_tokens[$platform_id]['token'];
     }
 
     // see if we already have a token in the the database
@@ -289,9 +251,8 @@ class LTI_Grade_Update {
       $stm->execute(array($platform_id, $scopehash));
     } else {
       $row['failed'] = (substr($row['token'],0,6)==='failed');
-      $row['failcount'] = $row['failed'] ? intval(substr($row['token'],6)) : 0;
       $this->access_tokens[$platform_id] = $row;
-      return $row['failed'] ? false : $row['token'];
+      return $row['token'];
     }
 
     // Need to request a token
@@ -352,12 +313,9 @@ class LTI_Grade_Update {
     $scopehash = md5('https://purl.imsglobal.org/spec/lti-ags/scope/score');
     $stm = $this->dbh->prepare('REPLACE INTO imas_lti_tokens (platformid, scopes, token, expires) VALUES (?,?,?,?)');
     $stm->execute(array($platform_id, $scopehash, $token_data['access_token'], time() + $token_data['expires_in'] - 1));
-    $failed = (substr($token_data['access_token'],0,6)==='failed');
     $this->access_tokens[$platform_id] = array(
       'token' => $token_data['access_token'],
-      'expires' => time() + $token_data['expires_in'] - 1,
-      'failed' => $failed,
-      'failcount' => $failed ? intval(substr($token_data['access_token'],6)) : 0
+      'expires' => time() + $token_data['expires_in'] - 1
     );
   }
 
@@ -416,11 +374,6 @@ class LTI_Grade_Update {
             $logstm = $this->dbh->prepare("INSERT INTO imas_log (time,log) VALUES (?,?)");
             $logstm->execute([time(), $logdata]);
         }
-        if ($failures == self::TOKEN_FAILURE_GIVEUP) {
-            $logdata = 'Grade token failure for platform '. $platform_id . ' hit '.$failures.' failures; queued grade updates for this platform will be given up on';
-            $logstm = $this->dbh->prepare("INSERT INTO imas_log (time,log) VALUES (?,?)");
-            $logstm->execute([time(), $logdata]);
-        }
         $token_data = [
             'access_token' => 'failed'.$failures,
             'scope' => 'https://purl.imsglobal.org/spec/lti-ags/scope/score',
@@ -429,7 +382,6 @@ class LTI_Grade_Update {
         // store failure
         $this->store_access_token($platform_id, $token_data);
   }
-
 
   /**
    * Get client_id and auth_token_url and auth_server for a platform

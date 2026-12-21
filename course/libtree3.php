@@ -32,8 +32,8 @@ if (isset($_GET['libtree']) && $_GET['libtree']=="popup") {
     } else if ($myrights<20) {
         exit;
     }
-    $placeinhead = '<script src="'.$staticroot.'/javascript/accessibletree.js?v=072126"></script>';
-    $placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=072126" type="text/css" />';
+    $placeinhead = '<script src="'.$staticroot.'/javascript/accessibletree.js?v=041726"></script>';
+    $placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=070625" type="text/css" />';
     $noskipnavlink = true;
     $hideAllHeaderNav = true;
     $flexwidth = true;
@@ -88,7 +88,7 @@ else if (isset($_GET['getsubs']) && isset($_GET['cid']) && $_GET['cid']=="admin"
         $stm->execute($ids);
         while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
             if ($row['count']>0) {
-                $out[$row['id']]['childrenUrl'] = $imasroot . "/course/libtree3.php?cid=$cid&getsubs=".$row['id']."&sortorder=".intval($row['sortorder']).($includecounts? '&counts=true':'').($showmanagelibslinks?'&links=1':'');
+                $out[$row['id']]['childrenUrl'] = "libtree3.php?cid=$cid&getsubs=".$row['id']."&sortorder=".intval($row['sortorder']).($includecounts? '&counts=true':'').($showmanagelibslinks?'&links=1':'');
             }
         }
         if (!empty($_GET['sortorder'])) {
@@ -103,7 +103,7 @@ else if (isset($_GET['getsubs']) && isset($_GET['cid']) && $_GET['cid']=="admin"
         echo json_encode($out, JSON_INVALID_UTF8_IGNORE);
     }
     exit;
-} else if (!isset($myrights) || $myrights<20) {
+} else if ($myrights<20) {
     exit;
 }
 
@@ -216,7 +216,7 @@ foreach ($libdata as $k=>$n) {
 }
 
 function genItem($data) {
-    global $isadmin, $isgrpadmin, $userid, $groupid, $cid, $imasroot;
+    global $isadmin, $isgrpadmin, $userid, $groupid, $cid;
     global $childlibs, $locked, $checked, $showmanagelibslinks, $allsrights, $selectrights, $includecounts;
 
     $item = [];
@@ -288,7 +288,7 @@ $visited = [];
 // returns an array of data for the children of the given parent ID
 function getChildren($parent) {
     global $childlibs,$libdata,$allsrights,$selectrights,$userid,$groupid,$isadmin,$isgrpadmin;
-    global $locked, $checked, $cid, $includecounts, $visited, $showmanagelibslinks, $imasroot;
+    global $locked, $checked, $cid, $includecounts, $visited, $showmanagelibslinks;
 
     $out = [];
     $children = $childlibs[$parent];
@@ -325,7 +325,7 @@ function getChildren($parent) {
             }
             
             if ($isadmin && $parent==0 && !empty($libdata[$child]['has_children'])) {
-                $item['childrenUrl'] = $imasroot . "/course/libtree3.php?cid=$cid&getsubs=".$child."&sortorder=".intval($libdata[$child]['sortorder']).($includecounts? '&counts=true':'').($showmanagelibslinks?'&links=1':'');
+                $item['childrenUrl'] = "libtree3.php?cid=$cid&getsubs=".$child."&sortorder=".intval($libdata[$child]['sortorder']).($includecounts? '&counts=true':'').($showmanagelibslinks?'&links=1':'');
                 $out[] = $item;
             } else if ($isadmin && $parent==0 && $rights<4 && 
                 $libdata[$child]['ownerid']!=$userid && 
@@ -334,7 +334,7 @@ function getChildren($parent) {
             ) {
                 // shouldn't be hitting this code block anymore, but keeping for backreference
                 if (!empty($childlibs[$child])) {
-                    $item['childrenUrl'] = $imasroot . "/course/libtree3.php?cid=$cid&getsubs=".$child."&sortorder=".intval($libdata[$child]['sortorder']).($includecounts? '&counts=true':'').($showmanagelibslinks?'&links=1':'');
+                    $item['childrenUrl'] = "libtree3.php?cid=$cid&getsubs=".$child."&sortorder=".intval($libdata[$child]['sortorder']).($includecounts? '&counts=true':'').($showmanagelibslinks?'&links=1':'');
                 }
                 if ($rights==0) {
                     $toplevelprivate[] = $item;
@@ -355,7 +355,7 @@ function getChildren($parent) {
             'label'=>_('Root Level Private Libraries'),
             'userights'=>0,
             'notselectable'=>true,
-            'childrenUrl' => $imasroot . "/course/libtree3.php?cid=$cid&type=privateroot&getsubs=0&sortorder=".intval($libdata[$child]['sortorder']).($includecounts? '&counts=true':'').($showmanagelibslinks?'&links=1':'')
+            'childrenUrl' => "libtree3.php?cid=$cid&type=privateroot&getsubs=0&sortorder=".intval($libdata[$child]['sortorder']).($includecounts? '&counts=true':'').($showmanagelibslinks?'&links=1':'')
         ];
     }
     if ($isadmin && $parent==0) {
@@ -364,27 +364,22 @@ function getChildren($parent) {
             'label'=>_('Root Level Group Libraries'),
             'userights'=>2,
             'notselectable'=>true,
-            'childrenUrl' => $imasroot . "/course/libtree3.php?cid=$cid&type=grouproot&getsubs=0&sortorder=".intval($libdata[$child]['sortorder']).($includecounts? '&counts=true':'').($showmanagelibslinks?'&links=1':'')
+            'childrenUrl' => "libtree3.php?cid=$cid&type=grouproot&getsubs=0&sortorder=".intval($libdata[$child]['sortorder']).($includecounts? '&counts=true':'').($showmanagelibslinks?'&links=1':'')
         ];
     }
     return $out;
 }
 
-if (empty($_GET['baselib'])) {
-    $treearr = getChildren(0);
-} else {
-    $treearr = getChildren(intval($_GET['baselib']));
-}
+$treearr = getChildren(0);
 if (!empty($addrootnode)) {
     $root = genItem(['id'=>'0','name'=>_('Root'),'userights'=>8,'federationlevel'=>0]);
     $root['expanded'] = true;
     $root['children'] = $treearr;
     $treearr = [$root];
-} else if (empty($hideunassigned) && empty($_GET['baselib'])) {
+} else if (empty($hideunassigned)) {
     // add unassigned
     array_unshift($treearr, genItem(['id'=>'0','name'=>_('Unassigned'),'userights'=>0,'federationlevel'=>0, 'ownerid'=>$userid, 'groupid'=>$groupid]));
 }
-
 if ($mode == 'multi') {
     echo '<div style="margin-bottom: 5px"><button type="button" onclick="treeWidget.unselectAll();">',_('Uncheck All'),'</button></div>';
 }

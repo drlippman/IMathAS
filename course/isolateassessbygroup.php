@@ -27,12 +27,11 @@
 
 	$stm = $DBH->prepare("SELECT minscore,timelimit,deffeedback,enddate,name,defpoints,itemorder,groupsetid,ver,deffeedbacktext,scoresingb FROM imas_assessments WHERE id=:id AND courseid=:cid");
 	$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
-	$row = $stm->fetch(PDO::FETCH_NUM);
-	if ($row === false) {
+	if ($stm->rowCount()==0) {
 		echo "Invalid ID";
 		exit;
 	}
-	list($minscore,$timelimit,$deffeedback,$enddate,$name,$defpoints,$itemorder,$groupsetid,$aver,$deffeedbacktext,$scoresingb) = $row;
+	list($minscore,$timelimit,$deffeedback,$enddate,$name,$defpoints,$itemorder,$groupsetid,$aver,$deffeedbacktext,$scoresingb) = $stm->fetch(PDO::FETCH_NUM);
 	$deffeedback = explode('-',$deffeedback);
 	$assessmenttype = $deffeedback[0];
 
@@ -138,9 +137,8 @@
 				$stu_name = $DBH->prepare($query);
 			}
 			$stu_name->execute(array(':stugroupid'=>$row[0]));
-			$stunamerow = $stu_name->fetch(PDO::FETCH_NUM);
-			if ($stunamerow !== false) {
-				$row[1] .= ' ('.implode(', ', $stunamerow).' &isin;)';
+			if ($stu_name->rowCount()>0) {
+				$row[1] .= ' ('.implode(', ', $stu_name->fetch(PDO::FETCH_NUM)).' &isin;)';
 			}
 		}
 		$groupnames[$row[0]] = $row[1];

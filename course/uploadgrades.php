@@ -145,7 +145,7 @@ if ($overwriteBody==1) {
 
 
 	<form enctype="multipart/form-data" method=post action="uploadgrades.php?cid=<?php echo $cid ?>&gbmode=<?php echo Sanitize::encodeUrlParam($_GET['gbmode']); ?>&gbitem=<?php echo Sanitize::encodeUrlParam($_GET['gbitem']); ?>">
-		<input type="hidden" name="MAX_FILE_SIZE" value="3000000" />
+		<input type="hidden" name="MAX_FILE_SIZE" value="30000000" />
 		<label for="userfile" class=form>Grade file (CSV): </label>
 		<span class=formright><input name="userfile" id="userfile" type="file" /></span><br class=form>
 		<label class=form for="hashdr">File has header row?</label>

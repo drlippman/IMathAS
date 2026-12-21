@@ -106,8 +106,7 @@
 	if ($gbItem != 'new') {
 		$stm = $DBH->prepare("SELECT courseid FROM imas_gbitems WHERE id=?");
 		$stm->execute(array($gbItem));
-		$row = $stm->fetch(PDO::FETCH_NUM);
-		if ($row === false || $row[0] != $cid) {
+		if ($stm->rowCount()==0 || $stm->fetchColumn(0) != $cid) {
 			echo "Invalid ID";
 			exit;
 		}
@@ -133,22 +132,6 @@
 		}
 		$tutoredit = intval($_POST['tutoredit']);
 		$rubric = intval($_POST['rubric']);
-		if ($rubric != 0) {
-			// must be a rubric available to this course (same list as the rubric selector)
-			$stm = $DBH->prepare("SELECT id FROM imas_rubrics WHERE id=:id AND (ownerid IN (SELECT userid FROM imas_teachers WHERE courseid=:cid) OR groupid=:groupid)");
-			$stm->execute(array(':id'=>$rubric, ':cid'=>$cid, ':groupid'=>$groupid));
-			if ($stm->fetchColumn(0) === false) {
-				$rubric = 0;
-			}
-		}
-		$post_gbcat = intval($_POST['gbcat']);
-		if ($post_gbcat > 0) {
-			$stm = $DBH->prepare("SELECT id FROM imas_gbcats WHERE id=:id AND courseid=:cid");
-			$stm->execute(array(':id'=>$post_gbcat, ':cid'=>$cid));
-			if ($stm->fetchColumn(0) === false) {
-				$post_gbcat = 0;
-			}
-		}
 		$outcomes = array();
 		if (isset($_POST['outcomes'])) {
 			foreach ($_POST['outcomes'] as $o) {
@@ -164,14 +147,14 @@
 			$query .= "(:courseid, :name, :points, :showdate, :gbcategory, :cntingb, :tutoredit, :rubric, :outcomes) ";
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':courseid'=>$cid, ':name'=>$_POST['name'], ':points'=>$post_points, ':showdate'=>$showdate,
-				':gbcategory'=>$post_gbcat, ':cntingb'=>$_POST['cntingb'], ':tutoredit'=>$tutoredit, ':rubric'=>$rubric, ':outcomes'=>$outcomes));
+				':gbcategory'=>$_POST['gbcat'], ':cntingb'=>$_POST['cntingb'], ':tutoredit'=>$tutoredit, ':rubric'=>$rubric, ':outcomes'=>$outcomes));
 			$gbItem = $DBH->lastInsertId();
 			$isnewitem = true;
 		} else {
 			$query = "UPDATE imas_gbitems SET name=:name,points=:points,showdate=:showdate,gbcategory=:gbcategory,cntingb=:cntingb,";
 			$query .= "tutoredit=:tutoredit,rubric=:rubric,outcomes=:outcomes WHERE id=:id";
 			$stm = $DBH->prepare($query);
-			$stm->execute(array(':name'=>$_POST['name'], ':points'=>$post_points, ':showdate'=>$showdate, ':gbcategory'=>$post_gbcat,
+			$stm->execute(array(':name'=>$_POST['name'], ':points'=>$post_points, ':showdate'=>$showdate, ':gbcategory'=>$_POST['gbcat'],
 				':cntingb'=>$_POST['cntingb'], ':tutoredit'=>$tutoredit, ':rubric'=>$rubric, ':outcomes'=>$outcomes, ':id'=>$gbItem));
 			$isnewitem = false;
 		}
@@ -287,12 +270,6 @@
 		$stm = $DBH->prepare("SELECT userid FROM imas_students WHERE courseid=?");
 		$stm->execute([$cid]);
 		$allstusincourse = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
-		if (isset($tutorsection) && $tutorsection !== '') {
-			// section-limited tutors can only grade students in their section
-			$stm = $DBH->prepare("SELECT userid FROM imas_students WHERE courseid=? AND section=?");
-			$stm->execute([$cid, $tutorsection]);
-			$allstusincourse = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
-		}
 
 		$submittedexcusals = array();
 		$submittedstu = array();
@@ -437,7 +414,7 @@
     }
 
 	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addgrades.js?v=060226\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addgrades.js?v=121925\"></script>";
 	$placeinhead .= '<style type="text/css">
 		 .suggestion_list
 		 {
@@ -580,7 +557,7 @@
 				if (is_array($v)) { //outcome group
 					$outcomes[] = array($v['name'], 1);
 					flattenarr($v['outcomes'], 2);
-				} else if ($v !== '' && $v !== null) {
+				} else if ($v !== '') {
 					$outcomes[] = array($v, $deftype);
 				}
 			}
@@ -616,12 +593,15 @@
 			echo "selected=1 ";
 		}
 		echo ">Default</option>\n";
-		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-			printf('<option value="%d" ', Sanitize::encodeStringForDisplay($row[0]));
-			if ($gbcat==$row[0]) {
-				echo "selected=1 ";
+		if ($stm->rowCount()>0) {
+			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+				printf('<option value="%d" ', Sanitize::encodeStringForDisplay($row[0]));
+				if ($gbcat==$row[0]) {
+					echo "selected=1 ";
+				}
+				printf(">%s</option>\n", Sanitize::encodeStringForDisplay($row[1]));
 			}
-			printf(">%s</option>\n", Sanitize::encodeStringForDisplay($row[1]));
+
 		}
 		echo "</select></span><br class=form>\n";
 
@@ -693,9 +673,8 @@
 	if ($rubric != 0) {
 		$stm = $DBH->prepare("SELECT id,rubrictype,rubric FROM imas_rubrics WHERE id=:id");
 		$stm->execute(array(':id'=>$rubric));
-		$row = $stm->fetch(PDO::FETCH_NUM);
-		if ($row !== false) {
-			echo printrubrics(array($row));
+		if ($stm->rowCount()>0) {
+			echo printrubrics(array($stm->fetch(PDO::FETCH_NUM)));
 		}
 	}
 ?>

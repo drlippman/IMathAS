@@ -14,14 +14,14 @@ if (!isset($caller)) {
 	exit;
 }
 if ($caller=="posts") {
-	$returnurl = "posts.php?view=$view&cid=$cid&page=$page&forum=$forumid&thread=$threadid$typeqs";
+	$returnurl = "posts.php?view=$view&cid=$cid&page=$page&forum=$forumid&thread=$threadid";
 	$returnname = "Posts";
 } else if ($caller=="byname") {
 	$returnurl = "postsbyname.php?cid=$cid&forum=$forumid";
 	$returnname = "Posts by Name";
 
 } else if ($caller=='thread') {
-	$returnurl = "thread.php?page=$page&cid=$cid&forum=$forumid$typeqs";
+	$returnurl = "thread.php?page=$page&cid=$cid&forum=$forumid";
 	$returnname = "Forum Topics";
 }
 if (!empty($_GET['embed'])) {
@@ -151,6 +151,11 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				$stm = $DBH->prepare($query);
 				$stm->execute(array(':forumid'=>$forumid, ':threadid'=>$threadid, ':subject'=>$_POST['subject'], ':message'=>$_POST['message'], ':userid'=>$userid, ':postdate'=>$now, ':parent'=>$_GET['replyto'], ':posttype'=>0, ':isanon'=>$isanon));
 				$_GET['modify'] = $DBH->lastInsertId();
+				if ($page==-3) {
+					$stm = $DBH->prepare("SELECT lastposttime FROM imas_forum_threads WHERE id=:id");
+					$stm->execute(array(':id'=>$threadid));
+					$returnurl .= '&olpt='.Sanitize::onlyInt($stm->fetchColumn(0));
+				}
 				$stm = $DBH->prepare("UPDATE imas_forum_threads SET lastposttime=:lastposttime,lastpostuser=:lastpostuser WHERE id=:id");
 				$stm->execute(array(':lastposttime'=>$now, ':lastpostuser'=>$userid, ':id'=>$threadid));
 
@@ -180,8 +185,8 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				if ($isteacher && isset($_POST['points']) && trim($_POST['points'])!='') {
 					$stm = $DBH->prepare("SELECT id FROM imas_grades WHERE gradetype='forum' AND refid=:refid");
 					$stm->execute(array(':refid'=>$_GET['replyto']));
-					$gradeid = $stm->fetchColumn(0);
-					if ($gradeid !== false) {
+					if ($stm->rowCount()>0) {
+						$gradeid = $stm->fetchColumn(0);
 						$stm = $DBH->prepare("UPDATE imas_grades SET score=:score WHERE id=:id");
 						$stm->execute(array(':score'=>$_POST['points'], ':id'=>$gradeid));
 
@@ -265,8 +270,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			$query .= "iu.id=ifs.userid AND ifs.forumid=:forumid AND iu.id<>:userid";
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':forumid'=>$forumid, ':userid'=>$userid));
-			$row = $stm->fetch(PDO::FETCH_NUM);
-			if ($row !== false) {
+			if ($stm->rowCount()>0) {
 				$message  = "<h3>This is an automated message.  Do not respond to this email</h3>\r\n";
 				$message .= "<p>A new post has been made in forum $forumname in course ".Sanitize::encodeStringForDisplay($coursename)."</p>\r\n";
 				$message .= "<p>Subject:".Sanitize::encodeStringForDisplay($_POST['subject'])."</p>";
@@ -274,12 +278,11 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				$message .= "<a href=\"" . $GLOBALS['basesiteurl'] . "/forums/$returnurl\">";
 				$message .= "View Posting</a>\r\n";
 			}
-			while ($row !== false) {
+			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 				$row[0] = trim($row[0]);
 				if ($row[0]!='' && $row[0]!='none@none.com') {
 					send_email($row[0], $sendfrom, _('New forum post notification'), $message, array(), array(), 1);
 				}
-				$row = $stm->fetch(PDO::FETCH_NUM);
 			}
 		}
 		//now handle any files
@@ -307,7 +310,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				$_POST['newfiledesc-'.$i] = str_replace('@@','@',$_POST['newfiledesc-'.$i]);
 				$extension = strtolower(strrchr($userfilename,"."));
 				if (!in_array($extension,$badextensions) && storeuploadedfile('newfile-'.$i,'ffiles/'
-						.intval($_GET['modify']).'/'.$userfilename,"private")) {
+						.Sanitize::sanitizeFilenameAndCheckBlacklist($_GET['modify']).'/'.$userfilename,"public")) {
 					$files[] = $_POST['newfiledesc-'.$i];
 					$files[] = $userfilename;
 				}
@@ -341,7 +344,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
                 echo "$breadcrumbbase <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
             }   
             if ($caller != 'thread') {
-				echo "<a href=\"thread.php?page=$page&cid=$cid&forum=$forumid" . ($typeqs ?? '') . "\">Forum Topics</a> &gt; ";
+				echo "<a href=\"thread.php?page=$page&cid=$cid&forum=$forumid\">Forum Topics</a> &gt; ";
 			}
 			echo "<a href=\"$returnurl\">$returnname</a> &gt; ";
 			if ($_GET['modify']!="reply" && $_GET['modify']!='new') {
@@ -371,7 +374,6 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			}
 			echo '<div id="headerposthandler" class="pagetitle"><h1>Modify Post</h1></div>';
 		} else {
-            $line = array();
             $line['subject'] = "";
             $line['message'] = "";
             $line['posttype'] = 0;
@@ -482,12 +484,11 @@ if (isset($_GET['modify'])) { //adding or modifying post
 							$stm = $DBH->prepare($query);
 							$stm->execute($array);
 							// $result = mysql_query($query) or die("Query failed : $query " . mysql_error());
-							$row = $stm->fetch(PDO::FETCH_NUM);
-							if ($row !== false) {
+							if ($stm->rowCount()>0) {
 								$notice =  _('This question has already been posted about. Please read and participate in the existing discussion using the link below.');
-								do {
+								while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 									$notice .=  "<br/><a href=\"posts.php?cid=$cid&forum=$forumid&thread=" . Sanitize::encodeUrlParam($row[0]) . "\">".Sanitize::encodeStringForDisplay($line['subject'])."</a>";
-								} while ($row = $stm->fetch(PDO::FETCH_NUM));
+								}
 							}
 						}
 					}
@@ -524,7 +525,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
             echo "&replyto=".Sanitize::encodeUrlParam($_GET['replyto']);
         }
         echo "\">\n";
-		echo '<input type="hidden" name="MAX_FILE_SIZE" value="10485760" />';
+		echo '<input type="hidden" name="MAX_FILE_SIZE" value="104857600" />';
 		if (isset($notice) && $notice!='') {
 			echo '<p>'.$notice.'</p>';
 		} else {
@@ -547,7 +548,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 					for ($i=0;$i<count($files)/2;$i++) {
 						echo '<input type="text" name="filedesc['.$i.']" value="'.Sanitize::encodeStringForDisplay($files[2*$i]).'" aria-label="'._('Description').'"/>';
 						// $_GET['modify'] will be sanitized by getuserfileurl().
-						echo '<a href="'.Sanitize::encodeStringForDisplay(getprivfileurl('ffiles/'.$_GET['modify'].'/'.$files[2*$i+1])).'" target="_blank">View</a> ';
+						echo '<a href="'.Sanitize::encodeStringForDisplay(getuserfileurl('ffiles/'.$_GET['modify'].'/'.$files[2*$i+1])).'" target="_blank">View</a> ';
 						echo '<label for="filedel['.$i.']">Delete?</label> <input type="checkbox" name="filedel['.$i.']" id="filedel['.$i.']" value="1"/><br/>';
 					}
 				}
@@ -763,7 +764,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			// if not teacher, do not allow deletion of post with replies
 			$stm = $DBH->prepare("SELECT id FROM imas_forum_posts WHERE parent=:parent");
 			$stm->execute(array(':parent'=>$toremove));
-			if ($stm->fetch(PDO::FETCH_NUM) !== false) {
+			if ($stm->rowCount()>0) {
 				$go = false;
 			}
 		}
@@ -831,7 +832,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 		if (!$isteacher) {
 			$stm = $DBH->prepare("SELECT id FROM imas_forum_posts WHERE parent=:parent");
 			$stm->execute(array(':parent'=>$toremove));
-			if ($stm->fetch(PDO::FETCH_NUM) !== false) {
+			if ($stm->rowCount()>0) {
 			echo "Someone has replied to this post, so you cannot remove it.  <a href=\"$returnurl\">Back</a>";
 				require_once "../footer.php";
 				exit;
@@ -842,7 +843,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
             if (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0) {
                 echo "$breadcrumbbase <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
             }   
-            if ($caller!='thread') {echo "<a href=\"thread.php?page=$page&cid=$cid&forum=$forumid" . ($typeqs ?? '') . "\">Forum Topics</a> &gt; ";}
+            if ($caller!='thread') {echo "<a href=\"thread.php?page=$page&cid=$cid&forum=$forumid\">Forum Topics</a> &gt; ";}
 			echo "<a href=\"$returnurl\">$returnname</a> &gt; Remove Post</div>";
 		}
 
@@ -967,7 +968,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
             if (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0) {
                 echo "$breadcrumbbase <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
             }   
-            if ($caller != 'thread') {echo "<a href=\"thread.php?page=$page&cid=$cid&forum=$forumid" . ($typeqs ?? '') . "\">Forum Topics</a> &gt; ";}
+            if ($caller != 'thread') {echo "<a href=\"thread.php?page=$page&cid=$cid&forum=$forumid\">Forum Topics</a> &gt; ";}
 			echo "<a href=\"$returnurl\">$returnname</a> &gt; Move Thread</div>";
 		}
 

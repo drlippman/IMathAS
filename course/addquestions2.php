@@ -6,7 +6,6 @@
 require_once "../init.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
-require_once "../includes/viddatautil.php";
 
 /*** pre-html data manipulation, including function code *******/
 
@@ -34,7 +33,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 	$cid = Sanitize::courseId($_GET['cid']);
 	$aid = Sanitize::onlyInt($_GET['aid']);
-	$stm = $DBH->prepare("SELECT courseid,ver,submitby,defpoints,name,intro,showhints,showwork,itemorder,displaymethod,defregens,defattempts,drilljson FROM imas_assessments WHERE id=?");
+	$stm = $DBH->prepare("SELECT courseid,ver,submitby,defpoints,name,intro,showhints,showwork,itemorder,displaymethod FROM imas_assessments WHERE id=?");
 	$stm->execute(array($aid));
 	$row = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($row === false || $row['courseid'] != $cid) {
@@ -54,19 +53,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $itemorder = $row['itemorder'];
 	$rawintro = $row['intro'];
     $row['showwork'] = ($row['showwork'] & 3);
-	$showtimewarning = ($row['defattempts'] > 1 || ($submitby=='by_question' && $row['defregens'] > 1));
-
-	$drillDispNames = array();
-	if ($displaymethod == 'drill' && !empty($row['drilljson'])) {
-		$drilljson = json_decode($row['drilljson'], true);
-		if (!empty($drilljson['dispnames']) && is_array($drilljson['dispnames'])) {
-			foreach ($drilljson['dispnames'] as $qkey => $dispname) {
-				// keys are "qn<id>", matching the pts/extracredit convention, so
-				// json_encode/JS never mistake this map for a numerically-indexed array
-				$drillDispNames[$qkey] = Sanitize::encodeStringForDisplay($dispname);
-			}
-		}
-	}
 
 	if (isset($_GET['grp'])) { $_SESSION['groupopt'.$aid] = Sanitize::onlyInt($_GET['grp']);}
 	if (isset($_GET['selfrom'])) {
@@ -92,19 +78,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				exit;
 			}
 		} else {
-			// keep only positive ints that correspond to existing questions
-			$checked = array_values(array_unique(array_filter(array_map('intval', (array) $_POST['nchecked']))));
-			if (count($checked) > 0) {
-				$stm = $DBH->prepare('SELECT id FROM imas_questionset WHERE deleted=0 AND id IN ('.Sanitize::generateQueryPlaceholders($checked).')');
-				$stm->execute($checked);
-				$validids = array_flip($stm->fetchAll(PDO::FETCH_COLUMN, 0));
-				$checked = array_values(array_filter($checked, function($v) use ($validids) { return isset($validids[$v]); }));
-			}
-			if (count($checked) == 0) {
-				header('Location: ' . $GLOBALS['basesiteurl'] . "/course/addquestions2.php?cid=$cid&aid=$aid&r=" .Sanitize::randomQueryStringParam());
-				exit;
-			}
-			$qids = [];
+			$checked = $_POST['nchecked'];
 			foreach ($checked as $qsetid) {
 				$query = "INSERT INTO imas_questions (assessmentid,points,attempts,penalty,questionsetid,showhints) ";
 				$query .= "VALUES (:assessmentid, :points, :attempts, :penalty, :questionsetid, :showhints);";
@@ -124,7 +98,34 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			} else {
 				$itemorder  = $row[0] . "," . implode(",",$qids);
 			}
-			$viddata = appendBlankVidSegments($row[0], count($checked), $row[1]);
+			$viddata = $row[1];
+			if ($viddata != '') {
+				$nextnum = 0;
+				if ($row[0]!='') {
+					foreach (explode(',', $row[0]) as $iv) {
+						if (strpos($iv,'|')!==false) {
+							$choose = explode('|', $iv);
+							$nextnum += $choose[0];
+						} else {
+							$nextnum++;
+						}
+					}
+				}
+				$numnew= count($checked);
+				$viddata = unserialize($viddata);
+				if (!isset($viddata[count($viddata)-1][1])) {
+					$finalseg = array_pop($viddata);
+				} else {
+					$finalseg = '';
+				}
+				for ($i=$nextnum;$i<$nextnum+$numnew;$i++) {
+					$viddata[] = array('','',$i);
+				}
+				if ($finalseg != '') {
+					$viddata[] = $finalseg;
+				}
+				$viddata = serialize($viddata);
+			}
 			$stm = $DBH->prepare("UPDATE imas_assessments SET itemorder=:itemorder,viddata=:viddata WHERE id=:id");
 			$stm->execute(array(':itemorder'=>$itemorder, ':viddata'=>$viddata, ':id'=>$aid));
 
@@ -246,17 +247,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			}
 			$query .= " WHERE id IN ($qidlist)";
 			$stm = $DBH->query($query);
-
-			// log
-			TeacherAuditLog::addTracking(
-				$cid,
-				"Assessment Settings Change",
-				$aid,
-				array(
-					'withdrawquestions'=>$qids,
-					'withdrawtype'=>$_POST['withdrawtype']
-				)
-			);
 
 			//get possible points if needed
 			if ($_POST['withdrawtype']=='full' || $_POST['withdrawtype']=='groupfull') {
@@ -390,24 +380,20 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 	$address = $GLOBALS['basesiteurl'] . "/course/$addassess?cid=$cid&aid=$aid";
 	$testqpage = ($courseUIver>1) ? 'testquestion2.php' : 'testquestion.php';
-	require_once "../includes/userprefs.php";
-	$qscolmask = getQsearchColMask('addq');
-	$placeinhead ="<script type=\"text/javascript\">
+	$placeinhead = "<script type=\"text/javascript\">
         var previewqaddr = '$imasroot/course/$testqpage?cid=$cid';
         var qsearchaddr = '$imasroot/course/qsearch.php?cid=$cid&aid=$aid';
         var aselectaddr = '$imasroot/course/assessselect.php?cid=$cid&aid=$aid';
         var qsettingsaddr = '$imasroot/course/embedmodquestiongrid2.php?cid=$cid&aid=$aid';
 		var addqaddr = '$address';
         var assessver = '$aver';
-        var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=101026\"></script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111026\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=032926\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111925\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=090226\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=012426\" type=\"text/css\" />";
     $placeinhead .= '<script>
         $(function() {
             if (window.top != window.self) {
@@ -485,8 +471,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     require_once '../includes/questionsearch.php';
     $search_parsed = parseSearchString($searchterms);
     $search_results = searchQuestions($search_parsed, $userid, $searchtype, $searchin, [
-        'existing' => $existingq,
-        'includelastmod' => ($qscolmask & 32) ? 1 : 0
+        'existing' => $existingq
     ]);
 }
 
@@ -510,6 +495,7 @@ if ($overwriteBody==1) {
         var curlibs = '<?php echo Sanitize::encodeStringForJavascript(implode(',',$searchin)); ?>';
         var cursearchtype = '<?php echo Sanitize::simpleString($searchtype); ?>';
 	</script>
+	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js"></script>
 
 	<div class="breadcrumb"><?php echo $curBreadcrumb ?></div>
 
@@ -582,7 +568,7 @@ if ($overwriteBody==1) {
 ?>
     <form id="curqform" method="post" action="addquestions2.php?modqs=true&aid=<?php echo $aid ?>&cid=<?php echo $cid ?>"
       <?php if (count($jsarr)==0) echo ' style="display:none;"'; ?>
-    ><div class="stickyonscroll">
+    >
 <?php
 		if (!$beentaken) {
 			/*
@@ -596,39 +582,24 @@ if ($overwriteBody==1) {
 ?>
 
 		<?php echo _('Check:') ?> <a href="#" onclick="return chkAllNone('curqform','checked[]',true)">All</a> <a href="#" onclick="return chkAllNone('curqform','checked[]',false)"><?php echo _('None') ?></a>
-		<?php
-			echo '<span class="dropdown">';
-			echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-			echo _('With Selected').'</a>';
-			echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">';
-			echo ' <li><a href="#" onclick="removeSelected();return false;">', _('Remove'), "</a></li>";
-			echo ' <li><a href="#" onclick="groupSelected();return false;">', _('Group'), "</a></li>";
-			echo ' <li><a href="#" onclick="if (confirm_textseg_dirty()) { modsettings();} return false;">',_('Change Settings'), "</a></li>";
-			echo '</ul></span>';
 
+		<?php echo _('With Selected:') ?> <button type="button" onclick="removeSelected()"><?php echo _('Remove'); ?></button>
+			<button type="button" onclick="groupSelected()" ><?php echo _('Group'); ?></button>
+            <button type="button" onclick="if (confirm_textseg_dirty()) { modsettings();}"><?php echo _("Change Settings"); ?></button>
+
+<?php
 		}
 ?>
 		<span id="submitnotice" class=noticetext></span>
-		</div>
 		<div id="curqtbl"></div>
 
 	</form>
-	<p><?php echo _('Assessment points total:') ?> <span id="pttotal"></span><br>
-	   <?php echo _('Estimated average time:') ?> <span id="avgtimetotal"></span> <?php echo _('min'); ?>. 
-		<span class="nowrap" data-tip="<?php echo Sanitize::encodeStringForDisplay(_('95th percentile: 95% of past students would take this long or less to complete 1 try at each question')) ?>">P<sub>95</sub>: <span id="p95timetotal"></span> <?php echo _('min'); ?>.</span>
-		<span id="avgtimemissing" class="small" style="display:none;"><br><em><?php echo _('Not all questions have time data yet, so this estimate will be inaccurate.');?></em></span>
-		<?php if ($showtimewarning) {
-			echo '<br><span class="small">'._('Your assessment allows multiple attempts or tries on questions, so keep in mind the estimate is for a single try at each question.').'</span>';
-		}?>
-		<br/>
-		
-	</p>
+	<p><?php echo _('Assessment points total:') ?> <span id="pttotal"></span></p>
 	<?php if (!empty($introconvertmsg)) {echo $introconvertmsg;}?>
 	<script>
 		var itemarray = <?php echo json_encode($jsarr, JSON_HEX_QUOT|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_INVALID_UTF8_IGNORE); ?>;
 		var beentaken = <?php echo ($beentaken) ? 1:0; ?>;
         var displaymethod = "<?php echo Sanitize::encodeStringForDisplay($displaymethod); ?>";
-        var drillDispNames = <?php echo count($drillDispNames) ? json_encode($drillDispNames, JSON_HEX_QUOT|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_INVALID_UTF8_IGNORE) : '{}'; ?>;
         var lastitemhash = "<?php echo md5($itemorder . $rawintro); ?>";
 		var useed = <?php echo Sanitize::onlyInt($_SESSION['userprefs']['useed']);?>;
 		//$(refreshTable);

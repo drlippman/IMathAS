@@ -11,7 +11,6 @@ import Print from './views/Print.vue';
 import FullPaged from './views/FullPaged.vue';
 const Videocued = () => import('./views/Videocued.vue');
 const Livepoll = () => import('./views/Livepoll.vue');
-const Drill = () => import('./views/Drill.vue');
 
 const router = createRouter({
   history: createWebHashHistory(
@@ -54,19 +53,6 @@ const router = createRouter({
       path: '/skip/:qn',
       name: 'skip',
       component: Skip,
-      beforeEnter: (to, from, next) => {
-        // if no active attempt, route to launch
-        if (store.inProgress) {
-          next();
-        } else {
-          next({ path: '/', replace: true });
-        }
-      }
-    },
-    {
-      path: '/drill/:qn?',
-      name: 'drill',
-      component: Drill,
       beforeEnter: (to, from, next) => {
         // if no active attempt, route to launch
         if (store.inProgress) {
@@ -235,12 +221,4 @@ router.beforeEach((to, from, next) => {
 router.afterEach((to, from) => {
   nextTick(window.sendLTIresizemsg);
 });
-// when the connection is lost or the attempt was claimed elsewhere, don't let
-// the page navigate; see ClaimOverlay
-router.beforeEach(() => {
-  if (store.claimLost || store.claimOffline) {
-    return false;
-  }
-});
-
 export default router;

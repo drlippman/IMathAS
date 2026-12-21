@@ -12,7 +12,6 @@ export const store = reactive({
   exitUrl: '',
   inTransit: false,
   saving: '',
-  scoreDirty: false,
   errorMsg: null,
   confirmObj: null,
   curAver: 0,
@@ -174,7 +173,6 @@ export const actions = {
 
         store.assessInfo.intro = response.intro;
         store.assessInfo.interquestion_text = response.interquestion_text;
-        store.assessInfo.resources = response.resources;
         if (callback) {
           nextTick(() => {
             callback();
@@ -254,7 +252,6 @@ export const actions = {
       !releaseonsave
     ) {
       store.saving = 'saved';
-      store.scoreDirty = false;
       if (exit) {
         window.location = window.exiturl;
       } else if (nextstu) {
@@ -291,7 +288,6 @@ export const actions = {
           return;
         }
         store.saving = 'saved';
-        store.scoreDirty = false;
 
         if (exit || nextstu) {
           store.scoreOverrides = {};
@@ -309,10 +305,6 @@ export const actions = {
         // can tell if we change anything
         for (const key in store.scoreOverrides) {
           if (key === 'gen') {
-            if (String(store.scoreOverrides.gen).trim().toLowerCase() === 'x') {
-              // "x" excuses the assessment rather than setting an override
-              continue;
-            }
             if (store.scoreOverrides.gen === '') {
               delete store.assessInfo.scoreoverride;
             } else {
@@ -362,9 +354,6 @@ export const actions = {
           }
         }
 
-        if (response.hasOwnProperty('assess_excused')) {
-          store.assessInfo.assess_excused = response.assess_excused;
-        }
         store.assessInfo.gbscore = response.gbscore;
         store.assessInfo.scored_version = response.scored_version;
         // Update question scored version
@@ -402,47 +391,6 @@ export const actions = {
     store.clearAttempts.type = 'practiceview';
     this.clearAttempt(true);
   },
-  unexcuse () {
-    if (store.inTransit) {
-      window.setTimeout(() => this.unexcuse(), 20);
-      return;
-    }
-    const qs = store.queryString;
-    store.inTransit = true;
-    store.saving = 'saving';
-    store.errorMsg = null;
-    const data = new FormData();
-    data.append('scores', '{}');
-    data.append('feedback', '{}');
-    data.append('practice', 0);
-    data.append('unexcuse', 1);
-    window.$.ajax({
-      url: store.APIbase + 'gbsave.php' + qs,
-      type: 'POST',
-      dataType: 'json',
-      data: data,
-      processData: false,
-      contentType: false,
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
-      .done(response => {
-        if (response.hasOwnProperty('error')) {
-          this.handleError(response.error);
-          return;
-        }
-        store.saving = 'saved';
-        store.assessInfo.assess_excused = 0;
-      })
-      .fail(response => {
-        this.handleError('send_fail');
-      })
-      .always(response => {
-        store.inTransit = false;
-      });
-  },
   setManualRelease (val) {
     if (store.inTransit) {
       window.setTimeout(() => this.setManualRelease(val), 20);
@@ -475,7 +423,6 @@ export const actions = {
           return;
         }
         store.saving = 'saved';
-        store.scoreDirty = false;
         store.assessInfo.manual_released = val;
       })
       .fail(response => {
@@ -691,7 +638,6 @@ export const actions = {
       }
     }
     store.saving = '';
-    store.scoreDirty = true;
   },
   setFeedback (qn, feedback) {
     // get current assess and question versions

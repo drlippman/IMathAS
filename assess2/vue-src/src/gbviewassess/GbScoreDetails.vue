@@ -15,44 +15,37 @@
     </menu-button>
     <div v-if="canedit || (qdata.hasOwnProperty('score') && qdata.score !== 'N/A')">
       {{ $t('gradebook-score') }}:
-      <span v-if="!canedit">
-        {{ qdata.score }}/{{ qdata.points_possible }}
-      </span>
-      <span v-if="canedit || partPoss.length > 1">
-        <span v-if="!canedit"> ( </span>
-        <span
-          v-for="(poss,i) in partPoss"
-          :key="i"
+      <span
+        v-for="(poss,i) in partPoss"
+        :key="i"
+      >
+        <input
+          v-if="canedit && !isPractice"
+          type="text"
+          size="4"
+          :id="'scorebox' + qn + (partPoss.length > 1 ? '-' + i : '')"
+          pattern="N\/A|\d*\.?\d*"
+          v-model="curScores[i]"
+          :aria-label="$t('gradebook-score') + (partPoss.length > 1 ? ' ' + $t('gradebook-part_n', {n:i+1}) : '')"
+          @input="updateScore(i, $event)"
+          @keyup.enter="$emit('submitform')"
+        /><span v-else>{{ curScores[i] }}</span>/{{ poss }}
+        <button
+          v-if="canedit && !isPractice && qdata.rubric > 0"
+          class="plain nopad"
+          @click="showRubric(i)"
         >
-          <input
-            v-if="canedit && !isPractice"
-            type="text"
-            size="4"
-            :id="'scorebox' + qn + (partPoss.length > 1 ? '-' + i : '')"
-            pattern="N\/A|\d*\.?\d*"
-            v-model="curScores[i]"
-            :aria-label="$t('gradebook-score') + (partPoss.length > 1 ? ' ' + $t('gradebook-part_n', {n:i+1}) : '')"
-            @input="updateScore(i, $event)"
-            @keyup.enter="$emit('submitform')"
-          /><span v-else>{{ curScores[i] }}</span>/{{ poss }}
-          <button
-            v-if="canedit && !isPractice && qdata.rubric > 0"
-            class="plain nopad"
-            @click="showRubric(i)"
-          >
-            <icons name="clipboard" alt="icons-rubric" size="small" />
-          </button>
-          <button
-            v-if="canedit && !isPractice && qdata.rubric > 0"
-            style="display:none"
-            class="plain nopad rubriclink"
-            @click="showRubric(i)"
-            :id="'rublink-scorebox' + qn + (partPoss.length > 1 ? '-' + i : '')"
-          >
-            <icons name="clipboard" alt="icons-rubric" size="small" />
-          </button>
-        </span>
-        <span v-if="!canedit">)</span>
+          <icons name="clipboard" alt="icons-rubric" size="small" />
+        </button>
+        <button
+          v-if="canedit && !isPractice && qdata.rubric > 0"
+          style="display:none"
+          class="plain nopad rubriclink"
+          @click="showRubric(i)"
+          :id="'rublink-scorebox' + qn + (partPoss.length > 1 ? '-' + i : '')"
+        >
+          <icons name="clipboard" alt="icons-rubric" size="small" />
+        </button>
       </span>
       <button
         v-if="canedit && !isPractice"
@@ -98,9 +91,6 @@
         {{ $t('gradebook-lastchange') }}
         {{ qdata.lastchange }}.
       </span>
-      <span v-if="qdata.showwork > 0">
-        {{ $t('gradebook-workon') }}.
-      </span>
       <button
         v-if="maxTry > 1"
         type="button"
@@ -131,7 +121,6 @@
       :tries="qdata.other_tries"
       type="tries"
       :qn="qn"
-      :partcnt="qdata.answeights.length"
     />
     <gb-penalties
       v-if="showPenalties"
@@ -144,7 +133,6 @@
       type="autosave"
       :submitby="submitby"
       :qn="qn"
-      :partcnt="qdata.answeights.length"
     />
     <div v-if="showfull && qHelps.length > 0">
       {{ $t('gradebook-had_help') }}:

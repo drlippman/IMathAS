@@ -3,7 +3,6 @@
 //(c) 2014 David Lippman
 
 /*** master php includes *******/
-$init_csrfp_scope = 'question';
 require_once "../init.php";
 
 
@@ -43,7 +42,6 @@ if ($line === false) {
 }
 
 function getQuestions($line) {
-	global $qn;
 	$ioquestions = explode(",",$line['itemorder']);
 	$questions = array();
 	foreach($ioquestions as $k=>$q) {
@@ -108,14 +106,14 @@ function getQuestions($line) {
                 }
                 $lastgroupq = $breakq - $shift;
                 shuffle($thisgroup);
-                $newqout = array_merge($newqout, array_values($thisgroup));
+                $newqout = array_merge($newqout, $thisgroup);
             }
             $thisgroup = [];
             for ($i=$lastgroupq;$i < count($questions); $i++) {
                 $thisgroup[] = $questions[$i];
             }
             shuffle($thisgroup);
-            $questions = array_merge($newqout, array_values($thisgroup));
+            $qout = array_merge($newqout, $thisgroup);
           } else {
             shuffle($questions);
           }
@@ -127,13 +125,7 @@ function getQuestions($line) {
         array_push($questions, $lastq);
     }
 
-	$filtered = [];
-	foreach ($questions as $q) {
-		if (!empty($qn[$q])) {
-			$filtered[] = $q;
-		}
-	}
-	return $filtered;
+	return $questions;
 }
 
 $fixedn = array();
@@ -186,38 +178,38 @@ if ($overwriteBody==1) {
     if (empty($_COOKIE['fromltimenu'])) {
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
-	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">"._('Add/Remove Questions')."</a> ";
-	echo "&gt; "._('Print Test')."</div>\n";
+	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">Add/Remove Questions</a> ";
+	echo "&gt; Print Test</div>\n";
 
     echo '<div class="cpmid">';
     if ($courseUIver == 1) {
-        echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Generate for in-browser printing').'</a> | ';
+        echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for in-browser printing</a> | ';
     }
-    echo '<a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Generate for cut-and-paste').'</a></div>';
+    echo '<a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for cut-and-paste</a></div>';
 
 	echo "<h1>"._('Generate Word Version')."</h1>";
 
   echo '<h2>'.Sanitize::encodeStringForDisplay($line['name']).'</h2>';
 
-	echo '<p>'._('This page will help you create a copy of this assessment as a Word 2007+ file that you can then edit for printing.').'</p>';
+	echo '<p>This page will help you create a copy of this assessment as a Word 2007+ file that you can then edit for printing.</p>';
 
 	echo "<form method=\"post\" action=\"printlayoutword.php?cid=$cid&aid=$aid&from=$from\" class=\"nolimit\">\n";
-	echo '<label class="form" for="versions">'._('Number of different versions to generate:').'</label><span class="formright"><input type=text name=versions id=versions value="1" size="3"></span><br class="form"/>';
-	echo '<span class="form" id="formatlbl">'._('Format?').'</span><span class="formright" role="radiogroup" aria-labelledby="formatlbl"><label><input type="radio" name="format" value="trad" checked="checked" /> '._('Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3.').'</label><br/>';
-	echo '<label><input type="radio" name="format" value="trad2" /> '._('Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3, but repick questions from question pools on each version, and reshuffle questions (if enabled in assessment settings) on each version.').'</label><br/>';
-	echo '<label><input type="radio" name="format" value="inter"/> '._('Multiple forms grouped by question - 1a 1b 2a 2b').'</label></span><br class="form"/>';
-	echo '<span class="form" id="keyslbl">'._('Generate answer keys?').'</span><span class="formright" role="radiogroup" aria-labelledby="keyslbl"> <label><input type=radio name=keys value=1 checked=1>'._('Yes').'</label> <label><input type=radio name=keys value=0>'._('No').'</label></span><br class="form"/>';
-	echo '<label class="form" for="qsep">'._('Question separator:').'</label><span class="formright"><input type=text name="qsep" id="qsep" value="" /></span><br class="form"/>';
-	echo '<label class="form" for="vsep">'._('Version separator:').'</label><span class="formright"><input type=text name="vsep" id="vsep" value="+++++++++++++++" aria-describedby="vsephelp" /> <span id="vsephelp">'._('Use PAGEBREAK for a page break').'</span></span><br class="form"/>';
-	echo '<label class="form" for="showqn">'._('Include question numbers:').'</label><span class="formright"><input type="checkbox" name="showqn" id="showqn" checked="checked" /> </span><br class="form"/>';
-	echo '<label class="form" for="showpts">'._('Include point values:').'</label><span class="formright"><input type="checkbox" name="showpts" id="showpts" checked="checked" /> </span><br class="form"/>';
-	echo '<label class="form" for="hidetxtboxes">'._('Hide text entry lines?').'</label><span class="formright"><input type=checkbox name=hidetxtboxes id=hidetxtboxes checked="checked" ></span><br class="form"/>';
-	echo '<label class="form" for="showtexts">'._('Include between-question text?').'</label><span class="formright"><input type=checkbox name=showtexts id=showtexts ></span><br class="form"/>';
-	echo '<label class="form" for="detsoln">'._('Include detailed solutions?').'</label><span class="formright"><input type=checkbox name=detsoln id=detsoln ></span><br class="form"/>';
+	echo '<span class="form">Number of different versions to generate:</span><span class="formright"><input type=text name=versions value="1" size="3"></span><br class="form"/>';
+	echo '<span class="form">Format?</span><span class="formright"><input type="radio" name="format" value="trad" checked="checked" /> Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3.<br/>';
+	echo '<input type="radio" name="format" value="trad2" /> Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3, but repick questions from question pools on each version, and reshuffle questions (if enabled in assessment settings) on each version.<br/>';
+	echo '<input type="radio" name="format" value="inter"/> Multiple forms grouped by question - 1a 1b 2a 2b</span><br class="form"/>';
+	echo '<span class="form">Generate answer keys?</span><span class="formright"> <input type=radio name=keys value=1 checked=1>Yes <input type=radio name=keys value=0>No</span><br class="form"/>';
+	echo '<span class="form">Question separator:</span><span class="formright"><input type=text name="qsep" value="" /></span><br class="form"/>';
+	echo '<span class="form">Version separator:</span><span class="formright"><input type=text name="vsep" value="+++++++++++++++" /> Use PAGEBREAK for a page break</span><br class="form"/>';
+	echo '<span class="form">Include question numbers and point values:</span><span class="formright"><input type="checkbox" name="showqn" checked="checked" /> </span><br class="form"/>';
+	echo '<span class="form">Hide text entry lines?</span><span class="formright"><input type=checkbox name=hidetxtboxes checked="checked" ></span><br class="form"/>';
+	echo '<span class="form">Include between-question text?</span><span class="formright"><input type=checkbox name=showtexts ></span><br class="form"/>';
+	echo '<span class="form">Include detailed solutions?</span><span class="formright"><input type=checkbox name=detsoln ></span><br class="form"/>';
 
-	echo '<p>'._('NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.').'</p>';
+	echo '<p>NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, ';
+	echo 'select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.</p>';
 
-	echo '<div class="submit"><input type="submit" value="'._('Continue').'"/></div></form>';
+	echo '<div class="submit"><input type="submit" value="Continue"/></div></form>';
 
 
 } else {
@@ -317,8 +309,8 @@ if ($overwriteBody==1) {
 
 			for ($i=0; $i<$numq; $i++) {
                 if ($i>0) { $out .= '<p>'.$_REQUEST['qsep'].'</p>';}
-                if (!empty($_REQUEST['showtexts']) && !empty($line['texts'])) {
-                    foreach ($line['texts'] as $k=>$v) {
+                if (!empty($_REQUEST['showtexts'])) {
+                    foreach ($texts as $k=>$v) {
                         if ($v['displayBefore'] == $i) {
                             if (!empty($v['ispage']) && !empty($v['pagetitle'])) {
                                 $out .= '<p><b>'.printfilter(filter(Sanitize::encodeStringForDisplay(html_entity_decode($v['pagetitle'])))).'</b></p>';
@@ -328,14 +320,14 @@ if ($overwriteBody==1) {
                     }
                 }
 				if ($courseUIver > 1) {
-					list($newout,$sa[$j][$i],$detsol[$j][$i]) = printq2($i,$qn[$questions[$i]],$seeds[$i],$points[$questions[$i]],isset($_REQUEST['showqn']),isset($_REQUEST['showpts']));
+					list($newout,$sa[$j][$i],$detsol[$j][$i]) = printq2($i,$qn[$questions[$i]],$seeds[$i],$points[$questions[$i]],isset($_REQUEST['showqn']));
 				} else {
-					list($newout,$sa[$j][$i]) = printq($i,$qn[$questions[$i]],$seeds[$i],$points[$questions[$i]],isset($_REQUEST['showqn']),isset($_REQUEST['showpts']));
+					list($newout,$sa[$j][$i]) = printq($i,$qn[$questions[$i]],$seeds[$i],$points[$questions[$i]],isset($_REQUEST['showqn']));
 				}
 				$out .= $newout;
 			}
-			if (!empty($_REQUEST['showtexts']) && !empty($line['texts'])) {
-				foreach ($line['texts'] as $k=>$v) {
+			if (!empty($_REQUEST['showtexts'])) {
+				foreach ($texts as $k=>$v) {
 					if ($v['displayBefore'] >= $numq) {
 						if (!empty($v['ispage']) && !empty($v['pagetitle'])) {
 							$out .= '<p><b>'.printfilter(filter(Sanitize::encodeStringForDisplay(html_entity_decode($v['pagetitle'])))).'</b></p>';
@@ -393,8 +385,8 @@ if ($overwriteBody==1) {
 		$out .= "</div>\n";
 		for ($i=0; $i<$numq; $i++) {
             if ($i>0) { $out .= '<p>'.$_REQUEST['qsep'].'</p>';}
-            if (!empty($_REQUEST['showtexts']) && !empty($line['texts'])) {
-                foreach ($line['texts'] as $k=>$v) {
+            if (!empty($_REQUEST['showtexts'])) {
+                foreach ($texts as $k=>$v) {
                     if ($v['displayBefore'] == $i) {
                         if (!empty($v['ispage']) && !empty($v['pagetitle'])) {
                             $out .= '<p><b>'.printfilter(filter(Sanitize::encodeStringForDisplay(html_entity_decode($v['pagetitle'])))).'</b></p>';
@@ -406,9 +398,9 @@ if ($overwriteBody==1) {
 			for ($j=0; $j<$copies;$j++) {
 				if ($j>0) { $out .= '<p>'.$_REQUEST['qsep'].'</p>';}
 				if ($courseUIver > 1) {
-					list($newout,$sa[],$detsol[]) = printq2($i,$qn[$questions[$i]],$seeds[$j][$i],$points[$questions[$i]],isset($_REQUEST['showqn']),isset($_REQUEST['showpts']));
+					list($newout,$sa[],$detsol[]) = printq2($i,$qn[$questions[$i]],$seeds[$j][$i],$points[$questions[$i]],isset($_REQUEST['showqn']));
 				} else {
-				list($newout,$sa[]) = printq($i,$qn[$questions[$i]],$seeds[$j][$i],$points[$questions[$i]],isset($_REQUEST['showqn']),isset($_REQUEST['showpts']));
+				list($newout,$sa[]) = printq($i,$qn[$questions[$i]],$seeds[$j][$i],$points[$questions[$i]],isset($_REQUEST['showqn']));
 				}
 				$out .= $newout;
 			}
@@ -456,93 +448,27 @@ if ($overwriteBody==1) {
 
 	require_once "../header.php";
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	echo "&gt; "._('Print Test')."</div>\n";
+	echo "&gt; Print Test</div>\n";
 
    	echo '<div class="cpmid">';
     if ($courseUIver == 1) {
-        echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Generate for in-browser printing').'</a> | ';
+        echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for in-browser printing</a> | ';
     }
-    echo '<a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Generate for cut-and-paste').'</a></div>';
+    echo '<a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for cut-and-paste</a></div>';
 
 
 	echo "<h1>"._('Generate Word Version')."</h1>";
 	echo '<p>'._('Assessment is prepared, and ready for conversion').'.</p>';
-	echo '<p>'._('NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.').'</p>';
+	echo '<p>NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, ';
+	echo 'select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.</p>';
 	echo '<form id="theform" method="post" action="'.$pandocurl.'/html2docx.php">';
 	echo '<p><label><input type="checkbox" name="darkgrid"> '._('Darken graph grid lines').'</label><br/>';
-	echo '<label><input type="checkbox" name="usesvg" id="usesvg" checked="checked"> '._('Use scalable (SVG) graphs. Higher quality, but requires a recent version of Word.').'</label><br/>';
-	echo '<label id="doubleimgslbl" style="display:none"><input type="checkbox" name="doubleimgs"> '._('Double image sizes').'</label></p>';
+	echo '<label><input type="checkbox" name="doubleimgs"> '._('Double image sizes').'</label></p>';
 
 	echo '<p><input type="submit" value="'._("Convert to Word").'"/> ';
 	echo '<a href="printlayoutword.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Change print settings').'</a></p>';
 	echo '<textarea name="html" style="visibility:hidden">'.Sanitize::encodeStringForDisplay($out).'</textarea>';
 	echo '</form>';
-	?>
-	<script>
-	// If SVG is selected, render the asciisvg <embed> graphs in the browser,
-	// and replace them in the html with the generated svg (as data-URI images)
-	// before the form is posted to the pandoc server.
-	function embedsToSVG(html, darkgrid) {
-		var wrap = document.createElement('div');
-		wrap.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden';
-		document.body.appendChild(wrap);
-		wrap.innerHTML = html.replace(/^[\s\S]*?<body[^>]*>/i, '').replace(/<\/body>[\s\S]*$/i, '');
-		try {
-			if (typeof window.drawPics === 'function') {
-				window.drawPics(wrap);
-			}
-			var embeds = wrap.querySelectorAll('embed');
-			for (var i = 0; i < embeds.length; i++) {
-				var emb = embeds[i];
-				var id = emb.id.replace(/-embed$/, '');
-				var svg = null;
-				var cands = wrap.querySelectorAll('svg');
-				for (var j = 0; j < cands.length; j++) {
-					if (cands[j].id === id) { svg = cands[j]; break; }
-				}
-				if (svg === null) { continue; }
-				// remove interactive/screen-reader extras
-				var junk = svg.querySelectorAll('#magglass1,#magglass2,#magglass3,#pointerpos');
-				for (var k = 0; k < junk.length; k++) { junk[k].remove(); }
-				var sr = wrap.querySelector('[id="' + id + '-srlabel"]');
-				if (sr) { sr.remove(); }
-				var w = svg.getAttribute('width'), h = svg.getAttribute('height');
-				svg.removeAttribute('style');
-				svg.removeAttribute('aria-hidden');
-				var xml = new XMLSerializer().serializeToString(svg);
-				if (darkgrid) { xml = xml.replace(/stroke="#757575"/gi, 'stroke="#646464"'); }
-				var img = document.createElement('img');
-				img.setAttribute('src', 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(xml))));
-				if (w) { img.setAttribute('width', w); }
-				if (h) { img.setAttribute('height', h); }
-				img.setAttribute('alt', emb.getAttribute('alt') || svg.getAttribute('alt') || 'Graph');
-				img.setAttribute('style', 'vertical-align: middle;');
-				svg.remove();
-				emb.parentNode.replaceChild(img, emb);
-			}
-			return '<!DOCTYPE html><html><body>' + wrap.innerHTML + '</body></html>';
-		} finally {
-			wrap.remove();
-		}
-	}
-	function toggleDoubleImgs() {
-		document.getElementById('doubleimgslbl').style.display = document.getElementById('usesvg').checked ? 'none' : '';
-	}
-	document.getElementById('usesvg').addEventListener('change', toggleDoubleImgs);
-	toggleDoubleImgs();
-	document.getElementById('theform').addEventListener('submit', function(e) {
-		var ta = this.elements['html'];
-		if (!document.getElementById('usesvg').checked || ta.dataset.svgdone) { return; }
-		try {
-			ta.value = embedsToSVG(ta.value, this.elements['darkgrid'].checked);
-			ta.dataset.svgdone = 1;
-		} catch (err) {
-			console.log(err);
-			document.getElementById('usesvg').checked = false; toggleDoubleImgs();
-		}
-	});
-	</script>
-	<?php
 
 	/*
 
@@ -585,7 +511,7 @@ if ($overwriteBody==1) {
 	exit;
 }
 
-function printq2($qn,$qsetid,$seed,$pts,$showqn,$showpts) {
+function printq2($qn,$qsetid,$seed,$pts,$showpts) {
 	global $a2,$isfinal,$imasroot,$urlmode;
 	$state = array(
 		'seeds' => array($qn => $seed),
@@ -601,11 +527,8 @@ function printq2($qn,$qsetid,$seed,$pts,$showqn,$showpts) {
 	} else {
 		$retstrout .= "<div class=m id=\"trq$qn\">\n";
 	}
-	if ($showqn) {
-		$retstrout .= ($qn+1).'. ';
-	}
 	if ($showpts) {
-		$retstrout .= '('.$pts.' pts) ';
+		$retstrout .= ($qn+1).'. ('.$pts.' pts) ';
 	}
 	$retstrout .= "<div>\n";
 	$retstrout .= printfilter($res['html']) . '</div>';
@@ -614,7 +537,7 @@ function printq2($qn,$qsetid,$seed,$pts,$showqn,$showpts) {
 	return array($retstrout, $res['jsparams']['ans'], (($res['solnopts']&5)==5)?$res['soln']:'');
 }
 
-function printq($qn,$qsetid,$seed,$pts,$showqn,$showpts) {
+function printq($qn,$qsetid,$seed,$pts,$showpts) {
 	global $RND,$DBH,$isfinal,$imasroot,$urlmode;
 	$RND->srand($seed);
 	$stm = $DBH->prepare("SELECT qtype,control,qcontrol,qtext,answer,hasimg FROM imas_questionset WHERE id=:id");
@@ -729,15 +652,12 @@ function printq($qn,$qsetid,$seed,$pts,$showqn,$showpts) {
 	} else {
 		$retstrout .= "<div class=m id=\"trq$qn\">\n";
 	}
-	if ($showqn) {
-		$retstrout .= ($qn+1).'. ';
-	}
 	if ($showpts) {
-		$retstrout .= '('.$pts.' pts) ';
+		$retstrout .= ($qn+1).'. ('.$pts.' pts) ';
 	}
 	$retstrout .= "<div>\n";
 	//$retstrout .= $toevalqtext;
-	eval(qtextEvalCode('evaledqtext', $toevalqtxt));
+	eval("\$evaledqtext = \"$toevalqtxt\";");
   // fix [AB] fields
   if (strpos($evaledqtext,'[AB')!==false) {
 		if (is_array($answerbox)) {

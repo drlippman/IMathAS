@@ -22,7 +22,7 @@ if (isset($CFG['hooks']['init'])) {
 	require_once $CFG['hooks']['init'];
 }
 
-$lastvueupdate = '20261029';
+$lastvueupdate = '20260426';
 
 // setup session stuff
 if (!function_exists('disallowsSameSiteNone')) {
@@ -51,9 +51,7 @@ function disallowsSameSiteNone () {
 }
 }
 if (isset($sessionpath)) { session_save_path($sessionpath);}
-// don't accept client-supplied session ids that don't exist server-side
-ini_set('session.use_strict_mode', 1);
-ini_set('session.gc_maxlifetime',$CFG['GEN']['sessionmaxlife'] ?? 432000);
+ini_set('session.gc_maxlifetime', $CFG['GEN']['sessionmaxlife'] ?? 432000);
 if (isset($CFG['GEN']['gc_divisor'])) {
     ini_set('session.gc_divisor', $CFG['GEN']['gc_divisor']);
 }
@@ -130,18 +128,6 @@ if (!isset($use_local_sessions)) {
 }
 
 $staticroot = $imasroot;
-
-// set CORS headers if running on localhost
-if ($_SERVER['HTTP_HOST'] == 'localhost') {
-  // to help with development, while vue runs on 8080
-  // be sure to disable csrfp for vue dev
-  if (!empty($CFG['assess2-use-vue-dev'])) {
-    header('Access-Control-Allow-Origin: '. $CFG['assess2-use-vue-dev-address']);
-  }
-  header("Access-Control-Allow-Credentials: true");
-  header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
-  header("Access-Control-Allow-Headers: Origin");
-}
 
 // Load validate.php?
 if (!isset($init_skip_validate) || (isset($init_skip_validate) && false == $init_skip_validate)) {

@@ -21,9 +21,7 @@ function toggleeditor(el) {
 		});
 		qtextbox.value = qtextbox.value.replace(/\n\n/g, "<br/><br/>");
 
-		initeditor("exact", el, false, false, null, {
-			extended_valid_elements : 'iframe[src|width|height|name|align|allowfullscreen|frameborder|style|class],param[name|value],@[sscr],asvg[sscr|src|type|style|alt],a[href|target|class|onclick],button[class|onclick|type],script[src|type|async|defer],style[type]'
-		});
+		initeditor("exact", el);
 		if (el == "qtext") {
 			editoron = 1;
 		} else if (el == "solution") {
@@ -109,9 +107,9 @@ function checklicense() {
 	var warn = "";
 	if (originallicense > -1) {
 		if (originallicense == 0 && lic != 0) {
-			warn = _('If the original question contained copyrighted material, you should not change the license unless you have removed all the copyrighted material');
+			warn = "'._('If the original question contained copyrighted material, you should not change the license unless you have removed all the copyrighted material').'";
 		} else if ((originallicense == 1 || originallicense == 3 || originallicense == 4) && lic != originallicense) {
-			warn = _('The original license REQUIRES that all derivative versions be kept under the same license. You should only be changing the license if you are the creator of this questions and all questions it was derived from');
+			warn = "'._('The original license REQUIRES that all derivative versions be kept under the same license. You should only be changing the license if you are the creator of this questions and all questions it was derived from').'";
 		}
 	}
 	$("#licensewarn").html("<br/>" + warn);
@@ -278,7 +276,7 @@ if (FormData){ // Only allow quicksave if FormData object exists
 				// Change form action url and testing address
 				if (formAction.indexOf("moddataset.php") > -1) {
 					quickSaveQuestion.url = formAction;
-					quickSaveQuestion.testAddr = basetestaddr + parseInt(res.id)
+					quickSaveQuestion.testAddr = basetestaddr + res.id
 				} else {
 					quickSaveQuestion.errorFunc();
 				}
@@ -309,24 +307,11 @@ if (FormData){ // Only allow quicksave if FormData object exists
 					for (id in images.vars){
 						imgCount++;
 						$("#imgList").append(
-							$("<li>").append(
-								$("<label>").append(
-									document.createTextNode("Variable: "),
-									$("<input>").attr({type: "text", name: "imgvar-"+id, size: "10"}).val("$"+images.vars[id])
-								),
-								document.createTextNode(" "),
-								$("<a>").attr({href: res.imgUrlBase + images.files[id], target: "_blank"}).text("View"),
-								document.createTextNode(" "),
-								$("<label>").append(
-									document.createTextNode("Description: "),
-									$("<textarea>").attr({rows: 1, cols: 30, name: "imgalt-"+id}).val(images.alttext[id])
-								),
-								document.createTextNode(" "),
-								$("<label>").append(
-									$("<input>").attr({type: "checkbox", name: "delimg-"+id}),
-									document.createTextNode(" Delete?")
-								)
-							)
+							"<li><label>Variable: <input type='text' name='imgvar-" + id + "' value='$" + images.vars[id] + "' size='10' /></label>" +
+							" <a href='" + res.imgUrlBase + images.files[id] + "' target='_blank'>View</a>" +
+							" <label>Description: <textarea rows=1 cols=30 name='imgalt-" + id + "'>" + images.alttext[id] + "</textarea></label>" +
+							" <label><input type='checkbox' name='delimg-" + id + "'/> Delete?</label>" +
+							"</li>"
 						);
 					}
 				} else { // No uploads/deletes: still count number of images
@@ -340,19 +325,10 @@ if (FormData){ // Only allow quicksave if FormData object exists
 				if (res.extref.length>0) {
 					$("#helpbtnlist").html('');
 					for (var i=0;i<res.extref.length;i++) {
-						var ref = res.extref[i];
-						var $li = $("<li>").append(document.createTextNode("Type: "+ref[0]+", URL: "));
-						$("<a>").attr("href", ref[1]).text(ref[1]).appendTo($li);
-						$li.append(document.createTextNode(". "));
-						if (ref[2]) {
-							$li.append(document.createTextNode(_("Description")+": "+ref[2]+". "));
-						}
-						var $label = $("<label>").append(
-							$("<input>").attr({type: "checkbox", name: "delhelp-"+i}),
-							document.createTextNode(_("Delete?"))
-						);
-						$li.append($label);
-						$("#helpbtnlist").append($li);
+						$("#helpbtnlist").append("<li>Type: "+res.extref[i][0] +
+                            ", URL: <a href='"+res.extref[i][1]+"'>"+res.extref[i][1]+"</a>. " +
+                            ((res.extref[i][2]) ? (_("Description")+": "+res.extref[i][2]+". "):"") +
+							"<label><input type=\"checkbox\" name=\"delhelp-"+i+"\"/>" + _("Delete?") + "</label></li>");
 					}
 					$("#helpbtnwrap").removeClass("hidden");
 				} else {

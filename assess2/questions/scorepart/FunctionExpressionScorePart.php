@@ -31,8 +31,8 @@ class FunctionExpressionScorePart implements ScorePart
 
         $defaultreltol = .0015;
 
-        $optionkeys = ['overridescore', 'answer', 'reltolerance', 'abstolerance', 'answerformat',
-            'variables', 'domain', 'ansprompt', 'formatfeedbackon', 'scoremethod'];
+        $optionkeys = ['answer', 'reltolerance', 'abstolerance', 'answerformat',
+            'variables', 'domain', 'ansprompt', 'formatfeedbackon'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
         }
@@ -62,9 +62,6 @@ class FunctionExpressionScorePart implements ScorePart
         }
 
         $scorePartResult->setLastAnswerAsGiven($givenans);
-        if (isset($overridescore) && is_numeric($overridescore)) {
-            return $scorePartResult;
-        }
 
         $correct = true;
 
@@ -530,9 +527,6 @@ class FunctionExpressionScorePart implements ScorePart
                 $score -= (count($givenanslist) - count($answerlist))/(count($givenanslist) + count($answerlist));
             }
             $scorePartResult->setRawScore($score);
-            if ($score < .99 && $scoremethod == 'allornothing') {
-                $scorePartResult->setRawScore(0);
-            }
             return $scorePartResult;
         } else if (count($correctscores) > 0) {
             $scorePartResult->setRawScore($correctscores[0]);

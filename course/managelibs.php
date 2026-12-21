@@ -55,7 +55,8 @@ if ($myrights<20) {
 	$curBreadcrumb = "<a href=\"../index.php\">Home</a>";
 	if ($isadmin || $isgrpadmin) {
 		$curBreadcrumb .= " &gt; <a href=\"../admin/admin2.php\">Admin</a> ";
-	} else if ($cid!=0) {
+	}
+	if ($cid!=0) {
 		$curBreadcrumb .= " &gt; <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 	}
 
@@ -433,7 +434,7 @@ if ($myrights<20) {
 				$_POST['name'] = str_replace(array(',','\\"','\\\'','~'),"",$_POST['name']);
 				$stm = $DBH->prepare("SELECT * FROM imas_libraries WHERE name=:name AND parent=:parent");
 				$stm->execute(array(':name'=>$_POST['name'], ':parent'=>$_POST['parentlib']));
-				if ($stm->fetch() !== false) {
+				if ($stm->rowCount()>0) {
 					$overwriteBody =1;
 					$body = "Library already exists by that name with this parent.\n";
 					$body .= "<p><a href=\"managelibs.php?cid=$cid&modify=new\">Try Again</a></p>\n";
@@ -572,8 +573,8 @@ if ($myrights<20) {
 	}
 }
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/accessibletree.js?v=072126\"></script>\n";
-$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=072126" type="text/css" />';
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/accessibletree.js\"></script>\n";
+$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css" type="text/css" />';
 
 /******* begin html output ********/
 require_once "../header.php";

@@ -33,11 +33,11 @@ if (!isset($_POST['aid']) || !isset($_POST['uid'])) {
   }
 	$stm = $DBH->prepare($query);
 	$stm->execute(array(':aid'=>$aid, ':uid'=>$uid));
-	$results = $stm->fetch(PDO::FETCH_ASSOC);
-	if ($results === false) {
+	if ($stm->rowCount()==0) {
 		echo "No record found";
 		exit;
 	}
+	$results = $stm->fetch(PDO::FETCH_ASSOC);
 
 	if ($ver == 1) {
 		$results['scores'] = getpts($results['scores']);
@@ -51,16 +51,14 @@ if (!isset($_POST['aid']) || !isset($_POST['uid'])) {
 			$keyparts = explode('_',$ltikey);
 			$stm = $DBH->prepare("SELECT ltisecret FROM imas_courses WHERE id=:id");
 			$stm->execute(array(':id'=>$keyparts[1]));
-			$secretcol = $stm->fetchColumn(0);
-			if ($secretcol !== false) {
-				$secret = $secretcol;
+			if ($stm->rowCount()>0) {
+				$secret = $stm->fetchColumn(0);
 			}
 		} else {
 			$stm = $DBH->prepare("SELECT password FROM imas_users WHERE SID=:SID AND (rights=11 OR rights=76 OR rights=77)");
 			$stm->execute(array(':SID'=>$ltikey));
-			$secretcol = $stm->fetchColumn(0);
-			if ($secretcol !== false) {
-				$secret = $secretcol;
+			if ($stm->rowCount()>0) {
+				$secret = $stm->fetchColumn(0);
 			}
 		}
 	}

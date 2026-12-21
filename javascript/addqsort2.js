@@ -114,7 +114,6 @@ var curqlastfocus = [];
 function refreshTable() {
     tinymce.remove();
     document.getElementById("curqtbl").innerHTML = generateTable();
-    setupTooltips("#curqtbl");
     updateqgrpcookie();
     initeditor("selector", "div.textsegment", null, true /*inline*/, editorSetup);
     tinymce.init({
@@ -154,29 +153,16 @@ function refreshTable() {
     $("[id^=pts],[id^=grppts],#defpts")
         .off("change.pts")
         .on("change.pts", updatePts);
-    $("[id^=drilldispname]")
-        .off("change.drilldispname")
-        .on("change.drilldispname", updateDispNames);
     $("#curqtbl *").off("focus.tracker")
         .on("focus.tracker", function(e) {
             var col = $(this).closest("td,th").index();
             var row = $(this).closest("tr").index();
             var rtype = $(this).closest("tbody,thead")[0].nodeName;
-            curqlastfocus = [rtype, row, col, (this.id || "").substring(0, 4)];
+            curqlastfocus = [rtype, row, col];
         });
     if (curqlastfocus.length > 0) {
-        var focuscands = $("#curqtbl "+curqlastfocus[0]+ " tr").eq(curqlastfocus[1])
-            .find("td,th").eq(curqlastfocus[2]).find("input,button,a,select");
-        if (curqlastfocus[3] !== "") {
-            // multiple inputs can share a cell (e.g. groups); match on id prefix
-            var idmatch = focuscands.filter(function () {
-                return this.id.substring(0, 4) === curqlastfocus[3];
-            });
-            if (idmatch.length > 0) {
-                focuscands = idmatch;
-            }
-        }
-        focuscands.first().focus();
+        $("#curqtbl "+curqlastfocus[0]+ " tr").eq(curqlastfocus[1])
+            .find("td,th").eq(curqlastfocus[2]).find("input,button,a").focus();
     }
     $("#noqs").toggle(itemarray.length == 0);
     $("#curqform").toggle(itemarray.length != 0);
@@ -544,14 +530,14 @@ function generateMoveSelect2(num) {
         }
         if (curistxt) {
             sel += ">Text" + tcnt + "</option>";
-        } else if (itemarray[i - 1].length < 6 && itemarray[i - 1][0] > 1) {
+        } else if (itemarray[i - 1].length < 5 && itemarray[i - 1][0] > 1) {
             sel += ">Q" + qcnt + "-" + (qcnt + itemarray[i - 1][0] - 1) + "</option>";
         } else {
             sel += ">Q" + qcnt + "</option>";
         }
 
         if (!curistxt) {
-            if (itemarray[i - 1].length < 6) {
+            if (itemarray[i - 1].length < 5) {
                 //is group
                 qcnt += parseInt(itemarray[i - 1][0]);//itemarray[i-1][2].length;
             } else {
@@ -627,7 +613,7 @@ function generateShowforSelect(num) {
         i++;
     }
     while (i < itemarray.length && itemarray[i][0] != "text") {
-        if (itemarray[i].length < 6) {
+        if (itemarray[i].length < 5) {
             //is group
             n += itemarray[i][0]; //pick n from group
         } else {
@@ -697,9 +683,9 @@ function moveitem2(from) {
             if (from < to) {
                 to--;
             }
-            if (itemarray[to - 1].length < 6) {
+            if (itemarray[to - 1].length < 5) {
                 //to is already group
-                if (tomove[0].length < 6) {
+                if (tomove[0].length < 5) {
                     //if grouping a group
                     for (var j = 0; j < tomove[0][2].length; j++) {
                         itemarray[to - 1][2].push(tomove[0][2][j]);
@@ -710,12 +696,12 @@ function moveitem2(from) {
             } else {
                 //to is not group
                 var existing = itemarray[to - 1];
-                if (tomove[0].length < 6) {
+                if (tomove[0].length < 5) {
                     //if grouping a group
                     tomove[0][2].push(existing);
                     itemarray[to - 1] = tomove[0];
                 } else {
-                    itemarray[to - 1] = [1, 0, [existing, tomove[0]], 1, ''];
+                    itemarray[to - 1] = [1, 0, [existing, tomove[0]], 1];
                 }
             }
         }
@@ -771,13 +757,6 @@ function fullungroup(loc) {
     return false;
 }
 
-function selallgroup(loc) {
-    $("#curqtbl input[name^=checked][value^="+loc+"-]").prop("checked", true);
-}
-function unselallgroup(loc) {
-    $("#curqtbl input[name^=checked][value^="+loc+"-]").prop("checked", false);
-}
-
 function togglegroupEC(loc) {
     var newec = 1 - itemarray[loc][2][0][9];
     for (var i=0; i<itemarray[loc][2].length; i++) {
@@ -790,7 +769,7 @@ function togglegroupEC(loc) {
 function doremoveitem(loc) {
     if (loc.indexOf("-") > -1) {
         locparts = loc.split("-");
-        if (itemarray[locparts[0]].length < 6) {
+        if (itemarray[locparts[0]].length < 5) {
             //usual
             itemarray[locparts[0]][2].splice(locparts[1], 1);
             if (itemarray[locparts[0]][2].length == 1) {
@@ -838,7 +817,6 @@ function groupSelected() {
     var form = document.getElementById("curqform");
     var grppoints = 0;
     var grpextracredit = 0;
-    var hasgroup = -1;
     for (var e = form.elements.length - 1; e > -1; e--) {
         var el = form.elements[e];
         if (
@@ -847,14 +825,13 @@ function groupSelected() {
             el.value != "ignore" &&
             !el.value.match(":text") &&
             el.id.match("qc")
-        ) { 
+        ) {
             val = el.value.split(":")[0];
             if (val.indexOf("-") > -1) {
                 //is group
                 val = val.split("-")[0];
                 grppoints = itemarray[val][2][0][4]; //point values from first in group
                 grpextracredit = itemarray[val][2][0][9];
-                hasgroup = val;  // first group will be used
             } else {
             }
             isnew = true;
@@ -864,7 +841,7 @@ function groupSelected() {
                 }
             }
             if (isnew) {
-                grplist.push(parseInt(val));
+                grplist.push(val);
             }
         }
     }
@@ -872,10 +849,9 @@ function groupSelected() {
         $("#curqtbl input[type=checkbox]").prop("checked", false);
         return;
     }
-    // use existing group if found; otherwise use last
-    var to = (hasgroup>-1) ? hasgroup : grplist[grplist.length - 1];
+    var to = grplist[grplist.length - 1];
     var existingcnt = 0;
-    if (itemarray[to].length < 6) {
+    if (itemarray[to].length < 5) {
         //moving to existing group
         existingcnt = itemarray[to][2].length;
         if (grppoints == 0) {
@@ -888,19 +864,13 @@ function groupSelected() {
             grppoints = existing[4]; //point values from this question
             grpextracredit = existing[9];
         }
-        itemarray[to] = [1, 0, [existing], 1, ''];
+        itemarray[to] = [1, 0, [existing], 1];
         existingcnt = 1;
     }
-    for (i = 0; i < grplist.length; i++) {
-        // don't move dest item
-        if (grplist[i] == to) { continue; }
+    for (i = 0; i < grplist.length - 1; i++) {
         //going from last in current to first in current
         tomove = itemarray.splice(grplist[i], 1);
-        // adjust indexing if items is before dest
-        if (grplist[i] < to) {
-            to--;
-        }
-        if (tomove[0].length < 6) {
+        if (tomove[0].length < 5) {
             //if grouping a group
             for (var j = 0; j < tomove[0][2].length; j++) {
                 //itemarray[to][2].push(tomove[0][2][j]);
@@ -971,22 +941,6 @@ function updatePts() {
     }
 }
 
-function updateDispNames() {
-    var haschg = false;
-    $("[id^=drilldispname]").each(function () {
-        var qkey = "qn" + $(this).attr("data-qid");
-        var newval = $(this).val();
-        if (newval != $(this).attr("data-lastval")) {
-            haschg = true;
-            $(this).attr("data-lastval", newval);
-        }
-        drillDispNames[qkey] = newval;
-    });
-    if (haschg) {
-        submitChanges();
-    }
-}
-
 function updateGrpN(num, old_num) {
     if (!confirm_textseg_dirty()) {
         //if aborted, restore old value
@@ -1012,19 +966,6 @@ function updateGrpT(num, old_type) {
         document.getElementById("grptype" + num).value != itemarray[num][1]
     ) {
         itemarray[num][1] = document.getElementById("grptype" + num).value;
-        submitChanges();
-    }
-}
-
-function updateGrpLabel(num) {
-    var grplabelval = document.getElementById("grplabel-" + num).value.replace(/[|'"~,]/g,'');
-    if (!confirm_textseg_dirty()) {
-        //if aborted, restore old value
-        $("#grplabel-" + num).val(itemarray[num][4]);
-    } else if (
-        grplabelval != itemarray[num][4]
-    ) {
-        itemarray[num][4] = grplabelval;
         submitChanges();
     }
 }
@@ -1158,13 +1099,13 @@ function generateOutput() {
                 pagetitle: itemarray[i][4],
                 forntype: itemarray[i][5]
             });
-        } else if (itemarray[i].length < 6) {
+        } else if (itemarray[i].length < 5) {
             //is group
             if (itemarray[i][2].length > 0) { // skip if group is empty; shouldn't happen
                 if (out.length > 0) {
                     out += ",";
                 }
-                out += itemarray[i][0] + "|" + itemarray[i][1] + "|" + (itemarray[i][4] ?? '').replace(/[|'"~,]/g,'');
+                out += itemarray[i][0] + "|" + itemarray[i][1];
                 for (var j = 0; j < itemarray[i][2].length; j++) {
                     out += "~" + itemarray[i][2][j][0];
                     pts["qn" + itemarray[i][2][j][0]] = itemarray[i][2][j][4];
@@ -1202,7 +1143,7 @@ function updateqgrpcookie() {
         if (itemarray[i][0] == "text") {
             continue;
         }
-        if (itemarray[i].length < 6) {
+        if (itemarray[i].length < 5) {
             //is group
             if (itemarray[i][3] == 0) {
                 closegrp.push(qcnt);
@@ -1221,10 +1162,6 @@ function generateTable() {
     var pttotal = 0;
     var html = "";
     var totalcols = 10;
-    var tottime = 0;
-    var totstdev = 0;
-    var totcnt = 0;
-    var totmissing = false;
 
     html += "<table cellpadding=5 class='gb questions-in-assessment'><thead><tr>";
     if (!beentaken) {
@@ -1265,7 +1202,7 @@ function generateTable() {
     var badthisgrppoints = false;
     var grppoints = -1;
     var grpextracredit = -1;
-    var ECmark = ' <span data-tip="' + _('Extra Credit') + '">' + _('EC') + '</span>';
+    var ECmark = ' <span onmouseover="tipshow(this,\'' + _('Extra Credit') + '\')" onmouseout="tipout()">' + _('EC') + '</span>';
     for (var i = 0; i < itemcount; i++) {
         curistext = 0;
         curisgroup = 0;
@@ -1273,38 +1210,14 @@ function generateTable() {
             var curitems = new Array();
             curitems[0] = itemarray[i];
             curistext = 1;
-        } else if (itemarray[i].length < 6) {
+        } else if (itemarray[i].length < 5) {
             //is group
             curitems = itemarray[i][2];
             curisgroup = 1;
-            var grptime = 0;
-            var grpstdev = 0;
-            var grpcnt = 0;
-            for (var k=0; k<curitems.length; k++) {
-                if (curitems[k][8][3] < 5) {
-                    totmissing = true;
-                } else {
-                    grptime += curitems[k][8][0];
-                    grpstdev += curitems[k][8][4];
-                    grpcnt++;
-                }
-            }
-            if (grpcnt>0) {
-                tottime += grptime * itemarray[i][0]/grpcnt;
-                totstdev += grpstdev * itemarray[i][0]/grpcnt;
-                totcnt += itemarray[i][0];
-            }
         } else {
             //not group
             var curitems = new Array();
             curitems[0] = itemarray[i];
-            if (itemarray[i][8][3] < 5) {
-                totmissing = true;
-            } else {
-                tottime += itemarray[i][8][0];
-                totstdev += itemarray[i][8][4];
-                totcnt++;
-            }
         }
         curqitemloc = i - text_segment_count;
         //var ms = generateMoveSelect(i,itemcount);
@@ -1329,7 +1242,6 @@ function generateTable() {
                 } else {
                     curgrppoints = curitems[0][4];
                 }
-                
             }
             if (beentaken) {
                 if (curisgroup) {
@@ -1349,17 +1261,7 @@ function generateTable() {
                         } else if (itemarray[i][1] == 1) {
                             html += _(" with");
                         }
-                        html += _(" replacement");
-                        if (itemarray[i][4]) {
-                            html += '. ';
-                            if (displaymethod == 'drill') {
-                                html += '<br/>' + _("Display name") + ': ';
-                            } else {
-                                html +=  _("Label") + ': ';
-                            }
-                            html += itemarray[i][4] ?? '';
-                        }
-                        html += "</td>";
+                        html += _(" replacement") + "</td>";
                         //html += "<td class=\"c nowrap\"><input size=2 class=c id=\"grppts-"+i+"\" value=\""+curgrppoints+"\" data-lastval=\""+curgrppoints+"\"/>";
                         html += '<td class="c nowrap">' + curgrppoints;
                         if (itemarray[i][0] > 1) {
@@ -1468,17 +1370,6 @@ function generateTable() {
                             html += "selected=1";
                         }
                         html += ">" + _("With") + "</option></select>" + _(" replacement") + '</label>';
-                        if (displaymethod == 'drill') {
-                            html += '<br/><label class="small">' + _("Display name") + ': ';
-                            html += '<input size=18 type=text id="grplabel-' + i + '" ' +
-                                    'value="' + (itemarray[i][4] ?? '') + '" ' +
-                                    'onchange="updateGrpLabel(' + i + ')"/></label>';
-                        } else {
-                            html += '. <label class="nowrap">' + _("Label") + ': ';
-                            html += '<input size=20 type=text id="grplabel-' + i + '" ' +
-                                    'value="' + (itemarray[i][4] ?? '') + '" ' +
-                                    'onchange="updateGrpLabel(' + i + ')"/></label>';
-                        }
                         html += "</td>";
                         html +=
                             '<td class="nowrap c"><input size=2 type=number min=0 step=1 id="grppts-' +
@@ -1510,14 +1401,6 @@ function generateTable() {
                         html +=
                             '<li><a href="#" onclick="return togglegroupEC(' + i + ');">' +
                             _("Toggle Extra Credit") +
-                            "</a></li>";
-                        html +=
-                            '<li><a href="#" onclick="return selallgroup(' + i + ');">' +
-                            _("Select all in group") +
-                            "</a></li>";
-                        html +=
-                            '<li><a href="#" onclick="return unselallgroup(' + i + ');">' +
-                            _("Un-select all in group") +
                             "</a></li>";
                         html += '</ul></div></td></tr>';
 
@@ -1704,19 +1587,7 @@ function generateTable() {
                     curitems[j][1] +
                     '"/>';
                 
-                html += '<label for="qc'+ln+'" id="qsd'+ln+'">' + curitems[j][2] + "</label>"; //description
-                if (displaymethod == 'drill' && !curisgroup) {
-                    // grouped (pool) questions use the group's display name
-                    // (see the group header row) instead of an individual one
-                    var dispnameval = drillDispNames['qn' + curitems[j][0]] || '';
-                    html +=
-                        '<br/><label class="small">' + _('Display name') + ': ' +
-                        '<input type="text" size="18" id="drilldispname' + ln + '" ' +
-                        'data-qid="' + curitems[j][0] + '" ' +
-                        'placeholder="' + curitems[j][2] + '" ' +
-                        'value="' + dispnameval + '" data-lastval="' + dispnameval + '"/></label>';
-                }
-                html += "</td>";
+                html += '<label for="qc'+ln+'" id="qsd'+ln+'">' + curitems[j][2] + "</label></td>"; //description
                 html += '<td class="nowrap">';
                 if ((curitems[j][7] & 32) == 32) {
                     html += '<span title="' + _('Show Work') + '">' + 
@@ -1748,15 +1619,21 @@ function generateTable() {
                     var altaddWE = _(" disabled");
                 }
                 if ((curitems[j][7] & 4) == 4) {
-                    html += '<div class="inlinediv"';
-                    var altbase = ((curitems[j][7] & 16) == 16) ? _("Captioned video") : _("Video");
+                    if ((curitems[j][7] & 16) == 16) {
+                        html += '<div class="ccvid inlinediv"';
+                        var altbase = _("Captioned video");
+                    } else {
+                        html += '<div class="inlinediv"';
+                        var altbase = _("Video");
+                    }
+                    
                     html += 'title="'+altbase+altadd+'">';
                     html +=
-                        '<img width=16 src="' +
+                        '<img src="' +
                         staticroot +
-                        "/img/video2" + ((curitems[j][7] & 16) == 16 ? 'cc' : '') +
+                        "/img/video_tiny" +
                         showicons +
-                        '.svg" alt="' +
+                        '.png" alt="' +
                         altbase +
                         altadd +
                         '"/>';
@@ -1764,11 +1641,11 @@ function generateTable() {
                 }
                 if ((curitems[j][7] & 2) == 2) {
                     html +=
-                        '<img width=16 src="' +
+                        '<img src="' +
                         staticroot +
-                        "/img/page" +
+                        "/img/html_tiny" +
                         showicons +
-                        '.svg" alt="'+_('Help Resource') +
+                        '.png" alt="'+_('Help Resource') +
                         altadd +
                         '" title="'+_('Help Resource') +
                         altadd +
@@ -1778,9 +1655,9 @@ function generateTable() {
                     html +=
                         '<img src="' +
                         staticroot +
-                        "/img/written" +
+                        "/img/assess_tiny" +
                         showiconsWE +
-                        '.svg" alt="'+('Written example') +
+                        '.png" alt="'+('Written example') +
                         altadd +
                         '" title="'+('Written example') +
                         altaddWE +
@@ -1811,17 +1688,15 @@ function generateTable() {
                 html += "<td class=c>";
                 if (curitems[j][8][3] > 4) {   
                     html +=
-                        "<span data-tip=\""+_('Avg score on first try: ') +
+                        "<span onmouseover=\"tipshow(this,'"+('Avg score on first try: ') +
                         curitems[j][8][1] +
                         "%";
                     html +=
-                        "&#10;"+_("Avg time on first try: ") +
+                        "<br/>"+_("Avg time on first try: ") +
                         curitems[j][8][2] +
-                        _(" min")+"&#10;&sigma;="+
-                        curitems[j][8][4] +
-                        "&#10;N=" +
+                        _(" min")+"<br/>N=" +
                         curitems[j][8][3] +
-                        '\">';
+                        '\')" onmouseout="tipout()">';
                     
                     html += curitems[j][8][0];
                     html += "</span>";
@@ -2008,7 +1883,7 @@ function generateTable() {
                 }
                 html += '</ul>';
                 if (curitems[j][11] != '') {
-                    html += ' <span style="width:1em" data-tip="' + _('Settings override: ') + curitems[j][11].replace(/"/g, '&quot;') + '" aria-label="has settings override">*</span>';
+                    html += ' <span style="width:1em" onmouseover="tipshow(this,\'' + _('Settings override: ') + curitems[j][11] + '\')" onmouseout="tipout()" aria-label="has settings override">*</span>';
                 } 
                 html += '</div>';
             }
@@ -2064,9 +1939,6 @@ function generateTable() {
             ) +
             ".</p>";
     }
-    $("#avgtimemissing").toggle(totmissing);
-    $("#avgtimetotal").text(Math.round(10*tottime)/10);
-    $("#p95timetotal").text(Math.round(tottime + 1.645*totstdev));
     document.getElementById("pttotal").textContent = pttotal;
 
     return html;
@@ -2102,7 +1974,7 @@ function check_textseg_itemarray() {
             numq = 0;
             j = i + 1;
             while (j < itemarray.length && itemarray[j][0] != "text") {
-                if (itemarray[j].length < 6) {
+                if (itemarray[j].length < 5) {
                     //is group
                     numq += parseInt(itemarray[j][0]);
                 } else {
@@ -2165,9 +2037,6 @@ function submitChanges() {
         outdata["defpts"] = $("#defpts").val();
     } else {
         outdata["extracredit"] = JSON.stringify(data[3]);
-    }
-    if (displaymethod == 'drill') {
-        outdata["dispnames"] = JSON.stringify(drillDispNames);
     }
     inTransit = true;
     $.ajax({

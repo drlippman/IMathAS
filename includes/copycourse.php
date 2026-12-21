@@ -14,7 +14,6 @@ function copycourse($sourcecid, $name, $newUIver) {
   $blockcnt = 1;
   $itemorder = serialize(array());
   $randkey = uniqid();
-  $ltisecret = bin2hex(random_bytes(5)); // 10 chars, independent of enrollkey
   $allowunenroll = isset($CFG['CPS']['allowunenroll'])?$CFG['CPS']['allowunenroll'][0]:0;
   $copyrights = isset($CFG['CPS']['copyrights'])?$CFG['CPS']['copyrights'][0]:0;
   $msgset = isset($CFG['CPS']['msgset'])?$CFG['CPS']['msgset'][0]:0;
@@ -33,7 +32,7 @@ function copycourse($sourcecid, $name, $newUIver) {
   $stm = $DBH->prepare($query);
   $stm->execute(array(':name'=>$name, ':ownerid'=>$userid, ':enrollkey'=>$randkey,
     ':allowunenroll'=>$allowunenroll, ':copyrights'=>$copyrights, ':msgset'=>$msgset, ':showlatepass'=>$showlatepass, ':itemorder'=>$itemorder,
-    ':available'=>$avail, ':theme'=>$theme, ':ltisecret'=>$ltisecret, ':blockcnt'=>$blockcnt));
+    ':available'=>$avail, ':theme'=>$theme, ':ltisecret'=>$randkey, ':blockcnt'=>$blockcnt));
   $destcid = $DBH->lastInsertId();
 
   //call hook, if defined
@@ -193,14 +192,13 @@ function copycourse($sourcecid, $name, $newUIver) {
 function copyassess($aid, $destcid) {
   global $DBH,$cid,$datesbylti,$convertAssessVer;
 
-  $stm = $DBH->prepare("SELECT id,courseid FROM imas_items WHERE itemtype='Assessment' AND typeid=:typeid");
+  $stm = $DBH->prepare("SELECT id FROM imas_items WHERE itemtype='Assessment' AND typeid=:typeid");
   $stm->execute(array(':typeid'=>$aid));
-  $row = $stm->fetch(PDO::FETCH_NUM);
-  if ($row === false) {
+  if ($stm->rowCount()==0) {
     echo sprintf("Error.  Assessment ID %s not found.", $aid);
     exit;
   }
-  list($sourceitemid, $sourcecid) = $row;
+  $sourceitemid = $stm->fetchColumn(0);
   $cid = $destcid;
 
   $stm = $DBH->prepare("SELECT itemorder,dates_by_lti,UIver FROM imas_courses WHERE id=:id");
@@ -208,7 +206,6 @@ function copyassess($aid, $destcid) {
   list($items,$datesbylti,$convertAssessVer) = $stm->fetch(PDO::FETCH_NUM);
   $items = unserialize($items);
   $newitem = copyitem($sourceitemid,array());
-  applyCourseLinkRemap($sourcecid);
   $stm = $DBH->prepare("SELECT typeid FROM imas_items WHERE id=:id");
   $stm->execute(array(':id'=>$newitem));
   $aid = $stm->fetchColumn(0);

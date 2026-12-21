@@ -392,9 +392,8 @@ function rewritePlusMinus($str) {
 }
 
 function numfuncPrepShowanswer($string, $variables) {
-    $greekletters = array('alpha', 'beta', 'chi', 'delta', 'epsilon', 'gamma', 'varphi', 'phi', 'psi', 'sigma', 'rho', 'theta', 'lambda', 'mu', 'nu', 'omega', 'tau');
+    $greekletters = array('alpha', 'beta', 'chi', 'delta', 'epsilon', 'gamma', 'varphi', 'phi', 'psi', 'sigma', 'rho', 'theta', 'lambda', 'mu', 'nu', 'omega');
 
-    $varstoquote = array();
     for ($i = 0; $i < count($variables); $i++) {
         if (strlen($variables[$i]) > 1) {
             $isgreek = false;
@@ -416,16 +415,6 @@ function numfuncPrepShowanswer($string, $variables) {
                 if ($chg) {
                     $string = str_replace($matches[0], $matches[1] . '_' . $matches[2], $string);
                 }
-            } else if (!$isgreek && preg_match('/^[a-zA-Z]\w*( [a-zA-Z]\w*)+$/', $variables[$i])) {
-                // space-separated compound variable like "d theta".
-                // Single letters and greek names stay bare; other words get quoted
-                $parts = explode(' ', $variables[$i]);
-                foreach ($parts as $k => $part) {
-                    if (strlen($part) > 1 && !in_array(strtolower($part), $greekletters)) {
-                        $parts[$k] = '"' . $part . '"';
-                    }
-                }
-                $string = str_replace($variables[$i], '{:' . implode(' ', $parts) . ':}', $string);
             } else if (!$isgreek && preg_match('/^(hat|bar|vec)\(([^\(]*?)\)$/', $variables[$i], $matches)) {
 				$chg = false;
 				if (strlen($matches[2]) > 1 && ctype_alnum($matches[2]) && !in_array(strtolower($matches[2]), $greekletters)) {
@@ -435,18 +424,10 @@ function numfuncPrepShowanswer($string, $variables) {
 				if ($chg) {
                     $string = str_replace($matches[0], $matches[1] . '(' . $matches[2] . ')', $string);
                 }
-			} else if (!$isgreek && strlen(preg_replace('/[^\w_]/', '', $variables[$i])) > 1) {
-                // as in AMnumfuncPrepVar, variables like y' or y'' are not quoted
-                $varstoquote[] = $variables[$i];
+			} else if (!$isgreek) {
+                $string = str_replace($variables[$i], '"' . $variables[$i] . '"', $string);
             }
         }
-    }
-    if (count($varstoquote) > 0) {
-        // quote in a single pass, longest first, so one variable's text
-        // doesn't get matched inside another's (e.g. y' inside y'')
-        usort($varstoquote, function ($a, $b) { return strlen($b) - strlen($a); });
-        $reg = '/(' . implode('|', array_map('preg_quote', $varstoquote, array_fill(0, count($varstoquote), '/'))) . ')/';
-        $string = preg_replace($reg, '"$1"', $string);
     }
     return $string;
 }

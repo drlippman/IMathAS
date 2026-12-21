@@ -70,14 +70,12 @@ div#headerhome, div#homelinkbox {
 	padding-top: 8px;
 }
 div.itemsum {
-	margin-left: 40px;
-	margin-right: 10px;
+	margin-left: 45px;
 	overflow: auto;
 	padding: 5px 0px;
 	/*margin-top: -.5em;
 	margin-bottom: -.5em;*/
 }
-
 span.iteminfo {
 	margin-left: 30px;
 }
@@ -91,10 +89,10 @@ input:invalid {
 	background-color: #faa;
 }
 .noticetext, a.noticetext, a.noticetext:link, a.noticetext:visited {
-	color: #bd0000 !important;
+	color: #db0000 !important;
 }
 label.error {
-	color: #bd0000;
+	color: #db0000;
 	font-style: italic;
 	display: block;
 }
@@ -386,9 +384,6 @@ span.formright {
 	margin-bottom: 10px;
 	text-align: left;
 }
-span.formright > p:first-of-type {
-	padding-top: 0px;
-}
 span.form + span.left {
 	width: 650px;
 }
@@ -633,24 +628,24 @@ div.ddmenu {
 	font-size: 90%;
 	text-align: center;
 	color: #505050;
-	background-color: #eee;
+	background-color: #ece9d8;
 	border: 1px solid #AAAAAA;
 	}
 .dpTD {
-	border: 1px solid #eee;
+	border: 1px solid #ece9d8;
 	}
 .dpDayHighlightTD {
 	background-color: #CCCCCC;
 	border: 1px solid #AAAAAA;
 	}
 .dpTDHover {
-	background-color: #ddd;
+	background-color: #aca998;
 	border: 1px solid #888888;
 	cursor: pointer;
-	color: #900;
+	color: red;
 	}
 .dpDayTD {
-	background-color: #757575;
+	background-color: #CCCCCC;
 	border: 1px solid #AAAAAA;
 	color: white;
 	}
@@ -658,15 +653,16 @@ div.ddmenu {
 	font-weight: bold;
 	}
 .dpDayHighlight {
-	color: #052FFF;
+	color: #4060ff;
 	font-weight: bold;
 	}
 .dpButton, .dpTodayButton {
 	font-size: 90%;
-	color: #000;
-	background: #fff;
-	padding: 1px 5px;
-}
+	color: gray;
+	background: #d8e8ff;
+	font-weight: bold;
+	padding: 0px;
+	}
 
 /*div.inactivewrapper, div.activewrapper {
 	margin: 0px;
@@ -676,20 +672,10 @@ div.blockwrapper {
 	margin: 0; padding:0;
 }
 
-.stickyonscroll {
-	position: sticky;
-	z-index: 100;
-	top: 0;
-	padding: 5px 0px;
-	background-color: #fff;
-	width: 100%;
-}
-
 div.tips {
-	border: 1px solid #ccc; /* #91d5d5; */
-	box-shadow: 1px 3px 8px 0 rgba(0,0,0,0.25);
+ 	border: 1px solid #91d5d5;
  	border-radius: 8px;
-	background-color: #f5f5f5; /* #cff; */
+	background-color: #cff;
 	position: absolute;
 	padding: 3px 6px;
 	z-index: 100;
@@ -741,15 +727,11 @@ ul.tablist {
 	margin: 0;
 	margin-bottom: -1px;
 }
-ul.tablist.stickyonscroll {
-	border-bottom: 1px solid #ccc;
-}
 ul.tablist li {
 	display: inline-block;
 	border: 1px solid #ccc;
 	background-color: #eee;
 	margin-right: 2px;
-	margin-bottom: -1px;
 }
 ul.tablist li a {
 	display: inline-block;
@@ -764,7 +746,6 @@ ul.tablist li.active {
 }
 div.tabpanel {
 	border: 1px solid #ccc;
-	border-top: none;
 	background-color: #fff;
 	margin:0px;
 	padding:5px 10px;
@@ -1194,12 +1175,6 @@ div.multiselitem {
 	color: #757575;
 	cursor: pointer;
 }
-#passkeyRegistrationForm {
-	clear:left; 
-	padding: 5px 15px; 
-	border: 1px solid #ccc; 
-	background: #f9f9f9;
-}
 .ind1 {
 	margin-left: .75em;
 }
@@ -1599,12 +1574,6 @@ details:not(.noborder) {
 }
 details[open]:not(.noborder) summary {
 	border-bottom: 1px solid #ccc;
-}
-
-.tox .editor-public-notice {
-	color: rgba(34, 47, 62, .7);
-	font-size: 14px;
-	padding: 0px 8x;
 }
 /* override MathJax dark mode colors */
 @media (prefers-color-scheme: dark) {
