@@ -29,6 +29,119 @@ function obfuscateEmail(string $email): string {
 
 require_once "includes/sanitize.php";
 
+	// Handle passkey challenges (used during login and registration)
+	if (isset($_GET['action']) && $_GET['action'] == 'getPasskeyChallenge') {
+		header('Content-Type: application/json');
+		
+		$input = json_decode(file_get_contents('php://input'), true);
+		$passkeyusername = is_array($input) ? Sanitize::onlyString($input['username'] ?? '') : '';
+
+		if ($passkeyusername === 'register') {
+			// Handle registration challenge - user must be logged in
+			$no_session_handler = 'json_error';
+			require_once "init.php";
+		} else {
+			$init_session_start = true;
+			require_once "init_without_validate.php";
+		}
+		if (empty($CFG['allow_passkeys'])) {
+			echo json_encode(['success' => false, 'error' => 'Passkeys are not enabled']);
+			exit;
+		}
+		require_once __DIR__ . '/includes/passkey.php';
+		
+		if (empty($passkeyusername)) {
+			echo json_encode(['success' => false, 'error' => 'Username required']);
+			exit;
+		}
+
+		try {
+			$rpId = parse_url($GLOBALS['basesiteurl'], PHP_URL_HOST);
+			$passkeyMgr = new PasskeyManager($rpId, isset($installname) ? $installname : 'IMathAS');
+			if ($passkeyusername === 'register') {
+				if (empty($userid)) {
+					throw new Exception('Must be logged in to register a passkey');
+				}
+				// Require fresh re-authentication (password + MFA if enabled) before
+				// issuing a registration challenge, so a briefly-unattended logged-in
+				// session can't be used to silently add persistent passkey access.
+				$stm = $DBH->prepare("SELECT id, SID, FirstName, LastName, password, mfa, jsondata FROM imas_users WHERE id = :id");
+				$stm->execute([':id' => $userid]);
+				$user = $stm->fetch(PDO::FETCH_ASSOC);
+
+				if (!$user) {
+					throw new Exception('User not found');
+				}
+
+				require_once __DIR__ . '/includes/loginlimit.php';
+				if (login_isBlocked($user['jsondata'])) {
+					throw new Exception('Too many invalid attempts - please wait a minute before trying again');
+				}
+				if (empty($input['password']) || !password_verify($input['password'], $user['password'])) {
+					login_recordFailure($user['id'], $user['jsondata']);
+					throw new Exception('Password verification failed');
+				}
+				login_resetFailures($user['id'], $user['jsondata']);
+
+				if (!empty($user['mfa'])) {
+					$mfadata = json_decode($user['mfa'], true);
+					require_once __DIR__ . '/includes/mfa.php';
+					if (empty($input['mfatoken']) || !mfa_checkCode($mfadata, $input['mfatoken'], $user['id'])) {
+						if (mfa_isLockedOut($mfadata)) {
+							throw new Exception('Too many failed attempts.  Wait a minute and try again');
+						}
+						throw new Exception('2-factor authentication verification failed');
+					}
+				}
+
+				$options = $passkeyMgr->getRegistrationChallenge($userid, $username, $userfullname);
+				echo json_encode($options);
+			} else {
+				// Handle assertion challenge for login
+				$options = $passkeyMgr->getAssertionChallenge($passkeyusername);
+				echo json_encode($options);
+			}		
+		} catch (Exception $e) {
+			echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+		}
+		exit;
+	}
+	// Handle passkey registration
+	if (isset($_GET['action']) && $_GET['action'] == 'registerPasskey') {
+		$no_session_handler = 'json_error';
+		require_once "init.php";
+		header('Content-Type: application/json');
+		if (empty($CFG['allow_passkeys'])) {
+			echo json_encode(['success' => false, 'error' => 'Passkeys are not enabled']);
+			exit;
+		}
+		require_once __DIR__ . '/includes/passkey.php';
+		
+		if (empty($userid)) {
+			echo json_encode(['success' => false, 'error' => 'Not logged in']);
+			exit;
+		}
+		
+		$input = json_decode(file_get_contents('php://input'), true);
+		$attestationObject = $input['response']['attestationObject'] ?? '';
+		$clientDataJSON = $input['response']['clientDataJSON'] ?? '';
+		
+		if (empty($attestationObject) || empty($clientDataJSON)) {
+			echo json_encode(['success' => false, 'error' => 'Missing attestation data']);
+			exit;
+		}
+		
+		try {
+			$rpId = parse_url($GLOBALS['basesiteurl'], PHP_URL_HOST);
+			$passkeyMgr = new PasskeyManager($rpId, isset($installname) ? $installname : 'IMathAS');
+			$passkeyMgr->verifyRegistration($attestationObject, $clientDataJSON, $userid);
+			echo json_encode(['success' => true, 'message' => 'Passkey registered successfully']);
+		} catch (Exception $e) {
+			echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+		}
+		exit;
+	}
+
 	if (isset($_GET['greybox'])) {
 		$isgb = true;
 		$gb = '&greybox=true';
@@ -67,11 +180,12 @@ require_once "includes/sanitize.php";
 
 		// Sanitize form data
 
-		$_POST['SID'] = Sanitize::stripHtmlTags(trim($_POST['SID']));
-		$_POST['email'] = Sanitize::emailAddress(trim($_POST['email']));
-		$_POST['firstname'] = Sanitize::stripHtmlTags(trim($_POST['firstname']));
-		$_POST['lastname'] = Sanitize::stripHtmlTags(trim($_POST['lastname']));
-		$_POST['courseid'] = Sanitize::courseId(trim($_POST['courseid']));
+		$_POST['SID'] = Sanitize::stripHtmlTags(trim(Sanitize::onlyString($_POST['SID'] ?? '')));
+		$_POST['email'] = Sanitize::emailAddress(trim(Sanitize::onlyString($_POST['email'] ?? '')));
+		$_POST['firstname'] = Sanitize::stripHtmlTags(trim(Sanitize::onlyString($_POST['firstname'] ?? '')));
+		$_POST['lastname'] = Sanitize::stripHtmlTags(trim(Sanitize::onlyString($_POST['lastname'] ?? '')));
+		$_POST['courseid'] = Sanitize::courseId(trim(Sanitize::onlyString($_POST['courseid'] ?? '')));
+		$_POST['ekey'] = Sanitize::onlyString($_POST['ekey'] ?? '');
 
         $error .= checkNewUserValidation();
         
@@ -137,7 +251,7 @@ require_once "includes/sanitize.php";
 			//look for existing account. ignore any LTI accounts
 			$stm = $DBH->prepare("SELECT SID FROM imas_users WHERE email=:email AND SID NOT LIKE 'lti-%'");
 			$stm->execute(array(':email'=>$_POST['email']));
-			if ($stm->rowCount()>0) {
+			if ($stm->fetch(PDO::FETCH_NUM) !== false) {
 				$nologo = true;
                 $_SESSION['newuserstart'] = time() - 10;
 				require_once "header.php";
@@ -150,7 +264,10 @@ require_once "includes/sanitize.php";
 				echo '<input type="hidden" name="pw2" value="'.Sanitize::encodeStringForDisplay($_POST['pw2']).'" />';
 				echo '<input type="hidden" name="courseid" value="'.Sanitize::encodeStringForDisplay($_POST['courseid']).'" />';
 				echo '<input type="hidden" name="ekey" value="'.Sanitize::encodeStringForDisplay($_POST['ekey']).'" />';
-				$_SESSION['challenge'] = uniqid();
+				if (!empty($_POST['fromGoogle'])) {
+					echo '<input type="hidden" name="fromGoogle" value="'.Sanitize::encodeStringForDisplay($_POST['fromGoogle']).'" />';
+				}
+				$_SESSION['challenge'] = bin2hex(random_bytes(16));
 				echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['challenge']).'"/>';
 				if (isset($_POST['agree'])) {
 					echo '<input type="hidden" name="agree" value="1" />';
@@ -158,7 +275,7 @@ require_once "includes/sanitize.php";
 				echo '<p> </p>';
 				echo '<p>',_('It appears an account already exists with the same email address you just entered'),'. ';
 				echo sprintf(_('If you are creating an account because you forgot your username, you can %s look up your username %s instead.'),'<a href="forms.php?action=lookupusername">','</a>'),'</p>';
-				echo '<input type="submit" value="',_('Create new account anyways'),'"/>';
+				echo '<input type="submit" class="primary" value="',_('Create new account anyways'),'"/>';
 				echo '</form>';
 				require_once "footer.php";
 				exit;
@@ -168,6 +285,10 @@ require_once "includes/sanitize.php";
         $jsondata = [];
         if (isset($CFG['GEN']['COPPA']) && empty($_POST['over13'])) {
             $jsondata['under13'] = 1;
+        }
+        if ($emailconfirmation) {
+            $confirmtoken = bin2hex(random_bytes(16));
+            $jsondata['confirmtoken'] = $confirmtoken;
         }
 
 		$query = "INSERT INTO imas_users (SID, password, rights, FirstName, LastName, email, msgnotify, homelayout, jsondata) ";
@@ -187,12 +308,27 @@ require_once "includes/sanitize.php";
         ));
 		$newuserid = $DBH->lastInsertId();
 
+		if (!empty($CFG['allow_google_login']) && !empty($_POST['fromGoogle'])) {
+			require_once __DIR__ . '/includes/googleoauth.php';
+			$pendingGoogle = GoogleOAuthManager::getPendingProfileForToken($_POST['fromGoogle']);
+			if ($pendingGoogle !== null) {
+				$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
+				try {
+					$googleMgr->linkUser($newuserid, $pendingGoogle['sub'], $pendingGoogle['email']);
+				} catch (Exception $e) {
+					// account creation should still succeed even if the Google link fails
+					// (e.g. that Google identity got linked elsewhere in the meantime)
+				}
+				unset($_SESSION['google_pending_profile']);
+			}
+		}
+
 		if ($emailconfirmation) {
 			$id = $newuserid;
 			$message  = "<h3>".sprintf(_("This is an automated message from %s.  Do not respond to this email"),$installname)."</h3>\r\n";
 			$message .= "<p>".sprintf(_("To complete your %s registration, please click on the following link, or copy and paste it into your webbrowser:"),$installname)."</p>\r\n";
-			$message .= "<a href=\"" . $GLOBALS['basesiteurl'] . "/actions.php?action=confirm&id=$id\">";
-			$message .= $GLOBALS['basesiteurl'] . "/actions.php?action=confirm&id=$id</a>\r\n";
+			$message .= "<a href=\"" . $GLOBALS['basesiteurl'] . "/actions.php?action=confirm&id=$id&code=$confirmtoken\">";
+			$message .= $GLOBALS['basesiteurl'] . "/actions.php?action=confirm&id=$id&code=$confirmtoken</a>\r\n";
 			require_once "./includes/email.php";
 			send_email($_POST['email'], $sendfrom, $installname._(' Confirmation'), $message, array(), array(), 10);
 
@@ -201,7 +337,7 @@ require_once "includes/sanitize.php";
 				echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_("New User Signup"),"</div>\n";
 			}
 			echo '<div id="headerforms" class="pagetitle"><h1>',_('New User Signup'),'</h1></div>';
-			echo _("Registration recorded. You should shortly receive an email with confirmation instructions. If you do not receive a confirmation email, 1. Check your spam folder.  If you are unsure how to do this, here is a demonstration for Maricopa.edu email (same as gmail).   <a href=\"https://youtu.be/RCGWH0t434I\">https://youtu.be/RCGWH0t434I</a> 2. if you have any issues creating your account, getting confirmation email, etc. please email your professor for further assistance.</b> ");
+		echo _("Registration recorded. You should shortly receive an email with confirmation instructions. If you do not receive a confirmation email, 1. Check your spam folder.  If you are unsure how to do this, here is a demonstration for Maricopa.edu email (same as gmail).   <a href=\"https://youtu.be/RCGWH0t434I\">https://youtu.be/RCGWH0t434I</a> 2. if you have any issues creating your account, getting confirmation email, etc. please email your professor for further assistance.</b> ");
 			echo "<a href=\"$imasroot/index.php\">",_("Back to main login page"),"</a>\n";
 			require_once "footer.php";
 
@@ -273,11 +409,25 @@ require_once "includes/sanitize.php";
 	} else if (isset($_GET['action']) && $_GET['action']=="confirm") {
 		require_once "init_without_validate.php";
 
-		$query = "UPDATE imas_users SET rights=10 WHERE id=:id AND rights=0";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':id'=>Sanitize::onlyInt($_GET['id'])));
+		$confirmed = false;
+		$confirmid = Sanitize::onlyInt($_GET['id'] ?? 0);
+		$stm = $DBH->prepare("SELECT jsondata FROM imas_users WHERE id=:id AND rights=0");
+		$stm->execute(array(':id'=>$confirmid));
+		$jsondata = $stm->fetchColumn(0);
+		if ($jsondata !== false) {
+			$jsondata = json_decode($jsondata ?: '', true);
+			if (is_array($jsondata) && !empty($jsondata['confirmtoken']) &&
+				isset($_GET['code']) && is_string($_GET['code']) &&
+				hash_equals($jsondata['confirmtoken'], $_GET['code'])
+			) {
+				unset($jsondata['confirmtoken']);
+				$stm = $DBH->prepare("UPDATE imas_users SET rights=10,jsondata=:jsondata WHERE id=:id AND rights=0");
+				$stm->execute(array(':id'=>$confirmid, ':jsondata'=>json_encode($jsondata)));
+				$confirmed = $stm->rowCount()>0;
+			}
+		}
 
-		if ($stm->rowCount()>0) {
+		if ($confirmed) {
 			require_once "header.php";
 			echo sprintf(_("Confirmed.  Please %s Log In %s"),"<a href=\"index.php\">","</a>\n");
 			require_once "footer.php";
@@ -290,10 +440,10 @@ require_once "includes/sanitize.php";
 	} else if (isset($_GET['action']) && $_GET['action']=="resetpw") {
         $init_session_start = true;
 		require_once "init_without_validate.php";
-		if (isset($_POST['username'])) {
-            if (!isset($_SESSION['challenge']) || $_POST['challenge'] !== $_SESSION['challenge'] ||
+		if (isset($_POST['username']) && is_string($_POST['username'])) {
+            if (!isset($_SESSION['challenge']) || ($_POST['challenge'] ?? '') !== $_SESSION['challenge'] ||
                 !empty($_POST['terms']) ||
-                !isset($_SESSION['resetpwstart']) || (time() - $_SESSION['resetpwstart']) < 3
+                !isset($_SESSION['resetpwstart']) || (time() - $_SESSION['resetpwstart']) < 1
             ) {
                 echo "Invalid submission";
                 exit;
@@ -364,25 +514,50 @@ require_once "includes/sanitize.php";
 				exit;
 			}
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/index.php?r=" . Sanitize::randomQueryStringParam());
-		} else if (isset($_POST['pw1'])) {
-			if ($_POST['pw1']!=$_POST['pw2']) {
-				echo _('Passwords do not match'),'.  <a href="forms.php?action=resetpw&code='.Sanitize::encodeUrlParam($_POST['code'])
-					.'&id='.Sanitize::encodeUrlParam($_POST['id']).'">',_('Try again'),'</a>';
+		} else if (isset($_POST['pw1']) && is_string($_POST['pw1'])) {
+			$pw2 = Sanitize::onlyString($_POST['pw2'] ?? '');
+			$resetcode = Sanitize::onlyString($_POST['code'] ?? '');
+			if ($_POST['pw1'] != $pw2) {
+				echo _('Passwords do not match'),'.  <a href="forms.php?action=resetpw&code='.Sanitize::encodeUrlParam($resetcode)
+					.'&id='.Sanitize::encodeUrlParam($_POST['id'] ?? '').'">',_('Try again'),'</a>';
 				exit;
 			}
 
+            require_once './includes/newusercommon.php';
+            $pwerrors = getPasswordPolicyErrors($_POST['pw1']);
+            if (count($pwerrors) > 0) {
+                echo '<p>', implode('</p><p>', $pwerrors), '</p>';
+                echo '<a href="forms.php?action=resetpw&code='.Sanitize::encodeUrlParam($resetcode)
+                    .'&id='.Sanitize::encodeUrlParam($_POST['id'] ?? '').'">',_('Try again'),'</a>';
+                exit;
+            }
+
             require_once './includes/passwordreset.php';
-            $linkdata = verify_pwreset_link($_POST['code']);
+            $linkdata = verify_pwreset_link($resetcode);
 
 			if (isset($linkdata['uid'])) {
-                $newpw = password_hash($_POST['pw1'], PASSWORD_DEFAULT);
-                
 				$stm = $DBH->prepare("SELECT jsondata,email FROM imas_users WHERE id=:id");
 				$stm->execute(array(':id'=>$linkdata['uid']));
-				list($jsondata,$oldemail) = $stm->fetch(PDO::FETCH_NUM);
-				json_decode($jsondata, true);
+				$row = $stm->fetch(PDO::FETCH_NUM);
+				if ($row === false) {
+					echo _('Invalid code');
+					exit;
+				}
+				list($jsondata,$oldemail) = $row;
+				$newpw = password_hash($_POST['pw1'], PASSWORD_DEFAULT);
+				$jsondata = json_decode($jsondata ?: "", true);
 				if (!is_array($jsondata)) {
 					$jsondata = [];
+				}
+				// reset secrets are single-use; new ones are made when the next link is requested.
+				// A regular reset must not revoke recovery links (they may be the owner's
+				// only way back after a hijack).
+				unset($jsondata['pwreset']); // single-use: the active reset link is consumed
+				unset($jsondata['pwresetsecret']); // legacy JWT-style links
+				if ($linkdata['recoverylink']) {
+					// revoke this recovery link and any issued after it (not earlier ones)
+					require_once './includes/passwordreset.php';
+					$jsondata = revoke_recovery_links($jsondata, $linkdata['jti']);
 				}
 
 				if (!isset($jsondata['chglog'])) {
@@ -407,6 +582,10 @@ require_once "includes/sanitize.php";
 
 	          	$stm = $DBH->prepare($query);
                 $stm->execute($qarr);
+
+                // devices trusted to skip MFA may belong to whoever had the account
+                require_once './includes/mfa.php';
+                mfa_clearTrustedDevices($linkdata['uid']);
 
                 echo _("Password Reset"),".  ";
                 echo "<a href=\"index.php\">",_("Login with your new password"),"</a>";
@@ -434,6 +613,10 @@ require_once "includes/sanitize.php";
         $_SESSION['challenge'] = '';
         unset($_SESSION['lookupusernamestart']);
 
+		if (!isset($_POST['email']) || !is_string($_POST['email'])) {
+			echo _("No usernames match this email address, or the email address provided is invalid.")," <a href=\"index.php\">",_("Return to login page"),"</a>";
+			exit;
+		}
 		$query = "SELECT id,SID,lastaccess,jsondata FROM imas_users WHERE email=:email AND SID NOT LIKE 'lti-%'";
 		$stm = $DBH->prepare($query);
 		$stm->execute(array(':email'=>$_POST['email']));
@@ -487,11 +670,11 @@ require_once "includes/sanitize.php";
         exit;
 	} else if (isset($_GET['action']) && $_GET['action']=="checkusername") {
 		require_once "init_without_validate.php";
-		if (isset($_GET['originalSID']) && $_GET['originalSID']==$_GET['SID']) {
-			echo "true";
-			exit;
-		} else if (!isset($_GET['SID'])) {
+		if (!isset($_GET['SID']) || !is_string($_GET['SID'])) {
 			echo "false";
+			exit;
+		} else if (isset($_GET['originalSID']) && is_string($_GET['originalSID']) && $_GET['originalSID']==$_GET['SID']) {
+			echo "true";
 			exit;
 		}
 		$stm = $DBH->prepare("SELECT id FROM imas_users WHERE SID=:SID");
@@ -504,20 +687,29 @@ require_once "includes/sanitize.php";
 		exit;
 	} else if (isset($_GET['action']) && $_GET['action']=='unsubscribe') {
         require_once "init_without_validate.php";
-        if (!empty($_GET['email']) && !empty($_GET['ver']) && 
+        if (!empty($_GET['email']) && is_string($_GET['email']) && !empty($_GET['ver']) && is_string($_GET['ver']) &&
 			hash_equals(hash_hmac('sha256', $_GET['email'], $GLOBALS['CFG']['email']['secsalt'] ?? '123'), $_GET['ver'])
 		) {
             $stm = $DBH->prepare("UPDATE imas_users SET msgnotify=0 WHERE email=?");
             $stm->execute([$_GET['email']]);
+            // also stop diagnostic results emails to this address
+            $stm = $DBH->prepare("UPDATE imas_diags SET resultsemail='' WHERE resultsemail=?");
+            $stm->execute([$_GET['email']]);
             echo _('The account(s) using this email have been updated to not send email notifications of new messages.  You can re-enable email notifications by editing your user profile.');
+            echo ' ' . _('Diagnostic results emails to this address have also been turned off.');
         } else {
             echo 'Invalid link';
         }
         exit;
     }
 
+	if (isset($_POST['action']) && ($_POST['action'] === 'deletePasskey' || $_POST['action'] === 'disconnectGoogle')) {
+		$no_session_handler = 'json_error';
+	}
 	require_once "init.php";
 	if (isset($_GET['action']) && $_GET['action']=="logout") {
+		require_once "assess2/AssessClaim.php";
+		AssessClaim::release();
 		$_SESSION = array();
 		if (isset($_COOKIE[session_name()])) {
 			setsecurecookie(session_name(), '', time()-42000, true);
@@ -527,24 +719,57 @@ require_once "includes/sanitize.php";
 		$stm = $DBH->prepare("SELECT password,email,jsondata,mfa FROM imas_users WHERE id=:uid");
 		$stm->execute(array(':uid'=>$userid));
 		$line = $stm->fetch(PDO::FETCH_ASSOC);
+        require_once 'includes/loginlimit.php';
+        if (login_isBlocked($line['jsondata'])) {
+            require_once "header.php";
+            echo _("Too many invalid attempts.  Wait a minute and try again");
+            require_once "footer.php";
+            exit;
+        }
         if ($line['mfa'] !== '') {
             $mfadata = json_decode($line['mfa'], true);
-            require_once 'includes/GoogleAuthenticator.php';
-            $MFA = new GoogleAuthenticator();
+            require_once 'includes/mfa.php';
 
-            if (!$MFA->verifyCode($mfadata['secret'], $_POST['mfa'])) {
-                // MFA ok
+            if (!mfa_checkCode($mfadata, Sanitize::onlyString($_POST['mfa'] ?? ''), $userid)) {
                 require_once "header.php";
-                echo "2-factor authentication verification failed.  <a href=\"forms.php?action=chgpwd$gb\">Try Again</a>\n";
+                if (mfa_isLockedOut($mfadata)) {
+                    echo _("Too many failed attempts.  Wait a minute and try again");
+                } else {
+                    echo "2-factor authentication verification failed.  <a href=\"forms.php?action=chgpwd$gb\">Try Again</a>\n";
+                }
                 require_once "footer.php";
                 exit;
             }
         }
-		if (password_verify($_POST['oldpw'],$line['password']) && ($_POST['pw1'] == $_POST['pw2']) && $myrights>5) {
-			$newpw = password_hash($_POST['pw1'], PASSWORD_DEFAULT);
+		$oldpwInput = Sanitize::onlyString($_POST['oldpw'] ?? '');
+		$pw1Input = Sanitize::onlyString($_POST['pw1'] ?? '');
+		$pw2Input = Sanitize::onlyString($_POST['pw2'] ?? '');
+		$oldpwok = password_verify($oldpwInput, $line['password']);
+		if (!$oldpwok) {
+			login_recordFailure($userid, $line['jsondata']);
+		} else {
+			// clear in DB, and in $line so later jsondata writes don't restore it
+			login_resetFailures($userid, $line['jsondata']);
+			$line['jsondata'] = login_clearFailures($line['jsondata']);
+		}
+		require_once './includes/newusercommon.php';
+		$pwerrors = getPasswordPolicyErrors($pw1Input);
+		if ($_GET['action']=="forcechgpwd" && $pw1Input === $oldpwInput) {
+			$pwerrors[] = _('The new password must be different from the old password.');
+		}
+		if ($oldpwok && ($pw1Input == $pw2Input) && $myrights>5 && count($pwerrors)==0) {
+			$newpw = password_hash($pw1Input, PASSWORD_DEFAULT);
 			
 			$stm = $DBH->prepare("UPDATE imas_users SET password=:newpw,forcepwreset=0 WHERE id=:uid LIMIT 1");
 			$stm->execute(array(':uid'=>$userid, ':newpw'=>$newpw));
+			if ($_GET['action']=="forcechgpwd") {
+				// chgpwd logs below, after reloading jsondata
+				require_once './includes/chglog.php';
+				addAccountChangeLog($userid, ['chgpw'=>1]);
+			}
+
+            require_once 'includes/mfa.php';
+            mfa_clearTrustedDevices($userid);
 
             $jsondata = json_decode($line['jsondata'],true);
 			if ($_GET['action']=="chgpwd") {
@@ -556,7 +781,11 @@ require_once "includes/sanitize.php";
 				$message .= _('If you did not make these changes, please log into your account and correct the changes and change your password.').' ';
 
                 require_once './includes/passwordreset.php';
-                $code = make_pwreset_link($userid, true);   
+                $code = make_pwreset_link($userid, true);
+                // make_pwreset_link updates jsondata, so reload it
+                $stm = $DBH->prepare("SELECT jsondata FROM imas_users WHERE id=?");
+                $stm->execute(array($userid));
+                $jsondata = json_decode($stm->fetchColumn(0) ?: '', true);
 
 				$message .= _('If you are unable to log into your account, use the following link.'). ' ';
 				$message .= '<a href="' . $GLOBALS['basesiteurl'] . "/forms.php?action=resetpw&code=$code\">";
@@ -587,14 +816,19 @@ require_once "includes/sanitize.php";
             $stm->execute(array(':now'=>time(), ':id'=>$userid));
             $_SESSION['started'] = time()+1;
 		} else {
-			echo "<html><body>",_("Password change failed"),".  <a href=\"forms.php?action=".Sanitize::simpleString($_GET['action']).$gb."\">",_("Try Again"),"</a>\n";
-			echo "</body></html>\n";
+			echoSimplePageStart(_('Error')); 
+			echo _("Password change failed"),".";
+			if ($oldpwok && count($pwerrors)>0) {
+				echo '<p>', implode('</p><p>', $pwerrors), '</p>';
+			}
+			echo "  <a href=\"forms.php?action=".Sanitize::simpleString($_GET['action']).$gb."\">",_("Try Again"),"</a>\n";
+			echoSimplePageEnd();
 			exit;
 		}
 
 	} else if (isset($_GET['action']) && $_GET['action']=="enroll") {
 		if ($myrights < 6) {
-			echo "<html><body>\n",_("Error: Guests can't enroll in courses"),"</body></html";
+			echoSimplePage(_("Error: Guests can't enroll in courses"), _('Error'));
 			exit;
 		}
 		if (isset($_POST['courseselect']) && $_POST['courseselect']>0) {
@@ -614,6 +848,7 @@ require_once "includes/sanitize.php";
 			exit;
 		}
 
+		$_POST['ekey'] = Sanitize::onlyString($_POST['ekey'] ?? '');
 		$stm = $DBH->prepare("SELECT enrollkey,allowunenroll,deflatepass,msgset FROM imas_courses WHERE id = :cid AND (available=0 OR available=2)");
 		$stm->execute(array(':cid'=>$_POST['cid']));
 		$line = $stm->fetch(PDO::FETCH_ASSOC);
@@ -710,7 +945,7 @@ require_once "includes/sanitize.php";
 		}
 	} else if (isset($_POST['action']) && $_POST['action']=="unenroll") {
 		if ($myrights < 6) {
-			echo "<html><body>\n",_("Error: Guests can't unenroll from courses"),"</body></html>";
+			echoSimplePage(_("Error: Guests can't unenroll from courses"), _('Error'));
 			exit;
 		}
 		if (!isset($_GET['cid'])) {
@@ -769,6 +1004,22 @@ require_once "includes/sanitize.php";
 			$pagetopper .= "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; Modify User Profile</div>\n";
 		}
 		$pagetopper .= '<div id="headerforms" class="pagetitle"><h1>Modify User Profile</h1></div>';
+		if (!isset($_POST['email']) || !is_string($_POST['email']) ||
+			!isset($_POST['firstname']) || !is_string($_POST['firstname']) ||
+			!isset($_POST['lastname']) || !is_string($_POST['lastname'])
+		) {
+			// form fields always present; empty POST usually means upload exceeded post_max_size
+			require_once "header.php";
+			echo $pagetopper;
+			if (!empty($_SERVER['CONTENT_LENGTH'])) {
+				echo _("No data was received. If you uploaded a picture, it may have been too large.");
+			} else {
+				echo _("No data was received.");
+			}
+			echo "  <a href=\"forms.php?action=chguserinfo$gb\">",_("Try Again"),"</a>\n";
+			require_once "footer.php";
+			exit;
+		}
 		require_once 'includes/userpics.php';
 		if (isset($_POST['msgnot'])) {
 			$msgnot = 1;
@@ -809,7 +1060,7 @@ require_once "includes/sanitize.php";
 		foreach ($homelayout as $k=>$v) {
 			$homelayout[$k] = implode(',',$v);
 		}
-		$perpage = intval($_POST['perpage']);
+		$perpage = intval($_POST['perpage'] ?? 0);
 		if (isset($CFG['GEN']['fixedhomelayout']) && $CFG['GEN']['homelayout']) {
 			$deflayout = explode('|',$CFG['GEN']['homelayout']);
 			foreach ($CFG['GEN']['fixedhomelayout'] as $k) {
@@ -819,7 +1070,7 @@ require_once "includes/sanitize.php";
 
 		$layoutstr = implode('|',$homelayout);
 		$chguserimg = '';
-		if (is_uploaded_file($_FILES['stupic']['tmp_name'])) {
+		if (isset($_FILES['stupic']) && is_uploaded_file($_FILES['stupic']['tmp_name'])) {
 			$savedimg = processImage($_FILES['stupic'],$userid,200,200);
 			if ($savedimg) {
 				processImage($_FILES['stupic'],'sm'.$userid,40,40);
@@ -846,14 +1097,29 @@ require_once "includes/sanitize.php";
             $lastmfatype = 0;
         }
         
+        $dochgmfa = Sanitize::onlyInt($_POST['dochgmfa'] ?? 0);
         if (isset($_POST['dochgpw']) || 
-            $_POST['dochgmfa'] < $lastmfatype ||
+            $dochgmfa < $lastmfatype ||
             trim($old_email) != trim($_POST['email'])
         ) {
             // these changes require security check
-            if (password_verify($_POST['oldpw'],$oldpw) && $myrights>5) {
-                // pw ok
+            require_once 'includes/loginlimit.php';
+            if (login_isBlocked($jsondata)) {
+                require_once "header.php";
+                echo $pagetopper;
+                echo _("Too many invalid attempts.  Wait a minute and try again");
+                require_once "footer.php";
+                exit;
+            }
+            $oldpwok = password_verify(Sanitize::onlyString($_POST['oldpw'] ?? ''),$oldpw);
+            if ($oldpwok && $myrights>5) {
+                // pw ok; clear in DB, and in $jsondata so the later write doesn't restore it
+                login_resetFailures($userid, $jsondata);
+                $jsondata = login_clearFailures($jsondata);
             } else {
+                if (!$oldpwok) {
+                    login_recordFailure($userid, $jsondata);
+                }
                 require_once "header.php";
                 echo $pagetopper;
                 echo _("Password verification failed."),"  <a href=\"forms.php?action=chguserinfo$gb\">",_("Try Again"),"</a>\n";
@@ -862,20 +1128,36 @@ require_once "includes/sanitize.php";
             }
             if ($lastmfatype > 0) {
                 // also check MFA
-                require_once 'includes/GoogleAuthenticator.php';
-                $MFA = new GoogleAuthenticator();
-   
-                if (!$MFA->verifyCode($mfadata['secret'], $_POST['oldmfa'])) {
-                    // MFA ok
+                require_once 'includes/mfa.php';
+
+                if (!mfa_checkCode($mfadata, Sanitize::onlyString($_POST['oldmfa'] ?? ''), $userid)) {
                     require_once "header.php";
                     echo $pagetopper;
-                    echo "2-factor authentication verification failed.  <a href=\"forms.php?action=chguserinfo$gb\">Try Again</a>\n";
+                    if (mfa_isLockedOut($mfadata)) {
+                        echo _("Too many failed attempts.  Wait a minute and try again");
+                    } else {
+                        echo "2-factor authentication verification failed.  <a href=\"forms.php?action=chguserinfo$gb\">Try Again</a>\n";
+                    }
                     require_once "footer.php";
                     exit;
                 }
             }
         }
         // if we're here, then security checks for pw, email, and mfa change are OK
+
+        if (isset($_POST['dochgpw'])) {
+            require_once './includes/newusercommon.php';
+            $pwerrors = getPasswordPolicyErrors(Sanitize::onlyString($_POST['pw1'] ?? ''));
+            if (count($pwerrors) > 0) {
+                require_once "header.php";
+                echo $pagetopper;
+                echo _("Password change failed."), '<p>', implode('</p><p>', $pwerrors), '</p>';
+                echo "<a href=\"forms.php?action=chguserinfo$gb\">",_("Try Again"),"</a>
+";
+                require_once "footer.php";
+                exit;
+            }
+        }
 
 		$query = "UPDATE imas_users SET FirstName=:FirstName, LastName=:LastName, email=:email, msgnotify=:msgnotify, qrightsdef=:qrightsdef, deflib=:deflib,";
 		$query .= "usedeflib=:usedeflib, homelayout=:homelayout, theme=:theme, listperpage=:listperpage $chguserimg WHERE id=:uid";
@@ -887,8 +1169,10 @@ require_once "includes/sanitize.php";
 		$pwchanged = false;
 		$acctchangelog = [];
 		if (isset($_POST['dochgpw'])) {
-			if ($_POST['pw1'] == $_POST['pw2'] && $myrights>5) {
-				$newpw = password_hash($_POST['pw1'], PASSWORD_DEFAULT);
+			$chgpw1 = Sanitize::onlyString($_POST['pw1'] ?? '');
+			$chgpw2 = Sanitize::onlyString($_POST['pw2'] ?? '');
+			if ($chgpw1 == $chgpw2 && $myrights>5) {
+				$newpw = password_hash($chgpw1, PASSWORD_DEFAULT);
 				
 				$stm = $DBH->prepare("UPDATE imas_users SET password = :newpw WHERE id = :uid");
 				$stm->execute(array(':uid'=>$userid, ':newpw'=>$newpw));
@@ -902,19 +1186,19 @@ require_once "includes/sanitize.php";
 				exit;
 			}
 		}
-		if ($_POST['dochgmfa'] > 0) {
+		if ($dochgmfa > 0) {
             if ($lastmfatype == 0) {
                 //enabling new
                 require_once 'includes/GoogleAuthenticator.php';
                 $MFA = new GoogleAuthenticator();
-                $mfasecret = $_POST['mfasecret'];
+                $mfasecret = Sanitize::onlyString($_POST['mfasecret'] ?? '');
 
-                if ($MFA->verifyCode($mfasecret, $_POST['mfaverify'])) {
+                if ($mfasecret !== '' && $MFA->verifyCode($mfasecret, Sanitize::onlyString($_POST['mfaverify'] ?? ''))) {
                     $mfadata = array(
                         'secret'=>$mfasecret, 
                         'last'=>'', 
                         'laston'=>0, 
-                        'mfatype'=>($_POST['dochgmfa'] == 1 ? 'admin' : 'all')
+                        'mfatype'=>($dochgmfa == 1 ? 'admin' : 'all')
                     );
                 } else {
                     require_once "header.php";
@@ -924,7 +1208,7 @@ require_once "includes/sanitize.php";
                     exit;
                 }
             } else {
-                $mfadata['mfatype'] = ($_POST['dochgmfa'] == 1 ? 'admin' : 'all');
+                $mfadata['mfatype'] = ($dochgmfa == 1 ? 'admin' : 'all');
             }
             $stm = $DBH->prepare("UPDATE imas_users SET mfa = :mfa WHERE id = :uid");
 			$stm->execute(array(':uid'=>$userid, ':mfa'=>json_encode($mfadata)));
@@ -933,12 +1217,20 @@ require_once "includes/sanitize.php";
 			$stm = $DBH->prepare("UPDATE imas_users SET mfa = '' WHERE id = :uid");
 			$stm->execute(array(':uid'=>$userid));
 		}
-		if ($_POST['dochgmfa'] != $lastmfatype) {
+		if ($pwchanged) {
+			// after the mfa settings above are saved, so those writes can't restore the list
+			require_once 'includes/mfa.php';
+			mfa_clearTrustedDevices($userid);
+		}
+		if ($dochgmfa != $lastmfatype) {
 			$acctchangelog['oldmfa'] = $lastmfatype;
 		}
 
 		require_once "includes/userprefs.php";
 		storeUserPrefs();
+		if ($myrights>19) {
+			storeQsearchColPrefs();
+		}
 
         $jsondata = json_decode($jsondata,true);
 
@@ -957,7 +1249,11 @@ require_once "includes/sanitize.php";
 			$message .= _('If you did not make these changes, please log into your account and correct the changes and change your password.').' ';
 
             require_once './includes/passwordreset.php';
-            $code = make_pwreset_link($userid, true);  
+            $code = make_pwreset_link($userid, true);
+            // make_pwreset_link updates jsondata, so reload it
+            $stm = $DBH->prepare("SELECT jsondata FROM imas_users WHERE id=?");
+            $stm->execute(array($userid));
+            $jsondata = json_decode($stm->fetchColumn(0) ?: '', true);
 
             $message .= _('If you are unable to log into your account, use the following link.'). ' ';
             $message .= '<a href="' . $GLOBALS['basesiteurl'] . "/forms.php?action=resetpw&code=$code\">";
@@ -1008,13 +1304,50 @@ require_once "includes/sanitize.php";
         }
         echo "FAIL";
         exit;
+    } else if (isset($_POST['action']) && $_POST['action'] == 'deletePasskey') {
+        header('Content-Type: application/json');
+        if (empty($CFG['allow_passkeys'])) {
+            echo json_encode(['success' => false, 'error' => 'Passkeys are not enabled']);
+            exit;
+        }
+        require_once __DIR__ . '/includes/passkey.php';
+        
+        $passkeyId = intval($_POST['passkeyId'] ?? 0);
+        if ($passkeyId <= 0) {
+            echo json_encode(['success' => false, 'error' => 'Invalid passkey ID']);
+            exit;
+        }
+        
+        try {
+            $passkeyMgr = new PasskeyManager(parse_url($GLOBALS['basesiteurl'], PHP_URL_HOST), isset($installname) ? $installname : 'IMathAS');
+            if ($passkeyMgr->deletePasskey($passkeyId, $userid)) {
+                echo json_encode(['success' => true]);
+            } else {
+                echo json_encode(['success' => false, 'error' => 'Failed to delete passkey']);
+            }
+        } catch (Exception $e) {
+            echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+        }
+        exit;
+    } else if (isset($_POST['action']) && $_POST['action'] == 'disconnectGoogle') {
+        header('Content-Type: application/json');
+        if (empty($CFG['allow_google_login'])) {
+            echo json_encode(['success' => false, 'error' => 'Google login is not enabled']);
+            exit;
+        }
+        require_once __DIR__ . '/includes/googleoauth.php';
+
+        $googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
+        $googleMgr->unlinkUser($userid);
+        echo json_encode(['success' => true]);
+        exit;
     } else if (isset($_GET['action']) && $_GET['action']=="forumwidgetsettings") {
-		if (empty($_POST['checked'])) {
+		if (empty($_POST['checked']) || !is_array($_POST['checked'])) {
 			$checked = array();
 		} else {
-			$checked = $_POST['checked'];
+			$checked = array_map('Sanitize::onlyInt', $_POST['checked']);
 		}
-		$all = explode(',',$_POST['allcourses']);
+		$all = explode(',', Sanitize::onlyString($_POST['allcourses'] ?? ''));
 		foreach ($all as $k=>$v) {
 			$all[$k] = intval($v);
 		}
@@ -1024,13 +1357,14 @@ require_once "includes/sanitize.php";
 		$stm->execute(array(':uid'=>$userid, ':hidelist'=>$hidelist));
 	} 
 	if ($isgb) {
-		echo '<html><body>',_('Changes Recorded.');
+		echoSimplePageStart(_('Notice')); 
+		echo _('Changes Recorded.');
 		if ($_GET['action']=="chguserinfo") {
 			echo ' ' . _('You may need to refresh the page to have new accessiblity settings applied.');
 		}
 		echo '<br/><input type="button" onclick="parent.GB_hide()" value="',_('Done'),'" />';
 		echo '<script>window.parent.$("#GB_footer button.primary").hide();</script>';
-		echo '</body></html>';
+		echoSimplePageEnd();
 	} else if (isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype']==0) {
 		$stm = $DBH->prepare("SELECT courseid FROM imas_assessments WHERE id=:id");
 		$stm->execute(array(':id'=>$_SESSION['ltiitemid']));
