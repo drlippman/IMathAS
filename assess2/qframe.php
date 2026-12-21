@@ -77,7 +77,7 @@ if ($_SESSION['useed'] == 1) {
 $mathjaxshim = (($_GET['mjsvg'] ?? '') === '1' &&
     qsandbox_math_shim_ok($_SESSION['mathdisp'], $_SESSION['graphdisp']));
 
-$placeinhead = '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/assess2/vue/css/style.css?v=' . $lastvueupdate . '" />';
+$placeinhead = '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/assess2/vue/css/style.css?v=jJnMUXb-" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/assess2/print.css?v=' . $lastvueupdate . '" media="print">';
 $placeinhead .= '<script src="' . $staticroot . '/mathquill/mathquill.min.js?v=121926" type="text/javascript"></script>';
 if (!empty($CFG['assess2-use-vue-dev'])) {

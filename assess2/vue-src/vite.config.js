@@ -93,6 +93,12 @@ function updatePhpFiles() {
                             .replace(/css\/(style\.css\?v=[\w-]+|style-[\w-]{8}\.css)/g, cssFile);
       fs.writeFileSync(phpPath, phpContent);
 
+      // update qframe's css cache
+      phpPath = path.resolve(__dirname, '../qframe.php');
+      phpContent = fs.readFileSync(phpPath, 'utf-8');
+      phpContent = phpContent.replace(/css\/(style\.css\?v=[\w-]+|style-[\w-]{8}\.css)/g, cssFile);
+      fs.writeFileSync(phpPath, phpContent);
+      
       // Delete the .html files copied into /vue/
       let html1 = path.resolve(__dirname, '../vue/index.html');
       fs.unlinkSync(html1);
