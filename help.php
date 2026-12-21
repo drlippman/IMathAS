@@ -304,8 +304,6 @@ if (!$bare) {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title><?php echo htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8'); ?></title>
 <link rel="stylesheet" href="<?php echo $staticroot; ?>/assessment/libs/help.css?v=121926" type="text/css" />
-<link rel="stylesheet" href="<?php echo $staticroot; ?>/iconfonts/style.css?v=121926" type="text/css" />
-<link rel="stylesheet" href="<?php echo $staticroot; ?>/tinymce4/skins/lightgray/skin.min.css?v=121926" type="text/css" />
 <?php
 	if ($section !== null && $headingLevel > 1) {
 		echo "<style>\n";
@@ -339,7 +337,7 @@ if ($notFound) {
 
 if (!$bare) {
 	echo "</main>\n</div>\n";
-	echo '<script src="' . $staticroot . '/help/helpnav.js?v=121926"></script>' . "\n";
+	echo '<script src="' . $staticroot . '/help/helpnav.js?v=122126"></script>' . "\n";
 	echo "</body></html>\n";
 }
 ?>

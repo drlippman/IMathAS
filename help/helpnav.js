@@ -244,9 +244,23 @@
 				}
 			}
 		}
-		// Anchors didn't exist when the browser tried to scroll to the hash, so do it now
+		// Anchors didn't exist when the browser tried to scroll to the hash, so do it now.
+		// Re-align once on load in case a late layout/font shift moved the target.
 		if (location.hash.indexOf('#fn-') === 0) {
-			jumpToAnchor(decodeURIComponent(location.hash.slice(1)));
+			var hashId = decodeURIComponent(location.hash.slice(1));
+			jumpToAnchor(hashId);
+			if (document.readyState !== 'complete') {
+				var initialY = window.scrollY;
+				window.addEventListener('load', function () {
+					if (Math.abs(window.scrollY - initialY) < 5) {
+						var target = document.getElementById(hashId);
+						if (target) {
+							updateScrollPadding();
+							target.scrollIntoView({ block: 'start' });
+						}
+					}
+				}, { once: true });
+			}
 		}
 	}
 
