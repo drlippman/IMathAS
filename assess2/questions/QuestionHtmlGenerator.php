@@ -1268,10 +1268,9 @@ class QuestionHtmlGenerator
 
         $externalReferences = $this->getExternalReferences();
 
-        // question writer per-part try limits; notices shown in question testing
+        // question writer per-part try limits
         $partTryLimits = self::normalizeTryLimit($trylimit ?? null,
-            $quesData['qtype'], $anstypes ?? null,
-            !empty($GLOBALS['inQuestionTesting']));
+            $quesData['qtype'], $anstypes ?? null);
 
         /*
 		 * All done!
@@ -1348,12 +1347,10 @@ class QuestionHtmlGenerator
      * @param mixed  $trylimit  The question writer's $trylimit, or null
      * @param string $qtype     The question type
      * @param mixed  $anstypes  The question writer's $anstypes (multipart)
-     * @param bool   $notify    True to echo a notice of the limits applied
-     *                          (for question testing). Default false.
      * @return array  part number => try limit (int >= 1), only for parts
      *                with a valid limit; empty if none.
      */
-    public static function normalizeTryLimit($trylimit, string $qtype, $anstypes, bool $notify = false): array
+    public static function normalizeTryLimit($trylimit, string $qtype, $anstypes): array
     {
         if ($trylimit === null || $trylimit === '') {
             return array();
@@ -1391,18 +1388,6 @@ class QuestionHtmlGenerator
             }
             if (is_numeric($v) && intval($v) >= 1) {
                 $out[0] = intval($v);
-            }
-        }
-        if ($notify && count($out)>0) {
-            if ($qtype === 'multipart') {
-                echo _('Note: This question limits tries on some parts.'). ' ';
-            }
-            foreach ($out as $pn => $v) {
-                if ($qtype === 'multipart') {
-                    echo sprintf(_('Part index %d limits tries to %d.'), $pn, $v) . ' ';
-                } else {
-                    echo sprintf(_('Note: This question limits tries to %d.'), $v) . ' ';
-                }
             }
         }
         return $out;
