@@ -124,6 +124,7 @@ class AlgebraicNTupleScorePart implements ScorePart
         foreach($gaarr as $i=>$chkme) {
             foreach ($chkme['vals'] as $k=>$chkval) {
                 if ($chkval != 'oo' && $chkval != '-oo') {
+                    $chkval = numfuncPrepForEval($chkval, $variables);
                     $gafunc = parseMathQuiet($chkval, $vlist, [], $flist, true, $isComplex);
                     if ($gafunc === false) {
                         $gaarr[$i]['tvals'][$k] = false;
@@ -169,6 +170,7 @@ class AlgebraicNTupleScorePart implements ScorePart
                 foreach ($chkme['vals'] as $k=>$chkval) {
                     if ($chkval != 'oo' && $chkval != '-oo') {
                         // generate normalized trees for sameform check
+                        $chkval = numfuncPrepForEval($chkval, $variables);
                         $anfunc = parseMathQuiet($chkval, $vlist, [], $flist, true, $isComplex);
                         if ($anfunc === false) {
                             $anarr[$i][$oi]['tvals'][$k] = false;

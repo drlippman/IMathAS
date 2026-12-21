@@ -476,48 +476,38 @@ var myMQeditor = (function($) {
     return { tabs: tabs };
   }
 
+  var mqGreekReStr = 'varepsilon|vartheta|epsilon|upsilon|lambda|varphi|omega|theta|alpha|gamma|delta|sigma|Delta|Gamma|Lambda|Omega|Sigma|Theta|beta|epsi|iota|kappa|zeta|chi|eta|phi|psi|rho|tau|Phi|Psi|mu|nu|pi|xi|Pi|Xi';
+  var mqGreekExactRe = new RegExp('^(?:' + mqGreekReStr + ')$');
+  var mqGreekWordRe = new RegExp('(?<![a-zA-Z])(?:' + mqGreekReStr + ')(?![a-zA-Z])', 'g');
+
   function getVarsButtons(vars, layoutstyle) {
     var maxlen = 1;
     var btns = [];
     var maxbasic = (layoutstyle === 'OSK' ? 4 : 2);
-    var varpts;
     for (var i = 0; i < vars.length; i++) {
-      let varlen = 0;
-      varpts = vars[i].split(/_/);
-      for (var j = 0; j < varpts.length; j++) {
-        varpts[j] = varpts[j].replace(/\b(alpha|beta|chi|delta|epsilon|gamma|varphi|phi|psi|sigma|rho|theta|lambda|mu|nu|omega|tau)\b/i,
-          '\\$&');
-        if (varpts[j].charAt(0) === '\\') {
-          varlen++;
-        } else if (varpts[j].charAt(0) === '(') {
-          varlen += varpts[j].length - 2;
-        } else if (varpts[j].match(/^(hat|bar|vec)\(([^\(]*?)\)$/)) {
-          varlen += varpts[j].length - 5;
-        } else {
-          varlen += varpts[j].length;
-        }
+      var orig = vars[i];
+      if (orig.length === 1) {
+        btns.push({ b: orig, c: 'w', v: 1 });
+        continue;
       }
-      vars[i] = varpts.join('_');
-
-      if (varlen > maxlen) {
-        maxlen = varlen;
+      var visLen = orig
+        .replace(/(?<![a-zA-Z])(hat|bar|vec|tilde|dot|ddot)\(/g, '(')
+        .replace(mqGreekWordRe, 'x')
+        .replace(/[()_' ]/g, '').length;
+      if (visLen > maxlen) {
+        maxlen = visLen;
       }
-      vars[i] = vars[i].replace(/_(\w{2,})/, '_{$1}');
-      vars[i] = vars[i].replace(/_\(([^\(]*?)\)/, '_{$1}');
-      vars[i] = vars[i].replace(/^(hat|bar|vec)\(([^\(]*?)\)/, '\\$1{$2}');
-
-      if (vars[i].length === 1) {
-        btns.push({ b: vars[i], c: 'w', v: 1 });
-      } else {
-        btns.push({
-          l: vars[i].replace(/(\\)?([a-zA-Z0-9]{2,})/g, function(m, p1, p2) {
-            return p1 ? m : '\\text{' + p2 + '}';
-          }),
-          w: vars[i],
-          c: 'w',
-          r: 1
+      // Quote non-Greek multi-char words as AsciiMath text, then convert via AMtoMQ
+      var am = orig
+        .replace(/_\(([a-zA-Z0-9]+|(?:hat|bar|vec|tilde|dot|ddot)\([^()]+\))\)/g, '_$1')
+        .replace(/(?<![a-zA-Z])(hat|bar|vec|tilde|dot|ddot)\(|([a-zA-Z0-9]{2,})/g, function(m, acc, w) {
+          if (acc) { return m; }
+          return (/^\d+$/.test(w) || mqGreekExactRe.test(w)) ? w : '"' + w + '"';
         });
-      }
+      var labelTex = AMtoMQ(am, undefined, true);
+      // For write value, unwrap \text{...} so MathQuill autoOperatorNames handles upright math mode
+      var writeTex = labelTex.replace(/\\text\{([^}]*)\}/g, '$1');
+      btns.push({ l: labelTex, w: writeTex, c: 'w', r: 1 });
     }
     var perrow = Math.min(8, Math.max(4, Math.ceil(vars.length / 4)));
     return {

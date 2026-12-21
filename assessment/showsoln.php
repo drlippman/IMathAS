@@ -59,7 +59,7 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
 	$placeinhead .= '<script src="'.$staticroot.'/javascript/drawing.js?v=121926" type="text/javascript"></script>';
 	$placeinhead .= '<script src="'.$staticroot.'/javascript/AMhelpers2.js?v=121926" type="text/javascript"></script>';
 	$placeinhead .= '<script src="'.$staticroot.'/javascript/eqntips.js?v=121926" type="text/javascript"></script>';
-	$placeinhead .= '<script src="'.$staticroot.'/mathquill/AMtoMQ.js?v=121926" type="text/javascript"></script>';
+	$placeinhead .= '<script src="'.$staticroot.'/mathquill/AMtoMQ.js?v=122026" type="text/javascript"></script>';
 	$placeinhead .= '<script src="'.$staticroot.'/mathquill/mqeditor.js?v=121926" type="text/javascript"></script>';
 	$placeinhead .= '<script src="'.$staticroot.'/mathquill/mqedlayout.js?v=121926" type="text/javascript"></script>';
 } else {

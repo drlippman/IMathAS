@@ -392,63 +392,38 @@ function rewritePlusMinus($str) {
 }
 
 function numfuncPrepShowanswer($string, $variables) {
-    $greekletters = array('alpha', 'beta', 'chi', 'delta', 'epsilon', 'gamma', 'varphi', 'phi', 'psi', 'sigma', 'rho', 'theta', 'lambda', 'mu', 'nu', 'omega', 'tau');
+    if (empty($variables) || $string === '') {
+        return $string;
+    }
+    static $mathFuncs = [
+        'arcsinh', 'arccosh', 'arctanh', 'arcsech', 'arccsch', 'arccoth',
+        'argsinh', 'argcosh', 'argtanh', 'argsech', 'argcsch', 'argcoth',
+        'arsinh', 'arcosh', 'artanh', 'arsech', 'arcsch', 'arcoth',
+        'arcsin', 'arccos', 'arctan', 'arcsec', 'arccsc', 'arccot',
+        'sinh', 'cosh', 'tanh', 'sech', 'csch', 'coth',
+        'sqrt', 'root', 'sign', 'exp',
+        'sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'abs', 'log', 'ln', 'pi'
+    ];
 
-    $varstoquote = array();
-    for ($i = 0; $i < count($variables); $i++) {
-        if (strlen($variables[$i]) > 1) {
-            $isgreek = false;
-            $varlower = strtolower($variables[$i]);
-            $isgreek = in_array($varlower, $greekletters);
-            
-			if ($varlower[-1]=="'" && in_array(substr($varlower, 0, -1), $greekletters)) {
-				continue;
-			} else if (!$isgreek && preg_match('/^(\w+)_(\w+|\(.*?\))$/', $variables[$i], $matches)) {
-                $chg = false;
-                if (strlen($matches[1]) > 1 && !in_array(strtolower($matches[1]), $greekletters)) {
-                    $matches[1] = '"' . $matches[1] . '"';
-                    $chg = true;
-                }
-                if (strlen($matches[2]) > 1 && $matches[2][0] != '(' && !in_array(strtolower($matches[2]), $greekletters)) {
-                    $matches[2] = '"' . $matches[2] . '"';
-                    $chg = true;
-                }
-                if ($chg) {
-                    $string = str_replace($matches[0], $matches[1] . '_' . $matches[2], $string);
-                }
-            } else if (!$isgreek && preg_match('/^[a-zA-Z]\w*( [a-zA-Z]\w*)+$/', $variables[$i])) {
-                // space-separated compound variable like "d theta".
-                // Single letters and greek names stay bare; other words get quoted
-                $parts = explode(' ', $variables[$i]);
-                foreach ($parts as $k => $part) {
-                    if (strlen($part) > 1 && !in_array(strtolower($part), $greekletters)) {
-                        $parts[$k] = '"' . $part . '"';
-                    }
-                }
-                $string = str_replace($variables[$i], '{:' . implode(' ', $parts) . ':}', $string);
-            } else if (!$isgreek && preg_match('/^(hat|bar|vec)\(([^\(]*?)\)$/', $variables[$i], $matches)) {
-				$chg = false;
-				if (strlen($matches[2]) > 1 && ctype_alnum($matches[2]) && !in_array(strtolower($matches[2]), $greekletters)) {
-                    $matches[2] = '"' . $matches[2] . '"';
-					$chg = true;
-                }
-				if ($chg) {
-                    $string = str_replace($matches[0], $matches[1] . '(' . $matches[2] . ')', $string);
-                }
-			} else if (!$isgreek && strlen(preg_replace('/[^\w_]/', '', $variables[$i])) > 1) {
-                // as in AMnumfuncPrepVar, variables like y' or y'' are not quoted
-                $varstoquote[] = $variables[$i];
-            }
+    $string = numfuncNormalizeExpr($string, $variables);
+
+    $dispMap = [];
+    foreach ($variables as $v) {
+        if ($v !== '') {
+            $dispMap[$v] = numfuncFormatVarForDisplay($v);
         }
     }
-    if (count($varstoquote) > 0) {
-        // quote in a single pass, longest first, so one variable's text
-        // doesn't get matched inside another's (e.g. y' inside y'')
-        usort($varstoquote, function ($a, $b) { return strlen($b) - strlen($a); });
-        $reg = '/(' . implode('|', array_map('preg_quote', $varstoquote, array_fill(0, count($varstoquote), '/'))) . ')/';
-        $string = preg_replace($reg, '"$1"', $string);
-    }
-    return $string;
+    $tokens = array_unique(array_merge(array_keys($dispMap), $mathFuncs));
+    usort($tokens, function ($a, $b) use ($dispMap) {
+        if (strlen($b) !== strlen($a)) {
+            return strlen($b) - strlen($a);
+        }
+        return (isset($dispMap[$b]) ? 1 : 0) - (isset($dispMap[$a]) ? 1 : 0);
+    });
+    $re = '/"[^"]*"|' . implode('|', array_map(function ($t) { return preg_quote($t, '/'); }, $tokens)) . '/';
+    return preg_replace_callback($re, function ($m) use ($dispMap) {
+        return $dispMap[$m[0]] ?? $m[0];
+    }, $string);
 }
 
 function sizeToCSS($size) {

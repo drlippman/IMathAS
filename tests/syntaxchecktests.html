@@ -325,7 +325,19 @@
           { params: nfParams({ calcformat: 'doubleinequality' }), input: 'x < 5', expect: 'Your inequality should contain two inequality symbols.' },
           { params: nfParams(), input: 'sqrt(-x^2 - 1)', expect: 'Expression could not be evaluated - check for undefined or non-real values.' },
           { params: nfParams({ calcformat: 'generalcomplex' }), input: 'sqrt(-x^2 - 1)', expect: '' },
-          { params: nfParams(), input: '$5x', expect: 'Unrecognized symbol: $.' }
+          { params: nfParams(), input: '$5x', expect: 'Unrecognized symbol: $.' },
+          { params: nfParams({ vars: ['vec(a)F_w', 'x'], domain: [[-5, 5, false], [-5, 5, false]] }), input: '2*vec(a)F_(w) + x', expect: '' },
+          { params: nfParams({ vars: ['vec(a)F_(w)', 'x'], domain: [[-5, 5, false], [-5, 5, false]] }), input: '2*vec(a)F_w + x', expect: '' },
+          { params: nfParams({ vars: ['F_force', 'F_alpha'], domain: [[-5, 5, false], [-5, 5, false]] }), input: 'F_(force) + F_(alpha)', expect: '' },
+          { params: nfParams({ vars: ['F_(force)', 'F_(alpha)'], domain: [[-5, 5, false], [-5, 5, false]] }), input: 'F_force + F_alpha', expect: '' },
+          { params: nfParams({ vars: ['vec(F)_w', 'vec(F_w)', 'p_hat(x)'], domain: [[-5, 5, false], [-5, 5, false], [-5, 5, false]] }), input: 'vec(F)_(w) + vec(F_(w)) + p_(hat(x))', expect: '' },
+          { params: nfParams({ vars: ['t_sec', 'x'], domain: [[-5, 5, false], [-5, 5, false]] }), input: 't_(sec) + sec(x)', expect: '' },
+          { params: nfParams({ vars: ['F_(ab)', 'F_a', 'b'], domain: [[-5, 5, false], [-5, 5, false], [-5, 5, false]] }), input: 'F_ab + F_(ab)', expect: '' },
+          { params: nfParams({ vars: ['F_(ab)', 'F_a'], domain: [[-5, 5, false], [-5, 5, false]] }), input: 'F_ab', expect: 'Check your variables - you might be using an incorrect one.' },
+          { params: nfParams({ vars: ['vec(x)', 'y'], domain: [[-5, 5, false], [-5, 5, false]] }), input: '2*vecx + vec x + vecxy', expect: '' },
+          { params: nfParams({ vars: ['vec(a)F_w'], domain: [[-5, 5, false]] }), input: 'vecaF_w + vec a F_(w)', expect: '' },
+          { params: nfParams({ vars: ['vec(ab)', 'vec(a)', 'b'], domain: [[-5, 5, false], [-5, 5, false], [-5, 5, false]] }), input: 'vecab + vec(ab)', expect: '' },
+          { params: nfParams({ vars: ['vec(a)F_w'], domain: [[-5, 5, false]] }), input: 'vec(b)F_w', expect: 'Check your variables and function names - you might be using an incorrect variable or unrecognized function.' }
         ]
       },
       {

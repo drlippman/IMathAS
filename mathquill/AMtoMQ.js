@@ -909,5 +909,5 @@ function MQtoAM(tex,display) {
 	tex = tex.replace(/\(([a-zA-Z])\^([\d\.]+)\)\//g,'$1^$2/');  //change (x^n)/ to x^n/
   tex = tex.replace(/text\(([^)]*)\)/g, '$1');
   tex = tex.replace(/\(\s*(\w)/g,'($1').replace(/(\w)\s*\)/g,'$1)');
-  return tex.replace(/\s+/,' ').replace(/^\s+|\s+$/g,'');
+  return tex.replace(/\s+/g,' ').replace(/^\s+|\s+$/g,'');
 }

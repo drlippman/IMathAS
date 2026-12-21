@@ -213,6 +213,9 @@ class CalculatedMatrixAnswerBox implements AnswerBox
                 $sa = $answer;
             } else {
                 $sa = '`' . $answer . '`';
+                if ($anstype === 'algmatrix') {
+                    $sa = numfuncPrepShowanswer($sa, $variables);
+                }
             }
         }
 

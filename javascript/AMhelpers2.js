@@ -89,7 +89,9 @@ function clearparams(paramarr) {
 function toMQwVars(str, elid) {
     var qn = elid.substr(2).split(/-/)[0];
     var qtype = allParams[qn].qtype;
-    if (qtype === 'numfunc' || (qtype === 'calcinterval' && allParams[qn].calcformat.indexOf('inequality')!=-1)) {
+    if (qtype === 'numfunc' || qtype === 'algntuple' || qtype === 'algmatrix' ||
+        (qtype === 'calcinterval' && allParams[qn].calcformat.indexOf('inequality')!=-1)
+    ) {
         str = AMnumfuncPrepVar(qn, str)[1];
     }
     var nomatrices = !(qtype.match(/matrix/) || qtype === 'string');
@@ -1456,8 +1458,11 @@ function preformat(qn, text, qtype, calcformat) {
         text = "text("+text+")";
       }
     }
-  } else if (qtype == 'numfunc') {
+  } else if (qtype == 'numfunc' || qtype == 'algmatrix') {
     text = AMnumfuncPrepVar(qn, text)[1];
+  } else if (qtype == 'algntuple') {
+    text = AMnumfuncPrepVar(qn, text)[1];
+    text = text.replace(/<+/g, '(:').replace(/>+/g, ':)');
   } else if (qtype == 'calcntuple') {
     text = text.replace(/<+/g, '(:').replace(/>+/g, ':)');
   } else if (qtype == 'calculated') {
@@ -1472,177 +1477,255 @@ function preformat(qn, text, qtype, calcformat) {
   return text;
 }
 
-var greekletters = ['alpha','beta','chi','delta','epsilon','gamma','varphi','phi','psi','sigma','rho','theta','lambda','mu','nu','omega','tau'];
+var greekReStr = 'varepsilon|vartheta|epsilon|upsilon|lambda|varphi|omega|theta|alpha|gamma|delta|sigma|Delta|Gamma|Lambda|Omega|Sigma|Theta|beta|epsi|iota|kappa|zeta|chi|eta|phi|psi|rho|tau|Phi|Psi|mu|nu|pi|xi|Pi|Xi';
+var greekExactRe = new RegExp('^(?:' + greekReStr + ')$');
+
+var numfuncMathFuncs = [
+  'arcsinh','arccosh','arctanh','arcsech','arccsch','arccoth',
+  'argsinh','argcosh','argtanh','argsech','argcsch','argcoth',
+  'arsinh','arcosh','artanh','arsech','arcsch','arcoth',
+  'arcsin','arccos','arctan','arcsec','arccsc','arccot',
+  'sinh','cosh','tanh','sech','csch','coth',
+  'sqrt','root','sign','exp',
+  'sin','cos','tan','sec','csc','cot','abs','log','ln','pi'
+];
+var numfuncMathFuncIdx = {};
+for (var _fi = 0; _fi < numfuncMathFuncs.length; _fi++) {
+  numfuncMathFuncIdx[numfuncMathFuncs[_fi]] = _fi;
+}
+
+function formatVarForAsciiMath(v) {
+  var out = v.replace(/_\(([a-zA-Z0-9]+|(?:hat|bar|vec|tilde|dot|ddot)\([^()]+\))\)/g, '_$1');
+  out = out.replace(/(?<![a-zA-Z])(hat|bar|vec|tilde|dot|ddot)\(|([a-zA-Z0-9]{2,})/g, function(m, acc, w) {
+    if (acc) { return m; }
+    if (/^\d+$/.test(w) || greekExactRe.test(w)) { return w; }
+    return '"' + w + '"';
+  });
+  if (v.indexOf(' ') !== -1 || /\)[a-zA-Z]/.test(v)) {
+    return '{:' + out + ':}';
+  }
+  return out;
+}
 
 function AMnumfuncPrepVar(qn,str) {
-  var vars, fvarslist = '';
-  if (typeof allParams[qn].vars === 'string') {
-    vars = [allParams[qn].vars];
-  } else {
-    vars = allParams[qn].vars.slice();
-  }
-
-  var vl = vars.map(escapeRegExp).join('|');
-  if (allParams[qn].fvars) {
-    fvarslist = allParams[qn].fvars.map(escapeRegExp).join('|');
-  }
+  var vars = (typeof allParams[qn].vars === 'string') ? [allParams[qn].vars] : allParams[qn].vars.slice();
+  var fvars = allParams[qn].fvars ? allParams[qn].fvars.slice() : [];
   vars.push("DNE");
 
-  if (vl.match(/lambda/)) {
-  	  str = str.replace(/lamda/, 'lambda');
-  }
-
-  // normalize compound variables like "d x" so "dx" is accepted, unless
-  // all the parts are also variables, in which case "dx" would be ambiguous
-  for (var i=0; i<vars.length; i++) {
-    if (vars[i].match(/^[a-zA-Z]\w*( [a-zA-Z]\w*)+$/)) {
-      var cvparts = vars[i].split(' ');
-      if (cvparts.every(function(p) { return vars.indexOf(p) != -1; })) {
-        continue;
-      }
-      str = str.replace(
-        new RegExp('(?<![a-zA-Z])' + cvparts.map(escapeRegExp).join('\\s*') + '(?![a-zA-Z])', 'g'),
-        vars[i]
-      );
-    }
-  }
-
+  var qtype = allParams[qn].qtype || '';
+  var calcformat = allParams[qn].calcformat || '';
+  var caseSensAll = !!calcformat.match(/casesensitivevars/);
   var foundaltcap = [];
-  var dispstr = str;
-
-  dispstr = dispstr.replace(/(arcsinh|arccosh|arctanh|arcsech|arccsch|arccoth|argsinh|argcosh|argtanh|argsech|argcsch|argcoth|arsinh|arcosh|artanh|arsech|arcsch|arcoth|arcsin|arccos|arctan|arcsec|arccsc|arccot|sinh|cosh|tanh|sech|csch|coth|sqrt|ln|log|exp|sin|cos|tan|sec|csc|cot|abs|root|pi)/g, functoindex);
-  str = str.replace(/(arcsinh|arccosh|arctanh|arcsech|arccsch|arccoth|argsinh|argcosh|argtanh|argsech|argcsch|argcoth|arsinh|arcosh|artanh|arsech|arcsch|arcoth|arcsin|arccos|arctan|arcsec|arccsc|arccot|sinh|cosh|tanh|sech|csch|coth|sqrt|ln|log|exp|sin|cos|tan|sec|csc|cot|abs|root|pi)/g, functoindex);
-  for (var i=0; i<vars.length; i++) {
-    // handle double parens
-    if (vars[i].match(/\(.+\)/)) { // variable has parens, not funcvar
-      str = str.replace(/\(\(([^\(]*?)\)\)/g,'($1)');
-    }
-  	if (vars[i] == "E" || vars[i] == "e") {
-          foundaltcap[i] = true;  // always want to treat e and E as different
-	  } else {
-	  	foundaltcap[i] = allParams[qn].calcformat.match(/casesensitivevars/); // default false unless casesensitivevars is used
-	  	for (var j=0; j<vars.length; j++) {
-	  		if (i!=j && vars[j].toLowerCase()==vars[i].toLowerCase() && vars[j]!=vars[i]) {
-	  			foundaltcap[i] = true;
-	  			break;
-	  		}
-	  	}
-	  }
-  }
-  //sequentially escape variables from longest to shortest, then unescape
-  str = str.replace(new RegExp("("+vl+")","gi"), function(match,p1) {
-	 for (var i=0; i<vars.length;i++) {
-		if (vars[i]==p1 || (!foundaltcap[i] && vars[i].toLowerCase()==p1.toLowerCase())) {
-			return '@v'+i+'@';
-		}
-     }
-     return p1;
-    });
-  str = str.replace(/@v(\d+)@/g, function(match,contents) {
-  	  return vars[contents];
-       });
-  dispstr = dispstr.replace(new RegExp("("+vl+")","gi"), function(match,p1) {
-	 for (var i=0; i<vars.length;i++) {
-		if (vars[i]==p1 || (!foundaltcap[i] && vars[i].toLowerCase()==p1.toLowerCase())) {
-			return '@v'+i+'@';
-		}
-     }
-     return p1;
-    });
-  // fix variable pairs being interpreted as asciimath symbol, like in
-  dispstr = dispstr.replace(/(@v\d+@)(@v\d+@)/g,"$1 $2");
-  dispstr = dispstr.replace(/(@v\d+@)(@v\d+@)/g,"$1 $2");
-  // fix display of /n!
-  dispstr = dispstr.replace(/(@v(\d+)@|\d+(\.\d+)?)!(?!=)/g, '{:$&:}');
-  dispstr = dispstr.replace(/@v(\d+)@/g, function(match,contents) {
-  	  return vars[contents];
-       });
-
-  var submitstr = str;
-  //quote out multiletter variables
-  var varstoquote = new Array(); var regmod;
-  for (var i=0; i<vars.length; i++) {
-	  if (vars[i].length>1) {
-		  var isgreek = false;
-		  if (greekletters.indexOf(vars[i].toLowerCase())!=-1) {
-			  isgreek = true;
-		  }
-		  if (vars[i].slice(-1)=="'" && greekletters.indexOf(vars[i].toLowerCase().slice(0,-1))!=-1) {
-        // leave alone
-      } else if (vars[i].match(/^\w+_\w+$/)) {
-		  	if (!foundaltcap[i]) {
-		  		regmod = "gi";
-		  	} else {
-		  		regmod = "g";
-		  	}
-		  	//var varpts = vars[i].match(new RegExp(/^(\w+)_(\d*[a-zA-Z]+\w+)$/,regmod));
-		  	var varpts = new RegExp(/^(\w+)_(\w+)$/,regmod).exec(vars[i]);
-		  	var remvarparen = new RegExp(varpts[1]+'_\\('+varpts[2]+'\\)', regmod);
-		  	dispstr = dispstr.replace(remvarparen, vars[i]);
-		  	str = str.replace(remvarparen, vars[i]);
-        submitstr = submitstr.replace(new RegExp(varpts[0],regmod), varpts[1]+'_'+varpts[2]);
-        submitstr = submitstr.replace(
-          new RegExp(varpts[1]+'_\\('+varpts[2]+'\\)',regmod),
-          varpts[1]+'_('+varpts[2]+')');
-		  	if (varpts[1].length>1 && greekletters.indexOf(varpts[1].toLowerCase())==-1) {
-		  		varpts[1] = '"'+varpts[1]+'"';
-		  	}
-		  	if (varpts[2].length>1 && greekletters.indexOf(varpts[2].toLowerCase())==-1) {
-		  		varpts[2] = '"'+varpts[2]+'"';
-		  	}
-		  	dispstr = dispstr.replace(new RegExp(varpts[0],regmod), varpts[1]+'_'+varpts[2]);
-		  	//this repvars was needed to workaround with mathjs confusion with subscripted variables
-		  	str = str.replace(new RegExp(varpts[0],"g"), " repvars"+i);
-		  	vars[i] = "repvars"+i;
-		  } else if (!isgreek && vars[i].match(/^[a-zA-Z]\w*( [a-zA-Z]\w*)+$/)) {
-        // space-separated compound variable like "d theta".
-        // Single letters and greek names stay bare; other words get quoted
-        var cparts = vars[i].split(' ').map(function(part) {
-          if (part.length>1 && greekletters.indexOf(part.toLowerCase())==-1) {
-            return '"'+part+'"';
-          }
-          return part;
-        });
-        dispstr = dispstr.split(vars[i]).join('{:'+cparts.join(' ')+':}');
-		  } else if (!isgreek && vars[i].match(/^(hat|bar|vec)\([^\(]*?\)$/)) {
-        // hat(x), bar(x), vec(x): leave alone unless the base is a
-        // multi-letter non-greek word, in which case quote just the base
-        var hm = vars[i].match(/^(hat|bar|vec)\(([^\(]*?)\)$/);
-        if (hm[2].length>1 && /^[a-zA-Z0-9]+$/.test(hm[2]) &&
-          greekletters.indexOf(hm[2].toLowerCase())==-1
-        ) {
-          dispstr = dispstr.split(vars[i]).join(hm[1]+'("'+hm[2]+'")');
+  var i, j;
+  for (i = 0; i < vars.length; i++) {
+    if (vars[i] === "E" || vars[i] === "e") {
+      foundaltcap[i] = true;
+    } else {
+      foundaltcap[i] = caseSensAll;
+      for (j = 0; !foundaltcap[i] && j < vars.length; j++) {
+        if (i !== j && vars[j].toLowerCase() === vars[i].toLowerCase() && vars[j] !== vars[i]) {
+          foundaltcap[i] = true;
         }
-		  } else if (!isgreek && vars[i].replace(/[^\w_]/g,'').length>1) {
-			  varstoquote.push(vars[i]);
-		  }
-      if (vars[i].match(/[^\w_]/) || vars[i].match(/^(break|case|catch|continue|debugger|default|delete|do|else|finally|for|function|if|in|instanceof|new|return|switch|this|throw|try|typeof|var|void|while|and with)$/)) {
-        str = str.replace(new RegExp(escapeRegExp(vars[i]),"g"), " repvars"+i);
-		  	vars[i] = "repvars"+i;
       }
-	  }
+    }
   }
 
-  if (varstoquote.length>0) {
-	  vltq = varstoquote.join("|");
-	  var reg = new RegExp("("+vltq+")","g");
-	  dispstr = dispstr.replace(reg,"\"$1\"");
+  var varJoined = vars.join(',');
+  if (varJoined.indexOf('lambda') !== -1) {
+    str = str.replace(/lamda/g, 'lambda');
   }
-  dispstr = dispstr.replace(/(@\d+@)/g, " $1");
-  dispstr = dispstr.replace(/@(\d+)@/g, indextofunc);
-  str = str.replace(/@(\d+)@/g, indextofunc);
-  submitstr = submitstr.replace(/@(\d+)@/g, indextofunc);
+  if (/\(.+\)/.test(varJoined) && qtype !== 'algmatrix' && qtype !== 'algntuple') {
+    str = str.replace(/\(\(([^\(]*?)\)\)/g, '($1)');
+  }
 
-  //Correct rendering when f or g is a variable not a function
-  if (vl.match(/\bf\b/) && !fvarslist.match(/\bf\b/)) {
-  	  dispstr = dispstr.replace(/([^a-zA-Z]|^)f\^([\d\.]+)([^\d\.])/g, "$1f^$2{: :}$3");
-  	  dispstr = dispstr.replace(/([^a-zA-Z]|^)f\s*\(/g, "$1f{: :}(");
+  // 1. Bare single-atom accents (vecx, vec x, hat alpha) -> vec(x), hat(alpha)
+  var accMatches = varJoined.match(/(?<![a-zA-Z])(hat|bar|vec|tilde|dot|ddot)(?=\()/g);
+  if (accMatches) {
+    var accList = accMatches.filter(function(a, idx) { return accMatches.indexOf(a) === idx; }).join('|');
+    str = str.replace(
+      new RegExp('(?<![a-zA-Z])(' + accList + ')\\s*(' + greekReStr + '|\\d+|[a-zA-Z])', 'g'),
+      '$1($2)'
+    );
   }
-  if (vl.match(/\bg\b/) && !fvarslist.match(/\bg\b/)) {
-  	  dispstr = dispstr.replace(/([^a-zA-Z])g\^([\d\.]+)([^\d\.])/g, "$1g^$2{: :}$3");
-  	  dispstr = dispstr.replace(/([^a-zA-Z])g\s*\(/g, "$1g{: :}(");
+
+  // 2. Unwrap single-atom subscript parens: F_(w), F_(alpha), F_(12), p_(hat(x))
+  var singleSubRe = new RegExp('_\\((' + greekReStr + '|\\d+|[a-zA-Z0-9]|(?:hat|bar|vec|tilde|dot|ddot)\\([^()]+\\))\\)(\\w?)', 'g');
+  function unwrapSingleSub(s) {
+    return s.replace(singleSubRe, function(m, sub, next) {
+      var sp = (next && /[a-zA-Z0-9]$/.test(sub)) ? ' ' : '';
+      return '_' + sub + sp + next;
+    });
   }
-  return [str,dispstr,vars.join("|"),submitstr];
+  if (varJoined.indexOf('_') !== -1) {
+    str = unwrapSingleSub(str);
+  }
+  var normVars = vars.map(unwrapSingleSub);
+  var normSet = {};
+  for (i = 0; i < normVars.length; i++) { normSet[normVars[i]] = true; }
+
+  // 3. Per-variable normalizations (multi-char subscripts, space after ')', compound spaces)
+  for (i = 0; i < vars.length; i++) {
+    var nv = normVars[i];
+    if (!nv || nv === 'DNE') { continue; }
+    var flags = foundaltcap[i] ? 'g' : 'gi';
+
+    // Bare multi-char subscript (e.g. F_force, Delta F_force): also accept MathQuill's F_(force)
+    var sm = nv.match(/_([a-zA-Z0-9]{2,})/g);
+    if (sm) {
+      var allowNoSp = (nv.indexOf(' ') !== -1) && !nv.split(/\s+/).every(function(p) { return normSet.hasOwnProperty(p); });
+      for (j = 0; j < sm.length; j++) {
+        var sub = sm[j].substring(1);
+        if (/^\d+$/.test(sub) || greekExactRe.test(sub)) { continue; }
+        var withParen = nv.replace('_' + sub, '_(' + sub + ')');
+        var pat = allowNoSp
+          ? withParen.split(/\s+/).map(escapeRegExp).join('\\s*')
+          : escapeRegExp(withParen);
+        var endAlnum = /[a-zA-Z0-9]$/.test(nv);
+        str = str.replace(new RegExp(pat + '(\\w?)', flags), function(m, nxt) {
+          return nv + (nxt && endAlnum ? ' ' + nxt : nxt);
+        });
+      }
+    }
+
+    // Parenthesized multi-char subscript (e.g. F_(force) vs F_(ab)):
+    // accept bare F_force only when unambiguous against other variables
+    if (/_\(([a-zA-Z0-9]{2,})\)/.test(nv)) {
+      var bare = nv.replace(/_\(([a-zA-Z0-9]{2,})\)/g, '_$1');
+      var bareLow = bare.toLowerCase();
+      var others = [];
+      var ambig = false;
+      for (j = 0; j < normVars.length; j++) {
+        if (j === i || !normVars[j] || vars[j] === 'DNE') { continue; }
+        var ov = normVars[j];
+        others.push(ov);
+        if (ov.indexOf('_') !== -1 && ov.length < bare.length) {
+          if (foundaltcap[j] ? bare.indexOf(ov) === 0 : bareLow.indexOf(ov.toLowerCase()) === 0) {
+            ambig = true;
+          }
+        }
+      }
+      if (!ambig && others.length > 0) {
+        others.sort(function(a, b) { return b.length - a.length; });
+        var otherRe = new RegExp('^(?:' + others.map(escapeRegExp).join('|') + ')+$', foundaltcap[i] ? '' : 'i');
+        ambig = otherRe.test(bare);
+      }
+      if (!ambig) {
+        str = str.replace(new RegExp(escapeRegExp(bare), flags), nv);
+      }
+    }
+
+    // Optional space after ')' inside variable (e.g. vec(a) F_w -> vec(a)F_w)
+    var pm;
+    if (nv.indexOf(' ') === -1 && (pm = nv.match(/^(.+\))([a-zA-Z].*)$/))) {
+      if (!normSet.hasOwnProperty(pm[1]) || !normSet.hasOwnProperty(pm[2])) {
+        str = str.replace(new RegExp(escapeRegExp(pm[1]) + '\\s+' + escapeRegExp(pm[2]), flags), nv);
+      }
+    }
+
+    // Compound space-separated variable (e.g. "d x", "Delta F_w")
+    if (nv.indexOf(' ') !== -1) {
+      var parts = nv.split(/\s+/);
+      str = str.replace(new RegExp(parts.map(escapeRegExp).join('\\s+'), flags), nv);
+      if (!parts.every(function(p) { return normSet.hasOwnProperty(p); })) {
+        var joined = parts.join('');
+        str = str.replace(
+          new RegExp('(?<![a-zA-Z])' + escapeRegExp(joined) + (/[a-zA-Z]$/.test(joined) ? '(?![a-zA-Z])' : ''), flags),
+          nv
+        );
+      }
+    }
+  }
+
+  // 4. Single-pass tokenization over normalized variables + math functions (longest first)
+  var exactCS = {}, exactCI = {};
+  var entries = [], varOnlyEntries = [];
+  for (i = 0; i < normVars.length; i++) {
+    var k = normVars[i];
+    if (!k) { continue; }
+    if (!exactCS.hasOwnProperty(k)) { exactCS[k] = i; }
+    if (!foundaltcap[i] && !exactCI.hasOwnProperty(k.toLowerCase())) { exactCI[k.toLowerCase()] = i; }
+    var ent = { pat: escapeRegExp(k), len: k.length, isVar: true };
+    entries.push(ent);
+    varOnlyEntries.push(ent);
+  }
+  for (i = 0; i < numfuncMathFuncs.length; i++) {
+    entries.push({ pat: escapeRegExp(numfuncMathFuncs[i]), len: numfuncMathFuncs[i].length, isVar: false });
+  }
+  function byLenDesc(a, b) {
+    return (b.len !== a.len) ? (b.len - a.len) : ((b.isVar ? 1 : 0) - (a.isVar ? 1 : 0));
+  }
+  entries.sort(byLenDesc);
+  varOnlyEntries.sort(byLenDesc);
+  var combinedRe = new RegExp(entries.map(function(e) { return e.pat; }).join('|'), 'gi');
+  var varOnlyRe = varOnlyEntries.length ? new RegExp(varOnlyEntries.map(function(e) { return e.pat; }).join('|'), 'gi') : null;
+
+  var reservedRe = /^(break|case|catch|continue|debugger|default|delete|do|else|finally|for|function|if|in|instanceof|new|return|switch|this|throw|try|typeof|var|void|while|with)$/;
+  var dispVars = [], remapVars = [], evalVars = [];
+  for (i = 0; i < vars.length; i++) {
+    dispVars[i] = formatVarForAsciiMath(vars[i]);
+    if (fvars.indexOf(vars[i]) === -1 && (/[^a-zA-Z0-9]/.test(vars[i]) || reservedRe.test(vars[i]))) {
+      remapVars[i] = 'repvars' + i;
+      evalVars[i] = ' repvars' + i + ' ';
+    } else {
+      remapVars[i] = vars[i];
+      evalVars[i] = vars[i];
+    }
+  }
+
+  function tokenize(chunk, re, allowFallback) {
+    var dOut = '', eOut = '', sOut = '', last = 0, m;
+    re.lastIndex = 0;
+    while ((m = re.exec(chunk)) !== null) {
+      if (m.index > last) {
+        var gap = chunk.substring(last, m.index);
+        dOut += gap; eOut += gap; sOut += gap;
+      }
+      var tok = m[0];
+      var vi = exactCS.hasOwnProperty(tok) ? exactCS[tok]
+        : (exactCI.hasOwnProperty(tok.toLowerCase()) ? exactCI[tok.toLowerCase()] : -1);
+      if (vi !== -1) {
+        dOut += '@v' + vi + '@';
+        eOut += evalVars[vi];
+        sOut += vars[vi];
+      } else if (numfuncMathFuncIdx.hasOwnProperty(tok)) {
+        dOut += '@f' + numfuncMathFuncIdx[tok] + '@';
+        eOut += tok;
+        sOut += tok;
+      } else if (allowFallback && varOnlyRe && tok.length > 1) {
+        var sub = tokenize(tok, varOnlyRe, false);
+        dOut += sub[0]; eOut += sub[1]; sOut += sub[2];
+      } else {
+        dOut += tok; eOut += tok; sOut += tok;
+      }
+      last = m.index + tok.length;
+    }
+    if (last < chunk.length) {
+      var tail = chunk.substring(last);
+      dOut += tail; eOut += tail; sOut += tail;
+    }
+    return [dOut, eOut, sOut];
+  }
+
+  var res = tokenize(str, combinedRe, true);
+  var dispstr = res[0], evalstr = res[1], submitstr = res[2];
+
+  dispstr = dispstr.replace(/(@v\d+@)(@v\d+@)/g, "$1 $2");
+  dispstr = dispstr.replace(/(@v\d+@)(@v\d+@)/g, "$1 $2");
+  dispstr = dispstr.replace(/(@v(\d+)@|\d+(\.\d+)?)!(?!=)/g, '{:$&:}');
+  dispstr = dispstr.replace(/@v(\d+)@/g, function(m, idx) { return dispVars[idx]; });
+  dispstr = dispstr.replace(/(@f\d+@)/g, " $1");
+  dispstr = dispstr.replace(/@f(\d+)@/g, function(m, idx) { return numfuncMathFuncs[idx]; });
+
+  if (vars.indexOf('f') !== -1 && fvars.indexOf('f') === -1) {
+    dispstr = dispstr.replace(/([^a-zA-Z]|^)f\^([\d\.]+)([^\d\.])/g, "$1f^$2{: :}$3");
+    dispstr = dispstr.replace(/([^a-zA-Z]|^)f\s*\(/g, "$1f{: :}(");
+  }
+  if (vars.indexOf('g') !== -1 && fvars.indexOf('g') === -1) {
+    dispstr = dispstr.replace(/([^a-zA-Z]|^)g\^([\d\.]+)([^\d\.])/g, "$1g^$2{: :}$3");
+    dispstr = dispstr.replace(/([^a-zA-Z]|^)g\s*\(/g, "$1g{: :}(");
+  }
+
+  return [evalstr, dispstr, remapVars.join("|"), submitstr];
 }
 
 /**
