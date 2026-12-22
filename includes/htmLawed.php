@@ -305,11 +305,40 @@ function imas_htmlawed_tag_hook_strict($ele, $attrs = 0) {
 	return imas_htmlawed_tag_hook($ele, $attrs);
 }
 
+/**
+ * Encode every < in `backtick` math (x<y would otherwise be read as a tag).
+ * A span holding what looks like real markup (a closing tag, a void tag,
+ * <name>, or a tag with an attribute value) isn't math, since the math
+ * renderer works on text nodes: its opening backtick is taken as a stray one
+ * (don`t) and the search goes on from the next backtick.
+ */
+function imas_encode_math_lt($t) {
+	if (strpos($t, '`') === false || strpos($t, '<') === false) {
+		return $t;
+	}
+	$markup = '~</[a-zA-Z]|<[a-zA-Z][a-zA-Z0-9]*\s*/?>|<(?:br|hr|img|input|wbr|embed)\b|<[a-zA-Z][^<>]*=\s*["\']~';
+	$out = '';
+	$pos = 0;
+	while (preg_match('~`[^`]*`~', $t, $m, PREG_OFFSET_CAPTURE, $pos)) {
+		$span = $m[0][0];
+		$start = $m[0][1];
+		if (strpos($span, '<') !== false && preg_match($markup, $span)) {
+			$out .= substr($t, $pos, $start + 1 - $pos);
+			$pos = $start + 1;
+			continue;
+		}
+		$out .= substr($t, $pos, $start - $pos) . str_replace('<', '&lt;', $span);
+		$pos = $start + strlen($span);
+	}
+	return $out . substr($t, $pos);
+}
+
 function myhtmLawed($t, $NC=1, $NS='') {
 	$t = convertdatauris($t);
 	// Remove style blocks entirely: they apply page-wide (htmLawed's "scoped"
 	// isn't supported by browsers), and htmLawed would leave the CSS as text
 	$t = preg_replace('~<style\b[^>]*>.*?(</style\s*>|$)~is', '', $t);
+	$t = imas_encode_math_lt($t);
 	// Encode a < that can't start a tag or comment (math like x <= 0 or
 	// 3<5): htmLawed reads from any < to the next >, so it would swallow a
 	// tag after it, escaping it as text (<= 0</p> became &lt;= 0&lt;/p&gt;)

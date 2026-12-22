@@ -849,4 +849,21 @@ $bad = null;
 Sanitize::outgoingQuestionHtml('<p>x <= 0</p>', $bad);
 t_eq('not reported as invalid markup', $bad, false);
 
+t_section('< in backtick math');
+foreach ([
+    'x<y' => ['<p>If `x<y` then `y>x`</p>', '<p>If `x&lt;y` then `y&gt;x`</p>'],
+    'looks like a tag with attributes' => ['<p>`a<b and c>d`</p>', '<p>`a&lt;b and c&gt;d`</p>'],
+    'chained, then markup' => ['<p>`0<x<=5` and <b>bold</b></p>', '<p>`0&lt;x&lt;=5` and <b>bold</b></p>'],
+    'math over lines' => ["`x\n<y`", "`x\n&lt;y`"],
+    'in an attribute' => ['<span title="`x<y`">t</span>', '<span title="`x&lt;y`">t</span>'],
+    'after other math' => ['`x` <b>y</b> `z<w`', '`x` <b>y</b> `z&lt;w`'],
+    // a stray backtick must not turn the markup after it into text
+    'stray backtick before a closing tag' => ['don`t <b>x</b> and `a<b` ok', 'don`t <b>x</b> and `a&lt;b` ok'],
+    'stray backtick before a void tag' => ['it`s <br> then `p<q`', 'it`s <br /> then `p&lt;q`'],
+    'stray backtick in an attribute' => ['<img alt="it`s" src="a.png"> <b>b</b> `m<n`', '<img alt="it`s" src="a.png" /> <b>b</b> `m&lt;n`'],
+    'stray backtick before <name>' => ['it`s <i>x `q<r`', 'it`s <i>x `q&lt;r`</i>'],
+] as $name => list($in, $want)) {
+    t_eq($name, myhtmLawed($in), $want);
+}
+
 t_done();
