@@ -837,4 +837,16 @@ t_eq('configured hosts: listed', imas_iframe_src_allowed('https://a.example.org/
 t_eq('configured hosts: default no longer allowed', imas_iframe_src_allowed('https://www.youtube.com/embed/x'), false);
 unset($CFG['GEN']['stricterIframeHosts']);
 
+t_section('a < that is not a tag');
+// htmLawed reads from any < to the next >: a lone < must not swallow a tag
+t_eq('<= before a closing tag', Sanitize::outgoingQuestionHtml('<p>Solve: `5x^2+4x-1 <= 0`</p>'),
+    '<p>Solve: `5x^2+4x-1 &lt;= 0`</p>');
+t_eq('<= before an opening tag', myhtmLawed('x <= 3 <b>bold</b> end'), 'x &lt;= 3 <b>bold</b> end');
+t_eq('< next to a digit', myhtmLawed('<p>3<5 and 2 < 4</p>'), '<p>3&lt;5 and 2 &lt; 4</p>');
+t_eq('</ not a closing tag', myhtmLawed('a </ b <i>i</i>'), 'a &lt;/ b <i>i</i>');
+t_eq('< in an attribute', myhtmLawed('<embed sscr="x<=2" />'), '<embed sscr="x&lt;=2" />');
+$bad = null;
+Sanitize::outgoingQuestionHtml('<p>x <= 0</p>', $bad);
+t_eq('not reported as invalid markup', $bad, false);
+
 t_done();

@@ -310,6 +310,10 @@ function myhtmLawed($t, $NC=1, $NS='') {
 	// Remove style blocks entirely: they apply page-wide (htmLawed's "scoped"
 	// isn't supported by browsers), and htmLawed would leave the CSS as text
 	$t = preg_replace('~<style\b[^>]*>.*?(</style\s*>|$)~is', '', $t);
+	// Encode a < that can't start a tag or comment (math like x <= 0 or
+	// 3<5): htmLawed reads from any < to the next >, so it would swallow a
+	// tag after it, escaping it as text (<= 0</p> became &lt;= 0&lt;/p&gt;)
+	$t = preg_replace('~<(?![a-zA-Z!]|/[a-zA-Z])~', '&lt;', $t);
 	$C = array(
 		// style/link: page-wide or remote CSS; meta: refresh redirects
 		'elements'=>'*-script-form-style-link-meta',
