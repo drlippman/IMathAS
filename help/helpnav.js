@@ -250,14 +250,24 @@
 			var hashId = decodeURIComponent(location.hash.slice(1));
 			jumpToAnchor(hashId);
 			if (document.readyState !== 'complete') {
-				var initialY = window.scrollY;
+				var userScrolled = false;
+				var onUserInput = function () { userScrolled = true; };
+				var inputEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+				for (var k = 0; k < inputEvents.length; k++) {
+					window.addEventListener(inputEvents[k], onUserInput, { passive: true, once: true });
+				}
 				window.addEventListener('load', function () {
-					if (Math.abs(window.scrollY - initialY) < 5) {
-						var target = document.getElementById(hashId);
-						if (target) {
-							updateScrollPadding();
-							target.scrollIntoView({ block: 'start' });
-						}
+					for (var k = 0; k < inputEvents.length; k++) {
+						window.removeEventListener(inputEvents[k], onUserInput);
+					}
+					if (!userScrolled) {
+						requestAnimationFrame(function () {
+							var target = document.getElementById(hashId);
+							if (target) {
+								updateScrollPadding();
+								target.scrollIntoView({ block: 'start' });
+							}
+						});
 					}
 				}, { once: true });
 			}

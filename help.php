@@ -337,7 +337,7 @@ if ($notFound) {
 
 if (!$bare) {
 	echo "</main>\n</div>\n";
-	echo '<script src="' . $staticroot . '/help/helpnav.js?v=122126"></script>' . "\n";
+	echo '<script src="' . $staticroot . '/help/helpnav.js?v=122126b"></script>' . "\n";
 	echo "</body></html>\n";
 }
 ?>
