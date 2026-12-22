@@ -94,7 +94,10 @@ function reqScoreGetExecused(array $aids, int $uid = 0) {
 
     $tolookup = array_diff($aids, array_keys($reqScoreExcused));
     if (count($tolookup) > 0) {
-        if (isset($execused)) { // these are loaded in loaditemshowdata; convert format
+        foreach ($tolookup as $aid) {
+            $reqScoreExcused[$aid] = 0;
+        }
+        if (isset($excused) && $uid == $userid) { // these are loaded in loaditemshowdata; convert format
             foreach ($tolookup as $aid) {
                 if (!empty($excused['A'.$aid])) {
                     $reqScoreExcused[$aid] = 1;
