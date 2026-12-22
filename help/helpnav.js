@@ -245,31 +245,46 @@
 			}
 		}
 		// Anchors didn't exist when the browser tried to scroll to the hash, so do it now.
-		// Re-align once on load in case a late layout/font shift moved the target.
+		// Keep the target aligned through load and any immediate post-load resize
+		// (e.g. a window.open popup settling its viewport width/chrome) until user input.
 		if (location.hash.indexOf('#fn-') === 0) {
 			var hashId = decodeURIComponent(location.hash.slice(1));
 			jumpToAnchor(hashId);
-			if (document.readyState !== 'complete') {
-				var userScrolled = false;
-				var onUserInput = function () { userScrolled = true; };
-				var inputEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
-				for (var k = 0; k < inputEvents.length; k++) {
-					window.addEventListener(inputEvents[k], onUserInput, { passive: true, once: true });
+			var inputEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+			var settleTimer = null;
+			var realign = function () {
+				var target = document.getElementById(hashId);
+				if (target) {
+					updateScrollPadding();
+					target.scrollIntoView({ block: 'start' });
 				}
-				window.addEventListener('load', function () {
-					for (var k = 0; k < inputEvents.length; k++) {
-						window.removeEventListener(inputEvents[k], onUserInput);
-					}
-					if (!userScrolled) {
-						requestAnimationFrame(function () {
-							var target = document.getElementById(hashId);
-							if (target) {
-								updateScrollPadding();
-								target.scrollIntoView({ block: 'start' });
-							}
-						});
-					}
-				}, { once: true });
+			};
+			var cleanup = function () {
+				clearTimeout(settleTimer);
+				window.removeEventListener('resize', realign);
+				if (window.visualViewport) {
+					window.visualViewport.removeEventListener('resize', realign);
+				}
+				window.removeEventListener('load', onLoad);
+				for (var k = 0; k < inputEvents.length; k++) {
+					window.removeEventListener(inputEvents[k], cleanup);
+				}
+			};
+			var onLoad = function () {
+				realign();
+				settleTimer = setTimeout(cleanup, 500);
+			};
+			window.addEventListener('resize', realign);
+			if (window.visualViewport) {
+				window.visualViewport.addEventListener('resize', realign);
+			}
+			for (var k = 0; k < inputEvents.length; k++) {
+				window.addEventListener(inputEvents[k], cleanup, { passive: true, once: true });
+			}
+			if (document.readyState === 'complete') {
+				onLoad();
+			} else {
+				window.addEventListener('load', onLoad, { once: true });
 			}
 		}
 	}
