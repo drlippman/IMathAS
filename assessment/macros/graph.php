@@ -27,6 +27,7 @@ array_push(
 // browser would have decoded them in the attribute. The output has no quotes,
 // &, < or >, so it can't end the string or the attribute.
 function asciisvgstr($s) {
+    $s = imas_fix_legacy_entities($s);
     $s = html_entity_decode((string) $s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $s = json_encode($s, JSON_HEX_QUOT | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_TAG |
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_IGNORE);
