@@ -450,6 +450,11 @@ class Sanitize
 		//return filter_var($string, FILTER_SANITIZE_STRING);
 		return strip_tags((string)$string);
     }
+
+	public static function stripLinks($string) {
+		if (!is_scalar($string)) { return ''; }
+		return preg_replace('/<\/?a\b[^>]*>/i', '', $string);
+	}
     
     /**
      * Remove blank lines the text editor may have inserted

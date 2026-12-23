@@ -1089,7 +1089,7 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0, $startidx = 0
                 }
 
                 echo '</div>'; //itemhdr
-                echo filter("<div class=\"itemsum grey\">{$line['summary']}</div>\n");
+                echo filter("<div class=\"itemsum grey\">".Sanitize::stripLinks($line['summary'])."</div>\n");
                 enditem($canedit);
             } else if ($line['avail'] == 1 && $line['date_by_lti'] != 1 && $line['startdate'] < $now && $line['enddate'] > $now && $showgreyedout) { //greyedout view for conditional items
                 beginitem($canedit, $items[$i]); //echo "<div class=item>\n";
@@ -1118,7 +1118,7 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0, $startidx = 0
                     echo getAssessDD($i, $typeid, $parent, $items[$i], $thisaddassess, $line['ver'], $line['name']);
                 }
                 echo '</div>'; //itemhdr
-                echo filter("<div class=\"itemsum grey\">{$line['summary']}</div>\n");
+                echo filter("<div class=\"itemsum grey\">".Sanitize::stripLinks($line['summary'])."</div>\n");
                 enditem($canedit); //echo "</div>\n";
 
             } else if (!$viewall && $line['avail'] > 0 && ($nothidden || $showgreyedout) && (($greyitems & 1 && $now < $line['startdate']) || ($greyitems & 2 && $now > $line['enddate']))) { //show greyed
@@ -1142,7 +1142,7 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0, $startidx = 0
                     echo getAssessDD($i, $typeid, $parent, $items[$i], $thisaddassess, $line['ver'], $line['name']);
                 }
                 echo '</div>'; //itemhdr
-                echo filter("<div class=\"itemsum grey\">{$line['summary']}</div>\n");
+                echo filter("<div class=\"itemsum grey\">".Sanitize::stripLinks($line['summary'])."</div>\n");
                 enditem($canedit);
 
             } else if ($viewall) { //not avail to stu
@@ -1727,7 +1727,7 @@ function showitems($items, $parent, $inpublic = 0, $greyitems = 0, $startidx = 0
                     echo getForumDD($i, $typeid, $parent, $items[$i], $line['name']);
                 }
                 echo '</div>'; //itemhdr
-                echo filter("<div class=\"itemsum grey\">{$line['description']}</div>\n");
+                echo filter("<div class=\"itemsum grey\">".Sanitize::stripLinks($line['description'])."</div>\n");
                 enditem($canedit);
             } else if ($viewall) {
                 if ($line['avail'] == 0) {
