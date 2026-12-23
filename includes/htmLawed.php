@@ -333,6 +333,54 @@ function imas_encode_math_lt($t) {
 	return $out . substr($t, $pos);
 }
 
+/**
+ * Add missing semicolons to the HTML5 legacy named character references that
+ * browsers decode without one (nbsp, lt, gt, amp, quot, deg, plusmn, times,
+ * divide, copy, reg, Latin-1 symbols/accents, etc.), which htmLawed would
+ * otherwise escape as literal text (&amp;nbsp).
+ *
+ * Inside tags (attributes), never matches before an ASCII letter/digit, ';' or
+ * '=' — matching HTML5's attribute rule so URL query params like ?a=1&lt=2 or
+ * ?a=1&lti=1 aren't rewritten. In text, '=' and digits are allowed (so x&lt=5,
+ * x&lt5, &plusmn5 work) while ASCII letters are still excluded so longer valid
+ * entities (&ltimes;, &notin;) aren't broken; &nbsp is also completed before
+ * letters (e.g. a&nbsp&nbspb) since no HTML entity starts with nbsp.
+ */
+function imas_fix_legacy_entities($t) {
+	if (strpos($t, '&') === false) {
+		return $t;
+	}
+	static $attrPat = null;
+	static $textPat = null;
+	if ($attrPat === null) {
+		$others = 'lt|LT|gt|GT|amp|AMP|quot|QUOT'
+			. '|deg|plusmn|times|divide|middot|frac12|frac14|frac34|sup1|sup2|sup3'
+			. '|copy|COPY|reg|REG|cent|pound|yen|laquo|raquo|sect|para|micro|not|iexcl|iquest'
+			. '|brvbar|curren|macr|ordf|ordm|acute|cedil|uml|shy'
+			. '|Agrave|Aacute|Acirc|Atilde|Auml|Aring|AElig|Ccedil|Egrave|Eacute|Ecirc|Euml'
+			. '|Igrave|Iacute|Icirc|Iuml|ETH|Ntilde|Ograve|Oacute|Ocirc|Otilde|Ouml|Oslash'
+			. '|Ugrave|Uacute|Ucirc|Uuml|Yacute|THORN|szlig'
+			. '|agrave|aacute|acirc|atilde|auml|aring|aelig|ccedil|egrave|eacute|ecirc|euml'
+			. '|igrave|iacute|icirc|iuml|eth|ntilde|ograve|oacute|ocirc|otilde|ouml|oslash'
+			. '|ugrave|uacute|ucirc|uuml|yacute|thorn|yuml';
+		$attrPat = '~&(nbsp|' . $others . ')(?![a-zA-Z0-9;=])~';
+		$textPat = '~&(nbsp(?!;)|(?:' . $others . ')(?![a-zA-Z;]))~';
+	}
+	if (!preg_match($textPat, $t)) {
+		return $t;
+	}
+	if (strpos($t, '<') === false) {
+		return preg_replace($textPat, '&$1;', $t);
+	}
+	return preg_replace_callback('~<[^>]*(?:>|$)|[^<]+~', function ($m) use ($attrPat, $textPat) {
+		$s = $m[0];
+		if (strpos($s, '&') === false) {
+			return $s;
+		}
+		return preg_replace($s[0] === '<' ? $attrPat : $textPat, '&$1;', $s);
+	}, $t);
+}
+
 function myhtmLawed($t, $NC=1, $NS='') {
 	$t = convertdatauris($t);
 	// Remove style blocks entirely: they apply page-wide (htmLawed's "scoped"
@@ -343,6 +391,7 @@ function myhtmLawed($t, $NC=1, $NS='') {
 	// 3<5): htmLawed reads from any < to the next >, so it would swallow a
 	// tag after it, escaping it as text (<= 0</p> became &lt;= 0&lt;/p&gt;)
 	$t = preg_replace('~<(?![a-zA-Z!]|/[a-zA-Z])~', '&lt;', $t);
+	$t = imas_fix_legacy_entities($t);
 	$C = array(
 		// style/link: page-wide or remote CSS; meta: refresh redirects
 		'elements'=>'*-script-form-style-link-meta',

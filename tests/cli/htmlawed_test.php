@@ -866,4 +866,35 @@ foreach ([
     t_eq($name, myhtmLawed($in), $want);
 }
 
+t_section('legacy entities without semicolons');
+foreach ([
+    'nbsp before closing tag' => ['<p>&nbsp</p>', '<p>&nbsp;</p>'],
+    'nbsp before space' => ['a&nbsp b', 'a&nbsp; b'],
+    'repeated nbsp before text' => ['<p>a&nbsp&nbspb</p>', '<p>a&nbsp;&nbsp;b</p>'],
+    'nbsp before digit and equals' => ['<p>Step&nbsp1: x&nbsp=&nbsp5</p>', '<p>Step&nbsp;1: x&nbsp;=&nbsp;5</p>'],
+    'already terminated nbsp' => ['<p>&nbsp;</p>', '<p>&nbsp;</p>'],
+    'escaped nbsp untouched' => ['<p>&amp;nbsp</p>', '<p>&amp;nbsp</p>'],
+    'lt, gt, amp, quot' => ['<p>a &lt b &gt c &amp d &quot e</p>', '<p>a &lt; b &gt; c &amp; d &quot; e</p>'],
+    'lt/gt before = and digits in text' => ['<p>x &lt= 5, y &gt= 0, 3&lt5, &plusmn5, 2&times3</p>', '<p>x &lt;= 5, y &gt;= 0, 3&lt;5, &plusmn;5, 2&times;3</p>'],
+    'plain text without tags' => ['a&nbsp&nbspb and x &lt= 5', 'a&nbsp;&nbsp;b and x &lt;= 5'],
+    'uppercase legacy entities' => ['<p>&LT &GT &AMP &QUOT &COPY &REG</p>', '<p>&LT; &GT; &AMP; &QUOT; &COPY; &REG;</p>'],
+    'math and latin-1 symbols' => ['<p>90&deg, &plusmn 2, 3 &times 4 &divide 2, &frac12</p>', '<p>90&deg;, &plusmn; 2, 3 &times; 4 &divide; 2, &frac12;</p>'],
+    'accented latin-1' => ['<p>caf&eacute and pi&ntilde;ata</p>', '<p>caf&eacute; and pi&ntilde;ata</p>'],
+    'non-legacy entities stay literal' => ['<p>x &le 5 and y &ge 0 and &NBSP</p>', '<p>x &amp;le 5 and y &amp;ge 0 and &amp;NBSP</p>'],
+    'longer valid entities not broken' => ['<p>&ltimes; &notin; &parallel; &timesb; &copysr;</p>', '<p>&ltimes; &notin; &parallel; &timesb; &copysr;</p>'],
+    'URL query params in href untouched' => [
+        '<a href="page.php?a=1&lt=2&gt=3&amp=4&copy=5&reg=6&nbsp=7&nbsp1=8&lti=9">x</a>',
+        '<a href="page.php?a=1&amp;lt=2&amp;gt=3&amp;amp=4&amp;copy=5&amp;reg=6&amp;nbsp=7&amp;nbsp1=8&amp;lti=9">x</a>'
+    ],
+    'entities in alt attribute' => ['<img src="a.png" alt="a &lt b &amp c &nbsp d" />', '<img src="a.png" alt="a &lt; b &amp; c &nbsp; d" />'],
+    'quot in attribute cannot break out' => ['<img src="a.png" alt="&quot onerror=alert(1)" />', '<img src="a.png" alt="&quot; onerror=alert(1)" />'],
+    'outgoingQuestionHtml' => ['<table><tr><td>&nbsp</td></tr></table>', '<table><tr><td>&nbsp;</td></tr></table>'],
+] as $name => list($in, $want)) {
+    $fn = ($name === 'outgoingQuestionHtml') ? $q : $general;
+    t_eq($name, $fn($in), $want);
+}
+$bad = null;
+Sanitize::outgoingQuestionHtml('<p>&nbsp</p>', $bad);
+t_eq('nbsp without semicolon not reported as invalid markup', $bad, false);
+
 t_done();
