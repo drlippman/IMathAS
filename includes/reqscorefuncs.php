@@ -94,7 +94,10 @@ function reqScoreGetExecused(array $aids, int $uid = 0) {
 
     $tolookup = array_diff($aids, array_keys($reqScoreExcused));
     if (count($tolookup) > 0) {
-        if (isset($execused)) { // these are loaded in loaditemshowdata; convert format
+        foreach ($tolookup as $aid) {
+            $reqScoreExcused[$aid] = 0;
+        }
+        if (isset($excused) && $uid == $userid) { // these are loaded in loaditemshowdata; convert format
             foreach ($tolookup as $aid) {
                 if (!empty($excused['A'.$aid])) {
                     $reqScoreExcused[$aid] = 1;
@@ -112,7 +115,7 @@ function reqScoreGetExecused(array $aids, int $uid = 0) {
 }
 
 function meetsReqScore(array $json, bool $getstring = false, bool $checkdata = true, int $uid = 0) {
-    global $DBH, $cid, $userid, $excused, $studentid, $reqScoreData;
+    global $DBH, $cid, $userid, $excused, $studentid, $reqScoreData, $reqScoreExcused;
 
     if ($uid === 0) {
         $uid = $userid;
@@ -136,7 +139,7 @@ function meetsReqScore(array $json, bool $getstring = false, bool $checkdata = t
             if ($child[0]=='&' || $child[0]=='|') {
                 $res = meetsReqScore($child,false, false);
             } else {
-                $res = !empty($excusals[$child[0]]) || singleMeetsReqScore($child);
+                $res = !empty($reqScoreExcused[$child[0]]) || singleMeetsReqScore($child);
             }
             if ($res === false && $json[0] == '&') {
                 return $getstring ? [false, $str] : false;
@@ -150,7 +153,7 @@ function meetsReqScore(array $json, bool $getstring = false, bool $checkdata = t
             return $getstring ? [false, $str] : false;
         }
     } else {
-        $res = !empty($excusals[$json[0]]) || singleMeetsReqScore($json);
+        $res = !empty($reqScoreExcused[$json[0]]) || singleMeetsReqScore($json);
         return $getstring ? [$res, $str] : $res;
     }
 }

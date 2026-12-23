@@ -295,7 +295,7 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
   $placeinhead .= '<script src="'.$staticroot.'/javascript/drawing.js?v=121926" type="text/javascript"></script>';
   $placeinhead .= '<script src="'.$staticroot.'/javascript/AMhelpers2.js?v=121926" type="text/javascript"></script>';
   $placeinhead .= '<script src="'.$staticroot.'/javascript/eqntips.js?v=121926" type="text/javascript"></script>';
-  $placeinhead .= '<script src="'.$staticroot.'/mathquill/AMtoMQ.js?v=121926" type="text/javascript"></script>';
+  $placeinhead .= '<script src="'.$staticroot.'/mathquill/AMtoMQ.js?v=122026" type="text/javascript"></script>';
   $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqeditor.js?v=121926" type="text/javascript"></script>';
   $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqedlayout.js?v=121926" type="text/javascript"></script>';
 } else {
@@ -572,13 +572,27 @@ if ($overwriteBody==1) {
   if (isset($_SESSION['userprefs']['useeqed']) && $_SESSION['userprefs']['useeqed'] == 0) {
       $disp['jsparams']['noMQ'] = true;
   }
-  if (!empty($disp['errors'])) {
+  if (!empty($disp['errors']) || !empty($disp['trylimit'])) {
     echo '<ul class="small">';
-    foreach ($disp['errors'] as $err) {
-      echo '<li>'.Sanitize::encodeStringForDisplay($err).'</li>';
-    }
+	if (!empty($disp['errors'])) {
+		foreach ($disp['errors'] as $err) {
+			echo '<li>'.Sanitize::encodeStringForDisplay($err).'</li>';
+		}
+	}
+	if (!empty($disp['trylimit'])) {
+		if ($line['qtype'] === 'multipart') {
+			echo '<li>'._('Note: This question limits tries on some parts.') . ' ';
+			foreach ($disp['trylimit'] as $pn => $v) {
+				echo sprintf(_('Part index %d limits tries to %d.'), $pn, $v) . ' ';
+			}
+			echo '</li>';
+		} else {
+			echo '<li>'.sprintf(_('Note: This question limits tries to %d.'), reset($disp['trylimit'])).'</li>';
+		}
+	}
     echo '</ul>';
   }
+
   echo '<div class="questionpane skipmathrender">';
   echo '<div class="question" id="questionwrap'.$qn.'">';
   echo $disp['html'];

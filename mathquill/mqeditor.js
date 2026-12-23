@@ -27,7 +27,16 @@ var MQeditor = (function($) {
   var srHintCleared = false;
   var statusTimer = null;
   var MQ = MathQuill.getInterface(MathQuill.getInterface.MAX);
-  var greekletters = ['alpha','beta','chi','delta','epsilon','gamma','varphi','phi','psi','sigma','rho','theta','lambda','mu','nu','omega','tau'];
+  var greekletters = [
+    'alpha','beta','chi','delta','epsilon','varepsilon','eta','gamma',
+    'iota','kappa','lambda','mu','nu','omega','phi','varphi','pi','psi','rho',
+    'sigma','tau','theta','vartheta','upsilon','xi','zeta',
+    'Delta','Gamma','Lambda','Omega','Phi','Pi','Psi','Sigma','Theta','Xi'
+  ];
+  var greekletterSet = {};
+  for (var gi = 0; gi < greekletters.length; gi++) {
+    greekletterSet[greekletters[gi]] = true;
+  }
 
   /*
     Config object for MQeditor
@@ -108,22 +117,45 @@ var MQeditor = (function($) {
         thisMQconfig.autoCommands += ' nn xor uu ominus cap cup oplus';
     }
     var vars = el.getAttribute("data-mq-vars") || '';
-    var varpts;
     if (vars != '') {
-        vars = (vars=='') ? [] : vars.split(/,/);
-        for (var i=0; i<vars.length; i++) {
-            varpts = vars[i].split(/_/);
-            for (var j=0; j<varpts.length; j++) {
-                if (varpts[j].length > 1 && varpts[j].match(/^[a-zA-Z]+$/)) {
-                    if (greekletters.indexOf(varpts[j].toLowerCase())!=-1) {
-                        thisMQconfig.autoCommands += ' ' + varpts[j];
-                    } else {
-                        thisMQconfig.autoOperatorNames += ' ' + varpts[j];
-                    }
-                }
+        vars = vars.split(/,/);
+        var autoCmdSet = {};
+        thisMQconfig.autoCommands.split(' ').forEach(function(c) { autoCmdSet[c] = true; });
+        var autoOpSet = {};
+        thisMQconfig.autoOperatorNames.split(' ').forEach(function(c) { autoOpSet[c] = true; });
+        var addAutoCmd = function(cmd) {
+            if (!autoCmdSet[cmd]) {
+                thisMQconfig.autoCommands += ' ' + cmd;
+                autoCmdSet[cmd] = true;
             }
-            if (vars[i].match(/^(hat|bar|vec)\(/)) {
-              thisMQconfig.autoCommands += ' ' + vars[i].substring(0,3);
+        };
+        var addAutoOp = function(op) {
+            if (!autoOpSet[op]) {
+                thisMQconfig.autoOperatorNames += ' ' + op;
+                autoOpSet[op] = true;
+            }
+        };
+        var accentRe = /(?<![a-zA-Z])(hat|bar|vec|tilde|dot|ddot)\(/g;
+        var wordRe = /[a-zA-Z]{2,}/g;
+        for (var i = 0; i < vars.length; i++) {
+            var v = vars[i];
+            var m;
+            accentRe.lastIndex = 0;
+            while ((m = accentRe.exec(v)) !== null) {
+                addAutoCmd(m[1]);
+            }
+            // Strip accent names before scanning words so accent commands aren't added as operator names
+            var stripped = v.replace(/(?<![a-zA-Z])(hat|bar|vec|tilde|dot|ddot)\(/g, '(');
+            wordRe.lastIndex = 0;
+            while ((m = wordRe.exec(stripped)) !== null) {
+                var w = m[0];
+                if (w === 'epsi') {
+                    addAutoCmd('epsilon');
+                } else if (greekletterSet[w]) {
+                    addAutoCmd(w);
+                } else {
+                    addAutoOp(w);
+                }
             }
         }
     }

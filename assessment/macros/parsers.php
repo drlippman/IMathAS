@@ -363,6 +363,172 @@ function numfuncGenerateTestpoints($variables, $domain = '') {
     return [$variables, $tps, $flist];
 }
 
+/*
+ * Shared Greek letter regex (lowercase + uppercase letters with standard
+ * AsciiMath / LaTeX / MathQuill commands), longest-first for alternation use.
+ */
+const NUMFUNC_GREEK_RE = 'varepsilon|vartheta|epsilon|upsilon|lambda|varphi|omega|theta|alpha|gamma|delta|sigma|Delta|Gamma|Lambda|Omega|Sigma|Theta|beta|epsi|iota|kappa|zeta|chi|eta|phi|psi|rho|tau|Phi|Psi|mu|nu|pi|xi|Pi|Xi';
+
+/*
+ * Format a variable name for AsciiMath display (used by showanswer).
+ * Single chars, pure digits, Greek letters, and accent commands stay bare;
+ * other multi-char words (e.g. "force") are quoted as text.
+ */
+function numfuncFormatVarForDisplay($v) {
+    $out = preg_replace('/_\(([a-zA-Z0-9]+|(?:hat|bar|vec|tilde|dot|ddot)\([^()]+\))\)/', '_$1', $v);
+    $out = preg_replace_callback('/(?<![a-zA-Z])(hat|bar|vec|tilde|dot|ddot)\(|([a-zA-Z0-9]{2,})/', function ($m) {
+        if (!empty($m[1])) {
+            return $m[0];
+        }
+        $w = $m[2];
+        if (ctype_digit($w) || preg_match('/^(?:' . NUMFUNC_GREEK_RE . ')$/', $w)) {
+            return $w;
+        }
+        return '"' . $w . '"';
+    }, $out);
+    // Group multi-atom variables (e.g. "d theta", "vec(a)F_w") so fractions stay intact
+    if (strpos($v, ' ') !== false || preg_match('/\)[a-zA-Z]/', $v)) {
+        return '{:' . $out . ':}';
+    }
+    return $out;
+}
+
+/*
+ * Normalize AsciiMath shorthand variants in an expression so student/author
+ * inputs match the canonical variable names in $variables:
+ *   - bare single-atom accents: vecx / vec x / vec alpha -> vec(x) / vec(alpha)
+ *   - single-atom subscript parens: F_(w) / F_(alpha) / F_(12) / p_(hat(x)) -> F_w / ...
+ *   - multi-char subscript parens: F_(force) <-> F_force (unless ambiguous, e.g. F_a,b,F_(ab))
+ *   - optional space after ')' inside a variable: vec(a) F_w -> vec(a)F_w
+ *   - compound space-separated variables: dx -> d x (unless all parts are vars)
+ */
+function numfuncNormalizeExpr($expr, $variables) {
+    if (empty($variables) || $expr === '') {
+        return $expr;
+    }
+
+    $varJoined = implode(',', $variables);
+    if (strpos($varJoined, 'lambda') !== false) {
+        $expr = str_replace('lamda', 'lambda', $expr);
+    }
+
+    // 1. Bare single-atom accents (vecx, vec x, hat alpha) -> vec(x), hat(alpha)
+    if (preg_match_all('/(?<![a-zA-Z])(hat|bar|vec|tilde|dot|ddot)\(/', $varJoined, $am)) {
+        $accRe = implode('|', array_unique($am[1]));
+        $expr = preg_replace(
+            '/(?<![a-zA-Z])(' . $accRe . ')\s*(' . NUMFUNC_GREEK_RE . '|\d+|[a-zA-Z])/',
+            '$1($2)',
+            $expr
+        );
+    }
+
+    // Helper: unwrap single-atom subscript parens (preserving multi-char _(ab), _(n+1), etc.)
+    $singleSubRe = '/_\((' . NUMFUNC_GREEK_RE . '|\d+|[a-zA-Z0-9]|(?:hat|bar|vec|tilde|dot|ddot)\([^()]+\))\)(\w?)/';
+    $unwrapSingleSub = function ($s) use ($singleSubRe) {
+        return preg_replace_callback($singleSubRe, function ($m) {
+            $sp = ($m[2] !== '' && ctype_alnum($m[1][strlen($m[1]) - 1])) ? ' ' : '';
+            return '_' . $m[1] . $sp . $m[2];
+        }, $s);
+    };
+
+    // 2. Unwrap single-atom subscripts in $expr (and compute normalized form of each variable)
+    if (strpos($varJoined, '_') !== false) {
+        $expr = $unwrapSingleSub($expr);
+    }
+    $normVars = array_map($unwrapSingleSub, $variables);
+    $varSet = array_flip($variables);
+    $normSet = array_flip($normVars);
+
+    // 3. Per-variable normalizations (space-after-paren, compound space, multi-char subscripts)
+    foreach ($variables as $vi => $v) {
+        $nv = $normVars[$vi];
+        if ($nv === '') {
+            continue;
+        }
+
+        // Bare multi-char subscript (e.g. F_force, Delta F_force): also accept MathQuill's F_(force)
+        if (preg_match_all('/_([a-zA-Z0-9]{2,})/', $nv, $sm)) {
+            $allowNoSp = (strpos($nv, ' ') !== false) && count(array_diff(preg_split('/\s+/', $nv), $normVars)) > 0;
+            foreach ($sm[1] as $sub) {
+                if (ctype_digit($sub) || preg_match('/^(?:' . NUMFUNC_GREEK_RE . ')$/', $sub)) {
+                    continue;
+                }
+                $withParen = str_replace('_' . $sub, '_(' . $sub . ')', $nv);
+                $pat = $allowNoSp
+                    ? implode('\s*', array_map(function ($p) { return preg_quote($p, '/'); }, preg_split('/\s+/', $withParen)))
+                    : preg_quote($withParen, '/');
+                $endAlnum = ctype_alnum($nv[strlen($nv) - 1]);
+                $expr = preg_replace_callback('/' . $pat . '(\w?)/', function ($m) use ($nv, $endAlnum) {
+                    return $nv . ($m[1] !== '' && $endAlnum ? ' ' . $m[1] : $m[1]);
+                }, $expr);
+            }
+        }
+
+        // Parenthesized multi-char subscript (e.g. F_(force) vs F_(ab)):
+        // accept bare F_force only when it doesn't collide with other variables (e.g. F_a, b)
+        if (preg_match('/_\(([a-zA-Z0-9]{2,})\)/', $nv, $pm)) {
+            $bare = preg_replace('/_\(([a-zA-Z0-9]{2,})\)/', '_$1', $nv);
+            $others = [];
+            foreach ($normVars as $oj => $ov) {
+                if ($oj !== $vi && $ov !== '') {
+                    $others[] = $ov;
+                }
+            }
+            $ambig = false;
+            foreach ($others as $ov) {
+                if (strpos($ov, '_') !== false && strlen($ov) < strlen($bare) && strncmp($bare, $ov, strlen($ov)) === 0) {
+                    $ambig = true;
+                    break;
+                }
+            }
+            if (!$ambig && count($others) > 0) {
+                usort($others, function ($a, $b) { return strlen($b) - strlen($a); });
+                $ambig = (bool) preg_match('/^(?:' . implode('|', array_map(function ($o) { return preg_quote($o, '/'); }, $others)) . ')+$/', $bare);
+            }
+            if (!$ambig) {
+                $expr = str_replace($bare, $nv, $expr);
+            }
+        }
+
+        // Optional space after ')' inside variable (e.g. vec(a) F_w -> vec(a)F_w)
+        if (strpos($nv, ' ') === false && preg_match('/^(.+\))([a-zA-Z].*)$/', $nv, $pm)) {
+            if (!isset($normSet[$pm[1]]) || !isset($normSet[$pm[2]])) {
+                $expr = preg_replace('/' . preg_quote($pm[1], '/') . '\s+' . preg_quote($pm[2], '/') . '/', $nv, $expr);
+            }
+        }
+
+        // Compound space-separated variable (e.g. "d x", "Delta F_w"): accept "dx", "DeltaF_w"
+        if (strpos($nv, ' ') !== false) {
+            $parts = preg_split('/\s+/', $nv);
+            $expr = preg_replace('/' . implode('\s+', array_map(function ($p) { return preg_quote($p, '/'); }, $parts)) . '/', $nv, $expr);
+            if (count(array_diff($parts, $variables)) > 0 && count(array_diff($parts, $normVars)) > 0) {
+                $joined = implode('', $parts);
+                $endAlpha = ctype_alpha($joined[strlen($joined) - 1]);
+                $expr = preg_replace('/(?<![a-zA-Z])' . preg_quote($joined, '/') . ($endAlpha ? '(?![a-zA-Z])' : '') . '/', $nv, $expr);
+            }
+        }
+    }
+
+    // 4. Map any normalized variable back to its authored spelling (e.g. vec(a)F_w -> vec(a)F_(w))
+    //    in a single longest-first pass so F_wx isn't stolen by F_w -> F_(w).
+    $remap = [];
+    foreach ($variables as $vi => $v) {
+        if ($normVars[$vi] !== $v) {
+            $remap[$normVars[$vi]] = $v;
+        }
+    }
+    if (!empty($remap)) {
+        $all = array_unique(array_filter($normVars, 'strlen'));
+        usort($all, function ($a, $b) { return strlen($b) - strlen($a); });
+        $re = '/' . implode('|', array_map(function ($s) { return preg_quote($s, '/'); }, $all)) . '/';
+        $expr = preg_replace_callback($re, function ($m) use ($remap) {
+            return $remap[$m[0]] ?? $m[0];
+        }, $expr);
+    }
+
+    return $expr;
+}
+
 /* do any necessary rewrite of expression (not including equation rewrite)
    before eval
    @param $expr  string  the expression to rewrite
@@ -374,30 +540,7 @@ function numfuncPrepForEval($expr, $variables) {
     if (empty($GLOBALS['CFG']['nocommathousandsseparator'])) {
         $expr = preg_replace('/(\d)\s*,\s*(?=\d{3}(\D|\b))/', '$1', $expr);
     }
-
-    for ($i = 0; $i < count($variables); $i++) {
-        if ($variables[$i] == 'lambda') { //correct lamda/lambda
-            $expr = str_replace('lamda', 'lambda', $expr);
-        }
-        // compound variable like "d x": accept "dx" too, unless all parts
-        // are also variables, in which case it would be ambiguous
-        if (preg_match('/^[a-zA-Z]\w*( [a-zA-Z]\w*)+$/', $variables[$i])) {
-            $parts = explode(' ', $variables[$i]);
-            if (count(array_diff($parts, $variables)) > 0) {
-                $expr = preg_replace(
-                    '/(?<![a-zA-Z])' . implode('\s*', array_map('preg_quote', $parts)) . '(?![a-zA-Z])/',
-                    $variables[$i],
-                    $expr
-                );
-            }
-        }
-        // front end will submit p_(left) rather than p_left; strip parens
-        if (preg_match('/^(\w+)_(\w+)$/', $variables[$i], $m)) {
-            $expr = preg_replace('/' . $m[1] . '_\(' . $m[2] . '\)/', $m[0], $expr);
-        }
-    }
-
-    return $expr;
+    return numfuncNormalizeExpr($expr, $variables);
 }
 
 function getscorenonzero() {

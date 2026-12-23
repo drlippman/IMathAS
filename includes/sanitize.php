@@ -732,10 +732,17 @@ class Sanitize
 	 * imas_question_id_allowed).
 	 *
 	 * @param $unsafeContent string The content to sanitize.
+	 * @param $hadInvalidMarkup bool|null Optional output flag; when passed,
+	 *   also checks with keep_bad=6 and sets this to true if stray text inside
+	 *   invalid containers (like <ul> or <table>) would have been stripped.
 	 * @return string The sanitized content.
 	 */
-	public static function outgoingQuestionHtml($unsafeContent) {
-		return signfileurls(myhtmLawed($unsafeContent, imas_question_htmlawed_config()));
+	public static function outgoingQuestionHtml($unsafeContent, &$hadInvalidMarkup = null) {
+		$out = myhtmLawed($unsafeContent, imas_question_htmlawed_config(2));
+		if (func_num_args() > 1) {
+			$hadInvalidMarkup = ($out !== '' && $out !== myhtmLawed($out, imas_question_htmlawed_config(6)));
+		}
+		return signfileurls($out);
 	}
 
 

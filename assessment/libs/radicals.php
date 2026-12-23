@@ -16,7 +16,7 @@ array_push($allowedmacros,"reduceradical","reduceradicalfrac","reduceradicalfrac
 //                   "parts", returns an array of the parts:  array(4,5)
 function reduceradical($in,$root=2,$format="string") {
 	if (!is_numeric($in) || !is_finite($in) || !is_numeric($root) || !is_finite($root)) {
-		echo 'inputs to radicalfrac must be integers';
+		echo 'inputs to reduceradical must be integers';
 		return;
 	}
 	$rootwasstr = is_string($root);

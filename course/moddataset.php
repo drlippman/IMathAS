@@ -636,7 +636,8 @@
 			$images['vars'] = array();
 			$images['files'] = array();
 			$images['alttext'] = array();
-			if ($line['hasimg']>0) {
+			// check just in case there's a mismatch, so we can remove the images
+			//if ($line['hasimg']>0) {
 				$stm = $DBH->prepare("SELECT id,var,filename,alttext FROM imas_qimages WHERE qsetid=:qsetid");
 				$stm->execute(array(':qsetid'=>$_GET['id']));
 				while ($row = $stm->fetch(PDO::FETCH_NUM)) {
@@ -644,7 +645,7 @@
 					$images['files'][$row[0]] = $row[2];
 					$images['alttext'][$row[0]] = $row[3];
 				}
-			}
+			//}
 			if (isset($_GET['template'])) {
 				$stm = $DBH->prepare("SELECT deflib,usedeflib FROM imas_users WHERE id=:id");
 				$stm->execute(array(':id'=>$userid));

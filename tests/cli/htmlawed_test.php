@@ -837,4 +837,64 @@ t_eq('configured hosts: listed', imas_iframe_src_allowed('https://a.example.org/
 t_eq('configured hosts: default no longer allowed', imas_iframe_src_allowed('https://www.youtube.com/embed/x'), false);
 unset($CFG['GEN']['stricterIframeHosts']);
 
+t_section('a < that is not a tag');
+// htmLawed reads from any < to the next >: a lone < must not swallow a tag
+t_eq('<= before a closing tag', Sanitize::outgoingQuestionHtml('<p>Solve: `5x^2+4x-1 <= 0`</p>'),
+    '<p>Solve: `5x^2+4x-1 &lt;= 0`</p>');
+t_eq('<= before an opening tag', myhtmLawed('x <= 3 <b>bold</b> end'), 'x &lt;= 3 <b>bold</b> end');
+t_eq('< next to a digit', myhtmLawed('<p>3<5 and 2 < 4</p>'), '<p>3&lt;5 and 2 &lt; 4</p>');
+t_eq('</ not a closing tag', myhtmLawed('a </ b <i>i</i>'), 'a &lt;/ b <i>i</i>');
+t_eq('< in an attribute', myhtmLawed('<embed sscr="x<=2" />'), '<embed sscr="x&lt;=2" />');
+$bad = null;
+Sanitize::outgoingQuestionHtml('<p>x <= 0</p>', $bad);
+t_eq('not reported as invalid markup', $bad, false);
+
+t_section('< in backtick math');
+foreach ([
+    'x<y' => ['<p>If `x<y` then `y>x`</p>', '<p>If `x&lt;y` then `y&gt;x`</p>'],
+    'looks like a tag with attributes' => ['<p>`a<b and c>d`</p>', '<p>`a&lt;b and c&gt;d`</p>'],
+    'chained, then markup' => ['<p>`0<x<=5` and <b>bold</b></p>', '<p>`0&lt;x&lt;=5` and <b>bold</b></p>'],
+    'math over lines' => ["`x\n<y`", "`x\n&lt;y`"],
+    'in an attribute' => ['<span title="`x<y`">t</span>', '<span title="`x&lt;y`">t</span>'],
+    'after other math' => ['`x` <b>y</b> `z<w`', '`x` <b>y</b> `z&lt;w`'],
+    // a stray backtick must not turn the markup after it into text
+    'stray backtick before a closing tag' => ['don`t <b>x</b> and `a<b` ok', 'don`t <b>x</b> and `a&lt;b` ok'],
+    'stray backtick before a void tag' => ['it`s <br> then `p<q`', 'it`s <br /> then `p&lt;q`'],
+    'stray backtick in an attribute' => ['<img alt="it`s" src="a.png"> <b>b</b> `m<n`', '<img alt="it`s" src="a.png" /> <b>b</b> `m&lt;n`'],
+    'stray backtick before <name>' => ['it`s <i>x `q<r`', 'it`s <i>x `q&lt;r`</i>'],
+] as $name => list($in, $want)) {
+    t_eq($name, myhtmLawed($in), $want);
+}
+
+t_section('legacy entities without semicolons');
+foreach ([
+    'nbsp before closing tag' => ['<p>&nbsp</p>', '<p>&nbsp;</p>'],
+    'nbsp before space' => ['a&nbsp b', 'a&nbsp; b'],
+    'repeated nbsp before text' => ['<p>a&nbsp&nbspb</p>', '<p>a&nbsp;&nbsp;b</p>'],
+    'nbsp before digit and equals' => ['<p>Step&nbsp1: x&nbsp=&nbsp5</p>', '<p>Step&nbsp;1: x&nbsp;=&nbsp;5</p>'],
+    'already terminated nbsp' => ['<p>&nbsp;</p>', '<p>&nbsp;</p>'],
+    'escaped nbsp untouched' => ['<p>&amp;nbsp</p>', '<p>&amp;nbsp</p>'],
+    'lt, gt, amp, quot' => ['<p>a &lt b &gt c &amp d &quot e</p>', '<p>a &lt; b &gt; c &amp; d &quot; e</p>'],
+    'lt/gt before = and digits in text' => ['<p>x &lt= 5, y &gt= 0, 3&lt5, &plusmn5, 2&times3</p>', '<p>x &lt;= 5, y &gt;= 0, 3&lt;5, &plusmn;5, 2&times;3</p>'],
+    'plain text without tags' => ['a&nbsp&nbspb and x &lt= 5', 'a&nbsp;&nbsp;b and x &lt;= 5'],
+    'uppercase legacy entities' => ['<p>&LT &GT &AMP &QUOT &COPY &REG</p>', '<p>&LT; &GT; &AMP; &QUOT; &COPY; &REG;</p>'],
+    'math and latin-1 symbols' => ['<p>90&deg, &plusmn 2, 3 &times 4 &divide 2, &frac12</p>', '<p>90&deg;, &plusmn; 2, 3 &times; 4 &divide; 2, &frac12;</p>'],
+    'accented latin-1' => ['<p>caf&eacute and pi&ntilde;ata</p>', '<p>caf&eacute; and pi&ntilde;ata</p>'],
+    'non-legacy entities stay literal' => ['<p>x &le 5 and y &ge 0 and &NBSP</p>', '<p>x &amp;le 5 and y &amp;ge 0 and &amp;NBSP</p>'],
+    'longer valid entities not broken' => ['<p>&ltimes; &notin; &parallel; &timesb; &copysr;</p>', '<p>&ltimes; &notin; &parallel; &timesb; &copysr;</p>'],
+    'URL query params in href untouched' => [
+        '<a href="page.php?a=1&lt=2&gt=3&amp=4&copy=5&reg=6&nbsp=7&nbsp1=8&lti=9">x</a>',
+        '<a href="page.php?a=1&amp;lt=2&amp;gt=3&amp;amp=4&amp;copy=5&amp;reg=6&amp;nbsp=7&amp;nbsp1=8&amp;lti=9">x</a>'
+    ],
+    'entities in alt attribute' => ['<img src="a.png" alt="a &lt b &amp c &nbsp d" />', '<img src="a.png" alt="a &lt; b &amp; c &nbsp; d" />'],
+    'quot in attribute cannot break out' => ['<img src="a.png" alt="&quot onerror=alert(1)" />', '<img src="a.png" alt="&quot; onerror=alert(1)" />'],
+    'outgoingQuestionHtml' => ['<table><tr><td>&nbsp</td></tr></table>', '<table><tr><td>&nbsp;</td></tr></table>'],
+] as $name => list($in, $want)) {
+    $fn = ($name === 'outgoingQuestionHtml') ? $q : $general;
+    t_eq($name, $fn($in), $want);
+}
+$bad = null;
+Sanitize::outgoingQuestionHtml('<p>&nbsp</p>', $bad);
+t_eq('nbsp without semicolon not reported as invalid markup', $bad, false);
+
 t_done();
