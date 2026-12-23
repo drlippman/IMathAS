@@ -111,7 +111,7 @@ if ($what === 'cid') {
         $res = $a11yscan->scan($row['control'] . ';;' . $row['qtext'], sprintf(_('Question ID %d'), $row['id']), 
             _('Assessment'), $row['name'], "course/addquestions2.php?cid=$cid&aid=" . $row['aid'], 
             $row['a11yalt']!=0,"course/testquestion2.php?cid=$cid&qsetid=" . $row['id'],
-            $thiserrorlevel);
+            $thiserrorlevel, true);
         if (preg_match('/youtu[^!]*!!0/', $row['extref']) &&
             (($row['showhints'] > -1 && ($row['showhints']&2)==2) || 
              ($row['showhints'] == -1 && ($row['hintsdef']&2)==2))
@@ -157,7 +157,7 @@ if ($what === 'cid') {
         }
         $res = $a11yscan->scan($row['control'] . ';;' . $row['qtext'], sprintf(_('Question ID %d'), $row['id']), 
             $row['id'], null, "course/testquestion2.php?cid=$cid&qsetid=" . $row['id'],
-            $row['a11yalt']!=0, null, $thiserrorlevel);
+            $row['a11yalt']!=0, null, $thiserrorlevel, true);
         if ($res) {
             $qsreported[] = $row['id'];
         }

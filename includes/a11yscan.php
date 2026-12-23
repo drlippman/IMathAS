@@ -14,7 +14,7 @@ public function __construct($DBH, $cid) {
     $this->DBH = $DBH;
     $this->cid = $cid;
 }
-public function scan($content, $field, $type, $itemname, $link='',$hasa11yalt=false,$link2=null,$errorlevel=1) {
+public function scan($content, $field, $type, $itemname, $link='',$hasa11yalt=false,$link2=null,$errorlevel=1,$isquestion=false) {
     $addederror = false;
     // ensure regex considers \" as well as " to account for encoding
     $content = str_replace(['\\\'','\\"', "'"], ['"','"','"'], $content);
@@ -43,35 +43,6 @@ public function scan($content, $field, $type, $itemname, $link='',$hasa11yalt=fa
             }
         }
     }
-    // look for asciisvg call with undefined alt text.
-    // we'll assume if alt text is defined but blank that it was intentional
-    // does not account for use of replacealttext later in the question
-    if (!$hasa11yalt && preg_match($this->asciisvgpattern, $content)) {
-        $this->adderror($errorlevel,_('Likely useless auto-generated alt text from showasciisvg'), $field, $type, $itemname, $link, $link2); 
-        $addederror = true;
-    }
-    if (!$hasa11yalt && strpos($content,'textonimage(') !== false && 
-        strpos($content,'replacealttext(') === false
-    ) {
-        // textonimage without replacealttext probably 
-        $this->adderror($errorlevel,_('Potential issue: textonimage used without replacealttext'), $field, $type, $itemname, $link, $link2); 
-        $addederror = true;
-    }
-    if (!$hasa11yalt && preg_match('/textonimage\([^\)]*\[AB/', $content) &&
-        strpos($content,'readerlabel') === false
-    ) {
-        //textonimage with AB without readerlabel
-        $this->adderror($errorlevel,_('Potential issue: [AB] in textonimage used without readerlabel'), $field, $type, $itemname, $link, $link2); 
-        $addederror = true;
-    }
-    if (!$hasa11yalt && strpos($content,'jsxgraph') !== false && strpos($content,'graphdispmode')===false) {
-        $this->adderror($errorlevel,_('Potential issue: question may use jsxgraph'), $field, $type, $itemname, $link, $link2); 
-        $addederror = true;
-    }
-    if (!$hasa11yalt && strpos($content,'geogebra') !== false && strpos($content,'graphdispmode')===false) {
-        $this->adderror($errorlevel,_('Potential issue: question may use geogebra'), $field, $type, $itemname, $link, $link2); 
-        $addederror = true;
-    }
     // look for youtube videos
     if (preg_match_all('/((youtube\.com|youtu\.be)[^>\s]*?)"/', $content, $matches, PREG_SET_ORDER)) {
         foreach ($matches as $m) {
@@ -81,6 +52,39 @@ public function scan($content, $field, $type, $itemname, $link='',$hasa11yalt=fa
             }
         }
     }
+    
+    if ($isquestion) {
+        // look for asciisvg call with undefined alt text.
+        // we'll assume if alt text is defined but blank that it was intentional
+        // does not account for use of replacealttext later in the question
+        if (!$hasa11yalt && preg_match($this->asciisvgpattern, $content)) {
+            $this->adderror($errorlevel,_('Likely useless auto-generated alt text from showasciisvg'), $field, $type, $itemname, $link, $link2); 
+            $addederror = true;
+        }
+        if (!$hasa11yalt && strpos($content,'textonimage(') !== false && 
+            strpos($content,'replacealttext(') === false
+        ) {
+            // textonimage without replacealttext probably 
+            $this->adderror($errorlevel,_('Potential issue: textonimage used without replacealttext'), $field, $type, $itemname, $link, $link2); 
+            $addederror = true;
+        }
+        if (!$hasa11yalt && preg_match('/textonimage\([^\)]*\[AB/', $content) &&
+            strpos($content,'readerlabel') === false
+        ) {
+            //textonimage with AB without readerlabel
+            $this->adderror($errorlevel,_('Potential issue: [AB] in textonimage used without readerlabel'), $field, $type, $itemname, $link, $link2); 
+            $addederror = true;
+        }
+        if (!$hasa11yalt && strpos($content,'jsxgraph') !== false && strpos($content,'graphdispmode')===false) {
+            $this->adderror($errorlevel,_('Potential issue: question may use jsxgraph'), $field, $type, $itemname, $link, $link2); 
+            $addederror = true;
+        }
+        if (!$hasa11yalt && strpos($content,'geogebra') !== false && strpos($content,'graphdispmode')===false) {
+            $this->adderror($errorlevel,_('Potential issue: question may use geogebra'), $field, $type, $itemname, $link, $link2); 
+            $addederror = true;
+        }
+    }
+    
     if (!$addederror && $errorlevel == 2) {
         $this->adderror($errorlevel,_('Negative accessibility reviews'), $field, $type, $itemname, $link, $link2); 
     }
