@@ -81,6 +81,8 @@ if (!(isset($teacherid))) {
     if (isset($adminasteacher) && $adminasteacher && isset($_POST['importasteacher'])) {
         $options['usecourseowner'] = true;
     }
+    $options['isadmin'] = ($myrights == 100 && !isset($_POST['importasteacher']));
+    $options['isgrpadmin'] = ($myrights >= 75 && $myrights < 100 && !isset($_POST['importasteacher']));
     if ($myrights == 100 && isset($_POST['importcopyrighted'])) {
         $options['skipcopyrighted'] = false;
     }
@@ -200,16 +202,16 @@ echo $curBreadcrumb;
             echo '<p class=noticetext>' . _('The import file is for an older assessment version than this course - assessments will be upgraded.') . '</p>';
         }
 
-        if ($myrights == 100) {
-            echo '<p><input type="checkbox" name="importasteacher" id="importasteacher" checked /> ' . _('Import as course owner (for ownership when updating or adding questions).') . '</p>';
+        if ($myrights >= 75) {
+            echo '<p><label><input type="checkbox" name="importasteacher" id="importasteacher" checked /> ' . _('Import as course owner (for ownership when updating or adding questions). Without this, your admin rights will apply bypassing permissions checks.') . '</label></p>';
         }
         ?>
 
 	<p><?php echo _('Some questions (possibly older or different versions) may already exist on the system.	With these questions, do you want to:'); ?><br/>
-		<label><input type=radio name=merge value="1" CHECKED><?php echo _('Update existing questions (if allowed)'); ?></label>
-		<label><input type=radio name=merge value="-1"><?php echo _('Keep existing questions'); ?></label>
+		<label><input type=radio name=merge value="1" CHECKED><?php echo _('Update existing if newer (and allowed by permissions)'); ?></label><br/>
+		<label><input type=radio name=merge value="-1"><?php echo _('Keep existing'); ?></label>
 		<?php if ($myrights == 100) {
-            echo '<span style="display:none" id="allowforceupdate"><label><input type=radio name=merge value="2">' . _('Force update') . '</label></span>';
+            echo '<br/><span style="display:none" id="allowforceupdate"><label><input type=radio name=merge value="2">' . _('Force update regardless of modification date (if allowed by permissions)') . '</label></span>';
         }?>
 	</p>
 	<p>

@@ -413,8 +413,8 @@ if ($overwriteBody==1) {
       echo '</span>';
 
       echo '<span class="column">';
-      echo '<a href="exportlib.php?cid=admin">',_('Export Libraries'),'</a><br/>';
-      echo '<a href="importlib.php?cid=admin">',_('Import Libraries'),'</a>';
+      echo '<a href="exportlib2.php?cid=admin">',_('Export Libraries'),'</a><br/>';
+      echo '<a href="importlib2.php?cid=admin">',_('Import Libraries'),'</a>';
       //echo '<a href="forms.php?from=admin2&action=listfedpeers">',_('Federation Peers'),'</a><br/>';
       echo '</span>';
 

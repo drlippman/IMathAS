@@ -617,8 +617,8 @@ if ($overwriteBody==1) {
 		if ($allowcourseimport) {
 ?>
 		<p><b><?php echo _('Export/Import'); ?></b><br/>
-			<a href="../admin/exportlib.php?cid=<?php echo $cid ?>"><?php echo _('Export Libraries'); ?></a><br/>
-			<a href="../admin/importlib.php?cid=<?php echo $cid ?>"><?php echo _('Import Libraries'); ?></a>
+			<a href="../admin/exportlib2.php?cid=<?php echo $cid ?>"><?php echo _('Export Libraries'); ?></a><br/>
+			<a href="../admin/importlib2.php?cid=<?php echo $cid ?>"><?php echo _('Import Libraries'); ?></a>
 		</p>
 <?php
 		}

@@ -172,7 +172,7 @@ function rehostfile($url, $keydir, $sec="public", $prependToFilename="") {
 	$parseurl = parse_url($url);
 	$fn =  Sanitize::sanitizeFilenameAndCheckBlacklist($prependToFilename.basename($parseurl['path']));
 	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
-		$copyres = copy($url, $tmpdir.'/'.$fn);
+		$copyres = @copy($url, $tmpdir.'/'.$fn);
         if ($copyres === false) {
             return false;
         }
@@ -203,7 +203,7 @@ function rehostfile($url, $keydir, $sec="public", $prependToFilename="") {
 		if (!is_dir($dir)) {
 			mkdir_recursive($dir);
 		}
-		$copyres = copy($url, $dir.'/'.$fn);
+		$copyres = @copy($url, $dir.'/'.$fn);
         if ($copyres === false) {
             return false;
         }
@@ -289,6 +289,31 @@ function storeimportfile($id, $ext = '.imas') {
 	}
 }
 
+function storeimportcontent($content, $ext = '.json', $key = null) {
+	if ($key === null) {
+		$key = str_replace('.', '', uniqid('', true)) . $ext;
+	}
+	$key = Sanitize::sanitizeFilePathAndCheckBlacklist($key);
+	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
+		$s3 = new S3($GLOBALS['AWSkey'],$GLOBALS['AWSsecret']);
+		if ($s3->putObject($content,$GLOBALS['AWSbucket'],'import/'.$key,'private')) {
+			return $key;
+		} else {
+			return false;
+		}
+	} else {
+		$base = rtrim(dirname(dirname(__FILE__)), '/\\').'/admin/import/';
+		if (!is_dir($base)) {
+			mkdir_recursive($base);
+		}
+		if (file_put_contents($base.$key, $content) !== false) {
+			return $key;
+		} else {
+			return false;
+		}
+	}
+}
+
 function getimportfilepath($key) {
 	$key = Sanitize::sanitizeFilePathAndCheckBlacklist($key);
 	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
@@ -300,13 +325,15 @@ function getimportfilepath($key) {
 	}
 }
 function deleteimport($key) {
+	$key = Sanitize::sanitizeFilePathAndCheckBlacklist($key);
 	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
 		$s3 = new S3($GLOBALS['AWSkey'],$GLOBALS['AWSsecret']);
 		$s3->deleteObject($GLOBALS['AWSbucket'],'import/'.$key);
 	} else {
 		$base = rtrim(dirname(dirname(__FILE__)), '/\\').'/admin/import/';
+		$realbase = realpath($base);
 		$targetPath = realpath($base.$key);
-		if ($targetPath !== false && strpos($targetPath, $base) === 0) {
+		if ($targetPath !== false && $realbase !== false && strpos($targetPath, $realbase . DIRECTORY_SEPARATOR) === 0) {
 			@unlink($targetPath);
 		}
 	}
@@ -413,55 +440,150 @@ function storeuploadedcoursefile($id,$key,$sec="public-read",$overwrite=false) {
 		}
 	}
 }
-function storeuploadedqimage($id,$key,$sec="public-read") {
-	$key = Sanitize::sanitizeFilePathAndCheckBlacklist($key);
+/**
+ * Append a short content hash to a filename, e.g. graph.jpg -> graph-pTwnWk53.jpg,
+ * so generic names are unlikely to collide in a shared directory.
+ * The suffix is the first 8 chars of the base64url-encoded MD5 of the file contents.
+ * If the name already ends with that same suffix (e.g. re-importing), it is left alone.
+ * If it ends with a different suffix that looks like an earlier hash (e.g. a downloaded
+ * file was edited and re-uploaded), that suffix is replaced rather than stacked.
+ * To avoid stripping ordinary words, a previous hash must contain an uppercase letter
+ * and a lowercase letter or digit; most real hashes do, and those that don't just get
+ * a second suffix.
+ */
+function addfilehashsuffix($filename, $filepath) {
+	$md5 = @md5_file($filepath, true);
+	if ($md5 === false) {
+		return $filename;
+	}
+	$suffix = '-' . substr(strtr(base64_encode($md5), '+/', '-_'), 0, 8);
+	$dot = strrpos($filename, '.');
+	if ($dot !== false && strpos($filename, '/', $dot) !== false) {
+		$dot = false; // dot is in a directory part, not the filename
+	}
+	$stem = ($dot === false) ? $filename : substr($filename, 0, $dot);
+	$ext = ($dot === false) ? '' : substr($filename, $dot);
+	if (substr($stem, -strlen($suffix)) === $suffix) {
+		return $filename;
+	}
+	if (preg_match('/^(.+)-([A-Za-z0-9_\-]{8})$/', $stem, $m) &&
+		preg_match('/[A-Z]/', $m[2]) && preg_match('/[a-z0-9]/', $m[2])
+	) {
+		$stem = $m[1];
+	}
+	$stem = substr($stem, 0, 80); // keep total length within imas_qimages.filename
+	return $stem . $suffix . $ext;
+}
+
+/**
+ * Store a file in qimages, adding a content-hash suffix to the name.
+ * If a file with the chosen name already exists with identical contents (full MD5 match),
+ * it is reused rather than storing another copy; otherwise _0, _1, ... is appended
+ * until an unused or identical file is found. Never overwrites a different file.
+ * Safe to share files between imas_qimages rows: all deletion paths check for
+ * remaining references before deleting the file.
+ * @param string $tmp   path to the source file (not user-provided)
+ * @param string $name  sanitized filename, with no directory part
+ * @param string $sec   S3 ACL
+ * @param bool   $move  use move_uploaded_file instead of copy (for PHP uploads)
+ * @return string|false  stored filename
+ */
+function storeqimagewithreuse($tmp, $name, $sec = 'public-read', $move = false) {
+	$name = addfilehashsuffix($name, $tmp);
+	$md5 = @md5_file($tmp);
+	$dot = strrpos($name, '.');
+	$stem = ($dot === false) ? $name : substr($name, 0, $dot);
+	$ext = ($dot === false) ? '' : substr($name, $dot);
+	$fn = $name;
+	$t = 0;
 	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
-		if ($sec=="public" || $sec=="public-read") {
-			$sec = "public-read";
-		} else {
-			$sec = "private";
-		}
-		if (is_uploaded_file($_FILES[$id]['tmp_name'])) {
-			$s3 = new S3($GLOBALS['AWSkey'],$GLOBALS['AWSsecret']);
-			$t=0;
-			$fn = $key;
-			while ($s3->getObjectInfo($GLOBALS['AWSbucket'], 'qimages/'.$key, false) !==false) {
-				$key = substr($fn,0,strpos($fn,"."))."_$t".strstr($fn,".");
-				$t++;
-			}
-			// $_FILES[]['tmp_name'] is not user provided. This is safe.
-			if ($s3->putObjectFile(realpath($_FILES[$id]['tmp_name']),$GLOBALS['AWSbucket'],'qimages/'.$key,$sec)) {
-				return $key;
-			} else {
-				return false;
-			}
-		} else {
-			return false;
-		}
-	} else {
-		if (is_uploaded_file($_FILES[$id]['tmp_name'])) {
-			$base = rtrim(dirname(dirname(__FILE__)), '/\\').'/assessment/qimages/';
-			$dir = $base.dirname($key);
-			$fn = basename($key);
-			if (!is_dir($dir)) {
-				mkdir_recursive($dir);
-			}
-			$t=0; $tfn = $fn;
-			while(file_exists($dir.'/'.$fn)){
-				$fn = substr($tfn,0,strpos($tfn,"."))."_$t".strstr($tfn,".");
-				$t++;
-			}
-			if (move_uploaded_file($_FILES[$id]['tmp_name'],$dir.'/'.$fn)) {
-				//fix if every to directory-based qimages
+		$s3 = new S3($GLOBALS['AWSkey'], $GLOBALS['AWSsecret']);
+		// HEAD returns the ETag, which is the MD5 for single-part uploads like ours
+		while (($info = $s3->getObjectInfo($GLOBALS['AWSbucket'], 'qimages/' . $fn)) !== false) {
+			if ($md5 !== false && isset($info['hash']) &&
+				strtolower(trim($info['hash'], '"')) === $md5
+			) {
 				return $fn;
-			} else {
-				return false;
 			}
-		} else {
-			return false;
+			$fn = $stem . '_' . $t . $ext;
+			$t++;
 		}
+		return $s3->putObjectFile(realpath($tmp), $GLOBALS['AWSbucket'], 'qimages/' . $fn, $sec) ? $fn : false;
+	} else {
+		$dir = rtrim(dirname(dirname(__FILE__)), '/\\') . '/assessment/qimages';
+		if (!is_dir($dir)) {
+			mkdir_recursive($dir);
+		}
+		while (file_exists($dir . '/' . $fn)) {
+			if ($md5 !== false && @md5_file($dir . '/' . $fn) === $md5) {
+				return $fn;
+			}
+			$fn = $stem . '_' . $t . $ext;
+			$t++;
+		}
+		if ($move) {
+			$ok = move_uploaded_file($tmp, $dir . '/' . $fn);
+		} else {
+			$ok = @copy($tmp, $dir . '/' . $fn);
+		}
+		return $ok ? $fn : false;
 	}
 }
+
+function storeuploadedqimage($id,$key,$sec="public-read") {
+	$key = basename(Sanitize::sanitizeFilePathAndCheckBlacklist($key));
+	if (!is_uploaded_file($_FILES[$id]['tmp_name'])) {
+		return false;
+	}
+	if ($sec=="public" || $sec=="public-read") {
+		$sec = "public-read";
+	} else {
+		$sec = "private";
+	}
+	// $_FILES[]['tmp_name'] is not user provided. This is safe.
+	return storeqimagewithreuse($_FILES[$id]['tmp_name'], $key, $sec, true);
+}
+
+/**
+ * Get the MD5 hex digest of a stored qimage (local file or S3 ETag), or '' if unavailable.
+ */
+function getqimagemd5($filename) {
+	if (!is_string($filename) || $filename === '' || substr($filename, 0, 4) === 'http') {
+		return '';
+	}
+	if (strpos($filename, '/') !== false || strpos($filename, '\\') !== false || $filename === '.' || $filename === '..') {
+		return '';
+	}
+	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
+		$s3 = new S3($GLOBALS['AWSkey'], $GLOBALS['AWSsecret']);
+		$info = $s3->getObjectInfo($GLOBALS['AWSbucket'], 'qimages/' . $filename);
+		if ($info !== false && isset($info['hash'])) {
+			$hash = strtolower(trim($info['hash'], '"'));
+			if (preg_match('/^[0-9a-f]{32}$/', $hash)) {
+				return $hash;
+			}
+		}
+		return '';
+	} else {
+		$path = rtrim(dirname(dirname(__FILE__)), '/\\') . '/assessment/qimages/' . $filename;
+		if (is_file($path)) {
+			$md5 = @md5_file($path);
+			return ($md5 !== false) ? strtolower($md5) : '';
+		}
+		return '';
+	}
+}
+
+/**
+ * Store a temp image file in qimages (never overwrites a different file; reuses an identical one).
+ * The caller remains responsible for deleting $tmp.
+ * @return string|false  stored filename
+ */
+function storeqimagefile($tmp, $desiredName) {
+	$name = Sanitize::sanitizeFilenameAndCheckBlacklist($desiredName);
+	return storeqimagewithreuse($tmp, $name);
+}
+
 function getasidfileurl($file) {
 	global $imasroot;
 	if (getfilehandlertype('filehandlertype') == 's3') {
@@ -1000,6 +1122,39 @@ function deleteqimage($file) {
 		} else {
 			return false;
 		}
+	}
+}
+
+function deleteqimages($files) {
+	if (empty($files)) {
+		return true;
+	}
+	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
+		$s3 = new S3($GLOBALS['AWSkey'], $GLOBALS['AWSsecret']);
+		$fileuris = array();
+		foreach ($files as $file) {
+			$safeFilename = Sanitize::sanitizeFilenameAndCheckBlacklist($file);
+			if ($safeFilename !== '') {
+				$fileuris[] = "qimages/$safeFilename";
+			}
+		}
+		$success = true;
+		foreach (array_chunk($fileuris, 500) as $chunk) {
+			if (!$s3->deleteObjects($GLOBALS['AWSbucket'], $chunk)) {
+				$success = false;
+			}
+		}
+		return $success;
+	} else {
+		$base = rtrim(dirname(dirname(__FILE__)), '/\\') . '/assessment/qimages';
+		$success = true;
+		foreach ($files as $file) {
+			$safeFilename = Sanitize::sanitizeFilenameAndCheckBlacklist($file);
+			if ($safeFilename !== '' && !@unlink($base . "/$safeFilename")) {
+				$success = false;
+			}
+		}
+		return $success;
 	}
 }
 

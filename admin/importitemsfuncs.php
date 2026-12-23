@@ -58,7 +58,12 @@ private $importowner = 0;
 private $now = 0;
 private $qmodcnt = 0;
 private $qsadded = 0;
+private $qskippednoperm = 0;
+private $qimgwarnings = 0;
+private $qunresolvedrefs = 0;
+private $oldqimgfiles = array();
 private $isadmin = false;
+private $isgrpadmin = false;
 private $dates_by_lti = 0;
 
 //do the data import
@@ -67,6 +72,9 @@ private $dates_by_lti = 0;
 //$checked:  The array of checked items to import, or boolean TRUE to import all
 //$options:  Array of options:
 //   	ownerid: set to provide import ownerid. Otherwise executing user is owner
+//	usecourseowner: set true to assign course owner as import owner
+//	isadmin: set true to apply full admin permissions (defaults to false)
+//	isgrpadmin: set true to apply group admin permissions (defaults to false)
 //	importcourseopt: import course settings (overwrites existing)
 //	importgbsetup: import gb scheme and cats (overwrites existing)
 //	update: for questions; 1 for update if newer, 2 for force update, 0 for no update
@@ -76,7 +84,7 @@ private $dates_by_lti = 0;
 //	importoffline: import offline grade items
 //	importcalitems: import calendar items
 public function importdata($data, $cid, $checked, $options) {
-	global $userid, $db_fields, $CFG, $DBH, $myrights;
+	global $userid, $db_fields, $CFG, $DBH;
 
 	$this->data = $data;
 	$this->cid = $cid;
@@ -91,6 +99,14 @@ public function importdata($data, $cid, $checked, $options) {
 	$this->qmap = array();
 	$this->typemap = array();
 	$this->toimportbytype = array();
+	$this->qmodcnt = 0;
+	$this->qsadded = 0;
+	$this->qskippednoperm = 0;
+	$this->qimgwarnings = 0;
+	$this->qunresolvedrefs = 0;
+	$this->oldqimgfiles = array();
+	$this->isadmin = false;
+	$this->isgrpadmin = false;
 	$this->now = time();
 
 	$DBH->beginTransaction();
@@ -119,9 +135,9 @@ public function importdata($data, $cid, $checked, $options) {
 	if (!empty($this->options['usecourseowner'])) {
 		$this->importowner = $courseowner;
 	}
-	if ($myrights==100 && empty($this->options['usecourseowner'])) {
-		$this->isadmin = true;
-	}
+	// Fail safe to non-admin permissions unless caller explicitly opts in
+	$this->isadmin = !empty($this->options['isadmin']);
+	$this->isgrpadmin = !$this->isadmin && !empty($this->options['isgrpadmin']);
 
 	//set course options
 	if (!empty($this->options['importcourseopt'])) {
@@ -226,16 +242,33 @@ public function importdata($data, $cid, $checked, $options) {
 
 	$DBH->commit();
 
-	return array(
+	// delete replaced question image files only now that the transaction is committed
+	if (count($this->oldqimgfiles) > 0) {
+		self::cleanupUnusedQimages($this->oldqimgfiles);
+	}
+
+	$out = array(
 		'Questions Added'=>$this->qsadded,
-		'Questions Updated'=>$this->qmodcnt,
+		'Questions Updated'=>$this->qmodcnt
+	);
+	if ($this->qskippednoperm > 0) {
+		$out[_('Question Updates Skipped (no permission to modify)')] = $this->qskippednoperm;
+	}
+	if ($this->qimgwarnings > 0) {
+		$out[_('Question Images Failed to Rehost')] = $this->qimgwarnings;
+	}
+	if ($this->qunresolvedrefs > 0) {
+		$out[_('Unresolved Question References')] = $this->qunresolvedrefs;
+	}
+	$out += array(
 		'InlineText Imported'=>ecount($this->typemap['InlineText'] ?? 0),
 		'Linked Imported'=>ecount($this->typemap['LinkedText'] ?? 0),
 		'Forums Imported'=>ecount($this->typemap['Forum'] ?? 0),
 		'Assessments Imported'=>ecount($this->typemap['Assessment'] ?? 0),
 		'Drills Imported'=>ecount($this->typemap['Drill'] ?? 0),
 		'Wikis Imported'=>ecount($this->typemap['Wiki'] ?? 0)
-		);
+	);
+	return $out;
 }
 
 //make a list of items to import
@@ -294,11 +327,829 @@ private function copysub($items,$parent,&$addtoarr) {
 
 //if the global $mapusers is set, use it to map question owners
 private function getMappedOwnerid($listedowner) {
-	if (isset($GLOBALS['mapusers']) && isset($GLOBALS['mapusers'][$this->data['sourceinstall']][$listedowner])) {
-		return $GLOBALS['mapusers'][$this->data['sourceinstall']][$listedowner];
-	} else {
-		return $this->importowner;
+	return self::resolveMappedOwnerid($listedowner, $this->data['sourceinstall'] ?? '', $this->importowner);
+}
+
+public static function resolveMappedOwnerid($listedowner, $sourceinstall, $defaultOwner) {
+	if (isset($GLOBALS['mapusers']) && isset($GLOBALS['mapusers'][$sourceinstall][$listedowner])) {
+		$mapped = $GLOBALS['mapusers'][$sourceinstall][$listedowner];
+		return is_array($mapped) ? intval($mapped['id']) : intval($mapped);
 	}
+	return intval($defaultOwner);
+}
+
+private static $lastGenUid = 0;
+
+/**
+ * Normalize an existing uniqueid or generate a fresh positive BIGINT string.
+ */
+public static function normalizeUniqueId($uid, &$seq) {
+	if (is_string($uid) || is_int($uid)) {
+		$uid = trim((string) $uid);
+	} else {
+		$uid = '';
+	}
+	// must be a positive integer string that fits in a signed bigint;
+	// anything else (0, blank, non-numeric, float, overflow) would be stored as 0 or clamped
+	$trimmed = ltrim($uid, '0');
+	if (!ctype_digit($uid) || $trimmed === '' || strlen($trimmed) > 19 ||
+		(strlen($trimmed) == 19 && $trimmed > '9223372036854775807')
+	) {
+		$mt = microtime();
+		$seq++;
+		if (PHP_INT_SIZE >= 8) {
+			// 10-digit unix timestamp + 6-digit microseconds; guaranteed strictly increasing
+			$gen = (int)(substr($mt, 11) . substr($mt, 2, 6));
+			if ($gen <= self::$lastGenUid) {
+				$gen = self::$lastGenUid + 1;
+			}
+			self::$lastGenUid = $gen;
+			return (string)$gen;
+		}
+		return substr($mt, 11) . substr($mt, 2, 2) . str_pad($seq, 5, '0', STR_PAD_LEFT);
+	}
+	return $trimmed;
+}
+
+/**
+ * Check if the effective importing user has permission to update an existing non-deleted question.
+ * Matches course/moddataset.php edit rules.
+ */
+public static function canEditQuestion($row, $ownerid, $ownerGroupid, $isAdmin, $isGrpAdmin) {
+	if ($isAdmin) {
+		return true;
+	}
+	$sameGroup = ($row['ownergroupid'] !== null && (int)$row['ownergroupid'] === (int)$ownerGroupid);
+	if ($isGrpAdmin && $sameGroup) {
+		return true;
+	}
+	if ((int)$row['ownerid'] === (int)$ownerid) {
+		return true;
+	}
+	if ((int)$row['userights'] === 3 && $sameGroup) {
+		return true;
+	}
+	if ((int)$row['userights'] > 3) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Check if the effective user may change userights, license, and otherattribution on an existing question.
+ */
+public static function canChangeQuestionMeta($row, $ownerid, $ownerGroupid, $isAdmin, $isGrpAdmin) {
+	if ($isAdmin) {
+		return true;
+	}
+	$sameGroup = ($row['ownergroupid'] !== null && (int)$row['ownergroupid'] === (int)$ownerGroupid);
+	if ($isGrpAdmin && $sameGroup) {
+		return true;
+	}
+	if ((int)$row['ownerid'] === (int)$ownerid) {
+		return true;
+	}
+	if ((int)$row['userights'] === 3 && $sameGroup) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Import (insert or update) a batch of questions from an export's questionset array.
+ * Caller manages any enclosing DB transaction.
+ *
+ * @param array $questionset  Map of export_qid => question record
+ * @param array $qstoimport   List of export_qids in $questionset to import
+ * @param array $options      Keys: ownerid, owner_groupid (the person who will be
+ * 								assigned as owner of any new questions, and who must have permission
+ * 								to update questions), isadmin (bool, default false),
+ * 								isgrpadmin (bool, default false),
+ *                            update (1=if newer, 2=force, -1/0=keep), force_requires_admin (bool),
+ *                            userights (-1=from export, or 0/2/3/4), defuserights (default 2),
+ *                            sourceinstall, now, assign_libid (int|null), resolve_refs (bool),
+ *                            uid_seq_offset (int)
+ * @param array $qsmap        In/out map of export_qid => local imas_questionset.id
+ * @return array              Counts and metadata: added, updated, skipped, skipped_noperm,
+ *                            added_ids, toresolve, imgwarnings, unresolvedrefs,
+ *                            oldqimgfiles (replaced/removed qimage filenames; pass to
+ *                            cleanupUnusedQimages() after the enclosing transaction commits)
+ */
+public static function importQuestionBatch($questionset, $qstoimport, $options, &$qsmap = array()) {
+	global $DBH, $db_fields, $userid, $groupid, $CFG;
+
+	$result = array(
+		'added' => 0,
+		'updated' => 0,
+		'skipped' => 0,
+		'skipped_noperm' => 0,
+		'added_ids' => array(),
+		'toresolve' => array(),
+		'imgwarnings' => 0,
+		'unresolvedrefs' => 0,
+		'oldqimgfiles' => array()
+	);
+
+	if (empty($questionset) || empty($qstoimport)) {
+		return $result;
+	}
+
+	$now = !empty($options['now']) ? intval($options['now']) : time();
+	$ownerid = !empty($options['ownerid']) ? intval($options['ownerid']) : intval($userid);
+	$sourceinstall = $options['sourceinstall'] ?? '';
+	$updateMode = isset($options['update']) ? intval($options['update']) : 1;
+	$forceRequiresAdmin = !empty($options['force_requires_admin']);
+	$optUserights = isset($options['userights']) ? intval($options['userights']) : -1;
+	$defUserights = isset($options['defuserights']) ? intval($options['defuserights']) : 2;
+	$defLicense = isset($CFG['GEN']['deflicense']) ? intval($CFG['GEN']['deflicense']) : 1;
+	$assignLibId = array_key_exists('assign_libid', $options) ? $options['assign_libid'] : null;
+	$resolveRefs = array_key_exists('resolve_refs', $options) ? (bool)$options['resolve_refs'] : true;
+	$uidSeq = isset($options['uid_seq_offset']) ? intval($options['uid_seq_offset']) : 0;
+
+	// Resolve effective user's groupid if not explicitly provided
+	if (isset($options['owner_groupid'])) {
+		$ownerGroupid = intval($options['owner_groupid']);
+	} else if ($ownerid === intval($userid)) {
+		$ownerGroupid = intval($groupid ?? 0);
+	} else {
+		$ustm = $DBH->prepare("SELECT groupid FROM imas_users WHERE id=?");
+		$ustm->execute(array($ownerid));
+		$urow = $ustm->fetch(PDO::FETCH_ASSOC);
+		$ownerGroupid = $urow ? intval($urow['groupid']) : 0;
+	}
+
+	// Fail safe to non-admin permissions unless caller explicitly opts in
+	$isAdmin = !empty($options['isadmin']);
+	$isGrpAdmin = !$isAdmin && !empty($options['isgrpadmin']);
+
+	// Normalize uniqueids and deduplicate within this batch
+	$qstoimport = array_values(array_unique($qstoimport));
+	$qsuidmap = array();
+	$uidalias = array();
+	$uniqueqstoimport = array();
+	foreach ($qstoimport as $qsid) {
+		if (!isset($questionset[$qsid]) || !is_array($questionset[$qsid])) {
+			continue;
+		}
+		$thisuid = self::normalizeUniqueId($questionset[$qsid]['uniqueid'] ?? '', $uidSeq);
+		$questionset[$qsid]['uniqueid'] = $thisuid;
+		if (isset($qsuidmap[$thisuid])) {
+			// same uniqueid appears under multiple export ids; only import the first
+			// and alias the others to it once local ids are known
+			$uidalias[$qsid] = $qsuidmap[$thisuid];
+		} else {
+			$qsuidmap[$thisuid] = $qsid;
+			$uniqueqstoimport[] = $qsid;
+		}
+	}
+	if (count($uniqueqstoimport) == 0) {
+		return $result;
+	}
+
+	$allowedFields = is_array($db_fields['questionset'])
+		? $db_fields['questionset']
+		: explode(',', $db_fields['questionset']);
+	$allowedSet = array_flip($allowedFields);
+
+	$fieldDefaults = array(
+		'uniqueid' => '0',
+		'adddate' => $now,
+		'lastmoddate' => $now,
+		'ownerid' => $ownerid,
+		'author' => '',
+		'userights' => $defUserights,
+		'description' => '',
+		'qtype' => 'number',
+		'control' => '',
+		'qcontrol' => '',
+		'qtext' => '',
+		'answer' => '',
+		'hasimg' => 0,
+		'extref' => '',
+		'deleted' => 0,
+		'broken' => 0,
+		'replaceby' => 0,
+		'solution' => '',
+		'solutionopts' => 6,
+		'license' => $defLicense,
+		'ancestorauthors' => '',
+		'otherattribution' => '',
+		'a11yalttype' => 0,
+		'a11yalt' => 0
+	);
+
+	// Look up existing questions by uniqueid, joined with owner's groupid for permission checks
+	$ph = Sanitize::generateQueryPlaceholders($qsuidmap);
+	$stm = $DBH->prepare(
+		"SELECT iq.id, iq.uniqueid, iq.lastmoddate, iq.deleted, iq.ownerid, iq.userights, " .
+		"iq.license, iq.otherattribution, iq.hasimg, iu.groupid AS ownergroupid " .
+		"FROM imas_questionset AS iq " .
+		"LEFT JOIN imas_users AS iu ON iq.ownerid = iu.id " .
+		"WHERE iq.uniqueid IN ($ph)"
+	);
+	$stm->execute(array_keys($qsuidmap));
+
+	$existingSeen = array();
+	$qimgs = array();
+	$updateStmCache = array();
+
+	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+		$exportqid = $qsuidmap[$row['uniqueid']];
+		if (isset($existingSeen[$exportqid])) {
+			continue; // keep first match if duplicate uniqueids exist locally
+		}
+		$existingSeen[$exportqid] = true;
+		$qsmap[$exportqid] = (int)$row['id'];
+
+		$q = $questionset[$exportqid];
+		$exportlastmod = isset($q['lastmoddate']) ? intval($q['lastmoddate']) : 0;
+		$canEdit = self::canEditQuestion($row, $ownerid, $ownerGroupid, $isAdmin, $isGrpAdmin);
+		$canChangeMeta = self::canChangeQuestionMeta($row, $ownerid, $ownerGroupid, $isAdmin, $isGrpAdmin);
+
+		$shouldUpdate = false;
+		if ($row['deleted'] == 1) {
+			$shouldUpdate = true;
+		} else if ($updateMode == 2) {
+			if ($forceRequiresAdmin ? $isAdmin : $canEdit) {
+				$shouldUpdate = true;
+			} else {
+				$result['skipped_noperm']++;
+			}
+		} else if ($updateMode == 1 && $exportlastmod > (int)$row['lastmoddate']) {
+			if ($canEdit) {
+				$shouldUpdate = true;
+			} else {
+				$result['skipped_noperm']++;
+			}
+		}
+
+		if (!$shouldUpdate) {
+			$result['skipped']++;
+			continue;
+		}
+
+		// Build fields to update (preserve omitted optional fields on existing questions)
+		$hasExportImgs = (!empty($q['qimgs']) && is_array($q['qimgs']));
+		$q['hasimg'] = $hasExportImgs ? 1 : 0;
+		if ($row['deleted'] == 0) {
+			// don't change owner unless undeleting
+			$q['ownerid'] = (int)$row['ownerid'];
+			if (!$canChangeMeta) {
+				// preserve rights/license/attribution when non-owner edits open-mod question
+				$q['userights'] = (int)$row['userights'];
+				$q['license'] = (int)$row['license'];
+				$q['otherattribution'] = $row['otherattribution'];
+			}
+		} else {
+			$q['ownerid'] = self::resolveMappedOwnerid($q['ownerid'] ?? 0, $sourceinstall, $ownerid);
+			$q['adddate'] = $now;
+		}
+		// stamp with local time, not the exporting site's, so other installs pulling from this one see the change
+		$q['lastmoddate'] = $now;
+		$q['deleted'] = 0;
+		if (isset($q['userights']) && !in_array((int)$q['userights'], array(0, 2, 3, 4), true)) {
+			$q['userights'] = (int)$row['userights'];
+		}
+
+		$updFields = array();
+		foreach ($allowedFields as $f) {
+			if ($f === 'uniqueid') {
+				continue;
+			}
+			if ($f === 'adddate' && $row['deleted'] == 0) {
+				continue; // preserve original adddate on update
+			}
+			if ($f === 'replaceby') {
+				continue; // never overwrite local replaceby with a foreign server's ID
+			}
+			if ($f === 'ownerid' || $f === 'lastmoddate' || $f === 'deleted' || $f === 'hasimg' || array_key_exists($f, $q)) {
+				$updFields[] = $f;
+			}
+		}
+		$cacheKey = implode(',', $updFields);
+		if (!isset($updateStmCache[$cacheKey])) {
+			$sets = implode('=?,', $updFields) . '=?';
+			$updateStmCache[$cacheKey] = $DBH->prepare("UPDATE imas_questionset SET $sets WHERE id=?");
+		}
+		$exarr = array();
+		foreach ($updFields as $f) {
+			if ($f === 'a11yalt') {
+				// defer numeric mapping to resolveQuestionReferences
+				$exarr[] = 0;
+			} else {
+				$exarr[] = array_key_exists($f, $q) ? $q[$f] : ($fieldDefaults[$f] ?? '');
+			}
+		}
+		$exarr[] = $row['id'];
+		$updateStmCache[$cacheKey]->execute($exarr);
+		$result['updated']++;
+
+		$needsResolve = !empty($q['dependencies'])
+			|| strpos($q['control'] ?? '', 'includecodefrom(EID') !== false
+			|| strpos($q['qtext'] ?? '', 'includeqtextfrom(EID') !== false
+			|| (!empty($q['a11yalttype']) && isset($q['a11yalt']));
+		if ($needsResolve) {
+			$result['toresolve'][$row['id']] = array(
+				'a11yalttype' => intval($q['a11yalttype'] ?? 0),
+				'a11yalt' => isset($q['a11yalt']) ? $q['a11yalt'] : null
+			);
+		}
+		if ($hasExportImgs) {
+			$qimgs[$exportqid] = $q['qimgs'];
+		} else if (!empty($row['hasimg'])) {
+			$qimgs[$exportqid] = array();
+		}
+	}
+
+	// Figure out which questions we need to insert
+	$qstoadd = array_values(array_diff($uniqueqstoimport, array_keys($existingSeen)));
+	if (count($qstoadd) > 0) {
+		// Determine union of columns across questions to insert, always including core metadata
+		$insertFieldSet = array(
+			'uniqueid' => true,
+			'adddate' => true,
+			'lastmoddate' => true,
+			'ownerid' => true,
+			'userights' => true,
+			'deleted' => true,
+			'hasimg' => true
+		);
+		foreach ($qstoadd as $exportqid) {
+			foreach (array_keys($questionset[$exportqid]) as $k) {
+				if (isset($allowedSet[$k]) && $k !== 'replaceby') {
+					$insertFieldSet[$k] = true;
+				}
+			}
+		}
+		$insertFields = array();
+		foreach ($allowedFields as $f) {
+			if (isset($insertFieldSet[$f])) {
+				$insertFields[] = $f;
+			}
+		}
+
+		$exarr = array();
+		$tomap = array();
+		$colCount = count($insertFields);
+		$insertSqlPrefix = "INSERT INTO imas_questionset (" . implode(',', $insertFields) . ") VALUES ";
+
+		$flushInsert = function() use (&$exarr, &$tomap, $colCount, $insertSqlPrefix, $DBH, &$qsmap, &$result, $questionset) {
+			if (count($exarr) == 0) {
+				return;
+			}
+			$ph = Sanitize::generateQueryPlaceholdersGrouped($exarr, $colCount);
+			$stm = $DBH->prepare($insertSqlPrefix . $ph);
+			$stm->execute($exarr);
+			$firstqsid = (int)$DBH->lastInsertId();
+			foreach ($tomap as $k => $tomapeqid) {
+				$localId = $firstqsid + $k;
+				$qsmap[$tomapeqid] = $localId;
+				$result['added_ids'][] = $localId;
+				$q = $questionset[$tomapeqid];
+				$needsResolve = !empty($q['dependencies'])
+					|| strpos($q['control'] ?? '', 'includecodefrom(EID') !== false
+					|| strpos($q['qtext'] ?? '', 'includeqtextfrom(EID') !== false
+					|| (!empty($q['a11yalttype']) && isset($q['a11yalt']));
+				if ($needsResolve) {
+					$result['toresolve'][$localId] = array(
+						'a11yalttype' => intval($q['a11yalttype'] ?? 0),
+						'a11yalt' => isset($q['a11yalt']) ? $q['a11yalt'] : null
+					);
+				}
+			}
+			$tomap = array();
+			$exarr = array();
+		};
+
+		foreach ($qstoadd as $exportqid) {
+			$q = $questionset[$exportqid];
+			$hasExportImgs = (!empty($q['qimgs']) && is_array($q['qimgs']));
+			$q['ownerid'] = self::resolveMappedOwnerid($q['ownerid'] ?? 0, $sourceinstall, $ownerid);
+			$q['adddate'] = $now;
+			$q['lastmoddate'] = $now;
+			$q['deleted'] = 0;
+			$q['hasimg'] = $hasExportImgs ? 1 : 0;
+			if ($optUserights > -1) {
+				$q['userights'] = $optUserights;
+			} else if (!isset($q['userights']) || !in_array((int)$q['userights'], array(0, 2, 3, 4), true)) {
+				$q['userights'] = $defUserights;
+			} else {
+				$q['userights'] = (int)$q['userights'];
+			}
+			$questionset[$exportqid]['ownerid'] = $q['ownerid'];
+
+			$tomap[] = $exportqid;
+			foreach ($insertFields as $f) {
+				if ($f === 'a11yalt') {
+					$exarr[] = 0;
+				} else {
+					$exarr[] = array_key_exists($f, $q) ? $q[$f] : ($fieldDefaults[$f] ?? '');
+				}
+			}
+			if ($hasExportImgs) {
+				$qimgs[$exportqid] = $q['qimgs'];
+			}
+			if (count($exarr) > 2000) {
+				$flushInsert();
+			}
+		}
+		$flushInsert();
+		$result['added'] = count($qstoadd);
+	}
+
+	// export ids that shared a uniqueid with an imported question map to the same local question
+	foreach ($uidalias as $dupqid => $canonqid) {
+		if (isset($qsmap[$canonqid])) {
+			$qsmap[$dupqid] = $qsmap[$canonqid];
+		}
+	}
+
+	// sync question images (diff by var + md5/ETag, avoid unnecessary downloads/uploads).
+	// Replaced/removed files are not deleted here: the caller's transaction could still roll back
+	// and restore rows pointing at them. Callers pass oldqimgfiles to cleanupUnusedQimages() after commit.
+	$oldQimgCandidates = array();
+	foreach ($qimgs as $eqsid => $qimgarr) {
+		if (!isset($qsmap[$eqsid])) {
+			continue;
+		}
+		$result['imgwarnings'] += self::syncQuestionImages($qsmap[$eqsid], $qimgarr, $oldQimgCandidates);
+	}
+	$result['oldqimgfiles'] = array_keys($oldQimgCandidates);
+
+	// add library items for inserted questions when a target single library is specified (course item import)
+	if ($assignLibId !== null && count($qstoadd) > 0) {
+		$exarr = array();
+		foreach ($qstoadd as $exportqid) {
+			$exarr[] = intval($assignLibId);
+			$exarr[] = $qsmap[$exportqid];
+			$exarr[] = $questionset[$exportqid]['ownerid'];
+			$exarr[] = $now;
+		}
+		if (count($exarr) > 0) {
+			$ph = Sanitize::generateQueryPlaceholdersGrouped($exarr, 4);
+			$stm = $DBH->prepare("INSERT INTO imas_library_items (libid,qsetid,ownerid,lastmoddate) VALUES $ph");
+			$stm->execute($exarr);
+		}
+	}
+
+	// resolve include___from and a11yalt dependencies immediately if requested
+	if ($resolveRefs && count($result['toresolve']) > 0) {
+		$result['unresolvedrefs'] = self::resolveQuestionReferences($result['toresolve'], $qsmap);
+		$result['toresolve'] = array();
+	}
+
+	return $result;
+}
+
+/**
+ * Send a lightweight HTTP HEAD request to fetch a remote image's MD5 from its ETag header
+ * (served by S3, CloudFront, etc.), or '' if unavailable.
+ */
+private static function getRemoteImageMd5($url) {
+	$u = parse_url($url);
+	if ($u === false || empty($u['host']) || isset($u['user']) || isset($u['pass'])) {
+		return '';
+	}
+	$scheme = strtolower($u['scheme'] ?? '');
+	if ($scheme !== 'http' && $scheme !== 'https') {
+		return '';
+	}
+	$ctx = stream_context_create(array('http' => array('method' => 'HEAD', 'timeout' => 10)));
+	@file_get_contents($url, false, $ctx);
+	// $http_response_header is deprecated as of PHP 8.5; only fall back to it before 8.4
+	$hdrs = function_exists('http_get_last_response_headers') ? http_get_last_response_headers() : ($http_response_header ?? array());
+	$etag = '';
+	if (!empty($hdrs) && is_array($hdrs)) {
+		foreach ($hdrs as $hdr) {
+			if (stripos($hdr, 'etag:') === 0) {
+				$val = trim(substr($hdr, 5));
+				if (preg_match('/^"?([0-9a-f]{32})"?$/i', $val, $m)) {
+					$etag = strtolower($m[1]);
+				} else {
+					$etag = '';
+				}
+			}
+		}
+	}
+	return $etag;
+}
+
+/**
+ * Download an image URL to a temp file, validate image type, and sanitize SVGs.
+ * @return array|false  array($tmpPath, $ext) or false on failure
+ */
+private static function downloadQuestionImage($url) {
+	$u = parse_url($url);
+	if ($u === false || empty($u['host']) || isset($u['user']) || isset($u['pass'])) {
+		return false;
+	}
+	$scheme = strtolower($u['scheme'] ?? '');
+	if ($scheme !== 'http' && $scheme !== 'https') {
+		return false;
+	}
+	$maxBytes = 20 * 1024 * 1024;
+	$ctx = stream_context_create(array('http' => array('timeout' => 30)));
+	$data = @file_get_contents($url, false, $ctx, 0, $maxBytes + 1);
+	if ($data === false || strlen($data) === 0 || strlen($data) > $maxBytes) {
+		return false;
+	}
+	$tmp = tempnam(sys_get_temp_dir(), 'qimg');
+	if ($tmp === false || file_put_contents($tmp, $data) === false) {
+		if ($tmp !== false) { @unlink($tmp); }
+		return false;
+	}
+	unset($data);
+
+	$extmap = array(
+		IMAGETYPE_GIF => array('gif'),
+		IMAGETYPE_JPEG => array('jpg', 'jpeg'),
+		IMAGETYPE_PNG => array('png'),
+		IMAGETYPE_WEBP => array('webp'),
+		IMAGETYPE_BMP => array('bmp')
+	);
+	$urlext = strtolower(pathinfo($u['path'] ?? '', PATHINFO_EXTENSION));
+	$info = @getimagesize($tmp);
+	if ($info !== false && isset($extmap[$info[2]])) {
+		$ext = in_array($urlext, $extmap[$info[2]], true) ? $urlext : $extmap[$info[2]][0];
+		return array($tmp, $ext);
+	}
+	$isSvg = false;
+	if (function_exists('mime_content_type')) {
+		$mime = (string)@mime_content_type($tmp);
+		if (strpos($mime, 'svg') !== false) {
+			$isSvg = true;
+		}
+	}
+	if (!$isSvg && $urlext === 'svg') {
+		$head = file_get_contents($tmp, false, null, 0, 1024);
+		if ($head !== false && stripos($head, '<svg') !== false) {
+			$isSvg = true;
+		}
+	}
+	if ($isSvg) {
+		require_once __DIR__ . '/../includes/svg-sanitizer/svgcleaner.php';
+		sanitizeSvg(array('name' => 'image.svg', 'tmp_name' => $tmp));
+		if (filesize($tmp) > 0) {
+			return array($tmp, 'svg');
+		}
+	}
+	@unlink($tmp);
+	return false;
+}
+
+/**
+ * Sync a question's imas_qimages to match an imported qimgs array.
+ * Keeps unchanged images without re-uploading (using URL or MD5 comparison, with
+ * fallback for older exports without an md5 field), avoids filename collisions,
+ * deletes old files only when unused by any other question, and keeps hasimg accurate.
+ *
+ * @param int        $qsetid         Local imas_questionset.id
+ * @param array      $incomingImgs   List of ['var'=>..., 'filename'=>url, 'alttext'=>..., 'md5'=>optional]
+ * @param array|null $deferredOldFns Optional associative set (passed by ref) to batch unused-file deletion across questions
+ * @return int                       Number of image download/storage failures
+ */
+public static function syncQuestionImages($qsetid, $incomingImgs, &$deferredOldFns = null) {
+	global $DBH;
+
+	$warnings = 0;
+	$qsetid = (int)$qsetid;
+	$stm = $DBH->prepare("SELECT id, var, filename, alttext FROM imas_qimages WHERE qsetid=?");
+	$stm->execute(array($qsetid));
+	$existing = array();
+	$extraDups = array();
+	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+		if (!isset($existing[$row['var']])) {
+			$existing[$row['var']] = $row;
+		} else {
+			$extraDups[] = $row;
+		}
+	}
+
+	$wanted = array();
+	$oldFilenames = array();
+	$updAltStm = null;
+	$updRowStm = null;
+	$insRowStm = null;
+
+	foreach ($incomingImgs as $img) {
+		if (!is_array($img) || empty($img['filename']) || !isset($img['var'])) {
+			continue;
+		}
+		$var = preg_replace('/[^\w\[\]]/', '', (string)$img['var']);
+		if ($var === '' || isset($wanted[$var])) {
+			continue;
+		}
+		$wanted[$var] = true;
+		$url = (string)$img['filename'];
+		$alt = Sanitize::stripHtmlTags((string)($img['alttext'] ?? ''));
+		$incomingMd5 = (isset($img['md5']) && is_string($img['md5']) && preg_match('/^[0-9a-f]{32}$/i', trim($img['md5'])))
+			? strtolower(trim($img['md5']))
+			: '';
+
+		$existingMd5 = null;
+		if (isset($existing[$var])) {
+			$ex = $existing[$var];
+			// Fast path 1: exact same URL (e.g. re-importing from same install/bucket)
+			$unchanged = ($url === $ex['filename'] || $url === getqimageurl($ex['filename'], true));
+			// Fast path 2: compare MD5 (from export field, or remote ETag HEAD when export omitted md5)
+			if (!$unchanged) {
+				$existingMd5 = getqimagemd5($ex['filename']);
+				if ($existingMd5 !== '') {
+					if ($incomingMd5 === '') {
+						$incomingMd5 = self::getRemoteImageMd5($url);
+					}
+					if ($incomingMd5 !== '' && $existingMd5 === $incomingMd5) {
+						$unchanged = true;
+					}
+				}
+			}
+			if ($unchanged) {
+				if ($ex['alttext'] !== $alt) {
+					if ($updAltStm === null) {
+						$updAltStm = $DBH->prepare("UPDATE imas_qimages SET alttext=? WHERE id=?");
+					}
+					$updAltStm->execute(array($alt, $ex['id']));
+				}
+				continue;
+			}
+		}
+
+		// Need to download the image
+		$dl = self::downloadQuestionImage($url);
+		if ($dl === false) {
+			$warnings++;
+			continue; // keep whatever existing image is there rather than wiping it
+		}
+		list($tmp, $ext) = $dl;
+
+		// Fallback check when neither export md5 nor remote ETag was available: compare downloaded MD5 to existing
+		if (isset($existing[$var]) && $incomingMd5 === '' && $existingMd5 !== null && $existingMd5 !== '') {
+			$tmpMd5 = @md5_file($tmp);
+			if ($tmpMd5 !== false && strtolower($tmpMd5) === $existingMd5) {
+				if ($existing[$var]['alttext'] !== $alt) {
+					if ($updAltStm === null) {
+						$updAltStm = $DBH->prepare("UPDATE imas_qimages SET alttext=? WHERE id=?");
+					}
+					$updAltStm->execute(array($alt, $existing[$var]['id']));
+				}
+				@unlink($tmp);
+				continue;
+			}
+		}
+
+		// Build a clean stem (strip any leading qsetid prefix from older exports)
+		$urlPath = (string)(parse_url($url, PHP_URL_PATH) ?: '');
+		$base = basename(rawurldecode($urlPath));
+		$stem = pathinfo($base, PATHINFO_FILENAME);
+		$stem = preg_replace('/^\d+-/', '', $stem);
+		$stem = substr(preg_replace('/[^A-Za-z0-9_\-]/', '', $stem), 0, 60);
+		if ($stem === '') {
+			$stem = 'image';
+		}
+
+		$newfn = storeqimagefile($tmp, $stem . '.' . $ext);
+		@unlink($tmp);
+		if ($newfn === false) {
+			$warnings++;
+			continue;
+		}
+
+		if (isset($existing[$var])) {
+			if ($updRowStm === null) {
+				$updRowStm = $DBH->prepare("UPDATE imas_qimages SET filename=?, alttext=? WHERE id=?");
+			}
+			$updRowStm->execute(array($newfn, $alt, $existing[$var]['id']));
+			$oldFilenames[$existing[$var]['filename']] = true;
+		} else {
+			if ($insRowStm === null) {
+				$insRowStm = $DBH->prepare("INSERT INTO imas_qimages (qsetid, var, filename, alttext) VALUES (?, ?, ?, ?)");
+			}
+			$insRowStm->execute(array($qsetid, $var, $newfn, $alt));
+		}
+	}
+
+	// Delete any existing image rows whose var is no longer in the imported question (plus any duplicate rows)
+	$delRows = $extraDups;
+	foreach ($existing as $var => $row) {
+		if (!isset($wanted[$var])) {
+			$delRows[] = $row;
+		}
+	}
+	if (count($delRows) > 0) {
+		$delStm = $DBH->prepare("DELETE FROM imas_qimages WHERE id=?");
+		foreach ($delRows as $row) {
+			$delStm->execute(array($row['id']));
+			$oldFilenames[$row['filename']] = true;
+		}
+	}
+
+	// Remove stored image files that are no longer referenced by any question (or defer for batch delete)
+	if (count($oldFilenames) > 0) {
+		if (is_array($deferredOldFns)) {
+			foreach (array_keys($oldFilenames) as $oldFn) {
+				$deferredOldFns[$oldFn] = true;
+			}
+		} else {
+			self::cleanupUnusedQimages(array_keys($oldFilenames));
+		}
+	}
+
+	// Keep imas_questionset.hasimg consistent with remaining imas_qimages rows
+	$hstm = $DBH->prepare("SELECT COUNT(*) FROM imas_qimages WHERE qsetid=?");
+	$hstm->execute(array($qsetid));
+	$actualHasImg = ((int)$hstm->fetchColumn() > 0) ? 1 : 0;
+	$ustm = $DBH->prepare("UPDATE imas_questionset SET hasimg=? WHERE id=?");
+	$ustm->execute(array($actualHasImg, $qsetid));
+
+	return $warnings;
+}
+
+/**
+ * Delete stored qimage files that are no longer referenced in imas_qimages (batched on S3).
+ * Call only after the transaction that removed the references has committed.
+ */
+public static function cleanupUnusedQimages($filenames) {
+	global $DBH;
+	$candidates = array();
+	foreach ($filenames as $fn) {
+		if (is_string($fn) && $fn !== '' && substr($fn, 0, 4) !== 'http') {
+			$candidates[$fn] = true;
+		}
+	}
+	if (count($candidates) === 0) {
+		return;
+	}
+	$stillUsed = array();
+	foreach (array_chunk(array_keys($candidates), 500) as $chunk) {
+		$ph = Sanitize::generateQueryPlaceholders($chunk);
+		$stm = $DBH->prepare("SELECT DISTINCT filename FROM imas_qimages WHERE filename IN ($ph)");
+		$stm->execute($chunk);
+		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+			$stillUsed[$row[0]] = true;
+		}
+	}
+	$toDelete = array();
+	foreach (array_keys($candidates) as $fn) {
+		if (!isset($stillUsed[$fn])) {
+			$toDelete[] = $fn;
+		}
+	}
+	if (count($toDelete) > 0) {
+		deleteqimages($toDelete);
+	}
+}
+
+/**
+ * Resolve includecodefrom(EID...), includeqtextfrom(EID...), and a11yalt references
+ * across a complete export_qid => local_qsetid map.
+ *
+ * @param array $toresolve  Map of local_qsetid => ['a11yalttype' => int, 'a11yalt' => export_qid|null]
+ * @param array $qsmap      Complete map of export_qid => local_qsetid
+ * @return int              Number of unresolved reference occurrences
+ */
+public static function resolveQuestionReferences($toresolve, $qsmap) {
+	global $DBH;
+	if (empty($toresolve)) {
+		return 0;
+	}
+	$unresolved = 0;
+	$upd = $DBH->prepare("UPDATE imas_questionset SET control=?, qtext=?, a11yalt=? WHERE id=?");
+	$chunks = array_chunk(array_keys($toresolve), 500);
+	foreach ($chunks as $ids) {
+		$ph = Sanitize::generateQueryPlaceholders($ids);
+		$stm = $DBH->prepare("SELECT id, control, qtext FROM imas_questionset WHERE id IN ($ph)");
+		$stm->execute($ids);
+		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+			$localId = $row['id'];
+			$meta = $toresolve[$localId] ?? array('a11yalttype' => 0, 'a11yalt' => null);
+			$control = preg_replace_callback('/includecodefrom\(EID(\d+)\)/',
+				function($matches) use ($qsmap, &$unresolved) {
+					if (isset($qsmap[$matches[1]])) {
+						return "includecodefrom(" . $qsmap[$matches[1]] . ")";
+					}
+					$unresolved++;
+					return $matches[0];
+				}, $row['control']);
+			$qtext = preg_replace_callback('/includeqtextfrom\(EID(\d+)\)/',
+				function($matches) use ($qsmap, &$unresolved) {
+					if (isset($qsmap[$matches[1]])) {
+						return "includeqtextfrom(" . $qsmap[$matches[1]] . ")";
+					}
+					$unresolved++;
+					return $matches[0];
+				}, $row['qtext']);
+			$a11yalt = 0;
+			if (!empty($meta['a11yalttype']) && $meta['a11yalt'] !== null && $meta['a11yalt'] !== '') {
+				if (isset($qsmap[$meta['a11yalt']])) {
+					$a11yalt = intval($qsmap[$meta['a11yalt']]);
+				} else {
+					$unresolved++;
+				}
+			}
+			$upd->execute(array($control, $qtext, $a11yalt, $localId));
+		}
+	}
+	return $unresolved;
 }
 
 private function importCourseOpt() {
@@ -385,8 +1236,6 @@ private function importGBsetup() {
 }
 
 private function importQuestionSet() {
-	global $DBH, $db_fields, $myrights;
-
 	if (!isset($this->data['questionset']) || count($this->data['questionset'])==0) {
 		return;
 	}
@@ -396,17 +1245,17 @@ private function importQuestionSet() {
 		if ($this->data['items'][$item]['type']=='Assessment') {
 			$qids = $this->getAssessQids($this->data['items'][$item]['data']['itemorder']);
 			foreach ($qids as $qid) {
-                // note: questionsetid here is an index into the export's questionset array, so 0 is valid
-                if (!isset($this->data['questions'][$qid]['questionsetid'])) {
-                    continue; // malformed export: missing question
-                }
-                $qsid = $this->data['questions'][$qid]['questionsetid'];
-                if (!isset($this->data['questionset'][$qsid])) {
-                    continue; // malformed export: question references a missing questionset
-                }
-                if ($this->data['questionset'][$qsid]['license'] == 0 && $this->options['skipcopyrighted']) {
-                    continue; // skip it
-                }
+				// note: questionsetid here is an index into the export's questionset array, so 0 is valid
+				if (!isset($this->data['questions'][$qid]['questionsetid'])) {
+					continue; // malformed export: missing question
+				}
+				$qsid = $this->data['questions'][$qid]['questionsetid'];
+				if (!isset($this->data['questionset'][$qsid])) {
+					continue; // malformed export: question references a missing questionset
+				}
+				if (($this->data['questionset'][$qsid]['license'] ?? 1) == 0 && $this->options['skipcopyrighted']) {
+					continue; // skip it
+				}
 				$qstoimport[] = $qsid;
 				if (isset($this->data['questionset'][$qsid]['dependencies'])) {
 					$qstoimport = array_merge($qstoimport, $this->data['questionset'][$qsid]['dependencies']);
@@ -419,205 +1268,26 @@ private function importQuestionSet() {
 	if (count($qstoimport)==0) {
 		return;
 	}
-	$qstoimport = array_unique($qstoimport);
-	$qsuidmap = array();
-	$uidalias = array();
-	$uniqueqstoimport = array();
-	foreach ($qstoimport as $qsid) {
-		$uid = $this->data['questionset'][$qsid]['uniqueid'] ?? '';
-		if (is_string($uid) || is_int($uid)) {
-			$uid = trim((string) $uid);
-		} else {
-			$uid = '';
-		}
-		// must be a positive integer string that fits in a signed bigint;
-		// anything else (0, blank, non-numeric, float, overflow) would be stored as 0 or clamped
-		if (!ctype_digit($uid) || ltrim($uid, '0') === '' || strlen(ltrim($uid, '0')) > 19 ||
-			(strlen(ltrim($uid, '0')) == 19 && ltrim($uid, '0') > '9223372036854775807')
-		) {
-			$mt = microtime();
-			$this->data['questionset'][$qsid]['uniqueid'] = substr($mt,11).substr($mt,2,2).str_pad($qsid,4,"0",STR_PAD_LEFT);
-		} else {
-			$this->data['questionset'][$qsid]['uniqueid'] = ltrim($uid, '0'); // normalize
-		}
-		$thisuid = $this->data['questionset'][$qsid]['uniqueid'];
-		if (isset($qsuidmap[$thisuid])) {
-			// same uniqueid appears under multiple export ids; only import the first
-			// and alias the others to it once local ids are known
-			$uidalias[$qsid] = $qsuidmap[$thisuid];
-		} else {
-			$qsuidmap[$thisuid] = $qsid;
-			$uniqueqstoimport[] = $qsid;
-		}
-	}
-	$qstoimport = $uniqueqstoimport;
 
-	//prep DB fields
-	$db_fields['questionset'] = explode(',', $db_fields['questionset']);
-	//only keep values in db_fields that are also keys of first questionset
-	if (count($this->data['questionset'])>0) {
-		$firstqs = reset($this->data['questionset']);
-		$db_fields['questionset'] = array_values(array_intersect($db_fields['questionset'], array_keys($firstqs)));
-	}
-	// uniqueid is always set on imported questions above, and must always be written
-	if (!in_array('uniqueid', $db_fields['questionset'])) {
-		array_unshift($db_fields['questionset'], 'uniqueid');
-	}
-	$questionset_sets = implode('=?,', $db_fields['questionset']).'=?';
-	$update_qset_stm = $DBH->prepare("UPDATE imas_questionset SET $questionset_sets WHERE id=?");
+	$res = self::importQuestionBatch($this->data['questionset'], $qstoimport, array(
+		'ownerid' => $this->importowner,
+		'isadmin' => $this->isadmin,
+		'isgrpadmin' => $this->isgrpadmin,
+		'update' => $this->options['update'],
+		'force_requires_admin' => true,
+		'userights' => $this->options['userights'],
+		'sourceinstall' => $this->data['sourceinstall'] ?? '',
+		'now' => $this->now,
+		'assign_libid' => $this->options['importlib'],
+		'resolve_refs' => true
+	), $this->qsmap);
 
-	//now pull existing questions to setup qsmap. Update as appropriate
-	$ph = Sanitize::generateQueryPlaceholders($qsuidmap);
-	$stm = $DBH->prepare("SELECT id,uniqueid,lastmoddate,deleted,ownerid,userights FROM imas_questionset WHERE uniqueid IN ($ph)");
-	$stm->execute(array_keys($qsuidmap));
-	$toresolve = array();
-	$qimgs = array();
-
-	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-		//set up map of export id => local id
-		$exportqid = $qsuidmap[$row['uniqueid']];
-		$this->qsmap[$exportqid] = $row['id'];
-		$exportlastmod = $this->data['questionset'][$exportqid]['lastmoddate'];
-		if ($row['deleted']==1 || ($this->options['update']==2 && $this->isadmin) ||
-			($this->options['update']==1 && $exportlastmod>$row['lastmoddate'] && ($row['ownerid']==$this->importowner || $row['userights']>3 || $this->isadmin))) {
-			//update question
-			$exarr = array();
-			if ($row['deleted']==0) {
-				//don't change owner unless undeleting
-				$this->data['questionset'][$exportqid]['ownerid'] = $row['ownerid'];
-			} else {
-				$this->data['questionset'][$exportqid]['ownerid'] = $this->getMappedOwnerid($this->data['questionset'][$exportqid]['ownerid']);
-			}
-			// stamp with local time, not the exporting site's, so other installs pulling from this one see the change
-			$this->data['questionset'][$exportqid]['lastmoddate'] = $this->now;
-			foreach ($db_fields['questionset'] as $field) {
-				$exarr[] = $this->data['questionset'][$exportqid][$field];
-			}
-			$exarr[] = $row['id'];
-			$update_qset_stm->execute($exarr);
-			$this->qmodcnt++;
-			if (isset($this->data['questionset'][$exportqid]['dependencies'])) {
-				$toresolve[] = $exportqid;
-			}
-			if (!empty($this->data['questionset'][$exportqid]['hasimg']) && count($this->data['questionset'][$exportqid]['qimgs'])>0) {
-				$qimgs[$exportqid] = $this->data['questionset'][$exportqid]['qimgs'];
-			}
-		}
-	}
-
-	//figure out which questions we need to add and add them
-	$qstoadd = array_diff($qstoimport, array_keys($this->qsmap));
-	$this->qsadded = count($qstoadd);
-	$exarr = array();
-	$tomap = array();
-	foreach ($qstoadd as $exportqid) {
-		$tomap[] = $exportqid;
-		$this->data['questionset'][$exportqid]['ownerid'] = $this->getMappedOwnerid($this->data['questionset'][$exportqid]['ownerid']);
-		$this->data['questionset'][$exportqid]['adddate'] = $this->now;
-		$this->data['questionset'][$exportqid]['lastmoddate'] = $this->now;
-		if (isset($this->data['questionset'][$exportqid]['dependencies'])) {
-			$toresolve[] = $exportqid;
-		}
-		if ($this->options['userights']>-1) {
-			$this->data['questionset'][$exportqid]['userights'] = $this->options['userights'];
-		}
-		foreach ($db_fields['questionset'] as $field) {
-			$exarr[] = $this->data['questionset'][$exportqid][$field];
-		}
-		if ($this->data['questionset'][$exportqid]['hasimg']==1 && !empty($this->data['questionset'][$exportqid]['qimgs'])) {
-			$qimgs[$exportqid] = $this->data['questionset'][$exportqid]['qimgs'];
-		}
-		if (count($exarr)>2000) { //do a batch add
-			$ph = Sanitize::generateQueryPlaceholdersGrouped($exarr,count($db_fields['questionset']));
-			$stm = $DBH->prepare("INSERT INTO imas_questionset (".implode(',',$db_fields['questionset']).") VALUES $ph");
-			$stm->execute($exarr);
-			$firstqsid = $DBH->lastInsertId();
-			foreach ($tomap as $k=>$tomapeqid) {
-				$this->qsmap[$tomapeqid] = $firstqsid+$k;
-			}
-			$tomap = array();
-			$exarr = array();
-		}
-	}
-	if (count($exarr)>0) { //final batch add
-		$ph = Sanitize::generateQueryPlaceholdersGrouped($exarr,count($db_fields['questionset']));
-		$stm = $DBH->prepare("INSERT INTO imas_questionset (".implode(',',$db_fields['questionset']).") VALUES $ph");
-		$stm->execute($exarr);
-		$firstqsid = $DBH->lastInsertId();
-		foreach ($tomap as $k=>$tomapeqid) {
-			$this->qsmap[$tomapeqid] = $firstqsid+$k;
-		}
-	}
-	// export ids that shared a uniqueid with an imported question map to the same local question
-	foreach ($uidalias as $dupqid => $canonqid) {
-		if (isset($this->qsmap[$canonqid])) {
-			$this->qsmap[$dupqid] = $this->qsmap[$canonqid];
-		}
-	}
-
-	//add question images
-	$todelqimg = array();
-	$exarr = array();
-	foreach ($qimgs as $eqsid=>$qimgarr) {
-		$todelqimg[] = $this->qsmap[$eqsid];
-		foreach ($qimgarr as $v) {
-			//rehost image.  prepend with question ID to prevent conflicts
-			$newfn = rehostfile($v['filename'], 'qimages', 'public', $this->qsmap[$eqsid].'-');
-			if ($newfn!==false) {
-				$exarr[] = $this->qsmap[$eqsid];
-				$exarr[] = $v['var'];
-				$exarr[] = $newfn;
-				$exarr[] = $v['alttext'];
-			}
-		}
-	}
-	if (count($exarr)>0) {
-		//we'll be lazy and delete any existing qimages for these questions
-		$ph = Sanitize::generateQueryPlaceholders($todelqimg);
-		$stm = $DBH->prepare("DELETE FROM imas_qimages WHERE qsetid IN ($ph)");
-		$stm->execute($todelqimg);
-		//insert new qimage records
-		$ph = Sanitize::generateQueryPlaceholdersGrouped($exarr,4);
-		$stm = $DBH->prepare("INSERT INTO imas_qimages (qsetid,var,filename,alttext) VALUES $ph");
-		$stm->execute($exarr);
-	}
-
-	//add library items for inserted questions
-	$exarr = array();
-	foreach ($qstoadd as $exportqid) {
-		$exarr[] = $this->options['importlib'];
-		$exarr[] = $this->qsmap[$exportqid];
-		//already remapped ownerid in $this->data for question; use it for lib item too
-		$exarr[] = $this->data['questionset'][$exportqid]['ownerid'];
-		$exarr[] = $this->now;
-	}
-	if (count($exarr)>0) {
-		$ph = Sanitize::generateQueryPlaceholdersGrouped($exarr,4);
-		$stm = $DBH->prepare("INSERT INTO imas_library_items (libid,qsetid,ownerid,lastmoddate) VALUES $ph");
-		$stm->execute($exarr);
-	}
-
-	//resolve include___from dependencies by updating
-	$upd_qset_include = $DBH->prepare("UPDATE imas_questionset SET control=?,qtext=?,a11yalt=? WHERE id=?");
-	foreach ($toresolve as $exportqid) {
-		$this->data['questionset'][$exportqid]['control'] = preg_replace_callback('/includecodefrom\(EID(\d+)\)/',
-			function($matches) {
-				  return "includecodefrom(".$this->qsmap[$matches[1]].")";
-			}, $this->data['questionset'][$exportqid]['control']);
-		$this->data['questionset'][$exportqid]['qtext'] = preg_replace_callback('/includeqtextfrom\(EID(\d+)\)/',
-			function($matches) {
-				  return "includeqtextfrom(".$this->qsmap[$matches[1]].")";
-			}, $this->data['questionset'][$exportqid]['qtext']);
-		// a11yalt is an export index (0 is valid), so key off a11yalttype rather than a11yalt>0
-		if (($this->data['questionset'][$exportqid]['a11yalttype'] ?? 0) > 0 &&
-			isset($this->data['questionset'][$exportqid]['a11yalt'])
-		) {
-			$a11yalt = $this->qsmap[$this->data['questionset'][$exportqid]['a11yalt']] ?? 0;
-		} else {
-			$a11yalt = 0;
-		}
-		$upd_qset_include->execute(array($this->data['questionset'][$exportqid]['control'], $this->data['questionset'][$exportqid]['qtext'], $a11yalt, $this->qsmap[$exportqid]));
-	}
+	$this->qsadded = $res['added'];
+	$this->qmodcnt = $res['updated'];
+	$this->qskippednoperm = $res['skipped_noperm'];
+	$this->qimgwarnings = $res['imgwarnings'];
+	$this->qunresolvedrefs = $res['unresolvedrefs'];
+	$this->oldqimgfiles = $res['oldqimgfiles'];
 }
 
 private function insertInline() {
