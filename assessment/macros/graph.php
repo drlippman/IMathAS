@@ -1071,7 +1071,7 @@ function addlabel($plot, $x, $y, $lbl, $color = "black", $loc = "", $angle = 0, 
     // $x and $y can be expressions, so they are only encoded for the attribute
     $x = Sanitize::encodeStringForDisplay($x);
     $y = Sanitize::encodeStringForDisplay($y);
-    $lbl = asciisvgstr($lbl);
+    $lbl = asciisvgstr(strip_tags($lbl));
     $color = asciisvgstr($color);
     $loc = asciisvgstr($loc);
     $angle = asciisvgstr($angle);
