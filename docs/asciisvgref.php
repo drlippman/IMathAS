@@ -101,15 +101,18 @@ dot([1,1],'closed','A'); // closed dot label A below
 dot([1,1],'closed','A','aboveright'); // label aboveright
 </pre></details>
 
-<p><strong>text([x1,y1],"string",{pos,angle})</strong>: &nbsp; draws the basic text string at given point.&nbsp; No html or typeset math.&nbsp; By default, center of text is placed at given point;&nbsp; <em>pos</em> can be used to change. pos should be a string like left,right,above,below,aboveleft,etc.&nbsp; <em>angle</em>, in degrees, can be used to rotate the text.</p>
+<p><strong>text([x1,y1],"string",{pos,angle,style,weight,size,color,background})</strong>: &nbsp; draws the basic text string at given point.&nbsp; No html or typeset math.&nbsp; By default, center of text is placed at given point;&nbsp; <em>pos</em> can be used to change. pos should be a string like left,right,above,below,aboveleft,etc.&nbsp; <em>angle</em>, in degrees, can be used to rotate the text.&nbsp;
+<em>style</em>, <em>weight</em>, <em>size</em>, <em>color</em>, and <em>background</em> override fontstyle, fontweight, fontsize, fontfill, and fontbackground for this text only.&nbsp; Use null to skip one.</p>
 <details class="example"><summary>Examples</summary>
 <pre>text([1,1],'A'); // A centered at 1,1
 text([1,1],'A','left'); // A positioned left of 1,1
 text([1,1],'A','',90); // A rotated 90deg, centered at 1,1
 text([1,1],'`x^2`'); // a math label
+text([1,1],'A','',0,'normal'); // A in non-italic font
+text([1,1],'A','left',0,null,'bold',20,'blue'); // a large bold blue A
 </pre></details>
 
-<p><strong>textabs([pixelx,pixely],"string",{pos,angle})</strong>:&nbsp; same as text function, but coordinates are pixel locations rather than coordinate system locations.</p>
+<p><strong>textabs([pixelx,pixely],"string",{pos,angle,id,style,weight,size,color,background})</strong>:&nbsp; same as text function, but coordinates are pixel locations rather than coordinate system locations.&nbsp; <em>id</em> is an id for the text element, and can be null.</p>
 <details class="example"><summary>Examples</summary>
 <pre>// for this, assume we set the width and height to 300
 // if want a label along the left edge of the window

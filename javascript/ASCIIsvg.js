@@ -539,66 +539,74 @@ for more details.*/
     ASregisterElement({ kind: 'rect', node: node, p: [p[0], p[1]], q: [q[0], q[1]] });
   }
 
-  function text(p, st, pos, angle) {
+  function text(p, st, pos, angle, fontsty, fontwt, fontsz, fontcolor, fontbg) {
     p[0] = p[0] * xunitlength + origin[0];
     p[1] = p[1] * yunitlength + origin[1];
-    textabs(p, st, pos, angle);
+    textabs(p, st, pos, angle, null, fontsty, fontwt, fontsz, fontcolor, fontbg);
   }
 
-  function textabs(p, st, pos, angle, id, fontsty) {
-    ASregisterElement({ kind: 'text', at: [(p[0] - origin[0]) / xunitlength, (p[1] - origin[1]) / yunitlength], str: st, stroke: fontfill });
+  // fontsty, fontwt, fontsz, fontcolor, fontbg: when given (not null or ""),
+  // override fontstyle, fontweight, fontsize, fontfill, fontbackground for this text only
+  function textabs(p, st, pos, angle, id, fontsty, fontwt, fontsz, fontcolor, fontbg) {
+    function given(v) { return v != null && v !== ''; }
+    var tstyle = given(fontsty) ? fontsty : fontstyle;
+    var tweight = given(fontwt) ? fontwt : fontweight;
+    var tsize = (given(fontsz) && !isNaN(parseFloat(fontsz))) ? parseFloat(fontsz) : fontsize;
+    var tfill = given(fontcolor) ? fontcolor : fontfill;
+    var tbg = given(fontbg) ? fontbg : fontbackground;
+    ASregisterElement({ kind: 'text', at: [(p[0] - origin[0]) / xunitlength, (p[1] - origin[1]) / yunitlength], str: st, stroke: tfill });
     if (angle == null) {
       angle = 0;
     } else {
       angle = (360 - angle) % 360;
     }
     if (typeof st == 'string' && st.indexOf('`') > -1 && rendermathnode && (mathRenderer ?? 'none') != "none") {
-      return mathtextabs(p, st, pos, angle);
+      return mathtextabs(p, st, pos, angle, tsize, tfill);
     }
     var textanchor = "middle";
     var dx = 0; var dy = 0;
     if (angle == 270) {
-      var dy = 0; var dx = fontsize / 3;
+      var dy = 0; var dx = tsize / 3;
       if (pos != null) {
-        if (pos.match(/left/)) { dx = -fontsize / 2 - 2; }
-        if (pos.match(/right/)) { dx = 1 * fontsize + 2; }
+        if (pos.match(/left/)) { dx = -tsize / 2 - 2; }
+        if (pos.match(/right/)) { dx = 1 * tsize + 2; }
         if (pos.match(/above/)) {
           textanchor = "start";
-          dy = -fontsize / 2 - 2;
+          dy = -tsize / 2 - 2;
         }
         if (pos.match(/below/)) {
           textanchor = "end";
-          dy = fontsize / 2 + 2;
+          dy = tsize / 2 + 2;
         }
       }
     }
     if (angle == 90) {
-      var dy = 0; var dx = -fontsize / 3;
+      var dy = 0; var dx = -tsize / 3;
       if (pos != null) {
-        if (pos.match(/left/)) dx = -fontsize - 2;
-        if (pos.match(/right/)) dx = fontsize / 2 + 2;
+        if (pos.match(/left/)) dx = -tsize - 2;
+        if (pos.match(/right/)) dx = tsize / 2 + 2;
         if (pos.match(/above/)) {
           textanchor = "end";
-          dy = -fontsize / 2 - 2;
+          dy = -tsize / 2 - 2;
         }
         if (pos.match(/below/)) {
           textanchor = "start";
-          dy = fontsize / 2 + 2;
+          dy = tsize / 2 + 2;
         }
       }
     }
     if (angle == 0) {
-      var dx = 0; var dy = fontsize / 3;
+      var dx = 0; var dy = tsize / 3;
       if (pos != null) {
-        if (pos.match(/above/)) { dy = -fontsize / 3 - 2; }
-        if (pos.match(/below/)) { dy = 1 * fontsize + 2; }
+        if (pos.match(/above/)) { dy = -tsize / 3 - 2; }
+        if (pos.match(/below/)) { dy = 1 * tsize + 2; }
         if (pos.match(/right/)) {
           textanchor = "start";
-          dx = fontsize / 3 + 2;
+          dx = tsize / 3 + 2;
         }
         if (pos.match(/left/)) {
           textanchor = "end";
-          dx = -fontsize / 3 - 2;
+          dx = -tsize / 3 - 2;
         }
       }
     }
@@ -635,19 +643,19 @@ for more details.*/
     if (angle != 0) {
       node.setAttribute("transform", "rotate(" + angle + " " + (p[0] + dx) + " " + (height - p[1] + dy) + ")");
     }
-    node.setAttribute("font-style", (fontsty != null ? fontsty : fontstyle));
+    node.setAttribute("font-style", tstyle);
     node.setAttribute("font-family", fontfamily);
-    node.setAttribute("font-size", fontsize);
-    node.setAttribute("font-weight", fontweight);
+    node.setAttribute("font-size", tsize);
+    node.setAttribute("font-weight", tweight);
     node.setAttribute("text-anchor", textanchor);
-    if (fontfill != "none") node.setAttribute("fill", fontfill);
+    if (tfill != "none") node.setAttribute("fill", tfill);
     node.setAttribute("stroke-width", "0px");
-    if (fontbackground != "none") {
+    if (tbg != "none") {
       try {
         var bb = node.getBBox();
         var bgnode = myCreateElementSVG("rect");
 
-        bgnode.setAttribute("fill", fontbackground);
+        bgnode.setAttribute("fill", tbg);
         bgnode.setAttribute("stroke-width", "0px");
         bgnode.setAttribute("x", bb.x - 2);
         bgnode.setAttribute("y", bb.y - 1);
@@ -690,18 +698,18 @@ for more details.*/
     };
   }
 
-  function mathtextabs(p, st, pos, angle) {
+  function mathtextabs(p, st, pos, angle, tsize, tfill) {
     var fo = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
     var div = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
     var span = document.createElementNS('http://www.w3.org/1999/xhtml', 'span');
-    div.style.fontSize = (fontsize * .9) + 'px';
+    div.style.fontSize = (tsize * .9) + 'px';
     div.style.textAlign = 'left';
-    if (fontfill != "none") { div.style.color = fontfill; }
+    if (tfill != "none") { div.style.color = tfill; }
     // set as text, so markup in a label is shown rather than parsed
     div.textContent = st;
     p[1] = height - p[1];
-    fo.setAttribute('x', p[0] - fontsize / 2);
-    fo.setAttribute('y', p[1] - fontsize / 2);
+    fo.setAttribute('x', p[0] - tsize / 2);
+    fo.setAttribute('y', p[1] - tsize / 2);
     fo.setAttribute('width', width);
     fo.setAttribute('height', height);
     fo.appendChild(div);
@@ -839,7 +847,7 @@ for more details.*/
     if (label != null) {
       ASnoreg++;
       try {
-        text(center, label, (pos == null ? "below" : pos), (id == null ? id : id + "label"));
+        textabs([cx, height - cy], label, (pos == null ? "below" : pos), 0, (id == null ? null : id + "label"));
       } finally {
         ASnoreg--;
       }

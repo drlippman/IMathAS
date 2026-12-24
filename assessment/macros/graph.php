@@ -312,8 +312,8 @@ function showplot($funcs) { //optional arguments:  $xmin,$xmax,$ymin,$ymax,label
             } else {
                 $function[6] = intval($function[6]);
             }
-            $path = 'fontfill="' . asciisvgstr($function[4]) . '";';
-            $path .= 'text([' . evalbasic($function[1], true) . ',' . evalbasic($function[2], true) . '],"' . asciisvgstr($function[3]) . '","' . asciisvgstr($function[5]) . '",' . $function[6] . ');';
+            // color is passed as an argument, so it applies to this label only
+            $path = 'text([' . evalbasic($function[1], true) . ',' . evalbasic($function[2], true) . '],"' . asciisvgstr($function[3]) . '","' . asciisvgstr($function[5]) . '",' . $function[6] . ',null,null,null,"' . asciisvgstr($function[4]) . '");';
             $coord = '(' . $function[1] . ',' . $function[2] . ')';
             $alt .= sprintf(_('Text label, color %s, at %s reading: %s'), $function[4], $coord, $function[3]) . '. ';
             $allcolors[] = $function[4];
@@ -1060,58 +1060,84 @@ function replacealttext($plot, $alttext) {
     }
 }
 
+// for addlabel and addlabelabs: when $opts is an array, returns $defaults with
+// any of the keys color, loc, angle, size, alt, weight, style, background overridden by $opts
+function addlabel_options($opts, $defaults) {
+    if (is_array($opts)) {
+        foreach (['color', 'loc', 'angle', 'size', 'alt', 'weight', 'style', 'background'] as $key) {
+            if (isset($opts[$key])) {
+                $defaults[$key] = $opts[$key];
+            }
+        }
+    }
+    return $defaults;
+}
+
+// for addlabel and addlabelabs: the style, weight, size, color, background arguments of text/textabs
+function addlabel_fontargs($o) {
+    $str = function ($v) {
+        return ($v === null || $v === '') ? 'null' : '"' . asciisvgstr($v) . '"';
+    };
+    $size = (is_numeric($o['size']) && $o['size'] > 0) ? floatval($o['size']) : 'null';
+    return $str($o['style']) . ',' . $str($o['weight']) . ",$size," .
+        '"' . asciisvgstr($o['color']) . '",' . $str($o['background'] ?? null);
+}
+
+// $color can instead be an array with any of the keys
+// color, loc, angle, size, alt, weight, style, background
 function addlabel($plot, $x, $y, $lbl, $color = "black", $loc = "", $angle = 0, $size = 0, $alt = null) {
+    if (is_array($color)) {
+        $o = addlabel_options($color, ['color' => 'black', 'loc' => '', 'angle' => 0, 'size' => 0,
+            'alt' => null, 'weight' => null, 'style' => null]);
+    } else {
+        $o = ['color' => $color, 'loc' => $loc, 'angle' => $angle, 'size' => $size,
+            'alt' => $alt, 'weight' => null, 'style' => null];
+    }
     if ($_SESSION['graphdisp'] == 0) {
-        if ($alt === null) {
+        if ($o['alt'] === null) {
             return $plot . "Label &quot;$lbl&quot; at ($x,$y). ";
         } else {
-            return $plot . $alt;
+            return $plot . $o['alt'];
         }
     }
     // $x and $y can be expressions, so they are only encoded for the attribute
     $x = Sanitize::encodeStringForDisplay($x);
     $y = Sanitize::encodeStringForDisplay($y);
     $lbl = asciisvgstr(strip_tags($lbl));
-    $color = asciisvgstr($color);
-    $loc = asciisvgstr($loc);
-    $angle = asciisvgstr($angle);
+    $loc = asciisvgstr($o['loc']);
+    $angle = asciisvgstr($o['angle']);
 
-    $outstr = 'fontfill="' . $color . '";';
-    if ($size > 0) {
-        $outstr .= 'fontsize=' . floatval($size) . ';';
-    }
-    $outstr .= "text([$x,$y],\"$lbl\"";
-    if ($loc != "" || $angle != 0) {
-        $outstr .= ",\"$loc\"";
-    }
-    if ($angle != 0) {
-        $outstr .= ",\"$angle\"";
-    }
-    $outstr .= ');';
+    // font settings are passed as arguments, so they apply to this label only
+    $outstr = "text([$x,$y],\"$lbl\",\"$loc\",\"$angle\"," . addlabel_fontargs($o) . ");";
     $plot = str_replace("' />", "$outstr' />", $plot);
     return $plot;
 }
+
+// $color can instead be an array with any of the keys
+// color, loc, angle, size, alt, weight, style, background
 function addlabelabs($plot, $x, $y, $lbl, $color='black', $loc='', $angle='', $alt=null) {
+    if (is_array($color)) {
+        $o = addlabel_options($color, ['color' => 'black', 'loc' => '', 'angle' => '', 'size' => 0,
+            'alt' => null, 'weight' => null, 'style' => null]);
+    } else {
+        $o = ['color' => $color, 'loc' => $loc, 'angle' => $angle, 'size' => 0,
+            'alt' => $alt, 'weight' => null, 'style' => null];
+    }
     if ($_SESSION['graphdisp'] == 0) {
-        if ($alt === null) {
+        if ($o['alt'] === null) {
             return $plot . "Label &quot;$lbl&quot; at pixel coordinates ($x,$y). ";
         } else {
-            return $plot . $alt;
-        }  
+            return $plot . $o['alt'];
+        }
     }
     $x = Sanitize::encodeStringForDisplay($x);
     $y = Sanitize::encodeStringForDisplay($y);
     $lbl = asciisvgstr($lbl);
-    $color = asciisvgstr($color);
-    $loc = asciisvgstr($loc);
-    $angle = asciisvgstr($angle);
-    if ($angle !== '') {
-        $plot = str_replace("' />", "fontfill=\"$color\";textabs([$x,$y],\"$lbl\",\"$loc\",\"$angle\");' />", $plot);
-    } elseif ($loc !== '') {
-        $plot = str_replace("' />", "fontfill=\"$color\";textabs([$x,$y],\"$lbl\",\"$loc\");' />", $plot);
-    } else {
-        $plot = str_replace("' />", "fontfill=\"$color\";textabs([$x,$y],\"$lbl\");' />", $plot);
-    }
+    $loc = asciisvgstr($o['loc']);
+    $angle = asciisvgstr($o['angle']);
+    // font settings are passed as arguments, so they apply to this label only
+    $outstr = "textabs([$x,$y],\"$lbl\",\"$loc\",\"$angle\",null," . addlabel_fontargs($o) . ");";
+    $plot = str_replace("' />", "$outstr' />", $plot);
     return $plot;
 }
 
