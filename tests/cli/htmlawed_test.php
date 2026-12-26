@@ -897,4 +897,30 @@ $bad = null;
 Sanitize::outgoingQuestionHtml('<p>&nbsp</p>', $bad);
 t_eq('nbsp without semicolon not reported as invalid markup', $bad, false);
 
+t_section('CSV download links');
+$csv = 'data:text/csv;charset=UTF-8,' . rawurlencode("\"Height, in\",\"<b>&'\"\n1.5,-2\n,\"a+b\"");
+$link = '<a download="data.csv" href="' . $csv . '">Download CSV</a>';
+t_eq('question: kept', $q($link), $link);
+t_eq('question: same when sanitized again', $q($q($link)), $link);
+$bad = null;
+Sanitize::outgoingQuestionHtml($link, $bad);
+t_eq('question: not reported as invalid markup', $bad, false);
+t_eq('general: still blocked', $general($link), str_replace('data:', 'denied:data:', $link));
+t_eq('event handler still removed', $q(str_replace('<a ', '<a onclick="alert(1)" ', $link)), $link);
+foreach ([
+    'no download attribute' => '<a href="data:text/csv;charset=UTF-8,a">x</a>',
+    'other extension' => '<a download="a.csv.html" href="data:text/csv;charset=UTF-8,a">x</a>',
+    'html type' => '<a download="a.csv" href="data:text/html,x">x</a>',
+    'html type with csv in the data' => '<a download="a.csv" href="data:text/html,data:text/csv;charset=UTF-8,a">x</a>',
+    'extra type parameter' => '<a download="a.csv" href="data:text/csv;charset=UTF-8;base64,YQ">x</a>',
+    'second type' => '<a download="a.csv" href="data:text/csv;charset=UTF-8,text/html,a">x</a>',
+    'unencoded markup' => '<a download="a.csv" href="data:text/csv;charset=UTF-8,<b>">x</a>',
+    'entity in the data' => '<a download="a.csv" href="data:text/csv;charset=UTF-8,&#60;b">x</a>',
+    'javascript' => '<a download="a.csv" href="javascript:alert(1)">x</a>',
+    'iframe' => '<iframe src="data:text/csv;charset=UTF-8,a"></iframe>',
+] as $name => $in) {
+    $out = $q($in);
+    t_ok("still blocked: $name", !preg_match('/(href|src)="\s*(data|javascript):/i', $out), $out);
+}
+
 t_done();

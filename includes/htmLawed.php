@@ -205,6 +205,19 @@ function imas_question_htmlawed_config($keepBad = 2) {
 }
 
 /**
+ * Whether a link's attributes (as htmLawed outputs them, so with the blocked
+ * href starting with "denied:") are for a CSV download, as csvdownloadlink
+ * makes them: a data:text/csv URL holding only URL-encoded text, saved to a
+ * .csv file. Browsers don't render text/csv as a page, so unlike other data:
+ * URLs it can't run scripts or show a fake page.
+ */
+function imas_is_csv_download($attrs) {
+	return isset($attrs['href'], $attrs['download']) &&
+		preg_match('/\.csv$/iD', $attrs['download']) &&
+		preg_match('/^denied:data:text\/csv;charset=UTF-8,[\w.~%+-]*$/D', $attrs['href']);
+}
+
+/**
  * htmLawed hook_tag callback for sanitized question content: as
  * imas_htmlawed_tag_hook, but keeps the ids imas_question_id_allowed allows.
  * Use with a deny_attribute that doesn't list id.
@@ -212,6 +225,9 @@ function imas_question_htmlawed_config($keepBad = 2) {
  * Also drops the qsandboxsrc class: the page (AMhelpers2.js) builds a
  * question frame from any div.qsandboxsrc in the question, so one written by
  * hand would run the scripts of an owner who may not use them.
+ *
+ * Unblocks the CSV download links made by csvdownloadlink; all other data:
+ * URLs stay blocked (see imas_is_csv_download).
  */
 function imas_htmlawed_tag_hook_question($ele, $attrs = 0) {
 	if (is_array($attrs) && isset($attrs['id']) && !imas_question_id_allowed($attrs['id'])) {
@@ -222,6 +238,9 @@ function imas_htmlawed_tag_hook_question($ele, $attrs = 0) {
 		if ($attrs['class'] === '') {
 			unset($attrs['class']);
 		}
+	}
+	if ($ele == 'a' && is_array($attrs) && imas_is_csv_download($attrs)) {
+		$attrs['href'] = substr($attrs['href'], strlen('denied:'));
 	}
 	return imas_htmlawed_tag_hook($ele, $attrs, true);
 }
