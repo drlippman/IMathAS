@@ -890,6 +890,44 @@ switch($action) {
 		echo "<label for=ekey class=form>",_("Enrollment key"),":</label>";
 		echo '<input class=form type=text size=30 name="ekey" id="ekey" value="'.Sanitize::encodeStringForDisplay($ekey)."\"><BR class=form>\n";
 
+		if ($action == 'addcourse' && ($for == 0 || $for == $userid)) {
+			$stm = $DBH->prepare("SELECT jsondata FROM imas_users WHERE id=:id");
+			$stm->execute(array(':id'=>$userid));
+			$user_jsondata = json_decode($stm->fetchColumn(0) ?: '', true);
+			if (isset($user_jsondata['courseListOrder']['teach']) && is_array($user_jsondata['courseListOrder']['teach'])) {
+				$courseListGroups = array();
+				$collectGroups = function($items, $prefix = '', $depth = 0) use (&$collectGroups, &$courseListGroups) {
+					foreach ($items as $k => $item) {
+						if (is_array($item) && isset($item['name'])) {
+							$path = ($prefix === '') ? (string)$k : $prefix . '-' . $k;
+							$courseListGroups[$path] = str_repeat('-- ', $depth) . $item['name'];
+							if (!empty($item['courses']) && is_array($item['courses'])) {
+								$collectGroups($item['courses'], $path, $depth + 1);
+							}
+						}
+					}
+				};
+				$collectGroups($user_jsondata['courseListOrder']['teach']);
+				echo '<label for="courselistpos" class=form>'._('Place in your course list:').'</label>';
+				echo '<span class=formright>';
+				echo '<select name="courselistpos" id="courselistpos">';
+				echo '<option value="top">'._('top of').'</option>';
+				echo '<option value="bottom">'._('bottom of').'</option>';
+				echo '</select> ';
+				if (count($courseListGroups) > 0) {
+					echo '<select name="courselistgrp" id="courselistgrp" aria-label="'._('Course list or group').'">';
+					echo '<option value="main">'._('main course list').'</option>';
+					foreach ($courseListGroups as $gpath => $gname) {
+						echo '<option value="'.Sanitize::encodeStringForDisplay($gpath).'">'.Sanitize::encodeStringForDisplay($gname).'</option>';
+					}
+					echo '</select>';
+				} else {
+					echo _('course list');
+				}
+				echo '</span><br class=form>';
+			}
+		}
+
 		if (isset($CFG['CPS']['usecourselevel']) && isset($CFG['coursebrowser'])) {
 			$browserprops = json_decode(file_get_contents(__DIR__.'/../javascript/'.$CFG['coursebrowser'], false, null, 25), true);
 			if (isset($browserprops['level'])) {

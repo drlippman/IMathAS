@@ -1087,17 +1087,39 @@ switch($_POST['action']) {
 				$stm = $DBH->prepare("UPDATE imas_assessments SET date_by_lti=1 WHERE date_by_lti=0 AND courseid=:cid");
 				$stm->execute(array(':cid'=>$cid));
 			}
-			/*
-			//add to top of course list (skip until we can do it consistently)
-			$stm = $DBH->prepare("SELECT jsondata FROM imas_users WHERE id=?");
-			$stm->execute(array($userid));
-			$user_jsondata = json_decode($stm->fetchColumn(0), true);
-			if ($user_jsondata !== null && isset($user_jsondata['courseListOrder']['teach'])) {
-				array_unshift($user_jsondata['courseListOrder']['teach'], $cid);
-				$stm = $DBH->prepare("UPDATE imas_users SET jsondata=? WHERE id=?");
-				$stm->execute(array(json_encode($user_jsondata), $userid));
+			if ($courseownerid == $userid && isset($_POST['courselistpos']) && in_array($_POST['courselistpos'], ['top', 'bottom'], true)) {
+				$stm = $DBH->prepare("SELECT jsondata FROM imas_users WHERE id=?");
+				$stm->execute(array($userid));
+				$user_jsondata = json_decode($stm->fetchColumn(0) ?: '', true);
+				if (is_array($user_jsondata) && isset($user_jsondata['courseListOrder']['teach']) && is_array($user_jsondata['courseListOrder']['teach'])) {
+					$target = &$user_jsondata['courseListOrder']['teach'];
+					$grp = $_POST['courselistgrp'] ?? 'main';
+					$validTarget = true;
+					if ($grp !== 'main' && $grp !== '') {
+						$parts = explode('-', $grp);
+						foreach ($parts as $idx) {
+							if (ctype_digit($idx) && isset($target[(int)$idx]) && is_array($target[(int)$idx]) && isset($target[(int)$idx]['courses']) && is_array($target[(int)$idx]['courses'])) {
+								$target = &$target[(int)$idx]['courses'];
+							} else {
+								$validTarget = false;
+								break;
+							}
+						}
+					}
+					if ($validTarget) {
+						if ($_POST['courselistpos'] === 'top') {
+							array_unshift($target, $cid);
+						} else {
+							$target[] = $cid;
+						}
+						unset($target);
+						$stm = $DBH->prepare("UPDATE imas_users SET jsondata=? WHERE id=?");
+						$stm->execute(array(json_encode($user_jsondata), $userid));
+					} else {
+						unset($target);
+					}
+				}
 			}
-			*/
 			$DBH->commit();
 
 			$auditData = [
