@@ -303,7 +303,7 @@ if (!$bare) {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title><?php echo htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8'); ?></title>
-<link rel="stylesheet" href="<?php echo $staticroot; ?>/assessment/libs/help.css?v=121926" type="text/css" />
+<link rel="stylesheet" href="<?php echo $staticroot; ?>/assessment/libs/help.css?v=122726" type="text/css" />
 <?php
 	if ($section !== null && $headingLevel > 1) {
 		echo "<style>\n";
@@ -337,7 +337,7 @@ if ($notFound) {
 
 if (!$bare) {
 	echo "</main>\n</div>\n";
-	echo '<script src="' . $staticroot . '/help/helpnav.js?v=122126c"></script>' . "\n";
+	echo '<script src="' . $staticroot . '/help/helpnav.js?v=122726"></script>' . "\n";
 	echo "</body></html>\n";
 }
 ?>

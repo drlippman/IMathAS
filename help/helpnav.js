@@ -216,6 +216,49 @@
 		return names.length > 1 ? names : [];
 	}
 
+	// Anchors added dynamically didn't exist when the browser tried to scroll to the
+	// hash, so scroll now and keep aligned through load and immediate post-load resize
+	// (e.g. a window.open popup settling its viewport width/chrome) until user input.
+	function realignHashOnLoad(hashId) {
+		jumpToAnchor(hashId);
+		var inputEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+		var settleTimer = null;
+		var realign = function () {
+			var target = document.getElementById(hashId);
+			if (target) {
+				updateScrollPadding();
+				target.scrollIntoView({ block: 'start' });
+			}
+		};
+		var cleanup = function () {
+			clearTimeout(settleTimer);
+			window.removeEventListener('resize', realign);
+			if (window.visualViewport) {
+				window.visualViewport.removeEventListener('resize', realign);
+			}
+			window.removeEventListener('load', onLoad);
+			for (var k = 0; k < inputEvents.length; k++) {
+				window.removeEventListener(inputEvents[k], cleanup);
+			}
+		};
+		var onLoad = function () {
+			realign();
+			settleTimer = setTimeout(cleanup, 500);
+		};
+		window.addEventListener('resize', realign);
+		if (window.visualViewport) {
+			window.visualViewport.addEventListener('resize', realign);
+		}
+		for (var k = 0; k < inputEvents.length; k++) {
+			window.addEventListener(inputEvents[k], cleanup, { passive: true, once: true });
+		}
+		if (document.readyState === 'complete') {
+			onLoad();
+		} else {
+			window.addEventListener('load', onLoad, { once: true });
+		}
+	}
+
 	// Give each top-level core macro <li> an anchor id="fn-NAME" so it can be linked to.
 	function initCoreMacroAnchors() {
 		var wrap = document.getElementById('help-macro-search');
@@ -244,48 +287,66 @@
 				}
 			}
 		}
-		// Anchors didn't exist when the browser tried to scroll to the hash, so do it now.
-		// Keep the target aligned through load and any immediate post-load resize
-		// (e.g. a window.open popup settling its viewport width/chrome) until user input.
 		if (location.hash.indexOf('#fn-') === 0) {
-			var hashId = decodeURIComponent(location.hash.slice(1));
-			jumpToAnchor(hashId);
-			var inputEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
-			var settleTimer = null;
-			var realign = function () {
-				var target = document.getElementById(hashId);
-				if (target) {
-					updateScrollPadding();
-					target.scrollIntoView({ block: 'start' });
-				}
-			};
-			var cleanup = function () {
-				clearTimeout(settleTimer);
-				window.removeEventListener('resize', realign);
-				if (window.visualViewport) {
-					window.visualViewport.removeEventListener('resize', realign);
-				}
-				window.removeEventListener('load', onLoad);
-				for (var k = 0; k < inputEvents.length; k++) {
-					window.removeEventListener(inputEvents[k], cleanup);
-				}
-			};
-			var onLoad = function () {
-				realign();
-				settleTimer = setTimeout(cleanup, 500);
-			};
-			window.addEventListener('resize', realign);
-			if (window.visualViewport) {
-				window.visualViewport.addEventListener('resize', realign);
+			realignHashOnLoad(decodeURIComponent(location.hash.slice(1)));
+		}
+	}
+
+	// Extract variable names from a questiontypes.html <dt> label like
+	// "$answer = ...", "$questions (or $choices) = ...", "$answerbox[partnum] (In Question Text)",
+	// "data-stem (In Question Text)", or "[SAB#] (In Detailed Solution)".
+	// Keep in sync with qtypeVarsFromLabel() in assess2/vue-src/buildmacroindex.php
+	function qtypeVarsFromLabel(label) {
+		var m = label.match(/^(\$[A-Za-z_]\w*)(?:\[[^\]]*\])?(?:\s*\(\s*or\s+(\$[A-Za-z_]\w*)\s*\))?(?:\s*=|\s*\(|\s*$)/);
+		if (m) {
+			var vars = [m[1]];
+			if (m[2] && m[2] !== m[1]) vars.push(m[2]);
+			return vars;
+		}
+		m = label.match(/^([A-Za-z][A-Za-z0-9_-]*)\s*\(In\b/i);
+		if (m) return [m[1]];
+		m = label.match(/^(\[[A-Za-z0-9#_-]+\])(?:\s*\(|\s*$)/);
+		if (m) return [m[1]];
+		return [];
+	}
+
+	// Keep in sync with qtypeAnchorId() in assess2/vue-src/buildmacroindex.php
+	function qtypeAnchorId(qtypeId, varName) {
+		return 'qt-' + qtypeId + '-' + varName.replace(/[^A-Za-z0-9_-]+/g, '');
+	}
+
+	// Give each question type variable <dt> an anchor id="qt-QTYPE-VAR" so it can be linked to.
+	function initQuestionTypeAnchors() {
+		var wrap = document.getElementById('help-macro-search');
+		if (!wrap || wrap.getAttribute('data-page') !== 'qtypes') return;
+		var main = document.getElementById('help-main-content');
+		if (!main) return;
+		var nodes = main.querySelectorAll('h3[id], dt');
+		var curQtypeId = '';
+		for (var i = 0; i < nodes.length; i++) {
+			var node = nodes[i];
+			if (node.tagName === 'H3') {
+				curQtypeId = node.id;
+				continue;
 			}
-			for (var k = 0; k < inputEvents.length; k++) {
-				window.addEventListener(inputEvents[k], cleanup, { passive: true, once: true });
+			if (!curQtypeId) continue;
+			var next = node.nextElementSibling;
+			if (!next || next.tagName !== 'DD') continue;
+			var vars = qtypeVarsFromLabel(node.textContent.replace(/\s+/g, ' ').trim());
+			for (var j = 0; j < vars.length; j++) {
+				var id = qtypeAnchorId(curQtypeId, vars[j]);
+				if (document.getElementById(id)) continue;
+				if (!node.id) {
+					node.id = id;
+				} else {
+					var span = document.createElement('span');
+					span.id = id;
+					node.insertBefore(span, node.firstChild);
+				}
 			}
-			if (document.readyState === 'complete') {
-				onLoad();
-			} else {
-				window.addEventListener('load', onLoad, { once: true });
-			}
+		}
+		if (location.hash.indexOf('#qt-') === 0) {
+			realignHashOnLoad(decodeURIComponent(location.hash.slice(1)));
 		}
 	}
 
@@ -302,7 +363,7 @@
 		updateScrollPadding(); // re-measure the topbar; its height may have changed
 		el.scrollIntoView({ block: 'start' });
 		focusAnchorTarget('#' + id);
-		var hl = (el.tagName === 'SPAN' && el.parentNode.tagName === 'LI') ? el.parentNode : el;
+		var hl = (el.tagName === 'SPAN' && (el.parentNode.tagName === 'LI' || el.parentNode.tagName === 'DT')) ? el.parentNode : el;
 		hl.classList.remove('help-macro-hit');
 		void hl.offsetWidth; // restart animation
 		hl.classList.add('help-macro-hit');
@@ -317,7 +378,7 @@
 		var status = document.getElementById('help-macro-search-status');
 		var base = wrap.getAttribute('data-base') || '';
 		var page = wrap.getAttribute('data-page') || '';
-		var MAX_RESULTS = 20;
+		var MAX_RESULTS = 30;
 		var index = null;
 		var loading = false;
 		var results = [];
@@ -332,27 +393,109 @@
 				.then(function (data) {
 					index = data;
 					for (var i = 0; i < index.length; i++) {
-						index[i].nl = index[i].n.toLowerCase();
+						var item = index[i];
+						item.nl = item.n.toLowerCase();
+						item.nv = item.nl.charAt(0) === '$' ? item.nl.slice(1) : item.nl;
+						var src = item.q ? item.q : (item.l === '' ? 'core' : (item.a === '' ? 'library' : item.l));
+						item.sl = src.toLowerCase();
 					}
 					if (input.value.trim() !== '') update();
 				})
 				.catch(function () { loading = false; });
 		}
 
+		function srcRank(e) {
+			if (e.q) return 1;
+			return e.l === '' ? 0 : 2;
+		}
+
+		function matchName(e, term) {
+			if (term.charAt(0) === '$') {
+				var p = e.nl.indexOf(term);
+				if (p === -1) return null;
+				return {
+					score: (e.nl === term) ? 0 : (p === 0 ? 1 : 2),
+					relPos: p,
+					pos: p,
+					len: term.length
+				};
+			}
+			var rp = e.nv.indexOf(term);
+			if (rp === -1) return null;
+			return {
+				score: (e.nv === term) ? 0 : (rp === 0 ? 1 : 2),
+				relPos: rp,
+				pos: rp + (e.nl.charAt(0) === '$' ? 1 : 0),
+				len: term.length
+			};
+		}
+
 		function search(q) {
+			var tokens = q.split(/\s+/);
 			var out = [];
-			for (var i = 0; i < index.length; i++) {
-				var e = index[i];
-				var pos = e.nl.indexOf(q);
-				if (pos === -1) continue;
-				var score = (e.nl === q) ? 0 : (pos === 0 ? 1 : 2);
-				out.push({ e: e, score: score, pos: pos });
+			if (tokens.length === 1) {
+				for (var i = 0; i < index.length; i++) {
+					var e = index[i];
+					var nm = matchName(e, tokens[0]);
+					if (!nm) continue;
+					out.push({
+						e: e,
+						score: nm.score,
+						pos: nm.relPos,
+						hlPos: nm.pos,
+						hlLen: nm.len,
+						srcPos: -1,
+						srcLen: 0
+					});
+				}
+			} else {
+				for (var i = 0; i < index.length; i++) {
+					var e = index[i];
+					var ok = true;
+					var bestNm = null;
+					var srcPos = -1;
+					var srcLen = 0;
+					var srcFromOnly = false;
+					for (var t = 0; t < tokens.length; t++) {
+						var tok = tokens[t];
+						var nm = matchName(e, tok);
+						var sp = e.sl.indexOf(tok);
+						if (!nm && sp === -1) {
+							ok = false;
+							break;
+						}
+						if (nm && (!bestNm || nm.score < bestNm.score || (sp === -1 && bestNm.both))) {
+							bestNm = {
+								score: nm.score,
+								relPos: nm.relPos,
+								pos: nm.pos,
+								len: nm.len,
+								both: sp !== -1
+							};
+						}
+						if (sp !== -1 && (srcPos === -1 || (!nm && !srcFromOnly))) {
+							srcPos = sp;
+							srcLen = tok.length;
+							srcFromOnly = !nm;
+						}
+					}
+					if (!ok) continue;
+					out.push({
+						e: e,
+						score: bestNm ? bestNm.score : 3,
+						pos: bestNm ? bestNm.relPos : 0,
+						hlPos: bestNm ? bestNm.pos : -1,
+						hlLen: bestNm ? bestNm.len : 0,
+						srcPos: srcPos,
+						srcLen: srcLen
+					});
+				}
 			}
 			out.sort(function (a, b) {
 				return (a.score - b.score) ||
 					(a.pos - b.pos) ||
-					((a.e.l === '' ? 0 : 1) - (b.e.l === '' ? 0 : 1)) ||
-					(a.e.n.length - b.e.n.length) ||
+					(srcRank(a.e) - srcRank(b.e)) ||
+					(a.e.nv.length - b.e.nv.length) ||
 					(a.e.nl < b.e.nl ? -1 : a.e.nl > b.e.nl ? 1 : 0);
 			});
 			return out.slice(0, MAX_RESULTS);
@@ -446,11 +589,12 @@
 			parent.appendChild(document.createTextNode(text.slice(pos + len)));
 		}
 
-		function render(q) {
+		function render() {
 			list.innerHTML = '';
 			list.scrollTop = 0;
 			for (var i = 0; i < results.length; i++) {
-				var e = results[i].e;
+				var r = results[i];
+				var e = r.e;
 				var li = document.createElement('li');
 				li.id = 'help-macro-opt-' + i;
 				li.setAttribute('role', 'option');
@@ -460,11 +604,18 @@
 				top.className = 'help-macro-opt-top';
 				var name = document.createElement('span');
 				name.className = 'help-macro-opt-name';
-				appendHighlighted(name, e.n, results[i].pos, q.length);
+				appendHighlighted(name, e.n, r.hlPos, r.hlLen);
 				top.appendChild(name);
 				var src = document.createElement('span');
-				src.className = 'help-macro-opt-src' + (e.l === '' ? ' core' : '');
-				src.textContent = e.l === '' ? 'core' : (e.a === '' ? 'library' : e.l);
+				var srcText;
+				if (e.q) {
+					src.className = 'help-macro-opt-src qtype';
+					srcText = e.q;
+				} else {
+					src.className = 'help-macro-opt-src' + (e.l === '' ? ' core' : '');
+					srcText = e.l === '' ? 'core' : (e.a === '' ? 'library' : e.l);
+				}
+				appendHighlighted(src, srcText, r.srcPos, r.srcLen);
 				top.appendChild(src);
 				li.appendChild(top);
 				if (e.d) {
@@ -495,10 +646,10 @@
 				return;
 			}
 			results = search(q);
-			render(q);
+			render();
 			if (results.length === 0) {
-				list.innerHTML = '<li class="help-macro-none" role="presentation">No matching macros</li>';
-				announce('No matching macros');
+				list.innerHTML = '<li class="help-macro-none" role="presentation">No matching macros or variables</li>';
+				announce('No matching macros or variables');
 			} else {
 				announce(results.length + (results.length === 1 ? ' result' : ' results') +
 					(results.length === MAX_RESULTS ? ' shown' : '') + '. Use up and down arrows to choose.');
@@ -512,7 +663,9 @@
 			if (!r) return;
 			var e = r.e;
 			setOpen(false);
-			var samePage = (e.l === '' && page === 'core') || (e.l !== '' && page === 'lib:' + e.l);
+			var samePage = (e.q && page === 'qtypes') ||
+				(!e.q && e.l === '' && page === 'core') ||
+				(!e.q && e.l !== '' && page === 'lib:' + e.l);
 			if (samePage && e.a !== '' && document.getElementById(e.a)) {
 				input.value = '';
 				suspendScrollPadding(false); // so the target lands below the topbar
@@ -520,7 +673,9 @@
 				return;
 			}
 			var url;
-			if (e.l === '') {
+			if (e.q) {
+				url = base + 'help.php?section=questiontypes';
+			} else if (e.l === '') {
 				url = base + 'help.php?section=coremacros';
 			} else {
 				url = base + 'assessment/libs/libhelp.php?lib=' + encodeURIComponent(e.l);
@@ -604,6 +759,7 @@
 		initAnchorFocus();
 		initLibFilter();
 		initCoreMacroAnchors();
+		initQuestionTypeAnchors();
 		initMacroSearch();
 	}
 

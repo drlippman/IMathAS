@@ -44,7 +44,7 @@ function renderHelpTopbar(string $activeTab = '', string $basePath = '', bool $h
 	echo '</header>' . "\n";
 }
 
-// Autocomplete search across core macros and macro libraries.
+// Autocomplete search across core macros, question type variables, and macro libraries.
 // Index is help/macroindex.json, built by assess2/vue-src/buildmacroindex.php
 function renderMacroSearch(string $basePath, string $activeTab): void {
 	$indexFile = __DIR__ . '/../help/macroindex.json';
@@ -54,6 +54,8 @@ function renderMacroSearch(string $basePath, string $activeTab): void {
 	$page = '';
 	if ($activeTab === 'coremacros') {
 		$page = 'core';
+	} elseif ($activeTab === 'questiontypes') {
+		$page = 'qtypes';
 	} elseif ($activeTab === 'macrolibs' && isset($_GET['lib']) && is_string($_GET['lib']) && preg_match('/^[a-zA-Z0-9_-]+$/', $_GET['lib'])) {
 		$page = 'lib:' . $_GET['lib'];
 	}
@@ -62,10 +64,10 @@ function renderMacroSearch(string $basePath, string $activeTab): void {
 		. ' data-base="' . htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') . '"'
 		. ' data-index="' . htmlspecialchars($indexUrl, ENT_QUOTES, 'UTF-8') . '"'
 		. ' data-page="' . htmlspecialchars($page, ENT_QUOTES, 'UTF-8') . '">' . "\n";
-	echo '<input type="search" id="help-macro-search-input" class="help-filter-input" placeholder="Find a macro..."'
+	echo '<input type="search" id="help-macro-search-input" class="help-filter-input" placeholder="Find a macro or variable..."'
 		. ' role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="help-macro-search-list"'
-		. ' aria-label="Find a core or library macro" autocomplete="off" spellcheck="false" />' . "\n";
-	echo '<ul id="help-macro-search-list" class="help-macro-search-list" role="listbox" aria-label="Matching macros" hidden></ul>' . "\n";
+		. ' aria-label="Find a macro or question variable" autocomplete="off" spellcheck="false" />' . "\n";
+	echo '<ul id="help-macro-search-list" class="help-macro-search-list" role="listbox" aria-label="Matching macros and variables" hidden></ul>' . "\n";
 	echo '<div id="help-macro-search-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>' . "\n";
 	echo '</div>' . "\n";
 }

@@ -1,16 +1,17 @@
 <?php
 /**
- * Builds help/macroindex.json: a search index of core macros (help/coremacros.html)
- * and macro library functions (assessment/libs/*.html), used by the macro search
- * box in help/helpnav.js.
+ * Builds help/macroindex.json: a search index of core macros (help/coremacros.html),
+ * question type variables (help/questiontypes.html), and macro library functions
+ * (assessment/libs/*.html), used by the search box in help/helpnav.js.
  *
  * Usage (from anywhere):  php assess2/vue-src/buildmacroindex.php
- * Rerun whenever coremacros.html or a library help file changes.
+ * Rerun whenever coremacros.html, questiontypes.html, or a library help file changes.
  *
  * Entry format:
- *   n: function name
+ *   n: function or variable name
  *   d: start of the description, truncated to DESC_MAX chars (may be empty)
- *   l: library name ('' for core macros)
+ *   l: library name ('' for core macros; omitted for question type variables)
+ *   q: question type name (only present for question type variable entries)
  *   a: anchor id on the target page ('' for a library's own entry)
  *
  * Core macros: a macro is a top-level <li> (not nested inside another <li>) whose
@@ -19,6 +20,11 @@
  * keep coreNamesFromLabel() here in sync with macroNamesFromLabel() there.
  * The description is the inline text after the <strong> (minus a leading colon),
  * or the following <p> if there is no such text.
+ *
+ * Question type variables: each <dt> under an <h3 id="..."> in questiontypes.html
+ * whose label starts with a variable name (or "data-stem (In ...)" / "[SAB#]").
+ * helpnav.js assigns id="qt-QTYPE-VAR" to those same <dt> elements at page load;
+ * keep qtypeVarsFromLabel() and qtypeAnchorId() here in sync with helpnav.js.
  *
  * Libraries: any <h2>-<h4> with an id. Only .html files with a matching .php
  * (same rule as libhelp.php) are indexed, minus SKIP_LIBS. The description is the
@@ -36,6 +42,7 @@ if (php_sapi_name() !== 'cli') {
 
 $root = realpath(__DIR__ . '/../..');
 $corefile = $root . '/help/coremacros.html';
+$qtypefile = $root . '/help/questiontypes.html';
 $libdir = $root . '/assessment/libs';
 $outfile = $root . '/help/macroindex.json';
 
@@ -169,6 +176,51 @@ function coreNamesFromLabel(string $label): array {
 	return count($names) > 1 ? $names : [];
 }
 
+// Mirror of qtypeVarsFromLabel() in help/helpnav.js
+function qtypeVarsFromLabel(string $label): array {
+	if (preg_match('/^(\$[A-Za-z_]\w*)(?:\[[^\]]*\])?(?:\s*\(\s*or\s+(\$[A-Za-z_]\w*)\s*\))?(?:\s*=|\s*\(|\s*$)/', $label, $m)) {
+		$vars = [$m[1]];
+		if (!empty($m[2]) && $m[2] !== $m[1]) {
+			$vars[] = $m[2];
+		}
+		return $vars;
+	}
+	if (preg_match('/^([A-Za-z][A-Za-z0-9_-]*)\s*\(In\b/i', $label, $m)) {
+		return [$m[1]];
+	}
+	if (preg_match('/^(\[[A-Za-z0-9#_-]+\])(?:\s*\(|\s*$)/', $label, $m)) {
+		return [$m[1]];
+	}
+	return [];
+}
+
+// Mirror of qtypeAnchorId() in help/helpnav.js
+function qtypeAnchorId(string $qtypeId, string $varName): string {
+	return 'qt-' . $qtypeId . '-' . preg_replace('/[^A-Za-z0-9_-]+/', '', $varName);
+}
+
+// Extract text from a <dd> element, keeping spaces across <br> and block boundaries
+function nodeTextWithSpaces(DOMNode $node): string {
+	static $inline = ['a', 'b', 'i', 'em', 'strong', 'code', 'span', 'sub', 'sup', 'var',
+		'kbd', 'tt', 'u', 'small', 'big', 'abbr', 'cite', 'q', 'mark', 'font'];
+	$out = '';
+	foreach ($node->childNodes as $child) {
+		if ($child instanceof DOMText) {
+			$out .= $child->nodeValue;
+		} elseif ($child instanceof DOMElement) {
+			$tag = strtolower($child->tagName);
+			if ($tag === 'br') {
+				$out .= ' ';
+			} elseif (in_array($tag, $inline, true)) {
+				$out .= nodeTextWithSpaces($child);
+			} else {
+				$out .= ' ' . nodeTextWithSpaces($child) . ' ';
+			}
+		}
+	}
+	return $out;
+}
+
 $entries = [];
 
 // ---- Core macros ----
@@ -192,6 +244,45 @@ foreach ($dom->getElementsByTagName('li') as $li) {
 	}
 }
 $corecount = count($entries);
+
+// ---- Question type variables ----
+$dom = loadDom(file_get_contents($qtypefile));
+$xpath = new DOMXPath($dom);
+$curQtypeId = '';
+$curQtypeName = '';
+$qtypecount = 0;
+$qtypesSeen = [];
+$seenQtypeAnchors = [];
+foreach ($xpath->query('//h3[@id] | //dt') as $node) {
+	$tag = strtolower($node->tagName);
+	if ($tag === 'h3') {
+		$curQtypeId = $node->getAttribute('id');
+		$curQtypeName = cleanText(preg_replace('/\s*\([^)]*\)\s*$/', '', cleanText($node->textContent)));
+		continue;
+	}
+	if ($curQtypeId === '') {
+		continue;
+	}
+	$next = nextElement($node);
+	if (!isTag($next, 'dd')) {
+		continue;
+	}
+	$vars = qtypeVarsFromLabel(cleanText($node->textContent));
+	if (count($vars) === 0) {
+		continue;
+	}
+	$desc = truncateText(cleanText(nodeTextWithSpaces($next)), DESC_MAX);
+	foreach ($vars as $var) {
+		$anchor = qtypeAnchorId($curQtypeId, $var);
+		if (isset($seenQtypeAnchors[$anchor])) {
+			continue;
+		}
+		$seenQtypeAnchors[$anchor] = true;
+		$qtypesSeen[$curQtypeId] = true;
+		$entries[] = ['n' => $var, 'd' => $desc, 'q' => $curQtypeName, 'a' => $anchor];
+		$qtypecount++;
+	}
+}
 
 // ---- Macro libraries ----
 $libfiles = glob($libdir . '/*.html');
@@ -242,4 +333,5 @@ $json = json_encode($entries, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 file_put_contents($outfile, $json . "\n");
 echo "Wrote $outfile\n";
 echo "  $corecount core macro entries\n";
-echo "  " . (count($entries) - $corecount) . " library entries from $libcount libraries\n";
+echo "  $qtypecount question type variable entries from " . count($qtypesSeen) . " question types\n";
+echo "  " . (count($entries) - $corecount - $qtypecount) . " library entries from $libcount libraries\n";

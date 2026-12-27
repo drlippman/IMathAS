@@ -309,6 +309,14 @@ main:focus {
 	background: #dff3e4;
 	color: #1a5e2b;
 }
+.help-macro-opt-src.qtype {
+	background: #efe8fb;
+	color: #4e2a84;
+}
+.help-macro-opt-src mark {
+	background: #fff3b0;
+	color: inherit;
+}
 .help-macro-opt-desc {
 	font-size: 0.85em;
 	color: #57606a;
