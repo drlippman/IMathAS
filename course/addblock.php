@@ -15,10 +15,20 @@ function buildExistBlocksArray($items,$parent) {
 	global $existblocks;
 	global $existBlocksVals;
 	global $existBlocksLabels;
+	global $badItemOrder;
 
+	if (!is_array($items)) {
+		$badItemOrder = true;
+		return;
+	}
 	foreach ($items as $k=>$item) {
 		if (is_array($item)) {
-			$existblocks[$parent.'-'.($k+1)] = $item['name'];
+			if (!isset($item['items']) || !is_array($item['items'])) {
+				// damaged block entry; flag so we can offer a repair
+				$badItemOrder = true;
+				continue;
+			}
+			$existblocks[$parent.'-'.($k+1)] = $item['name'] ?? '';
 			if (count($item['items'])>0) {
 				buildExistBlocksArray($item['items'],$parent.'-'.($k+1));
 			}
@@ -313,7 +323,15 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$existblocks = array();
 	$existBlocksVals = array();
 	$existBlocksLabels = array();
+	$badItemOrder = false;
 	buildExistBlocksArray($items,'0');
+	if ($badItemOrder) {
+		$overwriteBody = 1;
+		$body = '<div class=breadcrumb>' . $curBreadcrumb . '</div>';
+		$body .= '<h1>' . $pagetitle . '</h1>';
+		$body .= '<p class="noticetext">' . _('There is a problem with how the items on your course page are stored, which prevents blocks from being added or modified.') . '</p>';
+		$body .= '<p><a href="../util/rescuecourse.php?cid=' . $cid . '">' . _('Repair the course page layout') . '</a></p>';
+	}
 
 	$page_sectionlistval = [];//array("none");
 	$page_sectionlistlabel = [];//array("No restriction");
