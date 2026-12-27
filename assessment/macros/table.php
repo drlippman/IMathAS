@@ -128,7 +128,7 @@ function showrecttable($m, $clabel, $rlabel, $opts = '') {
         if (isset($opts['caption'])) {
             $caption = $opts['caption'];
         }
-        if (isset($opts['format'])) {
+        if (isset($opts['align'])) {
             $format = $opts['align'];
         }
         if (isset($opts['tablealign'])) {
