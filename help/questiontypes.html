@@ -925,11 +925,21 @@ $answers = intervalstodraw("(-2,3]")
 <dt>$grid = "xmin,xmax,ymin,ymax,xscl,yscl,imagewidth,imageheight" </dt>
 	<dd>Defines the grid to be drawn on.  Defaults to "-5,5,-5,5,1,1,300,300".  You can set all or just some of the
 	    values.  For example, to just set the window, you could use "0,10,0,10"<br/>
-	    If using $answerformat="numberline", set ymin and ymax to 0.<br/>If desired, you can set separate label and grid
-	    spacing using "xmin,xmax,ymin,ymax,xlabelspacing:xgridspacing,ylabelspacing:ygridspacing,imagewidth,imageheight".  You can specify axis labels using
-	    "xmin,xmax,ymin,ymax,xlabelspacing:xgridspacing:xaxislabel,ylabelspacing:ygridspacing:yaxislabel,imagewidth,imageheight".
-	    To create first quadrant graphs, use "0:-n" (for some value of n) for xmin and/or ymin to only have gridlines and labels
-	    after 0, while still using -n to adjust spacing. </dd>
+	    If using $answerformat="numberline", set ymin and ymax to 0.<br/>
+		To create first quadrant graphs, use "0:-n" (for some value of n) for xmin and/or ymin to only have gridlines and labels
+	    after 0, while still using -n to adjust spacing.<br/>
+		By default xscl and yscl set both label and grid spacing. Special options for xscl/yscl: 
+		<ul>
+			<li>You can set separate label and grid using <code>labelspacing:gridspacing</code></li>
+			<li>You can specify axis labels using <code>labelspacing:gridspacing:axislabel</code></li>
+			<li>You can use fractions or fractions of pi, like <code>pi/2:pi/4</code></li>
+			<li>Set gridspacing to 0 to hide the gridlines</li>
+			<li>Set xscl or yscl to 0 to hide the axis entirely</li>
+			<li>Set xscl to -1 to hide the labels and grid, but show the axis.</li>
+			<li>Set labelspacing to -1 with a nonzero gridspacing to only hide the labels.</li>
+			<li>For "numberline", xscl sets <code>labelspacing:smallticks</code>. Use <code>hbigtick:smallticks</code> (like <code>h2:1</code>) to hide labels.</li>
+		</ul>
+	     </dd>
 <dt>$background = equation or array of equations, using the showplot macro format </dt>
 	<dd>Define a graph to display in the background, to be drawn on top of.  Example:  $background = "x^2,red". 
     <br>You can also set $background a string of <a href="docs/asciisvgref.php">asciisvg</a> commands prefaced with "draw:", like "draw:line([1,1],[3,3]);".  
