@@ -303,13 +303,18 @@ $g = addfractionaxislabels($g, "pi/2")
   <li><strong>size</strong>: Font size for the label.</li>
   <li><strong>alt</strong>: Alt text for the label, replacing the default.</li>
   </ul>
+  In place of color, you can give an array of options, with any of the keys
+  color, loc, angle, size, alt, weight (like "bold"), style (like "italic" or "normal"), and background (a background color for the label).
   </details>
   <details class="example"><summary>Example</summary><pre>$g = showplot("x^2,blue")
 $g = addlabel($g, 1, 1, "A", "red", "above")
-$g = addlabel($g, -2, 4, "(-2,4)", "blue", "left")</pre></details></li>
+$g = addlabel($g, -2, 4, "(-2,4)", "blue", "left")
+$g = addlabel($g, 2, 4, "B", ["color"=>"green", "loc"=>"right", "weight"=>"bold", "style"=>"normal"])</pre></details></li>
 <li><strong>addlabelabs(plot,x,y,label,[color,loc,angle,alt])</strong>: Like addlabel, but x and y are pixel coordinates on the image rather than graph coordinates.
+  In place of color, you can give an array of options, like in addlabel.
   <details class="example"><summary>Example</summary><pre>$g = showplot("x^2,blue")
-$g = addlabelabs($g, 0, 200, "My Graph", "black", "belowright")</pre></details></li>
+$g = addlabelabs($g, 0, 200, "My Graph", "black", "belowright")
+$g = addlabelabs($g, 150, 300, "Title", ["size"=>20, "weight"=>"bold", "loc"=>"below"])</pre></details></li>
 <li><strong>addplotborder(plot,left,[bottom,right,top])</strong>: Changes the pixel border width (default 5) around a plot. Labels show within the border; typically used to add room for axis labels.
   <details class="example"><summary>Example</summary><pre>$g = showplot("x^2,blue", 0, 10, 0, 10)
 $g = addplotborder($g, 30)           // 30px border all sides

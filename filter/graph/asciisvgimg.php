@@ -542,7 +542,34 @@ function AStext($arg) {
 			$angle = floatval($arg[3]);
 		}
 	}
+	// args 4-8 are font style, weight, size, color, background
+	$this->AStextStyled($p,$st,$pos,$angle,is_array($arg) ? array_slice($arg,4) : array());
+}
+
+// draws text, with $sty = [style, weight, size, color, background] overriding
+// the font settings for this text only; style and weight are not drawn here
+function AStextStyled($p,$st,$pos,$angle,$sty) {
+	$given = function($i) use ($sty) {
+		return isset($sty[$i]) && $sty[$i] !== '' && $sty[$i] !== 'null' && $sty[$i] !== 'undefined';
+	};
+	$orig = array($this->fontsize, $this->fontfill, $this->fontbackground);
+	if ($given(2) && is_numeric($sty[2])) {
+		$this->fontsize = floatval($sty[2]);
+	}
+	foreach (array(3=>'fontfill', 4=>'fontbackground') as $i=>$prop) {
+		if ($given($i)) {
+			$c = $sty[$i];
+			if ($c != 'none' && !isset($this->colors[$c])) {
+				$this->addcolor($c);
+			}
+			$this->$prop = $c;
+		}
+	}
+	try {
 	$this->AStextInternal($p,$st,$pos,$angle);
+	} finally {
+		list($this->fontsize, $this->fontfill, $this->fontbackground) = $orig;
+}
 }
 
 function AStextfrac($arg) {
@@ -579,7 +606,8 @@ function AStextAbs($arg) {
 	$pt = $this->splitTop(trim(trim($pt),'[]'));
 		$pt[0] = $this->evalifneeded($pt[0]);
 		$pt[1] = $this->height - $this->evalifneeded($pt[1]);
-	$this->AStextInternal($pt,$st,$pos,$angle);
+	// arg 4 is an id; args 5-9 are font style, weight, size, color, background
+	$this->AStextStyled($pt,$st,$pos,$angle,is_array($arg) ? array_slice($arg,5) : array());
 }
 function AStextInternal($p,$st,$pos,$angle) {
 	/*if (func_num_args()>1) {

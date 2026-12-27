@@ -1219,6 +1219,8 @@ function jsxIntegral (&$board, $param, $ops=array()) {
 			highlight: false,
 			curveLeft: { visible: false },
 			curveRight: { visible: false },
+			baseLeft: { visible: false },
+			baseRight: { visible: false },
 			label: { color:'{$fontcolor}', fontSize: {$fontsize}, useMathJax: true, highlight: false }
 		})";
 		

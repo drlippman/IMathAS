@@ -189,7 +189,7 @@ if (!isset($_SESSION['mathdisp'])) {
 if (isset($_SESSION['graphdisp']) && $_SESSION['graphdisp']==0) {
     echo "<script type=\"text/javascript\">var usingASCIISvg = false;</script>";
 } else {
-	echo "<script src=\"$staticroot/javascript/ASCIIsvg_min.js?v=121926\" type=\"text/javascript\"></script>\n";
+	echo "<script src=\"$staticroot/javascript/ASCIIsvg_min.js?v=1227263eaf42\" type=\"text/javascript\"></script>\n";
 	echo "<script type=\"text/javascript\">var usingASCIISvg = true;</script>";
 }
 
