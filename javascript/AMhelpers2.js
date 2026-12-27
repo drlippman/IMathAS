@@ -3280,9 +3280,13 @@ var qsbEntries = [];
 var qsbListening = false;
 var qsbFlushCounter = 0;
 var qsbLastEnter = 0;
+var qsbLastCsvDownload = 0;
 var qsbMaxInputs = 1000;
 var qsbMaxValue = 200000;
 var qsbMaxUpload = 50 * 1024 * 1024;
+var qsbMaxCsvSize = 10 * 1024 * 1024;
+var qsbCsvPrefix = 'data:text/csv;charset=UTF-8,';
+var qsbCsvHrefRe = /^data:text\/csv;charset=UTF-8,[\w.~%+-]*$/;
 var qsbPaletteDown = 0;
 var qsbViewQueued = false;
 var qsbIdRe = /^(qn|tc|qs)[\w\-]*$/;
@@ -4028,6 +4032,41 @@ function qsbUpload(entry, d) {
   });
 }
 
+// Download a CSV link clicked in the frame. The frame doesn't have
+// allow-downloads, so the page performs the download, enforcing text/csv,
+// a .csv filename, size/rate limits, and user activation.
+function qsbCsvDownload(entry, d) {
+  if (typeof d.name !== 'string' || typeof d.href !== 'string' ||
+    d.href.length > qsbMaxCsvSize || !qsbCsvHrefRe.test(d.href)
+  ) {
+    return;
+  }
+  var now = Date.now();
+  if (now - qsbLastCsvDownload < 500) { return; }
+  if (navigator.userActivation && !navigator.userActivation.isActive) { return; }
+  qsbLastCsvDownload = now;
+  var csvText;
+  try {
+    csvText = decodeURIComponent(d.href.substring(qsbCsvPrefix.length));
+  } catch (e) {
+    return;
+  }
+  var name = d.name.replace(/[/\\:*?"<>|\x00-\x1f]/g, '_').trim().substring(0, 200);
+  if (!/\.csv$/i.test(name)) {
+    name = (name || 'data') + '.csv';
+  }
+  var blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+
 // Enter in an answer box: submit, as initEnterHandler would
 function qsbEnter(entry, d) {
   var now = Date.now();
@@ -4063,6 +4102,8 @@ function qsbOnMessage(e) {
     qsbEnter(entry, d);
   } else if (d.type === 'upload') {
     qsbUpload(entry, d);
+  } else if (d.type === 'csvdownload') {
+    qsbCsvDownload(entry, d);
   } else if (d.type === 'math') {
     qsbMath(entry, d, function (msg) { qsbPost(entry, msg); });
   } else if (d.type === 'mqshow') {

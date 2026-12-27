@@ -32,6 +32,8 @@
 //     {type: 'enter', n}        Enter pressed in an answer box
 //     {type: 'upload', id, f, attach}   upload File f for the essay editor
 //                                       (images, or attachments if attach)
+//     {type: 'csvdownload', name, href} download a CSV data: link
+//                                       (the frame has no allow-downloads)
 //     {type: 'math', id, eqs, css}   render the AsciiMath strings in eqs, for a
 //                               frame loaded without MathJax (mathjaxshim.js);
 //                               css: also send MathJax's stylesheet
@@ -355,8 +357,25 @@
     });
 
     watchInputs();
+    watchCsvDownloads();
     watchSize();
     sync(null);
+  }
+
+  // The frame doesn't have allow-downloads, so clicks on CSV download links
+  // (from csvdownloadlink) are sent to the page to perform the download.
+  function watchCsvDownloads() {
+    qwrap.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[download][href]') : null;
+      if (!a || !qwrap.contains(a)) { return; }
+      var dl = (a.getAttribute('download') || '').trim();
+      var href = (a.getAttribute('href') || '').trim();
+      if (!/\.csv$/i.test(dl) || !/^data:text\/csv;charset=UTF-8,[\w.~%+-]*$/.test(href)) {
+        return;
+      }
+      e.preventDefault();
+      post({ type: 'csvdownload', name: dl, href: href });
+    });
   }
 
   function setDisabled(name, value, state) {
