@@ -22,13 +22,13 @@ require_once( __DIR__ . '/SvgSanitizer.php' );
 use enshrined\svgSanitize\SvgSanitizer;
 
 function sanitizeSvg($fileinfo) {
-	if (preg_match('/\.svg$/', $fileinfo['name'])) {
+	if (preg_match('/\.svg$/i', $fileinfo['name'])) {
 		$sanitizer = new SvgSanitizer();
 		$sanitizer->removeRemoteReferences(true);
 		$dirtySVG = @file_get_contents($fileinfo['tmp_name']);
 		if ($dirtySVG !== false) {
 			$cleanSVG = $sanitizer->sanitize($dirtySVG);
-			file_put_contents($fileinfo['tmp_name'], $cleanSVG);
+			file_put_contents($fileinfo['tmp_name'], $cleanSVG === false ? '' : $cleanSVG);
 		}
 	}
 }

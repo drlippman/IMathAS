@@ -221,9 +221,9 @@ function storeuploadedfile($id,$key,$sec="private") {
 		}
 		if (is_uploaded_file($_FILES[$id]['tmp_name'])) {
 			downsizeimage($_FILES[$id]);
-			if (stripos($_FILES[$id]['name'], '.svg') !== false) {
+			if (stripos($_FILES[$id]['name'], '.svg') !== false || stripos($key, '.svg') !== false) {
 				require_once __DIR__ . '/svg-sanitizer/svgcleaner.php';
-				sanitizeSvg($_FILES[$id]);
+				sanitizeSvg(array('name' => (stripos($key, '.svg') !== false ? $key : $_FILES[$id]['name']), 'tmp_name' => $_FILES[$id]['tmp_name']));
 			}
 			$s3 = new S3($GLOBALS['AWSkey'],$GLOBALS['AWSsecret']);
 			// $_FILES[]['tmp_name'] is not user provided. This is safe.
@@ -238,9 +238,9 @@ function storeuploadedfile($id,$key,$sec="private") {
 	} else {
 		if (is_uploaded_file($_FILES[$id]['tmp_name'])) {
 			downsizeimage($_FILES[$id]);
-			if (strpos($_FILES[$id]['name'], '.svg') !== false) {
+			if (stripos($_FILES[$id]['name'], '.svg') !== false || stripos($key, '.svg') !== false) {
 				require_once __DIR__ . '/svg-sanitizer/svgcleaner.php';
-				sanitizeSvg($_FILES[$id]);
+				sanitizeSvg(array('name' => (stripos($key, '.svg') !== false ? $key : $_FILES[$id]['name']), 'tmp_name' => $_FILES[$id]['tmp_name']));
 			}
 			$base = getlocalstorebase($sec);
 			$dir = $base.dirname($key);
@@ -393,6 +393,13 @@ function downsizeimage($fileinfo) {
 
 function storeuploadedcoursefile($id,$key,$sec="public-read",$overwrite=false) {
 	$key = Sanitize::sanitizeFilePathAndCheckBlacklist($key);
+	if (!is_uploaded_file($_FILES[$id]['tmp_name'])) {
+		return false;
+	}
+	if (stripos($_FILES[$id]['name'], '.svg') !== false || stripos($key, '.svg') !== false) {
+		require_once __DIR__ . '/svg-sanitizer/svgcleaner.php';
+		sanitizeSvg(array('name' => (stripos($key, '.svg') !== false ? $key : $_FILES[$id]['name']), 'tmp_name' => $_FILES[$id]['tmp_name']));
+	}
 	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
 		if ($sec=="public" || $sec=="public-read") {
 			$sec = "public-read";
@@ -489,6 +496,10 @@ function addfilehashsuffix($filename, $filepath) {
  * @return string|false  stored filename
  */
 function storeqimagewithreuse($tmp, $name, $sec = 'public-read', $move = false) {
+	if (preg_match('/\.svg$/i', $name)) {
+		require_once __DIR__ . '/svg-sanitizer/svgcleaner.php';
+		sanitizeSvg(array('name' => $name, 'tmp_name' => $tmp));
+	}
 	$name = addfilehashsuffix($name, $tmp);
 	$md5 = @md5_file($tmp);
 	$dot = strrpos($name, '.');
