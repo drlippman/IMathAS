@@ -27,10 +27,7 @@
 }
 @font-face {
   font-family: Symbola;
-  /*
-  src: url(fonts/Symbola-basic.eot);
-  */
-  src: local('Symbola Regular'), local('Symbola'), url(fonts/Symbola-subset.woff2) format('woff2'), url(fonts/Symbola-subset.woff) format('woff'), url(fonts/Symbola-subset.ttf) format('truetype');  
+  src: local('Symbola Regular'), local('Symbola'), url(fonts/Symbola-subset.woff2) format('woff2'), url(fonts/Symbola-subset.woff) format('woff'), url(fonts/Symbola-subset.ttf) format('truetype');
 }
 .mq-editable-field {
   display: -moz-inline-box;
@@ -157,6 +154,7 @@
   line-height: 1;
   display: -moz-inline-box;
   display: inline-block;
+  --mq-invisbrack-width: 0px;
 }
 .mq-math-mode .mq-non-leaf,
 .mq-math-mode .mq-scaled {
@@ -309,6 +307,17 @@
   margin-right: -0.6em;
   margin-left: 0.2em;
   min-width: 0.5em;
+}
+.mq-math-mode .mq-invisbrack {
+  display: none;
+}
+.mq-math-mode.mq-editable-field,
+.mq-math-mode .mq-editable-field {
+  --mq-invisbrack-width: 0.55em;
+}
+.mq-math-mode.mq-editable-field .mq-invisbrack,
+.mq-math-mode .mq-editable-field .mq-invisbrack {
+  display: block;
 }
 .mq-math-mode .mq-ghost svg {
   opacity: 0.2;
