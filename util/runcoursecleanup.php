@@ -39,7 +39,6 @@ ini_set("max_execution_time", "300");
 
 
 require_once "../init_without_validate.php";
-require_once "../includes/AWSSNSutil.php";
 require_once "../includes/unenroll.php";
 require_once "../includes/delcourse.php";
 
@@ -56,6 +55,7 @@ if (php_sapi_name() == "cli") {
 $userid = 0; // need userid for TeacherAuditLog
 
 if (isset($_SERVER['HTTP_X_AMZ_SNS_MESSAGE_TYPE'])) {
+	require_once "../includes/AWSSNSutil.php";
 	respondOK(); //send 200 response now
 }
 

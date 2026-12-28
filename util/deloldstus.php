@@ -10,7 +10,6 @@ ini_set("max_execution_time", "300");
 
 require_once "../init_without_validate.php";
 require_once "../includes/unenroll.php";
-require_once "../includes/AWSSNSutil.php";
 require_once "../includes/filehandler.php";
 
 if (php_sapi_name() == "cli") {
@@ -22,6 +21,8 @@ if (php_sapi_name() == "cli") {
 	echo 'No authcode or invalid authcode provided';
 	exit;
 }
+
+require_once "../includes/AWSSNSutil.php";
 
 $userid = 0;
 

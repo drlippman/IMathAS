@@ -7,9 +7,25 @@ if (isset($_SERVER['HTTP_X_AMZ_SNS_MESSAGE_TYPE'])
 	//this is a subscript confirmation request.  Need to reply to it.
 	
 	$msg = json_decode(trim(file_get_contents("php://input")), true);
-	if ($msg !== null && isset($msg['SubscribeURL'])) {
-		//call subscription URL to confirm
-		$res = file_get_contents(Sanitize::url($msg['SubscribeURL']));
+	if ($msg !== null && isset($msg['SubscribeURL']) && is_string($msg['SubscribeURL'])) {
+		$url = Sanitize::url($msg['SubscribeURL']);
+		$parts = parse_url($url);
+		if ($parts !== false
+			&& isset($parts['scheme'], $parts['host'])
+			&& strtolower($parts['scheme']) === 'https'
+			&& empty($parts['user']) && empty($parts['pass'])
+			&& (!isset($parts['port']) || $parts['port'] == 443)
+			&& preg_match('/^sns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?$/i', $parts['host'])
+		) {
+			//call subscription URL to confirm
+			$ctx = stream_context_create([
+				'http' => [
+					'timeout' => 10,
+					'follow_location' => 0,
+				]
+			]);
+			$res = file_get_contents($url, false, $ctx);
+		}
 		exit;
 	}
 }
