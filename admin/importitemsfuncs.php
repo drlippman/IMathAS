@@ -839,16 +839,13 @@ private static function getRemoteImageMd5($url) {
  * @return array|false  array($tmpPath, $ext) or false on failure
  */
 private static function downloadQuestionImage($url) {
+	require_once __DIR__ . '/../includes/filehandler.php';
+	if (!is_safe_outbound_url($url)) {
+		return false;
+	}
 	$u = parse_url($url);
-	if ($u === false || empty($u['host']) || isset($u['user']) || isset($u['pass'])) {
-		return false;
-	}
-	$scheme = strtolower($u['scheme'] ?? '');
-	if ($scheme !== 'http' && $scheme !== 'https') {
-		return false;
-	}
 	$maxBytes = 20 * 1024 * 1024;
-	$ctx = stream_context_create(array('http' => array('timeout' => 30)));
+	$ctx = stream_context_create(array('http' => array('timeout' => 30, 'follow_location' => 0)));
 	$data = @file_get_contents($url, false, $ctx, 0, $maxBytes + 1);
 	if ($data === false || strlen($data) === 0 || strlen($data) > $maxBytes) {
 		return false;

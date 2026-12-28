@@ -75,10 +75,13 @@ function replaceintemplate($template, $rep) {
 $filecnt = 0;
 function addbbfile($courseid, $url, $fileaction, &$files, &$crs) {
 	global $newdir,$bbtemplates,$filecnt;
-	$filename = basename(parse_url($url, PHP_URL_PATH));
+	if (!is_safe_outbound_url($url)) {
+		return;
+	}
+	$filename = basename(parse_url($url, PHP_URL_PATH) ?? '');
 	$pathinfo = pathinfo($filename);
-	$basename = Sanitize::simpleString($pathinfo['filename']);
-	$extension = Sanitize::simpleString($pathinfo['extension']);
+	$basename = Sanitize::simpleString($pathinfo['filename'] ?? '');
+	$extension = Sanitize::simpleString($pathinfo['extension'] ?? '');
 	$bbnow = bbdate(time());
 	if ($basename != '') {
 		$fileitemid = '_10'.leftpad($filecnt).'_1';
@@ -90,8 +93,12 @@ function addbbfile($courseid, $url, $fileaction, &$files, &$crs) {
 		if (!is_dir($newdir.'/csfiles/home_dir')) {
 			mkdir($newdir.'/csfiles/home_dir');
 		}
-		copy($url, $newdir.'/csfiles/home_dir/'.$basename.'__xid-'.$fileid.'.'.$extension);
-		$filesize = filesize($newdir.'/csfiles/home_dir/'.$basename.'__xid-'.$fileid.'.'.$extension);
+		$ctx = stream_context_create(array('http' => array('timeout' => 30, 'follow_location' => 0)));
+		$dest = $newdir.'/csfiles/home_dir/'.$basename.'__xid-'.$fileid.'.'.$extension;
+		if (@copy($url, $dest, $ctx) === false) {
+			return;
+		}
+		$filesize = filesize($dest);
 
 		//add to files array for inclusion in basicitem
 		$files[] = replaceintemplate($bbtemplates['file'], array(

@@ -160,9 +160,63 @@ function getgraphfileurl($key) {
 	}
 }
 
+/**
+ * Validate an outbound HTTP(S) URL against SSRF.
+ * Requires http(s) on port 80/443, no embedded credentials,
+ * and all resolved DNS A/AAAA IPs must be public (non-private, non-reserved).
+ */
+function is_safe_outbound_url($url) {
+	if (!is_string($url) || trim($url) === '') {
+		return false;
+	}
+	$u = parse_url(trim($url));
+	if ($u === false || empty($u['host']) || isset($u['user']) || isset($u['pass'])) {
+		return false;
+	}
+	$scheme = strtolower($u['scheme'] ?? '');
+	if ($scheme !== 'http' && $scheme !== 'https') {
+		return false;
+	}
+	$port = $u['port'] ?? ($scheme === 'https' ? 443 : 80);
+	if ($port != 80 && $port != 443) {
+		return false;
+	}
+	$host = trim($u['host'], '[]');
+	$ips = array();
+	if (filter_var($host, FILTER_VALIDATE_IP)) {
+		$ips[] = $host;
+	} else {
+		$records = @dns_get_record($host, DNS_A | DNS_AAAA);
+		if (is_array($records)) {
+			foreach ($records as $rec) {
+				if (!empty($rec['ip'])) {
+					$ips[] = $rec['ip'];
+				} else if (!empty($rec['ipv6'])) {
+					$ips[] = $rec['ipv6'];
+				}
+			}
+		}
+		if (empty($ips)) {
+			$resolved = @gethostbynamel($host);
+			if (is_array($resolved)) {
+				$ips = $resolved;
+			}
+		}
+	}
+	if (empty($ips)) {
+		return false;
+	}
+	foreach ($ips as $ip) {
+		if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+			return false;
+		}
+	}
+	return true;
+}
+
 //copies file at URL
 function rehostfile($url, $keydir, $sec="public", $prependToFilename="") {
-	if (substr($url,0,4)!=='http') {return false;}
+	if (!is_safe_outbound_url($url)) {return false;}
 
 	$tmpdir = __dir__.'/../admin/import/tmp';
 	if (!is_dir($tmpdir)) {
@@ -170,12 +224,17 @@ function rehostfile($url, $keydir, $sec="public", $prependToFilename="") {
 	}
 	//TODO: $url = Sanitize::url($url);
 	$parseurl = parse_url($url);
-	$fn =  Sanitize::sanitizeFilenameAndCheckBlacklist($prependToFilename.basename($parseurl['path']));
+	$fn =  Sanitize::sanitizeFilenameAndCheckBlacklist($prependToFilename.basename($parseurl['path'] ?? ''));
+	$ctx = stream_context_create(array('http' => array('timeout' => 30, 'follow_location' => 0)));
 	if (getfilehandlertype('filehandlertypecfiles') == 's3') {
-		$copyres = @copy($url, $tmpdir.'/'.$fn);
+		$copyres = @copy($url, $tmpdir.'/'.$fn, $ctx);
         if ($copyres === false) {
             return false;
         }
+		if (preg_match('/\.svg$/i', $fn)) {
+			require_once __DIR__ . '/svg-sanitizer/svgcleaner.php';
+			sanitizeSvg(array('name' => $fn, 'tmp_name' => $tmpdir.'/'.$fn));
+		}
 		if ($sec=="public" || $sec=="public-read") {
 			$sec = "public-read";
 		} else {
@@ -203,10 +262,14 @@ function rehostfile($url, $keydir, $sec="public", $prependToFilename="") {
 		if (!is_dir($dir)) {
 			mkdir_recursive($dir);
 		}
-		$copyres = @copy($url, $dir.'/'.$fn);
+		$copyres = @copy($url, $dir.'/'.$fn, $ctx);
         if ($copyres === false) {
             return false;
         }
+		if (preg_match('/\.svg$/i', $fn)) {
+			require_once __DIR__ . '/svg-sanitizer/svgcleaner.php';
+			sanitizeSvg(array('name' => $fn, 'tmp_name' => $dir.'/'.$fn));
+		}
 		return $fn;
 	}
 }
