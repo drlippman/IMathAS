@@ -807,14 +807,14 @@ export const actions = {
     // clear autosave queue
     store.autosaveQueue = {};
   },
-  submitAutosave (async) {
+  submitAutosave (async, force) {
     store.somethingDirty = false;
     this.clearAutosaveTimer();
-    if (Object.keys(store.autosaveQueue).length === 0) {
+    if (!force && Object.keys(store.autosaveQueue).length === 0) {
       return;
     }
     if (store.inTransit) {
-      window.setTimeout(() => this.submitAutosave(async), 20);
+      window.setTimeout(() => this.submitAutosave(async, force), 20);
       return;
     }
     store.inTransit = true;
@@ -830,6 +830,9 @@ export const actions = {
     }
     if (store.assessInfo.preview_all) {
       data.append('preview_all', true);
+    }
+    if (force) {
+      data.append('reload_latepassdata', true);
     }
     if (async === false && navigator.sendBeacon) {
       navigator.sendBeacon(
@@ -1550,14 +1553,16 @@ export const actions = {
       store.enableMQ = data.enableMQ;
     }
     if (data.hasOwnProperty('enddate_in') && data.enddate_in > 0 &&
-      timelimitTimer === null &&
-      data.enddate_in < 20 * 24 * 60 * 60 // over 20 days causes int overlow
+      timelimitTimer === null
     ) {
       window.clearTimeout(enddateTimer);
-      const now = new Date().getTime();
-      const dueat = data.enddate_in * 1000;
-      data.enddate_local = now + dueat;
-      enddateTimer = setTimeout(() => { this.handleDueDate(); }, dueat);
+      store.show_enddate_dialog = false;
+      if (data.enddate_in < 20 * 24 * 60 * 60) { // over 20 days causes int overlow
+        const now = new Date().getTime();
+        const dueat = data.enddate_in * 1000;
+        data.enddate_local = now + dueat;
+        enddateTimer = setTimeout(() => { this.handleDueDate(); }, dueat);
+      }
     }
     if (data.hasOwnProperty('showwork_cutoff_in')) {
       window.clearTimeout(showworkTimer);
@@ -1580,6 +1585,8 @@ export const actions = {
           store.timelimit_restricted = 1;
         } else if (data.timelimit_grace === data.enddate) {
           store.timelimit_restricted = 2;
+        } else {
+          store.timelimit_restricted = 0;
         }
       }
       const expires = data.timelimit_expiresin * 1000;

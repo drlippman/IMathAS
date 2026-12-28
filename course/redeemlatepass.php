@@ -21,6 +21,11 @@
 	} else {
 		$from = 'default';
 	}
+	$embed = !empty($_REQUEST['embed']);
+	if ($embed) {
+		$flexwidth = true;
+		$nologo = true;
+	}
 
 	$now = time();
 
@@ -28,17 +33,19 @@
 
 	if (isset($_GET['undo'])) {
 		require_once "../header.php";
-		echo "<div class=breadcrumb>";
-		if ($from != 'ltitimelimit') {
-			echo "$breadcrumbbase ";
+		if (!$embed) {
+			echo "<div class=breadcrumb>";
+			if ($from != 'ltitimelimit') {
+				echo "$breadcrumbbase ";
+			}
+			if ($cid>0 && (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
+				echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+			}
+			if ($from == 'gb') {
+				echo ' <a href="gradebook.php?cid='.$cid.'">'._('Gradebook').'</a> &gt; ';
+			}
+			echo "Un-use LatePass</div>";
 		}
-		if ($cid>0 && (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
-			echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
-		}
-		if ($from == 'gb') {
-			echo ' <a href="gradebook.php?cid='.$cid.'">'._('Gradebook').'</a> &gt; ';
-		}
-		echo "Un-use LatePass</div>";
 		$stm = $DBH->prepare("SELECT enddate,islatepass FROM imas_exceptions WHERE userid=:userid AND assessmentid=:assessmentid AND itemtype='A' AND assessmentid IN (SELECT id FROM imas_assessments WHERE id=:aid2 AND courseid=:cid)");
 		$stm->execute(array(':userid'=>$userid, ':assessmentid'=>$aid, ':aid2'=>$aid, ':cid'=>$cid));
 		$row = $stm->fetch(PDO::FETCH_ASSOC);
@@ -84,10 +91,14 @@
 			}
 		}
 
-		if ($from=='ltitimelimit') {
+		if ($embed) {
+			echo "<p><input type=button value=\"Continue\" class=\"primary\" onclick=\"parent.GB_hide()\"/></p>";
+		} else if ($from=='ltitimelimit') {
 			echo "<p><a href=\"../bltilaunch.php?accessibility=ask'\">Continue</a></p>";
 		} else if ($from=='gb') {
 			echo "<p><a href=\"gradebook.php?cid=$cid\">Continue</a></p>";
+		} else if ($from=='assess2') {
+			echo "<p><a href=\"../assess2/?cid=$cid&aid=$aid\">Continue</a></p>";
 		} else if ((!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
 			echo "<p><a href=\"course.php?cid=$cid\">Continue</a></p>";
 		} else {
@@ -172,10 +183,18 @@
 				}
 			}
 		}
-		if ($from=='ltitimelimit') {
+		if ($embed) {
+			echo '<!DOCTYPE html><html><body><script type="text/javascript">';
+			echo 'if (parent.redeemLatePassCallback) { parent.redeemLatePassCallback(); }';
+			echo 'parent.GB_hide();';
+			echo '</script></body></html>';
+			exit;
+		} else if ($from=='ltitimelimit') {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/bltilaunch.php?accessibility=ask" . "&r=" . Sanitize::randomQueryStringParam());
 		} else if ($from=='gb') {
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/gradebook.php?cid=$cid" . "&r=" . Sanitize::randomQueryStringParam());
+		} else if ($from=='assess2') {
+			header('Location: ' . $GLOBALS['basesiteurl'] . "/assess2/?cid=$cid&aid=$aid" . "&r=" . Sanitize::randomQueryStringParam());
 		} else if ((!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
 			$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid$btf" . "&r=" . Sanitize::randomQueryStringParam());
@@ -186,17 +205,19 @@
 		}
 	} else {
 		require_once "../header.php";
-		echo "<div class=breadcrumb>";
-		if ($from != 'ltitimelimit') {
-			echo "$breadcrumbbase ";
+		if (!$embed) {
+			echo "<div class=breadcrumb>";
+			if ($from != 'ltitimelimit') {
+				echo "$breadcrumbbase ";
+			}
+			if ($cid>0 && (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
+				echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
+			}
+			if ($from == 'gb') {
+				echo ' <a href="gradebook.php?cid='.$cid.'">'._('Gradebook').'</a> &gt; ';
+			}
+			echo "Redeem LatePass</div>\n";
 		}
-		if ($cid>0 && (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
-			echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
-		}
-		if ($from == 'gb') {
-			echo ' <a href="gradebook.php?cid='.$cid.'">'._('Gradebook').'</a> &gt; ';
-		}
-		echo "Redeem LatePass</div>\n";
 		//$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\"> $coursename</a>\n";
 		//$curBreadcrumb .= " Redeem LatePass\n";
 		//echo "<div class=\"breadcrumb\">$curBreadcrumb</div>";
@@ -258,7 +279,7 @@
 		$limitedByCourseEnd = (strtotime("+".($latepasshrs*$LPneeded)." hours", $thised) > $courseenddate && ($LPcutoff==0 || $LPcutoff>$courseenddate));
 		$limitedByLPcutoff = ($LPcutoff>0 && strtotime("+".($latepasshrs*$LPneeded)." hours", $thised) > $LPcutoff && $LPcutoff<$courseenddate);
 
-		$timelimitstatus = $exceptionfuncs->getTimelimitStatus($aid, $aVer);
+		$timelimitstatus = $exceptionfuncs->getTimelimitStatus($aid, $aVer, $thised);
 
 		$penaltyNotice = '';
 		$hasOverride = ($overridepenalty !== null && $overridepenalty > 0);
@@ -289,9 +310,12 @@
 
 		if ($latepasses==0) { //shouldn't get here if 0
 			echo "<p>You have no late passes remaining.</p>";
+			if ($embed) {
+				echo "<p><input type=button value=\"Close\" class=\"secondarybtn\" onclick=\"parent.GB_hide()\"/></p>";
+			}
 		} else if ($canuselatepass) {
 			echo '<div id="headerredeemlatepass" class="pagetitle"><h1>Redeem LatePass</h1></div>';
-			echo "<form method=post action=\"redeemlatepass.php?cid=$cid&aid=$aid\">";
+			echo "<form method=post action=\"redeemlatepass.php?cid=$cid&aid=$aid".($embed ? '&embed=true' : '')."\">";
 			if ($allowlate%10>1) {
 			    echo '<p>You may use up to '.Sanitize::onlyInt($allowlate%10-1-$usedlatepasses).' more LatePass(es) on this assessment.</p>';
 			}
@@ -326,8 +350,12 @@
 				}
 				echo "<p>Are you sure you want to redeem $LPneeded LatePasses?</p>";
 			}
-			if ($timelimitstatus=='started') {
-				echo '<p class="noticetext">'._('Reminder: You have already started this assessment, and it has a time limit.  Using a LatePass does <b>not</b> extend or pause the time limit, only the due date.').'</p>';
+			if ($timelimitstatus=='started' || $timelimitstatus=='started_restricted') {
+				echo '<p class="noticetext">'._('Reminder: You have already started this assessment, and it has a time limit.  Using a LatePass does <b>not</b> extend or pause the time limit, only the due date.');
+				if ($timelimitstatus=='started_restricted') {
+					echo ' '._('However, because your time limit was being restricted by the due date, using a LatePass will remove the due-date restriction on the time limit.');
+				}
+				echo '</p>';
 			} else if ($timelimitstatus=='expired') {
 				echo '<p class="noticetext">'._('Your time limit has expired on this assessment.  Using a LatePass does <b>not</b> extend the time limit, so there is no reason to use a LatePass.').'</p>';
 			} else if ($timelimitstatus=='outofattempts') {
@@ -338,10 +366,14 @@
 			if ($timelimitstatus!='expired') {
 				echo "<input type=submit class=\"primary\" value=\"Yes, Redeem LatePass(es)\"/>";
 			}
-			if ($from=='ltitimelimit') {
+			if ($embed) {
+				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"parent.GB_hide()\"/>";
+			} else if ($from=='ltitimelimit') {
 				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='../bltilaunch.php?accessibility=ask'\"/>";
 			} else if ($from=='gb') {
 				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='gradebook.php?cid=$cid'\"/>";
+			} else if ($from=='assess2') {
+				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='../assess2/?cid=$cid&aid=$aid'\"/>";
 			} else if ((!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
 				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='course.php?cid=$cid'\"/>";
 			} else if (isset($_SESSION['ltiitemver']) && $_SESSION['ltiitemver'] > 1) {
@@ -352,6 +384,9 @@
 			echo "</p></form>";
 		} else {
 			echo "<p>You are not allowed to use additional latepasses on this assessment.</p>";
+			if ($embed) {
+				echo "<p><input type=button value=\"Close\" class=\"secondarybtn\" onclick=\"parent.GB_hide()\"/></p>";
+			}
 		}
 		require_once "../footer.php";
 	}

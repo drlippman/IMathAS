@@ -1,767 +1,767 @@
-System.register([],function(e,t){var n,r,i,a,o,s,c,l,u,d,f,p,m,h,g,_,v,y,b,x,S,C,w,T,E,ee,te,ne,re,ie,D,ae,oe,O,se,k,ce,le,ue,de,fe,pe,me,he,ge,_e,et,tt,A,nt,rt,j,it,M,at,ot,st,ct,lt,ut,dt,ft,pt,mt,ht,gt,_t,en,tn,nn,rn,an,on,sn,cn,ln,un,dn,fn,pn,mn,hn,gn,_n,er,tr,nr,rr,N,ir,ar,or,sr,cr,lr,ur,P,dr,fr,pr,mr,hr,gr,_r,ei,F,ti,ni,ri,ii,ai,oi,si,ci,li,ui,di,I,fi,L,pi,mi,hi,gi,_i,ea,ta,na,ra,ia,aa,oa,sa,ca,la,ua,da,fa,pa,ma,ha,ga,_a,eo,to,no,ro,io,ao,oo,so,co,lo,uo,fo,po,mo,ho,go,_o,es,R,ts,ns,z,rs,B,is,as,V,os,ss,cs,H,ls,us,U,ds,fs,ps,ms,hs,gs,_s,ec,tc,nc,rc,ic,ac,oc,sc,cc,lc,uc,dc,fc,pc,mc,hc,gc,_c,el,tl,nl,rl,il,al,ol,sl,cl,ll,ul,dl,fl,pl,ml,hl,gl,_l,eu,tu,nu,ru,iu,au,W,ou,su,cu,lu,uu,du,fu,pu,mu,hu,gu,_u,ed,td,nd,rd,id,ad,od,sd,cd,ld,ud,dd,fd,pd,md,hd,gd,_d,ef,tf,nf,rf,af,of,sf,cf,lf,uf,df,ff,pf,mf,hf,gf,_f,ep,tp,np,rp,ip,ap,op,sp,cp,lp,up,dp,fp,pp,mp,hp,G,gp,_p,em,tm,nm,rm,im,am,om,sm,cm,lm,um,dm,fm,pm,mm,hm,gm,_m,eh,th,nh,rh,ih,ah,oh,sh,ch,lh,uh,dh,fh,ph,mh,hh,gh,_h,eg,tg,ng,rg,ig,ag,og,sg,cg,lg;function ug(e){let t=Object.create(null);for(let n of e.split(`,`))t[n]=1;return e=>e in t}function dg(e){if(m(e)){let t={};for(let n=0;n<e.length;n++){let r=e[n],i=y(r)?fg(r):dg(r);if(i)for(let e in i)t[e]=i[e]}return t}if(y(e)||x(e))return e}function fg(e){let t={};return e.replace(ge,e=>e.startsWith(`/*`)?``:e).split(me).forEach(e=>{if(e){let n=e.split(he);n.length>1&&(t[n[0].trim()]=n[1].trim())}}),t}function pg(e){let t=``;if(y(e))t=e;else if(m(e))for(let n=0;n<e.length;n++){let r=pg(e[n]);r&&(t+=r+` `)}else if(x(e))for(let n in e)e[n]&&(t+=n+` `);return t.trim()}function mg(e){return!!e||e===``}function hg(e,t,n){if(e.length!==t.length)return!1;let r=!0;for(let i=0;r&&i<e.length;i++)r=t_(e[i],t[i],n);return r}function gg(e,t,n){if(e.size!==t.size)return!1;let r=Array.from(t),i=new Uint8Array(r.length);for(let t of e){let e=-1;for(let a=0;a<r.length;a++)if(!i[a]&&t_(t,r[a],n)){e=a;break}if(e<0)return!1;i[e]=1}return!0}function _g(e,t,n){let r=h(e),i=h(t);if(r||i||(r=g(e),i=g(t),r||i))return r&&i?gg(e,t,n):!1;if(Object.keys(e).length!==Object.keys(t).length)return!1;for(let r in e){let i=p(e,r),a=p(t,r);if(i&&!a||!i&&a||!t_(e[r],t[r],n))return!1}return r_(e)===r_(t)}function e_(e,t,n,r){n||(n=[new Map,new Map]);let[i,a]=n;if(i.has(e)||a.has(t))return i.get(e)===t&&a.get(t)===e;i.set(e,t),a.set(t,e);let o=r(e,t,n);return i.delete(e),a.delete(t),o}function t_(e,t,n){if(e===t)return!0;let r=_(e),i=_(t);return r||i?r&&i?e.getTime()===t.getTime():!1:(r=b(e),i=b(t),r||i?e===t:(r=m(e),i=m(t),r||i?r&&i?e_(e,t,n,hg):!1:(r=x(e),i=x(t),r||i?!r||!i?!1:e_(e,t,n,_g):String(e)===String(t))))}function n_(e,t){return e.findIndex(e=>t_(e,t))}function r_(e){return Object.getPrototypeOf(e)===null&&e[Symbol.toPrimitive]==null&&typeof e.toString!=`function`&&typeof e.valueOf!=`function`?w(e):String(e)}function i_(){return j}function a_(e,t=!1){j&&(j.active?j.cleanups.push(e):e())}function o_(e,t=!1){e.flags|=8,t?(e.next=lt,lt=e):(e.next=ct,ct=e)}function s_(){st++}function c_(){if(--st>0)return;if(lt){let e=lt;for(lt=void 0;e;){let t=e.next;e.next=void 0,e.flags&=-9,e=t}}let e;for(;ct;){let t=ct;for(ct=void 0;t;){let n=t.next;if(t.next=void 0,t.flags&=-9,t.flags&1)try{t.trigger()}catch(t){e||(e=t)}t=n}}if(e)throw e}function l_(e){for(let t=e.deps;t;t=t.nextDep)t.version=-1,t.prevActiveLink=t.dep.activeLink,t.dep.activeLink=t}function u_(e){let t,n=e.depsTail,r=n;for(;r;){let e=r.prevDep;r.version===-1?(r===n&&(n=e),p_(r),m_(r)):t=r,r.dep.activeLink=r.prevActiveLink,r.prevActiveLink=void 0,r=e}e.deps=t,e.depsTail=n}function d_(e){for(let t=e.deps;t;t=t.nextDep)if(t.dep.version!==t.version||t.dep.computed&&(f_(t.dep.computed)||t.dep.version!==t.version))return!0;return!!e._dirty}function f_(e){if(e.flags&4&&!(e.flags&16)||(e.flags&=-17,e.globalVersion===ft)||(e.globalVersion=ft,!e.isSSR&&e.flags&128&&(!e.deps&&!e._dirty||!d_(e))))return;e.flags|=2;let t=e.dep,n=M,r=ut;M=e,ut=!0;try{l_(e);let n=e.fn(e._value);(t.version===0||k(n,e._value))&&(e.flags|=128,e._value=n,t.version++)}catch(e){throw t.version++,e}finally{M=n,ut=r,u_(e),e.flags&=-3}}function p_(e,t=!1){let{dep:n,prevSub:r,nextSub:i}=e;if(r&&(r.nextSub=i,e.prevSub=void 0),i&&(i.prevSub=r,e.nextSub=void 0),n.subs===e&&(n.subs=r,!r&&n.computed)){n.computed.flags&=-5;for(let e=n.computed.deps;e;e=e.nextDep)p_(e,!0)}!t&&!--n.sc&&n.map&&n.map.delete(n.key)}function m_(e){let{prevDep:t,nextDep:n}=e;t&&(t.nextDep=n,e.prevDep=void 0),n&&(n.prevDep=t,e.nextDep=void 0)}function h_(){dt.push(ut),ut=!1}function g_(){let e=dt.pop();ut=e===void 0||e}function __(e){let{cleanup:t}=e;if(e.cleanup=void 0,t){let e=M;M=void 0;try{t()}finally{M=e}}}function e1(e){if(e.dep.sc++,e.sub.flags&4){let t=e.dep.computed;if(t&&!e.dep.subs){t.flags|=20;for(let e=t.deps;e;e=e.nextDep)e1(e)}let n=e.dep.subs;n!==e&&(e.prevSub=n,n&&(n.nextSub=e)),e.dep.subs=e}}function K(e,t,n){if(ut&&M){let t=ht.get(e);t||ht.set(e,t=new Map);let r=t.get(n);r||(t.set(n,r=new mt),r.map=t,r.key=n),r.track()}}function t1(e,t,n,r,i,a){let o=ht.get(e);if(!o){ft++;return}let s=e=>{e&&e.trigger()};if(s_(),t===`clear`)o.forEach(s);else{let i=m(e),a=i&&ee(n);if(i&&n===`length`){let e=Number(r);o.forEach((t,n)=>{(n===`length`||n===en||!b(n)&&n>=e)&&s(t)})}else switch((n!==void 0||o.has(void 0))&&s(o.get(n)),a&&s(o.get(en)),t){case`add`:i?a&&s(o.get(`length`)):(s(o.get(gt)),h(e)&&s(o.get(_t)));break;case`delete`:i||(s(o.get(gt)),h(e)&&s(o.get(_t)));break;case`set`:h(e)&&s(o.get(gt))}}c_()}function n1(e){let t=J(e);return t===e||(K(t,`iterate`,en),q(e))?t:i0(e)?r0(e)?t.map(e=>ir(N(e))):t.map(ir):t.map(N)}function r1(e){return K(e=J(e),`iterate`,en),e}function i1(e){return i0(e)?r0(e)?tn:ir:N}function a1(e,t,n){let r=r1(e),i=r[t],a=i.call(r);if(r!==e&&!q(e)){if(a[Symbol.toStringTag]===`Array Iterator`){let e=Object.create(Object.getPrototypeOf(a));return e.next=()=>o1(a.next(),n),i!==rn[t]&&Object.defineProperties(e,{return:{get(){let e=a.return;return typeof e==`function`?e.bind(a):e}},throw:{get(){let e=a.throw;return typeof e==`function`?e.bind(a):e}}}),e}a._next=a.next,a.next=()=>o1(a._next(),n)}return a}function o1(e,t){return e.done||(e.value=t(e.value)),e}function s1(e,t,n,r,i,a){let o=r1(e),s=o!==e&&!q(e),c=o[t];if(c!==rn[t]){let t=c.apply(e,a);return s?N(t):t}let l=n;if(o!==e){if(s){let t=i1(e);l=function(r,i){return n.call(this,t(r),i,e)}}else n.length>2&&(l=function(t,r){return n.call(this,t,r,e)})}let u=c.call(o,l,r);return s&&i?i(u):u}function c1(e,t,n,r){let i=r1(e),a=i!==e&&!q(e),o=n,s=!1;if(i!==e){if(a){let t=i1(e);s=r.length===0,o=function(r,i,a){return s&&(s=!1,r=t(r)),n.call(this,r,t(i),a,e)}}else n.length>3&&(o=function(t,r,i){return n.call(this,t,r,i,e)})}let c=i[t](o,...r);return s?i1(e)(c):c}function l1(e,t,n){let r=J(e);K(r,`iterate`,en);let i=r[t](...n);return(i===-1||i===!1)&&a0(n[0])?(n[0]=J(n[0]),r[t](...n)):i}function u1(e,t,n=[]){h_(),s_();let r=J(e)[t].apply(e,n);return c_(),g_(),r}function d1(e){b(e)||(e=String(e));let t=J(this);return K(t,`has`,e),t.hasOwnProperty(e)}function f1(e,t,n){return function(...r){let i=this.__v_raw,a=J(i),o=h(a),s=e===`entries`||e===Symbol.iterator&&o,c=e===`keys`&&o,l=i[e](...r),d=n?pn:t?ir:N;return!t&&K(a,`iterate`,c?_t:gt),u(Object.create(l),{next(){let{value:e,done:t}=l.next();return t?{value:e,done:t}:{value:s?[d(e[0]),d(e[1])]:d(e),done:t}}})}}function p1(e){return function(...t){return e===`delete`?!1:e===`clear`?void 0:this}}function m1(e,t){let n={get(n){let r=this.__v_raw,i=J(r),a=J(n);e||(k(n,a)&&K(i,`get`,n),K(i,`get`,a));let{has:o}=mn(i),s=t?pn:e?ir:N;if(o.call(i,n))return s(r.get(n));if(o.call(i,a))return s(r.get(a));r!==i&&r.get(n)},get size(){let t=this.__v_raw;return!e&&K(J(t),`iterate`,gt),t.size},has(t){let n=this.__v_raw,r=J(n),i=J(t);return e||(k(t,i)&&K(r,`has`,t),K(r,`has`,i)),t===i?n.has(t):n.has(t)||n.has(i)},forEach(n,r){let i=this,a=i.__v_raw,o=J(a),s=t?pn:e?ir:N;return!e&&K(o,`iterate`,gt),a.forEach((e,t)=>n.call(r,s(e),s(t),i))}};return u(n,e?{add:p1(`add`),set:p1(`set`),delete:p1(`delete`),clear:p1(`clear`)}:{add(e){let n=J(this),r=mn(n),i=J(e),a=!t&&!q(e)&&!i0(e)?i:e;return r.has.call(n,a)||k(e,a)&&r.has.call(n,e)||k(i,a)&&r.has.call(n,i)||(n.add(a),t1(n,`add`,a,a)),this},set(e,n){t||q(n)||i0(n)||(n=J(n));let r=J(this),{has:i,get:a}=mn(r),o=i.call(r,e);o||(e=J(e),o=i.call(r,e));let s=a.call(r,e);return r.set(e,n),o?k(n,s)&&t1(r,`set`,e,n,s):t1(r,`add`,e,n),this},delete(e){let t=J(this),{has:n,get:r}=mn(t),i=n.call(t,e);i||(e=J(e),i=n.call(t,e));let a=r?r.call(t,e):void 0,o=t.delete(e);return i&&t1(t,`delete`,e,void 0,a),o},clear(){let e=J(this),t=e.size!==0,n=e.clear();return t&&t1(e,`clear`,void 0,void 0,void 0),n}}),[`keys`,`values`,`entries`,Symbol.iterator].forEach(r=>{n[r]=f1(r,e,t)}),n}function h1(e,t){let n=m1(e,t);return(r,i,a)=>i===`__v_isReactive`?!e:i===`__v_isReadonly`?e:i===`__v_isShallow`?t:i===`__v_raw`?r:Reflect.get(p(n,i)&&i in r?n:r,i,a)}function g1(e){switch(e){case`Object`:case`Array`:return 1;case`Map`:case`Set`:case`WeakMap`:case`WeakSet`:return 2;default:return 0}}function _1(e){return i0(e)?e:n0(e,!1,un,hn,er)}function e0(e){return n0(e,!1,fn,gn,tr)}function t0(e){return n0(e,!0,dn,_n,nr)}function n0(e,t,n,r,i){if(!x(e)||e.__v_raw&&!(t&&e.__v_isReactive)||e.__v_skip||!Object.isExtensible(e))return e;let a=i.get(e);if(a)return a;let o=g1(T(e));if(o===0)return e;let s=new Proxy(e,o===2?r:n);return i.set(e,s),s}function r0(e){return i0(e)?r0(e.__v_raw):!!(e&&e.__v_isReactive)}function i0(e){return!!(e&&e.__v_isReadonly)}function q(e){return!!(e&&e.__v_isShallow)}function a0(e){return e?!!e.__v_raw:!1}function J(e){let t=e&&e.__v_raw;return t?J(t):e}function Y(e){return e?e.__v_isRef===!0:!1}function o0(e){return s0(e,!0)}function s0(e,t){return Y(e)?e:new ar(e,t)}function c0(e){return Y(e)?e.value:e}function l0(e){return r0(e)?e:new Proxy(e,or)}function u0(e,t,n=!1){let r,i;return v(e)?r=e:(r=e.get,i=e.set),new sr(r,i,n)}function d0(e,t=!1,n=ur){if(n){let t=lr.get(n);t||lr.set(n,t=[]),t.push(e)}}function f0(e,t,n=i){let{immediate:r,deep:a,once:s,scheduler:c,augmentJob:l,call:u,onStop:f}=n,p=e=>a?e:q(e)||a===!1||a===0?p0(e,1):p0(e),h,g,_,y,b=!1,x=!1;if(Y(e)?(g=()=>e.value,b=q(e)):r0(e)?(g=()=>p(e),b=!0):m(e)?(x=!0,b=e.some(e=>r0(e)||q(e)),g=()=>e.map(e=>{if(Y(e))return e.value;if(r0(e))return p(e);if(v(e))return u?u(e,2):e()})):g=v(e)?t?u?()=>u(e,2):e:()=>{if(_){h_();try{_()}finally{g_()}}let t=ur;ur=h;try{return u?u(e,3,[y]):e(y)}finally{ur=t}}:o,t&&a){let e=g,t=a===!0?1/0:a;g=()=>p0(e(),x?t+1:t)}let S=i_(),C=()=>{h.stop(),S&&S.active&&d(S.effects,h)},w=!1;if(s&&t){let e=t;t=(...t)=>{w=!0;try{return e(...t)}finally{C()}}}let T=x?Array(e.length).fill(cr):cr,E=e=>{if(!w&&h.flags&1&&(h.dirty||e)){if(t){let n=h.run();if(e||a||b||(x?n.some((e,t)=>k(e,T[t])):k(n,T))){let e=ur;h_();try{_&&_(),ur=h;let e=[n,T===cr?void 0:x&&T[0]===cr?[]:T,y];T=n,u?u(t,3,e):t(...e)}finally{ur=e,g_()}}}else h.run()}};return l&&l(E),h=new ot(g),h.scheduler=c?()=>c(E,!1):E,y=e=>d0(e,!1,h),_=h.onStop=()=>{let e=lr.get(h);if(e){if(u)u(e,4);else for(let t of e)t();lr.delete(h)}},f&&(h.onStop=()=>{_(),f()}),t?r?E(!0):T=h.run():c?c(E.bind(null,!0),!0):h.run(),C.pause=h.pause.bind(h),C.resume=h.resume.bind(h),C.stop=C,C}function p0(e,t=1/0,n){if(t<=0||!x(e)||e.__v_skip||((n=n||new Map).get(e)||0)>=t)return e;if(n.set(e,t),t--,Y(e))p0(e.value,t,n);else if(m(e)){if(r0(e)&&!i0(e)&&!q(e)){let r=J(e);K(r,`iterate`,en);for(let e=0;e<r.length;e++){let i=r[e];p0(Y(i)?i:N(i),t,n)}}else for(let r=0;r<e.length;r++)p0(e[r],t,n)}else if(g(e)||h(e))e.forEach(e=>{p0(e,t,n)});else if(E(e)){for(let r in e)p0(e[r],t,n);let r=J(e);for(let i of Object.getOwnPropertySymbols(r))Object.prototype.propertyIsEnumerable.call(r,i)&&p0(e[i],t,n)}return e}function m0(e,t,n,r){try{return r?e(...r):e()}catch(e){g0(e,t,n)}}function h0(e,t,n,r){if(v(e)){let i=m0(e,t,n,r);return i&&S(i)&&i.catch(e=>{g0(e,t,n,void 0,!0)}),i}if(m(e)){let i=[];for(let a=0;a<e.length;a++)i.push(h0(e[a],t,n,r));return i}}function g0(e,t,n,r=!0,a=!1){let o=t?t.vnode:null,{errorHandler:s,throwUnhandledErrorInProduction:c}=t&&t.appContext.config||i;if(t){let r=t.parent,i=t.proxy,o=`https://vuejs.org/error-reference/#runtime-${n}`;for(;r;){let t=r.ec;if(t&&!r.isUnmounted&&(!a||r.scope.active)){for(let n=0;n<t.length;n++)if(t[n](e,i,o)===!1)return}r=r.parent}if(s){h_(),m0(s,null,10,[e,i,o]),g_();return}}_0(e,n,o,r,c)}function _0(e,t,n,r=!0,i=!1){if(i)throw e;console.error(e)}function ev(e){let t=gr||hr;return e?t.then(this?e.bind(this):e):t}function tv(e){let t=dr+1,n=P.length;for(;t<n;){let r=t+n>>>1,i=P[r],a=ei(i);a<e||a===e&&i.flags&2?t=r+1:n=r}return t}function nv(e){if(!(e.flags&1)){let t=ei(e),n=P[P.length-1];!n||!(e.flags&2)&&t>=ei(n)?P.push(e):P.splice(tv(t),0,e),e.flags|=1,rv()}}function rv(){gr||(gr=hr.then(cv))}function iv(e){if(!m(e))pr&&e.id===-1?pr.splice(mr+1,0,e):e.flags&1||(fr.push(e),e.flags|=1);else for(let t=0;t<e.length;t++)fr.push(e[t]);rv()}function av(e,t,n,r=dr+1){for(;r<P.length;r++){let n=P[r];if(n&&n.flags&2){if(e&&n.id!==e.uid||t!==void 0&&!(n.id>=t))continue;P.splice(r,1),r=e?r-1:dr,n.flags&4&&(n.flags&=-2),n(),n.flags&4||(n.flags&=-2)}}}function ov(e,t,n=0){if(fr.length){let e=fr,r=0;if(t){e=[];for(let i=0;i<fr.length;i++){let a=fr[i];(a.i===void 0?t.has(a):!a.i||a.i.uid<n)?fr[r++]=a:e.push(a)}}let i=[...new Set(e)].sort((e,t)=>ei(e)-ei(t));if(fr.length=r,pr){for(let e=0;e<i.length;e++)pr.push(i[e]);return}for(pr=i,mr=0;mr<pr.length;mr++){let e=pr[mr];e.flags&4&&(e.flags&=-2),e.flags&8||e(),e.flags&=-2}pr=null,mr=0}}function sv(e,t){if(_r){e();return}let n=t===void 0?void 0:new Set(fr);e(),_r=!0;try{av(void 0,t),ov(void 0,n,t)}finally{_r=!1}}function cv(e){try{for(dr=0;dr<P.length;dr++){let e=P[dr];e&&!(e.flags&8)&&(e.flags&4&&(e.flags&=-2),m0(e,e.i,e.i?15:14),e.flags&4||(e.flags&=-2))}}finally{for(;dr<P.length;dr++){let e=P[dr];e&&(e.flags&=-2)}dr=-1,P.length=0,ov(e),gr=null,(P.length||fr.length)&&cv(e)}}function lv(e){let t=F;return F=e,ti=e&&e.type.__scopeId||null,t}function uv(e,t=F,n){if(!t||e._n)return e;let r=(...n)=>{r._d&&_3(-1);let i=lv(t),a=as.length,o;try{o=e(...n)}finally{for(let e=as.length;e>a;e--)g3();lv(i),r._d&&_3(1)}return o};return r._n=!0,r._c=!0,r._d=!0,r}function dv(e,t){if(F===null)return e;let n=tb(F),r=e.dirs||(e.dirs=[]);for(let e=0;e<t.length;e++){let a=t[e],o=a[0],s=a[1],c=a[2],l=a[3]===void 0?i:a[3];o&&(v(o)&&(o={mounted:o,updated:o}),o.deep&&p0(s),r.push({dir:o,instance:n,value:s,oldValue:void 0,arg:c,modifiers:l}))}return e}function fv(e,t,n,r){let i=e;if(r===`beforeMount`)e._mount=e;else if(r===`beforeUpdate`){let n=t&&t._mount;n&&(n._latest=e,e._mount=n)}else if(r===`mounted`){let t=e._latest;e._mount=e._latest=void 0,t&&(i=t,t._mount=void 0)}let a=i.dirs,o=t&&t.dirs;for(let s=0;s<a.length;s++){let c=a[s];o?c.oldValue=o[s].value:r===`mounted`&&c.oldValue!==void 0&&(c=u({},c,{oldValue:void 0}));let l=c.dir[r];l&&(h_(),h0(l,n,8,[e.el,c,i,t]),g_())}}function pv(e,t){if(U){let n=U.provides,r=U.parent&&U.parent.provides;r===n&&(n=U.provides=Object.create(r)),n[e]=t}}function mv(e,t,n=!1){let r=ds();if(r||to){let i=to?to._context.provides:r?r.parent==null||r.ce?r.vnode.appContext&&r.vnode.appContext.provides:r.parent.provides:void 0;if(i&&e in i)return i[e];if(arguments.length>1)return n&&v(t)?t.call(r&&r.proxy):t}}function hv(e,t,n){return gv(e,t,n)}function gv(e,t,n=i){let{immediate:r,deep:a,flush:s,once:c}=n,l=u({},n),d=t&&r||!t&&s!==`post`,f;if(gs){if(s===`sync`){let e=ri();f=e.__watcherHandles||(e.__watcherHandles=[])}else if(!d){let e=()=>{};return e.stop=o,e.resume=o,e.pause=o,e}}let p=U,m;if(p&&i_()!==p.scope){if(p.scope.active){let e=p.scope.run(()=>new it);e.run(()=>a_(()=>Promise.resolve().then(()=>{p=null,m&&(m.i=null)}))),l.onStop=()=>e.stop()}else p=null}l.call=(e,t,n)=>h0(e,p,t,n);let h=!1;s===`post`?l.scheduler=e=>{e.i=p,R(e,p&&p.suspense)}:s!==`sync`&&(h=!0,l.scheduler=(e,t)=>{t?e():nv(e)}),l.augmentJob=e=>{m=e,t&&(e.flags|=4),h&&(e.flags|=2,p&&(e.id=p.uid,e.i=p))};let g=f0(e,t,l);return gs&&(f?f.push(g):d&&g()),g}function _v(e,t,n){let r=this.proxy,i=y(e)?e.includes(`.`)?ey(r,e):()=>r[e]:e.bind(r,r),a;v(t)?a=t:(a=t.handler,n=t);let o=ms(this),s=gv(i,a.bind(r),n);return o(),s}function ey(e,t){let n=t.split(`.`);return()=>{let t=e;for(let e=0;e<n.length&&t;e++)t=t[n[e]];return t}}function ty(e,t,n,{o:{insert:r},m:i},a=2){a===0&&(e.targetStart&&r(e.targetStart,t,n),r(e.targetAnchor,t,n),n=e.targetAnchor);let{el:o,anchor:s,shapeFlag:c,children:l,props:u}=e,d=a===2;if(d&&r(o,t,n),!ii.has(e)&&(!d||si(u))&&c&16)for(let e=0;e<l.length;e++)i(l[e],t,n,2);d&&r(s,t,n)}function ny(e,t,n,r,i,a,{o:{nextSibling:o,parentNode:s,querySelector:c,insert:l,createText:u}},d){function f(e,n){let r=n;for(;r;){if(r&&r.nodeType===8){if(r.data===`teleport start anchor`)t.targetStart=r;else if(r.data===`teleport anchor`){t.targetAnchor=r,e._lpa=t.targetAnchor&&o(t.targetAnchor);break}}r=o(r)}}function p(e,t){t.anchor=d(o(e),t,s(e),n,r,i,a)}let m=t.target=di(t.props,c),h=si(t.props);if(m){let c=m._lpa||m.firstChild;if(t.shapeFlag&16){if(h)f(m,c),p(e,t),t.targetAnchor||iy(m,t,u,l,s(e)===m?e:null);else{t.anchor=o(e),f(m,c);let s=!!t.targetAnchor;s||iy(m,t,u,l),d(s?c&&o(c):null,t,m,n,r,i,a,t.targetAnchor)}}ry(t,h)}else h&&t.shapeFlag&16&&(p(e,t),t.targetStart=e,t.targetAnchor=o(e));return t.anchor&&o(t.anchor)}function ry(e,t){let n=e.ctx;n&&n.ut&&(t?n.ut(e.el,e.anchor):n.ut(e.targetStart,e.targetAnchor))}function iy(e,t,n,r,i=null){let a=t.targetStart=n(``),o=t.targetAnchor=n(``);return a[ai]=o,e&&(r(a,e,i),r(o,e,i)),o}function ay(){let e={isMounted:!1,isLeaving:!1,isUnmounting:!1,leavingVNodes:new Map};return na(()=>{e.isMounted=!0}),aa(()=>{e.isUnmounting=!0}),e}function oy(e){let t=e[0];if(e.length>1){for(let n of e)if(n.type!==B){t=n;break}}return t}function sy(e,t){let{leavingVNodes:n}=e,r=n.get(t.type);return r||(r=Object.create(null),n.set(t.type,r)),r}function cy(e,t,n,r){let{appear:i,mode:a,persisted:o=!1,onBeforeEnter:s,onEnter:c,onAfterEnter:l,onEnterCancelled:u,onBeforeLeave:d,onLeave:f,onAfterLeave:p,onLeaveCancelled:h,onBeforeAppear:g,onAppear:_,onAfterAppear:v,onAppearCancelled:y}=t,b=String(e.key),x=sy(n,e),S=(e,t)=>{e&&h0(e,r,9,t)},C=(e,t)=>{let n=t[1];S(e,t),m(e)?e.every(e=>e.length<=1)&&n():e.length<=1&&n()},w={mode:a,persisted:o,beforeEnter(t){let r=s;if(!n.isMounted){if(i)r=g||s;else return}t[I]&&t[I](!0);let a=x[b];if(a&&r6(e,a)){let e=a.el[I];if(!e){let t=py(a);e=t&&t.el[I]}e&&e()}S(r,[t])},enter(e){if(e[I]){w.delayedLeave&&w.delayedLeave();return}let t=c,r=l,a=u;if(!n.isMounted){if(i)t=_||c,r=v||l,a=y||u;else return}let o=!1;e[fi]=t=>{o||(o=!0,S(t?a:r,[e]),w.delayedLeave&&w.delayedLeave(),e[fi]=void 0)};let s=e[fi].bind(null,!1);t?C(t,[e,s]):s()},leave(t,r){let i=String(e.key);if(t[fi]&&t[fi](!0),n.isUnmounting)return r();S(d,[t]);let a=!1;t[I]=n=>{a||(a=!0,r(),S(n?h:p,[t]),t[I]=void 0,x[i]===e&&delete x[i])};let o=t[I].bind(null,!1);x[i]=e,f?C(f,[t,o]):o()},clone(e){let i=cy(e,t,n,r);return i.afterLeave=()=>{w.afterLeave&&w.afterLeave()},i.delayLeave=(e,t,n)=>{w.delayLeave?w.delayLeave(e,t,n):n()},i.delayedLeave=()=>{w.delayedLeave&&w.delayedLeave()},i}};return w}function ly(e){if(_i(e))return e=a6(e),e.children=null,e}function uy(e){if(!_i(e))return oi(e.type)&&e.children?oy(e.children):e;if(e.component)return e.component.subTree;let{shapeFlag:t,children:n}=e;if(n){if(t&16)return n[0];if(t&32&&v(n.default))return n.default()}}function dy(e,t){if(e.shapeFlag&6&&e.component){e.transition=t;let n=e.component.subTree;dy(oi(n.type)&&uy(n)||n,t)}else if(e.shapeFlag&128){let n=e.suspense;if(n){let e=n.isHydrating?n.pendingBranch:n.activeBranch;e&&dy(e,t.clone(e))}else e.ssContent.transition=t.clone(e.ssContent),e.ssFallback.transition=t.clone(e.ssFallback)}else if(e.transition=t,e.type===z&&m(e.children)){let n=m4(e.children,!1);n&&dy(n,t)}}function fy(e,t=!1,n){let r=[],i=0;for(let a=0;a<e.length;a++){let o=e[a],s=n==null?o.key:String(n)+String(o.key==null?a:o.key);o.type===z?(o.patchFlag&128&&i++,r=r.concat(fy(o.children,t,s))):(t||o.type!==B)&&r.push(s==null?o:a6(o,{key:s}))}if(i>1)for(let e=0;e<r.length;e++)r[e].patchFlag=-2;return r}function py(e){if(e.component)return py(e.component.subTree);if(e.type===z){let t=m(e.children)&&m4(e.children,!1);return t?py(t):void 0}if(e.type!==B)return e}function my(e,t){return v(e)?u({name:e.name},t,{setup:e}):e}function hy(e){e.ids=[e.ids[0]+e.ids[2]+++`-`,0,0]}function gy(e,t){let n;return!!((n=Object.getOwnPropertyDescriptor(e,t))&&!n.configurable)}function _y(e,t,n,r,a=!1){if(m(e)){e.forEach((e,i)=>_y(e,t&&(m(t)?t[i]:t),n,r,a));return}if(gi(r)&&!a){r.shapeFlag&512&&r.type.__asyncResolved&&r.component.subTree.component&&_y(e,t,n,r.component.subTree);return}let o=r.shapeFlag&4?tb(r.component):r.el,c=a?null:o,{i:l,r:u}=e,f=t&&t.r,h=l.refs===i?l.refs={}:l.refs,g=l.setupState,_=J(g),b=g===i?s:e=>!gy(h,e)&&p(_,e),x=(e,t)=>!(t&&gy(h,t));if(f!=null&&f!==u){if(e2(t),y(f))h[f]=null,b(f)&&(g[f]=null);else if(Y(f)){let e=t;x(f,e.k)&&(f.value=null),e.k&&(h[e.k]=null)}}if(v(u))m0(u,l,12,[c,h]);else{let t=y(u),r=Y(u);if(t||r){let i=()=>{if(e.f){let n=t?b(u)?g[u]:h[u]:x(u)||!e.k?u.value:h[e.k];if(a)m(n)&&d(n,o);else if(m(n))n.includes(o)||n.push(o);else if(t)h[u]=[o],b(u)&&(g[u]=h[u]);else{let t=[o];x(u,e.k)&&(u.value=t),e.k&&(h[e.k]=t)}}else t?(h[u]=c,b(u)&&(g[u]=c)):r&&(x(u,e.k)&&(u.value=c),e.k&&(h[e.k]=c))};if(c){let t=()=>{i(),hi.delete(e)};t.id=-1,hi.set(e,t),R(t,n)}else e2(e),i()}}}function e2(e){let t=hi.get(e);t&&(t.flags|=8,hi.delete(e))}function t2(e,t){r2(e,`a`,t)}function n2(e,t){r2(e,`da`,t)}function r2(e,t,n=U){let r=e.__wdc||(e.__wdc=()=>{let t=n;for(;t;){if(t.isDeactivated)return;t=t.parent}return e()});if(a2(t,r,n),n){let e=n.parent;for(;e&&e.parent;)_i(e.parent.vnode)&&i2(r,t,n,e),e=e.parent}}function i2(e,t,n,r){let i=a2(t,e,r,!0),a=a2(`um`,()=>d(r[t],i),n);a.flags=16}function a2(e,t,n=U,r=!1){if(n){let i=n[e]||(n[e]=[]),a=t.__weh||(t.__weh=(...r)=>{h_();let i=ms(n),a=h0(t,n,e,r);return i(),g_(),a});return r?i.unshift(a):i.push(a),a}}function o2(e,t=U){a2(`ec`,e,t)}function s2(e,t){return c2(ua,e,!0,t)||e}function c2(e,t,n=!0,r=!1){let i=F||U;if(i){let n=i.type;if(e===ua){let e=nb(n,!1);if(e&&(e===t||e===D(t)||e===O(D(t))))return n}let a=l2(i[e]||n[e],t)||l2(i.appContext[e],t);return!a&&r?n:a}}function l2(e,t){return e&&(e[t]||e[D(t)]||e[O(D(t))])}function u2(e,t,n,r){let i,a=n&&n[r],o=m(e);if(o||y(e)){let n=o&&r0(e),r=!1,s=!1;n&&(r=!q(e),s=i0(e),e=r1(e)),i=Array(e.length);for(let n=0,o=e.length;n<o;n++)i[n]=t(r?s?ir(N(e[n])):N(e[n]):e[n],n,void 0,a&&a[n])}else if(typeof e==`number`){if(!Number.isInteger(e)||e<0)i=[];else{i=Array(e);for(let n=0;n<e;n++)i[n]=t(n+1,n,void 0,a&&a[n])}}else if(x(e)){if(e[Symbol.iterator])i=Array.from(e,(e,n)=>t(e,n,void 0,a&&a[n]));else{let n=Object.keys(e);i=Array(n.length);for(let r=0,o=n.length;r<o;r++){let o=n[r];i[r]=t(e[o],o,r,a&&a[r])}}}else i=[];return n&&(n[r]=i),i}function d2(e,t,n,r,i,a){if(n==null&&(n={}),F.ce||F.parent&&gi(F.parent)&&F.parent.ce){let e=a!=null&&n.key==null?u({},n,{key:a}):n,i=Object.keys(e).length>0;return t!=="default"&&(e.name=t),Z(),t6(z,null,[H(`slot`,e,r&&r())],i?-2:64)}let o=e[t];o&&o._c&&(o._d=!1);let s=as.length,c;Z();try{let i=o&&f2(o(n)),s=n.key||a||i&&i.key;c=t6(z,{key:(s&&!b(s)?s:`_${t}`)+(!i&&r?`_fb`:``)},i||(r?r():[]),i&&e._===1?64:-2)}catch(e){for(let e=as.length;e>s;e--)g3();throw e}finally{o&&o._c&&(o._d=!0)}return!i&&c.scopeId&&(c.slotScopeIds=[c.scopeId+`-s`]),c}function f2(e){return e.some(e=>!n6(e)||!(e.type===B||e.type===z&&!f2(e.children)))?e:null}function p2(e){return m(e)?e.reduce((e,t)=>(e[t]=null,e),{}):e}function m2(e){let t=e4(e),n=e.proxy,r=e.ctx;ga=!1,t.beforeCreate&&g2(t.beforeCreate,e,`bc`);let{data:i,computed:a,methods:s,watch:c,provide:l,inject:u,created:d,beforeMount:f,mounted:p,beforeUpdate:h,updated:g,activated:_,deactivated:y,beforeDestroy:b,beforeUnmount:S,destroyed:C,unmounted:w,render:T,renderTracked:E,renderTriggered:ee,errorCaptured:te,serverPrefetch:ne,expose:re,inheritAttrs:ie,components:D,directives:ae,filters:oe}=t;if(u&&h2(u,r,null),s)for(let e in s){let t=s[e];v(t)&&(r[e]=t.bind(n))}if(i){let t=i.call(n,n);x(t)&&(e.data=_1(t))}if(ga=!0,a)for(let e in a){let t=a[e],i=v(t)?t.bind(n,n):v(t.get)?t.get.bind(n,n):o,s=!v(t)&&v(t.set)?t.set.bind(n):o,c=rc({get:i,set:s});Object.defineProperty(r,e,{enumerable:!0,configurable:!0,get:()=>c.value,set:e=>c.value=e})}if(c)for(let e in c)_2(c[e],r,n,e);if(l){let e=v(l)?l.call(n):l;Reflect.ownKeys(e).forEach(t=>{pv(t,e[t])})}d&&g2(d,e,`c`);function O(e,t){m(t)?t.forEach(t=>e(t.bind(n))):t&&e(t.bind(n))}if(O(ta,f),O(na,p),O(ra,h),O(ia,g),O(t2,_),O(n2,y),O(o2,te),O(la,E),O(ca,ee),O(aa,S),O(oa,w),O(sa,ne),m(re)){if(re.length){let t=e.exposed||(e.exposed={});re.forEach(e=>{Object.defineProperty(t,e,{get:()=>n[e],set:t=>n[e]=t,enumerable:!0})})}else e.exposed||(e.exposed={})}T&&e.render===o&&(e.render=T),ie!=null&&(e.inheritAttrs=ie),D&&(e.components=D),ae&&(e.directives=ae),ne&&hy(e)}function h2(e,t,n=o){m(e)&&(e=i4(e));for(let n in e){let r=e[n],i;i=x(r)?`default`in r?mv(r.from||n,r.default,!0):mv(r.from||n):mv(r),Y(i)?Object.defineProperty(t,n,{enumerable:!0,configurable:!0,get:()=>i.value,set:e=>i.value=e}):t[n]=i}}function g2(e,t,n){h0(m(e)?e.map(e=>e.bind(t.proxy)):e.bind(t.proxy),t,n)}function _2(e,t,n,r){let i=r.includes(`.`)?ey(n,r):()=>n[r];if(y(e)){let n=t[e];v(n)&&hv(i,n)}else if(v(e))hv(i,e.bind(n));else if(x(e)){if(m(e))e.forEach(e=>_2(e,t,n,r));else{let r=v(e.handler)?e.handler.bind(n):t[e.handler];v(r)&&hv(i,r,e)}}}function e4(e){let t=e.type,{mixins:n,extends:r}=t,{mixins:i,optionsCache:a,config:{optionMergeStrategies:o}}=e.appContext,s=a.get(t),c;return s?c=s:!i.length&&!n&&!r?c=t:(c={},i.length&&i.forEach(e=>t4(c,e,o,!0)),t4(c,t,o)),x(t)&&a.set(t,c),c}function t4(e,t,n,r=!1){let{mixins:i,extends:a}=t;a&&t4(e,a,n,!0),i&&i.forEach(t=>t4(e,t,n,!0));for(let i in t)if(!(r&&i===`expose`)){let r=_a[i]||n&&n[i];e[i]=r?r(e[i],t[i]):t[i]}return e}function n4(e,t){return t?e?function(){return u(v(e)?e.call(this,this):e,v(t)?t.call(this,this):t)}:t:e}function r4(e,t){return a4(i4(e),i4(t))}function i4(e){if(m(e)){let t={};for(let n=0;n<e.length;n++)t[e[n]]=e[n];return t}return e}function X(e,t){return e?[...new Set([].concat(e,t))]:t}function a4(e,t){return e?u(Object.create(null),e,t):t}function o4(e,t){return e?m(e)&&m(t)?[...new Set([...e,...t])]:u(Object.create(null),p2(e),p2(t==null?{}:t)):t}function s4(e,t){if(!e)return t;if(!t)return e;let n=u(Object.create(null),e);for(let r in t)n[r]=X(e[r],t[r]);return n}function c4(){return{app:null,config:{isNativeTag:s,performance:!1,globalProperties:{},optionMergeStrategies:{},errorHandler:void 0,warnHandler:void 0,compilerOptions:{}},mixins:[],components:{},directives:{},provides:Object.create(null),optionsCache:new WeakMap,propsCache:new WeakMap,emitsCache:new WeakMap}}function l4(e,t){return function(n,r=null){v(n)||(n=u({},n)),r!=null&&!x(r)&&(r=null);let i=c4(),a=new WeakSet,o=[],s=!1,c=i.app={_uid:eo++,_component:n,_props:r,_container:null,_context:i,_instance:null,version:ic,get config(){return i.config},set config(e){},use(e,...t){return a.has(e)||(e&&v(e.install)?(a.add(e),e.install(c,...t)):v(e)&&(a.add(e),e(c,...t))),c},mixin(e){return i.mixins.includes(e)||i.mixins.push(e),c},component(e,t){return t?(i.components[e]=t,c):i.components[e]},directive(e,t){return t?(i.directives[e]=t,c):i.directives[e]},mount(a,o,l){if(!s){let u=c._ceVNode||H(n,r);return u.appContext=i,l===!0?l=`svg`:l===!1&&(l=void 0),o&&t?t(u,a):e(u,a,l),s=!0,c._container=a,a.__vue_app__=c,tb(u.component)}},onUnmount(e){o.push(e)},unmount(){s&&(h0(o,c._instance,16),e(null,c._container),delete c._container.__vue_app__)},provide(e,t){return i.provides[e]=t,c},runWithContext(e){let t=to;to=c;try{return e()}finally{to=t}}};return c}}function u4(e,t,...n){if(e.isUnmounted)return;let r=e.vnode.props||i,a=n,o=t.startsWith(`update:`),s=o&&no(r,t.slice(7));s&&(s.trim&&(a=n.map(e=>y(e)?e.trim():e)),s.number&&(a=a.map(ue)));let c,l=r[c=se(t)]||r[c=se(D(t))];!l&&o&&(l=r[c=se(oe(t))]),l&&h0(l,e,6,a);let u=r[c+`Once`];if(u){if(!e.emitted)e.emitted={};else if(e.emitted[c])return;e.emitted[c]=!0,h0(u,e,6,a)}}function d4(e,t,n=!1){let r=n?ro:t.emitsCache,i=r.get(e);if(i!==void 0)return i;let a=e.emits,o={},s=!1;if(!v(e)){let r=e=>{let n=d4(e,t,!0);n&&(s=!0,u(o,n))};!n&&t.mixins.length&&t.mixins.forEach(r),e.extends&&r(e.extends),e.mixins&&e.mixins.forEach(r)}return!a&&!s?(x(e)&&r.set(e,null),null):(m(a)?a.forEach(e=>o[e]=null):u(o,a),x(e)&&r.set(e,o),o)}function f4(e,t){return!e||!c(t)?!1:(t=t.slice(2),t=t===`Once`?t:t.replace(/Once$/,``),p(e,t[0].toLowerCase()+t.slice(1))||p(e,oe(t))||p(e,t))}function p4(e){let{type:t,vnode:n,proxy:r,withProxy:i,propsOptions:[a],slots:o,attrs:s,emit:c,render:u,renderCache:d,props:f,data:p,setupState:m,ctx:h,inheritAttrs:g}=e,_=lv(e),v,y;try{if(n.shapeFlag&4){let e=i||r,t=e;v=c6(u.call(t,e,d,f,m,p,h)),y=s}else{let e=t;v=c6(e.length>1?e(f,{attrs:s,slots:o,emit:c}):e(f,null)),y=t.props?s:io(s)}}catch(t){as.length=0,g0(t,e,1),v=H(B)}let b=v;if(y&&g!==!1){let e=Object.keys(y),{shapeFlag:t}=b;e.length&&t&7&&(a&&e.some(l)&&(y=ao(y,a)),b=a6(b,y,!1,!0))}return n.dirs&&(b=a6(b,null,!1,!0),b.dirs=b.dirs?b.dirs.concat(n.dirs):n.dirs),n.transition&&dy(oi(b.type)&&uy(b)||b,n.transition),v=b,lv(_),v}function m4(e,t=!0){let n;for(let t=0;t<e.length;t++){let r=e[t];if(n6(r)){if(r.type!==B||r.children===`v-if`){if(n)return;n=r}}else return}return n}function h4(e,t,n){let{props:r,children:i,component:a}=e,{props:o,children:s,patchFlag:c}=t,l=a.emitsOptions;if(t.dirs||t.transition)return!0;if(n&&c>=0){if(c&1024)return!0;if(c&16)return r?g4(r,o,l):!!o;if(c&8){let e=t.dynamicProps;for(let t=0;t<e.length;t++){let n=e[t];if(_4(o,r,n)&&!f4(l,n))return!0}}}else return(i||s)&&(!s||!s.$stable)?!0:r===o?!1:r?!o||g4(r,o,l):!!o;return!1}function g4(e,t,n){let r=Object.keys(t);if(r.length!==Object.keys(e).length)return!0;for(let i=0;i<r.length;i++){let a=r[i];if(!p(e,a)||_4(t,e,a)&&!f4(n,a))return!0}return!1}function _4(e,t,n){let r=e[n],i=t[n];return n===`style`&&x(r)&&x(i)?!t_(r,i):r!==i}function e3({vnode:e,parent:t,suspense:n},r){for(;t;){let n=t.subTree;if(n.suspense&&n.suspense.activeBranch===e&&(n.suspense.vnode.el=n.el=r,e=n),n===e)(e=t.vnode).el=r,t=t.parent;else break}n&&n.activeBranch===e&&(n.vnode.el=r)}function t3(e,t,n,r=!1){let i={},a=so();e.propsDefaults=Object.create(null),r3(e,t,i,a);for(let t in e.propsOptions[0])t in i||(i[t]=void 0);e.props=n?r?i:e0(i):e.type.props?i:a,e.attrs=a}function n3(e,t,n,r){let{props:i,attrs:a,vnode:{patchFlag:o}}=e,s=J(i),[c]=e.propsOptions,l=!1;if((r||o>0)&&!(o&16)){if(o&8){let n=e.vnode.dynamicProps;for(let r=0;r<n.length;r++){let o=n[r];if(f4(e.emitsOptions,o))continue;let u=t[o];if(c){if(p(a,o))u!==a[o]&&(a[o]=u,l=!0);else{let t=D(o);i[t]=i3(c,s,t,u,e,!1)}}else u!==a[o]&&(a[o]=u,l=!0)}}}else{r3(e,t,i,a)&&(l=!0);let r;for(let a in s)t&&(p(t,a)||(r=oe(a))!==a&&p(t,r))||(c?n&&(n[a]!==void 0||n[r]!==void 0)&&(i[a]=i3(c,s,a,void 0,e,!0)):delete i[a]);if(a!==s)for(let e in a)t&&p(t,e)||(delete a[e],l=!0)}l&&t1(e.attrs,`set`,``)}function r3(e,t,n,r){let[a,o]=e.propsOptions,s=!1,c;if(t)for(let i in t){if(te(i))continue;let l=t[i],u;a&&p(a,u=D(i))?!o||!o.includes(u)?n[u]=l:(c||(c={}))[u]=l:f4(e.emitsOptions,i)||i in r&&l===r[i]||(r[i]=l,s=!0)}if(o){let t=J(n),r=c||i;for(let i=0;i<o.length;i++){let s=o[i];n[s]=i3(a,t,s,r[s],e,!p(r,s))}}return s}function i3(e,t,n,r,i,a){let o=e[n];if(o!=null){let e=p(o,`default`);if(e&&r===void 0){let e=o.default;if(o.type!==Function&&!o.skipFactory&&v(e)){let{propsDefaults:a}=i;if(n in a)r=a[n];else{let o=ms(i);r=a[n]=e.call(null,t),o()}}else r=e;i.ce&&i.ce._setProp(n,r)}o[0]&&(a&&!e?r=!1:o[1]&&(r===``||r===oe(n))&&(r=!0))}return r}function a3(e,t,n=!1){let r=n?lo:t.propsCache,o=r.get(e);if(o)return o;let s=e.props,c={},l=[],d=!1;if(!v(e)){let r=e=>{d=!0;let[n,r]=a3(e,t,!0);u(c,n),r&&l.push(...r)};!n&&t.mixins.length&&t.mixins.forEach(r),e.extends&&r(e.extends),e.mixins&&e.mixins.forEach(r)}if(!s&&!d)return x(e)&&r.set(e,a),a;if(m(s))for(let e=0;e<s.length;e++){let t=D(s[e]);o3(t)&&(c[t]=i)}else if(s)for(let e in s){let t=D(e);if(o3(t)){let n=s[e],r=c[t]=m(n)||v(n)?{type:n}:u({},n),i=r.type,a=!1,o=!0;if(m(i))for(let e=0;e<i.length;++e){let t=i[e],n=v(t)&&t.name;if(n===`Boolean`){a=!0;break}n===`String`&&(o=!1)}else a=v(i)&&i.name===`Boolean`;r[0]=a,r[1]=o,(a||p(r,`default`))&&l.push(t)}}let f=[c,l];return x(e)&&r.set(e,f),f}function o3(e){return e[0]!==`$`&&!te(e)}function s3(e,t){let n=pe();n.__VUE__=!0;let{insert:r,remove:s,patchProp:c,createElement:l,createText:u,createComment:d,setText:f,setElementText:p,parentNode:m,nextSibling:h,setScopeId:g=o,insertStaticContent:_}=e,v=(e,t,n,r=null,i=null,o=null,s=void 0,c=null,l=!!t.dynamicChildren)=>{if(e===t)return;e&&!r6(e,t)&&(r=tt(e),me(e,i,o,!0),e=null),t.patchFlag===-2&&(l=!1,t.dynamicChildren=null),t.dynamicChildren&&e&&e.dynamicChildren&&e.dynamicChildren.hasOnce&&(t.dynamicChildren===a&&(t.dynamicChildren=[]),t.dynamicChildren.hasOnce=!0);let{type:u,ref:d,shapeFlag:f}=t;switch(u){case rs:y(e,t,n,r);break;case B:b(e,t,n,r);break;case is:e==null&&x(t,n,r,s);break;case z:D(e,t,n,r,i,o,s,c,l);break;default:f&1?w(e,t,n,r,i,o,s,c,l):f&6?ae(e,t,n,r,i,o,s,c,l):(f&64||f&128)&&u.process(e,t,n,r,i,o,s,c,l,nt)}d!=null&&i?_y(d,e&&e.ref,o,t||e,!t):d==null&&e&&e.ref!=null&&_y(e.ref,null,o,e,!0)},y=(e,t,n,i)=>{if(e==null)r(t.el=u(t.children),n,i);else{let n=t.el=e.el;t.children!==e.children&&f(n,t.children)}},b=(e,t,n,i)=>{e==null?r(t.el=d(t.children||``),n,i):t.el=e.el},x=(e,t,n,r)=>{[e.el,e.anchor]=_(e.children,t,n,r,e.el,e.anchor)},S=({el:e,anchor:t},n,i)=>{let a;for(;e&&e!==t;)a=h(e),r(e,n,i),e=a;r(t,n,i)},C=({el:e,anchor:t})=>{let n;for(;e&&e!==t;)n=h(e),s(e),e=n;s(t)},w=(e,t,n,r,i,a,o,s,c)=>{if(t.type===`svg`?o=`svg`:t.type===`math`&&(o=`mathml`),e==null)T(t,n,r,i,a,o,s,c);else{let n=e.el&&e.el._isVueCE?e.el:null;try{n&&n._beginPatch(),ne(e,t,i,a,o,s,c)}finally{n&&n._endPatch()}}},T=(e,t,n,i,a,o,s,u)=>{let d,f,{props:m,shapeFlag:h,transition:g,dirs:_}=e;if(d=e.el=l(e.type,o,m&&m.is,m),h&8?p(d,e.children):h&16&&ee(e.children,d,null,i,a,c3(e,o),s,u),_&&fv(e,null,i,`created`),E(d,e,e.scopeId,s,i),m){for(let e in m)e!==`value`&&!te(e)&&c(d,e,null,m[e],o,i);`value`in m&&c(d,`value`,null,m.value,o),(f=m.onVnodeBeforeMount)&&f6(f,i,e)}_&&fv(e,null,i,`beforeMount`);let v=function(e,t){return(!e||e&&!e.pendingBranch)&&t&&!t.persisted}(a,g);v?g.beforeEnter(d):g&&!g.persisted&&(d[ns]=!0),r(d,t,n),((f=m&&m.onVnodeMounted)||v||_)&&R(()=>{try{f&&f6(f,i,e),v&&g.enter(d),_&&fv(e,null,i,`mounted`)}finally{}},a)},E=(e,t,n,r,i)=>{if(n&&g(e,n),r)for(let t=0;t<r.length;t++)g(e,r[t]);if(i){let n=i.subTree;if(t===n||ts(n.type)&&(n.ssContent===t||n.ssFallback===t)){let t=i.vnode;E(e,t,t.scopeId,t.slotScopeIds,i.parent)}}},ee=(e,t,n,r,i,a,o,s,c=0)=>{for(let l=c;l<e.length;l++){let c=e[l]=s?l6(e[l]):c6(e[l]);v(null,c,t,n,r,i,a,o,s)}},ne=(e,t,n,r,a,o,s)=>{let l=t.el=e.el,{patchFlag:u,dynamicChildren:d,dirs:f}=t;u|=e.patchFlag&16;let m=e.props||i,h=t.props||i,g;if(n&&l3(n,!1),(g=h.onVnodeBeforeUpdate)&&f6(g,n,t,e),f&&fv(t,e,n,`beforeUpdate`),n&&l3(n,!0),d&&(!e.dynamicChildren||e.dynamicChildren.length!==d.length)&&(u=0,s=!1,d=null),(m.innerHTML&&h.innerHTML==null||m.textContent&&h.textContent==null)&&p(l,``),d?re(e.dynamicChildren,d,l,n,r,c3(t,a),o):s||le(e,t,l,null,n,r,c3(t,a),o,!1),u>0){if(u&16)ie(l,m,h,n,a);else if(u&2&&m.class!==h.class&&c(l,`class`,null,h.class,a),u&4&&c(l,`style`,m.style,h.style,a),u&8){let e=t.dynamicProps;for(let t=0;t<e.length;t++){let r=e[t],i=m[r],o=h[r];(o!==i||r===`value`)&&c(l,r,i,o,a,n)}}u&1&&e.children!==t.children&&p(l,t.children)}else!s&&d==null&&ie(l,m,h,n,a);((g=h.onVnodeUpdated)||f)&&R(()=>{g&&f6(g,n,t,e),f&&fv(t,e,n,`updated`)},r)},re=(e,t,n,r,i,a,o)=>{for(let s=0;s<t.length;s++){let c=e[s],l=t[s],u=c.el||m3(c),d=u&&(c.type===z||!r6(c,l)||c.shapeFlag&198)?m(u):n;v(c,l,d,null,r,i,a,o,!0)}},ie=(e,t,n,r,a)=>{if(t!==n){if(t!==i)for(let i in t)!te(i)&&!(i in n)&&c(e,i,t[i],null,a,r);for(let i in n){if(te(i))continue;let o=n[i],s=t[i];o!==s&&i!==`value`&&c(e,i,s,o,a,r)}`value`in n&&c(e,`value`,t.value,n.value,a)}},D=(e,t,n,i,a,o,s,c,l)=>{let d=t.el=e?e.el:u(``),f=t.anchor=e?e.anchor:u(``),{patchFlag:p,dynamicChildren:m,slotScopeIds:h}=t;h&&(c=c?c.concat(h):h),e==null?(r(d,n,i),r(f,n,i),ee(t.children||[],n,f,a,o,s,c,l)):p>0&&p&64&&m&&e.dynamicChildren&&e.dynamicChildren.length===m.length?(re(e.dynamicChildren,m,n,a,o,s,c),(t.key!=null||a&&t===a.subTree)&&u3(e,t,!0)):le(e,t,n,f,a,o,s,c,l)},ae=(e,t,n,r,i,a,o,s,c)=>{t.slotScopeIds=s,e==null?t.shapeFlag&512?i.ctx.activate(t,n,r,o,c):oe(t,n,r,i,a,o,c):O(e,t,c)},oe=(e,t,n,r,i,a,o)=>{let s=e.component=p6(e,r,i);if(_i(e)&&(s.ctx.renderer=nt),h6(s,!1,o),s.asyncDep){if(i&&i.registerDep(s,se,o,a),!e.el){let r=s.subTree=H(B);b(null,r,t,n),e.placeholder=r.el}}else se(s,e,t,n,i,a,o)},O=(e,t,n)=>{let r=t.component=e.component;if(h4(e,t,n)){if(r.asyncDep&&!r.asyncResolved){t.el=e.el,t.placeholder=e.placeholder,k(r,t,n);return}r.next=t,r.update()}else t.el=e.el,t.placeholder=e.placeholder,r.vnode=t},se=(e,t,n,r,i,a,o)=>{let s=()=>{if(e.isMounted){let{next:t,bu:n,u:r,parent:s,vnode:c}=e;{let n=f3(e);if(n){t&&(t.el=c.el,k(e,t,o)),n.asyncDep.then(()=>{let t=()=>{e.job.flags&8||(i&&i.pendingBranch?R(t,i):l())};t.flags=48,R(t,i)});return}}let u=t,d;l3(e,!1),t?(t.el=c.el,k(e,t,o)):t=c,n&&ce(n),(d=t.props&&t.props.onVnodeBeforeUpdate)&&f6(d,s,t,c),l3(e,!0);let f=p4(e),p=e.subTree;e.subTree=f,v(p,f,m(p.el||m3(p)),tt(p),e,i,a),t.el=f.el,u===null&&e3(e,f.el),r&&R(r,i),(d=t.props&&t.props.onVnodeUpdated)&&R(()=>f6(d,s,t,c),i)}else{let o,{el:s,props:c}=t,{bm:l,m:u,parent:d,root:f,type:p}=e,m=gi(t);if(l3(e,!1),l&&ce(l),!m&&(o=c&&c.onVnodeBeforeMount)&&f6(o,d,t),l3(e,!0),s&&j){let t=()=>{e.subTree=p4(e),j(s,e.subTree,e,i,null)};m&&p.__asyncHydrate?p.__asyncHydrate(s,e,t):t()}else{f.ce&&f.ce._hasShadowRoot()&&f.ce._injectChildStyle(p,e.parent?e.parent.type:void 0);let o=e.subTree=p4(e);v(null,o,n,r,e,i,a),t.el=o.el}if(u&&R(u,i),!m&&(o=c&&c.onVnodeMounted)){let e=t;R(()=>f6(o,d,e),i)}(t.shapeFlag&256||d&&gi(d.vnode)&&d.vnode.shapeFlag&256)&&e.a&&R(e.a,i),e.isMounted=!0,t=n=r=null}};e.scope.on();let c=e.effect=new ot(s);e.scope.off();let l=e.update=c.run.bind(c),u=e.job=c.runIfDirty.bind(c);u.i=e,u.id=e.uid,c.scheduler=()=>nv(u),l3(e,!0),l()},k=(e,t,n)=>{t.component=e;let r=e.vnode.props;e.vnode=t,e.next=null,n3(e,t.props,r,n),es(e,t.children,n),h_(),av(e),g_()},le=(e,t,n,r,i,a,o,s,c=!1)=>{let l=e&&e.children,u=e?e.shapeFlag:0,d=t.children,{patchFlag:f,shapeFlag:m}=t;if(f>0){if(f&128){de(l,d,n,r,i,a,o,s,c);return}if(f&256){ue(l,d,n,r,i,a,o,s,c);return}}m&8?(u&16&&et(l,i,a),d!==l&&p(n,d)):u&16?m&16?de(l,d,n,r,i,a,o,s,c):et(l,i,a,!0):(u&8&&p(n,``),m&16&&ee(d,n,r,i,a,o,s,c))},ue=(e,t,n,r,i,o,s,c,l)=>{e=e||a,t=t||a;let u=e.length,d=t.length,f=Math.min(u,d),p=0;for(;p<f;p++){let r=t[p]=l?l6(t[p]):c6(t[p]);v(e[p],r,n,null,i,o,s,c,l)}u>d?et(e,i,o,!0,!1,f):ee(t,n,r,i,o,s,c,l,f)},de=(e,t,n,r,i,o,s,c,l)=>{let u=0,d=t.length,f=e.length-1,p=d-1;for(;u<=f&&u<=p;){let r=e[u],a=t[u]=l?l6(t[u]):c6(t[u]);if(r6(r,a))v(r,a,n,null,i,o,s,c,l);else break;u++}for(;u<=f&&u<=p;){let r=e[f],a=t[p]=l?l6(t[p]):c6(t[p]);if(r6(r,a))v(r,a,n,null,i,o,s,c,l);else break;f--,p--}if(u>f){if(u<=p){let e=p+1,a=e<d?t[e].el:r;for(;u<=p;)v(null,t[u]=l?l6(t[u]):c6(t[u]),n,a,i,o,s,c,l),u++}}else if(u>p)for(;u<=f;)me(e[u],i,o,!0),u++;else{let m=u,h=u,g=new Map;for(u=h;u<=p;u++){let e=t[u]=l?l6(t[u]):c6(t[u]);e.key!=null&&g.set(e.key,u)}let _,y=0,b=p-h+1,x=!1,S=0,C=Array(b);for(u=0;u<b;u++)C[u]=0;for(u=m;u<=f;u++){let r=e[u],a;if(y>=b)me(r,i,o,!0);else{if(r.key!=null)a=g.get(r.key);else for(_=h;_<=p;_++)if(C[_-h]===0&&r6(r,t[_])){a=_;break}a===void 0?me(r,i,o,!0):(C[a-h]=u+1,a>=S?S=a:x=!0,v(r,t[a],n,null,i,o,s,c,l),y++)}}let w=x?d3(C):a;for(_=w.length-1,u=b-1;u>=0;u--){let e=h+u,a=t[e],f=t[e+1],p=e+1<d?f.el||m3(f):r;C[u]===0?v(null,a,n,p,i,o,s,c,l):x&&(_<0||u!==w[_]?fe(a,n,p,2):_--)}}},fe=(e,t,n,i,a=null)=>{let{el:o,type:c,transition:l,children:u,shapeFlag:d}=e;if(d&6)fe(e.component.subTree,t,n,i);else if(d&128)e.suspense.move(t,n,i);else if(d&64)c.move(e,t,n,nt);else if(c===z){r(o,t,n);for(let e=0;e<u.length;e++)fe(u[e],t,n,i);r(e.anchor,t,n)}else if(c===is)S(e,t,n);else if(i!==2&&d&1&&l){if(i===0)l.persisted&&!o[I]?r(o,t,n):(l.beforeEnter(o),r(o,t,n),R(()=>l.enter(o),a));else{let{leave:i,delayLeave:a,afterLeave:c}=l,u=()=>{e.ctx.isUnmounted?s(o):r(o,t,n)},d=()=>{let e=o._isLeaving||!!o[I];o._isLeaving&&o[I](!0),l.persisted&&!e?u():i(o,()=>{u(),c&&c()})};a?a(o,u,d):d()}}else r(o,t,n)},me=(e,t,n,r=!1,i=!1)=>{let{type:a,props:o,ref:s,children:c,dynamicChildren:l,shapeFlag:u,patchFlag:d,dirs:f,cacheIndex:p,memo:m}=e;if((d===-2||l&&l.hasOnce)&&(i=!1),s!=null&&(h_(),_y(s,null,n,e,!0),g_()),p==null||e.ctx&&e.ctx!==t||(t.renderCache[p]=void 0),u&256&&t.ctx.deactivate(e))return;let h=u&1&&f,g=!gi(e),_;if(g&&(_=o&&o.onVnodeBeforeUnmount)&&f6(_,t,e),u&6)_e(e.component,n,r);else{if(u&128){e.suspense.unmount(n,r);return}h&&fv(e,null,t,`beforeUnmount`),u&64?e.type.remove(e,t,n,nt,r):l&&!l.hasOnce&&(a!==z||d>0&&d&64)?et(l,t,n,!1,!0):(a===z&&d&384||!i&&u&16)&&et(c,t,n),r&&he(e)}let v=m!=null&&p==null;(g&&(_=o&&o.onVnodeUnmounted)||h||v)&&R(()=>{_&&f6(_,t,e),h&&fv(e,null,t,`unmounted`),v&&(e.el=null)},n)},he=e=>{let{type:t,el:n,anchor:r,transition:i}=e,a=t===z;if(a&&!i){ge(n,r);return}if(t===is){C(e),i&&!i.persisted&&i.afterLeave&&i.afterLeave();return}let o=a?py(e):e,c=()=>{a?m(n)&&ge(n,r):s(n),i&&!i.persisted&&i.afterLeave&&i.afterLeave()};if(o&&o.shapeFlag&1&&i&&!i.persisted){let{leave:e,delayLeave:t}=i,n=o.el,r=()=>e(n,c);t?t(n,c,r):r()}else c()},ge=(e,t)=>{let n;for(;e!==t;)n=h(e),s(e),e=n;s(t)},_e=(e,t,n)=>{let{bum:r,scope:i,job:a,subTree:o,um:s,m:c,a:l}=e;p3(c),p3(l),r&&ce(r),i.stop(),a?(a.flags|=8,me(o,e,t,n)):o&&(o.transition=e.vnode.transition,me(o,e,t,n)),s&&R(s,t);let u=()=>{e.isUnmounted=!0};u.flags=16,R(u,t)},et=(e,t,n,r=!1,i=!1,a=0)=>{for(let o=a;o<e.length;o++)me(e[o],t,n,r,i)},tt=e=>{if(e.shapeFlag&6)return tt(e.component.subTree);if(e.shapeFlag&128)return e.suspense.next();let t=h(e.anchor||e.el),n=t&&t[ai];return n?h(n):t},A=(e,t,n)=>{sv(()=>{e==null?t._vnode&&me(t._vnode,null,null,!0):v(t._vnode||null,e,t,null,null,null,n),t._vnode=e},e&&t._vnode?void 0:e&&e.component?e.component.uid:us)},nt={p:v,um:me,m:fe,r:he,mt:oe,mc:ee,pc:le,pbc:re,n:tt,o:e},rt,j;return t&&([rt,j]=t(nt)),{render:A,hydrate:rt,createApp:l4(A,rt)}}function c3({type:e,props:t},n){return n===`svg`&&e===`foreignObject`||n===`mathml`&&e===`annotation-xml`&&t&&t.encoding&&t.encoding.includes(`html`)?void 0:n}function l3({effect:e,job:t},n){n?(e.flags|=32,t.flags|=4):(e.flags&=-33,t.flags&=-5)}function u3(e,t,n=!1){let r=e.children,i=t.children;if(m(r)&&m(i))for(let e=0;e<r.length;e++){let t=r[e],a=i[e];a.shapeFlag&1&&!a.dynamicChildren&&((a.patchFlag<=0||a.patchFlag===32)&&(a=i[e]=l6(i[e]),a.el=t.el),!n&&a.patchFlag!==-2&&u3(t,a)),a.type===rs&&(a.patchFlag===-1&&(a=i[e]=l6(a)),a.el=t.el),a.type===is&&(a=i[e]=l6(a),a.el=t.el,a.anchor=t.anchor),a.type===B&&!a.el&&(a.el=t.el)}}function d3(e){let t=e.slice(),n=[0],r,i,a,o,s,c=e.length;for(r=0;r<c;r++){let c=e[r];if(c!==0){if(i=n[n.length-1],e[i]<c){t[r]=i,n.push(r);continue}for(a=0,o=n.length-1;a<o;)s=a+o>>1,e[n[s]]<c?a=s+1:o=s;c<e[n[a]]&&(a>0&&(t[r]=n[a-1]),n[a]=r)}}for(a=n.length,o=n[a-1];a-->0;)n[a]=o,o=t[o];return n}function f3(e){let t=e.subTree.component;if(t)return t.asyncDep&&!t.asyncResolved?t:f3(t)}function p3(e){if(e)for(let t=0;t<e.length;t++)e[t].flags|=8}function m3(e){if(e.placeholder)return e.placeholder;let t=e.component;if(t)return m3(t.subTree);let n=e.suspense;return n&&n.activeBranch?m3(n.activeBranch):null}function h3(e,t){t&&t.pendingBranch?m(e)?t.effects.push(...e):t.effects.push(e):iv(e)}function Z(e=!1){as.push(V=e?null:[])}function g3(){as.pop(),V=as[as.length-1]||null}function _3(e,t=!1){os+=e,e<0&&V&&t&&(V.hasOnce=!0)}function e6(e){return e.dynamicChildren=os>0?V||a:null,g3(),os>0&&V&&V.push(e),e}function Q(e,t,n,r,i,a){return e6($(e,t,n,r,i,a,!0))}function t6(e,t,n,r,i){return e6(H(e,t,n,r,i,!0))}function n6(e){return e?e.__v_isVNode===!0:!1}function r6(e,t){return e.type===t.type&&e.key===t.key}function $(e,t=null,n=null,r=0,i=null,a=e===z?0:1,o=!1,s=!1){let c={__v_isVNode:!0,__v_skip:!0,type:e,props:t,key:t&&ss(t),ref:t&&cs(t),scopeId:ti,slotScopeIds:null,children:n,component:null,suspense:null,ssContent:null,ssFallback:null,dirs:null,transition:null,el:null,anchor:null,target:null,targetStart:null,targetAnchor:null,staticCount:0,shapeFlag:a,patchFlag:r,dynamicProps:i,dynamicChildren:null,appContext:null,ctx:F};return s?(u6(c,n),a&128&&e.normalize(c)):n&&(c.shapeFlag|=y(n)?8:16),os>0&&!o&&V&&(c.patchFlag>0||a&6)&&c.patchFlag!==32&&V.push(c),c}function i6(e,t=null,n=null,r=0,i=null,a=!1){var o;if(e&&e!==da||(e=B),n6(e)){let r=a6(e,t,!0);if(n&&u6(r,n),os>0&&!a&&V){let t=r.shapeFlag&6?V.indexOf(e):-1;t>-1?V[t]=r:V.push(r)}return r.patchFlag=-2,r}if(o=e,v(o)&&`__vccOpts`in o&&(e=e.__vccOpts),t){t=function(e){return e?a0(e)?u({},e):co(e)?u({},e[tc]||e):e:null}(t);let{class:e,style:n}=t;e&&!y(e)&&(t.class=pg(e)),x(n)&&(a0(n)&&!m(n)&&(n=u({},n)),t.style=dg(n))}let s=y(e)?1:ts(e)?128:oi(e)?64:x(e)?4:v(e)?2:0;return $(e,t,n,r,i,s,a,!0)}function a6(e,t,n=!1,r=!1){let{props:i,ref:a,patchFlag:o,children:s,transition:c}=e,l=t?d6(i||{},t):i,u={__v_isVNode:!0,__v_skip:!0,type:e.type,props:l,key:l&&ss(l),ref:t&&t.ref?n&&a?m(a)?a.concat(cs(t)):[a,cs(t)]:cs(t):a,scopeId:e.scopeId,slotScopeIds:e.slotScopeIds,children:s,target:e.target,targetStart:e.targetStart,targetAnchor:e.targetAnchor,staticCount:e.staticCount,shapeFlag:e.shapeFlag,patchFlag:t&&e.type!==z?o===-1?16:o|16:o,dynamicProps:e.dynamicProps,dynamicChildren:e.dynamicChildren,appContext:e.appContext,dirs:e.dirs,transition:c,component:e.component,suspense:e.suspense,ssContent:e.ssContent&&a6(e.ssContent),ssFallback:e.ssFallback&&a6(e.ssFallback),placeholder:e.placeholder,el:e.el,anchor:e.anchor,ctx:e.ctx,ce:e.ce,cacheIndex:e.cacheIndex};return c&&r&&dy(u,c.clone(u)),u}function o6(e=` `,t=0){return H(rs,null,e,t)}function s6(e=``,t=!1){return t?(Z(),t6(B,null,e)):H(B,null,e)}function c6(e){return e==null||typeof e==`boolean`?H(B):m(e)?H(z,null,e.slice()):n6(e)?l6(e):H(rs,null,String(e))}function l6(e){return e.el===null&&e.patchFlag!==-1||e.memo?e:a6(e)}function u6(e,t){let n=0,{shapeFlag:r}=e;if(t==null)t=null;else if(m(t))n=16;else if(typeof t==`object`){if(r&65){let n=t.default;n&&(n._c&&(n._d=!1),u6(e,n()),n._c&&(n._d=!0));return}{n=32;let r=t._;!r&&!co(t)?t._ctx=F:r===3&&F&&(F.slots._===1?t._=1:(t._=2,e.patchFlag|=1024))}}else if(v(t)){if(r&65){u6(e,{default:t});return}t={default:t,_ctx:F},n=32}else t=String(t),r&64?(n=16,t=[o6(t)]):n=8;e.children=t,e.shapeFlag|=n}function d6(...e){let t={};for(let n=0;n<e.length;n++){let r=e[n];for(let e in r)if(e===`class`)t.class!==r.class&&(t.class=pg([t.class,r.class]));else if(e===`style`)t.style=dg([t.style,r.style]);else if(c(e)){let n=t[e],i=r[e];i&&n!==i&&!(m(n)&&n.includes(i))?t[e]=n?[].concat(n,i):i:i==null&&n==null&&!l(e)&&(t[e]=i)}else e!==``&&(t[e]=r[e])}return t}function f6(e,t,n,r=null){h0(e,t,7,[n,r])}function p6(e,t,n){let r=e.type,a=(t?t.appContext:e.appContext)||ls,o={uid:us++,vnode:e,type:r,parent:t,appContext:a,root:null,next:null,subTree:null,effect:null,update:null,job:null,scope:new it(!0),render:null,proxy:null,exposed:null,exposeProxy:null,withProxy:null,provides:t?t.provides:Object.create(a.provides),ids:t?t.ids:[``,0,0],accessCache:null,renderCache:[],components:null,directives:null,propsOptions:a3(r,a),emitsOptions:d4(r,a),emit:null,emitted:null,propsDefaults:i,inheritAttrs:r.inheritAttrs,ctx:i,data:i,props:i,attrs:i,slots:i,refs:i,setupState:i,setupContext:null,suspense:n,suspenseId:n?n.pendingId:0,asyncDep:null,asyncResolved:!1,isMounted:!1,isUnmounted:!1,isDeactivated:!1,bc:null,c:null,bm:null,m:null,bu:null,u:null,um:null,bum:null,da:null,a:null,rtg:null,rtc:null,ec:null,sp:null};return o.ctx={_:o},o.root=t?t.root:o,o.emit=u4.bind(null,o),e.ce&&e.ce(o),o}function m6(e){return e.vnode.shapeFlag&4}function h6(e,t=!1,n=!1){t&&ps(t);let{props:r,children:i}=e.vnode,a=m6(e);t3(e,r,a,t),_o(e,i,n||t);let o=a?g6(e,t):void 0;return t&&ps(!1),o}function g6(e,t){let n=e.type;e.accessCache=Object.create(null),e.proxy=new Proxy(e.ctx,ha);let{setup:r}=n;if(r){h_();let n=e.setupContext=r.length>1?function(e){return{attrs:new Proxy(e.attrs,nc),slots:e.slots,emit:e.emit,expose:t=>{e.exposed=t||{}}}}(e):null,i=ms(e),a=m0(r,e,0,[e.props,n]),o=S(a);if(g_(),i(),(o||e.sp)&&!gi(e)&&hy(e),o){if(a.then(hs,hs),t)return a.then(n=>{ps(!0);try{_6(e,n,t)}finally{ps(!1)}}).catch(t=>{g0(t,e,0,void 0,!0),e.ssrRender=(e,t)=>t(`<!---->`)});e.asyncDep=a}else _6(e,a,t)}else eb(e,t)}function _6(e,t,n){v(t)?e.type.__ssrInlineRender?e.ssrRender=t:e.render=t:x(t)&&(e.setupState=l0(t)),eb(e,n)}function eb(e,t,n){let r=e.type;if(!e.render){if(!t&&_s&&!r.render){let t=r.template||e4(e).template;if(t){let{isCustomElement:n,compilerOptions:i}=e.appContext.config,{delimiters:a,compilerOptions:o}=r;r.render=_s(t,u(u({isCustomElement:n,delimiters:a},i),o))}}e.render=r.render||o,ec&&ec(e)}{let t=ms(e);h_();try{m2(e)}finally{g_(),t()}}}function tb(e){var t;return e.exposed?e.exposeProxy||(e.exposeProxy=new Proxy(l0((t=e.exposed,!p(t,`__v_skip`)&&Object.isExtensible(t)&&le(t,`__v_skip`,!0),t)),{get(t,n){if(n in t)return t[n];if(n in pa)return pa[n](e)},has(e,t){return t in e||t in pa}})):e.proxy}function nb(e,t=!0){return v(e)?e.displayName||e.name:e.name||t&&e.__name}function rb(e,t,n){try{_3(-1);let r=arguments.length;return r===2?x(t)&&!m(t)?n6(t)?H(e,null,[t]):H(e,t):H(e,null,t):(r>3?n=Array.prototype.slice.call(arguments,2):r===3&&n6(n)&&(n=[n]),H(e,t,n))}finally{_3(1)}}function ib(e){let t={};for(let n in e)n in gc||(t[n]=e[n]);if(e.css===!1)return t;let{name:n=`v`,type:r,duration:i,enterFromClass:a=`${n}-enter-from`,enterActiveClass:o=`${n}-enter-active`,enterToClass:s=`${n}-enter-to`,appearFromClass:c=a,appearActiveClass:l=o,appearToClass:d=s,leaveFromClass:f=`${n}-leave-from`,leaveActiveClass:p=`${n}-leave-active`,leaveToClass:m=`${n}-leave-to`}=e,h=ab(i),g=h&&h[0],_=h&&h[1],{onBeforeEnter:v,onEnter:y,onEnterCancelled:b,onLeave:x,onLeaveCancelled:S,onBeforeAppear:C=v,onAppear:w=y,onAppearCancelled:T=b}=t,E=(e,t,n,r)=>{e._enterResolve=void 0,e._enterCancelled=r,cb(e,t?d:s),cb(e,t?l:o),n&&n()},ee=(e,t)=>{e._leaveResolve=void 0,e._isLeaving=!1,cb(e,f),cb(e,m),cb(e,p),t&&t()},te=e=>(t,n)=>{let i=e?w:y,o=()=>{t._enterResolve===o&&E(t,e,n)};t._enterResolve=o,nl(i,[t,o]),lb(()=>{cb(t,e?c:a),t._enterResolve===o&&(sb(t,e?d:s),rl(i)||ub(t,r,g,o))})};return u(t,{onBeforeEnter(e){nl(v,[e]),sb(e,a),sb(e,o)},onBeforeAppear(e){nl(C,[e]),sb(e,c),sb(e,l)},onEnter:te(!1),onAppear:te(!0),onLeave(e,t){e._isLeaving=!0;let n=()=>{e._leaveResolve===n&&ee(e,t)};e._leaveResolve=n,sb(e,f),e._enterCancelled?(sb(e,p),mb(e)):(mb(e),sb(e,p)),lb(()=>{e._leaveResolve===n&&(cb(e,f),sb(e,m),rl(x)||ub(e,r,_,n))}),nl(x,[e,n])},onEnterCancelled(e){E(e,!1,void 0,!0),nl(b,[e])},onAppearCancelled(e){E(e,!0,void 0,!0),nl(T,[e])},onLeaveCancelled(e){ee(e),nl(S,[e])}})}function ab(e){if(e==null)return null;if(x(e))return[ob(e.enter),ob(e.leave)];{let t=ob(e);return[t,t]}}function ob(e){return de(e)}function sb(e,t){t.split(/\s+/).forEach(t=>t&&e.classList.add(t)),(e[hc]||(e[hc]=new Set)).add(t)}function cb(e,t){t.split(/\s+/).forEach(t=>t&&e.classList.remove(t));let n=e[hc];n&&(n.delete(t),n.size||(e[hc]=void 0))}function lb(e){requestAnimationFrame(()=>{requestAnimationFrame(e)})}function ub(e,t,n,r){let i=e._endId=++il,a=()=>{i===e._endId&&r()};if(n!=null)return setTimeout(a,n);let{type:o,timeout:s,propCount:c}=db(e,t);if(!o)return r();let l=o+`end`,u=0,d=()=>{e.removeEventListener(l,f),a()},f=t=>{t.target===e&&++u>=c&&d()};setTimeout(()=>{u<c&&d()},s+1),e.addEventListener(l,f)}function db(e,t){let n=window.getComputedStyle(e),r=e=>(n[e]||``).split(`, `),i=r(`${pc}Delay`),a=r(`${pc}Duration`),o=fb(i,a),s=r(`${mc}Delay`),c=r(`${mc}Duration`),l=fb(s,c),u=null,d=0,f=0;t===pc?o>0&&(u=pc,d=o,f=a.length):t===mc?l>0&&(u=mc,d=l,f=c.length):(d=Math.max(o,l),u=d>0?o>l?pc:mc:null,f=u?u===pc?a.length:c.length:0);let p=u===pc&&/\b(?:transform|all)(?:,|$)/.test(r(`${pc}Property`).toString());return{type:u,timeout:d,propCount:f,hasTransform:p}}function fb(e,t){for(;e.length<t.length;)e=e.concat(e);return Math.max(...t.map((t,n)=>pb(t)+pb(e[n])))}function pb(e){return e===`auto`?0:Number(e.slice(0,-1).replace(`,`,`.`))*1e3}function mb(e){return(e?e.ownerDocument:document).body.offsetHeight}function hb(e,t){e.style.display=t?e[al]:`none`,e[ol]=!t}function gb(e,{props:t}){let n=e.style.display,r=t&&t.style;return n===`none`&&r&&(_b(cl||(cl=document.createElement(`div`)),null,r),n=cl.style.display,cl.style.cssText=``),n===`none`?``:n}function _b(e,t,n){let r=e.style,i=y(n),a=!1;if(n&&!i){if(t){if(y(t))for(let e of t.split(`;`)){let t=e.slice(0,e.indexOf(`:`)).trim();n[t]==null&&e8(r,t,``)}else for(let e in t)n[e]==null&&e8(r,e,``)}for(let i in n){i===`display`&&(a=!0);let o=n[i];o==null?e8(r,i,``):n8(e,i,!y(t)&&t?t[i]:void 0,o)||e8(r,i,o)}}else if(i){if(t!==n){let e=r[ll];e&&(n+=`;`+e),r.cssText=n,a=ul.test(n)}}else t&&e.removeAttribute(`style`);al in e&&(i&&t===n||(e[al]=a?r.display:``),e[ol]&&(r.display=`none`))}function e8(e,t,n){if(m(n))n.forEach(n=>e8(e,t,n));else if(n==null&&(n=``),t.startsWith(`--`))dl.test(n)?e.setProperty(t,n.replace(dl,``),`important`):e.setProperty(t,n);else{let r=t8(e,t);dl.test(n)?e.setProperty(oe(r),n.replace(dl,``),`important`):e[r]=n}}function t8(e,t){let n=pl[t];if(n)return n;let r=D(t);if(r!==`filter`&&r in e)return pl[t]=r;r=O(r);for(let n=0;n<fl.length;n++){let i=fl[n]+r;if(i in e)return pl[t]=i}return t}function n8(e,t,n,r){return e.tagName===`TEXTAREA`&&(t===`width`||t===`height`)&&y(r)&&n===r}function r8(e,t,n,r,i,a=et(t)){r&&t.startsWith(`xlink:`)?n==null?e.removeAttributeNS(ml,t.slice(6,t.length)):e.setAttributeNS(ml,t,n):n==null||a&&!mg(n)?e.removeAttribute(t):e.setAttribute(t,a?``:b(n)?String(n):n)}function i8(e,t,n,r,i){if(t===`innerHTML`||t===`textContent`){n!=null&&(e[t]=t===`innerHTML`?sc(n):n);return}let a=e.tagName;if(t===`value`&&a!==`PROGRESS`&&!a.includes(`-`)){let r=a===`OPTION`?e.getAttribute(`value`)||``:e.value,i=n==null?e.type===`checkbox`?`on`:``:String(n);r===i&&`_value`in e||(e.value=i),n==null&&e.removeAttribute(t),e._value=n;return}let o=!1;if(n===``||n==null){let r=typeof e[t];r===`boolean`?n=mg(n):n==null&&r===`string`?(n=``,o=!0):r===`number`&&(n=0,o=!0)}try{e[t]=n}catch(e){}o&&e.removeAttribute(i||t)}function a8(e,t,n,r){e.addEventListener(t,n,r)}function o8(e,t,n,r,i=null){let a=e[hl]||(e[hl]={}),o=a[t];if(r&&o)o.value=r;else{let[n,s]=s8(t);r?a8(e,n,a[t]=c8(r,i),s):o&&(function(e,t,n,r){e.removeEventListener(t,n,r)}(e,n,o,s),a[t]=void 0)}}function s8(e){let t,n;for(;(n=e.match(gl))&&!_l.test(e);)t||(t={}),e=e.slice(0,e.length-n[1].length),t[n[1].toLowerCase()]=!0;return[e[2]===`:`?e.slice(3):oe(e.slice(2)),t]}function c8(e,t){let n=e=>{if(!e._vts)e._vts=Date.now();else if(e._vts<=n.attached)return;let r=n.value;if(m(r)){let n=e.stopImmediatePropagation;e.stopImmediatePropagation=()=>{n.call(e),e._stopped=!0};let i=r.slice(),a=[e];for(let n=0;n<i.length&&!e._stopped;n++){let e=i[n];e&&h0(e,t,5,a)}}else h0(r,t,5,[e])};return n.value=e,n.attached=nu(),n}function l8(e,t,n,r){if(r)return!!(t===`innerHTML`||t===`textContent`||t in e&&ru(t)&&v(n));if(t===`spellcheck`||t===`draggable`||t===`translate`||t===`autocorrect`||t===`sandbox`&&e.tagName===`IFRAME`||t===`form`||t===`list`&&e.tagName===`INPUT`||t===`type`&&e.tagName===`TEXTAREA`)return!1;if(t===`width`||t===`height`){let t=e.tagName;if(t===`IMG`||t===`VIDEO`||t===`CANVAS`||t===`SOURCE`)return!1}return ru(t)&&y(n)?!1:t in e}function u8(e,t){let n=e._def.props;if(!n)return!1;let r=D(t);return Array.isArray(n)?n.some(e=>D(e)===r):Object.keys(n).some(e=>D(e)===r)}function d8(e){e.target.composing=!0}function f8(e){let t=e.target;t.composing&&(t.composing=!1,t.dispatchEvent(new Event(`input`)))}function p8(e,t,n){return t&&(e=e.trim()),n&&(e=ue(e)),e}function m8(e,{value:t,oldValue:n},r){e._modelValue=t;let i;if(m(t))i=n_(t,r.props.value)>-1;else if(g(t))i=t.has(r.props.value);else{if(t===n)return;i=t_(t,ex(e,!0))}e.checked!==i&&(e.checked=i)}function h8(e,t,n){if(!n||m(e))return t_(e,t);if(g(e)){if(e.size!==t.length)return!1;for(let n of t)if(!e.has(n))return!1;return!0}return!1}function g8(e,t,n=!1){let r=e.multiple,i=m(t);if(!r||i||g(t)){for(let a=0,o=e.options.length;a<o;a++){let o=e.options[a],s=_8(o);if(r){if(i){let e=typeof s;o.selected=e===`string`||e===`number`?t.some(e=>String(e)===String(s)):n_(t,s)>-1}else o.selected=t.has(s)||n&&typeof s==`string`&&t.has(ue(s))}else if(t_(_8(o),t)){e.selectedIndex!==a&&(e.selectedIndex=a);return}}!r&&e.selectedIndex!==-1&&(e.selectedIndex=-1)}}function _8(e){return`_value`in e?e._value:e.value}function ex(e,t){let n=t?`_trueValue`:`_falseValue`;return n in e?e[n]:t}function tx(e){if(e instanceof SVGElement)return`svg`;if(typeof MathMLElement==`function`&&e instanceof MathMLElement)return`mathml`}function nx(e,t,n,r,i,a){return Z(),Q(`span`,null,[(Z(),Q(`svg`,{xmlns:`http://www.w3.org/2000/svg`,class:`svgicon`,role:`img`,"aria-hidden":`true`,viewBox:`0 0 24 24`,width:a.iconwidth,height:a.iconwidth,fill:`none`,stroke:a.stroke,"stroke-width":a.strokewidth,"stroke-linecap":`round`,"stroke-linejoin":`round`},[n.name==`retake`?(Z(),Q(z,{key:0},[t[0]||(t[0]=$(`polyline`,{points:`17 1 21 5 17 9`},null,-1)),t[1]||(t[1]=$(`path`,{d:`M3 11V9a4 4 0 0 1 4-4h14`},null,-1)),t[2]||(t[2]=$(`polyline`,{points:`7 23 3 19 7 15`},null,-1)),t[3]||(t[3]=$(`path`,{d:`M21 13v2a4 4 0 0 1-4 4H3`},null,-1))],64)):n.name==`calendar`?(Z(),Q(z,{key:1},[t[4]||(t[4]=$(`rect`,{x:`3`,y:`4`,width:`18`,height:`18`,rx:`2`,ry:`2`},null,-1)),t[5]||(t[5]=$(`line`,{x1:`16`,y1:`2`,x2:`16`,y2:`6`},null,-1)),t[6]||(t[6]=$(`line`,{x1:`8`,y1:`2`,x2:`8`,y2:`6`},null,-1)),t[7]||(t[7]=$(`line`,{x1:`3`,y1:`10`,x2:`21`,y2:`10`},null,-1))],64)):n.name==`retry`?(Z(),Q(z,{key:2},[t[8]||(t[8]=$(`polyline`,{points:`1 4 1 10 7 10`},null,-1)),t[9]||(t[9]=$(`path`,{d:`M3.51 15a9 9 0 1 0 2.13-9.36L1 10`},null,-1))],64)):n.name==`alert`?(Z(),Q(z,{key:3},[t[10]||(t[10]=$(`path`,{d:`M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z`},null,-1)),t[11]||(t[11]=$(`line`,{x1:`12`,y1:`9`,x2:`12`,y2:`13`},null,-1)),t[12]||(t[12]=$(`line`,{x1:`12`,y1:`17`,x2:`12`,y2:`17`},null,-1))],64)):n.name==`info`?(Z(),Q(z,{key:4},[t[13]||(t[13]=$(`circle`,{cx:`12`,cy:`12`,r:`10`},null,-1)),t[14]||(t[14]=$(`line`,{x1:`12`,y1:`16`,x2:`12`,y2:`12`},null,-1)),t[15]||(t[15]=$(`line`,{x1:`12`,y1:`8`,x2:`12`,y2:`8`},null,-1))],64)):n.name==`timer`?(Z(),Q(z,{key:5},[t[16]||(t[16]=$(`circle`,{cx:`12`,cy:`12`,r:`10`},null,-1)),t[17]||(t[17]=$(`polyline`,{points:`12 6 12 12 16 14`},null,-1))],64)):n.name==`lock`?(Z(),Q(z,{key:6},[t[18]||(t[18]=$(`rect`,{x:`3`,y:`11`,width:`18`,height:`11`,rx:`2`,ry:`2`},null,-1)),t[19]||(t[19]=$(`path`,{d:`M7 11V7a5 5 0 0 1 10 0v4`},null,-1))],64)):n.name==`square-check`?(Z(),Q(z,{key:7},[t[20]||(t[20]=$(`polyline`,{points:`9 11 12 14 22 4`},null,-1)),t[21]||(t[21]=$(`path`,{d:`M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11`},null,-1))],64)):n.name==`group`?(Z(),Q(z,{key:8},[t[22]||(t[22]=$(`path`,{d:`M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2`},null,-1)),t[23]||(t[23]=$(`circle`,{cx:`9`,cy:`7`,r:`4`},null,-1)),t[24]||(t[24]=$(`path`,{d:`M23 21v-2a4 4 0 0 0-3-3.87`},null,-1)),t[25]||(t[25]=$(`path`,{d:`M16 3.13a4 4 0 0 1 0 7.75`},null,-1))],64)):n.name==`incorrect`?(Z(),Q(`path`,{key:9,stroke:e.colors.wrong,d:`M18 6 L6 18 M6 6 L18 18`},null,8,_u)):n.name==`correct`?(Z(),Q(`polyline`,{key:10,stroke:e.colors.correct,points:`20 6 9 17 4 12`},null,8,ed)):n.name==`partial`?(Z(),Q(`path`,{key:11,stroke:e.colors.partial,d:`M 5.3,10.6 9,14.2 18.5,4.6 21.4,7.4 9,19.8 2.7,13.5 z`},null,8,td)):n.name==`dot`?(Z(),Q(`circle`,{key:12,cx:`12`,cy:`12`,r:`8`,fill:e.colors.neutral},null,8,nd)):n.name==`unattempted`?(Z(),Q(`circle`,{key:13,cx:`12`,cy:`12`,r:`8`,fill:e.colors.neutral},null,8,rd)):n.name==`partattempted`?(Z(),Q(`circle`,{key:14,cx:`12`,cy:`12`,r:`8`,stroke:e.colors.neutral},null,8,id)):n.name==`print`?(Z(),Q(z,{key:15},[t[26]||(t[26]=$(`polyline`,{points:`6 9 6 2 18 2 18 9`},null,-1)),t[27]||(t[27]=$(`path`,{d:`M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2`},null,-1)),t[28]||(t[28]=$(`rect`,{x:`6`,y:`14`,width:`12`,height:`8`},null,-1))],64)):n.name==`left`?(Z(),Q(`polyline`,ad)):n.name==`right`?(Z(),Q(`polyline`,od)):n.name==`downarrow`?(Z(),Q(`polygon`,{key:18,fill:e.colors.dark,"stroke-linecap":`square`,points:`6 6 18 6 12 14`},null,8,sd)):n.name==`file`?(Z(),Q(z,{key:19},[t[29]||(t[29]=function(e,t){let n=H(is,null,e);return n.staticCount=t,n}(`<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>`,5))],64)):n.name==`close`?(Z(),Q(`path`,cd)):n.name==`message`?(Z(),Q(z,{key:21},[t[30]||(t[30]=$(`path`,{d:`M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z`},null,-1)),t[31]||(t[31]=$(`polyline`,{points:`22,6 12,13 2,6`},null,-1))],64)):n.name==`forum`?(Z(),Q(`path`,ld)):n.name==`video`?(Z(),Q(z,{key:23},[t[32]||(t[32]=$(`rect`,{x:`1`,y:`4`,width:`22`,height:`16`,rx:`2`,ry:`2`},null,-1)),t[33]||(t[33]=$(`polygon`,{points:`9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02`},null,-1))],64)):n.name==`eqned`?(Z(),Q(z,{key:24},[t[34]||(t[34]=$(`polyline`,{points:`1 10 4 10 7 22 10 2 22 2`},null,-1)),t[35]||(t[35]=$(`rect`,{x:`14`,y:`7`,width:`6`,height:`12`,rx:`2`,ry:`2`},null,-1))],64)):n.name==`eqnedoff`?(Z(),Q(z,{key:25},[t[36]||(t[36]=$(`polyline`,{points:`1 10 4 10 7 22 10 2 22 2`},null,-1)),t[37]||(t[37]=$(`rect`,{x:`14`,y:`7`,width:`6`,height:`12`,rx:`2`,ry:`2`},null,-1)),t[38]||(t[38]=$(`polyline`,{points:`0 2 24 22`},null,-1))],64)):n.name==`more`?(Z(),Q(z,{key:26},[$(`circle`,{fill:a.stroke,cx:`12`,cy:`12`,r:`1`},null,8,ud),$(`circle`,{fill:a.stroke,cx:`12`,cy:`4`,r:`1`},null,8,dd),$(`circle`,{fill:a.stroke,cx:`12`,cy:`20`,r:`1`},null,8,fd)],64)):n.name==`clipboard`?(Z(),Q(z,{key:27},[t[39]||(t[39]=$(`path`,{d:`M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2`},null,-1)),t[40]||(t[40]=$(`rect`,{x:`8`,y:`2`,width:`8`,height:`4`,rx:`1`,ry:`1`},null,-1)),t[41]||(t[41]=$(`path`,{d:`M 9 12 h 6 M 9 16 h6`},null,-1))],64)):n.name==`extlink`?(Z(),Q(z,{key:28},[t[42]||(t[42]=$(`path`,{d:`M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6`},null,-1)),t[43]||(t[43]=$(`polyline`,{points:`15 3 21 3 21 9`},null,-1)),t[44]||(t[44]=$(`line`,{x1:`10`,y1:`14`,x2:`21`,y2:`3`},null,-1))],64)):n.name==`sidebar`?(Z(),Q(z,{key:29},[t[45]||(t[45]=$(`rect`,{x:`3`,y:`3`,width:`18`,height:`18`,rx:`2`,ry:`2`},null,-1)),t[46]||(t[46]=$(`line`,{x1:`15`,y1:`3`,x2:`15`,y2:`21`},null,-1))],64)):s6(``,!0)],8,gu)),a.alttext.length>0?(Z(),Q(`span`,pd,A(a.alttext),1)):s6(``,!0)])}function rx(e,t,n,r,i,a){return Z(),Q(`ul`,gd,[(Z(!0),Q(z,null,u2(a.penalties,(t,n)=>(Z(),Q(`li`,{key:n},A(t.pct)+`% `+A(e.$t(`penalties-`+t.type)),1))),128))])}function ix(e,t,n,r,i,a){return Z(),Q(`span`,{onKeydown:t[0]||(t[0]=du(e=>a.triggerOpen(e,!1),[`esc`])),class:`dropdown-wrap`,onMouseover:t[1]||(t[1]=e=>a.triggerOpen(e,!0)),onMouseleave:t[2]||(t[2]=e=>a.triggerOpen(e,!1)),onTouchstart:t[3]||(t[3]=(...e)=>a.triggerOpen&&a.triggerOpen(...e)),onFocusin:t[4]||(t[4]=e=>a.triggerOpen(e,!0)),onFocusout:t[5]||(t[5]=e=>a.triggerOpen(e,!1)),"aria-describedby":a.showDescribedBy?e.uid:void 0,tabindex:n.tabindex?n.tabindex:void 0},[d2(e.$slots,`default`),H(tl,{name:`fade`,persisted:``},{default:uv(()=>[dv($(`div`,{class:`dropdown-pane tooltip-pane`,ref:`pane`,id:n.tipid?n.tipid:e.uid,role:`tooltip`},A(n.tip),9,tf),[[sl,e.open]])]),_:1})],40,ef)}function ax(e){let t=e.getElementsByTagName(`iframe`);for(let e of t)e.src&&e.src.match(/enablejsapi/)?e.contentWindow.postMessage(`{"event":"command","func":"pauseVideo"}`,`*`):e.src&&e.src.match(/(youtu|vimeo|screencast)/)&&(e.src=e.src)}function ox(e,t,n,r,i,a){return Z(),Q(`table`,af,[t[0]||(t[0]=$(`caption`,{class:`sr-only`},`Category Scores`,-1)),$(`thead`,null,[$(`tr`,null,[$(`th`,null,A(e.$t(`catlist-category`)),1),$(`th`,null,A(e.$t(`catlist-score`)),1)])]),$(`tbody`,null,[(Z(!0),Q(z,null,u2(a.catScores,(t,n)=>(Z(),Q(`tr`,{key:n},[$(`td`,null,A(t.name),1),$(`td`,null,[o6(A(t.pct)+`% `,1),$(`span`,of,A(e.$t(`catlist-pts`,{pts:t.tot,poss:t.poss})),1)])]))),128))])])}function sx(e,t,n,r,i,a){let o=s2(`icons`),s=s2(`tooltip-span`),c=s2(`router-link`);return Z(),Q(`div`,{class:`menubutton`,onKeyup:t[2]||(t[2]=du(e=>a.toggleOpen(!1),[`esc`])),onKeydown:[t[3]||(t[3]=du(lu(e=>a.handleUpDown(-1),[`prevent`]),[`up`])),t[4]||(t[4]=du(lu(e=>a.handleUpDown(1),[`prevent`]),[`down`])),t[5]||(t[5]=(...e)=>a.handleKeys&&a.handleKeys(...e))],onFocusin:t[6]||(t[6]=(...e)=>a.handleFocus&&a.handleFocus(...e)),onFocusout:t[7]||(t[7]=(...e)=>a.handleBlur&&a.handleBlur(...e))},[H(s,{show:!e.open,tip:n.header,tipid:`mbtip`+n.id},{default:uv(()=>[$(`button`,{id:n.id,ref:`button`,tabindex:e.open?-1:0,class:pg({nobutton:!!n.nobutton,"flex-nowrap-center":!0}),"aria-haspopup":`true`,"aria-controls":n.id+`_wrap`,"aria-expanded":e.open?`true`:`false`,"aria-describedby":n.header===``?void 0:`mbtip`+n.id,onClick:t[0]||(t[0]=(...e)=>a.toggleOpen&&a.toggleOpen(...e)),onKeydown:t[1]||(t[1]=du(lu((...e)=>a.toggleOpen&&a.toggleOpen(...e),[`prevent`]),[`space`]))},[a.hasButton?s6(``,!0):d2(e.$slots,`default`,{option:n.options[n.selected],selected:!0},void 0,void 0,0),a.hasButton?d2(e.$slots,`button`,{},void 0,void 0,1):s6(``,!0),n.noarrow?s6(``,!0):(Z(),t6(o,{key:2,class:`mb_downarrow`,name:`downarrow`,size:`micro`}))],42,cf)]),_:3},8,[`show`,`tip`,`tipid`]),H(tl,{name:`fade`},{default:uv(()=>[e.open?(Z(),Q(`ul`,{key:0,role:`menu`,"aria-labelledby":n.id,"aria-activedescendant":n.id+`_`+e.curSelected,id:n.id+`_wrap`,tabindex:`-1`,class:pg({"menubutton-right":n.position==`right`})},[n.header?(Z(),Q(`li`,uf,A(n.header),1)):s6(``,!0),(Z(!0),Q(z,null,u2(a.filteredOptions,(t,r)=>{var i;return Z(),Q(`li`,{key:r,class:pg({listsubitem:t.subitem})},[t.internallink?(Z(),t6(c,{key:0,to:t.internallink,onClick:a.toggleOpen,onMouseover:t=>e.curSelected=r,id:n.id+`_`+r,class:pg({"menubutton-focus":r==e.curSelected}),role:`menuitem`,tabindex:`-1`},{default:uv(()=>[a.hasSlot?d2(e.$slots,`default`,{option:t,selected:!1},void 0,void 0,0):(Z(),Q(z,{key:1},[o6(A(t.label),1)],64))]),_:2},1032,[`to`,`onClick`,`onMouseover`,`id`,`class`])):(Z(),t6((i=a.getLinkProps(t,r).is,y(i)?c2(ua,i,!1)||i:i||da),d6({key:1,ref_for:!0},a.getLinkProps(t,r),{onClick:e=>a.linkClick(e,t),onKeydown:du(e=>a.linkClick(e,t),[`enter`]),onMouseover:t=>e.curSelected=r,id:n.id+`_`+r,class:{"menubutton-focus":r==e.curSelected},role:t.onclick?`menuitem button`:`menuitem`,tabindex:`-1`}),{default:uv(()=>[a.hasSlot?d2(e.$slots,`default`,{option:t,selected:!1},void 0,void 0,0):(Z(),Q(z,{key:1},[o6(A(t.label),1)],64))]),_:2},1040,[`onClick`,`onKeydown`,`onMouseover`,`id`,`class`,`role`]))],2)}),128))],10,lf)):s6(``,!0)]),_:3})],32)}function cx(e,t,n,r,i,a){return e.rendered?dv((Z(),Q(`div`,{key:0,innerHTML:n.textobj.html,ref:`main`},null,8,ff)),[[sl,e.expanded]]):s6(``,!0)}function lx(e,t,n,r,i,a){let o=s2(`inter-question-text`);return a.texts.length>0?(Z(),Q(`div`,hf,[(Z(!0),Q(z,null,u2(a.texts,(e,t)=>(Z(),t6(o,{textobj:e,key:t,active:n.active,class:`questionpane introtext`},null,8,[`textobj`,`active`]))),128))])):s6(``,!0)}function ux(e,t){this._show=this.show.bind(this),this._hide=this.hide.bind(this),this._maintainFocus=this._maintainFocus.bind(this),this._bindKeypress=this._bindKeypress.bind(this),this.container=e,this.dialog=e.querySelector(`dialog, [role="dialog"], [role="alertdialog"]`),this.role=this.dialog.getAttribute(`role`)||`dialog`,this.useDialog=`show`in document.createElement(`dialog`)&&this.dialog.nodeName===`DIALOG`,this._listeners={},this.create(t)}function dx(e){return Array.prototype.slice.call(e)}function fx(e,t){return dx((t||document).querySelectorAll(e))}function px(e){if(NodeList.prototype.isPrototypeOf(e))return dx(e);if(Element.prototype.isPrototypeOf(e))return[e];if(typeof e==`string`)return fx(e)}function mx(e){var t=hx(e),n=e.querySelector(`[autofocus]`)||t[0];n&&n.focus()}function hx(e){return fx(_f.join(`,`),e).filter(function(e){return!!(e.offsetWidth||e.offsetHeight||e.getClientRects().length)})}function gx(e,t){var n=hx(e),r=n.indexOf(document.activeElement);t.shiftKey&&r===0?(n[n.length-1].focus(),t.preventDefault()):!t.shiftKey&&r===n.length-1&&(n[0].focus(),t.preventDefault())}function _x(e,t,n,r,i,a){let o=s2(`icons`);return Z(),Q(`div`,rp,[$(`div`,{class:`dialog-overlay`,tabindex:`-1`,onClick:t[2]||(t[2]=(...e)=>a.clearError&&a.clearError(...e))},[$(`div`,{class:`dialog`,ref:`dialog`,role:`dialog`,"aria-modal":`true`,"aria-labelledby":`error_hdr`,"aria-describedby":`error_body`,tabindex:`-1`,onClick:t[1]||(t[1]=lu(()=>{},[`stop`]))},[$(`div`,ip,[$(`div`,ap,[H(o,{name:`alert`}),o6(` `+A(a.errorTitle),1)]),$(`button`,{type:`button`,class:`plain slim`,"aria-label":e.$t(`close`),onClick:t[0]||(t[0]=(...e)=>a.clearError&&a.clearError(...e))},[H(o,{name:`close`})],8,op)]),$(`div`,sp,A(a.errorMsg),1)],512)])],512)}function e5(e,t,n,r,i,a){return Z(),Q(`div`,lp,[$(`div`,up,[$(`div`,{class:`dialog`,ref:`dialog`,role:`alertdialog`,"aria-modal":`true`,"aria-labelledby":`confirm_hdr`,"aria-describedby":`confirm_body`,tabindex:`-1`,onClick:t[2]||(t[2]=lu(()=>{},[`stop`]))},[$(`div`,dp,A(e.$t(`confirm-confirm`)),1),$(`div`,fp,[$(`p`,null,A(a.confirmBody),1),$(`div`,pp,[$(`button`,{onClick:t[0]||(t[0]=(...e)=>a.doOk&&a.doOk(...e)),class:`primary`,key:`okbtn`},A(a.okMessage),1),a.cancelMessage===``?s6(``,!0):(Z(),Q(`button`,{key:0,onClick:t[1]||(t[1]=(...e)=>a.doCancel&&a.doCancel(...e)),class:`secondarybtn`},A(a.cancelMessage),1))])])],512)])],512)}function t5(e,t,n){return n===t||n instanceof gp&&t instanceof gp&&n.value===t.value||t instanceof gp&&typeof n==`string`&&n===e.memoizeIntlObject(Intl.PluralRules,t.opts).select(t.value)}function n5(e,t,n){return t[n]?d5(e,t[n].value):(e.reportError(RangeError(`No default`)),new G)}function r5(e,t){let n=[],r=Object.create(null);for(let i of t)i.type===`narg`?r[i.name]=i5(e,i.value):n.push(i5(e,i));return{positional:n,named:r}}function i5(e,t){switch(t.type){case`str`:return t.value;case`num`:return new gp(t.value,{minimumFractionDigits:t.precision});case`var`:return a5(e,t);case`mesg`:return o5(e,t);case`term`:return s5(e,t);case`func`:return c5(e,t);case`select`:return l5(e,t);default:return new G}}function a5(e,{name:t}){let n;if(e.params){if(Object.prototype.hasOwnProperty.call(e.params,t))n=e.params[t];else return new G(`$${t}`)}else if(e.args&&Object.prototype.hasOwnProperty.call(e.args,t))n=e.args[t];else return e.reportError(ReferenceError(`Unknown variable: $${t}`)),new G(`$${t}`);if(n instanceof hp)return n;switch(typeof n){case`string`:return n;case`number`:return new gp(n);case`object`:if(_p.supportsValue(n))return new _p(n);default:return e.reportError(TypeError(`Variable type not supported: $${t}, ${typeof n}`)),new G(`$${t}`)}}function o5(e,{name:t,attr:n}){let r=e.bundle._messages.get(t);if(!r)return e.reportError(ReferenceError(`Unknown message: ${t}`)),new G(t);if(n){let i=r.attributes[n];return i?d5(e,i):(e.reportError(ReferenceError(`Unknown attribute: ${n}`)),new G(`${t}.${n}`))}return r.value?d5(e,r.value):(e.reportError(ReferenceError(`No value: ${t}`)),new G(t))}function s5(e,{name:t,attr:n,args:r}){let i=`-${t}`,a=e.bundle._terms.get(i);if(!a)return e.reportError(ReferenceError(`Unknown term: ${i}`)),new G(i);if(n){let t=a.attributes[n];if(t){e.params=r5(e,r).named;let n=d5(e,t);return e.params=null,n}return e.reportError(ReferenceError(`Unknown attribute: ${n}`)),new G(`${i}.${n}`)}e.params=r5(e,r).named;let o=d5(e,a.value);return e.params=null,o}function c5(e,{name:t,args:n}){let r=e.bundle._functions[t];if(!r)return e.reportError(ReferenceError(`Unknown function: ${t}()`)),new G(`${t}()`);if(typeof r!=`function`)return e.reportError(TypeError(`Function ${t}() is not callable`)),new G(`${t}()`);try{let t=r5(e,n);return r(t.positional,t.named)}catch(n){return e.reportError(n),new G(`${t}()`)}}function l5(e,{selector:t,variants:n,star:r}){let i=i5(e,t);if(i instanceof G)return n5(e,n,r);for(let t of n)if(t5(e,i,i5(e,t.key)))return d5(e,t.value);return n5(e,n,r)}function u5(e,t){if(e.dirty.has(t))return e.reportError(RangeError(`Cyclic reference`)),new G;e.dirty.add(t);let n=[],r=e.bundle._useIsolating&&t.length>1;for(let i of t)if(typeof i==`string`)n.push(e.bundle._transform(i));else{if(e.placeables++,e.placeables>em)throw e.dirty.delete(t),RangeError(`Too many placeables expanded: ${e.placeables}, max allowed is ${em}`);r&&n.push(tm),n.push(i5(e,i).toString(e)),r&&n.push(nm)}return e.dirty.delete(t),n.join(``)}function d5(e,t){return typeof t==`string`?e.bundle._transform(t):u5(e,t)}function f5(e,t){let n=Object.create(null);for(let[r,i]of Object.entries(e))t.includes(r)&&(n[r]=i.valueOf());return n}function p5(e,t){let n=e[0];if(n instanceof G)return new G(`NUMBER(${n.valueOf()})`);if(n instanceof gp)return new gp(n.valueOf(),{...n.opts,...f5(t,im)});if(n instanceof _p)return new gp(n.toNumber(),{...f5(t,im)});throw TypeError(`Invalid argument to NUMBER`)}function m5(e,t){let n=e[0];if(n instanceof G)return new G(`DATETIME(${n.valueOf()})`);if(n instanceof _p||n instanceof gp)return new _p(n,f5(t,am));throw TypeError(`Invalid argument to DATETIME`)}function h5(e){let t=Array.isArray(e)?e.join(` `):e,n=om.get(t);return n===void 0&&(n=new Map,om.set(t,n)),n}function g5(e,t){return Array.isArray(t)?t.map(t=>_5(e,t)):_5(e,t)}function _5(e,t){for(let n of e)if(n.hasMessage(t))return n;return null}function e7(e,...t){console.warn(`[fluent-vue] ${e}`,...t)}function*t7(e,t){for(let n of e)yield*t(n)}function n7(e,t,n=!1){if(t==null)return e;let r=t.$options??t.type;if(r._fluent!=null)return r._fluent;let i=r7(e,r.fluent);return!n&&typeof window<`u`&&(r._fluent=i),i}function r7(e,t){return t==null?e:new eg(rc(()=>_h.from(t7(e.bundles.value,e=>Object.entries(t).map(([t,n])=>{let r=t.split(/[\s+,]/);if(e.locales.filter(e=>r.includes(e)).length===0)return e;let i=function(e,t){let n=new sm(e,{functions:t._functions,useIsolating:t._useIsolating,transform:t._transform});return n._terms=new Map(t._terms),n._messages=new Map(t._messages),n}(r,e);return i.addResource(n,{allowOverrides:!0}),i})))),e.options)}function i7(e){if(typeof DOMParser>`u`)throw Error(`[fluent-vue] DOMParser is not available. Please provide a custom parseMarkup function.`);let t=new DOMParser().parseFromString(e,`text/html`);return Array.from(t.body.childNodes)}function a7(e){e7(`Could not find translation for key [${e}]`)}function o7(e){return{warnMissing:e.warnMissing===!0||e.warnMissing==null?a7:e.warnMissing===!1?()=>{}:e.warnMissing,parseMarkup:e.parseMarkup??i7,mapVariable:e.mapVariable,globalFormatName:e.globals?.functions?.format??`$t`,globalFormatAttrsName:e.globals?.functions?.formatAttrs??`$ta`,directiveName:e.globals?.directive??`t`,componentName:e.globals?.component??`i18n`,componentTag:e.componentTag??`span`}}function s7(e,t){return my({name:e.componentName,props:{path:{type:String,required:!0},tag:{type:[String,Boolean],default:e.componentTag},args:{type:Object,default:()=>({})},html:{type:Boolean,default:!1},noTag:{type:Boolean,default:!1}},setup(e,{slots:n,attrs:r}){let i=ds(),a=n7(t,i?.vnode?.ctx??i?.proxy?.$vnode?.context),o=rc(()=>{let t=Object.assign({},e.args,...Object.keys(n).map(e=>({[e]:`￿￾${e}￿`}))),r=a.formatWithAttrs(e.path,t),i=Object.fromEntries(Object.entries(r.attributes).map(([e,t])=>[e.replace(ng,(e,t)=>t.toUpperCase()),t]));return{value:r.value,attributes:i}}),s=e=>e?.split(`￿`).map(e=>e.startsWith(`￾`)?n[e.replace(`￾`,``)](o.value.attributes):e),c=e=>{if(e.nodeType===3)return s(e.nodeValue);if(e.nodeType===1){let t=e;return rb(t.nodeName.toLowerCase(),{...Object.fromEntries(Array.from(t.attributes).map(e=>[e.name,e.value]))},Array.from(t.childNodes).map(e=>c(e)))}return e7(`Unsupported node type: ${e.nodeType}. If you need support for it, please, create an issue in fluent-vue repository.`),[]},l=rc(()=>!e.html||!rg.test(o.value.value)?s(o.value.value):a.options.parseMarkup(o.value.value).map(c));return()=>e.tag===!1||e.noTag?l.value:rb(e.tag,{...r},l.value)}})}function c7(e,t,n=[]){if(n.includes(e))return!0;let r=e.toLowerCase(),i=t.localName;if(ig.global.includes(r))return!0;if(ig[i]==null)return!1;if(ig[i].includes(r))return!0;if(t.namespaceURI===`http://www.w3.org/1999/xhtml`&&i===`input`&&r===`value`){let e=t.type.toLowerCase();if(e===`submit`||e===`button`||e===`reset`)return!0}return!1}function l7(e,t,n){let r=n.arg;if(r===void 0){e7(`v-t directive is missing arg with translation key`);return}let i=t.formatWithAttrs(r,n.value);i.hasValue&&(e.textContent=i.value);let a=Object.keys(n.modifiers);for(let[t,n]of Object.entries(i.attributes))c7(t,e,a)?e.setAttribute(t,n):e7(`Attribute '${t}' on element <${e.tagName.toLowerCase()}> is not localizable. Remove it from the translation. Translation key: ${r}`)}function u7(e){return{mounted(t,n){(function(e,t){return gv(e,null,t)})(()=>{l7(t,n7(e,n.instance),n)})},updated(t,n){l7(t,n7(e,n.instance),n)},getSSRProps(t){let n=n7(e,t.instance);if(t.arg===void 0)return e7(`v-t directive is missing arg with translation key`),{};let r=n.formatWithAttrs(t.arg,t.value),i=r.attributes;return r.hasValue&&(i.textContent=r.value),i}}}function d7(e){let t=o0(e.bundles),n=o7(e),r=new eg(t,n);return{get bundles(){return t.value},set bundles(e){t.value=e},mergedWith:e=>r7(r,e),format:r.format.bind(r),formatAttrs:r.formatAttrs.bind(r),formatWithAttrs:r.formatWithAttrs.bind(r),$t:r.format.bind(r),$ta:r.formatAttrs.bind(r),install(e){{let t=e;t.provide(tg,r),t.config.globalProperties[n.globalFormatName]=function(e,t){let n=ds();return n7(r,n?.proxy).format(e,t)},t.config.globalProperties[n.globalFormatAttrsName]=function(e,t){let n=ds();return n7(r,n?.proxy).formatAttrs(e,t)},t.directive(n.directiveName,u7(r))}e.component(n.componentName,s7(n,r))}}}async function f7(e){let n=await mp(Object.assign({"./locales/de.ftl":()=>gf(()=>t.import(`./de-legacy.js?v=CWMNoT4Q`),void 0,t.meta.url),"./locales/en.ftl":()=>gf(()=>Promise.resolve().then(()=>ag),void 0,t.meta.url)}),`./locales/${e}.ftl?raw`,3),r=new sm(e);r.addResource(new mh(n.default)),cg.bundles=[r,sg]}return e({$:pg,A:$,B:Z,G:hv,H:u2,I:my,J:_1,K:uv,L:rb,M:s6,N:Q,P:o6,Q:c0,R:mv,U:d2,V:pv,W:s2,X:e0,Y:function(e){return s0(e,!1)},Z:o0,a:function(e,t){e.interquestion_pages=[];let n=0;for(let t in e.interquestion_text)if(e.interquestion_text[t].displayBefore=parseInt(e.interquestion_text[t].displayBefore),e.interquestion_text[t].displayUntil=parseInt(e.interquestion_text[t].displayUntil),e.interquestion_text[t].forntype=parseInt(e.interquestion_text[t].forntype)>0,e.interquestion_text[t].ispage=parseInt(e.interquestion_text[t].ispage)>0,e.interquestion_text[t].ispage){if(e.interquestion_pages.length>0){let r=[];for(let i=n;i<e.interquestion_text[t].displayBefore;i++)r.push(i);n=e.interquestion_text[t].displayBefore,e.interquestion_pages[e.interquestion_pages.length-1][0].questions=r}e.interquestion_pages.push([e.interquestion_text[t]])}else e.interquestion_pages.length>0&&e.interquestion_pages[e.interquestion_pages.length-1].push(e.interquestion_text[t]);if(e.interquestion_pages.length>0&&t){let r=[];for(let e=n;e<t.length;e++)r.push(e);e.interquestion_pages[e.interquestion_pages.length-1][0].questions=r}else delete e.interquestion_pages},et:dg,f:ax,i:ux,j:t6,o:function(e,t){let n=-1,r=e.interquestion_text,i=[];for(let e in t)if(t[e].hasOwnProperty(`text`)){let a=t[e].text;if(JSON.stringify(a)===JSON.stringify(n))for(let t=0;t<a.length;t++)i[i.length-1-t].displayUntil=e;else{for(let t=0;t<a.length;t++)i.push(Object.assign({orig:1e5},r[a[t]])),i[i.length-1].displayBefore=e,i[i.length-1].displayUntil=e;n=a.slice()}}else n=-1;for(let e in r)r[e].hasOwnProperty(`displayBefore`)&&i.push(Object.assign({orig:e},r[e])),r[e].hasOwnProperty(`atend`)&&(i.push(Object.assign({orig:e},r[e])),i[i.length-1].displayBefore=t.length,i[i.length-1].displayUntil=t.length);i.length>0&&(i.sort(function(e,t){return parseInt(e.displayBefore)===parseInt(t.displayBefore)?e.orig-t.orig:e.displayBefore-t.displayBefore}),e.interquestion_text=i)},q:dv,z:ev}),{setters:[],execute:function(){n=Object.defineProperty,r=(e,t)=>{let r=Object.setPrototypeOf({},null);for(var i in e)n(r,i,{get:e[i],enumerable:!0});return t&1||n(r,Symbol.toStringTag,{value:`Module`}),t&2?r:Object.preventExtensions(r)},(function(){let e=document.createElement(`link`).relList;if(e&&e.supports&&e.supports(`modulepreload`))return;for(let e of document.querySelectorAll(`link[rel="modulepreload"]`))t(e);new MutationObserver(e=>{for(let n of e)if(n.type===`childList`)for(let e of n.addedNodes)e.tagName===`LINK`&&e.rel===`modulepreload`&&t(e)}).observe(document,{childList:!0,subtree:!0});function t(e){var t;if(e.ep)return;e.ep=!0;let n=(t={},e.integrity&&(t.integrity=e.integrity),e.referrerPolicy&&(t.referrerPolicy=e.referrerPolicy),t.credentials=e.crossOrigin===`use-credentials`?`include`:e.crossOrigin===`anonymous`?`omit`:`same-origin`,t);fetch(e.href,n)}})(),i={},a=[],o=()=>{},s=()=>!1,c=e=>e.charCodeAt(0)===111&&e.charCodeAt(1)===110&&(e.charCodeAt(2)>122||e.charCodeAt(2)<97),l=e=>e.startsWith(`onUpdate:`),u=Object.assign,d=(e,t)=>{let n=e.indexOf(t);n>-1&&e.splice(n,1)},f=Object.prototype.hasOwnProperty,p=(e,t)=>f.call(e,t),m=Array.isArray,h=e=>w(e)===`[object Map]`,g=e=>w(e)===`[object Set]`,_=e=>w(e)===`[object Date]`,v=e=>typeof e==`function`,y=e=>typeof e==`string`,b=e=>typeof e==`symbol`,x=e=>typeof e==`object`&&!!e,S=e=>(x(e)||v(e))&&v(e.then)&&v(e.catch),C=Object.prototype.toString,w=e=>C.call(e),T=e=>w(e).slice(8,-1),E=e=>w(e)===`[object Object]`,ee=e=>y(e)&&e!==`NaN`&&e[0]!==`-`&&``+parseInt(e,10)===e,te=ug(`,key,ref,ref_for,ref_key,onVnodeBeforeMount,onVnodeMounted,onVnodeBeforeUpdate,onVnodeUpdated,onVnodeBeforeUnmount,onVnodeUnmounted`),ne=1e4,re=e=>{let t=Object.create(null),n=0;return r=>{let i=t[r];return i===void 0?(++n>ne&&(t=Object.create(null),n=1),t[r]=e(r)):i}},ie=/-\w/g,D=re(e=>e.replace(ie,e=>e.slice(1).toUpperCase())),ae=/\B([A-Z])/g,oe=re(e=>e.replace(ae,`-$1`).toLowerCase()),O=re(e=>e.charAt(0).toUpperCase()+e.slice(1)),se=re(e=>e?`on${O(e)}`:``),k=(e,t)=>!Object.is(e,t),ce=(e,...t)=>{for(let n=0;n<e.length;n++)e[n](...t)},le=(e,t,n,r=!1)=>{Object.defineProperty(e,t,{configurable:!0,enumerable:!1,writable:r,value:n})},ue=e=>{let t=parseFloat(e);return isNaN(t)?e:t},de=e=>{let t=y(e)?Number(e):NaN;return isNaN(t)?e:t},pe=()=>fe||(fe=typeof globalThis<`u`?globalThis:typeof self<`u`?self:typeof window<`u`?window:typeof global<`u`?global:{}),me=/;(?![^(]*\))/g,he=/:([^]+)/,ge=/"(?:[^"\\]|\\[^])*"|'(?:[^'\\]|\\[^])*'|\\[^]|\/\*[^]*?\*\//g,_e=`itemscope,allowfullscreen,disablepictureinpicture,disableremoteplayback,formnovalidate,ismap,nomodule,novalidate,playsinline,readonly`,et=ug(_e),_e+``,tt=e=>!!(e&&e.__v_isRef===!0),e(`tt`,A=e=>y(e)?e:e==null?``:m(e)||x(e)&&(e.toString===C||!v(e.toString))?tt(e)?A(e.value):JSON.stringify(e,nt,2):String(e)),nt=(e,t)=>tt(t)?nt(e,t.value):h(t)?{[`Map(${t.size})`]:[...t.entries()].reduce((e,[t,n],r)=>(e[rt(t,r)+` =>`]=n,e),{})}:g(t)?{[`Set(${t.size})`]:[...t.values()].map(e=>rt(e))}:b(t)?rt(t):x(t)&&!m(t)&&!E(t)?String(t):t,rt=(e,t=``)=>{var n;return b(e)?`Symbol(${(n=e.description)==null?t:n})`:e},it=class{constructor(e=!1){this.detached=e,this._active=!0,this._on=0,this.effects=[],this.cleanups=[],this._isPaused=!1,this._warnOnRun=!0,this.__v_skip=!0,!e&&j&&(j.active?(this.parent=j,this.index=(j.scopes||(j.scopes=[])).push(this)-1):(this._active=!1,this._warnOnRun=!1))}get active(){return this._active}pause(){if(this._active){this._isPaused=!0;let e,t;if(this.scopes){let n=this.scopes.slice();for(e=0,t=n.length;e<t;e++)n[e].pause()}for(e=0,t=this.effects.length;e<t;e++)this.effects[e].pause()}}resume(){if(this._active&&this._isPaused){this._isPaused=!1;let e,t;if(this.scopes){let n=this.scopes.slice();for(e=0,t=n.length;e<t;e++)n[e].resume()}let n=this.effects.slice();for(e=0,t=n.length;e<t;e++)n[e].resume()}}run(e){if(this._active){let t=j;try{return j=this,e()}finally{j=t}}}on(){++this._on===1&&(this.prevScope=j,j=this)}off(){if(this._on>0&&--this._on===0){if(j===this)j=this.prevScope;else{let e=j;for(;e;){if(e.prevScope===this){e.prevScope=this.prevScope;break}e=e.prevScope}}this.prevScope=void 0}}stop(e){if(this._active){this._active=!1;let t,n;for(t=0,n=this.effects.length;t<n;t++)this.effects[t].stop();for(this.effects.length=0,t=0,n=this.cleanups.length;t<n;t++)this.cleanups[t]();if(this.cleanups.length=0,this.scopes){let e=this.scopes.slice();for(t=0,n=e.length;t<n;t++)e[t].stop(!0);this.scopes.length=0}if(!this.detached&&this.parent&&!e){let e=this.parent.scopes.pop();e&&e!==this&&(this.parent.scopes[this.index]=e,e.index=this.index)}this.parent=void 0}}},at=new WeakSet,ot=class{constructor(e){this.fn=e,this.deps=void 0,this.depsTail=void 0,this.flags=5,this.next=void 0,this.cleanup=void 0,this.scheduler=void 0,j&&(j.active?j.effects.push(this):this.flags&=-2)}pause(){this.flags|=64}resume(){this.flags&64&&(this.flags&=-65,at.has(this)&&(at.delete(this),this.trigger()))}notify(){this.flags&2&&!(this.flags&32)||this.flags&8||o_(this)}run(){if(!(this.flags&1))return this.fn();this.flags|=2,__(this),l_(this);let e=M,t=ut;M=this,ut=!0;try{return this.fn()}finally{u_(this),M=e,ut=t,this.flags&=-3}}stop(){if(this.flags&1){for(let e=this.deps;e;e=e.nextDep)p_(e);this.deps=this.depsTail=void 0,__(this),this.onStop&&this.onStop(),this.flags&=-2}}trigger(){this.flags&64?at.add(this):this.scheduler?this.scheduler():this.runIfDirty()}runIfDirty(){d_(this)&&this.run()}get dirty(){return d_(this)}},st=0,ut=!0,dt=[],ft=0,pt=class{constructor(e,t){this.sub=e,this.dep=t,this.version=t.version,this.nextDep=this.prevDep=this.nextSub=this.prevSub=this.prevActiveLink=void 0}},mt=class{constructor(e){this.computed=e,this.version=0,this.activeLink=void 0,this.subs=void 0,this.map=void 0,this.key=void 0,this.sc=0,this.__v_skip=!0}track(e){if(!M||!ut||M===this.computed)return;let t=this.activeLink;if(t===void 0||t.sub!==M)t=this.activeLink=new pt(M,this),M.deps?(t.prevDep=M.depsTail,M.depsTail.nextDep=t,M.depsTail=t):M.deps=M.depsTail=t,e1(t);else if(t.version===-1&&(t.version=this.version,t.nextDep)){let e=t.nextDep;e.prevDep=t.prevDep,t.prevDep&&(t.prevDep.nextDep=e),t.prevDep=M.depsTail,t.nextDep=void 0,M.depsTail.nextDep=t,M.depsTail=t,M.deps===t&&(M.deps=e)}return t}trigger(e){this.version++,ft++,this.notify(e)}notify(e){s_();try{for(let e=this.subs;e;e=e.prevSub)e.sub.notify()&&e.sub.dep.notify()}finally{c_()}}},ht=new WeakMap,gt=Symbol(``),_t=Symbol(``),en=Symbol(``),tn=e=>ir(N(e)),nn={__proto__:null,[Symbol.iterator](){return a1(this,Symbol.iterator,i1(this))},concat(...e){return n1(this).concat(...e.map(e=>m(e)?n1(e):e))},entries(){let e=i1(this);return a1(this,`entries`,t=>(t[1]=e(t[1]),t))},every(e,t){return s1(this,`every`,e,t,void 0,arguments)},filter(e,t){return s1(this,`filter`,e,t,e=>e.map(i1(this)),arguments)},find(e,t){return s1(this,`find`,e,t,e=>i1(this)(e),arguments)},findIndex(e,t){return s1(this,`findIndex`,e,t,void 0,arguments)},findLast(e,t){return s1(this,`findLast`,e,t,e=>i1(this)(e),arguments)},findLastIndex(e,t){return s1(this,`findLastIndex`,e,t,void 0,arguments)},forEach(e,t){return s1(this,`forEach`,e,t,void 0,arguments)},includes(...e){return l1(this,`includes`,e)},indexOf(...e){return l1(this,`indexOf`,e)},join(e){return n1(this).join(e)},lastIndexOf(...e){return l1(this,`lastIndexOf`,e)},map(e,t){return s1(this,`map`,e,t,void 0,arguments)},pop(){return u1(this,`pop`)},push(...e){return u1(this,`push`,e)},reduce(e,...t){return c1(this,`reduce`,e,t)},reduceRight(e,...t){return c1(this,`reduceRight`,e,t)},shift(){return u1(this,`shift`)},some(e,t){return s1(this,`some`,e,t,void 0,arguments)},splice(...e){return u1(this,`splice`,e)},toReversed(){return n1(this).toReversed()},toSorted(e){return n1(this).toSorted(e)},toSpliced(...e){return n1(this).toSpliced(...e)},unshift(...e){return u1(this,`unshift`,e)},values(){return a1(this,`values`,i1(this))}},rn=Array.prototype,an=ug(`__proto__,__v_isRef,__isVue`),on=new Set(Object.getOwnPropertyNames(Symbol).filter(e=>e!==`arguments`&&e!==`caller`).map(e=>Symbol[e]).filter(b)),sn=class{constructor(e=!1,t=!1){this._isReadonly=e,this._isShallow=t}get(e,t,n){if(t===`__v_skip`)return e.__v_skip;let r=this._isReadonly,i=this._isShallow;if(t===`__v_isReactive`)return!r;if(t===`__v_isReadonly`)return r;if(t===`__v_isShallow`)return i;if(t===`__v_raw`)return n===(r?i?rr:nr:i?tr:er).get(e)||Object.getPrototypeOf(e)===Object.getPrototypeOf(n)?e:void 0;let a=m(e);if(!r){let e;if(a&&(e=nn[t]))return e;if(t===`hasOwnProperty`)return d1}let o=Reflect.get(e,t,Y(e)?e:n);if((b(t)?on.has(t):an(t))||(r||K(e,`get`,t),i))return o;if(Y(o)){let e=a&&ee(t)?o:o.value;return r&&x(e)?t0(e):e}return x(o)?r?t0(o):_1(o):o}},cn=class extends sn{constructor(e=!1){super(!1,e)}set(e,t,n,r){let i=e[t],a=m(e)&&ee(t);if(!this._isShallow){let e=i0(i);if(!q(n)&&!i0(n)&&(i=J(i),n=J(n)),!a&&Y(i)&&!Y(n))return e||(i.value=n),!0}let o=a?Number(t)<e.length:p(e,t),s=Reflect.set(e,t,n,Y(e)?e:r);return e===J(r)&&s&&(o?k(n,i)&&t1(e,`set`,t,n,i):t1(e,`add`,t,n)),s}deleteProperty(e,t){let n=p(e,t),r=e[t],i=Reflect.deleteProperty(e,t);return i&&n&&t1(e,`delete`,t,void 0,r),i}has(e,t){let n=Reflect.has(e,t);return b(t)&&on.has(t)||K(e,`has`,t),n}ownKeys(e){return K(e,`iterate`,m(e)?`length`:gt),Reflect.ownKeys(e)}},ln=class extends sn{constructor(e=!1){super(!0,e)}set(e,t){return!0}deleteProperty(e,t){return!0}},un=new cn,dn=new ln,fn=new cn(!0),pn=e=>e,mn=e=>Reflect.getPrototypeOf(e),hn={get:h1(!1,!1)},gn={get:h1(!1,!0)},_n={get:h1(!0,!1)},er=new WeakMap,tr=new WeakMap,nr=new WeakMap,rr=new WeakMap,N=e=>x(e)?_1(e):e,ir=e=>x(e)?t0(e):e,ar=class{constructor(e,t){this.dep=new mt,this.__v_isRef=!0,this.__v_isShallow=!1,this._rawValue=t?e:J(e),this._value=t?e:N(e),this.__v_isShallow=t}get value(){return this.dep.track(),this._value}set value(e){let t=this._rawValue,n=this.__v_isShallow||q(e)||i0(e);e=n?e:J(e),k(e,t)&&(this._rawValue=e,this._value=n?e:N(e),this.dep.trigger())}},or={get:(e,t,n)=>t===`__v_raw`?e:c0(Reflect.get(e,t,n)),set:(e,t,n,r)=>{let i=e[t];return Y(i)&&!Y(n)?(i.value=n,!0):Reflect.set(e,t,n,r)}},sr=class{constructor(e,t,n){this.fn=e,this.setter=t,this._value=void 0,this.dep=new mt(this),this.__v_isRef=!0,this.deps=void 0,this.depsTail=void 0,this.flags=16,this.globalVersion=ft-1,this.next=void 0,this.effect=this,this.__v_isReadonly=!t,this.isSSR=n}notify(){if(this.flags|=16,!(this.flags&8)&&M!==this)return o_(this,!0),!0}get value(){let e=this.dep.track();return f_(this),e&&(e.version=this.dep.version),this._value}set value(e){this.setter&&this.setter(e)}},cr={},lr=new WeakMap,ur=void 0,P=[],dr=-1,fr=[],pr=null,mr=0,hr=Promise.resolve(),gr=null,_r=!1,ei=e=>e.id==null?e.flags&2?-1:1/0:e.id,ti=F=null,ni=Symbol.for(`v-scx`),ri=()=>mv(ni),ii=new WeakMap,ai=Symbol(`_vte`),oi=e=>e.__isTeleport,si=e=>e&&(e.disabled||e.disabled===``),ci=e=>e&&(e.defer||e.defer===``),li=e=>typeof SVGElement<`u`&&e instanceof SVGElement,ui=e=>typeof MathMLElement==`function`&&e instanceof MathMLElement,di=(e,t)=>{let n=e&&e.to;return y(n)?t?t(n):null:n},e(`O`,{name:`Teleport`,__isTeleport:!0,process(e,t,n,r,i,a,o,s,c,l){let{mc:u,pc:d,pbc:f,o:{insert:p,querySelector:m,createText:h,createComment:g,parentNode:_}}=l,v=si(t.props),{dynamicChildren:y}=t,b=(e,t,n)=>{e.shapeFlag&16&&u(e.children,t,n,i,a,o,s,c)},x=(e=t)=>{let n=si(e.props),r=e.target=di(e.props,m),a=iy(r,e,h,p);r&&(o!==`svg`&&li(r)?o=`svg`:o!==`mathml`&&ui(r)&&(o=`mathml`),i&&i.isCE&&(i.ce._teleportTargets||(i.ce._teleportTargets=new Set)).add(r),n||(b(e,r,a),ry(e,!1)))},S=e=>{let t=()=>{if(ii.get(e)===t){if(ii.delete(e),si(e.props)){let t=_(e.el)||n;b(e,t,e.anchor),ry(e,!0)}x(e)}};ii.set(e,t),R(t,a)};if(e==null){let e=t.el=h(``),i=t.anchor=h(``);if(p(e,n,r),p(i,n,r),ci(t.props)||a&&a.pendingBranch){S(t);return}v&&(b(t,n,i),ry(t,!0)),x()}else{t.el=e.el;let r=t.anchor=e.anchor,u=ii.get(e);if(u){u.flags|=8,ii.delete(e),S(t);return}t.targetStart=e.targetStart;let p=t.target=e.target,h=t.targetAnchor=e.targetAnchor,g=si(e.props),_=g?n:p,b=g?r:h;if(o===`svg`||li(p)?o=`svg`:(o===`mathml`||ui(p))&&(o=`mathml`),y?(f(e.dynamicChildren,y,_,i,a,o,s),u3(e,t,!0)):c||d(e,t,_,b,i,a,o,s,!1),v)g?t.props&&e.props&&t.props.to!==e.props.to&&(t.props.to=e.props.to):ty(t,n,r,l,1);else if((t.props&&t.props.to)!==(e.props&&e.props.to)){let e=di(t.props,m);e&&(t.target=e,ty(t,e,null,l,0))}else g&&ty(t,p,h,l,1);ry(t,v)}},remove(e,t,n,{um:r,o:{remove:i}},a){let{shapeFlag:o,children:s,anchor:c,targetStart:l,targetAnchor:u,target:d,props:f}=e,p=si(f),m=a||!p,h=ii.get(e);if(h&&(h.flags|=8,ii.delete(e)),d&&(i(l),i(u)),a&&i(c),!h&&(p||d)&&o&16)for(let e=0;e<s.length;e++){let i=s[e];r(i,t,n,m,!!i.dynamicChildren)}},move:ty,hydrate:ny}),I=Symbol(`_leaveCb`),fi=Symbol(`_enterCb`),L=[Function,Array],pi={mode:String,appear:Boolean,persisted:Boolean,onBeforeEnter:L,onEnter:L,onAfterEnter:L,onEnterCancelled:L,onBeforeLeave:L,onLeave:L,onAfterLeave:L,onLeaveCancelled:L,onBeforeAppear:L,onAppear:L,onAfterAppear:L,onAppearCancelled:L},mi={name:`BaseTransition`,props:pi,setup(e,{slots:t}){let n=ds(),r=ay();return()=>{let i=t.default&&fy(t.default(),!0),a=i&&i.length?oy(i):n.subTree?s6():void 0;if(!a)return;let o=J(e),{mode:s}=o;if(r.isLeaving)return ly(a);let c=uy(a);if(!c)return ly(a);let l=cy(c,o,r,n);c.type!==B&&dy(c,l);let u=n.subTree&&uy(n.subTree);if(u&&u.type!==B&&!r6(u,c)&&py(n.subTree)){let e=cy(u,o,r,n);if(dy(u,e),s===`out-in`&&c.type!==B)return r.isLeaving=!0,e.afterLeave=()=>{if(r.isLeaving=!1,!(n.job.flags&8)){if(n.effect.flags&2){let e=()=>{n.job.flags&8||n.update()};e.i=n,nv(e)}else n.update()}delete e.afterLeave,u=void 0},ly(a);s===`in-out`&&c.type!==B?e.delayLeave=(t,n,i)=>{let a=sy(r,u);a[String(u.key)]=u,t[I]=()=>{n(),t[I]=void 0,delete l.delayedLeave,delete e.delayLeave,u=void 0},l.delayedLeave=()=>{i(),delete l.delayedLeave,delete e.delayLeave,u=void 0}}:u=void 0}else u&&(u=void 0);return a}}},hi=new WeakMap,pe().requestIdleCallback,pe().cancelIdleCallback,gi=e=>!!e.type.__asyncLoader,_i=e=>e.type.__isKeepAlive,ea=e=>(t,n=U)=>{gs&&e!==`sp`||a2(e,(...e)=>t(...e),n)},ta=ea(`bm`),na=ea(`m`),ra=ea(`bu`),ia=ea(`u`),aa=ea(`bum`),oa=ea(`um`),sa=ea(`sp`),ca=ea(`rtg`),la=ea(`rtc`),ua=`components`,da=Symbol.for(`v-ndc`),fa=e=>e?m6(e)?tb(e):fa(e.parent):null,pa=u(Object.create(null),{$:e=>e,$el:e=>e.vnode.el,$data:e=>e.data,$props:e=>e.props,$attrs:e=>e.attrs,$slots:e=>e.slots,$refs:e=>e.refs,$parent:e=>fa(e.parent),$root:e=>fa(e.root),$host:e=>e.ce,$emit:e=>e.emit,$options:e=>e4(e),$forceUpdate:e=>e.f||(e.f=()=>{nv(e.update)}),$nextTick:e=>e.n||(e.n=ev.bind(e.proxy)),$watch:e=>_v.bind(e)}),ma=(e,t)=>e!==i&&!e.__isScriptSetup&&p(e,t),ha={get({_:e},t){if(t===`__v_skip`)return!0;let{ctx:n,setupState:r,data:a,props:o,accessCache:s,type:c,appContext:l}=e;if(t[0]!==`$`){let e=s[t];if(e!==void 0)switch(e){case 1:return r[t];case 2:return a[t];case 4:return n[t];case 3:return o[t]}else if(ma(r,t))return s[t]=1,r[t];else if(a!==i&&p(a,t))return s[t]=2,a[t];else if(p(o,t))return s[t]=3,o[t];else if(n!==i&&p(n,t))return s[t]=4,n[t];else ga&&(s[t]=0)}let u=pa[t],d,f;if(u)return t===`$attrs`&&K(e.attrs,`get`,``),u(e);if((d=c.__cssModules)&&(d=d[t]))return d;if(n!==i&&p(n,t))return s[t]=4,n[t];if(f=l.config.globalProperties,p(f,t))return f[t]},set({_:e},t,n){let{data:r,setupState:a,ctx:o}=e;return ma(a,t)?(a[t]=n,!0):r!==i&&p(r,t)?(r[t]=n,!0):p(e.props,t)||t[0]===`$`&&t.slice(1)in e?!1:(o[t]=n,!0)},has({_:{data:e,setupState:t,accessCache:n,ctx:r,appContext:a,props:o,type:s}},c){let l;return!!(n[c]||e!==i&&c[0]!==`$`&&p(e,c)||ma(t,c)||p(o,c)||p(r,c)||p(pa,c)||p(a.config.globalProperties,c)||(l=s.__cssModules)&&l[c])},defineProperty(e,t,n){return n.get==null?p(n,`value`)&&this.set(e,t,n.value,null):e._.accessCache[t]=0,Reflect.defineProperty(e,t,n)}},ga=!0,_a={data:n4,props:o4,emits:o4,methods:a4,computed:a4,beforeCreate:X,created:X,beforeMount:X,mounted:X,beforeUpdate:X,updated:X,beforeDestroy:X,beforeUnmount:X,destroyed:X,unmounted:X,activated:X,deactivated:X,errorCaptured:X,serverPrefetch:X,components:a4,directives:a4,watch:s4,provide:n4,inject:r4},eo=0,to=null,no=(e,t)=>t===`modelValue`||t===`model-value`?e.modelModifiers:e[`${t}Modifiers`]||e[`${D(t)}Modifiers`]||e[`${oe(t)}Modifiers`],ro=new WeakMap,io=e=>{let t;for(let n in e)(n===`class`||n===`style`||c(n))&&((t||(t={}))[n]=e[n]);return t},ao=(e,t)=>{let n={};for(let r in e)l(r)&&r.slice(9)in t||(n[r]=e[r]);return n},oo={},so=()=>Object.create(oo),co=e=>Object.getPrototypeOf(e)===oo,lo=new WeakMap,uo=e=>e===`_`||e===`_ctx`||e===`$stable`,fo=e=>m(e)?e.map(c6):[c6(e)],po=(e,t,n)=>{if(t._n)return t;let r=uv((...e)=>fo(t(...e)),n);return r._c=!1,r},mo=(e,t,n)=>{let r=e._ctx;for(let n in e){if(uo(n))continue;let i=e[n];if(v(i))t[n]=po(n,i,r);else if(i!=null){let e=fo(i);t[n]=()=>e}}},ho=(e,t)=>{let n=fo(t);e.slots.default=()=>n},go=(e,t,n)=>{for(let r in t)(n||!uo(r))&&(e[r]=t[r])},_o=(e,t,n)=>{let r=e.slots=so();if(e.vnode.shapeFlag&32){let e=t._;e?(go(r,t,n),n&&le(r,`_`,e,!0)):mo(t,r)}else t&&ho(e,t)},es=(e,t,n)=>{let{vnode:r,slots:a}=e,o=!0,s=i;if(r.shapeFlag&32){let e=t._;e?n&&e===1?o=!1:go(a,t,n):(o=!t.$stable,mo(t,a)),s=t}else t&&(ho(e,t),s={default:1});if(o)for(let e in a)!uo(e)&&s[e]==null&&delete a[e]},R=h3,ts=e=>e.__isSuspense,ns=Symbol(`_deferredEnter`),e(`D`,z=Symbol.for(`v-fgt`)),rs=Symbol.for(`v-txt`),B=Symbol.for(`v-cmt`),is=Symbol.for(`v-stc`),as=[],V=null,os=1,ss=({key:e})=>e==null?null:e,cs=({ref:e,ref_key:t,ref_for:n})=>(typeof e==`number`&&(e=``+e),e==null?null:y(e)||Y(e)||v(e)?{i:F,r:e,k:t,f:!!n}:e),e(`F`,H=i6),ls=c4(),us=0,U=null,ds=()=>U||F;{let e=pe(),t=(t,n)=>{let r;return(r=e[t])||(r=e[t]=[]),r.push(n),e=>{r.length>1?r.forEach(t=>t(e)):r[0](e)}};fs=t(`__VUE_INSTANCE_SETTERS__`,e=>U=e),ps=t(`__VUE_SSR_SETTERS__`,e=>gs=e)}if(ms=e=>{let t=U;return fs(e),e.scope.on(),()=>{e.scope.off(),fs(t)}},hs=()=>{U&&U.scope.off(),fs(null)},gs=!1,tc=Symbol(),nc={get(e,t){return K(e,`get`,``),t===tc?e:e[t]}},e(`k`,rc=(e,t)=>u0(e,t,gs)),ic=`3.5.48`,ac=void 0,oc=typeof window<`u`&&window.trustedTypes)try{ac=oc.createPolicy(`vue`,{createHTML:e=>e})}catch(e){}sc=ac?e=>ac.createHTML(e):e=>e,cc=`http://www.w3.org/2000/svg`,lc=`http://www.w3.org/1998/Math/MathML`,uc=typeof document<`u`?document:null,dc=uc&&uc.createElement(`template`),fc={insert:(e,t,n)=>{t.insertBefore(e,n||null)},remove:e=>{let t=e.parentNode;t&&t.removeChild(e)},createElement:(e,t,n,r)=>{let i=t===`svg`?uc.createElementNS(cc,e):t===`mathml`?uc.createElementNS(lc,e):n?uc.createElement(e,{is:n}):uc.createElement(e);return e===`select`&&r&&r.multiple!=null&&i.setAttribute(`multiple`,r.multiple),i},createText:e=>uc.createTextNode(e),createComment:e=>uc.createComment(e),setText:(e,t)=>{e.nodeValue=t},setElementText:(e,t)=>{e.textContent=t},parentNode:e=>e.parentNode,nextSibling:e=>e.nextSibling,querySelector:e=>uc.querySelector(e),setScopeId(e,t){e.setAttribute(t,``)},insertStaticContent(e,t,n,r,i,a){let o=n?n.previousSibling:t.lastChild;if(i&&(i===a||i.nextSibling))for(;t.insertBefore(i.cloneNode(!0),n),i!==a&&(i=i.nextSibling););else{dc.innerHTML=sc(r===`svg`?`<svg>${e}</svg>`:r===`mathml`?`<math>${e}</math>`:e);let i=dc.content;if(r===`svg`||r===`mathml`){let e=i.firstChild;for(;e.firstChild;)i.appendChild(e.firstChild);i.removeChild(e)}t.insertBefore(i,n)}return[o?o.nextSibling:t.firstChild,n?n.previousSibling:t.lastChild]}},pc=`transition`,mc=`animation`,hc=Symbol(`_vtc`),gc={name:String,type:String,css:{type:Boolean,default:!0},duration:[String,Number,Object],enterFromClass:String,enterActiveClass:String,enterToClass:String,appearFromClass:String,appearActiveClass:String,appearToClass:String,leaveFromClass:String,leaveActiveClass:String,leaveToClass:String},_c=u({},pi,gc),el=e=>(e.displayName=`Transition`,e.props=_c,e),e(`v`,tl=el((e,{slots:t})=>rb(mi,ib(e),t))),nl=(e,t=[])=>{m(e)?e.forEach(e=>e(...t)):e&&e(...t)},rl=e=>e?m(e)?e.some(e=>e.length>1):e.length>1:!1,il=0,al=Symbol(`_vod`),ol=Symbol(`_vsh`),e(`w`,sl={name:`show`,beforeMount(e,{value:t},n){e[al]=gb(e,n);let{transition:r}=n;r&&t?r.beforeEnter(e):hb(e,t)},mounted(e,{value:t},{transition:n}){n&&t&&n.enter(e)},updated(e,{value:t,oldValue:n},{transition:r}){!t!=!n&&(r?t?(r.beforeEnter(e),hb(e,!0),r.enter(e)):r.leave(e,()=>{hb(e,!1)}):hb(e,t))},beforeUnmount(e,{value:t}){hb(e,t)}}),ll=Symbol(``),ul=/(?:^|;)\s*display\s*:/,dl=/\s*!important$/,fl=[`Webkit`,`Moz`,`ms`],pl={},ml=`http://www.w3.org/1999/xlink`,hl=Symbol(`_vei`),gl=/(Once|Passive|Capture)$/,_l=/^on:?(?:Once|Passive|Capture)$/,eu=0,tu=Promise.resolve(),nu=()=>eu||(tu.then(()=>eu=0),eu=Date.now()),ru=e=>e.charCodeAt(0)===111&&e.charCodeAt(1)===110&&e.charCodeAt(2)>96&&e.charCodeAt(2)<123,iu=(e,t,n,r,i,a)=>{let o=i===`svg`;t===`class`?function(e,t,n){let r=e[hc];r&&(t=(t?[t,...r]:[...r]).join(` `)),t==null?e.removeAttribute(`class`):n?e.setAttribute(`class`,t):e.className=t}(e,r,o):t===`style`?_b(e,n,r):c(t)?l(t)||o8(e,t,n,r,a):(t[0]===`.`?(t=t.slice(1),1):t[0]===`^`?(t=t.slice(1),0):l8(e,t,r,o))?(i8(e,t,r),e.tagName.includes(`-`)||t!==`value`&&t!==`checked`&&t!==`selected`||r8(e,t,r,o,a,t!==`value`)):e._isVueCE&&(u8(e,t)||e._def.__asyncLoader&&(/[A-Z]/.test(t)||!y(r)))?i8(e,D(t),r,a,t):(t===`true-value`?e._trueValue=r:t===`false-value`&&(e._falseValue=r),r8(e,t,r,o))},au=e=>{let t=e.props[`onUpdate:modelValue`]||!1;return m(t)?e=>ce(t,e):t},W=Symbol(`_assign`),ou=Symbol(`_initialValue`),e(`C`,{created(e,{modifiers:{lazy:t,trim:n,number:r}},i){e.parentNode&&(e.type===`text`?e[ou]=e.defaultValue.replace(/[\r\n]/g,``):e.type===`textarea`&&(e[ou]=e.defaultValue.replace(/\r\n?/g,`
+System.register([],function(e,t){var n,r,i,a,o,s,c,l,u,d,f,p,m,h,g,_,v,y,b,x,S,C,w,T,E,ee,te,ne,re,ie,D,ae,oe,O,se,k,ce,le,ue,de,fe,pe,me,he,ge,_e,et,tt,A,nt,rt,j,it,M,at,ot,st,ct,lt,ut,dt,ft,pt,mt,ht,gt,_t,en,tn,nn,rn,an,on,sn,cn,ln,un,dn,fn,pn,mn,hn,gn,_n,er,tr,nr,rr,N,ir,ar,or,sr,cr,lr,ur,P,dr,fr,pr,mr,hr,gr,_r,ei,F,ti,ni,ri,ii,ai,oi,si,ci,li,ui,di,I,fi,L,pi,mi,hi,gi,_i,ea,ta,na,ra,ia,aa,oa,sa,ca,la,ua,da,fa,pa,ma,ha,ga,_a,eo,to,no,ro,io,ao,oo,so,co,lo,uo,fo,po,mo,ho,go,_o,es,R,ts,ns,z,rs,B,is,as,V,os,ss,cs,H,ls,us,U,ds,fs,ps,ms,hs,gs,_s,ec,tc,nc,rc,ic,ac,oc,sc,cc,lc,uc,dc,fc,pc,mc,hc,gc,_c,el,tl,nl,rl,il,al,ol,sl,cl,ll,ul,dl,fl,pl,ml,hl,gl,_l,eu,tu,nu,ru,iu,au,W,ou,su,cu,lu,uu,du,fu,pu,mu,hu,gu,_u,ed,td,nd,rd,id,ad,od,sd,cd,ld,ud,dd,fd,pd,md,hd,gd,_d,ef,tf,nf,rf,af,of,sf,cf,lf,uf,df,ff,pf,mf,hf,gf,_f,ep,tp,np,rp,ip,ap,op,sp,cp,lp,up,dp,fp,pp,mp,hp,G,gp,_p,em,tm,nm,rm,im,am,om,sm,cm,lm,um,dm,fm,pm,mm,hm,gm,_m,eh,th,nh,rh,ih,ah,oh,sh,ch,lh,uh,dh,fh,ph,mh,hh,gh,_h,eg,tg,ng,rg,ig,ag,og,sg,cg,lg;function ug(e){let t=Object.create(null);for(let n of e.split(`,`))t[n]=1;return e=>e in t}function dg(e){if(m(e)){let t={};for(let n=0;n<e.length;n++){let r=e[n],i=y(r)?fg(r):dg(r);if(i)for(let e in i)t[e]=i[e]}return t}if(y(e)||x(e))return e}function fg(e){let t={};return e.replace(ge,e=>e.startsWith(`/*`)?``:e).split(me).forEach(e=>{if(e){let n=e.split(he);n.length>1&&(t[n[0].trim()]=n[1].trim())}}),t}function pg(e){let t=``;if(y(e))t=e;else if(m(e))for(let n=0;n<e.length;n++){let r=pg(e[n]);r&&(t+=r+` `)}else if(x(e))for(let n in e)e[n]&&(t+=n+` `);return t.trim()}function mg(e){return!!e||e===``}function hg(e,t,n){if(e.length!==t.length)return!1;let r=!0;for(let i=0;r&&i<e.length;i++)r=t_(e[i],t[i],n);return r}function gg(e,t,n){if(e.size!==t.size)return!1;let r=Array.from(t),i=new Uint8Array(r.length);for(let t of e){let e=-1;for(let a=0;a<r.length;a++)if(!i[a]&&t_(t,r[a],n)){e=a;break}if(e<0)return!1;i[e]=1}return!0}function _g(e,t,n){let r=h(e),i=h(t);if(r||i||(r=g(e),i=g(t),r||i))return r&&i?gg(e,t,n):!1;if(Object.keys(e).length!==Object.keys(t).length)return!1;for(let r in e){let i=p(e,r),a=p(t,r);if(i&&!a||!i&&a||!t_(e[r],t[r],n))return!1}return r_(e)===r_(t)}function e_(e,t,n,r){n||(n=[new Map,new Map]);let[i,a]=n;if(i.has(e)||a.has(t))return i.get(e)===t&&a.get(t)===e;i.set(e,t),a.set(t,e);let o=r(e,t,n);return i.delete(e),a.delete(t),o}function t_(e,t,n){if(e===t)return!0;let r=_(e),i=_(t);return r||i?r&&i?e.getTime()===t.getTime():!1:(r=b(e),i=b(t),r||i?e===t:(r=m(e),i=m(t),r||i?r&&i?e_(e,t,n,hg):!1:(r=x(e),i=x(t),r||i?!r||!i?!1:e_(e,t,n,_g):String(e)===String(t))))}function n_(e,t){return e.findIndex(e=>t_(e,t))}function r_(e){return Object.getPrototypeOf(e)===null&&e[Symbol.toPrimitive]==null&&typeof e.toString!=`function`&&typeof e.valueOf!=`function`?w(e):String(e)}function i_(){return j}function a_(e,t=!1){j&&(j.active?j.cleanups.push(e):e())}function o_(e,t=!1){e.flags|=8,t?(e.next=lt,lt=e):(e.next=ct,ct=e)}function s_(){st++}function c_(){if(--st>0)return;if(lt){let e=lt;for(lt=void 0;e;){let t=e.next;e.next=void 0,e.flags&=-9,e=t}}let e;for(;ct;){let t=ct;for(ct=void 0;t;){let n=t.next;if(t.next=void 0,t.flags&=-9,t.flags&1)try{t.trigger()}catch(t){e||(e=t)}t=n}}if(e)throw e}function l_(e){for(let t=e.deps;t;t=t.nextDep)t.version=-1,t.prevActiveLink=t.dep.activeLink,t.dep.activeLink=t}function u_(e){let t,n=e.depsTail,r=n;for(;r;){let e=r.prevDep;r.version===-1?(r===n&&(n=e),p_(r),m_(r)):t=r,r.dep.activeLink=r.prevActiveLink,r.prevActiveLink=void 0,r=e}e.deps=t,e.depsTail=n}function d_(e){for(let t=e.deps;t;t=t.nextDep)if(t.dep.version!==t.version||t.dep.computed&&(f_(t.dep.computed)||t.dep.version!==t.version))return!0;return!!e._dirty}function f_(e){if(e.flags&4&&!(e.flags&16)||(e.flags&=-17,e.globalVersion===ft)||(e.globalVersion=ft,!e.isSSR&&e.flags&128&&(!e.deps&&!e._dirty||!d_(e))))return;e.flags|=2;let t=e.dep,n=M,r=ut;M=e,ut=!0;try{l_(e);let n=e.fn(e._value);(t.version===0||k(n,e._value))&&(e.flags|=128,e._value=n,t.version++)}catch(e){throw t.version++,e}finally{M=n,ut=r,u_(e),e.flags&=-3}}function p_(e,t=!1){let{dep:n,prevSub:r,nextSub:i}=e;if(r&&(r.nextSub=i,e.prevSub=void 0),i&&(i.prevSub=r,e.nextSub=void 0),n.subs===e&&(n.subs=r,!r&&n.computed)){n.computed.flags&=-5;for(let e=n.computed.deps;e;e=e.nextDep)p_(e,!0)}!t&&!--n.sc&&n.map&&n.map.delete(n.key)}function m_(e){let{prevDep:t,nextDep:n}=e;t&&(t.nextDep=n,e.prevDep=void 0),n&&(n.prevDep=t,e.nextDep=void 0)}function h_(){dt.push(ut),ut=!1}function g_(){let e=dt.pop();ut=e===void 0||e}function __(e){let{cleanup:t}=e;if(e.cleanup=void 0,t){let e=M;M=void 0;try{t()}finally{M=e}}}function e1(e){if(e.dep.sc++,e.sub.flags&4){let t=e.dep.computed;if(t&&!e.dep.subs){t.flags|=20;for(let e=t.deps;e;e=e.nextDep)e1(e)}let n=e.dep.subs;n!==e&&(e.prevSub=n,n&&(n.nextSub=e)),e.dep.subs=e}}function K(e,t,n){if(ut&&M){let t=ht.get(e);t||ht.set(e,t=new Map);let r=t.get(n);r||(t.set(n,r=new mt),r.map=t,r.key=n),r.track()}}function t1(e,t,n,r,i,a){let o=ht.get(e);if(!o){ft++;return}let s=e=>{e&&e.trigger()};if(s_(),t===`clear`)o.forEach(s);else{let i=m(e),a=i&&ee(n);if(i&&n===`length`){let e=Number(r);o.forEach((t,n)=>{(n===`length`||n===en||!b(n)&&n>=e)&&s(t)})}else switch((n!==void 0||o.has(void 0))&&s(o.get(n)),a&&s(o.get(en)),t){case`add`:i?a&&s(o.get(`length`)):(s(o.get(gt)),h(e)&&s(o.get(_t)));break;case`delete`:i||(s(o.get(gt)),h(e)&&s(o.get(_t)));break;case`set`:h(e)&&s(o.get(gt))}}c_()}function n1(e){let t=J(e);return t===e||(K(t,`iterate`,en),q(e))?t:i0(e)?r0(e)?t.map(e=>ir(N(e))):t.map(ir):t.map(N)}function r1(e){return K(e=J(e),`iterate`,en),e}function i1(e){return i0(e)?r0(e)?tn:ir:N}function a1(e,t,n){let r=r1(e),i=r[t],a=i.call(r);if(r!==e&&!q(e)){if(a[Symbol.toStringTag]===`Array Iterator`){let e=Object.create(Object.getPrototypeOf(a));return e.next=()=>o1(a.next(),n),i!==rn[t]&&Object.defineProperties(e,{return:{get(){let e=a.return;return typeof e==`function`?e.bind(a):e}},throw:{get(){let e=a.throw;return typeof e==`function`?e.bind(a):e}}}),e}a._next=a.next,a.next=()=>o1(a._next(),n)}return a}function o1(e,t){return e.done||(e.value=t(e.value)),e}function s1(e,t,n,r,i,a){let o=r1(e),s=o!==e&&!q(e),c=o[t];if(c!==rn[t]){let t=c.apply(e,a);return s?N(t):t}let l=n;if(o!==e){if(s){let t=i1(e);l=function(r,i){return n.call(this,t(r),i,e)}}else n.length>2&&(l=function(t,r){return n.call(this,t,r,e)})}let u=c.call(o,l,r);return s&&i?i(u):u}function c1(e,t,n,r){let i=r1(e),a=i!==e&&!q(e),o=n,s=!1;if(i!==e){if(a){let t=i1(e);s=r.length===0,o=function(r,i,a){return s&&(s=!1,r=t(r)),n.call(this,r,t(i),a,e)}}else n.length>3&&(o=function(t,r,i){return n.call(this,t,r,i,e)})}let c=i[t](o,...r);return s?i1(e)(c):c}function l1(e,t,n){let r=J(e);K(r,`iterate`,en);let i=r[t](...n);return(i===-1||i===!1)&&a0(n[0])?(n[0]=J(n[0]),r[t](...n)):i}function u1(e,t,n=[]){h_(),s_();let r=J(e)[t].apply(e,n);return c_(),g_(),r}function d1(e){b(e)||(e=String(e));let t=J(this);return K(t,`has`,e),t.hasOwnProperty(e)}function f1(e,t,n){return function(...r){let i=this.__v_raw,a=J(i),o=h(a),s=e===`entries`||e===Symbol.iterator&&o,c=e===`keys`&&o,l=i[e](...r),d=n?pn:t?ir:N;return!t&&K(a,`iterate`,c?_t:gt),u(Object.create(l),{next(){let{value:e,done:t}=l.next();return t?{value:e,done:t}:{value:s?[d(e[0]),d(e[1])]:d(e),done:t}}})}}function p1(e){return function(...t){return e===`delete`?!1:e===`clear`?void 0:this}}function m1(e,t){let n={get(n){let r=this.__v_raw,i=J(r),a=J(n);e||(k(n,a)&&K(i,`get`,n),K(i,`get`,a));let{has:o}=mn(i),s=t?pn:e?ir:N;if(o.call(i,n))return s(r.get(n));if(o.call(i,a))return s(r.get(a));r!==i&&r.get(n)},get size(){let t=this.__v_raw;return!e&&K(J(t),`iterate`,gt),t.size},has(t){let n=this.__v_raw,r=J(n),i=J(t);return e||(k(t,i)&&K(r,`has`,t),K(r,`has`,i)),t===i?n.has(t):n.has(t)||n.has(i)},forEach(n,r){let i=this,a=i.__v_raw,o=J(a),s=t?pn:e?ir:N;return!e&&K(o,`iterate`,gt),a.forEach((e,t)=>n.call(r,s(e),s(t),i))}};return u(n,e?{add:p1(`add`),set:p1(`set`),delete:p1(`delete`),clear:p1(`clear`)}:{add(e){let n=J(this),r=mn(n),i=J(e),a=!t&&!q(e)&&!i0(e)?i:e;return r.has.call(n,a)||k(e,a)&&r.has.call(n,e)||k(i,a)&&r.has.call(n,i)||(n.add(a),t1(n,`add`,a,a)),this},set(e,n){t||q(n)||i0(n)||(n=J(n));let r=J(this),{has:i,get:a}=mn(r),o=i.call(r,e);o||(e=J(e),o=i.call(r,e));let s=a.call(r,e);return r.set(e,n),o?k(n,s)&&t1(r,`set`,e,n,s):t1(r,`add`,e,n),this},delete(e){let t=J(this),{has:n,get:r}=mn(t),i=n.call(t,e);i||(e=J(e),i=n.call(t,e));let a=r?r.call(t,e):void 0,o=t.delete(e);return i&&t1(t,`delete`,e,void 0,a),o},clear(){let e=J(this),t=e.size!==0,n=e.clear();return t&&t1(e,`clear`,void 0,void 0,void 0),n}}),[`keys`,`values`,`entries`,Symbol.iterator].forEach(r=>{n[r]=f1(r,e,t)}),n}function h1(e,t){let n=m1(e,t);return(r,i,a)=>i===`__v_isReactive`?!e:i===`__v_isReadonly`?e:i===`__v_isShallow`?t:i===`__v_raw`?r:Reflect.get(p(n,i)&&i in r?n:r,i,a)}function g1(e){switch(e){case`Object`:case`Array`:return 1;case`Map`:case`Set`:case`WeakMap`:case`WeakSet`:return 2;default:return 0}}function _1(e){return i0(e)?e:n0(e,!1,un,hn,er)}function e0(e){return n0(e,!1,fn,gn,tr)}function t0(e){return n0(e,!0,dn,_n,nr)}function n0(e,t,n,r,i){if(!x(e)||e.__v_raw&&!(t&&e.__v_isReactive)||e.__v_skip||!Object.isExtensible(e))return e;let a=i.get(e);if(a)return a;let o=g1(T(e));if(o===0)return e;let s=new Proxy(e,o===2?r:n);return i.set(e,s),s}function r0(e){return i0(e)?r0(e.__v_raw):!!(e&&e.__v_isReactive)}function i0(e){return!!(e&&e.__v_isReadonly)}function q(e){return!!(e&&e.__v_isShallow)}function a0(e){return e?!!e.__v_raw:!1}function J(e){let t=e&&e.__v_raw;return t?J(t):e}function Y(e){return e?e.__v_isRef===!0:!1}function o0(e){return s0(e,!0)}function s0(e,t){return Y(e)?e:new ar(e,t)}function c0(e){return Y(e)?e.value:e}function l0(e){return r0(e)?e:new Proxy(e,or)}function u0(e,t,n=!1){let r,i;return v(e)?r=e:(r=e.get,i=e.set),new sr(r,i,n)}function d0(e,t=!1,n=ur){if(n){let t=lr.get(n);t||lr.set(n,t=[]),t.push(e)}}function f0(e,t,n=i){let{immediate:r,deep:a,once:s,scheduler:c,augmentJob:l,call:u,onStop:f}=n,p=e=>a?e:q(e)||a===!1||a===0?p0(e,1):p0(e),h,g,_,y,b=!1,x=!1;if(Y(e)?(g=()=>e.value,b=q(e)):r0(e)?(g=()=>p(e),b=!0):m(e)?(x=!0,b=e.some(e=>r0(e)||q(e)),g=()=>e.map(e=>{if(Y(e))return e.value;if(r0(e))return p(e);if(v(e))return u?u(e,2):e()})):g=v(e)?t?u?()=>u(e,2):e:()=>{if(_){h_();try{_()}finally{g_()}}let t=ur;ur=h;try{return u?u(e,3,[y]):e(y)}finally{ur=t}}:o,t&&a){let e=g,t=a===!0?1/0:a;g=()=>p0(e(),x?t+1:t)}let S=i_(),C=()=>{h.stop(),S&&S.active&&d(S.effects,h)},w=!1;if(s&&t){let e=t;t=(...t)=>{w=!0;try{return e(...t)}finally{C()}}}let T=x?Array(e.length).fill(cr):cr,E=e=>{if(!w&&h.flags&1&&(h.dirty||e)){if(t){let n=h.run();if(e||a||b||(x?n.some((e,t)=>k(e,T[t])):k(n,T))){let e=ur;h_();try{_&&_(),ur=h;let e=[n,T===cr?void 0:x&&T[0]===cr?[]:T,y];T=n,u?u(t,3,e):t(...e)}finally{ur=e,g_()}}}else h.run()}};return l&&l(E),h=new ot(g),h.scheduler=c?()=>c(E,!1):E,y=e=>d0(e,!1,h),_=h.onStop=()=>{let e=lr.get(h);if(e){if(u)u(e,4);else for(let t of e)t();lr.delete(h)}},f&&(h.onStop=()=>{_(),f()}),t?r?E(!0):T=h.run():c?c(E.bind(null,!0),!0):h.run(),C.pause=h.pause.bind(h),C.resume=h.resume.bind(h),C.stop=C,C}function p0(e,t=1/0,n){if(t<=0||!x(e)||e.__v_skip||((n=n||new Map).get(e)||0)>=t)return e;if(n.set(e,t),t--,Y(e))p0(e.value,t,n);else if(m(e)){if(r0(e)&&!i0(e)&&!q(e)){let r=J(e);K(r,`iterate`,en);for(let e=0;e<r.length;e++){let i=r[e];p0(Y(i)?i:N(i),t,n)}}else for(let r=0;r<e.length;r++)p0(e[r],t,n)}else if(g(e)||h(e))e.forEach(e=>{p0(e,t,n)});else if(E(e)){for(let r in e)p0(e[r],t,n);let r=J(e);for(let i of Object.getOwnPropertySymbols(r))Object.prototype.propertyIsEnumerable.call(r,i)&&p0(e[i],t,n)}return e}function m0(e,t,n,r){try{return r?e(...r):e()}catch(e){g0(e,t,n)}}function h0(e,t,n,r){if(v(e)){let i=m0(e,t,n,r);return i&&S(i)&&i.catch(e=>{g0(e,t,n,void 0,!0)}),i}if(m(e)){let i=[];for(let a=0;a<e.length;a++)i.push(h0(e[a],t,n,r));return i}}function g0(e,t,n,r=!0,a=!1){let o=t?t.vnode:null,{errorHandler:s,throwUnhandledErrorInProduction:c}=t&&t.appContext.config||i;if(t){let r=t.parent,i=t.proxy,o=`https://vuejs.org/error-reference/#runtime-${n}`;for(;r;){let t=r.ec;if(t&&!r.isUnmounted&&(!a||r.scope.active)){for(let n=0;n<t.length;n++)if(t[n](e,i,o)===!1)return}r=r.parent}if(s){h_(),m0(s,null,10,[e,i,o]),g_();return}}_0(e,n,o,r,c)}function _0(e,t,n,r=!0,i=!1){if(i)throw e;console.error(e)}function ev(e){let t=gr||hr;return e?t.then(this?e.bind(this):e):t}function tv(e){let t=dr+1,n=P.length;for(;t<n;){let r=t+n>>>1,i=P[r],a=ei(i);a<e||a===e&&i.flags&2?t=r+1:n=r}return t}function nv(e){if(!(e.flags&1)){let t=ei(e),n=P[P.length-1];!n||!(e.flags&2)&&t>=ei(n)?P.push(e):P.splice(tv(t),0,e),e.flags|=1,rv()}}function rv(){gr||(gr=hr.then(cv))}function iv(e){if(!m(e))pr&&e.id===-1?pr.splice(mr+1,0,e):e.flags&1||(fr.push(e),e.flags|=1);else for(let t=0;t<e.length;t++)fr.push(e[t]);rv()}function av(e,t,n,r=dr+1){for(;r<P.length;r++){let n=P[r];if(n&&n.flags&2){if(e&&n.id!==e.uid||t!==void 0&&!(n.id>=t))continue;P.splice(r,1),r=e?r-1:dr,n.flags&4&&(n.flags&=-2),n(),n.flags&4||(n.flags&=-2)}}}function ov(e,t,n=0){if(fr.length){let e=fr,r=0;if(t){e=[];for(let i=0;i<fr.length;i++){let a=fr[i];(a.i===void 0?t.has(a):!a.i||a.i.uid<n)?fr[r++]=a:e.push(a)}}let i=[...new Set(e)].sort((e,t)=>ei(e)-ei(t));if(fr.length=r,pr){for(let e=0;e<i.length;e++)pr.push(i[e]);return}for(pr=i,mr=0;mr<pr.length;mr++){let e=pr[mr];e.flags&4&&(e.flags&=-2),e.flags&8||e(),e.flags&=-2}pr=null,mr=0}}function sv(e,t){if(_r){e();return}let n=t===void 0?void 0:new Set(fr);e(),_r=!0;try{av(void 0,t),ov(void 0,n,t)}finally{_r=!1}}function cv(e){try{for(dr=0;dr<P.length;dr++){let e=P[dr];e&&!(e.flags&8)&&(e.flags&4&&(e.flags&=-2),m0(e,e.i,e.i?15:14),e.flags&4||(e.flags&=-2))}}finally{for(;dr<P.length;dr++){let e=P[dr];e&&(e.flags&=-2)}dr=-1,P.length=0,ov(e),gr=null,(P.length||fr.length)&&cv(e)}}function lv(e){let t=F;return F=e,ti=e&&e.type.__scopeId||null,t}function uv(e,t=F,n){if(!t||e._n)return e;let r=(...n)=>{r._d&&_3(-1);let i=lv(t),a=as.length,o;try{o=e(...n)}finally{for(let e=as.length;e>a;e--)g3();lv(i),r._d&&_3(1)}return o};return r._n=!0,r._c=!0,r._d=!0,r}function dv(e,t){if(F===null)return e;let n=tb(F),r=e.dirs||(e.dirs=[]);for(let e=0;e<t.length;e++){let a=t[e],o=a[0],s=a[1],c=a[2],l=a[3]===void 0?i:a[3];o&&(v(o)&&(o={mounted:o,updated:o}),o.deep&&p0(s),r.push({dir:o,instance:n,value:s,oldValue:void 0,arg:c,modifiers:l}))}return e}function fv(e,t,n,r){let i=e;if(r===`beforeMount`)e._mount=e;else if(r===`beforeUpdate`){let n=t&&t._mount;n&&(n._latest=e,e._mount=n)}else if(r===`mounted`){let t=e._latest;e._mount=e._latest=void 0,t&&(i=t,t._mount=void 0)}let a=i.dirs,o=t&&t.dirs;for(let s=0;s<a.length;s++){let c=a[s];o?c.oldValue=o[s].value:r===`mounted`&&c.oldValue!==void 0&&(c=u({},c,{oldValue:void 0}));let l=c.dir[r];l&&(h_(),h0(l,n,8,[e.el,c,i,t]),g_())}}function pv(e,t){if(U){let n=U.provides,r=U.parent&&U.parent.provides;r===n&&(n=U.provides=Object.create(r)),n[e]=t}}function mv(e,t,n=!1){let r=ds();if(r||to){let i=to?to._context.provides:r?r.parent==null||r.ce?r.vnode.appContext&&r.vnode.appContext.provides:r.parent.provides:void 0;if(i&&e in i)return i[e];if(arguments.length>1)return n&&v(t)?t.call(r&&r.proxy):t}}function hv(e,t,n){return gv(e,t,n)}function gv(e,t,n=i){let{immediate:r,deep:a,flush:s,once:c}=n,l=u({},n),d=t&&r||!t&&s!==`post`,f;if(gs){if(s===`sync`){let e=ri();f=e.__watcherHandles||(e.__watcherHandles=[])}else if(!d){let e=()=>{};return e.stop=o,e.resume=o,e.pause=o,e}}let p=U,m;if(p&&i_()!==p.scope){if(p.scope.active){let e=p.scope.run(()=>new it);e.run(()=>a_(()=>Promise.resolve().then(()=>{p=null,m&&(m.i=null)}))),l.onStop=()=>e.stop()}else p=null}l.call=(e,t,n)=>h0(e,p,t,n);let h=!1;s===`post`?l.scheduler=e=>{e.i=p,R(e,p&&p.suspense)}:s!==`sync`&&(h=!0,l.scheduler=(e,t)=>{t?e():nv(e)}),l.augmentJob=e=>{m=e,t&&(e.flags|=4),h&&(e.flags|=2,p&&(e.id=p.uid,e.i=p))};let g=f0(e,t,l);return gs&&(f?f.push(g):d&&g()),g}function _v(e,t,n){let r=this.proxy,i=y(e)?e.includes(`.`)?ey(r,e):()=>r[e]:e.bind(r,r),a;v(t)?a=t:(a=t.handler,n=t);let o=ms(this),s=gv(i,a.bind(r),n);return o(),s}function ey(e,t){let n=t.split(`.`);return()=>{let t=e;for(let e=0;e<n.length&&t;e++)t=t[n[e]];return t}}function ty(e,t,n,{o:{insert:r},m:i},a=2){a===0&&(e.targetStart&&r(e.targetStart,t,n),r(e.targetAnchor,t,n),n=e.targetAnchor);let{el:o,anchor:s,shapeFlag:c,children:l,props:u}=e,d=a===2;if(d&&r(o,t,n),!ii.has(e)&&(!d||si(u))&&c&16)for(let e=0;e<l.length;e++)i(l[e],t,n,2);d&&r(s,t,n)}function ny(e,t,n,r,i,a,{o:{nextSibling:o,parentNode:s,querySelector:c,insert:l,createText:u}},d){function f(e,n){let r=n;for(;r;){if(r&&r.nodeType===8){if(r.data===`teleport start anchor`)t.targetStart=r;else if(r.data===`teleport anchor`){t.targetAnchor=r,e._lpa=t.targetAnchor&&o(t.targetAnchor);break}}r=o(r)}}function p(e,t){t.anchor=d(o(e),t,s(e),n,r,i,a)}let m=t.target=di(t.props,c),h=si(t.props);if(m){let c=m._lpa||m.firstChild;if(t.shapeFlag&16){if(h)f(m,c),p(e,t),t.targetAnchor||iy(m,t,u,l,s(e)===m?e:null);else{t.anchor=o(e),f(m,c);let s=!!t.targetAnchor;s||iy(m,t,u,l),d(s?c&&o(c):null,t,m,n,r,i,a,t.targetAnchor)}}ry(t,h)}else h&&t.shapeFlag&16&&(p(e,t),t.targetStart=e,t.targetAnchor=o(e));return t.anchor&&o(t.anchor)}function ry(e,t){let n=e.ctx;n&&n.ut&&(t?n.ut(e.el,e.anchor):n.ut(e.targetStart,e.targetAnchor))}function iy(e,t,n,r,i=null){let a=t.targetStart=n(``),o=t.targetAnchor=n(``);return a[ai]=o,e&&(r(a,e,i),r(o,e,i)),o}function ay(){let e={isMounted:!1,isLeaving:!1,isUnmounting:!1,leavingVNodes:new Map};return na(()=>{e.isMounted=!0}),aa(()=>{e.isUnmounting=!0}),e}function oy(e){let t=e[0];if(e.length>1){for(let n of e)if(n.type!==B){t=n;break}}return t}function sy(e,t){let{leavingVNodes:n}=e,r=n.get(t.type);return r||(r=Object.create(null),n.set(t.type,r)),r}function cy(e,t,n,r){let{appear:i,mode:a,persisted:o=!1,onBeforeEnter:s,onEnter:c,onAfterEnter:l,onEnterCancelled:u,onBeforeLeave:d,onLeave:f,onAfterLeave:p,onLeaveCancelled:h,onBeforeAppear:g,onAppear:_,onAfterAppear:v,onAppearCancelled:y}=t,b=String(e.key),x=sy(n,e),S=(e,t)=>{e&&h0(e,r,9,t)},C=(e,t)=>{let n=t[1];S(e,t),m(e)?e.every(e=>e.length<=1)&&n():e.length<=1&&n()},w={mode:a,persisted:o,beforeEnter(t){let r=s;if(!n.isMounted){if(i)r=g||s;else return}t[I]&&t[I](!0);let a=x[b];if(a&&r6(e,a)){let e=a.el[I];if(!e){let t=py(a);e=t&&t.el[I]}e&&e()}S(r,[t])},enter(e){if(e[I]){w.delayedLeave&&w.delayedLeave();return}let t=c,r=l,a=u;if(!n.isMounted){if(i)t=_||c,r=v||l,a=y||u;else return}let o=!1;e[fi]=t=>{o||(o=!0,S(t?a:r,[e]),w.delayedLeave&&w.delayedLeave(),e[fi]=void 0)};let s=e[fi].bind(null,!1);t?C(t,[e,s]):s()},leave(t,r){let i=String(e.key);if(t[fi]&&t[fi](!0),n.isUnmounting)return r();S(d,[t]);let a=!1;t[I]=n=>{a||(a=!0,r(),S(n?h:p,[t]),t[I]=void 0,x[i]===e&&delete x[i])};let o=t[I].bind(null,!1);x[i]=e,f?C(f,[t,o]):o()},clone(e){let i=cy(e,t,n,r);return i.afterLeave=()=>{w.afterLeave&&w.afterLeave()},i.delayLeave=(e,t,n)=>{w.delayLeave?w.delayLeave(e,t,n):n()},i.delayedLeave=()=>{w.delayedLeave&&w.delayedLeave()},i}};return w}function ly(e){if(_i(e))return e=a6(e),e.children=null,e}function uy(e){if(!_i(e))return oi(e.type)&&e.children?oy(e.children):e;if(e.component)return e.component.subTree;let{shapeFlag:t,children:n}=e;if(n){if(t&16)return n[0];if(t&32&&v(n.default))return n.default()}}function dy(e,t){if(e.shapeFlag&6&&e.component){e.transition=t;let n=e.component.subTree;dy(oi(n.type)&&uy(n)||n,t)}else if(e.shapeFlag&128){let n=e.suspense;if(n){let e=n.isHydrating?n.pendingBranch:n.activeBranch;e&&dy(e,t.clone(e))}else e.ssContent.transition=t.clone(e.ssContent),e.ssFallback.transition=t.clone(e.ssFallback)}else if(e.transition=t,e.type===z&&m(e.children)){let n=m4(e.children,!1);n&&dy(n,t)}}function fy(e,t=!1,n){let r=[],i=0;for(let a=0;a<e.length;a++){let o=e[a],s=n==null?o.key:String(n)+String(o.key==null?a:o.key);o.type===z?(o.patchFlag&128&&i++,r=r.concat(fy(o.children,t,s))):(t||o.type!==B)&&r.push(s==null?o:a6(o,{key:s}))}if(i>1)for(let e=0;e<r.length;e++)r[e].patchFlag=-2;return r}function py(e){if(e.component)return py(e.component.subTree);if(e.type===z){let t=m(e.children)&&m4(e.children,!1);return t?py(t):void 0}if(e.type!==B)return e}function my(e,t){return v(e)?u({name:e.name},t,{setup:e}):e}function hy(e){e.ids=[e.ids[0]+e.ids[2]+++`-`,0,0]}function gy(e,t){let n;return!!((n=Object.getOwnPropertyDescriptor(e,t))&&!n.configurable)}function _y(e,t,n,r,a=!1){if(m(e)){e.forEach((e,i)=>_y(e,t&&(m(t)?t[i]:t),n,r,a));return}if(gi(r)&&!a){r.shapeFlag&512&&r.type.__asyncResolved&&r.component.subTree.component&&_y(e,t,n,r.component.subTree);return}let o=r.shapeFlag&4?tb(r.component):r.el,c=a?null:o,{i:l,r:u}=e,f=t&&t.r,h=l.refs===i?l.refs={}:l.refs,g=l.setupState,_=J(g),b=g===i?s:e=>!gy(h,e)&&p(_,e),x=(e,t)=>!(t&&gy(h,t));if(f!=null&&f!==u){if(e2(t),y(f))h[f]=null,b(f)&&(g[f]=null);else if(Y(f)){let e=t;x(f,e.k)&&(f.value=null),e.k&&(h[e.k]=null)}}if(v(u))m0(u,l,12,[c,h]);else{let t=y(u),r=Y(u);if(t||r){let i=()=>{if(e.f){let n=t?b(u)?g[u]:h[u]:x(u)||!e.k?u.value:h[e.k];if(a)m(n)&&d(n,o);else if(m(n))n.includes(o)||n.push(o);else if(t)h[u]=[o],b(u)&&(g[u]=h[u]);else{let t=[o];x(u,e.k)&&(u.value=t),e.k&&(h[e.k]=t)}}else t?(h[u]=c,b(u)&&(g[u]=c)):r&&(x(u,e.k)&&(u.value=c),e.k&&(h[e.k]=c))};if(c){let t=()=>{i(),hi.delete(e)};t.id=-1,hi.set(e,t),R(t,n)}else e2(e),i()}}}function e2(e){let t=hi.get(e);t&&(t.flags|=8,hi.delete(e))}function t2(e,t){r2(e,`a`,t)}function n2(e,t){r2(e,`da`,t)}function r2(e,t,n=U){let r=e.__wdc||(e.__wdc=()=>{let t=n;for(;t;){if(t.isDeactivated)return;t=t.parent}return e()});if(a2(t,r,n),n){let e=n.parent;for(;e&&e.parent;)_i(e.parent.vnode)&&i2(r,t,n,e),e=e.parent}}function i2(e,t,n,r){let i=a2(t,e,r,!0),a=a2(`um`,()=>d(r[t],i),n);a.flags=16}function a2(e,t,n=U,r=!1){if(n){let i=n[e]||(n[e]=[]),a=t.__weh||(t.__weh=(...r)=>{h_();let i=ms(n),a=h0(t,n,e,r);return i(),g_(),a});return r?i.unshift(a):i.push(a),a}}function o2(e,t=U){a2(`ec`,e,t)}function s2(e,t){return c2(ua,e,!0,t)||e}function c2(e,t,n=!0,r=!1){let i=F||U;if(i){let n=i.type;if(e===ua){let e=nb(n,!1);if(e&&(e===t||e===D(t)||e===O(D(t))))return n}let a=l2(i[e]||n[e],t)||l2(i.appContext[e],t);return!a&&r?n:a}}function l2(e,t){return e&&(e[t]||e[D(t)]||e[O(D(t))])}function u2(e,t,n,r){let i,a=n&&n[r],o=m(e);if(o||y(e)){let n=o&&r0(e),r=!1,s=!1;n&&(r=!q(e),s=i0(e),e=r1(e)),i=Array(e.length);for(let n=0,o=e.length;n<o;n++)i[n]=t(r?s?ir(N(e[n])):N(e[n]):e[n],n,void 0,a&&a[n])}else if(typeof e==`number`){if(!Number.isInteger(e)||e<0)i=[];else{i=Array(e);for(let n=0;n<e;n++)i[n]=t(n+1,n,void 0,a&&a[n])}}else if(x(e)){if(e[Symbol.iterator])i=Array.from(e,(e,n)=>t(e,n,void 0,a&&a[n]));else{let n=Object.keys(e);i=Array(n.length);for(let r=0,o=n.length;r<o;r++){let o=n[r];i[r]=t(e[o],o,r,a&&a[r])}}}else i=[];return n&&(n[r]=i),i}function d2(e,t,n,r,i,a){if(n==null&&(n={}),F.ce||F.parent&&gi(F.parent)&&F.parent.ce){let e=a!=null&&n.key==null?u({},n,{key:a}):n,i=Object.keys(e).length>0;return t!=="default"&&(e.name=t),Z(),t6(z,null,[H(`slot`,e,r&&r())],i?-2:64)}let o=e[t];o&&o._c&&(o._d=!1);let s=as.length,c;Z();try{let i=o&&f2(o(n)),s=n.key||a||i&&i.key;c=t6(z,{key:(s&&!b(s)?s:`_${t}`)+(!i&&r?`_fb`:``)},i||(r?r():[]),i&&e._===1?64:-2)}catch(e){for(let e=as.length;e>s;e--)g3();throw e}finally{o&&o._c&&(o._d=!0)}return!i&&c.scopeId&&(c.slotScopeIds=[c.scopeId+`-s`]),c}function f2(e){return e.some(e=>!n6(e)||!(e.type===B||e.type===z&&!f2(e.children)))?e:null}function p2(e){return m(e)?e.reduce((e,t)=>(e[t]=null,e),{}):e}function m2(e){let t=e4(e),n=e.proxy,r=e.ctx;ga=!1,t.beforeCreate&&g2(t.beforeCreate,e,`bc`);let{data:i,computed:a,methods:s,watch:c,provide:l,inject:u,created:d,beforeMount:f,mounted:p,beforeUpdate:h,updated:g,activated:_,deactivated:y,beforeDestroy:b,beforeUnmount:S,destroyed:C,unmounted:w,render:T,renderTracked:E,renderTriggered:ee,errorCaptured:te,serverPrefetch:ne,expose:re,inheritAttrs:ie,components:D,directives:ae,filters:oe}=t;if(u&&h2(u,r,null),s)for(let e in s){let t=s[e];v(t)&&(r[e]=t.bind(n))}if(i){let t=i.call(n,n);x(t)&&(e.data=_1(t))}if(ga=!0,a)for(let e in a){let t=a[e],i=v(t)?t.bind(n,n):v(t.get)?t.get.bind(n,n):o,s=!v(t)&&v(t.set)?t.set.bind(n):o,c=rc({get:i,set:s});Object.defineProperty(r,e,{enumerable:!0,configurable:!0,get:()=>c.value,set:e=>c.value=e})}if(c)for(let e in c)_2(c[e],r,n,e);if(l){let e=v(l)?l.call(n):l;Reflect.ownKeys(e).forEach(t=>{pv(t,e[t])})}d&&g2(d,e,`c`);function O(e,t){m(t)?t.forEach(t=>e(t.bind(n))):t&&e(t.bind(n))}if(O(ta,f),O(na,p),O(ra,h),O(ia,g),O(t2,_),O(n2,y),O(o2,te),O(la,E),O(ca,ee),O(aa,S),O(oa,w),O(sa,ne),m(re)){if(re.length){let t=e.exposed||(e.exposed={});re.forEach(e=>{Object.defineProperty(t,e,{get:()=>n[e],set:t=>n[e]=t,enumerable:!0})})}else e.exposed||(e.exposed={})}T&&e.render===o&&(e.render=T),ie!=null&&(e.inheritAttrs=ie),D&&(e.components=D),ae&&(e.directives=ae),ne&&hy(e)}function h2(e,t,n=o){m(e)&&(e=i4(e));for(let n in e){let r=e[n],i;i=x(r)?`default`in r?mv(r.from||n,r.default,!0):mv(r.from||n):mv(r),Y(i)?Object.defineProperty(t,n,{enumerable:!0,configurable:!0,get:()=>i.value,set:e=>i.value=e}):t[n]=i}}function g2(e,t,n){h0(m(e)?e.map(e=>e.bind(t.proxy)):e.bind(t.proxy),t,n)}function _2(e,t,n,r){let i=r.includes(`.`)?ey(n,r):()=>n[r];if(y(e)){let n=t[e];v(n)&&hv(i,n)}else if(v(e))hv(i,e.bind(n));else if(x(e)){if(m(e))e.forEach(e=>_2(e,t,n,r));else{let r=v(e.handler)?e.handler.bind(n):t[e.handler];v(r)&&hv(i,r,e)}}}function e4(e){let t=e.type,{mixins:n,extends:r}=t,{mixins:i,optionsCache:a,config:{optionMergeStrategies:o}}=e.appContext,s=a.get(t),c;return s?c=s:!i.length&&!n&&!r?c=t:(c={},i.length&&i.forEach(e=>t4(c,e,o,!0)),t4(c,t,o)),x(t)&&a.set(t,c),c}function t4(e,t,n,r=!1){let{mixins:i,extends:a}=t;a&&t4(e,a,n,!0),i&&i.forEach(t=>t4(e,t,n,!0));for(let i in t)if(!(r&&i===`expose`)){let r=_a[i]||n&&n[i];e[i]=r?r(e[i],t[i]):t[i]}return e}function n4(e,t){return t?e?function(){return u(v(e)?e.call(this,this):e,v(t)?t.call(this,this):t)}:t:e}function r4(e,t){return a4(i4(e),i4(t))}function i4(e){if(m(e)){let t={};for(let n=0;n<e.length;n++)t[e[n]]=e[n];return t}return e}function X(e,t){return e?[...new Set([].concat(e,t))]:t}function a4(e,t){return e?u(Object.create(null),e,t):t}function o4(e,t){return e?m(e)&&m(t)?[...new Set([...e,...t])]:u(Object.create(null),p2(e),p2(t==null?{}:t)):t}function s4(e,t){if(!e)return t;if(!t)return e;let n=u(Object.create(null),e);for(let r in t)n[r]=X(e[r],t[r]);return n}function c4(){return{app:null,config:{isNativeTag:s,performance:!1,globalProperties:{},optionMergeStrategies:{},errorHandler:void 0,warnHandler:void 0,compilerOptions:{}},mixins:[],components:{},directives:{},provides:Object.create(null),optionsCache:new WeakMap,propsCache:new WeakMap,emitsCache:new WeakMap}}function l4(e,t){return function(n,r=null){v(n)||(n=u({},n)),r!=null&&!x(r)&&(r=null);let i=c4(),a=new WeakSet,o=[],s=!1,c=i.app={_uid:eo++,_component:n,_props:r,_container:null,_context:i,_instance:null,version:ic,get config(){return i.config},set config(e){},use(e,...t){return a.has(e)||(e&&v(e.install)?(a.add(e),e.install(c,...t)):v(e)&&(a.add(e),e(c,...t))),c},mixin(e){return i.mixins.includes(e)||i.mixins.push(e),c},component(e,t){return t?(i.components[e]=t,c):i.components[e]},directive(e,t){return t?(i.directives[e]=t,c):i.directives[e]},mount(a,o,l){if(!s){let u=c._ceVNode||H(n,r);return u.appContext=i,l===!0?l=`svg`:l===!1&&(l=void 0),o&&t?t(u,a):e(u,a,l),s=!0,c._container=a,a.__vue_app__=c,tb(u.component)}},onUnmount(e){o.push(e)},unmount(){s&&(h0(o,c._instance,16),e(null,c._container),delete c._container.__vue_app__)},provide(e,t){return i.provides[e]=t,c},runWithContext(e){let t=to;to=c;try{return e()}finally{to=t}}};return c}}function u4(e,t,...n){if(e.isUnmounted)return;let r=e.vnode.props||i,a=n,o=t.startsWith(`update:`),s=o&&no(r,t.slice(7));s&&(s.trim&&(a=n.map(e=>y(e)?e.trim():e)),s.number&&(a=a.map(ue)));let c,l=r[c=se(t)]||r[c=se(D(t))];!l&&o&&(l=r[c=se(oe(t))]),l&&h0(l,e,6,a);let u=r[c+`Once`];if(u){if(!e.emitted)e.emitted={};else if(e.emitted[c])return;e.emitted[c]=!0,h0(u,e,6,a)}}function d4(e,t,n=!1){let r=n?ro:t.emitsCache,i=r.get(e);if(i!==void 0)return i;let a=e.emits,o={},s=!1;if(!v(e)){let r=e=>{let n=d4(e,t,!0);n&&(s=!0,u(o,n))};!n&&t.mixins.length&&t.mixins.forEach(r),e.extends&&r(e.extends),e.mixins&&e.mixins.forEach(r)}return!a&&!s?(x(e)&&r.set(e,null),null):(m(a)?a.forEach(e=>o[e]=null):u(o,a),x(e)&&r.set(e,o),o)}function f4(e,t){return!e||!c(t)?!1:(t=t.slice(2),t=t===`Once`?t:t.replace(/Once$/,``),p(e,t[0].toLowerCase()+t.slice(1))||p(e,oe(t))||p(e,t))}function p4(e){let{type:t,vnode:n,proxy:r,withProxy:i,propsOptions:[a],slots:o,attrs:s,emit:c,render:u,renderCache:d,props:f,data:p,setupState:m,ctx:h,inheritAttrs:g}=e,_=lv(e),v,y;try{if(n.shapeFlag&4){let e=i||r,t=e;v=c6(u.call(t,e,d,f,m,p,h)),y=s}else{let e=t;v=c6(e.length>1?e(f,{attrs:s,slots:o,emit:c}):e(f,null)),y=t.props?s:io(s)}}catch(t){as.length=0,g0(t,e,1),v=H(B)}let b=v;if(y&&g!==!1){let e=Object.keys(y),{shapeFlag:t}=b;e.length&&t&7&&(a&&e.some(l)&&(y=ao(y,a)),b=a6(b,y,!1,!0))}return n.dirs&&(b=a6(b,null,!1,!0),b.dirs=b.dirs?b.dirs.concat(n.dirs):n.dirs),n.transition&&dy(oi(b.type)&&uy(b)||b,n.transition),v=b,lv(_),v}function m4(e,t=!0){let n;for(let t=0;t<e.length;t++){let r=e[t];if(n6(r)){if(r.type!==B||r.children===`v-if`){if(n)return;n=r}}else return}return n}function h4(e,t,n){let{props:r,children:i,component:a}=e,{props:o,children:s,patchFlag:c}=t,l=a.emitsOptions;if(t.dirs||t.transition)return!0;if(n&&c>=0){if(c&1024)return!0;if(c&16)return r?g4(r,o,l):!!o;if(c&8){let e=t.dynamicProps;for(let t=0;t<e.length;t++){let n=e[t];if(_4(o,r,n)&&!f4(l,n))return!0}}}else return(i||s)&&(!s||!s.$stable)?!0:r===o?!1:r?!o||g4(r,o,l):!!o;return!1}function g4(e,t,n){let r=Object.keys(t);if(r.length!==Object.keys(e).length)return!0;for(let i=0;i<r.length;i++){let a=r[i];if(!p(e,a)||_4(t,e,a)&&!f4(n,a))return!0}return!1}function _4(e,t,n){let r=e[n],i=t[n];return n===`style`&&x(r)&&x(i)?!t_(r,i):r!==i}function e3({vnode:e,parent:t,suspense:n},r){for(;t;){let n=t.subTree;if(n.suspense&&n.suspense.activeBranch===e&&(n.suspense.vnode.el=n.el=r,e=n),n===e)(e=t.vnode).el=r,t=t.parent;else break}n&&n.activeBranch===e&&(n.vnode.el=r)}function t3(e,t,n,r=!1){let i={},a=so();e.propsDefaults=Object.create(null),r3(e,t,i,a);for(let t in e.propsOptions[0])t in i||(i[t]=void 0);e.props=n?r?i:e0(i):e.type.props?i:a,e.attrs=a}function n3(e,t,n,r){let{props:i,attrs:a,vnode:{patchFlag:o}}=e,s=J(i),[c]=e.propsOptions,l=!1;if((r||o>0)&&!(o&16)){if(o&8){let n=e.vnode.dynamicProps;for(let r=0;r<n.length;r++){let o=n[r];if(f4(e.emitsOptions,o))continue;let u=t[o];if(c){if(p(a,o))u!==a[o]&&(a[o]=u,l=!0);else{let t=D(o);i[t]=i3(c,s,t,u,e,!1)}}else u!==a[o]&&(a[o]=u,l=!0)}}}else{r3(e,t,i,a)&&(l=!0);let r;for(let a in s)t&&(p(t,a)||(r=oe(a))!==a&&p(t,r))||(c?n&&(n[a]!==void 0||n[r]!==void 0)&&(i[a]=i3(c,s,a,void 0,e,!0)):delete i[a]);if(a!==s)for(let e in a)t&&p(t,e)||(delete a[e],l=!0)}l&&t1(e.attrs,`set`,``)}function r3(e,t,n,r){let[a,o]=e.propsOptions,s=!1,c;if(t)for(let i in t){if(te(i))continue;let l=t[i],u;a&&p(a,u=D(i))?!o||!o.includes(u)?n[u]=l:(c||(c={}))[u]=l:f4(e.emitsOptions,i)||i in r&&l===r[i]||(r[i]=l,s=!0)}if(o){let t=J(n),r=c||i;for(let i=0;i<o.length;i++){let s=o[i];n[s]=i3(a,t,s,r[s],e,!p(r,s))}}return s}function i3(e,t,n,r,i,a){let o=e[n];if(o!=null){let e=p(o,`default`);if(e&&r===void 0){let e=o.default;if(o.type!==Function&&!o.skipFactory&&v(e)){let{propsDefaults:a}=i;if(n in a)r=a[n];else{let o=ms(i);r=a[n]=e.call(null,t),o()}}else r=e;i.ce&&i.ce._setProp(n,r)}o[0]&&(a&&!e?r=!1:o[1]&&(r===``||r===oe(n))&&(r=!0))}return r}function a3(e,t,n=!1){let r=n?lo:t.propsCache,o=r.get(e);if(o)return o;let s=e.props,c={},l=[],d=!1;if(!v(e)){let r=e=>{d=!0;let[n,r]=a3(e,t,!0);u(c,n),r&&l.push(...r)};!n&&t.mixins.length&&t.mixins.forEach(r),e.extends&&r(e.extends),e.mixins&&e.mixins.forEach(r)}if(!s&&!d)return x(e)&&r.set(e,a),a;if(m(s))for(let e=0;e<s.length;e++){let t=D(s[e]);o3(t)&&(c[t]=i)}else if(s)for(let e in s){let t=D(e);if(o3(t)){let n=s[e],r=c[t]=m(n)||v(n)?{type:n}:u({},n),i=r.type,a=!1,o=!0;if(m(i))for(let e=0;e<i.length;++e){let t=i[e],n=v(t)&&t.name;if(n===`Boolean`){a=!0;break}n===`String`&&(o=!1)}else a=v(i)&&i.name===`Boolean`;r[0]=a,r[1]=o,(a||p(r,`default`))&&l.push(t)}}let f=[c,l];return x(e)&&r.set(e,f),f}function o3(e){return e[0]!==`$`&&!te(e)}function s3(e,t){let n=pe();n.__VUE__=!0;let{insert:r,remove:s,patchProp:c,createElement:l,createText:u,createComment:d,setText:f,setElementText:p,parentNode:m,nextSibling:h,setScopeId:g=o,insertStaticContent:_}=e,v=(e,t,n,r=null,i=null,o=null,s=void 0,c=null,l=!!t.dynamicChildren)=>{if(e===t)return;e&&!r6(e,t)&&(r=tt(e),me(e,i,o,!0),e=null),t.patchFlag===-2&&(l=!1,t.dynamicChildren=null),t.dynamicChildren&&e&&e.dynamicChildren&&e.dynamicChildren.hasOnce&&(t.dynamicChildren===a&&(t.dynamicChildren=[]),t.dynamicChildren.hasOnce=!0);let{type:u,ref:d,shapeFlag:f}=t;switch(u){case rs:y(e,t,n,r);break;case B:b(e,t,n,r);break;case is:e==null&&x(t,n,r,s);break;case z:D(e,t,n,r,i,o,s,c,l);break;default:f&1?w(e,t,n,r,i,o,s,c,l):f&6?ae(e,t,n,r,i,o,s,c,l):(f&64||f&128)&&u.process(e,t,n,r,i,o,s,c,l,nt)}d!=null&&i?_y(d,e&&e.ref,o,t||e,!t):d==null&&e&&e.ref!=null&&_y(e.ref,null,o,e,!0)},y=(e,t,n,i)=>{if(e==null)r(t.el=u(t.children),n,i);else{let n=t.el=e.el;t.children!==e.children&&f(n,t.children)}},b=(e,t,n,i)=>{e==null?r(t.el=d(t.children||``),n,i):t.el=e.el},x=(e,t,n,r)=>{[e.el,e.anchor]=_(e.children,t,n,r,e.el,e.anchor)},S=({el:e,anchor:t},n,i)=>{let a;for(;e&&e!==t;)a=h(e),r(e,n,i),e=a;r(t,n,i)},C=({el:e,anchor:t})=>{let n;for(;e&&e!==t;)n=h(e),s(e),e=n;s(t)},w=(e,t,n,r,i,a,o,s,c)=>{if(t.type===`svg`?o=`svg`:t.type===`math`&&(o=`mathml`),e==null)T(t,n,r,i,a,o,s,c);else{let n=e.el&&e.el._isVueCE?e.el:null;try{n&&n._beginPatch(),ne(e,t,i,a,o,s,c)}finally{n&&n._endPatch()}}},T=(e,t,n,i,a,o,s,u)=>{let d,f,{props:m,shapeFlag:h,transition:g,dirs:_}=e;if(d=e.el=l(e.type,o,m&&m.is,m),h&8?p(d,e.children):h&16&&ee(e.children,d,null,i,a,c3(e,o),s,u),_&&fv(e,null,i,`created`),E(d,e,e.scopeId,s,i),m){for(let e in m)e!==`value`&&!te(e)&&c(d,e,null,m[e],o,i);`value`in m&&c(d,`value`,null,m.value,o),(f=m.onVnodeBeforeMount)&&f6(f,i,e)}_&&fv(e,null,i,`beforeMount`);let v=function(e,t){return(!e||e&&!e.pendingBranch)&&t&&!t.persisted}(a,g);v?g.beforeEnter(d):g&&!g.persisted&&(d[ns]=!0),r(d,t,n),((f=m&&m.onVnodeMounted)||v||_)&&R(()=>{try{f&&f6(f,i,e),v&&g.enter(d),_&&fv(e,null,i,`mounted`)}finally{}},a)},E=(e,t,n,r,i)=>{if(n&&g(e,n),r)for(let t=0;t<r.length;t++)g(e,r[t]);if(i){let n=i.subTree;if(t===n||ts(n.type)&&(n.ssContent===t||n.ssFallback===t)){let t=i.vnode;E(e,t,t.scopeId,t.slotScopeIds,i.parent)}}},ee=(e,t,n,r,i,a,o,s,c=0)=>{for(let l=c;l<e.length;l++){let c=e[l]=s?l6(e[l]):c6(e[l]);v(null,c,t,n,r,i,a,o,s)}},ne=(e,t,n,r,a,o,s)=>{let l=t.el=e.el,{patchFlag:u,dynamicChildren:d,dirs:f}=t;u|=e.patchFlag&16;let m=e.props||i,h=t.props||i,g;if(n&&l3(n,!1),(g=h.onVnodeBeforeUpdate)&&f6(g,n,t,e),f&&fv(t,e,n,`beforeUpdate`),n&&l3(n,!0),d&&(!e.dynamicChildren||e.dynamicChildren.length!==d.length)&&(u=0,s=!1,d=null),(m.innerHTML&&h.innerHTML==null||m.textContent&&h.textContent==null)&&p(l,``),d?re(e.dynamicChildren,d,l,n,r,c3(t,a),o):s||le(e,t,l,null,n,r,c3(t,a),o,!1),u>0){if(u&16)ie(l,m,h,n,a);else if(u&2&&m.class!==h.class&&c(l,`class`,null,h.class,a),u&4&&c(l,`style`,m.style,h.style,a),u&8){let e=t.dynamicProps;for(let t=0;t<e.length;t++){let r=e[t],i=m[r],o=h[r];(o!==i||r===`value`)&&c(l,r,i,o,a,n)}}u&1&&e.children!==t.children&&p(l,t.children)}else!s&&d==null&&ie(l,m,h,n,a);((g=h.onVnodeUpdated)||f)&&R(()=>{g&&f6(g,n,t,e),f&&fv(t,e,n,`updated`)},r)},re=(e,t,n,r,i,a,o)=>{for(let s=0;s<t.length;s++){let c=e[s],l=t[s],u=c.el||m3(c),d=u&&(c.type===z||!r6(c,l)||c.shapeFlag&198)?m(u):n;v(c,l,d,null,r,i,a,o,!0)}},ie=(e,t,n,r,a)=>{if(t!==n){if(t!==i)for(let i in t)!te(i)&&!(i in n)&&c(e,i,t[i],null,a,r);for(let i in n){if(te(i))continue;let o=n[i],s=t[i];o!==s&&i!==`value`&&c(e,i,s,o,a,r)}`value`in n&&c(e,`value`,t.value,n.value,a)}},D=(e,t,n,i,a,o,s,c,l)=>{let d=t.el=e?e.el:u(``),f=t.anchor=e?e.anchor:u(``),{patchFlag:p,dynamicChildren:m,slotScopeIds:h}=t;h&&(c=c?c.concat(h):h),e==null?(r(d,n,i),r(f,n,i),ee(t.children||[],n,f,a,o,s,c,l)):p>0&&p&64&&m&&e.dynamicChildren&&e.dynamicChildren.length===m.length?(re(e.dynamicChildren,m,n,a,o,s,c),(t.key!=null||a&&t===a.subTree)&&u3(e,t,!0)):le(e,t,n,f,a,o,s,c,l)},ae=(e,t,n,r,i,a,o,s,c)=>{t.slotScopeIds=s,e==null?t.shapeFlag&512?i.ctx.activate(t,n,r,o,c):oe(t,n,r,i,a,o,c):O(e,t,c)},oe=(e,t,n,r,i,a,o)=>{let s=e.component=p6(e,r,i);if(_i(e)&&(s.ctx.renderer=nt),h6(s,!1,o),s.asyncDep){if(i&&i.registerDep(s,se,o,a),!e.el){let r=s.subTree=H(B);b(null,r,t,n),e.placeholder=r.el}}else se(s,e,t,n,i,a,o)},O=(e,t,n)=>{let r=t.component=e.component;if(h4(e,t,n)){if(r.asyncDep&&!r.asyncResolved){t.el=e.el,t.placeholder=e.placeholder,k(r,t,n);return}r.next=t,r.update()}else t.el=e.el,t.placeholder=e.placeholder,r.vnode=t},se=(e,t,n,r,i,a,o)=>{let s=()=>{if(e.isMounted){let{next:t,bu:n,u:r,parent:s,vnode:c}=e;{let n=f3(e);if(n){t&&(t.el=c.el,k(e,t,o)),n.asyncDep.then(()=>{let t=()=>{e.job.flags&8||(i&&i.pendingBranch?R(t,i):l())};t.flags=48,R(t,i)});return}}let u=t,d;l3(e,!1),t?(t.el=c.el,k(e,t,o)):t=c,n&&ce(n),(d=t.props&&t.props.onVnodeBeforeUpdate)&&f6(d,s,t,c),l3(e,!0);let f=p4(e),p=e.subTree;e.subTree=f,v(p,f,m(p.el||m3(p)),tt(p),e,i,a),t.el=f.el,u===null&&e3(e,f.el),r&&R(r,i),(d=t.props&&t.props.onVnodeUpdated)&&R(()=>f6(d,s,t,c),i)}else{let o,{el:s,props:c}=t,{bm:l,m:u,parent:d,root:f,type:p}=e,m=gi(t);if(l3(e,!1),l&&ce(l),!m&&(o=c&&c.onVnodeBeforeMount)&&f6(o,d,t),l3(e,!0),s&&j){let t=()=>{e.subTree=p4(e),j(s,e.subTree,e,i,null)};m&&p.__asyncHydrate?p.__asyncHydrate(s,e,t):t()}else{f.ce&&f.ce._hasShadowRoot()&&f.ce._injectChildStyle(p,e.parent?e.parent.type:void 0);let o=e.subTree=p4(e);v(null,o,n,r,e,i,a),t.el=o.el}if(u&&R(u,i),!m&&(o=c&&c.onVnodeMounted)){let e=t;R(()=>f6(o,d,e),i)}(t.shapeFlag&256||d&&gi(d.vnode)&&d.vnode.shapeFlag&256)&&e.a&&R(e.a,i),e.isMounted=!0,t=n=r=null}};e.scope.on();let c=e.effect=new ot(s);e.scope.off();let l=e.update=c.run.bind(c),u=e.job=c.runIfDirty.bind(c);u.i=e,u.id=e.uid,c.scheduler=()=>nv(u),l3(e,!0),l()},k=(e,t,n)=>{t.component=e;let r=e.vnode.props;e.vnode=t,e.next=null,n3(e,t.props,r,n),es(e,t.children,n),h_(),av(e),g_()},le=(e,t,n,r,i,a,o,s,c=!1)=>{let l=e&&e.children,u=e?e.shapeFlag:0,d=t.children,{patchFlag:f,shapeFlag:m}=t;if(f>0){if(f&128){de(l,d,n,r,i,a,o,s,c);return}if(f&256){ue(l,d,n,r,i,a,o,s,c);return}}m&8?(u&16&&et(l,i,a),d!==l&&p(n,d)):u&16?m&16?de(l,d,n,r,i,a,o,s,c):et(l,i,a,!0):(u&8&&p(n,``),m&16&&ee(d,n,r,i,a,o,s,c))},ue=(e,t,n,r,i,o,s,c,l)=>{e=e||a,t=t||a;let u=e.length,d=t.length,f=Math.min(u,d),p=0;for(;p<f;p++){let r=t[p]=l?l6(t[p]):c6(t[p]);v(e[p],r,n,null,i,o,s,c,l)}u>d?et(e,i,o,!0,!1,f):ee(t,n,r,i,o,s,c,l,f)},de=(e,t,n,r,i,o,s,c,l)=>{let u=0,d=t.length,f=e.length-1,p=d-1;for(;u<=f&&u<=p;){let r=e[u],a=t[u]=l?l6(t[u]):c6(t[u]);if(r6(r,a))v(r,a,n,null,i,o,s,c,l);else break;u++}for(;u<=f&&u<=p;){let r=e[f],a=t[p]=l?l6(t[p]):c6(t[p]);if(r6(r,a))v(r,a,n,null,i,o,s,c,l);else break;f--,p--}if(u>f){if(u<=p){let e=p+1,a=e<d?t[e].el:r;for(;u<=p;)v(null,t[u]=l?l6(t[u]):c6(t[u]),n,a,i,o,s,c,l),u++}}else if(u>p)for(;u<=f;)me(e[u],i,o,!0),u++;else{let m=u,h=u,g=new Map;for(u=h;u<=p;u++){let e=t[u]=l?l6(t[u]):c6(t[u]);e.key!=null&&g.set(e.key,u)}let _,y=0,b=p-h+1,x=!1,S=0,C=Array(b);for(u=0;u<b;u++)C[u]=0;for(u=m;u<=f;u++){let r=e[u],a;if(y>=b)me(r,i,o,!0);else{if(r.key!=null)a=g.get(r.key);else for(_=h;_<=p;_++)if(C[_-h]===0&&r6(r,t[_])){a=_;break}a===void 0?me(r,i,o,!0):(C[a-h]=u+1,a>=S?S=a:x=!0,v(r,t[a],n,null,i,o,s,c,l),y++)}}let w=x?d3(C):a;for(_=w.length-1,u=b-1;u>=0;u--){let e=h+u,a=t[e],f=t[e+1],p=e+1<d?f.el||m3(f):r;C[u]===0?v(null,a,n,p,i,o,s,c,l):x&&(_<0||u!==w[_]?fe(a,n,p,2):_--)}}},fe=(e,t,n,i,a=null)=>{let{el:o,type:c,transition:l,children:u,shapeFlag:d}=e;if(d&6)fe(e.component.subTree,t,n,i);else if(d&128)e.suspense.move(t,n,i);else if(d&64)c.move(e,t,n,nt);else if(c===z){r(o,t,n);for(let e=0;e<u.length;e++)fe(u[e],t,n,i);r(e.anchor,t,n)}else if(c===is)S(e,t,n);else if(i!==2&&d&1&&l){if(i===0)l.persisted&&!o[I]?r(o,t,n):(l.beforeEnter(o),r(o,t,n),R(()=>l.enter(o),a));else{let{leave:i,delayLeave:a,afterLeave:c}=l,u=()=>{e.ctx.isUnmounted?s(o):r(o,t,n)},d=()=>{let e=o._isLeaving||!!o[I];o._isLeaving&&o[I](!0),l.persisted&&!e?u():i(o,()=>{u(),c&&c()})};a?a(o,u,d):d()}}else r(o,t,n)},me=(e,t,n,r=!1,i=!1)=>{let{type:a,props:o,ref:s,children:c,dynamicChildren:l,shapeFlag:u,patchFlag:d,dirs:f,cacheIndex:p,memo:m}=e;if((d===-2||l&&l.hasOnce)&&(i=!1),s!=null&&(h_(),_y(s,null,n,e,!0),g_()),p==null||e.ctx&&e.ctx!==t||(t.renderCache[p]=void 0),u&256&&t.ctx.deactivate(e))return;let h=u&1&&f,g=!gi(e),_;if(g&&(_=o&&o.onVnodeBeforeUnmount)&&f6(_,t,e),u&6)_e(e.component,n,r);else{if(u&128){e.suspense.unmount(n,r);return}h&&fv(e,null,t,`beforeUnmount`),u&64?e.type.remove(e,t,n,nt,r):l&&!l.hasOnce&&(a!==z||d>0&&d&64)?et(l,t,n,!1,!0):(a===z&&d&384||!i&&u&16)&&et(c,t,n),r&&he(e)}let v=m!=null&&p==null;(g&&(_=o&&o.onVnodeUnmounted)||h||v)&&R(()=>{_&&f6(_,t,e),h&&fv(e,null,t,`unmounted`),v&&(e.el=null)},n)},he=e=>{let{type:t,el:n,anchor:r,transition:i}=e,a=t===z;if(a&&!i){ge(n,r);return}if(t===is){C(e),i&&!i.persisted&&i.afterLeave&&i.afterLeave();return}let o=a?py(e):e,c=()=>{a?m(n)&&ge(n,r):s(n),i&&!i.persisted&&i.afterLeave&&i.afterLeave()};if(o&&o.shapeFlag&1&&i&&!i.persisted){let{leave:e,delayLeave:t}=i,n=o.el,r=()=>e(n,c);t?t(n,c,r):r()}else c()},ge=(e,t)=>{let n;for(;e!==t;)n=h(e),s(e),e=n;s(t)},_e=(e,t,n)=>{let{bum:r,scope:i,job:a,subTree:o,um:s,m:c,a:l}=e;p3(c),p3(l),r&&ce(r),i.stop(),a?(a.flags|=8,me(o,e,t,n)):o&&(o.transition=e.vnode.transition,me(o,e,t,n)),s&&R(s,t);let u=()=>{e.isUnmounted=!0};u.flags=16,R(u,t)},et=(e,t,n,r=!1,i=!1,a=0)=>{for(let o=a;o<e.length;o++)me(e[o],t,n,r,i)},tt=e=>{if(e.shapeFlag&6)return tt(e.component.subTree);if(e.shapeFlag&128)return e.suspense.next();let t=h(e.anchor||e.el),n=t&&t[ai];return n?h(n):t},A=(e,t,n)=>{sv(()=>{e==null?t._vnode&&me(t._vnode,null,null,!0):v(t._vnode||null,e,t,null,null,null,n),t._vnode=e},e&&t._vnode?void 0:e&&e.component?e.component.uid:us)},nt={p:v,um:me,m:fe,r:he,mt:oe,mc:ee,pc:le,pbc:re,n:tt,o:e},rt,j;return t&&([rt,j]=t(nt)),{render:A,hydrate:rt,createApp:l4(A,rt)}}function c3({type:e,props:t},n){return n===`svg`&&e===`foreignObject`||n===`mathml`&&e===`annotation-xml`&&t&&t.encoding&&t.encoding.includes(`html`)?void 0:n}function l3({effect:e,job:t},n){n?(e.flags|=32,t.flags|=4):(e.flags&=-33,t.flags&=-5)}function u3(e,t,n=!1){let r=e.children,i=t.children;if(m(r)&&m(i))for(let e=0;e<r.length;e++){let t=r[e],a=i[e];a.shapeFlag&1&&!a.dynamicChildren&&((a.patchFlag<=0||a.patchFlag===32)&&(a=i[e]=l6(i[e]),a.el=t.el),!n&&a.patchFlag!==-2&&u3(t,a)),a.type===rs&&(a.patchFlag===-1&&(a=i[e]=l6(a)),a.el=t.el),a.type===is&&(a=i[e]=l6(a),a.el=t.el,a.anchor=t.anchor),a.type===B&&!a.el&&(a.el=t.el)}}function d3(e){let t=e.slice(),n=[0],r,i,a,o,s,c=e.length;for(r=0;r<c;r++){let c=e[r];if(c!==0){if(i=n[n.length-1],e[i]<c){t[r]=i,n.push(r);continue}for(a=0,o=n.length-1;a<o;)s=a+o>>1,e[n[s]]<c?a=s+1:o=s;c<e[n[a]]&&(a>0&&(t[r]=n[a-1]),n[a]=r)}}for(a=n.length,o=n[a-1];a-->0;)n[a]=o,o=t[o];return n}function f3(e){let t=e.subTree.component;if(t)return t.asyncDep&&!t.asyncResolved?t:f3(t)}function p3(e){if(e)for(let t=0;t<e.length;t++)e[t].flags|=8}function m3(e){if(e.placeholder)return e.placeholder;let t=e.component;if(t)return m3(t.subTree);let n=e.suspense;return n&&n.activeBranch?m3(n.activeBranch):null}function h3(e,t){t&&t.pendingBranch?m(e)?t.effects.push(...e):t.effects.push(e):iv(e)}function Z(e=!1){as.push(V=e?null:[])}function g3(){as.pop(),V=as[as.length-1]||null}function _3(e,t=!1){os+=e,e<0&&V&&t&&(V.hasOnce=!0)}function e6(e){return e.dynamicChildren=os>0?V||a:null,g3(),os>0&&V&&V.push(e),e}function Q(e,t,n,r,i,a){return e6($(e,t,n,r,i,a,!0))}function t6(e,t,n,r,i){return e6(H(e,t,n,r,i,!0))}function n6(e){return e?e.__v_isVNode===!0:!1}function r6(e,t){return e.type===t.type&&e.key===t.key}function $(e,t=null,n=null,r=0,i=null,a=e===z?0:1,o=!1,s=!1){let c={__v_isVNode:!0,__v_skip:!0,type:e,props:t,key:t&&ss(t),ref:t&&cs(t),scopeId:ti,slotScopeIds:null,children:n,component:null,suspense:null,ssContent:null,ssFallback:null,dirs:null,transition:null,el:null,anchor:null,target:null,targetStart:null,targetAnchor:null,staticCount:0,shapeFlag:a,patchFlag:r,dynamicProps:i,dynamicChildren:null,appContext:null,ctx:F};return s?(u6(c,n),a&128&&e.normalize(c)):n&&(c.shapeFlag|=y(n)?8:16),os>0&&!o&&V&&(c.patchFlag>0||a&6)&&c.patchFlag!==32&&V.push(c),c}function i6(e,t=null,n=null,r=0,i=null,a=!1){var o;if(e&&e!==da||(e=B),n6(e)){let r=a6(e,t,!0);if(n&&u6(r,n),os>0&&!a&&V){let t=r.shapeFlag&6?V.indexOf(e):-1;t>-1?V[t]=r:V.push(r)}return r.patchFlag=-2,r}if(o=e,v(o)&&`__vccOpts`in o&&(e=e.__vccOpts),t){t=function(e){return e?a0(e)?u({},e):co(e)?u({},e[tc]||e):e:null}(t);let{class:e,style:n}=t;e&&!y(e)&&(t.class=pg(e)),x(n)&&(a0(n)&&!m(n)&&(n=u({},n)),t.style=dg(n))}let s=y(e)?1:ts(e)?128:oi(e)?64:x(e)?4:v(e)?2:0;return $(e,t,n,r,i,s,a,!0)}function a6(e,t,n=!1,r=!1){let{props:i,ref:a,patchFlag:o,children:s,transition:c}=e,l=t?d6(i||{},t):i,u={__v_isVNode:!0,__v_skip:!0,type:e.type,props:l,key:l&&ss(l),ref:t&&t.ref?n&&a?m(a)?a.concat(cs(t)):[a,cs(t)]:cs(t):a,scopeId:e.scopeId,slotScopeIds:e.slotScopeIds,children:s,target:e.target,targetStart:e.targetStart,targetAnchor:e.targetAnchor,staticCount:e.staticCount,shapeFlag:e.shapeFlag,patchFlag:t&&e.type!==z?o===-1?16:o|16:o,dynamicProps:e.dynamicProps,dynamicChildren:e.dynamicChildren,appContext:e.appContext,dirs:e.dirs,transition:c,component:e.component,suspense:e.suspense,ssContent:e.ssContent&&a6(e.ssContent),ssFallback:e.ssFallback&&a6(e.ssFallback),placeholder:e.placeholder,el:e.el,anchor:e.anchor,ctx:e.ctx,ce:e.ce,cacheIndex:e.cacheIndex};return c&&r&&dy(u,c.clone(u)),u}function o6(e=` `,t=0){return H(rs,null,e,t)}function s6(e=``,t=!1){return t?(Z(),t6(B,null,e)):H(B,null,e)}function c6(e){return e==null||typeof e==`boolean`?H(B):m(e)?H(z,null,e.slice()):n6(e)?l6(e):H(rs,null,String(e))}function l6(e){return e.el===null&&e.patchFlag!==-1||e.memo?e:a6(e)}function u6(e,t){let n=0,{shapeFlag:r}=e;if(t==null)t=null;else if(m(t))n=16;else if(typeof t==`object`){if(r&65){let n=t.default;n&&(n._c&&(n._d=!1),u6(e,n()),n._c&&(n._d=!0));return}{n=32;let r=t._;!r&&!co(t)?t._ctx=F:r===3&&F&&(F.slots._===1?t._=1:(t._=2,e.patchFlag|=1024))}}else if(v(t)){if(r&65){u6(e,{default:t});return}t={default:t,_ctx:F},n=32}else t=String(t),r&64?(n=16,t=[o6(t)]):n=8;e.children=t,e.shapeFlag|=n}function d6(...e){let t={};for(let n=0;n<e.length;n++){let r=e[n];for(let e in r)if(e===`class`)t.class!==r.class&&(t.class=pg([t.class,r.class]));else if(e===`style`)t.style=dg([t.style,r.style]);else if(c(e)){let n=t[e],i=r[e];i&&n!==i&&!(m(n)&&n.includes(i))?t[e]=n?[].concat(n,i):i:i==null&&n==null&&!l(e)&&(t[e]=i)}else e!==``&&(t[e]=r[e])}return t}function f6(e,t,n,r=null){h0(e,t,7,[n,r])}function p6(e,t,n){let r=e.type,a=(t?t.appContext:e.appContext)||ls,o={uid:us++,vnode:e,type:r,parent:t,appContext:a,root:null,next:null,subTree:null,effect:null,update:null,job:null,scope:new it(!0),render:null,proxy:null,exposed:null,exposeProxy:null,withProxy:null,provides:t?t.provides:Object.create(a.provides),ids:t?t.ids:[``,0,0],accessCache:null,renderCache:[],components:null,directives:null,propsOptions:a3(r,a),emitsOptions:d4(r,a),emit:null,emitted:null,propsDefaults:i,inheritAttrs:r.inheritAttrs,ctx:i,data:i,props:i,attrs:i,slots:i,refs:i,setupState:i,setupContext:null,suspense:n,suspenseId:n?n.pendingId:0,asyncDep:null,asyncResolved:!1,isMounted:!1,isUnmounted:!1,isDeactivated:!1,bc:null,c:null,bm:null,m:null,bu:null,u:null,um:null,bum:null,da:null,a:null,rtg:null,rtc:null,ec:null,sp:null};return o.ctx={_:o},o.root=t?t.root:o,o.emit=u4.bind(null,o),e.ce&&e.ce(o),o}function m6(e){return e.vnode.shapeFlag&4}function h6(e,t=!1,n=!1){t&&ps(t);let{props:r,children:i}=e.vnode,a=m6(e);t3(e,r,a,t),_o(e,i,n||t);let o=a?g6(e,t):void 0;return t&&ps(!1),o}function g6(e,t){let n=e.type;e.accessCache=Object.create(null),e.proxy=new Proxy(e.ctx,ha);let{setup:r}=n;if(r){h_();let n=e.setupContext=r.length>1?function(e){return{attrs:new Proxy(e.attrs,nc),slots:e.slots,emit:e.emit,expose:t=>{e.exposed=t||{}}}}(e):null,i=ms(e),a=m0(r,e,0,[e.props,n]),o=S(a);if(g_(),i(),(o||e.sp)&&!gi(e)&&hy(e),o){if(a.then(hs,hs),t)return a.then(n=>{ps(!0);try{_6(e,n,t)}finally{ps(!1)}}).catch(t=>{g0(t,e,0,void 0,!0),e.ssrRender=(e,t)=>t(`<!---->`)});e.asyncDep=a}else _6(e,a,t)}else eb(e,t)}function _6(e,t,n){v(t)?e.type.__ssrInlineRender?e.ssrRender=t:e.render=t:x(t)&&(e.setupState=l0(t)),eb(e,n)}function eb(e,t,n){let r=e.type;if(!e.render){if(!t&&_s&&!r.render){let t=r.template||e4(e).template;if(t){let{isCustomElement:n,compilerOptions:i}=e.appContext.config,{delimiters:a,compilerOptions:o}=r;r.render=_s(t,u(u({isCustomElement:n,delimiters:a},i),o))}}e.render=r.render||o,ec&&ec(e)}{let t=ms(e);h_();try{m2(e)}finally{g_(),t()}}}function tb(e){var t;return e.exposed?e.exposeProxy||(e.exposeProxy=new Proxy(l0((t=e.exposed,!p(t,`__v_skip`)&&Object.isExtensible(t)&&le(t,`__v_skip`,!0),t)),{get(t,n){if(n in t)return t[n];if(n in pa)return pa[n](e)},has(e,t){return t in e||t in pa}})):e.proxy}function nb(e,t=!0){return v(e)?e.displayName||e.name:e.name||t&&e.__name}function rb(e,t,n){try{_3(-1);let r=arguments.length;return r===2?x(t)&&!m(t)?n6(t)?H(e,null,[t]):H(e,t):H(e,null,t):(r>3?n=Array.prototype.slice.call(arguments,2):r===3&&n6(n)&&(n=[n]),H(e,t,n))}finally{_3(1)}}function ib(e){let t={};for(let n in e)n in gc||(t[n]=e[n]);if(e.css===!1)return t;let{name:n=`v`,type:r,duration:i,enterFromClass:a=`${n}-enter-from`,enterActiveClass:o=`${n}-enter-active`,enterToClass:s=`${n}-enter-to`,appearFromClass:c=a,appearActiveClass:l=o,appearToClass:d=s,leaveFromClass:f=`${n}-leave-from`,leaveActiveClass:p=`${n}-leave-active`,leaveToClass:m=`${n}-leave-to`}=e,h=ab(i),g=h&&h[0],_=h&&h[1],{onBeforeEnter:v,onEnter:y,onEnterCancelled:b,onLeave:x,onLeaveCancelled:S,onBeforeAppear:C=v,onAppear:w=y,onAppearCancelled:T=b}=t,E=(e,t,n,r)=>{e._enterResolve=void 0,e._enterCancelled=r,cb(e,t?d:s),cb(e,t?l:o),n&&n()},ee=(e,t)=>{e._leaveResolve=void 0,e._isLeaving=!1,cb(e,f),cb(e,m),cb(e,p),t&&t()},te=e=>(t,n)=>{let i=e?w:y,o=()=>{t._enterResolve===o&&E(t,e,n)};t._enterResolve=o,nl(i,[t,o]),lb(()=>{cb(t,e?c:a),t._enterResolve===o&&(sb(t,e?d:s),rl(i)||ub(t,r,g,o))})};return u(t,{onBeforeEnter(e){nl(v,[e]),sb(e,a),sb(e,o)},onBeforeAppear(e){nl(C,[e]),sb(e,c),sb(e,l)},onEnter:te(!1),onAppear:te(!0),onLeave(e,t){e._isLeaving=!0;let n=()=>{e._leaveResolve===n&&ee(e,t)};e._leaveResolve=n,sb(e,f),e._enterCancelled?(sb(e,p),mb(e)):(mb(e),sb(e,p)),lb(()=>{e._leaveResolve===n&&(cb(e,f),sb(e,m),rl(x)||ub(e,r,_,n))}),nl(x,[e,n])},onEnterCancelled(e){E(e,!1,void 0,!0),nl(b,[e])},onAppearCancelled(e){E(e,!0,void 0,!0),nl(T,[e])},onLeaveCancelled(e){ee(e),nl(S,[e])}})}function ab(e){if(e==null)return null;if(x(e))return[ob(e.enter),ob(e.leave)];{let t=ob(e);return[t,t]}}function ob(e){return de(e)}function sb(e,t){t.split(/\s+/).forEach(t=>t&&e.classList.add(t)),(e[hc]||(e[hc]=new Set)).add(t)}function cb(e,t){t.split(/\s+/).forEach(t=>t&&e.classList.remove(t));let n=e[hc];n&&(n.delete(t),n.size||(e[hc]=void 0))}function lb(e){requestAnimationFrame(()=>{requestAnimationFrame(e)})}function ub(e,t,n,r){let i=e._endId=++il,a=()=>{i===e._endId&&r()};if(n!=null)return setTimeout(a,n);let{type:o,timeout:s,propCount:c}=db(e,t);if(!o)return r();let l=o+`end`,u=0,d=()=>{e.removeEventListener(l,f),a()},f=t=>{t.target===e&&++u>=c&&d()};setTimeout(()=>{u<c&&d()},s+1),e.addEventListener(l,f)}function db(e,t){let n=window.getComputedStyle(e),r=e=>(n[e]||``).split(`, `),i=r(`${pc}Delay`),a=r(`${pc}Duration`),o=fb(i,a),s=r(`${mc}Delay`),c=r(`${mc}Duration`),l=fb(s,c),u=null,d=0,f=0;t===pc?o>0&&(u=pc,d=o,f=a.length):t===mc?l>0&&(u=mc,d=l,f=c.length):(d=Math.max(o,l),u=d>0?o>l?pc:mc:null,f=u?u===pc?a.length:c.length:0);let p=u===pc&&/\b(?:transform|all)(?:,|$)/.test(r(`${pc}Property`).toString());return{type:u,timeout:d,propCount:f,hasTransform:p}}function fb(e,t){for(;e.length<t.length;)e=e.concat(e);return Math.max(...t.map((t,n)=>pb(t)+pb(e[n])))}function pb(e){return e===`auto`?0:Number(e.slice(0,-1).replace(`,`,`.`))*1e3}function mb(e){return(e?e.ownerDocument:document).body.offsetHeight}function hb(e,t){e.style.display=t?e[al]:`none`,e[ol]=!t}function gb(e,{props:t}){let n=e.style.display,r=t&&t.style;return n===`none`&&r&&(_b(cl||(cl=document.createElement(`div`)),null,r),n=cl.style.display,cl.style.cssText=``),n===`none`?``:n}function _b(e,t,n){let r=e.style,i=y(n),a=!1;if(n&&!i){if(t){if(y(t))for(let e of t.split(`;`)){let t=e.slice(0,e.indexOf(`:`)).trim();n[t]==null&&e8(r,t,``)}else for(let e in t)n[e]==null&&e8(r,e,``)}for(let i in n){i===`display`&&(a=!0);let o=n[i];o==null?e8(r,i,``):n8(e,i,!y(t)&&t?t[i]:void 0,o)||e8(r,i,o)}}else if(i){if(t!==n){let e=r[ll];e&&(n+=`;`+e),r.cssText=n,a=ul.test(n)}}else t&&e.removeAttribute(`style`);al in e&&(i&&t===n||(e[al]=a?r.display:``),e[ol]&&(r.display=`none`))}function e8(e,t,n){if(m(n))n.forEach(n=>e8(e,t,n));else if(n==null&&(n=``),t.startsWith(`--`))dl.test(n)?e.setProperty(t,n.replace(dl,``),`important`):e.setProperty(t,n);else{let r=t8(e,t);dl.test(n)?e.setProperty(oe(r),n.replace(dl,``),`important`):e[r]=n}}function t8(e,t){let n=pl[t];if(n)return n;let r=D(t);if(r!==`filter`&&r in e)return pl[t]=r;r=O(r);for(let n=0;n<fl.length;n++){let i=fl[n]+r;if(i in e)return pl[t]=i}return t}function n8(e,t,n,r){return e.tagName===`TEXTAREA`&&(t===`width`||t===`height`)&&y(r)&&n===r}function r8(e,t,n,r,i,a=et(t)){r&&t.startsWith(`xlink:`)?n==null?e.removeAttributeNS(ml,t.slice(6,t.length)):e.setAttributeNS(ml,t,n):n==null||a&&!mg(n)?e.removeAttribute(t):e.setAttribute(t,a?``:b(n)?String(n):n)}function i8(e,t,n,r,i){if(t===`innerHTML`||t===`textContent`){n!=null&&(e[t]=t===`innerHTML`?sc(n):n);return}let a=e.tagName;if(t===`value`&&a!==`PROGRESS`&&!a.includes(`-`)){let r=a===`OPTION`?e.getAttribute(`value`)||``:e.value,i=n==null?e.type===`checkbox`?`on`:``:String(n);r===i&&`_value`in e||(e.value=i),n==null&&e.removeAttribute(t),e._value=n;return}let o=!1;if(n===``||n==null){let r=typeof e[t];r===`boolean`?n=mg(n):n==null&&r===`string`?(n=``,o=!0):r===`number`&&(n=0,o=!0)}try{e[t]=n}catch(e){}o&&e.removeAttribute(i||t)}function a8(e,t,n,r){e.addEventListener(t,n,r)}function o8(e,t,n,r,i=null){let a=e[hl]||(e[hl]={}),o=a[t];if(r&&o)o.value=r;else{let[n,s]=s8(t);r?a8(e,n,a[t]=c8(r,i),s):o&&(function(e,t,n,r){e.removeEventListener(t,n,r)}(e,n,o,s),a[t]=void 0)}}function s8(e){let t,n;for(;(n=e.match(gl))&&!_l.test(e);)t||(t={}),e=e.slice(0,e.length-n[1].length),t[n[1].toLowerCase()]=!0;return[e[2]===`:`?e.slice(3):oe(e.slice(2)),t]}function c8(e,t){let n=e=>{if(!e._vts)e._vts=Date.now();else if(e._vts<=n.attached)return;let r=n.value;if(m(r)){let n=e.stopImmediatePropagation;e.stopImmediatePropagation=()=>{n.call(e),e._stopped=!0};let i=r.slice(),a=[e];for(let n=0;n<i.length&&!e._stopped;n++){let e=i[n];e&&h0(e,t,5,a)}}else h0(r,t,5,[e])};return n.value=e,n.attached=nu(),n}function l8(e,t,n,r){if(r)return!!(t===`innerHTML`||t===`textContent`||t in e&&ru(t)&&v(n));if(t===`spellcheck`||t===`draggable`||t===`translate`||t===`autocorrect`||t===`sandbox`&&e.tagName===`IFRAME`||t===`form`||t===`list`&&e.tagName===`INPUT`||t===`type`&&e.tagName===`TEXTAREA`)return!1;if(t===`width`||t===`height`){let t=e.tagName;if(t===`IMG`||t===`VIDEO`||t===`CANVAS`||t===`SOURCE`)return!1}return ru(t)&&y(n)?!1:t in e}function u8(e,t){let n=e._def.props;if(!n)return!1;let r=D(t);return Array.isArray(n)?n.some(e=>D(e)===r):Object.keys(n).some(e=>D(e)===r)}function d8(e){e.target.composing=!0}function f8(e){let t=e.target;t.composing&&(t.composing=!1,t.dispatchEvent(new Event(`input`)))}function p8(e,t,n){return t&&(e=e.trim()),n&&(e=ue(e)),e}function m8(e,{value:t,oldValue:n},r){e._modelValue=t;let i;if(m(t))i=n_(t,r.props.value)>-1;else if(g(t))i=t.has(r.props.value);else{if(t===n)return;i=t_(t,ex(e,!0))}e.checked!==i&&(e.checked=i)}function h8(e,t,n){if(!n||m(e))return t_(e,t);if(g(e)){if(e.size!==t.length)return!1;for(let n of t)if(!e.has(n))return!1;return!0}return!1}function g8(e,t,n=!1){let r=e.multiple,i=m(t);if(!r||i||g(t)){for(let a=0,o=e.options.length;a<o;a++){let o=e.options[a],s=_8(o);if(r){if(i){let e=typeof s;o.selected=e===`string`||e===`number`?t.some(e=>String(e)===String(s)):n_(t,s)>-1}else o.selected=t.has(s)||n&&typeof s==`string`&&t.has(ue(s))}else if(t_(_8(o),t)){e.selectedIndex!==a&&(e.selectedIndex=a);return}}!r&&e.selectedIndex!==-1&&(e.selectedIndex=-1)}}function _8(e){return`_value`in e?e._value:e.value}function ex(e,t){let n=t?`_trueValue`:`_falseValue`;return n in e?e[n]:t}function tx(e){if(e instanceof SVGElement)return`svg`;if(typeof MathMLElement==`function`&&e instanceof MathMLElement)return`mathml`}function nx(e,t,n,r,i,a){return Z(),Q(`span`,null,[(Z(),Q(`svg`,{xmlns:`http://www.w3.org/2000/svg`,class:`svgicon`,role:`img`,"aria-hidden":`true`,viewBox:`0 0 24 24`,width:a.iconwidth,height:a.iconwidth,fill:`none`,stroke:a.stroke,"stroke-width":a.strokewidth,"stroke-linecap":`round`,"stroke-linejoin":`round`},[n.name==`retake`?(Z(),Q(z,{key:0},[t[0]||(t[0]=$(`polyline`,{points:`17 1 21 5 17 9`},null,-1)),t[1]||(t[1]=$(`path`,{d:`M3 11V9a4 4 0 0 1 4-4h14`},null,-1)),t[2]||(t[2]=$(`polyline`,{points:`7 23 3 19 7 15`},null,-1)),t[3]||(t[3]=$(`path`,{d:`M21 13v2a4 4 0 0 1-4 4H3`},null,-1))],64)):n.name==`calendar`?(Z(),Q(z,{key:1},[t[4]||(t[4]=$(`rect`,{x:`3`,y:`4`,width:`18`,height:`18`,rx:`2`,ry:`2`},null,-1)),t[5]||(t[5]=$(`line`,{x1:`16`,y1:`2`,x2:`16`,y2:`6`},null,-1)),t[6]||(t[6]=$(`line`,{x1:`8`,y1:`2`,x2:`8`,y2:`6`},null,-1)),t[7]||(t[7]=$(`line`,{x1:`3`,y1:`10`,x2:`21`,y2:`10`},null,-1))],64)):n.name==`retry`?(Z(),Q(z,{key:2},[t[8]||(t[8]=$(`polyline`,{points:`1 4 1 10 7 10`},null,-1)),t[9]||(t[9]=$(`path`,{d:`M3.51 15a9 9 0 1 0 2.13-9.36L1 10`},null,-1))],64)):n.name==`alert`?(Z(),Q(z,{key:3},[t[10]||(t[10]=$(`path`,{d:`M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z`},null,-1)),t[11]||(t[11]=$(`line`,{x1:`12`,y1:`9`,x2:`12`,y2:`13`},null,-1)),t[12]||(t[12]=$(`line`,{x1:`12`,y1:`17`,x2:`12`,y2:`17`},null,-1))],64)):n.name==`info`?(Z(),Q(z,{key:4},[t[13]||(t[13]=$(`circle`,{cx:`12`,cy:`12`,r:`10`},null,-1)),t[14]||(t[14]=$(`line`,{x1:`12`,y1:`16`,x2:`12`,y2:`12`},null,-1)),t[15]||(t[15]=$(`line`,{x1:`12`,y1:`8`,x2:`12`,y2:`8`},null,-1))],64)):n.name==`timer`?(Z(),Q(z,{key:5},[t[16]||(t[16]=$(`circle`,{cx:`12`,cy:`12`,r:`10`},null,-1)),t[17]||(t[17]=$(`polyline`,{points:`12 6 12 12 16 14`},null,-1))],64)):n.name==`lock`?(Z(),Q(z,{key:6},[t[18]||(t[18]=$(`rect`,{x:`3`,y:`11`,width:`18`,height:`11`,rx:`2`,ry:`2`},null,-1)),t[19]||(t[19]=$(`path`,{d:`M7 11V7a5 5 0 0 1 10 0v4`},null,-1))],64)):n.name==`square-check`?(Z(),Q(z,{key:7},[t[20]||(t[20]=$(`polyline`,{points:`9 11 12 14 22 4`},null,-1)),t[21]||(t[21]=$(`path`,{d:`M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11`},null,-1))],64)):n.name==`group`?(Z(),Q(z,{key:8},[t[22]||(t[22]=$(`path`,{d:`M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2`},null,-1)),t[23]||(t[23]=$(`circle`,{cx:`9`,cy:`7`,r:`4`},null,-1)),t[24]||(t[24]=$(`path`,{d:`M23 21v-2a4 4 0 0 0-3-3.87`},null,-1)),t[25]||(t[25]=$(`path`,{d:`M16 3.13a4 4 0 0 1 0 7.75`},null,-1))],64)):n.name==`incorrect`?(Z(),Q(`path`,{key:9,stroke:e.colors.wrong,d:`M18 6 L6 18 M6 6 L18 18`},null,8,_u)):n.name==`correct`?(Z(),Q(`polyline`,{key:10,stroke:e.colors.correct,points:`20 6 9 17 4 12`},null,8,ed)):n.name==`partial`?(Z(),Q(`path`,{key:11,stroke:e.colors.partial,d:`M 5.3,10.6 9,14.2 18.5,4.6 21.4,7.4 9,19.8 2.7,13.5 z`},null,8,td)):n.name==`dot`?(Z(),Q(`circle`,{key:12,cx:`12`,cy:`12`,r:`8`,fill:e.colors.neutral},null,8,nd)):n.name==`unattempted`?(Z(),Q(`circle`,{key:13,cx:`12`,cy:`12`,r:`8`,fill:e.colors.neutral},null,8,rd)):n.name==`partattempted`?(Z(),Q(`circle`,{key:14,cx:`12`,cy:`12`,r:`8`,stroke:e.colors.neutral},null,8,id)):n.name==`print`?(Z(),Q(z,{key:15},[t[26]||(t[26]=$(`polyline`,{points:`6 9 6 2 18 2 18 9`},null,-1)),t[27]||(t[27]=$(`path`,{d:`M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2`},null,-1)),t[28]||(t[28]=$(`rect`,{x:`6`,y:`14`,width:`12`,height:`8`},null,-1))],64)):n.name==`left`?(Z(),Q(`polyline`,ad)):n.name==`right`?(Z(),Q(`polyline`,od)):n.name==`downarrow`?(Z(),Q(`polygon`,{key:18,fill:e.colors.dark,"stroke-linecap":`square`,points:`6 6 18 6 12 14`},null,8,sd)):n.name==`file`?(Z(),Q(z,{key:19},[t[29]||(t[29]=function(e,t){let n=H(is,null,e);return n.staticCount=t,n}(`<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>`,5))],64)):n.name==`close`?(Z(),Q(`path`,cd)):n.name==`message`?(Z(),Q(z,{key:21},[t[30]||(t[30]=$(`path`,{d:`M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z`},null,-1)),t[31]||(t[31]=$(`polyline`,{points:`22,6 12,13 2,6`},null,-1))],64)):n.name==`forum`?(Z(),Q(`path`,ld)):n.name==`video`?(Z(),Q(z,{key:23},[t[32]||(t[32]=$(`rect`,{x:`1`,y:`4`,width:`22`,height:`16`,rx:`2`,ry:`2`},null,-1)),t[33]||(t[33]=$(`polygon`,{points:`9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02`},null,-1))],64)):n.name==`eqned`?(Z(),Q(z,{key:24},[t[34]||(t[34]=$(`polyline`,{points:`1 10 4 10 7 22 10 2 22 2`},null,-1)),t[35]||(t[35]=$(`rect`,{x:`14`,y:`7`,width:`6`,height:`12`,rx:`2`,ry:`2`},null,-1))],64)):n.name==`eqnedoff`?(Z(),Q(z,{key:25},[t[36]||(t[36]=$(`polyline`,{points:`1 10 4 10 7 22 10 2 22 2`},null,-1)),t[37]||(t[37]=$(`rect`,{x:`14`,y:`7`,width:`6`,height:`12`,rx:`2`,ry:`2`},null,-1)),t[38]||(t[38]=$(`polyline`,{points:`0 2 24 22`},null,-1))],64)):n.name==`more`?(Z(),Q(z,{key:26},[$(`circle`,{fill:a.stroke,cx:`12`,cy:`12`,r:`1`},null,8,ud),$(`circle`,{fill:a.stroke,cx:`12`,cy:`4`,r:`1`},null,8,dd),$(`circle`,{fill:a.stroke,cx:`12`,cy:`20`,r:`1`},null,8,fd)],64)):n.name==`clipboard`?(Z(),Q(z,{key:27},[t[39]||(t[39]=$(`path`,{d:`M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2`},null,-1)),t[40]||(t[40]=$(`rect`,{x:`8`,y:`2`,width:`8`,height:`4`,rx:`1`,ry:`1`},null,-1)),t[41]||(t[41]=$(`path`,{d:`M 9 12 h 6 M 9 16 h6`},null,-1))],64)):n.name==`extlink`?(Z(),Q(z,{key:28},[t[42]||(t[42]=$(`path`,{d:`M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6`},null,-1)),t[43]||(t[43]=$(`polyline`,{points:`15 3 21 3 21 9`},null,-1)),t[44]||(t[44]=$(`line`,{x1:`10`,y1:`14`,x2:`21`,y2:`3`},null,-1))],64)):n.name==`sidebar`?(Z(),Q(z,{key:29},[t[45]||(t[45]=$(`rect`,{x:`3`,y:`3`,width:`18`,height:`18`,rx:`2`,ry:`2`},null,-1)),t[46]||(t[46]=$(`line`,{x1:`15`,y1:`3`,x2:`15`,y2:`21`},null,-1))],64)):s6(``,!0)],8,gu)),a.alttext.length>0?(Z(),Q(`span`,pd,A(a.alttext),1)):s6(``,!0)])}function rx(e,t,n,r,i,a){return Z(),Q(`ul`,gd,[(Z(!0),Q(z,null,u2(a.penalties,(t,n)=>(Z(),Q(`li`,{key:n},A(t.pct)+`% `+A(e.$t(`penalties-`+t.type)),1))),128))])}function ix(e,t,n,r,i,a){return Z(),Q(`span`,{onKeydown:t[0]||(t[0]=du(e=>a.triggerOpen(e,!1),[`esc`])),class:`dropdown-wrap`,onMouseover:t[1]||(t[1]=e=>a.triggerOpen(e,!0)),onMouseleave:t[2]||(t[2]=e=>a.triggerOpen(e,!1)),onTouchstart:t[3]||(t[3]=(...e)=>a.triggerOpen&&a.triggerOpen(...e)),onFocusin:t[4]||(t[4]=e=>a.triggerOpen(e,!0)),onFocusout:t[5]||(t[5]=e=>a.triggerOpen(e,!1)),"aria-describedby":a.showDescribedBy?e.uid:void 0,tabindex:n.tabindex?n.tabindex:void 0},[d2(e.$slots,`default`),H(tl,{name:`fade`,persisted:``},{default:uv(()=>[dv($(`div`,{class:`dropdown-pane tooltip-pane`,ref:`pane`,id:n.tipid?n.tipid:e.uid,role:`tooltip`},A(n.tip),9,tf),[[sl,e.open]])]),_:1})],40,ef)}function ax(e){let t=e.getElementsByTagName(`iframe`);for(let e of t)e.src&&e.src.match(/enablejsapi/)?e.contentWindow.postMessage(`{"event":"command","func":"pauseVideo"}`,`*`):e.src&&e.src.match(/(youtu|vimeo|screencast)/)&&(e.src=e.src)}function ox(e,t,n,r,i,a){return Z(),Q(`table`,af,[t[0]||(t[0]=$(`caption`,{class:`sr-only`},`Category Scores`,-1)),$(`thead`,null,[$(`tr`,null,[$(`th`,null,A(e.$t(`catlist-category`)),1),$(`th`,null,A(e.$t(`catlist-score`)),1)])]),$(`tbody`,null,[(Z(!0),Q(z,null,u2(a.catScores,(t,n)=>(Z(),Q(`tr`,{key:n},[$(`td`,null,A(t.name),1),$(`td`,null,[o6(A(t.pct)+`% `,1),$(`span`,of,A(e.$t(`catlist-pts`,{pts:t.tot,poss:t.poss})),1)])]))),128))])])}function sx(e,t,n,r,i,a){let o=s2(`icons`),s=s2(`tooltip-span`),c=s2(`router-link`);return Z(),Q(`div`,{class:`menubutton`,onKeyup:t[2]||(t[2]=du(e=>a.toggleOpen(!1),[`esc`])),onKeydown:[t[3]||(t[3]=du(lu(e=>a.handleUpDown(-1),[`prevent`]),[`up`])),t[4]||(t[4]=du(lu(e=>a.handleUpDown(1),[`prevent`]),[`down`])),t[5]||(t[5]=(...e)=>a.handleKeys&&a.handleKeys(...e))],onFocusin:t[6]||(t[6]=(...e)=>a.handleFocus&&a.handleFocus(...e)),onFocusout:t[7]||(t[7]=(...e)=>a.handleBlur&&a.handleBlur(...e))},[H(s,{show:!e.open,tip:n.header,tipid:`mbtip`+n.id},{default:uv(()=>[$(`button`,{id:n.id,ref:`button`,tabindex:e.open?-1:0,class:pg({nobutton:!!n.nobutton,"flex-nowrap-center":!0}),"aria-haspopup":`true`,"aria-controls":n.id+`_wrap`,"aria-expanded":e.open?`true`:`false`,"aria-describedby":n.header===``?void 0:`mbtip`+n.id,onClick:t[0]||(t[0]=(...e)=>a.toggleOpen&&a.toggleOpen(...e)),onKeydown:t[1]||(t[1]=du(lu((...e)=>a.toggleOpen&&a.toggleOpen(...e),[`prevent`]),[`space`]))},[a.hasButton?s6(``,!0):d2(e.$slots,`default`,{option:n.options[n.selected],selected:!0},void 0,void 0,0),a.hasButton?d2(e.$slots,`button`,{},void 0,void 0,1):s6(``,!0),n.noarrow?s6(``,!0):(Z(),t6(o,{key:2,class:`mb_downarrow`,name:`downarrow`,size:`micro`}))],42,cf)]),_:3},8,[`show`,`tip`,`tipid`]),H(tl,{name:`fade`},{default:uv(()=>[e.open?(Z(),Q(`ul`,{key:0,role:`menu`,"aria-labelledby":n.id,"aria-activedescendant":n.id+`_`+e.curSelected,id:n.id+`_wrap`,tabindex:`-1`,class:pg({"menubutton-right":n.position==`right`})},[n.header?(Z(),Q(`li`,uf,A(n.header),1)):s6(``,!0),(Z(!0),Q(z,null,u2(a.filteredOptions,(t,r)=>{var i;return Z(),Q(`li`,{key:r,class:pg({listsubitem:t.subitem})},[t.internallink?(Z(),t6(c,{key:0,to:t.internallink,onClick:a.toggleOpen,onMouseover:t=>e.curSelected=r,id:n.id+`_`+r,class:pg({"menubutton-focus":r==e.curSelected}),role:`menuitem`,tabindex:`-1`},{default:uv(()=>[a.hasSlot?d2(e.$slots,`default`,{option:t,selected:!1},void 0,void 0,0):(Z(),Q(z,{key:1},[o6(A(t.label),1)],64))]),_:2},1032,[`to`,`onClick`,`onMouseover`,`id`,`class`])):(Z(),t6((i=a.getLinkProps(t,r).is,y(i)?c2(ua,i,!1)||i:i||da),d6({key:1,ref_for:!0},a.getLinkProps(t,r),{onClick:e=>a.linkClick(e,t),onKeydown:du(e=>a.linkClick(e,t),[`enter`]),onMouseover:t=>e.curSelected=r,id:n.id+`_`+r,class:{"menubutton-focus":r==e.curSelected},role:t.onclick?`menuitem button`:`menuitem`,tabindex:`-1`}),{default:uv(()=>[a.hasSlot?d2(e.$slots,`default`,{option:t,selected:!1},void 0,void 0,0):(Z(),Q(z,{key:1},[o6(A(t.label),1)],64))]),_:2},1040,[`onClick`,`onKeydown`,`onMouseover`,`id`,`class`,`role`]))],2)}),128))],10,lf)):s6(``,!0)]),_:3})],32)}function cx(e,t,n,r,i,a){return e.rendered?dv((Z(),Q(`div`,{key:0,innerHTML:n.textobj.html,ref:`main`},null,8,ff)),[[sl,e.expanded]]):s6(``,!0)}function lx(e,t,n,r,i,a){let o=s2(`inter-question-text`);return a.texts.length>0?(Z(),Q(`div`,hf,[(Z(!0),Q(z,null,u2(a.texts,(e,t)=>(Z(),t6(o,{textobj:e,key:t,active:n.active,class:`questionpane introtext`},null,8,[`textobj`,`active`]))),128))])):s6(``,!0)}function ux(e,t){this._show=this.show.bind(this),this._hide=this.hide.bind(this),this._maintainFocus=this._maintainFocus.bind(this),this._bindKeypress=this._bindKeypress.bind(this),this.container=e,this.dialog=e.querySelector(`dialog, [role="dialog"], [role="alertdialog"]`),this.role=this.dialog.getAttribute(`role`)||`dialog`,this.useDialog=`show`in document.createElement(`dialog`)&&this.dialog.nodeName===`DIALOG`,this._listeners={},this.create(t)}function dx(e){return Array.prototype.slice.call(e)}function fx(e,t){return dx((t||document).querySelectorAll(e))}function px(e){if(NodeList.prototype.isPrototypeOf(e))return dx(e);if(Element.prototype.isPrototypeOf(e))return[e];if(typeof e==`string`)return fx(e)}function mx(e){var t=hx(e),n=e.querySelector(`[autofocus]`)||t[0];n&&n.focus()}function hx(e){return fx(_f.join(`,`),e).filter(function(e){return!!(e.offsetWidth||e.offsetHeight||e.getClientRects().length)})}function gx(e,t){var n=hx(e),r=n.indexOf(document.activeElement);t.shiftKey&&r===0?(n[n.length-1].focus(),t.preventDefault()):!t.shiftKey&&r===n.length-1&&(n[0].focus(),t.preventDefault())}function _x(e,t,n,r,i,a){let o=s2(`icons`);return Z(),Q(`div`,rp,[$(`div`,{class:`dialog-overlay`,tabindex:`-1`,onClick:t[2]||(t[2]=(...e)=>a.clearError&&a.clearError(...e))},[$(`div`,{class:`dialog`,ref:`dialog`,role:`dialog`,"aria-modal":`true`,"aria-labelledby":`error_hdr`,"aria-describedby":`error_body`,tabindex:`-1`,onClick:t[1]||(t[1]=lu(()=>{},[`stop`]))},[$(`div`,ip,[$(`div`,ap,[H(o,{name:`alert`}),o6(` `+A(a.errorTitle),1)]),$(`button`,{type:`button`,class:`plain slim`,"aria-label":e.$t(`close`),onClick:t[0]||(t[0]=(...e)=>a.clearError&&a.clearError(...e))},[H(o,{name:`close`})],8,op)]),$(`div`,sp,A(a.errorMsg),1)],512)])],512)}function e5(e,t,n,r,i,a){return Z(),Q(`div`,lp,[$(`div`,up,[$(`div`,{class:`dialog`,ref:`dialog`,role:`alertdialog`,"aria-modal":`true`,"aria-labelledby":`confirm_hdr`,"aria-describedby":`confirm_body`,tabindex:`-1`,onClick:t[2]||(t[2]=lu(()=>{},[`stop`]))},[$(`div`,dp,A(e.$t(`confirm-confirm`)),1),$(`div`,fp,[$(`p`,null,A(a.confirmBody),1),$(`div`,pp,[$(`button`,{onClick:t[0]||(t[0]=(...e)=>a.doOk&&a.doOk(...e)),class:`primary`,key:`okbtn`},A(a.okMessage),1),a.cancelMessage===``?s6(``,!0):(Z(),Q(`button`,{key:0,onClick:t[1]||(t[1]=(...e)=>a.doCancel&&a.doCancel(...e)),class:`secondarybtn`},A(a.cancelMessage),1))])])],512)])],512)}function t5(e,t,n){return n===t||n instanceof gp&&t instanceof gp&&n.value===t.value||t instanceof gp&&typeof n==`string`&&n===e.memoizeIntlObject(Intl.PluralRules,t.opts).select(t.value)}function n5(e,t,n){return t[n]?d5(e,t[n].value):(e.reportError(RangeError(`No default`)),new G)}function r5(e,t){let n=[],r=Object.create(null);for(let i of t)i.type===`narg`?r[i.name]=i5(e,i.value):n.push(i5(e,i));return{positional:n,named:r}}function i5(e,t){switch(t.type){case`str`:return t.value;case`num`:return new gp(t.value,{minimumFractionDigits:t.precision});case`var`:return a5(e,t);case`mesg`:return o5(e,t);case`term`:return s5(e,t);case`func`:return c5(e,t);case`select`:return l5(e,t);default:return new G}}function a5(e,{name:t}){let n;if(e.params){if(Object.prototype.hasOwnProperty.call(e.params,t))n=e.params[t];else return new G(`$${t}`)}else if(e.args&&Object.prototype.hasOwnProperty.call(e.args,t))n=e.args[t];else return e.reportError(ReferenceError(`Unknown variable: $${t}`)),new G(`$${t}`);if(n instanceof hp)return n;switch(typeof n){case`string`:return n;case`number`:return new gp(n);case`object`:if(_p.supportsValue(n))return new _p(n);default:return e.reportError(TypeError(`Variable type not supported: $${t}, ${typeof n}`)),new G(`$${t}`)}}function o5(e,{name:t,attr:n}){let r=e.bundle._messages.get(t);if(!r)return e.reportError(ReferenceError(`Unknown message: ${t}`)),new G(t);if(n){let i=r.attributes[n];return i?d5(e,i):(e.reportError(ReferenceError(`Unknown attribute: ${n}`)),new G(`${t}.${n}`))}return r.value?d5(e,r.value):(e.reportError(ReferenceError(`No value: ${t}`)),new G(t))}function s5(e,{name:t,attr:n,args:r}){let i=`-${t}`,a=e.bundle._terms.get(i);if(!a)return e.reportError(ReferenceError(`Unknown term: ${i}`)),new G(i);if(n){let t=a.attributes[n];if(t){e.params=r5(e,r).named;let n=d5(e,t);return e.params=null,n}return e.reportError(ReferenceError(`Unknown attribute: ${n}`)),new G(`${i}.${n}`)}e.params=r5(e,r).named;let o=d5(e,a.value);return e.params=null,o}function c5(e,{name:t,args:n}){let r=e.bundle._functions[t];if(!r)return e.reportError(ReferenceError(`Unknown function: ${t}()`)),new G(`${t}()`);if(typeof r!=`function`)return e.reportError(TypeError(`Function ${t}() is not callable`)),new G(`${t}()`);try{let t=r5(e,n);return r(t.positional,t.named)}catch(n){return e.reportError(n),new G(`${t}()`)}}function l5(e,{selector:t,variants:n,star:r}){let i=i5(e,t);if(i instanceof G)return n5(e,n,r);for(let t of n)if(t5(e,i,i5(e,t.key)))return d5(e,t.value);return n5(e,n,r)}function u5(e,t){if(e.dirty.has(t))return e.reportError(RangeError(`Cyclic reference`)),new G;e.dirty.add(t);let n=[],r=e.bundle._useIsolating&&t.length>1;for(let i of t)if(typeof i==`string`)n.push(e.bundle._transform(i));else{if(e.placeables++,e.placeables>em)throw e.dirty.delete(t),RangeError(`Too many placeables expanded: ${e.placeables}, max allowed is ${em}`);r&&n.push(tm),n.push(i5(e,i).toString(e)),r&&n.push(nm)}return e.dirty.delete(t),n.join(``)}function d5(e,t){return typeof t==`string`?e.bundle._transform(t):u5(e,t)}function f5(e,t){let n=Object.create(null);for(let[r,i]of Object.entries(e))t.includes(r)&&(n[r]=i.valueOf());return n}function p5(e,t){let n=e[0];if(n instanceof G)return new G(`NUMBER(${n.valueOf()})`);if(n instanceof gp)return new gp(n.valueOf(),{...n.opts,...f5(t,im)});if(n instanceof _p)return new gp(n.toNumber(),{...f5(t,im)});throw TypeError(`Invalid argument to NUMBER`)}function m5(e,t){let n=e[0];if(n instanceof G)return new G(`DATETIME(${n.valueOf()})`);if(n instanceof _p||n instanceof gp)return new _p(n,f5(t,am));throw TypeError(`Invalid argument to DATETIME`)}function h5(e){let t=Array.isArray(e)?e.join(` `):e,n=om.get(t);return n===void 0&&(n=new Map,om.set(t,n)),n}function g5(e,t){return Array.isArray(t)?t.map(t=>_5(e,t)):_5(e,t)}function _5(e,t){for(let n of e)if(n.hasMessage(t))return n;return null}function e7(e,...t){console.warn(`[fluent-vue] ${e}`,...t)}function*t7(e,t){for(let n of e)yield*t(n)}function n7(e,t,n=!1){if(t==null)return e;let r=t.$options??t.type;if(r._fluent!=null)return r._fluent;let i=r7(e,r.fluent);return!n&&typeof window<`u`&&(r._fluent=i),i}function r7(e,t){return t==null?e:new eg(rc(()=>_h.from(t7(e.bundles.value,e=>Object.entries(t).map(([t,n])=>{let r=t.split(/[\s+,]/);if(e.locales.filter(e=>r.includes(e)).length===0)return e;let i=function(e,t){let n=new sm(e,{functions:t._functions,useIsolating:t._useIsolating,transform:t._transform});return n._terms=new Map(t._terms),n._messages=new Map(t._messages),n}(r,e);return i.addResource(n,{allowOverrides:!0}),i})))),e.options)}function i7(e){if(typeof DOMParser>`u`)throw Error(`[fluent-vue] DOMParser is not available. Please provide a custom parseMarkup function.`);let t=new DOMParser().parseFromString(e,`text/html`);return Array.from(t.body.childNodes)}function a7(e){e7(`Could not find translation for key [${e}]`)}function o7(e){return{warnMissing:e.warnMissing===!0||e.warnMissing==null?a7:e.warnMissing===!1?()=>{}:e.warnMissing,parseMarkup:e.parseMarkup??i7,mapVariable:e.mapVariable,globalFormatName:e.globals?.functions?.format??`$t`,globalFormatAttrsName:e.globals?.functions?.formatAttrs??`$ta`,directiveName:e.globals?.directive??`t`,componentName:e.globals?.component??`i18n`,componentTag:e.componentTag??`span`}}function s7(e,t){return my({name:e.componentName,props:{path:{type:String,required:!0},tag:{type:[String,Boolean],default:e.componentTag},args:{type:Object,default:()=>({})},html:{type:Boolean,default:!1},noTag:{type:Boolean,default:!1}},setup(e,{slots:n,attrs:r}){let i=ds(),a=n7(t,i?.vnode?.ctx??i?.proxy?.$vnode?.context),o=rc(()=>{let t=Object.assign({},e.args,...Object.keys(n).map(e=>({[e]:`￿￾${e}￿`}))),r=a.formatWithAttrs(e.path,t),i=Object.fromEntries(Object.entries(r.attributes).map(([e,t])=>[e.replace(ng,(e,t)=>t.toUpperCase()),t]));return{value:r.value,attributes:i}}),s=e=>e?.split(`￿`).map(e=>e.startsWith(`￾`)?n[e.replace(`￾`,``)](o.value.attributes):e),c=e=>{if(e.nodeType===3)return s(e.nodeValue);if(e.nodeType===1){let t=e;return rb(t.nodeName.toLowerCase(),{...Object.fromEntries(Array.from(t.attributes).map(e=>[e.name,e.value]))},Array.from(t.childNodes).map(e=>c(e)))}return e7(`Unsupported node type: ${e.nodeType}. If you need support for it, please, create an issue in fluent-vue repository.`),[]},l=rc(()=>!e.html||!rg.test(o.value.value)?s(o.value.value):a.options.parseMarkup(o.value.value).map(c));return()=>e.tag===!1||e.noTag?l.value:rb(e.tag,{...r},l.value)}})}function c7(e,t,n=[]){if(n.includes(e))return!0;let r=e.toLowerCase(),i=t.localName;if(ig.global.includes(r))return!0;if(ig[i]==null)return!1;if(ig[i].includes(r))return!0;if(t.namespaceURI===`http://www.w3.org/1999/xhtml`&&i===`input`&&r===`value`){let e=t.type.toLowerCase();if(e===`submit`||e===`button`||e===`reset`)return!0}return!1}function l7(e,t,n){let r=n.arg;if(r===void 0){e7(`v-t directive is missing arg with translation key`);return}let i=t.formatWithAttrs(r,n.value);i.hasValue&&(e.textContent=i.value);let a=Object.keys(n.modifiers);for(let[t,n]of Object.entries(i.attributes))c7(t,e,a)?e.setAttribute(t,n):e7(`Attribute '${t}' on element <${e.tagName.toLowerCase()}> is not localizable. Remove it from the translation. Translation key: ${r}`)}function u7(e){return{mounted(t,n){(function(e,t){return gv(e,null,t)})(()=>{l7(t,n7(e,n.instance),n)})},updated(t,n){l7(t,n7(e,n.instance),n)},getSSRProps(t){let n=n7(e,t.instance);if(t.arg===void 0)return e7(`v-t directive is missing arg with translation key`),{};let r=n.formatWithAttrs(t.arg,t.value),i=r.attributes;return r.hasValue&&(i.textContent=r.value),i}}}function d7(e){let t=o0(e.bundles),n=o7(e),r=new eg(t,n);return{get bundles(){return t.value},set bundles(e){t.value=e},mergedWith:e=>r7(r,e),format:r.format.bind(r),formatAttrs:r.formatAttrs.bind(r),formatWithAttrs:r.formatWithAttrs.bind(r),$t:r.format.bind(r),$ta:r.formatAttrs.bind(r),install(e){{let t=e;t.provide(tg,r),t.config.globalProperties[n.globalFormatName]=function(e,t){let n=ds();return n7(r,n?.proxy).format(e,t)},t.config.globalProperties[n.globalFormatAttrsName]=function(e,t){let n=ds();return n7(r,n?.proxy).formatAttrs(e,t)},t.directive(n.directiveName,u7(r))}e.component(n.componentName,s7(n,r))}}}async function f7(e){let n=await mp(Object.assign({"./locales/de.ftl":()=>gf(()=>t.import(`./de-legacy.js?v=OhDuf9JB`),void 0,t.meta.url),"./locales/en.ftl":()=>gf(()=>Promise.resolve().then(()=>ag),void 0,t.meta.url)}),`./locales/${e}.ftl?raw`,3),r=new sm(e);r.addResource(new mh(n.default)),cg.bundles=[r,sg]}return e({$:pg,A:$,B:Z,G:hv,H:u2,I:my,J:_1,K:uv,L:rb,M:s6,N:Q,P:o6,Q:c0,R:mv,U:d2,V:pv,W:s2,X:e0,Y:function(e){return s0(e,!1)},Z:o0,a:function(e,t){e.interquestion_pages=[];let n=0;for(let t in e.interquestion_text)if(e.interquestion_text[t].displayBefore=parseInt(e.interquestion_text[t].displayBefore),e.interquestion_text[t].displayUntil=parseInt(e.interquestion_text[t].displayUntil),e.interquestion_text[t].forntype=parseInt(e.interquestion_text[t].forntype)>0,e.interquestion_text[t].ispage=parseInt(e.interquestion_text[t].ispage)>0,e.interquestion_text[t].ispage){if(e.interquestion_pages.length>0){let r=[];for(let i=n;i<e.interquestion_text[t].displayBefore;i++)r.push(i);n=e.interquestion_text[t].displayBefore,e.interquestion_pages[e.interquestion_pages.length-1][0].questions=r}e.interquestion_pages.push([e.interquestion_text[t]])}else e.interquestion_pages.length>0&&e.interquestion_pages[e.interquestion_pages.length-1].push(e.interquestion_text[t]);if(e.interquestion_pages.length>0&&t){let r=[];for(let e=n;e<t.length;e++)r.push(e);e.interquestion_pages[e.interquestion_pages.length-1][0].questions=r}else delete e.interquestion_pages},et:dg,f:ax,i:ux,j:t6,o:function(e,t){let n=-1,r=e.interquestion_text,i=[];for(let e in t)if(t[e].hasOwnProperty(`text`)){let a=t[e].text;if(JSON.stringify(a)===JSON.stringify(n))for(let t=0;t<a.length;t++)i[i.length-1-t].displayUntil=e;else{for(let t=0;t<a.length;t++)i.push(Object.assign({orig:1e5},r[a[t]])),i[i.length-1].displayBefore=e,i[i.length-1].displayUntil=e;n=a.slice()}}else n=-1;for(let e in r)r[e].hasOwnProperty(`displayBefore`)&&i.push(Object.assign({orig:e},r[e])),r[e].hasOwnProperty(`atend`)&&(i.push(Object.assign({orig:e},r[e])),i[i.length-1].displayBefore=t.length,i[i.length-1].displayUntil=t.length);i.length>0&&(i.sort(function(e,t){return parseInt(e.displayBefore)===parseInt(t.displayBefore)?e.orig-t.orig:e.displayBefore-t.displayBefore}),e.interquestion_text=i)},q:dv,z:ev}),{setters:[],execute:function(){n=Object.defineProperty,r=(e,t)=>{let r=Object.setPrototypeOf({},null);for(var i in e)n(r,i,{get:e[i],enumerable:!0});return t&1||n(r,Symbol.toStringTag,{value:`Module`}),t&2?r:Object.preventExtensions(r)},(function(){let e=document.createElement(`link`).relList;if(e&&e.supports&&e.supports(`modulepreload`))return;for(let e of document.querySelectorAll(`link[rel="modulepreload"]`))t(e);new MutationObserver(e=>{for(let n of e)if(n.type===`childList`)for(let e of n.addedNodes)e.tagName===`LINK`&&e.rel===`modulepreload`&&t(e)}).observe(document,{childList:!0,subtree:!0});function t(e){var t;if(e.ep)return;e.ep=!0;let n=(t={},e.integrity&&(t.integrity=e.integrity),e.referrerPolicy&&(t.referrerPolicy=e.referrerPolicy),t.credentials=e.crossOrigin===`use-credentials`?`include`:e.crossOrigin===`anonymous`?`omit`:`same-origin`,t);fetch(e.href,n)}})(),i={},a=[],o=()=>{},s=()=>!1,c=e=>e.charCodeAt(0)===111&&e.charCodeAt(1)===110&&(e.charCodeAt(2)>122||e.charCodeAt(2)<97),l=e=>e.startsWith(`onUpdate:`),u=Object.assign,d=(e,t)=>{let n=e.indexOf(t);n>-1&&e.splice(n,1)},f=Object.prototype.hasOwnProperty,p=(e,t)=>f.call(e,t),m=Array.isArray,h=e=>w(e)===`[object Map]`,g=e=>w(e)===`[object Set]`,_=e=>w(e)===`[object Date]`,v=e=>typeof e==`function`,y=e=>typeof e==`string`,b=e=>typeof e==`symbol`,x=e=>typeof e==`object`&&!!e,S=e=>(x(e)||v(e))&&v(e.then)&&v(e.catch),C=Object.prototype.toString,w=e=>C.call(e),T=e=>w(e).slice(8,-1),E=e=>w(e)===`[object Object]`,ee=e=>y(e)&&e!==`NaN`&&e[0]!==`-`&&``+parseInt(e,10)===e,te=ug(`,key,ref,ref_for,ref_key,onVnodeBeforeMount,onVnodeMounted,onVnodeBeforeUpdate,onVnodeUpdated,onVnodeBeforeUnmount,onVnodeUnmounted`),ne=1e4,re=e=>{let t=Object.create(null),n=0;return r=>{let i=t[r];return i===void 0?(++n>ne&&(t=Object.create(null),n=1),t[r]=e(r)):i}},ie=/-\w/g,D=re(e=>e.replace(ie,e=>e.slice(1).toUpperCase())),ae=/\B([A-Z])/g,oe=re(e=>e.replace(ae,`-$1`).toLowerCase()),O=re(e=>e.charAt(0).toUpperCase()+e.slice(1)),se=re(e=>e?`on${O(e)}`:``),k=(e,t)=>!Object.is(e,t),ce=(e,...t)=>{for(let n=0;n<e.length;n++)e[n](...t)},le=(e,t,n,r=!1)=>{Object.defineProperty(e,t,{configurable:!0,enumerable:!1,writable:r,value:n})},ue=e=>{let t=parseFloat(e);return isNaN(t)?e:t},de=e=>{let t=y(e)?Number(e):NaN;return isNaN(t)?e:t},pe=()=>fe||(fe=typeof globalThis<`u`?globalThis:typeof self<`u`?self:typeof window<`u`?window:typeof global<`u`?global:{}),me=/;(?![^(]*\))/g,he=/:([^]+)/,ge=/"(?:[^"\\]|\\[^])*"|'(?:[^'\\]|\\[^])*'|\\[^]|\/\*[^]*?\*\//g,_e=`itemscope,allowfullscreen,disablepictureinpicture,disableremoteplayback,formnovalidate,ismap,nomodule,novalidate,playsinline,readonly`,et=ug(_e),_e+``,tt=e=>!!(e&&e.__v_isRef===!0),e(`tt`,A=e=>y(e)?e:e==null?``:m(e)||x(e)&&(e.toString===C||!v(e.toString))?tt(e)?A(e.value):JSON.stringify(e,nt,2):String(e)),nt=(e,t)=>tt(t)?nt(e,t.value):h(t)?{[`Map(${t.size})`]:[...t.entries()].reduce((e,[t,n],r)=>(e[rt(t,r)+` =>`]=n,e),{})}:g(t)?{[`Set(${t.size})`]:[...t.values()].map(e=>rt(e))}:b(t)?rt(t):x(t)&&!m(t)&&!E(t)?String(t):t,rt=(e,t=``)=>{var n;return b(e)?`Symbol(${(n=e.description)==null?t:n})`:e},it=class{constructor(e=!1){this.detached=e,this._active=!0,this._on=0,this.effects=[],this.cleanups=[],this._isPaused=!1,this._warnOnRun=!0,this.__v_skip=!0,!e&&j&&(j.active?(this.parent=j,this.index=(j.scopes||(j.scopes=[])).push(this)-1):(this._active=!1,this._warnOnRun=!1))}get active(){return this._active}pause(){if(this._active){this._isPaused=!0;let e,t;if(this.scopes){let n=this.scopes.slice();for(e=0,t=n.length;e<t;e++)n[e].pause()}for(e=0,t=this.effects.length;e<t;e++)this.effects[e].pause()}}resume(){if(this._active&&this._isPaused){this._isPaused=!1;let e,t;if(this.scopes){let n=this.scopes.slice();for(e=0,t=n.length;e<t;e++)n[e].resume()}let n=this.effects.slice();for(e=0,t=n.length;e<t;e++)n[e].resume()}}run(e){if(this._active){let t=j;try{return j=this,e()}finally{j=t}}}on(){++this._on===1&&(this.prevScope=j,j=this)}off(){if(this._on>0&&--this._on===0){if(j===this)j=this.prevScope;else{let e=j;for(;e;){if(e.prevScope===this){e.prevScope=this.prevScope;break}e=e.prevScope}}this.prevScope=void 0}}stop(e){if(this._active){this._active=!1;let t,n;for(t=0,n=this.effects.length;t<n;t++)this.effects[t].stop();for(this.effects.length=0,t=0,n=this.cleanups.length;t<n;t++)this.cleanups[t]();if(this.cleanups.length=0,this.scopes){let e=this.scopes.slice();for(t=0,n=e.length;t<n;t++)e[t].stop(!0);this.scopes.length=0}if(!this.detached&&this.parent&&!e){let e=this.parent.scopes.pop();e&&e!==this&&(this.parent.scopes[this.index]=e,e.index=this.index)}this.parent=void 0}}},at=new WeakSet,ot=class{constructor(e){this.fn=e,this.deps=void 0,this.depsTail=void 0,this.flags=5,this.next=void 0,this.cleanup=void 0,this.scheduler=void 0,j&&(j.active?j.effects.push(this):this.flags&=-2)}pause(){this.flags|=64}resume(){this.flags&64&&(this.flags&=-65,at.has(this)&&(at.delete(this),this.trigger()))}notify(){this.flags&2&&!(this.flags&32)||this.flags&8||o_(this)}run(){if(!(this.flags&1))return this.fn();this.flags|=2,__(this),l_(this);let e=M,t=ut;M=this,ut=!0;try{return this.fn()}finally{u_(this),M=e,ut=t,this.flags&=-3}}stop(){if(this.flags&1){for(let e=this.deps;e;e=e.nextDep)p_(e);this.deps=this.depsTail=void 0,__(this),this.onStop&&this.onStop(),this.flags&=-2}}trigger(){this.flags&64?at.add(this):this.scheduler?this.scheduler():this.runIfDirty()}runIfDirty(){d_(this)&&this.run()}get dirty(){return d_(this)}},st=0,ut=!0,dt=[],ft=0,pt=class{constructor(e,t){this.sub=e,this.dep=t,this.version=t.version,this.nextDep=this.prevDep=this.nextSub=this.prevSub=this.prevActiveLink=void 0}},mt=class{constructor(e){this.computed=e,this.version=0,this.activeLink=void 0,this.subs=void 0,this.map=void 0,this.key=void 0,this.sc=0,this.__v_skip=!0}track(e){if(!M||!ut||M===this.computed)return;let t=this.activeLink;if(t===void 0||t.sub!==M)t=this.activeLink=new pt(M,this),M.deps?(t.prevDep=M.depsTail,M.depsTail.nextDep=t,M.depsTail=t):M.deps=M.depsTail=t,e1(t);else if(t.version===-1&&(t.version=this.version,t.nextDep)){let e=t.nextDep;e.prevDep=t.prevDep,t.prevDep&&(t.prevDep.nextDep=e),t.prevDep=M.depsTail,t.nextDep=void 0,M.depsTail.nextDep=t,M.depsTail=t,M.deps===t&&(M.deps=e)}return t}trigger(e){this.version++,ft++,this.notify(e)}notify(e){s_();try{for(let e=this.subs;e;e=e.prevSub)e.sub.notify()&&e.sub.dep.notify()}finally{c_()}}},ht=new WeakMap,gt=Symbol(``),_t=Symbol(``),en=Symbol(``),tn=e=>ir(N(e)),nn={__proto__:null,[Symbol.iterator](){return a1(this,Symbol.iterator,i1(this))},concat(...e){return n1(this).concat(...e.map(e=>m(e)?n1(e):e))},entries(){let e=i1(this);return a1(this,`entries`,t=>(t[1]=e(t[1]),t))},every(e,t){return s1(this,`every`,e,t,void 0,arguments)},filter(e,t){return s1(this,`filter`,e,t,e=>e.map(i1(this)),arguments)},find(e,t){return s1(this,`find`,e,t,e=>i1(this)(e),arguments)},findIndex(e,t){return s1(this,`findIndex`,e,t,void 0,arguments)},findLast(e,t){return s1(this,`findLast`,e,t,e=>i1(this)(e),arguments)},findLastIndex(e,t){return s1(this,`findLastIndex`,e,t,void 0,arguments)},forEach(e,t){return s1(this,`forEach`,e,t,void 0,arguments)},includes(...e){return l1(this,`includes`,e)},indexOf(...e){return l1(this,`indexOf`,e)},join(e){return n1(this).join(e)},lastIndexOf(...e){return l1(this,`lastIndexOf`,e)},map(e,t){return s1(this,`map`,e,t,void 0,arguments)},pop(){return u1(this,`pop`)},push(...e){return u1(this,`push`,e)},reduce(e,...t){return c1(this,`reduce`,e,t)},reduceRight(e,...t){return c1(this,`reduceRight`,e,t)},shift(){return u1(this,`shift`)},some(e,t){return s1(this,`some`,e,t,void 0,arguments)},splice(...e){return u1(this,`splice`,e)},toReversed(){return n1(this).toReversed()},toSorted(e){return n1(this).toSorted(e)},toSpliced(...e){return n1(this).toSpliced(...e)},unshift(...e){return u1(this,`unshift`,e)},values(){return a1(this,`values`,i1(this))}},rn=Array.prototype,an=ug(`__proto__,__v_isRef,__isVue`),on=new Set(Object.getOwnPropertyNames(Symbol).filter(e=>e!==`arguments`&&e!==`caller`).map(e=>Symbol[e]).filter(b)),sn=class{constructor(e=!1,t=!1){this._isReadonly=e,this._isShallow=t}get(e,t,n){if(t===`__v_skip`)return e.__v_skip;let r=this._isReadonly,i=this._isShallow;if(t===`__v_isReactive`)return!r;if(t===`__v_isReadonly`)return r;if(t===`__v_isShallow`)return i;if(t===`__v_raw`)return n===(r?i?rr:nr:i?tr:er).get(e)||Object.getPrototypeOf(e)===Object.getPrototypeOf(n)?e:void 0;let a=m(e);if(!r){let e;if(a&&(e=nn[t]))return e;if(t===`hasOwnProperty`)return d1}let o=Reflect.get(e,t,Y(e)?e:n);if((b(t)?on.has(t):an(t))||(r||K(e,`get`,t),i))return o;if(Y(o)){let e=a&&ee(t)?o:o.value;return r&&x(e)?t0(e):e}return x(o)?r?t0(o):_1(o):o}},cn=class extends sn{constructor(e=!1){super(!1,e)}set(e,t,n,r){let i=e[t],a=m(e)&&ee(t);if(!this._isShallow){let e=i0(i);if(!q(n)&&!i0(n)&&(i=J(i),n=J(n)),!a&&Y(i)&&!Y(n))return e||(i.value=n),!0}let o=a?Number(t)<e.length:p(e,t),s=Reflect.set(e,t,n,Y(e)?e:r);return e===J(r)&&s&&(o?k(n,i)&&t1(e,`set`,t,n,i):t1(e,`add`,t,n)),s}deleteProperty(e,t){let n=p(e,t),r=e[t],i=Reflect.deleteProperty(e,t);return i&&n&&t1(e,`delete`,t,void 0,r),i}has(e,t){let n=Reflect.has(e,t);return b(t)&&on.has(t)||K(e,`has`,t),n}ownKeys(e){return K(e,`iterate`,m(e)?`length`:gt),Reflect.ownKeys(e)}},ln=class extends sn{constructor(e=!1){super(!0,e)}set(e,t){return!0}deleteProperty(e,t){return!0}},un=new cn,dn=new ln,fn=new cn(!0),pn=e=>e,mn=e=>Reflect.getPrototypeOf(e),hn={get:h1(!1,!1)},gn={get:h1(!1,!0)},_n={get:h1(!0,!1)},er=new WeakMap,tr=new WeakMap,nr=new WeakMap,rr=new WeakMap,N=e=>x(e)?_1(e):e,ir=e=>x(e)?t0(e):e,ar=class{constructor(e,t){this.dep=new mt,this.__v_isRef=!0,this.__v_isShallow=!1,this._rawValue=t?e:J(e),this._value=t?e:N(e),this.__v_isShallow=t}get value(){return this.dep.track(),this._value}set value(e){let t=this._rawValue,n=this.__v_isShallow||q(e)||i0(e);e=n?e:J(e),k(e,t)&&(this._rawValue=e,this._value=n?e:N(e),this.dep.trigger())}},or={get:(e,t,n)=>t===`__v_raw`?e:c0(Reflect.get(e,t,n)),set:(e,t,n,r)=>{let i=e[t];return Y(i)&&!Y(n)?(i.value=n,!0):Reflect.set(e,t,n,r)}},sr=class{constructor(e,t,n){this.fn=e,this.setter=t,this._value=void 0,this.dep=new mt(this),this.__v_isRef=!0,this.deps=void 0,this.depsTail=void 0,this.flags=16,this.globalVersion=ft-1,this.next=void 0,this.effect=this,this.__v_isReadonly=!t,this.isSSR=n}notify(){if(this.flags|=16,!(this.flags&8)&&M!==this)return o_(this,!0),!0}get value(){let e=this.dep.track();return f_(this),e&&(e.version=this.dep.version),this._value}set value(e){this.setter&&this.setter(e)}},cr={},lr=new WeakMap,ur=void 0,P=[],dr=-1,fr=[],pr=null,mr=0,hr=Promise.resolve(),gr=null,_r=!1,ei=e=>e.id==null?e.flags&2?-1:1/0:e.id,ti=F=null,ni=Symbol.for(`v-scx`),ri=()=>mv(ni),ii=new WeakMap,ai=Symbol(`_vte`),oi=e=>e.__isTeleport,si=e=>e&&(e.disabled||e.disabled===``),ci=e=>e&&(e.defer||e.defer===``),li=e=>typeof SVGElement<`u`&&e instanceof SVGElement,ui=e=>typeof MathMLElement==`function`&&e instanceof MathMLElement,di=(e,t)=>{let n=e&&e.to;return y(n)?t?t(n):null:n},e(`O`,{name:`Teleport`,__isTeleport:!0,process(e,t,n,r,i,a,o,s,c,l){let{mc:u,pc:d,pbc:f,o:{insert:p,querySelector:m,createText:h,createComment:g,parentNode:_}}=l,v=si(t.props),{dynamicChildren:y}=t,b=(e,t,n)=>{e.shapeFlag&16&&u(e.children,t,n,i,a,o,s,c)},x=(e=t)=>{let n=si(e.props),r=e.target=di(e.props,m),a=iy(r,e,h,p);r&&(o!==`svg`&&li(r)?o=`svg`:o!==`mathml`&&ui(r)&&(o=`mathml`),i&&i.isCE&&(i.ce._teleportTargets||(i.ce._teleportTargets=new Set)).add(r),n||(b(e,r,a),ry(e,!1)))},S=e=>{let t=()=>{if(ii.get(e)===t){if(ii.delete(e),si(e.props)){let t=_(e.el)||n;b(e,t,e.anchor),ry(e,!0)}x(e)}};ii.set(e,t),R(t,a)};if(e==null){let e=t.el=h(``),i=t.anchor=h(``);if(p(e,n,r),p(i,n,r),ci(t.props)||a&&a.pendingBranch){S(t);return}v&&(b(t,n,i),ry(t,!0)),x()}else{t.el=e.el;let r=t.anchor=e.anchor,u=ii.get(e);if(u){u.flags|=8,ii.delete(e),S(t);return}t.targetStart=e.targetStart;let p=t.target=e.target,h=t.targetAnchor=e.targetAnchor,g=si(e.props),_=g?n:p,b=g?r:h;if(o===`svg`||li(p)?o=`svg`:(o===`mathml`||ui(p))&&(o=`mathml`),y?(f(e.dynamicChildren,y,_,i,a,o,s),u3(e,t,!0)):c||d(e,t,_,b,i,a,o,s,!1),v)g?t.props&&e.props&&t.props.to!==e.props.to&&(t.props.to=e.props.to):ty(t,n,r,l,1);else if((t.props&&t.props.to)!==(e.props&&e.props.to)){let e=di(t.props,m);e&&(t.target=e,ty(t,e,null,l,0))}else g&&ty(t,p,h,l,1);ry(t,v)}},remove(e,t,n,{um:r,o:{remove:i}},a){let{shapeFlag:o,children:s,anchor:c,targetStart:l,targetAnchor:u,target:d,props:f}=e,p=si(f),m=a||!p,h=ii.get(e);if(h&&(h.flags|=8,ii.delete(e)),d&&(i(l),i(u)),a&&i(c),!h&&(p||d)&&o&16)for(let e=0;e<s.length;e++){let i=s[e];r(i,t,n,m,!!i.dynamicChildren)}},move:ty,hydrate:ny}),I=Symbol(`_leaveCb`),fi=Symbol(`_enterCb`),L=[Function,Array],pi={mode:String,appear:Boolean,persisted:Boolean,onBeforeEnter:L,onEnter:L,onAfterEnter:L,onEnterCancelled:L,onBeforeLeave:L,onLeave:L,onAfterLeave:L,onLeaveCancelled:L,onBeforeAppear:L,onAppear:L,onAfterAppear:L,onAppearCancelled:L},mi={name:`BaseTransition`,props:pi,setup(e,{slots:t}){let n=ds(),r=ay();return()=>{let i=t.default&&fy(t.default(),!0),a=i&&i.length?oy(i):n.subTree?s6():void 0;if(!a)return;let o=J(e),{mode:s}=o;if(r.isLeaving)return ly(a);let c=uy(a);if(!c)return ly(a);let l=cy(c,o,r,n);c.type!==B&&dy(c,l);let u=n.subTree&&uy(n.subTree);if(u&&u.type!==B&&!r6(u,c)&&py(n.subTree)){let e=cy(u,o,r,n);if(dy(u,e),s===`out-in`&&c.type!==B)return r.isLeaving=!0,e.afterLeave=()=>{if(r.isLeaving=!1,!(n.job.flags&8)){if(n.effect.flags&2){let e=()=>{n.job.flags&8||n.update()};e.i=n,nv(e)}else n.update()}delete e.afterLeave,u=void 0},ly(a);s===`in-out`&&c.type!==B?e.delayLeave=(t,n,i)=>{let a=sy(r,u);a[String(u.key)]=u,t[I]=()=>{n(),t[I]=void 0,delete l.delayedLeave,delete e.delayLeave,u=void 0},l.delayedLeave=()=>{i(),delete l.delayedLeave,delete e.delayLeave,u=void 0}}:u=void 0}else u&&(u=void 0);return a}}},hi=new WeakMap,pe().requestIdleCallback,pe().cancelIdleCallback,gi=e=>!!e.type.__asyncLoader,_i=e=>e.type.__isKeepAlive,ea=e=>(t,n=U)=>{gs&&e!==`sp`||a2(e,(...e)=>t(...e),n)},ta=ea(`bm`),na=ea(`m`),ra=ea(`bu`),ia=ea(`u`),aa=ea(`bum`),oa=ea(`um`),sa=ea(`sp`),ca=ea(`rtg`),la=ea(`rtc`),ua=`components`,da=Symbol.for(`v-ndc`),fa=e=>e?m6(e)?tb(e):fa(e.parent):null,pa=u(Object.create(null),{$:e=>e,$el:e=>e.vnode.el,$data:e=>e.data,$props:e=>e.props,$attrs:e=>e.attrs,$slots:e=>e.slots,$refs:e=>e.refs,$parent:e=>fa(e.parent),$root:e=>fa(e.root),$host:e=>e.ce,$emit:e=>e.emit,$options:e=>e4(e),$forceUpdate:e=>e.f||(e.f=()=>{nv(e.update)}),$nextTick:e=>e.n||(e.n=ev.bind(e.proxy)),$watch:e=>_v.bind(e)}),ma=(e,t)=>e!==i&&!e.__isScriptSetup&&p(e,t),ha={get({_:e},t){if(t===`__v_skip`)return!0;let{ctx:n,setupState:r,data:a,props:o,accessCache:s,type:c,appContext:l}=e;if(t[0]!==`$`){let e=s[t];if(e!==void 0)switch(e){case 1:return r[t];case 2:return a[t];case 4:return n[t];case 3:return o[t]}else if(ma(r,t))return s[t]=1,r[t];else if(a!==i&&p(a,t))return s[t]=2,a[t];else if(p(o,t))return s[t]=3,o[t];else if(n!==i&&p(n,t))return s[t]=4,n[t];else ga&&(s[t]=0)}let u=pa[t],d,f;if(u)return t===`$attrs`&&K(e.attrs,`get`,``),u(e);if((d=c.__cssModules)&&(d=d[t]))return d;if(n!==i&&p(n,t))return s[t]=4,n[t];if(f=l.config.globalProperties,p(f,t))return f[t]},set({_:e},t,n){let{data:r,setupState:a,ctx:o}=e;return ma(a,t)?(a[t]=n,!0):r!==i&&p(r,t)?(r[t]=n,!0):p(e.props,t)||t[0]===`$`&&t.slice(1)in e?!1:(o[t]=n,!0)},has({_:{data:e,setupState:t,accessCache:n,ctx:r,appContext:a,props:o,type:s}},c){let l;return!!(n[c]||e!==i&&c[0]!==`$`&&p(e,c)||ma(t,c)||p(o,c)||p(r,c)||p(pa,c)||p(a.config.globalProperties,c)||(l=s.__cssModules)&&l[c])},defineProperty(e,t,n){return n.get==null?p(n,`value`)&&this.set(e,t,n.value,null):e._.accessCache[t]=0,Reflect.defineProperty(e,t,n)}},ga=!0,_a={data:n4,props:o4,emits:o4,methods:a4,computed:a4,beforeCreate:X,created:X,beforeMount:X,mounted:X,beforeUpdate:X,updated:X,beforeDestroy:X,beforeUnmount:X,destroyed:X,unmounted:X,activated:X,deactivated:X,errorCaptured:X,serverPrefetch:X,components:a4,directives:a4,watch:s4,provide:n4,inject:r4},eo=0,to=null,no=(e,t)=>t===`modelValue`||t===`model-value`?e.modelModifiers:e[`${t}Modifiers`]||e[`${D(t)}Modifiers`]||e[`${oe(t)}Modifiers`],ro=new WeakMap,io=e=>{let t;for(let n in e)(n===`class`||n===`style`||c(n))&&((t||(t={}))[n]=e[n]);return t},ao=(e,t)=>{let n={};for(let r in e)l(r)&&r.slice(9)in t||(n[r]=e[r]);return n},oo={},so=()=>Object.create(oo),co=e=>Object.getPrototypeOf(e)===oo,lo=new WeakMap,uo=e=>e===`_`||e===`_ctx`||e===`$stable`,fo=e=>m(e)?e.map(c6):[c6(e)],po=(e,t,n)=>{if(t._n)return t;let r=uv((...e)=>fo(t(...e)),n);return r._c=!1,r},mo=(e,t,n)=>{let r=e._ctx;for(let n in e){if(uo(n))continue;let i=e[n];if(v(i))t[n]=po(n,i,r);else if(i!=null){let e=fo(i);t[n]=()=>e}}},ho=(e,t)=>{let n=fo(t);e.slots.default=()=>n},go=(e,t,n)=>{for(let r in t)(n||!uo(r))&&(e[r]=t[r])},_o=(e,t,n)=>{let r=e.slots=so();if(e.vnode.shapeFlag&32){let e=t._;e?(go(r,t,n),n&&le(r,`_`,e,!0)):mo(t,r)}else t&&ho(e,t)},es=(e,t,n)=>{let{vnode:r,slots:a}=e,o=!0,s=i;if(r.shapeFlag&32){let e=t._;e?n&&e===1?o=!1:go(a,t,n):(o=!t.$stable,mo(t,a)),s=t}else t&&(ho(e,t),s={default:1});if(o)for(let e in a)!uo(e)&&s[e]==null&&delete a[e]},R=h3,ts=e=>e.__isSuspense,ns=Symbol(`_deferredEnter`),e(`D`,z=Symbol.for(`v-fgt`)),rs=Symbol.for(`v-txt`),B=Symbol.for(`v-cmt`),is=Symbol.for(`v-stc`),as=[],V=null,os=1,ss=({key:e})=>e==null?null:e,cs=({ref:e,ref_key:t,ref_for:n})=>(typeof e==`number`&&(e=``+e),e==null?null:y(e)||Y(e)||v(e)?{i:F,r:e,k:t,f:!!n}:e),e(`F`,H=i6),ls=c4(),us=0,U=null,ds=()=>U||F;{let e=pe(),t=(t,n)=>{let r;return(r=e[t])||(r=e[t]=[]),r.push(n),e=>{r.length>1?r.forEach(t=>t(e)):r[0](e)}};fs=t(`__VUE_INSTANCE_SETTERS__`,e=>U=e),ps=t(`__VUE_SSR_SETTERS__`,e=>gs=e)}if(ms=e=>{let t=U;return fs(e),e.scope.on(),()=>{e.scope.off(),fs(t)}},hs=()=>{U&&U.scope.off(),fs(null)},gs=!1,tc=Symbol(),nc={get(e,t){return K(e,`get`,``),t===tc?e:e[t]}},e(`k`,rc=(e,t)=>u0(e,t,gs)),ic=`3.5.48`,ac=void 0,oc=typeof window<`u`&&window.trustedTypes)try{ac=oc.createPolicy(`vue`,{createHTML:e=>e})}catch(e){}sc=ac?e=>ac.createHTML(e):e=>e,cc=`http://www.w3.org/2000/svg`,lc=`http://www.w3.org/1998/Math/MathML`,uc=typeof document<`u`?document:null,dc=uc&&uc.createElement(`template`),fc={insert:(e,t,n)=>{t.insertBefore(e,n||null)},remove:e=>{let t=e.parentNode;t&&t.removeChild(e)},createElement:(e,t,n,r)=>{let i=t===`svg`?uc.createElementNS(cc,e):t===`mathml`?uc.createElementNS(lc,e):n?uc.createElement(e,{is:n}):uc.createElement(e);return e===`select`&&r&&r.multiple!=null&&i.setAttribute(`multiple`,r.multiple),i},createText:e=>uc.createTextNode(e),createComment:e=>uc.createComment(e),setText:(e,t)=>{e.nodeValue=t},setElementText:(e,t)=>{e.textContent=t},parentNode:e=>e.parentNode,nextSibling:e=>e.nextSibling,querySelector:e=>uc.querySelector(e),setScopeId(e,t){e.setAttribute(t,``)},insertStaticContent(e,t,n,r,i,a){let o=n?n.previousSibling:t.lastChild;if(i&&(i===a||i.nextSibling))for(;t.insertBefore(i.cloneNode(!0),n),i!==a&&(i=i.nextSibling););else{dc.innerHTML=sc(r===`svg`?`<svg>${e}</svg>`:r===`mathml`?`<math>${e}</math>`:e);let i=dc.content;if(r===`svg`||r===`mathml`){let e=i.firstChild;for(;e.firstChild;)i.appendChild(e.firstChild);i.removeChild(e)}t.insertBefore(i,n)}return[o?o.nextSibling:t.firstChild,n?n.previousSibling:t.lastChild]}},pc=`transition`,mc=`animation`,hc=Symbol(`_vtc`),gc={name:String,type:String,css:{type:Boolean,default:!0},duration:[String,Number,Object],enterFromClass:String,enterActiveClass:String,enterToClass:String,appearFromClass:String,appearActiveClass:String,appearToClass:String,leaveFromClass:String,leaveActiveClass:String,leaveToClass:String},_c=u({},pi,gc),el=e=>(e.displayName=`Transition`,e.props=_c,e),e(`v`,tl=el((e,{slots:t})=>rb(mi,ib(e),t))),nl=(e,t=[])=>{m(e)?e.forEach(e=>e(...t)):e&&e(...t)},rl=e=>e?m(e)?e.some(e=>e.length>1):e.length>1:!1,il=0,al=Symbol(`_vod`),ol=Symbol(`_vsh`),e(`w`,sl={name:`show`,beforeMount(e,{value:t},n){e[al]=gb(e,n);let{transition:r}=n;r&&t?r.beforeEnter(e):hb(e,t)},mounted(e,{value:t},{transition:n}){n&&t&&n.enter(e)},updated(e,{value:t,oldValue:n},{transition:r}){!t!=!n&&(r?t?(r.beforeEnter(e),hb(e,!0),r.enter(e)):r.leave(e,()=>{hb(e,!1)}):hb(e,t))},beforeUnmount(e,{value:t}){hb(e,t)}}),ll=Symbol(``),ul=/(?:^|;)\s*display\s*:/,dl=/\s*!important$/,fl=[`Webkit`,`Moz`,`ms`],pl={},ml=`http://www.w3.org/1999/xlink`,hl=Symbol(`_vei`),gl=/(Once|Passive|Capture)$/,_l=/^on:?(?:Once|Passive|Capture)$/,eu=0,tu=Promise.resolve(),nu=()=>eu||(tu.then(()=>eu=0),eu=Date.now()),ru=e=>e.charCodeAt(0)===111&&e.charCodeAt(1)===110&&e.charCodeAt(2)>96&&e.charCodeAt(2)<123,iu=(e,t,n,r,i,a)=>{let o=i===`svg`;t===`class`?function(e,t,n){let r=e[hc];r&&(t=(t?[t,...r]:[...r]).join(` `)),t==null?e.removeAttribute(`class`):n?e.setAttribute(`class`,t):e.className=t}(e,r,o):t===`style`?_b(e,n,r):c(t)?l(t)||o8(e,t,n,r,a):(t[0]===`.`?(t=t.slice(1),1):t[0]===`^`?(t=t.slice(1),0):l8(e,t,r,o))?(i8(e,t,r),e.tagName.includes(`-`)||t!==`value`&&t!==`checked`&&t!==`selected`||r8(e,t,r,o,a,t!==`value`)):e._isVueCE&&(u8(e,t)||e._def.__asyncLoader&&(/[A-Z]/.test(t)||!y(r)))?i8(e,D(t),r,a,t):(t===`true-value`?e._trueValue=r:t===`false-value`&&(e._falseValue=r),r8(e,t,r,o))},au=e=>{let t=e.props[`onUpdate:modelValue`]||!1;return m(t)?e=>ce(t,e):t},W=Symbol(`_assign`),ou=Symbol(`_initialValue`),e(`C`,{created(e,{modifiers:{lazy:t,trim:n,number:r}},i){e.parentNode&&(e.type===`text`?e[ou]=e.defaultValue.replace(/[\r\n]/g,``):e.type===`textarea`&&(e[ou]=e.defaultValue.replace(/\r\n?/g,`
 `))),e[W]=au(i);let a=r||i.props&&i.props.type===`number`;a8(e,t?`change`:`input`,t=>{t.target.composing||e[W](p8(e.value,n,a))}),(n||a)&&a8(e,`change`,()=>{e.value=p8(e.value,n,a)}),t||(a8(e,`compositionstart`,d8),a8(e,`compositionend`,f8),a8(e,`change`,f8))},mounted(e,{value:t,modifiers:{trim:n,number:r}}){let i=t==null?``:t,a=e[ou];delete e[ou],a!==void 0&&(e.type===`text`||e.type===`textarea`)&&e.value!==a?e[W](p8(e.value,n,r)):e.value=i},beforeUpdate(e,{value:t,oldValue:n,modifiers:{lazy:r,trim:i,number:a}},o){if(e[W]=au(o),e.composing)return;let s=(a||e.type===`number`)&&!/^0\d/.test(e.value)?ue(e.value):e.value,c=t==null?``:t;if(s===c)return;let l=e.getRootNode();(l instanceof Document||l instanceof ShadowRoot)&&l.activeElement===e&&e.type!==`range`&&(r&&t===n||i&&e.value.trim()===c)||(e.value=c)}}),e(`b`,{deep:!0,created(e,t,n){e[W]=au(n),a8(e,`change`,()=>{let t=e._modelValue,n=_8(e),r=e.checked,i=e[W];if(m(t)){let e=n_(t,n),a=e!==-1;if(r&&!a)i(t.concat(n));else if(!r&&a){let n=[...t];n.splice(e,1),i(n)}}else if(g(t)){let e=new Set(t);r?e.add(n):e.delete(n),i(e)}else i(ex(e,r))})},mounted:m8,beforeUpdate(e,t,n){e[W]=au(n),m8(e,t,n)}}),e(`x`,{created(e,{value:t},n){e.checked=t_(t,n.props.value),e[W]=au(n),a8(e,`change`,()=>{e[W](_8(e))})},beforeUpdate(e,{value:t,oldValue:n},r){e[W]=au(r),t!==n&&(e.checked=t_(t,r.props.value))}}),e(`S`,{deep:!0,created(e,{value:t,modifiers:{number:n}},r){e._modelValue=t,a8(e,`change`,()=>{let t=Array.prototype.filter.call(e.options,e=>e.selected).map(e=>n?ue(_8(e)):_8(e)),r=e.multiple,i=r?g(e._modelValue)?new Set(t):t:t[0],a=e._pendingValue=[r,r?m(i)?t.slice():t:i];try{e[W](i)}finally{ev(()=>{e._pendingValue===a&&(e._pendingValue=void 0)})}}),e[W]=au(r)},mounted(e,{value:t,modifiers:{number:n}}){g8(e,t,n)},beforeUpdate(e,{value:t},n){e._modelValue=t,e[W]=au(n)},updated(e,{value:t,modifiers:{number:n}}){let r=e._pendingValue;e._pendingValue=void 0,r&&r[0]===e.multiple&&h8(t,r[1],r[0])||g8(e,t,n)}}),su=[`ctrl`,`shift`,`alt`,`meta`],cu={stop:e=>e.stopPropagation(),prevent:e=>e.preventDefault(),self:e=>e.target!==e.currentTarget,ctrl:e=>!e.ctrlKey,shift:e=>!e.shiftKey,alt:e=>!e.altKey,meta:e=>!e.metaKey,left:e=>`button`in e&&e.button!==0,middle:e=>`button`in e&&e.button!==1,right:e=>`button`in e&&e.button!==2,exact:(e,t)=>su.some(n=>e[`${n}Key`]&&!t.includes(n))},e(`E`,lu=(e,t)=>{if(!e)return e;let n=e._withMods||(e._withMods={}),r=t.join(`.`);return n[r]||(n[r]=(n,...r)=>{for(let e=0;e<t.length;e++){let r=cu[t[e]];if(r&&r(n,t))return}return e(n,...r)})}),uu={esc:`escape`,space:` `,up:`arrow-up`,left:`arrow-left`,right:`arrow-right`,down:`arrow-down`,delete:`backspace`},e(`T`,du=(e,t)=>{let n=e._withKeys||(e._withKeys={}),r=t.join(`.`),i=n[r];if(i)return i;let a=t.some(e=>e===`left`||e===`right`);return n[r]=n=>{if(!(`key`in n))return a?e(n):void 0;let r=oe(n.key);if(t.some(e=>e===r||uu[e]===r))return e(n)}}),fu=u({patchProp:iu},fc),e(`y`,(...e)=>{let t=(pu||(pu=function(e){return s3(e)}(fu))).createApp(...e),{mount:n}=t;return t.mount=e=>{let r=y(e)?document.querySelector(e):e;if(!r)return;let i=t._component;v(i)||i.render||i.template||(i.template=r.innerHTML),r.nodeType===1&&(r.textContent=``);let a=n(r,!1,tx(r));return r instanceof Element&&(r.removeAttribute(`v-cloak`),r.setAttribute(`data-v-app`,``)),a},t}),e(`_`,mu=(e,t)=>{let n=e.__vccOpts||e;for(let[e,r]of t)n[e]=r;return n}),hu={name:`Icons`,data:function(){return{id:null,colors:{dark:`#000`,neutral:`#00a`,wrong:`#900`,correct:`#090`,partial:`#fb0`,warn:`#900`,subdued:`#757575`}}},props:[`name`,`size`,`color`,`alt`],computed:{alttext(){return this.alt||this.alt===``?this.alt===``?``:this.$t(this.alt):this.$t(`icons-`+this.name)},stroke(){return this.color?this.colors.hasOwnProperty(this.color)?this.colors[this.color]:this.color:this.colors.dark},iconwidth(){switch(this.size){case`micro`:return 12;case`small`:return 16;case`medium`:return 20}return 16},strokewidth(){return this.size===`micro`?2.5:2}}},gu=[`width`,`height`,`stroke`,`stroke-width`],_u=[`stroke`],ed=[`stroke`],td=[`stroke`],nd=[`fill`],rd=[`fill`],id=[`stroke`],ad={key:16,points:`15 18 9 12 15 6`},od={key:17,points:`9 18 15 12 9 6`},sd=[`fill`],cd={key:20,d:`M18 6 L6 18 M6 6 L18 18`},ld={key:22,d:`M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z`},ud=[`fill`],dd=[`fill`],fd=[`fill`],pd={key:0,class:`sronly`},e(`g`,md=mu(hu,[[`render`,nx]])),e(`h`,{methods:{drillGoalLabel(e){if(!e)return``;let t=e.n;switch(e.style){case`time_maxcorrect`:return this.$t(`drill-goal_time_maxcorrect`,{n:t});case`count_time`:return this.$t(`drill-goal_count_time`,{n:t});case`count_correct_time`:return this.$t(`drill-goal_count_correct_time`,{n:t});case`count_correct_attempts`:return this.$t(`drill-goal_count_correct_attempts`,{n:t});case`streak_time`:return this.$t(`drill-goal_streak_time`,{n:t});case`streak_attempts`:return this.$t(`drill-goal_streak_attempts`,{n:t});default:return``}},drillProgressLabel(e,t){if(!e)return``;let n=e.n;switch(e.style){case`time_maxcorrect`:return this.$t(`drill-progress_time_maxcorrect`,{count:t});case`count_time`:return this.$t(`drill-progress_count_time`,{count:t,n});case`count_correct_time`:case`count_correct_attempts`:return this.$t(`drill-progress_count_correct`,{count:t,n});case`streak_time`:case`streak_attempts`:return this.$t(`drill-progress_streak`,{count:t,n});default:return``}},drillResultLabel(e){if(!e)return``;switch(e.style){case`time_maxcorrect`:return this.$t(`drill-result_time_maxcorrect`,{correct:e.correct,n:e.n});case`count_time`:return this.$t(`drill-result_count_time`,{n:e.n,time:e.time});case`count_correct_time`:return this.$t(`drill-result_count_correct_time`,{n:e.n,time:e.time});case`count_correct_attempts`:return this.$t(`drill-result_count_correct_attempts`,{n:e.n,attempts:e.attempts});case`streak_time`:return this.$t(`drill-result_streak_time`,{n:e.n,time:e.time});case`streak_attempts`:return this.$t(`drill-result_streak_attempts`,{n:e.n,attempts:e.attempts});default:return``}}}}),hd={name:`PreviousAttempts`,props:[`part`,`submitby`],data:function(){return{expanded:!1}},computed:{penalties(){let e=this.submitby===`by_question`,t=this.part.penalties;for(let n in t)t[n].type===`regen`&&e&&(t[n].type=`trysimilar`);return t}}},gd={class:`listpane`},e(`m`,mu(hd,[[`render`,rx]])),_d={name:`TooltipSpan`,props:[`tip`,`show`,`tabindex`,`tipid`],data:function(){return{open:!1,uid:`tooltip-`+Math.random().toString(36).substring(2,11)}},computed:{showDescribedBy(){return(this.tabindex===0||this.tabindex===`0`)&&this.tip!==``}},methods:{triggerOpen(e,t){this.tip!==void 0&&this.tip!==``&&(this.open=this.show===!1?!1:typeof t==`boolean`?t:!this.open,this.open&&this.$nextTick(()=>{this.$refs.pane.style.right=``;let e=this.$refs.pane.getBoundingClientRect(),t=document.documentElement.clientWidth;e.right>=t&&(this.$refs.pane.style.right=`12px`)}),e.type===`touchstart`&&this.open&&e.currentTarget.focus(),e.type===`touchstart`&&e.cancelable)}}},ef=[`aria-describedby`,`tabindex`],tf=[`id`],e(`p`,nf=mu(_d,[[`render`,ix]])),rf={name:`SummaryCategories`,props:[`data`],computed:{catScores(){let e=this.data,t=[];for(let n in e){if(!e[n].hasOwnProperty(`category`)||e[n].category===``)continue;let r=!1;for(let i=0;i<t.length;i++)if(t[i].name===e[n].category){t[i].tot+=e[n].score,t[i].poss+=e[n].points_possible,r=!0;break}r||t.push({name:e[n].category,tot:e[n].score,poss:e[n].points_possible})}for(let e=0;e<t.length;e++)t[e].pct=Math.round(1e3*t[e].tot/t[e].poss)/10;return t.sort(function(e,t){return e.name<t.name}),t}}},af={class:`scorelist`},of={class:`subdued med-left`},e(`d`,mu(rf,[[`render`,ox]])),sf={name:`MenuButton`,props:[`options`,`selected`,`id`,`header`,`nobutton`,`noarrow`,`position`,`searchby`],components:{Icons:md,TooltipSpan:nf},data:function(){return{open:!1,curSelected:0,keybuffer:``,closetimer:null,screenwidth:1200}},computed:{hasButton(){return!!this.$slots.button},hasSlot(){return!!this.$slots.default},filteredOptions(){let e={};for(let t in this.options)this.options[t]!==null&&(e[t]=this.options[t]);return e}},methods:{getLinkProps(e,t){return e.internallink?{is:`router-link`,to:e.internallink}:e.link?{is:`a`,href:e.link,target:e.target||`_blank`}:{is:`span`}},linkClick(e,t){t.link&&t.popup&&(e.preventDefault(),window.GB_show(t.label,t.link,t?.popupwidth??400,t?.popupheight??400,!1),this.toggleOpen(!1,!0)),t.onclick&&(e.preventDefault(),t.onclick(),this.toggleOpen(!1,!0))},toggleOpen(e,t){this.open=typeof e==`boolean`?e:!this.open,this.open?(this.screenwidth=document.documentElement.offsetWidth,this.curSelected=this.selected?this.selected:0,this.$nextTick(this.setMenuHeight),this.$nextTick(this.scrollToCurrent),this.$nextTick(()=>{document.getElementById(this.id+`_`+this.curSelected).focus()})):t||this.$nextTick(()=>{document.getElementById(this.id).focus()})},setMenuHeight(){let e=document.getElementById(this.id+`_wrap`),t=e.getBoundingClientRect(),n=e.clientHeight,r=t.top,i=window.innerHeight;r+n>i-30?e.style.height=i-r-30+`px`:e.style.height=`auto`,e.style.left=``,e.style.right=``,t.left<0&&(e.style.left=`0px`,e.style.right=`auto`)},scrollToCurrent(){let e=document.getElementById(this.id+`_`+this.curSelected),t=e.offsetTop,n=e.clientHeight,r=document.getElementById(this.id+`_wrap`);r.scrollTop=t-(r.clientHeight/2-n/2)},handleUpDown(e){this.open?this.curSelected=(this.curSelected+e+this.options.length)%this.options.length:(this.toggleOpen(),e===1?this.curSelected=0:e===-1&&(this.curSelected=this.options.length-1)),this.$nextTick(()=>{document.getElementById(this.id+`_`+this.curSelected).focus()})},processKeyBuffer(e){if(this.keybuffer!==``){let e=RegExp(`^`+this.keybuffer,`i`);for(let t in this.options)if(this.options[t][this.searchby].toString().match(e)){this.curSelected=t,this.$nextTick(this.scrollToCurrent);break}}e&&(this.keybuffer=``)},handleKeys(e){if(this.open){let t=e.key.toLowerCase();t===`home`?this.curSelected=0:t===`end`?this.curSelected=this.options.length-1:this.searchby&&this.options[Object.keys(this.options)[0]].hasOwnProperty(this.searchby)&&(t>=`0`&&t<=`9`||t>=`a`&&t<=`z`)&&(this.keybuffer+=t,this.processKeyBuffer(!1),setTimeout(()=>this.processKeyBuffer(!0),300))}},handleBlur(){this.closetimer=setTimeout(()=>{this.open=!1},50)},handleFocus(){clearTimeout(this.closetimer)}}},cf=[`id`,`tabindex`,`aria-controls`,`aria-expanded`,`aria-describedby`],lf=[`aria-labelledby`,`aria-activedescendant`,`id`],uf={key:0,class:`menubutton-header`},e(`u`,mu(sf,[[`render`,sx]])),df={name:`InterQuestionText`,props:[`textobj`,`active`],components:{},data:function(){return{expanded:!0,rendered:!1}},methods:{renderMath(){this.rendered=!0,this.$nextTick(()=>{setTimeout(window.drawPics,100),window.initlinkmarkup(this.$refs.main),window.initSageCell(this.$refs.main),window.rendermathnode(this.$refs.main)})}},updated(){this.active&&this.expanded&&!this.rendered&&this.renderMath()},mounted(){this.active&&this.expanded&&this.renderMath()},watch:{active:function(e,t){this.active&&this.expanded&&!this.rendered&&this.renderMath(),e===!1&&ax(this.$refs.main)}}},ff=[`innerHTML`],e(`l`,pf=mu(df,[[`render`,cx]])),mf={name:`InterQuestionTextList`,props:[`qn`,`pos`,`active`,`textlist`,`lastq`],components:{InterQuestionText:pf},computed:{texts(){return this.pos===`all`?this.allText:this.pos===`after`?this.postText:this.preText},allText(){let e=[];for(let t in this.textlist){let n=this.textlist[t];n.text!==``&&e.push({html:n.text,expanded:n.forntype===!0||this.qn===n.displayBefore})}return e},preText(){let e=[];for(let t in this.textlist){let n=this.textlist[t];(this.pos===`beforeexact`&&this.qn===n.displayBefore||this.pos!==`beforeexact`&&this.qn>=n.displayBefore&&this.qn<=n.displayUntil)&&n.text!==``&&e.push({html:n.text,expanded:n.forntype===!0||this.qn===n.displayBefore})}return e},postText(){let e=[];if(this.qn===this.lastq)for(let t in this.textlist){let n=this.textlist[t];this.qn<n.displayBefore&&n.text!==``&&e.push({html:n.text,expanded:n.forntype===1||this.qn===n.displayBefore})}return e}}},hf={key:0},e(`c`,mu(mf,[[`render`,lx]])),e(`s`,gf=function(e,t,n){function r(e){let t=new Event(`vite:preloadError`,{cancelable:!0});if(t.payload=e,window.dispatchEvent(t),!t.defaultPrevented)throw e}return Promise.resolve().then(t=>{for(let e of t||[])e.status===`rejected`&&r(e.reason);return e().catch(r)})}),_f=[`a[href]:not([tabindex^="-"]):not([inert])`,`area[href]:not([tabindex^="-"]):not([inert])`,`input:not([disabled]):not([inert])`,`select:not([disabled]):not([inert])`,`textarea:not([disabled]):not([inert])`,`button:not([disabled]):not([inert])`,`iframe:not([tabindex^="-"]):not([inert])`,`audio:not([tabindex^="-"]):not([inert])`,`video:not([tabindex^="-"]):not([inert])`,`[contenteditable]:not([tabindex^="-"]):not([inert])`,`[tabindex]:not([tabindex^="-"]):not([inert])`],ep=9,ux.prototype.create=function(e){return this._targets=this._targets||px(e)||function(e){var t=dx(e.parentNode.childNodes).filter(function(e){return e.nodeType===1});return t.splice(t.indexOf(e),1),t}(this.container),this.shown=this.dialog.hasAttribute(`open`),this.dialog.setAttribute(`role`,this.role),this.useDialog?this.container.setAttribute(`data-a11y-dialog-native`,``):this.shown?this.container.removeAttribute(`aria-hidden`):this.container.setAttribute(`aria-hidden`,!0),this._fire(`create`),this},ux.prototype.show=function(e){return this.shown||(this.shown=!0,tp=document.activeElement,this.useDialog?this.dialog.showModal(e instanceof Event?void 0:e):(this.dialog.setAttribute(`open`,``),this.container.removeAttribute(`aria-hidden`),this._targets.forEach(function(e){e.setAttribute(`aria-hidden`,`true`)})),mx(this.dialog),document.body.addEventListener(`focus`,this._maintainFocus,!0),document.addEventListener(`keydown`,this._bindKeypress),this._fire(`show`,e)),this},ux.prototype.hide=function(e){return this.shown&&(this.shown=!1,this.useDialog?this.dialog.close(e instanceof Event?void 0:e):(this.dialog.removeAttribute(`open`),this.container.setAttribute(`aria-hidden`,`true`),this._targets.forEach(function(e){e.removeAttribute(`aria-hidden`)})),tp&&tp.focus(),document.body.removeEventListener(`focus`,this._maintainFocus,!0),document.removeEventListener(`keydown`,this._bindKeypress),this._fire(`hide`,e)),this},ux.prototype.destroy=function(){return this.hide(),this._fire(`destroy`),this._listeners={},this},ux.prototype.on=function(e,t){return this._listeners[e]===void 0&&(this._listeners[e]=[]),this._listeners[e].push(t),this},ux.prototype.off=function(e,t){var n=this._listeners[e].indexOf(t);return n>-1&&this._listeners[e].splice(n,1),this},ux.prototype._fire=function(e,t){(this._listeners[e]||[]).forEach(function(e){e(this.container,t)}.bind(this))},ux.prototype._bindKeypress=function(e){this.shown&&e.which===ep&&gx(this.dialog,e)},ux.prototype._maintainFocus=function(e){this.shown&&!this.container.contains(e.target)&&mx(this.dialog)},np={name:`ErrorDialog`,props:[`errormsg`,`lastpos`],data:function(){return{dialog:null}},components:{Icons:md},computed:{isError(){return typeof this.errormsg==`string`},errorTitle(){return this.isError?this.$t(`error-error`):this.errormsg.title},errorMsg(){return this.isError?this.$t(`error-`+this.errormsg):this.errormsg.msg}},methods:{clearError(){this.errormsg===`no_session`&&window.location.reload(),this.$emit(`clearerror`)}},mounted(){let e=this.lastpos||null;window.$(document).on(`keyup.dialog`,e=>{e.key===`Escape`&&this.clearError()}),this.dialog=new ux(this.$refs.wrap),this.dialog.show(),window.innerHeight>2e3&&e!==null&&(this.$refs.dialog.style.top=Math.max(20,e-this.$refs.dialog.offsetHeight)+`px`)},beforeUnmount(){window.$(document).off(`keyup.dialog`),this.dialog.destroy()}},rp={class:`fullwrap`,ref:`wrap`},ip={class:`pane-header flexrow`},ap={style:{"flex-grow":`1`},id:`error_hdr`},op=[`aria-label`],sp={class:`pane-body`,id:`error_body`},e(`r`,mu(np,[[`render`,_x]])),cp={name:`ConfirmDialog`,props:[`data`,`lastpos`],data:function(){return{dialog:null}},computed:{confirmBody(){return this.$t(this.data.body)},okMessage(){return this.$t(this.data.ok?this.data.ok:`confirm-ok`)},cancelMessage(){return this.$t(this.data.cancel?this.data.cancel:`confirm-cancel`)}},methods:{doCancel(){typeof this.data.cancelaction==`function`&&this.data.cancelaction(),this.$emit(`close`)},doOk(){typeof this.data.action==`function`&&this.data.action(),this.$emit(`close`)}},mounted(){let e=this.lastpos||null;window.$(document).on(`keyup.dialog`,e=>{e.key===`Escape`&&this.doCancel()}),this.dialog=new ux(this.$refs.wrap),this.dialog.show(),window.innerHeight>2e3&&e!==null&&(this.$refs.dialog.style.top=Math.max(20,e-this.$refs.dialog.offsetHeight)+`px`)},beforeUnmount(){window.$(document).off(`keyup.dialog`),this.dialog.destroy()}},lp={class:`fullwrap`,ref:`wrap`},up={class:`dialog-overlay`,tabindex:`-1`},dp={class:`sr-only`,id:`confirm_hdr`},fp={class:`pane-body`,id:`confirm_body`},pp={class:`flexrow flexright`},e(`n`,mu(cp,[[`render`,e5]])),mp=(e,t,n)=>{let r=t.lastIndexOf(`?`),i=e[r===-1||r<t.lastIndexOf(`/`)?t:t.slice(0,r)];return i?typeof i==`function`?i():Promise.resolve(i):new Promise((e,r)=>{(typeof queueMicrotask==`function`?queueMicrotask:setTimeout)(r.bind(null,Error(`Unknown variable dynamic import: `+t+(t.split(`/`).length===n?``:`. Note that variables only represent file names one level deep.`))))})},hp=class{constructor(e){this.value=e}valueOf(){return this.value}},G=class extends hp{constructor(e=`???`){super(e)}toString(e){return`{${this.value}}`}},gp=class extends hp{constructor(e,t={}){super(e),this.opts=t}toString(e){if(e)try{return e.memoizeIntlObject(Intl.NumberFormat,this.opts).format(this.value)}catch(t){e.reportError(t)}return this.value.toString(10)}},_p=class e extends hp{static supportsValue(t){if(typeof t==`number`||t instanceof Date)return!0;if(t instanceof hp)return e.supportsValue(t.valueOf());if(`Temporal`in globalThis){let e=globalThis.Temporal;if(t instanceof e.Instant||t instanceof e.PlainDateTime||t instanceof e.PlainDate||t instanceof e.PlainMonthDay||t instanceof e.PlainTime||t instanceof e.PlainYearMonth)return!0}return!1}constructor(t,n={}){t instanceof e?(n={...t.opts,...n},t=t.value):t instanceof hp&&(t=t.valueOf()),typeof t==`object`&&`calendarId`in t&&n.calendar===void 0&&(n={...n,calendar:t.calendarId}),super(t),this.opts=n}[Symbol.toPrimitive](e){return e===`string`?this.toString():this.toNumber()}toNumber(){let e=this.value;if(typeof e==`number`)return e;if(e instanceof Date)return e.getTime();if(`epochMilliseconds`in e)return e.epochMilliseconds;if(`toZonedDateTime`in e)return e.toZonedDateTime(`UTC`).epochMilliseconds;throw TypeError(`Unwrapping a non-number value as a number`)}toString(e){if(e)try{return e.memoizeIntlObject(Intl.DateTimeFormat,this.opts).format(this.value)}catch(t){e.reportError(t)}return typeof this.value==`number`||this.value instanceof Date?new Date(this.value).toISOString():this.value.toString()}},em=100,tm=`⁨`,nm=`⁩`,rm=class{constructor(e,t,n){this.dirty=new WeakSet,this.params=null,this.placeables=0,this.bundle=e,this.errors=t,this.args=n}reportError(e){if(!this.errors||!(e instanceof Error))throw e;this.errors.push(e)}memoizeIntlObject(e,t){let n=this.bundle._intls.get(e);n||(n={},this.bundle._intls.set(e,n));let r=JSON.stringify(t);return n[r]||(n[r]=new e(this.bundle.locales,t)),n[r]}},im=[`unitDisplay`,`currencyDisplay`,`useGrouping`,`minimumIntegerDigits`,`minimumFractionDigits`,`maximumFractionDigits`,`minimumSignificantDigits`,`maximumSignificantDigits`],am=[`dateStyle`,`timeStyle`,`fractionalSecondDigits`,`dayPeriod`,`hour12`,`weekday`,`era`,`year`,`month`,`day`,`hour`,`minute`,`second`,`timeZoneName`],om=new Map,sm=class{constructor(e,{functions:t,useIsolating:n=!0,transform:r=e=>e}={}){this._terms=new Map,this._messages=new Map,this.locales=Array.isArray(e)?e:[e],this._functions={NUMBER:p5,DATETIME:m5,...t},this._useIsolating=n,this._transform=r,this._intls=h5(e)}hasMessage(e){return this._messages.has(e)}getMessage(e){return this._messages.get(e)}addResource(e,{allowOverrides:t=!1}={}){let n=[];for(let r=0;r<e.body.length;r++){let i=e.body[r];if(i.id.startsWith(`-`)){if(t===!1&&this._terms.has(i.id)){n.push(Error(`Attempt to override an existing term: "${i.id}"`));continue}this._terms.set(i.id,i)}else{if(t===!1&&this._messages.has(i.id)){n.push(Error(`Attempt to override an existing message: "${i.id}"`));continue}this._messages.set(i.id,i)}}return n}formatPattern(e,t=null,n=null){if(typeof e==`string`)return this._transform(e);let r=new rm(this,n,t);try{return u5(r,e).toString(r)}catch(e){if(r.errors&&e instanceof Error)return r.errors.push(e),new G().toString(r);throw e}}},cm=/^(-?[a-zA-Z][\w-]*) *= */gm,lm=/\.([a-zA-Z][\w-]*) *= */y,um=/\*?\[/y,dm=/(-?[0-9]+(?:\.([0-9]+))?)/y,fm=/([a-zA-Z][\w-]*)/y,pm=/([$-])?([a-zA-Z][\w-]*)(?:\.([a-zA-Z][\w-]*))?/y,mm=/^[A-Z][A-Z0-9_-]*$/,hm=/([^{}\n\r]+)/y,gm=/([^\\"\n\r]*)/y,_m=/\\([\\"])/y,eh=/\\u([a-fA-F0-9]{4})|\\U([a-fA-F0-9]{6})/y,th=/^\n+/,nh=/ +$/,rh=/ *\r?\n/g,ih=/( *)$/,ah=/{\s*/y,oh=/\s*}/y,sh=/\[\s*/y,ch=/\s*] */y,lh=/\s*\(\s*/y,uh=/\s*->\s*/y,dh=/\s*:\s*/y,fh=/\s*,?\s*/y,ph=/\s+/y,mh=class{constructor(e){this.body=[],cm.lastIndex=0;let t=0;for(;;){let n=cm.exec(e);if(n===null)break;t=cm.lastIndex;try{this.body.push(s(n[1]))}catch(e){if(e instanceof SyntaxError)continue;throw e}}function n(n){return n.lastIndex=t,n.test(e)}function r(n,r){if(e[t]===n)return t++,!0;if(r)throw new r(`Expected ${n}`);return!1}function i(e,r){if(n(e))return t=e.lastIndex,!0;if(r)throw new r(`Expected ${e.toString()}`);return!1}function a(n){n.lastIndex=t;let r=n.exec(e);if(r===null)throw SyntaxError(`Expected ${n.toString()}`);return t=n.lastIndex,r}function o(e){return a(e)[1]}function s(e){let t=l(),n=c();if(t===null&&Object.keys(n).length===0)throw SyntaxError(`Expected message value or attributes`);return{id:e,value:t,attributes:n}}function c(){let e=Object.create(null);for(;n(lm);){let t=o(lm),n=l();if(n===null)throw SyntaxError(`Expected attribute value`);e[t]=n}return e}function l(){let r;if(n(hm)&&(r=o(hm)),e[t]===`{`||e[t]===`}`)return u(r?[r]:[],1/0);let i=x();return i?r?u([r,i],i.length):(i.value=S(i.value,th),u([i],i.length)):r?S(r,nh):null}function u(r=[],i){for(;;){if(n(hm)){r.push(o(hm));continue}if(e[t]===`{`){r.push(d());continue}if(e[t]===`}`)throw SyntaxError(`Unbalanced closing brace`);let a=x();if(a)r.push(a),i=Math.min(i,a.length);else break}let a=r.length-1,s=r[a];typeof s==`string`&&(r[a]=S(s,nh));let c=[];for(let e of r)e instanceof hh&&(e=e.value.slice(0,e.value.length-i)),e&&c.push(e);return c}function d(){i(ah,SyntaxError);let e=f();if(i(oh))return e;if(i(uh)){let t=h();return i(oh,SyntaxError),{type:`select`,selector:e,...t}}throw SyntaxError(`Unclosed placeable`)}function f(){if(e[t]===`{`)return d();if(n(pm)){let[,e,t,n=null]=a(pm);if(e===`$`)return{type:`var`,name:t};if(i(lh)){let r=p();if(e===`-`)return{type:`term`,name:t,attr:n,args:r};if(mm.test(t))return{type:`func`,name:t,args:r};throw SyntaxError(`Function names must be all upper-case`)}return e===`-`?{type:`term`,name:t,attr:n,args:[]}:{type:`mesg`,name:t,attr:n}}return _()}function p(){let n=[];for(;;){switch(e[t]){case`)`:return t++,n;case void 0:throw SyntaxError(`Unclosed argument list`)}n.push(m()),i(fh)}}function m(){let e=f();return e.type===`mesg`&&i(dh)?{type:`narg`,name:e.name,value:_()}:e}function h(){let e=[],t=0,i;for(;n(um);){r(`*`)&&(i=t);let n=g(),a=l();if(a===null)throw SyntaxError(`Expected variant value`);e[t++]={key:n,value:a}}if(t===0)return null;if(i===void 0)throw SyntaxError(`Expected default variant`);return{variants:e,star:i}}function g(){i(sh,SyntaxError);let e;return e=n(dm)?v():{type:`str`,value:o(fm)},i(ch,SyntaxError),e}function _(){if(n(dm))return v();if(e[t]===`"`)return y();throw SyntaxError(`Invalid expression`)}function v(){let[,e,t=``]=a(dm),n=t.length;return{type:`num`,value:parseFloat(e),precision:n}}function y(){r(`"`,SyntaxError);let n=``;for(;;)if(n+=o(gm),e[t]===`\\`)n+=b();else{if(r(`"`))return{type:`str`,value:n};throw SyntaxError(`Unclosed string literal`)}}function b(){if(n(_m))return o(_m);if(n(eh)){let[,e,t]=a(eh),n=parseInt(e||t,16);return n<=55295||57344<=n?String.fromCodePoint(n):`�`}throw SyntaxError(`Unknown escape sequence`)}function x(){let n=t;switch(i(ph),e[t]){case`.`:case`[`:case`*`:case`}`:case void 0:return!1;case`{`:return C(e.slice(n,t))}return e[t-1]===` `&&C(e.slice(n,t))}function S(e,t){return e.replace(t,``)}function C(e){let t=e.replace(rh,`
-`),n=ih.exec(e)[1].length;return new hh(t,n)}}},hh=class{constructor(e,t){this.value=e,this.length=t}},gh=class extends Array{static from(e){return e instanceof this?e:new this(e)}},_h=class extends gh{constructor(e){if(super(),Symbol.iterator in Object(e))this.iterator=e[Symbol.iterator]();else throw TypeError(`Argument must implement the iteration protocol.`)}[Symbol.iterator](){let e=this,t=0;return{next(){return e.length<=t&&e.push(e.iterator.next()),e[t++]}}}touchNext(e=1){let t=0;for(;t++<e;){let e=this[this.length-1];if(e&&e.done)break;this.push(this.iterator.next())}return this[this.length-1]}},eg=class{constructor(e,t){this.options=t,this.format=(e,t)=>{let n=this.getBundle(e),r=this.getMessage(n,e);return this._format(n,r,t)??e},this.formatAttrs=(e,t)=>{let n=this.getBundle(e),r=this.getMessage(n,e);return this._formatAttrs(n,r,t)??{}},this.formatWithAttrs=(e,t)=>{let n=this.getBundle(e),r=this.getMessage(n,e),i=this._format(n,r,t);return{value:i??e,attributes:this._formatAttrs(n,r,t)??{},hasValue:i!==null}},this.$t=this.format,this.$ta=this.formatAttrs,this.bundles=e}getBundle(e){return g5(this.bundles.value,e)}getMessage(e,t){let n=e?.getMessage(t);return n===void 0?(this.options.warnMissing(t),null):n}formatPattern(e,t,n,r){let i=[],a=this.mapArgs(r),o=e.formatPattern(n,a,i);for(let e of i)e7(`Error when formatting message with key [${t}]`,e);return o}mapArgs(e){if(e==null)return e;let t=this.options.mapVariable;if(t==null)return e;let n={};for(let[r,i]of Object.entries(e))n[r]=t(i)??i;return n}_format(e,t,n){return e===null||t===null||t.value===null?null:this.formatPattern(e,t.id,t.value,n)}_formatAttrs(e,t,n){if(e===null||t===null)return null;let r={};for(let[i,a]of Object.entries(t.attributes))r[i]=this.formatPattern(e,t.id,a,n);return r}},tg=Symbol(`root-context`),ng=/-(\w)/g,rg=/<|&#?\w+;/,ig={global:[`title`,`aria-label`,`aria-valuetext`,`aria-moz-hint`],a:[`download`],area:[`download`,`alt`],input:[`alt`,`placeholder`],menuitem:[`label`],menu:[`label`],optgroup:[`label`],option:[`label`],track:[`label`],img:[`alt`],textarea:[`placeholder`],th:[`abbr`]},ag=r({default:()=>og}),og=`# Time units\r
-nth = \r
-    { $n ->\r
-        [1] first\r
-        [2] second\r
-        [3] third\r
-        [4] fourth\r
-        *[other] {$n}th\r
-    }\r
-\r
-seconds = \r
-    { $n ->\r
-        [one] 1 second\r
-        *[other] {$n} seconds\r
-    }\r
-\r
-minutes = \r
-    { $n ->\r
-        [one] 1 minute\r
-        *[other] {$n} minutes\r
-    }\r
-\r
-hours = \r
-    { $n ->\r
-        [one] 1 hour\r
-        *[other] {$n} hours\r
-    }\r
-\r
-longdate = DATETIME($date, dateStyle: "long")\r
-\r
-# Basic UI\r
-close = Close\r
-loading = Loading...\r
-intro = Intro / Instructions\r
-next = Next\r
-previous = Previous\r
-question_n = Question {$n}\r
-extracredit = Extra Credit\r
-jumptocontent = Skip Navigation\r
-\r
-# Launch section\r
-launch-continue_assess = Resume\r
-launch-retake_assess = Retake\r
-launch-start_assess = Start\r
-launch-timewarning = This assessment has a time limit. Once you start the assessment, the timer will not pause for any reason. Are you sure you are ready to start?\r
-launch-resetmsg = Teachers: you can reset your attempts on this assessment if desired.\r
-launch-doreset = Reset\r
-launch-resetmsg_stored = Your progress and previous scores on this assessment are saved in this browser. You can clear them and start over.\r
-launch-resetconfirm = This will erase any saved progress and the history of previous scores for this assessment in this browser. Are you sure?\r
-launch-view_as_stu = Acting as student: {$name}\r
-launch-scorelist = Score List\r
-launch-itemanalysis = Item Analysis\r
-launch-gblinks = Gradebook Links\r
-launch-a11ywarn = If you are using a screenreader, you should turn on the drawing accessibility option, and set math entry to calculator-style.\r
-\r
-# Closed section\r
-closed-hidden = This assessment is not currently available.\r
-closed-notyet = This assessment is not yet available. It will be available {$sd} until {$ed}.\r
-closed-pastdue = This assessment was due {$ed}.\r
-closed-pasttime = The timelimit has expired on this assessment.\r
-closed-needprereq = You have not yet met the prerequisite requirements to work on this assessment\r
-closed-prereqreq = Prerequisite: {$str}.\r
-closed-no_attempts = You have used all your attempts at this assessment.\r
-closed-retakewait = This assessment requires a break between retakes. You can retake the assessment at: {$date}.\r
-closed-latepassn = \r
-    { $n ->\r
-        [one] You have one LatePass available.\r
-        *[other] You have {$n} LatePasses available.\r
-    }\r
-closed-latepass_needed = \r
-    { $n ->\r
-        [one] You can redeem one LatePass to reopen this assessment until {$date}\r
-        *[other] You can redeem {$n} LatePasses to reopen this assessment until {$date}\r
-    }\r
-closed-practice_no_latepass = This assessment is now open for un-graded practice.\r
-closed-practice_w_latepass = You can also open the assessment for un-graded practice.\r
-closed-will_block_latepass = If you do so, you will not be able to later use a LatePass.\r
-closed-confirm = Are you SURE you want to do this? If you do, you will not be able to later use a LatePass.\r
-closed-can_view_scored = You can review your scored assessment.\r
-closed-view_scored = View scored assessment\r
-closed-use_latepass = \r
-    { $n ->\r
-        [one] Redeem LatePass\r
-        *[other] Redeem {$n} LatePasses\r
-    }\r
-closed-do_practice = Practice\r
-closed-unsubmitted_pastdue = You have an unsubmitted assessment attempt.\r
-closed-unsubmitted_overtime = You have an unsubmitted assessment attempt whose time limit has expired.\r
-closed-submit_now = Submit it now\r
-closed-exit = Exit\r
-closed-teacher_preview = This assessment is closed to students, but you can preview it.\r
-closed-teacher_preview_button = Student Preview\r
-closed-teacher_previewall_button = Teacher Preview\r
-\r
-# Due dialog\r
-duedialog-due = Due Date Reached\r
-duedialog-nowdue = This assessment is due now.\r
-duedialog-byq_unsubmitted = You have work that has not yet been submitted for grading.\r
-duedialog-bya_unsubmitted = This assessment attempt has not been submitted for grading.\r
-duedialog-submitnow = Submit for grading\r
-\r
-# Set list\r
-setlist-practice = This assessment is in un-graded practice mode.\r
-setlist-standalone = This assessment is in unrecorded practice mode. Your work will not be recorded into any gradebook, and will only be retained in your browser on this device.\r
-setlist-points_possible = {$pts} points possible.\r
-setlist-due_at = Due {$date}.\r
-setlist-originally_due = Originally due {$date}.\r
-setlist-latepass_used = \r
-    { $n ->\r
-        [one] You used one LatePass.\r
-        *[other] You used {$n} LatePasses.\r
-    }\r
-setlist-extension = You were granted an extension.\r
-setlist-penalty = A penalty of {$p}% will be applied.\r
-setlist-penalty_after = A penalty of {$p}% will be applied after {$date}.\r
-setlist-penalty_interval = A penalty of {$p}% every {$hrs} hours is being applied for late work; a {$cur}% penalty currently applies.\r
-setlist-penalty_interval_after = A penalty of {$p}% every {$hrs} hours will be applied after {$date}.\r
-setlist-earlybonus = A bonus of {$p}% will be applied until {$date}.\r
-setlist-take = \r
-    { $n ->\r
-        [one] You can take this assessment one time.\r
-        *[other] You can take this assessment {$n} times.\r
-    }\r
-setlist-take_more = \r
-    { $n ->\r
-        [one] You can take this assessment one more time.\r
-        *[other] You can take this assessment {$n} more times.\r
-    }\r
-setlist-attempt_inprogress = You have an assessment attempt in progress.\r
-setlist-cur_attempt_n_of = You are working on attempt {$n} of {$nmax}.\r
-setlist-keep_highest_q = Best attempt on each question recorded as grade.\r
-setlist-keep_highest = Highest scored attempt recorded as grade.\r
-setlist-keep_average = Average score recorded as grade.\r
-setlist-keep_last = Last attempt recorded as grade.\r
-setlist-retake_penalty = A penalty of {$p}% will be applied on the next retake.\r
-setlist-time_expires = Your current assessment time limit expires at {$date}.\r
-setlist-time_expires_wgrace = Your current assessment time limit expires at {$date}, and the grace period ends {$grace}.\r
-setlist-time_expired = Your current assessment time limit expired at {$date}.\r
-setlist-time_grace_expires = Your current assessment time limit expired at {$date}. The grace period ends {$grace}.\r
-setlist-timelimit = Time limit: {$time}.\r
-setlist-timelimit_wgrace = Time limit: {$time}, with a grace period of {$grace}.\r
-setlist-timelimit_wgrace_penalty = Time limit: {$time}, with a grace period of {$grace} subject to a {$penalty}% penalty.\r
-setlist-timelimit_extend = Extended from the original {$time}.\r
-setlist-timelimit_restricted = Because of the upcoming due date, your time limit will expire at the due date, {$due}.\r
-setlist-timelimit_wgrace_restricted = Time limit: {$time}, with a grace period which expires at the due date, {$due}.\r
-setlist-timelimit_wgrace_restricted_penalty = Time limit: {$time}, with a grace period subject to a {$penalty}% penalty which expires at the due date, {$due}.\r
-setlist-timelimit_ext = You have been given a {$n} minute extension on the time limit\r
-setlist-timelimit_ext_used = You have used a {$n} minute timelimit extension\r
-setlist-excused = You have been excused from this assignment. It will not be counted in your grade.\r
-setlist-submitnote = Submit your unsubmitted attempt for scoring.\r
-setlist-submitretake = Submit your unsubmitted attempt for scoring and to be able to retake the assessment.\r
-setlist-latepass_needed = \r
-    { $n ->\r
-        [one] You can redeem one LatePass to extend the due date to {$date}\r
-        *[other] You can redeem {$n} LatePasses to extend the due date to {$date}\r
-    }\r
-setlist-retakewait = \r
-    { $n ->\r
-        [one] You must wait 1 hour between retakes\r
-        *[other] You must waitn {$n} hours between retakes\r
-    }\r
-    \r
-# Group\r
-group-isgroup = This is a group assessment.\r
-group-teacher_auto = This assessment allows students to select their own group members, up to {$n}.\r
-group-teacher_preset = This assessment uses groups that the instructor must create in advance.\r
-group-needpreset = You are not yet a member of a group. Contact your instructor to be added to a group.\r
-group-members = Group Members\r
-group-max = max {$n}\r
-group-remove = Remove\r
-group-add = Add to group:\r
-group-select = Select...\r
-group-addbutton = Add\r
-\r
-# Password\r
-password-requires = This assessment requires a password.\r
-password-label = Password:\r
-\r
-# Question info\r
-qinfo-tryn = Try {$n} of {$nmax}\r
-qinfo-regenn = Version {$n} of {$nmax}\r
-qinfo-tries_remaining = \r
-    { $n ->\r
-        [one] 1 try on this question remaining\r
-        *[other] {$n} tries on this question remaining\r
-    }\r
-qinfo-tries_remaining_range = {$min} to {$max} tries remaining depending on the part - see Details\r
-qinfo-regens_remaining = \r
-    { $n ->\r
-        [one] You can Get a Similar Question 1 more time\r
-        *[other] You can Get a Similar Question {$n} more times\r
-    }\r
-\r
-# Question\r
-question-submit = Submit Question\r
-question-checkans = Check Answer\r
-question-saveans = Save Answer\r
-question-next = Next Question\r
-question-submit_seqnext = Submit Part\r
-question-checkans_seqnext = Check Part Answer\r
-question-saveans_seqnext = Next Part\r
-question-submit_submitall = Submit All Parts\r
-question-checkans_submitall = Check All Parts\r
-question-saveans_submitall = Save All Parts\r
-question-withdrawn = This question was withdrawn by the instructor. You do not need to complete this question.\r
-question-jump_to_answer = Jump to Answer\r
-question-jump_warn = This will use up your remaining tries at this version of the question.\r
-question-showwork = Show work here by typing it or attaching a file or picture\r
-question-showwork_n = Work for question {$n}\r
-question-uploadwork = Show work here by attaching a file or picture\r
-question-prep-upload = Preparing upload...\r
-question-uploading = Uploading...\r
-question-intronext = To begin, navigate to a question using the selector or > Next button above.\r
-question-firstq = First Question\r
-\r
-# Drill\r
-drill-goal_time_maxcorrect = Do as many questions as possible in {$n} seconds.\r
-drill-goal_count_time = Complete {$n} questions as quickly as possible.\r
-drill-goal_count_correct_time = Complete {$n} questions correctly as quickly as possible.\r
-drill-goal_count_correct_attempts = Complete {$n} questions correctly with as few errors as possible.\r
-drill-goal_streak_time = Complete {$n} questions correctly in a row as quickly as possible.\r
-drill-goal_streak_attempts = Complete {$n} questions correctly in a row with as few errors as possible.\r
-drill-start = Start\r
-drill-incorrect_tryagain = Incorrect. Try again.\r
-drill-partial_tryagain = Partially incorrect. Try again.\r
-drill-correct_next = Correct. Try the next question.\r
-drill-incorrect_next = Incorrect, and out of tries. Try the next question.\r
-drill-partial_next = Partially incorrect, and out of tries. Try the next question.\r
-drill-outoftries = Out of tries. Review the answer below, then continue.\r
-drill-next = Next Question\r
-drill-complete = Nice work!\r
-drill-restart = Try Again\r
-drill-result_time_maxcorrect =\r
-    { $correct ->\r
-        [one] In {$n} seconds limit, 1 question correct.\r
-        *[other] In {$n} seconds limit, {$correct} questions correct.\r
-    }\r
-drill-result_count_time =\r
-    { $n ->\r
-        [one] Attempted 1 question in {$time} seconds.\r
-        *[other] Attempted {$n} questions in {$time} seconds.\r
-    }\r
-drill-result_count_correct_time =\r
-    { $n ->\r
-        [one] 1 question correct in {$time} seconds.\r
-        *[other] {$n} questions correct in {$time} seconds.\r
-    }\r
-drill-result_count_correct_attempts =\r
-    { $n ->\r
-        [one] 1 question correct in {$attempts} attempts.\r
-        *[other] {$n} questions correct in {$attempts} attempts.\r
-    }\r
-drill-result_streak_time =\r
-    { $n ->\r
-        [one] 1 question correct in a row in {$time} seconds.\r
-        *[other] {$n} questions correct in a row in {$time} seconds.\r
-    }\r
-drill-result_streak_attempts =\r
-    { $n ->\r
-        [one] 1 question correct in a row in {$attempts} attempts.\r
-        *[other] {$n} questions correct in a row in {$attempts} attempts.\r
-    }\r
-drill-progress_time_maxcorrect =\r
-    { $count ->\r
-        [one] Progress: 1 question correct.\r
-        *[other] Progress: {$count} questions correct.\r
-    }\r
-drill-progress_count_time = Progress: {$count} of {$n} questions attempted.\r
-drill-progress_count_correct = Progress: {$count} of {$n} questions answered correctly.\r
-drill-progress_streak = Progress: Streak of {$count} out of {$n} correct in a row.\r
-drill-best_correct = Personal best: {$n} correct\r
-drill-best_time = Personal best: {$n} seconds\r
-drill-best_attempts = Personal best: {$n} attempts\r
-drill-history_title = Drill Attempt History\r
-\r
-# Header\r
-header-score = Score: {$pts}/{$poss}\r
-header-practicescore = Practice score: {$pts}/{$poss}\r
-header-possible = \r
-    { $n ->\r
-        [one] 1 point possible\r
-        *[other] {$n} points possible\r
-    }\r
-header-answered = Answered: {$n}/{$tot}\r
-header-drills_completed = Drills completed: {$n}/{$tot}\r
-header-assess_submit = Submit and End\r
-header-done = Done\r
-header-resources_header = Resources\r
-header-pts = \r
-    { $n ->\r
-        [one] 1 pt\r
-        *[other] {$n} pts\r
-    }\r
-header-details = Details\r
-header-warn_unattempted = There appears to be unattempted questions. Are you sure you want to submit now?\r
-header-withdrawn = Question withdrawn\r
-header-use_mq = Use equation editor\r
-header-enable_mq = Enable equation editor\r
-header-disable_mq = Disable equation editor\r
-header-work_save = Save progress\r
-header-work_saved = Progress saved\r
-header-work_save_avail = Save progress button available\r
-header-work_saving = Saving...\r
-header-confirm_assess_submit = After submitting, you will not be able to change your answers on this version of the assessment. Are you ready to submit?\r
-header-confirm_assess_unattempted_submit = There appears to be unattempted questions. After submitting, you will not be able to change your answers on this version of the assessment. Are you ready to submit?\r
-header-confirm_assess_nowork_submit = You have not added any work. After submitting, you will not be able to add work on this version of the assessment. Are you ready to submit?\r
-header-preview_all = Instructor Preview of All Questions\r
-\r
-# Resource\r
-resource-sidebar = Open in a sidebar\r
-resource-newtab = Open in a new tab\r
-\r
-# Text\r
-text-hide = Hide text\r
-text-show = Show question text\r
-\r
-# Single-session claim overlay\r
-claim-lost-title = Assessment opened elsewhere\r
-claim-lost-body = This assessment attempt has been opened in another browser or session, so it can no longer be used here. Anything you entered here after that point was not saved.\r
-claim-offline-title = Connection lost\r
-claim-offline-body = Your connection to the server has been interrupted. The questions are hidden until it is restored. Please check your internet connection; this page will continue automatically once you are back online.\r
-\r
-# Errors\r
-error-error = Error\r
-error-invalid_password = The password you entered was invalid\r
-error-invalid_aid = Invalid assessment ID\r
-error-not_public = This assessment is not publicly accessible\r
-error-no_access = You must be a student, teacher, or tutor to access this assessment\r
-error-teacher_only = You must be a teacher to access this feature\r
-error-missing_param = Missing required parameter on API call\r
-error-not_avail = The assessment is not currently available\r
-error-not_ready = The assessment is not ready for this action\r
-error-not_practice = The assessment is no longer in practice mode. Go back and open the assessment again.\r
-error-timelimit_expired = Timelimit has expired\r
-error-timesup_submitting = Timelimit has expired. Submitting now.\r
-error-workafter_expired = Time for adding work after has expired\r
-error-workafter_submitting = Time for adding work after has expired. Saving now.\r
-error-out_of_regens = No more Get a Similar Question remain\r
-error-need_group = Cannot start the assessment until you have been added to a group\r
-error-out_of_attempts = You have used all your assessment attempts\r
-error-already_submitted = Submission rejected. You have submitted this assessment elsewhere since it was displayed here, so the question(s) you were trying to submit may be out of date.\r
-error-no_active_attempt = You do not have an active attempt\r
-error-no_session = Your login session expired. To continue you will need to log in again.\r
-error-lti_no_session = Your session expired. Please go back to your LMS and open the assignment again.\r
-error-fast_regen = Hey, how about slowing down and trying the problem before hitting Get a Similar Question? Wait 5 seconds before trying again.\r
-error-attempt_in_use = This assessment is already open in another browser or device with this account. Close it there, or wait a few minutes and try again.\r
-error-nochange = Your answers have not changed since your last submission.\r
-error-noserver = The site is not responding\r
-error-parseerror = Server sent an invalid response\r
-error-livepoll_wrongquestion = Submitted question is not the current question.\r
-error-livepoll_notopen = This question is not open for submissions.\r
-error-need_relaunch = Necessary information is missing. Please go back to your LMS and open the assignment again.\r
-error-ytnotready = YouTube is not ready yet. Please be patient for a few seconds.\r
-error-file_upload_error = Error uploading file\r
-error-file_toolarge = Error uploading file - too large. Must be under 15MB\r
-error-file_invalidtype = Error uploading file - invalid file type\r
-\r
-# Confirm\r
-confirm-ok = OK\r
-confirm-cancel = Cancel\r
-confirm-confirm = Confirm\r
-\r
-# Score result\r
-scoreresult-correct = Correct\r
-scoreresult-incorrect = Incorrect\r
-scoreresult-partial = Partially correct\r
-scoreresult-retry = Retry this question\r
-scoreresult-next = Next question\r
-scoreresult-retryq = You can retry this question below\r
-scoreresult-trysimilar = Get a similar question\r
-scoreresult-scorepts = \r
-    { $poss ->\r
-        [one] {$pts} of {$poss} pt\r
-        *[other] {$pts} of {$poss} pts\r
-    }\r
-scoreresult-scorelast = Score on last try:\r
-scoreresult-submitted = Question submitted.\r
-scoreresult-see_details = See Details for more.\r
-scoreresult-manual_grade = This question contains parts that must be graded by your instructor. They will show a score of 0 until they are graded.\r
-scoreresult-jumptoincorrect = Jump to first changable incorrect part\r
-scoreresult-jumptoincorrectstart = Jump to start of first changable incorrect part\r
-scoreresult-jumptolast = Jump to after last submitted part\r
-scoreresult-allpartscorrect = All submitted parts correct.\r
-scoreresult-onepartincorrect = At least one scored part is incorrect.\r
-\r
-# Sequential Score results\r
-seqresult-incorrect = One or more answers were incorrect\r
-seqresult-continue = Continue working on this part\r
-seqresult-next = Continue to the next part\r
-\r
-# Summary\r
-summary-no_total = Your assessment has been submitted.\r
-summary-viewwork_work = You can view your work in the gradebook.\r
-summary-viewwork_work_after = You can view your work in the gradebook after the due date.\r
-summary-viewwork_immediately = You can view your work and scores in the gradebook.\r
-summary-viewwork_after_due = You can view your work and scores in the gradebook after the due date.\r
-summary-viewwork_work_scores_after = You can view your work in the gradebook, and scores after the due date.\r
-summary-viewwork_work_after_lp = You can view your work in the gradebook after the LatePass period.\r
-summary-viewwork_after_lp = You can view your work and scores in the gradebook after the LatePass period.\r
-summary-viewwork_never = { " " }\r
-summary-score = Score\r
-summary-practicescore = Practice Score\r
-summary-recordedscore = Recorded Score\r
-summary-use_override = Instructor grade override is recorded\r
-summary-scorepts = \r
-    { $poss ->\r
-        [one] {$pts} of {$poss} pt\r
-        *[other] {$pts} of {$poss} pts\r
-    }\r
-summary-retake_penalty = {$n}% retake penalty applied\r
-summary-late_penalty = {$n}% late work penalty applied\r
-summary-scorelist = Score List\r
-summary-reshowquestions = Review Questions\r
-summary-new_excused = Based on your results in this assessment, the following assessments have been excused:\r
-\r
-# Score list\r
-scorelist-question = Question\r
-scorelist-score = Score\r
-scorelist-pts = \r
-    { $poss ->\r
-        [one] {$pts} of {$poss} pt\r
-        *[other] {$pts} of {$poss} pts\r
-    }\r
-scorelist-unattempted = Unattempted\r
-\r
-# Category list\r
-catlist-category = Category\r
-catlist-score = Score\r
-catlist-pts = \r
-    { $poss ->\r
-        [one] {$pts} of {$poss} pt\r
-        *[other] {$pts} of {$poss} pts\r
-    }\r
-\r
-# Previous attempts\r
-prev-previous_attempts = Previous Attempts\r
-prev-scored_attempts = Scored Attempts\r
-prev-all_attempts = All Attempts\r
-prev-date = Date\r
-prev-score = Score\r
-prev-viewingb = Review work in gradebook\r
-\r
-# Penalties\r
-penalties-applied = Penalties/bonus applied\r
-penalties-retry = Retry penalty\r
-penalties-regen = Assessment retake penalty\r
-penalties-trysimilar = Try Similar Question penalty\r
-penalties-late = Late work penalty\r
-penalties-early = Early work bonus\r
-penalties-overtime = Overtime penalty\r
-\r
-# Question details\r
-qdetails-question_details = Question Details\r
-qdetails-part = Part\r
-qdetails-lasttry = Results on last try:\r
-qdetails-score = Score\r
-qdetails-try = Tries Remaining\r
-qdetails-penalties = Penalties\r
-qdetails-category = Category\r
-qdetails-gbscore = Recorded score\r
-qdetails-bestpractice = Best practice score\r
-qdetails-lastscore = Score on last try\r
-qdetails-license = License\r
-qdetails-extracredit = This question is extra credit\r
-\r
-# Timer\r
-timer-hrs = \r
-    { $n ->\r
-        [one] hr\r
-        *[other] hrs\r
-    }\r
-timer-min = \r
-    { $n ->\r
-        [one] min\r
-        *[other] mins\r
-    }\r
-timer-overtime = Overtime\r
-timer-show = Show timelimit countdown\r
-timer-sr-remaining = { $time } remaining\r
-\r
-# Help\r
-helps-help = Question Help\r
-helps-message_instructor = Message instructor\r
-helps-post_to_forum = Post to forum\r
-helps-video = Video\r
-helps-read = Read\r
-helps-written_example = Written Example\r
-\r
-# Unload warnings\r
-unload-alert = Alert\r
-unload-unsubmitted_questions = You have entered answers that have not yet been submitted. Are you sure you want to leave?\r
-unload-unsubmitted_assessment = You have not submitted your assessment for grading yet. Don't forget to come back and do that.\r
-unload-unsubmitted_done_assessment = You have attempted every question, but have not submitted your assessment yet. Don't forget to come back and do that.\r
-unload-unsubmitted_work = You have unsubmitted work. If you leave now your work will be lost. Are you sure you want to leave?\r
-\r
-# Pages\r
-pages-next = Next Page\r
-\r
-# Print\r
-print-print_version = Print Ready Version\r
-print-print = Print\r
-print-hide_text = Hide Intro and Between-Question Text\r
-print-show_text = Show Intro and Between-Question Text\r
-print-hide_qs = Hide Questions\r
-print-show_qs = Show Questions\r
-\r
-# Video cued\r
-videocued-start = Play video\r
-videocued-continue = Continue video to {$title}\r
-videocued-skipto = Jump video to {$title}\r
-\r
-# Live poll\r
-livepoll-settings = LivePoll Settings\r
-livepoll-show_question_default = Show question on this screen when first selected\r
-livepoll-show_results_live_default = Show results as they come in on this screen\r
-livepoll-show_results_after = Show results on this screen after question is closed\r
-livepoll-show_answers_after = Show correct answers automatically after question is closed\r
-livepoll-use_timer = Use question timer\r
-livepoll-seconds = seconds\r
-livepoll-show_question = Show question on this screen\r
-livepoll-show_results = Show results\r
-livepoll-show_answers = Show correct answers\r
-livepoll-stucnt = \r
-    { $n ->\r
-        [0] No students\r
-        [one] 1 student\r
-        *[other] {$n} students\r
-    }\r
-livepoll-open_input = Open student input\r
-livepoll-close_input = Close student input\r
-livepoll-new_version = Generate a similar question\r
-livepoll-waiting = Waiting for the instructor to start a question\r
-livepoll-numresults = \r
-    { $n ->\r
-        [one] 1 result received\r
-        *[other] {$n} results received\r
-    }\r
-livepoll-answer = Answer\r
-livepoll-frequency = Frequency\r
-\r
-# LTI\r
-lti-more = More options\r
-lti-userprefs = User Preferences\r
-lti-msgs = \r
-    { $n ->\r
-        [0] Messages\r
-        [one] Messages (1 new)\r
-        *[other] Messages ({$n} new)\r
-    }\r
-lti-forum = \r
-    { $n ->\r
-        [0] Forum\r
-        [one] Forum (1 new)\r
-        *[other] Forum ({$n} new)\r
-    }\r
-lti-use_latepass = Redeem LatePass\r
-\r
-# Icons\r
-icons-retake = Reattempts\r
-icons-calendar = Date\r
-icons-retry = Retries\r
-icons-alert = Alert\r
-icons-info = Info\r
-icons-timer = Timer\r
-icons-lock = Lock\r
-icons-square-check = Check\r
-icons-group = Group\r
-icons-incorrect = Incorrect\r
-icons-correct = Correct\r
-icons-partial = Partially correct\r
-icons-dot = Dot\r
-icons-attempted = Attempted\r
-icons-partattempted = Partially attempted\r
-icons-unattempted = Unattempted\r
-icons-print = Print\r
-icons-left = Previous\r
-icons-right = Next\r
-icons-downarrow = Expand\r
-icons-file = File\r
-icons-close = Close\r
-icons-message = Message\r
-icons-forum = Forum\r
-icons-video = Video\r
-icons-eqned = Equation editor\r
-icons-eqnedoff = Equation editor disabled\r
-icons-more = More\r
-icons-clipboard = Clipboard\r
-icons-rubric = Rubric\r
-icons-none = \r
-\r
-# Gradebook\r
-gradebook-detail_title = Review Assessment Attempts\r
-gradebook-started = Started\r
-gradebook-lastchange = Last Changed\r
-gradebook-time_onscreen = \r
-    { $n ->\r
-        [one] Total time questions were on-screen\r
-        *[other] Total time questions were on-screen (all attempts)\r
-    }\r
-gradebook-time_on_version = Time spent on this version\r
-gradebook-due = Due Date\r
-gradebook-originally_due = Originally Due\r
-gradebook-make_exception = Make Exception\r
-gradebook-edit_exception = Edit Exception\r
-gradebook-attempt_n = Attempt {$n}\r
-gradebook-version_n = Version {$n}\r
-gradebook-scored_attempt = Scored attempt\r
-gradebook-practice_attempt = Practice attempt\r
-gradebook-submitted = Submitted\r
-gradebook-scored = scored\r
-gradebook-score = Score\r
-gradebook-not_started = Not started\r
-gradebook-not_submitted = Not submitted\r
-gradebook-best_on_question = Grade is calculated on the best version of each question\r
-gradebook-keep_best = Grade is calculated on the best assessment attempt\r
-gradebook-keep_avg = Grade is calculated on the average of all assessment attempts\r
-gradebook-keep_last = Grade is calculated on the last assessment attempt\r
-gradebook-full_credit_parts = Full credit all parts\r
-gradebook-full_manual_parts = Full credit all manually-graded parts\r
-gradebook-full_credit = Full credit\r
-gradebook-add_feedback = Add feedback\r
-gradebook-feedback = Feedback\r
-gradebook-feedback_for = Feedback for {$name}\r
-gradebook-general_feedback = General feedback\r
-gradebook-use_in_msg = Use in Message\r
-gradebook-msg_student = Message Student\r
-gradebook-clear_hdr = Delete confirmation\r
-gradebook-clear_all = Delete all attempts\r
-gradebook-clear_attempt = Delete this attempt\r
-gradebook-clear_qwork = Delete work on question\r
-gradebook-question_id = Question ID\r
-gradebook-seed = Seed\r
-gradebook-msg_owner = Message owner to report problems\r
-gradebook-had_help = Had help available\r
-gradebook-save = Save Changes\r
-gradebook-savenext = Save and Next Student\r
-gradebook-return = Return to Gradebook\r
-gradebook-gb_score = Score in Gradebook\r
-gradebook-override = Override score\r
-gradebook-overridden = Overridden by teacher\r
-gradebook-assess_excused = This assessment has been excused.\r
-gradebook-multi_ip = This student accessed this assessment from more than one IP address, which could be a sign of the assessment being shared. It can also happen innocently, such as when switching between wifi and mobile data.\r
-gradebook-multi_ip_blocked = { $n } attempt(s) to open it from another session were blocked.\r
-gradebook-unexcuse = Unexcuse\r
-gradebook-view_as_stu = View as student\r
-gradebook-print = Print version\r
-gradebook-filters = Filters and Options\r
-gradebook-hide = Hide\r
-gradebook-hide_perfect = Score = 100% (before penalties)\r
-gradebook-hide_100 = Score ≥ 100% (after penalties)\r
-gradebook-hide_nonzero = 0 < score < 100% (before penalties)\r
-gradebook-hide_zero = Score = 0\r
-gradebook-hide_fb = Questions with Feedback\r
-gradebook-hide_nowork = Questions without Work\r
-gradebook-hide_unans = Unanswered questions\r
-gradebook-quick_grade = Quick grade\r
-gradebook-saving = Saving...\r
-gradebook-saved = Saved\r
-gradebook-save_fail = Error saving\r
-gradebook-clear_completely_msg = Delete all student attempts, as if the student never started the assessment. If the student takes the assessment, they will get new versions of all questions.\r
-gradebook-clear_all_work_msg = Delete all student work, but retain the most recent question versions.\r
-gradebook-clear_attempt_regen_msg = Delete this assessment attempt completely. If the student retakes the assessment, they will get new versions of all questions.\r
-gradebook-clear_attempt_msg = Delete work on this attempt. Student will be able to redo this attempt with the same question versions.\r
-gradebook-clear_qver_regen_msg = Delete this question version entirely.\r
-gradebook-clear_qver_regen_msg2 = Delete student work on this question version, and generate a new version of the question.\r
-gradebook-clear_qver_msg = Delete student work on this question version, but keep the version.\r
-gradebook-clear_warning = WARNING: This action will delete student data and CAN NOT be undone.\r
-gradebook-unsaved_warn = Warning: You have unsaved score or feedback changes. If you change versions now, your changes will be discarded.\r
-gradebook-unsubmitted = This assessment attempt has not been submitted for grading.\r
-gradebook-show_tries = Show all tries\r
-gradebook-show_penalties = Show applied penalties\r
-gradebook-show_autosaves = Show autosaves\r
-gradebook-all_tries = All Tries\r
-gradebook-part_n = Part {$n}\r
-gradebook-try_n = Try {$n}\r
-gradebook-autosaves = Autosaves\r
-gradebook-autosave_info = Autosaves have been entered by the student but not submitted for grading, so are not included in the scoring.\r
-gradebook-autosave_byassess = Autosaves will be scored when the assessment attempt is submitted for scoring.\r
-gradebook-has_autosaves = This student has autosaved answers that have not been submitted for scoring.\r
-gradebook-score_autosaves = Score autosaves now\r
-gradebook-view_edit = View/Edit Question\r
-gradebook-show_all_ans = Show All Answers\r
-gradebook-show_all_work = Show All Work\r
-gradebook-no_versions = No assessment attempts available to view yet\r
-gradebook-minutes = minutes\r
-gradebook-avail_never = Grade is currently hidden by the teacher.\r
-gradebook-avail_manual = Grade is currently hidden by the teacher.\r
-gradebook-avail_after_take = Will show after you submit an assessment attempt.\r
-gradebook-avail_after_due = Will show after the due date.\r
-gradebook-avail_after_lp = Will show after the LatePass period.\r
-gradebook-latepass_blocked_practice = Use of a LatePass is currently blocked because the student viewed the assessment in practice mode.\r
-gradebook-latepass_blocked_gb = Use of a LatePass is currently blocked because the student viewed the assessment answers in the gradebook.\r
-gradebook-latepass_blocked_lpcutoff = Use of a LatePass is currently blocked because it is past the LatePass cutoff date.\r
-gradebook-latepass_blocked_courseend = Use of a LatePass is currently blocked because it is past the course end date.\r
-gradebook-latepass_blocked_pastdue = Use of a LatePass is currently blocked because it is past the due date, and LatePasses are set to only allow use before.\r
-gradebook-latepass_blocked_toolate = Use of a LatePass is currently blocked because it is too far past the due date to be reopened using the allowed number of LatePasses.\r
-gradebook-latepass_blocked_toofew = Use of a LatePass is currently blocked because the student does not have enough LatePasses.\r
-gradebook-clear_latepass_block = Clear Block\r
-gradebook-showwork = View Work\r
-gradebook-hidework = Hide Work\r
-gradebook-nowork = No Work Added\r
-gradebook-workon = ShowWork Enabled\r
-gradebook-show_excused = Show Auto-Excused\r
-gradebook-hide_excused = Hide Auto-Excused\r
-gradebook-excused_list = Based on the results of this assessment, the following assessments have been excused:\r
-gradebook-show_endmsg = Show End Message\r
-gradebook-hide_endmsg = Hide End Message\r
-gradebook-has_timeext = Has a {$n} minute time limit extension available\r
-gradebook-used_timeext = Used a {$n} minute time limit extension\r
-gradebook-attemptext = Exception given for {$n} additional versions\r
-gradebook-preview_files = Preview All Files\r
-gradebook-introtexts = Intro and between-question text\r
-gradebook-floating_scoreboxes = Floating Scoreboxes\r
-gradebook-sidebyside = Side-by-Side\r
-gradebook-no_edit = You are in the gradebook. You cannot edit answers or submit questions from here.\r
-gradebook-activitylog = Activity Log\r
-gradebook-nextq = Next Question\r
-gradebook-prevq = Previous Question\r
-gradebook-oneatatime = One at a time\r
-gradebook-a11yalt = Accessible alternative\r
-gradebook-set_as_last = Move to Last\r
-gradebook-setaslast_warn = This will move this attempt to be the last attempt, making it the scored attempt\r
-gradebook-manualstatus0 = Grade has not been released to the student\r
-gradebook-manualbutton0 = Release grade\r
-gradebook-manualstatus1 = Grade has been released to the student\r
-gradebook-manualbutton1 = Un-Release grade\r
-gradebook-release_on_save = Release grade to student on Save\r
-gradebook-attempt_score = Score on this attempt\r
-gradebook-scoredirty = Score does not reflect unsaved changes\r
-\r
-# Work\r
-work-add = Add Work\r
-work-hide = Hide work entry\r
-work-noquestions = No questions require work\r
-work-save = Save Work\r
-work-duein = Work must be submitted by {$date}\r
-work-save_continue = Save Work and Continue\r
-work-add_prev = You can still show or attach work for the previous attempt\r
-work-remove = Are you sure you want to remove this file?\r
-work-all = Add work here for all questions\r
-work-gbtitle = Work\r
-\r
-# Regions\r
-regions-questions = Questions and text\r
-regions-q_and_vid = Video and questions\r
-regions-pagenav = Page navigation\r
-regions-qnav = Question navigation\r
-regions-qvidnav = Video and question navigation\r
-regions-aheader = Assessment info\r
-\r
-# Links\r
-links-settings = Settings\r
-links-questions = Questions\r
-\r
-# LatePass reasons\r
-latepass-reason0 = LatePasses are not enabled.\r
-latepass-reason2 = LatePasses cannot be used because it is past the LatePass cutoff time.\r
-latepass-reason3 = LatePasses cannot be used because it is past the course end date.\r
-latepass-reason4 = LatePasses cannot be used because it is past assessment end date, and LatePasses must be used before that.\r
-latepass-reason5 = LatePasses cannot be used because it is too far past the due date for the allowed number to LatePasses to reopen it.\r
-latepass-reason6 = LatePasses cannot be used because you do not have enough LatePasses to reopen this assesssment.\r
-latepass-reason7 = LatePasses cannot be used because you have opened this assessment in Practice Mode, and that blocks use of LatePasses.\r
-latepass-reason8 = LatePasses cannot be used because you have reviewed this assessment in the Gradebook, and that blocks use of LatePasses.\r
-latepass-reason9 = LatePasses cannot be used because you are out of attempts.\r
+`),n=ih.exec(e)[1].length;return new hh(t,n)}}},hh=class{constructor(e,t){this.value=e,this.length=t}},gh=class extends Array{static from(e){return e instanceof this?e:new this(e)}},_h=class extends gh{constructor(e){if(super(),Symbol.iterator in Object(e))this.iterator=e[Symbol.iterator]();else throw TypeError(`Argument must implement the iteration protocol.`)}[Symbol.iterator](){let e=this,t=0;return{next(){return e.length<=t&&e.push(e.iterator.next()),e[t++]}}}touchNext(e=1){let t=0;for(;t++<e;){let e=this[this.length-1];if(e&&e.done)break;this.push(this.iterator.next())}return this[this.length-1]}},eg=class{constructor(e,t){this.options=t,this.format=(e,t)=>{let n=this.getBundle(e),r=this.getMessage(n,e);return this._format(n,r,t)??e},this.formatAttrs=(e,t)=>{let n=this.getBundle(e),r=this.getMessage(n,e);return this._formatAttrs(n,r,t)??{}},this.formatWithAttrs=(e,t)=>{let n=this.getBundle(e),r=this.getMessage(n,e),i=this._format(n,r,t);return{value:i??e,attributes:this._formatAttrs(n,r,t)??{},hasValue:i!==null}},this.$t=this.format,this.$ta=this.formatAttrs,this.bundles=e}getBundle(e){return g5(this.bundles.value,e)}getMessage(e,t){let n=e?.getMessage(t);return n===void 0?(this.options.warnMissing(t),null):n}formatPattern(e,t,n,r){let i=[],a=this.mapArgs(r),o=e.formatPattern(n,a,i);for(let e of i)e7(`Error when formatting message with key [${t}]`,e);return o}mapArgs(e){if(e==null)return e;let t=this.options.mapVariable;if(t==null)return e;let n={};for(let[r,i]of Object.entries(e))n[r]=t(i)??i;return n}_format(e,t,n){return e===null||t===null||t.value===null?null:this.formatPattern(e,t.id,t.value,n)}_formatAttrs(e,t,n){if(e===null||t===null)return null;let r={};for(let[i,a]of Object.entries(t.attributes))r[i]=this.formatPattern(e,t.id,a,n);return r}},tg=Symbol(`root-context`),ng=/-(\w)/g,rg=/<|&#?\w+;/,ig={global:[`title`,`aria-label`,`aria-valuetext`,`aria-moz-hint`],a:[`download`],area:[`download`,`alt`],input:[`alt`,`placeholder`],menuitem:[`label`],menu:[`label`],optgroup:[`label`],option:[`label`],track:[`label`],img:[`alt`],textarea:[`placeholder`],th:[`abbr`]},ag=r({default:()=>og}),og=`# Time units
+nth = 
+    { $n ->
+        [1] first
+        [2] second
+        [3] third
+        [4] fourth
+        *[other] {$n}th
+    }
+
+seconds = 
+    { $n ->
+        [one] 1 second
+        *[other] {$n} seconds
+    }
+
+minutes = 
+    { $n ->
+        [one] 1 minute
+        *[other] {$n} minutes
+    }
+
+hours = 
+    { $n ->
+        [one] 1 hour
+        *[other] {$n} hours
+    }
+
+longdate = DATETIME($date, dateStyle: "long")
+
+# Basic UI
+close = Close
+loading = Loading...
+intro = Intro / Instructions
+next = Next
+previous = Previous
+question_n = Question {$n}
+extracredit = Extra Credit
+jumptocontent = Skip Navigation
+
+# Launch section
+launch-continue_assess = Resume
+launch-retake_assess = Retake
+launch-start_assess = Start
+launch-timewarning = This assessment has a time limit. Once you start the assessment, the timer will not pause for any reason. Are you sure you are ready to start?
+launch-resetmsg = Teachers: you can reset your attempts on this assessment if desired.
+launch-doreset = Reset
+launch-resetmsg_stored = Your progress and previous scores on this assessment are saved in this browser. You can clear them and start over.
+launch-resetconfirm = This will erase any saved progress and the history of previous scores for this assessment in this browser. Are you sure?
+launch-view_as_stu = Acting as student: {$name}
+launch-scorelist = Score List
+launch-itemanalysis = Item Analysis
+launch-gblinks = Gradebook Links
+launch-a11ywarn = If you are using a screenreader, you should turn on the drawing accessibility option, and set math entry to calculator-style.
+
+# Closed section
+closed-hidden = This assessment is not currently available.
+closed-notyet = This assessment is not yet available. It will be available {$sd} until {$ed}.
+closed-pastdue = This assessment was due {$ed}.
+closed-pasttime = The timelimit has expired on this assessment.
+closed-needprereq = You have not yet met the prerequisite requirements to work on this assessment
+closed-prereqreq = Prerequisite: {$str}.
+closed-no_attempts = You have used all your attempts at this assessment.
+closed-retakewait = This assessment requires a break between retakes. You can retake the assessment at: {$date}.
+closed-latepassn = 
+    { $n ->
+        [one] You have one LatePass available.
+        *[other] You have {$n} LatePasses available.
+    }
+closed-latepass_needed = 
+    { $n ->
+        [one] You can redeem one LatePass to reopen this assessment until {$date}
+        *[other] You can redeem {$n} LatePasses to reopen this assessment until {$date}
+    }
+closed-practice_no_latepass = This assessment is now open for un-graded practice.
+closed-practice_w_latepass = You can also open the assessment for un-graded practice.
+closed-will_block_latepass = If you do so, you will not be able to later use a LatePass.
+closed-confirm = Are you SURE you want to do this? If you do, you will not be able to later use a LatePass.
+closed-can_view_scored = You can review your scored assessment.
+closed-view_scored = View scored assessment
+closed-use_latepass = 
+    { $n ->
+        [one] Redeem LatePass
+        *[other] Redeem {$n} LatePasses
+    }
+closed-do_practice = Practice
+closed-unsubmitted_pastdue = You have an unsubmitted assessment attempt.
+closed-unsubmitted_overtime = You have an unsubmitted assessment attempt whose time limit has expired.
+closed-submit_now = Submit it now
+closed-exit = Exit
+closed-teacher_preview = This assessment is closed to students, but you can preview it.
+closed-teacher_preview_button = Student Preview
+closed-teacher_previewall_button = Teacher Preview
+
+# Due dialog
+duedialog-due = Due Date Reached
+duedialog-nowdue = This assessment is due now.
+duedialog-byq_unsubmitted = You have work that has not yet been submitted for grading.
+duedialog-bya_unsubmitted = This assessment attempt has not been submitted for grading.
+duedialog-submitnow = Submit for grading
+
+# Set list
+setlist-practice = This assessment is in un-graded practice mode.
+setlist-standalone = This assessment is in unrecorded practice mode. Your work will not be recorded into any gradebook, and will only be retained in your browser on this device.
+setlist-points_possible = {$pts} points possible.
+setlist-due_at = Due {$date}.
+setlist-originally_due = Originally due {$date}.
+setlist-latepass_used = 
+    { $n ->
+        [one] You used one LatePass.
+        *[other] You used {$n} LatePasses.
+    }
+setlist-extension = You were granted an extension.
+setlist-penalty = A penalty of {$p}% will be applied.
+setlist-penalty_after = A penalty of {$p}% will be applied after {$date}.
+setlist-penalty_interval = A penalty of {$p}% every {$hrs} hours is being applied for late work; a {$cur}% penalty currently applies.
+setlist-penalty_interval_after = A penalty of {$p}% every {$hrs} hours will be applied after {$date}.
+setlist-earlybonus = A bonus of {$p}% will be applied until {$date}.
+setlist-take = 
+    { $n ->
+        [one] You can take this assessment one time.
+        *[other] You can take this assessment {$n} times.
+    }
+setlist-take_more = 
+    { $n ->
+        [one] You can take this assessment one more time.
+        *[other] You can take this assessment {$n} more times.
+    }
+setlist-attempt_inprogress = You have an assessment attempt in progress.
+setlist-cur_attempt_n_of = You are working on attempt {$n} of {$nmax}.
+setlist-keep_highest_q = Best attempt on each question recorded as grade.
+setlist-keep_highest = Highest scored attempt recorded as grade.
+setlist-keep_average = Average score recorded as grade.
+setlist-keep_last = Last attempt recorded as grade.
+setlist-retake_penalty = A penalty of {$p}% will be applied on the next retake.
+setlist-time_expires = Your current assessment time limit expires at {$date}.
+setlist-time_expires_wgrace = Your current assessment time limit expires at {$date}, and the grace period ends {$grace}.
+setlist-time_expired = Your current assessment time limit expired at {$date}.
+setlist-time_grace_expires = Your current assessment time limit expired at {$date}. The grace period ends {$grace}.
+setlist-timelimit = Time limit: {$time}.
+setlist-timelimit_wgrace = Time limit: {$time}, with a grace period of {$grace}.
+setlist-timelimit_wgrace_penalty = Time limit: {$time}, with a grace period of {$grace} subject to a {$penalty}% penalty.
+setlist-timelimit_extend = Extended from the original {$time}.
+setlist-timelimit_restricted = Because of the upcoming due date, your time limit will expire at the due date, {$due}.
+setlist-timelimit_wgrace_restricted = Time limit: {$time}, with a grace period which expires at the due date, {$due}.
+setlist-timelimit_wgrace_restricted_penalty = Time limit: {$time}, with a grace period subject to a {$penalty}% penalty which expires at the due date, {$due}.
+setlist-timelimit_ext = You have been given a {$n} minute extension on the time limit
+setlist-timelimit_ext_used = You have used a {$n} minute timelimit extension
+setlist-excused = You have been excused from this assignment. It will not be counted in your grade.
+setlist-submitnote = Submit your unsubmitted attempt for scoring.
+setlist-submitretake = Submit your unsubmitted attempt for scoring and to be able to retake the assessment.
+setlist-latepass_needed = 
+    { $n ->
+        [one] You can redeem one LatePass to extend the due date to {$date}
+        *[other] You can redeem {$n} LatePasses to extend the due date to {$date}
+    }
+setlist-retakewait = 
+    { $n ->
+        [one] You must wait 1 hour between retakes
+        *[other] You must waitn {$n} hours between retakes
+    }
+    
+# Group
+group-isgroup = This is a group assessment.
+group-teacher_auto = This assessment allows students to select their own group members, up to {$n}.
+group-teacher_preset = This assessment uses groups that the instructor must create in advance.
+group-needpreset = You are not yet a member of a group. Contact your instructor to be added to a group.
+group-members = Group Members
+group-max = max {$n}
+group-remove = Remove
+group-add = Add to group:
+group-select = Select...
+group-addbutton = Add
+
+# Password
+password-requires = This assessment requires a password.
+password-label = Password:
+
+# Question info
+qinfo-tryn = Try {$n} of {$nmax}
+qinfo-regenn = Version {$n} of {$nmax}
+qinfo-tries_remaining = 
+    { $n ->
+        [one] 1 try on this question remaining
+        *[other] {$n} tries on this question remaining
+    }
+qinfo-tries_remaining_range = {$min} to {$max} tries remaining depending on the part - see Details
+qinfo-regens_remaining = 
+    { $n ->
+        [one] You can Get a Similar Question 1 more time
+        *[other] You can Get a Similar Question {$n} more times
+    }
+
+# Question
+question-submit = Submit Question
+question-checkans = Check Answer
+question-saveans = Save Answer
+question-next = Next Question
+question-submit_seqnext = Submit Part
+question-checkans_seqnext = Check Part Answer
+question-saveans_seqnext = Next Part
+question-submit_submitall = Submit All Parts
+question-checkans_submitall = Check All Parts
+question-saveans_submitall = Save All Parts
+question-withdrawn = This question was withdrawn by the instructor. You do not need to complete this question.
+question-jump_to_answer = Jump to Answer
+question-jump_warn = This will use up your remaining tries at this version of the question.
+question-showwork = Show work here by typing it or attaching a file or picture
+question-showwork_n = Work for question {$n}
+question-uploadwork = Show work here by attaching a file or picture
+question-prep-upload = Preparing upload...
+question-uploading = Uploading...
+question-intronext = To begin, navigate to a question using the selector or > Next button above.
+question-firstq = First Question
+
+# Drill
+drill-goal_time_maxcorrect = Do as many questions as possible in {$n} seconds.
+drill-goal_count_time = Complete {$n} questions as quickly as possible.
+drill-goal_count_correct_time = Complete {$n} questions correctly as quickly as possible.
+drill-goal_count_correct_attempts = Complete {$n} questions correctly with as few errors as possible.
+drill-goal_streak_time = Complete {$n} questions correctly in a row as quickly as possible.
+drill-goal_streak_attempts = Complete {$n} questions correctly in a row with as few errors as possible.
+drill-start = Start
+drill-incorrect_tryagain = Incorrect. Try again.
+drill-partial_tryagain = Partially incorrect. Try again.
+drill-correct_next = Correct. Try the next question.
+drill-incorrect_next = Incorrect, and out of tries. Try the next question.
+drill-partial_next = Partially incorrect, and out of tries. Try the next question.
+drill-outoftries = Out of tries. Review the answer below, then continue.
+drill-next = Next Question
+drill-complete = Nice work!
+drill-restart = Try Again
+drill-result_time_maxcorrect =
+    { $correct ->
+        [one] In {$n} seconds limit, 1 question correct.
+        *[other] In {$n} seconds limit, {$correct} questions correct.
+    }
+drill-result_count_time =
+    { $n ->
+        [one] Attempted 1 question in {$time} seconds.
+        *[other] Attempted {$n} questions in {$time} seconds.
+    }
+drill-result_count_correct_time =
+    { $n ->
+        [one] 1 question correct in {$time} seconds.
+        *[other] {$n} questions correct in {$time} seconds.
+    }
+drill-result_count_correct_attempts =
+    { $n ->
+        [one] 1 question correct in {$attempts} attempts.
+        *[other] {$n} questions correct in {$attempts} attempts.
+    }
+drill-result_streak_time =
+    { $n ->
+        [one] 1 question correct in a row in {$time} seconds.
+        *[other] {$n} questions correct in a row in {$time} seconds.
+    }
+drill-result_streak_attempts =
+    { $n ->
+        [one] 1 question correct in a row in {$attempts} attempts.
+        *[other] {$n} questions correct in a row in {$attempts} attempts.
+    }
+drill-progress_time_maxcorrect =
+    { $count ->
+        [one] Progress: 1 question correct.
+        *[other] Progress: {$count} questions correct.
+    }
+drill-progress_count_time = Progress: {$count} of {$n} questions attempted.
+drill-progress_count_correct = Progress: {$count} of {$n} questions answered correctly.
+drill-progress_streak = Progress: Streak of {$count} out of {$n} correct in a row.
+drill-best_correct = Personal best: {$n} correct
+drill-best_time = Personal best: {$n} seconds
+drill-best_attempts = Personal best: {$n} attempts
+drill-history_title = Drill Attempt History
+
+# Header
+header-score = Score: {$pts}/{$poss}
+header-practicescore = Practice score: {$pts}/{$poss}
+header-possible = 
+    { $n ->
+        [one] 1 point possible
+        *[other] {$n} points possible
+    }
+header-answered = Answered: {$n}/{$tot}
+header-drills_completed = Drills completed: {$n}/{$tot}
+header-assess_submit = Submit and End
+header-done = Done
+header-resources_header = Resources
+header-pts = 
+    { $n ->
+        [one] 1 pt
+        *[other] {$n} pts
+    }
+header-details = Details
+header-warn_unattempted = There appears to be unattempted questions. Are you sure you want to submit now?
+header-withdrawn = Question withdrawn
+header-use_mq = Use equation editor
+header-enable_mq = Enable equation editor
+header-disable_mq = Disable equation editor
+header-work_save = Save progress
+header-work_saved = Progress saved
+header-work_save_avail = Save progress button available
+header-work_saving = Saving...
+header-confirm_assess_submit = After submitting, you will not be able to change your answers on this version of the assessment. Are you ready to submit?
+header-confirm_assess_unattempted_submit = There appears to be unattempted questions. After submitting, you will not be able to change your answers on this version of the assessment. Are you ready to submit?
+header-confirm_assess_nowork_submit = You have not added any work. After submitting, you will not be able to add work on this version of the assessment. Are you ready to submit?
+header-preview_all = Instructor Preview of All Questions
+
+# Resource
+resource-sidebar = Open in a sidebar
+resource-newtab = Open in a new tab
+
+# Text
+text-hide = Hide text
+text-show = Show question text
+
+# Single-session claim overlay
+claim-lost-title = Assessment opened elsewhere
+claim-lost-body = This assessment attempt has been opened in another browser or session, so it can no longer be used here. Anything you entered here after that point was not saved.
+claim-offline-title = Connection lost
+claim-offline-body = Your connection to the server has been interrupted. The questions are hidden until it is restored. Please check your internet connection; this page will continue automatically once you are back online.
+
+# Errors
+error-error = Error
+error-invalid_password = The password you entered was invalid
+error-invalid_aid = Invalid assessment ID
+error-not_public = This assessment is not publicly accessible
+error-no_access = You must be a student, teacher, or tutor to access this assessment
+error-teacher_only = You must be a teacher to access this feature
+error-missing_param = Missing required parameter on API call
+error-not_avail = The assessment is not currently available
+error-not_ready = The assessment is not ready for this action
+error-not_practice = The assessment is no longer in practice mode. Go back and open the assessment again.
+error-timelimit_expired = Timelimit has expired
+error-timesup_submitting = Timelimit has expired. Submitting now.
+error-workafter_expired = Time for adding work after has expired
+error-workafter_submitting = Time for adding work after has expired. Saving now.
+error-out_of_regens = No more Get a Similar Question remain
+error-need_group = Cannot start the assessment until you have been added to a group
+error-out_of_attempts = You have used all your assessment attempts
+error-already_submitted = Submission rejected. You have submitted this assessment elsewhere since it was displayed here, so the question(s) you were trying to submit may be out of date.
+error-no_active_attempt = You do not have an active attempt
+error-no_session = Your login session expired. To continue you will need to log in again.
+error-lti_no_session = Your session expired. Please go back to your LMS and open the assignment again.
+error-fast_regen = Hey, how about slowing down and trying the problem before hitting Get a Similar Question? Wait 5 seconds before trying again.
+error-attempt_in_use = This assessment is already open in another browser or device with this account. Close it there, or wait a few minutes and try again.
+error-nochange = Your answers have not changed since your last submission.
+error-noserver = The site is not responding
+error-parseerror = Server sent an invalid response
+error-livepoll_wrongquestion = Submitted question is not the current question.
+error-livepoll_notopen = This question is not open for submissions.
+error-need_relaunch = Necessary information is missing. Please go back to your LMS and open the assignment again.
+error-ytnotready = YouTube is not ready yet. Please be patient for a few seconds.
+error-file_upload_error = Error uploading file
+error-file_toolarge = Error uploading file - too large. Must be under 15MB
+error-file_invalidtype = Error uploading file - invalid file type
+
+# Confirm
+confirm-ok = OK
+confirm-cancel = Cancel
+confirm-confirm = Confirm
+
+# Score result
+scoreresult-correct = Correct
+scoreresult-incorrect = Incorrect
+scoreresult-partial = Partially correct
+scoreresult-retry = Retry this question
+scoreresult-next = Next question
+scoreresult-retryq = You can retry this question below
+scoreresult-trysimilar = Get a similar question
+scoreresult-scorepts = 
+    { $poss ->
+        [one] {$pts} of {$poss} pt
+        *[other] {$pts} of {$poss} pts
+    }
+scoreresult-scorelast = Score on last try:
+scoreresult-submitted = Question submitted.
+scoreresult-see_details = See Details for more.
+scoreresult-manual_grade = This question contains parts that must be graded by your instructor. They will show a score of 0 until they are graded.
+scoreresult-jumptoincorrect = Jump to first changable incorrect part
+scoreresult-jumptoincorrectstart = Jump to start of first changable incorrect part
+scoreresult-jumptolast = Jump to after last submitted part
+scoreresult-allpartscorrect = All submitted parts correct.
+scoreresult-onepartincorrect = At least one scored part is incorrect.
+
+# Sequential Score results
+seqresult-incorrect = One or more answers were incorrect
+seqresult-continue = Continue working on this part
+seqresult-next = Continue to the next part
+
+# Summary
+summary-no_total = Your assessment has been submitted.
+summary-viewwork_work = You can view your work in the gradebook.
+summary-viewwork_work_after = You can view your work in the gradebook after the due date.
+summary-viewwork_immediately = You can view your work and scores in the gradebook.
+summary-viewwork_after_due = You can view your work and scores in the gradebook after the due date.
+summary-viewwork_work_scores_after = You can view your work in the gradebook, and scores after the due date.
+summary-viewwork_work_after_lp = You can view your work in the gradebook after the LatePass period.
+summary-viewwork_after_lp = You can view your work and scores in the gradebook after the LatePass period.
+summary-viewwork_never = { " " }
+summary-score = Score
+summary-practicescore = Practice Score
+summary-recordedscore = Recorded Score
+summary-use_override = Instructor grade override is recorded
+summary-scorepts = 
+    { $poss ->
+        [one] {$pts} of {$poss} pt
+        *[other] {$pts} of {$poss} pts
+    }
+summary-retake_penalty = {$n}% retake penalty applied
+summary-late_penalty = {$n}% late work penalty applied
+summary-scorelist = Score List
+summary-reshowquestions = Review Questions
+summary-new_excused = Based on your results in this assessment, the following assessments have been excused:
+
+# Score list
+scorelist-question = Question
+scorelist-score = Score
+scorelist-pts = 
+    { $poss ->
+        [one] {$pts} of {$poss} pt
+        *[other] {$pts} of {$poss} pts
+    }
+scorelist-unattempted = Unattempted
+
+# Category list
+catlist-category = Category
+catlist-score = Score
+catlist-pts = 
+    { $poss ->
+        [one] {$pts} of {$poss} pt
+        *[other] {$pts} of {$poss} pts
+    }
+
+# Previous attempts
+prev-previous_attempts = Previous Attempts
+prev-scored_attempts = Scored Attempts
+prev-all_attempts = All Attempts
+prev-date = Date
+prev-score = Score
+prev-viewingb = Review work in gradebook
+
+# Penalties
+penalties-applied = Penalties/bonus applied
+penalties-retry = Retry penalty
+penalties-regen = Assessment retake penalty
+penalties-trysimilar = Try Similar Question penalty
+penalties-late = Late work penalty
+penalties-early = Early work bonus
+penalties-overtime = Overtime penalty
+
+# Question details
+qdetails-question_details = Question Details
+qdetails-part = Part
+qdetails-lasttry = Results on last try:
+qdetails-score = Score
+qdetails-try = Tries Remaining
+qdetails-penalties = Penalties
+qdetails-category = Category
+qdetails-gbscore = Recorded score
+qdetails-bestpractice = Best practice score
+qdetails-lastscore = Score on last try
+qdetails-license = License
+qdetails-extracredit = This question is extra credit
+
+# Timer
+timer-hrs = 
+    { $n ->
+        [one] hr
+        *[other] hrs
+    }
+timer-min = 
+    { $n ->
+        [one] min
+        *[other] mins
+    }
+timer-overtime = Overtime
+timer-show = Show timelimit countdown
+timer-sr-remaining = { $time } remaining
+
+# Help
+helps-help = Question Help
+helps-message_instructor = Message instructor
+helps-post_to_forum = Post to forum
+helps-video = Video
+helps-read = Read
+helps-written_example = Written Example
+
+# Unload warnings
+unload-alert = Alert
+unload-unsubmitted_questions = You have entered answers that have not yet been submitted. Are you sure you want to leave?
+unload-unsubmitted_assessment = You have not submitted your assessment for grading yet. Don't forget to come back and do that.
+unload-unsubmitted_done_assessment = You have attempted every question, but have not submitted your assessment yet. Don't forget to come back and do that.
+unload-unsubmitted_work = You have unsubmitted work. If you leave now your work will be lost. Are you sure you want to leave?
+
+# Pages
+pages-next = Next Page
+
+# Print
+print-print_version = Print Ready Version
+print-print = Print
+print-hide_text = Hide Intro and Between-Question Text
+print-show_text = Show Intro and Between-Question Text
+print-hide_qs = Hide Questions
+print-show_qs = Show Questions
+
+# Video cued
+videocued-start = Play video
+videocued-continue = Continue video to {$title}
+videocued-skipto = Jump video to {$title}
+
+# Live poll
+livepoll-settings = LivePoll Settings
+livepoll-show_question_default = Show question on this screen when first selected
+livepoll-show_results_live_default = Show results as they come in on this screen
+livepoll-show_results_after = Show results on this screen after question is closed
+livepoll-show_answers_after = Show correct answers automatically after question is closed
+livepoll-use_timer = Use question timer
+livepoll-seconds = seconds
+livepoll-show_question = Show question on this screen
+livepoll-show_results = Show results
+livepoll-show_answers = Show correct answers
+livepoll-stucnt = 
+    { $n ->
+        [0] No students
+        [one] 1 student
+        *[other] {$n} students
+    }
+livepoll-open_input = Open student input
+livepoll-close_input = Close student input
+livepoll-new_version = Generate a similar question
+livepoll-waiting = Waiting for the instructor to start a question
+livepoll-numresults = 
+    { $n ->
+        [one] 1 result received
+        *[other] {$n} results received
+    }
+livepoll-answer = Answer
+livepoll-frequency = Frequency
+
+# LTI
+lti-more = More options
+lti-userprefs = User Preferences
+lti-msgs = 
+    { $n ->
+        [0] Messages
+        [one] Messages (1 new)
+        *[other] Messages ({$n} new)
+    }
+lti-forum = 
+    { $n ->
+        [0] Forum
+        [one] Forum (1 new)
+        *[other] Forum ({$n} new)
+    }
+lti-use_latepass = Redeem LatePass
+
+# Icons
+icons-retake = Reattempts
+icons-calendar = Date
+icons-retry = Retries
+icons-alert = Alert
+icons-info = Info
+icons-timer = Timer
+icons-lock = Lock
+icons-square-check = Check
+icons-group = Group
+icons-incorrect = Incorrect
+icons-correct = Correct
+icons-partial = Partially correct
+icons-dot = Dot
+icons-attempted = Attempted
+icons-partattempted = Partially attempted
+icons-unattempted = Unattempted
+icons-print = Print
+icons-left = Previous
+icons-right = Next
+icons-downarrow = Expand
+icons-file = File
+icons-close = Close
+icons-message = Message
+icons-forum = Forum
+icons-video = Video
+icons-eqned = Equation editor
+icons-eqnedoff = Equation editor disabled
+icons-more = More
+icons-clipboard = Clipboard
+icons-rubric = Rubric
+icons-none = 
+
+# Gradebook
+gradebook-detail_title = Review Assessment Attempts
+gradebook-started = Started
+gradebook-lastchange = Last Changed
+gradebook-time_onscreen = 
+    { $n ->
+        [one] Total time questions were on-screen
+        *[other] Total time questions were on-screen (all attempts)
+    }
+gradebook-time_on_version = Time spent on this version
+gradebook-due = Due Date
+gradebook-originally_due = Originally Due
+gradebook-make_exception = Make Exception
+gradebook-edit_exception = Edit Exception
+gradebook-attempt_n = Attempt {$n}
+gradebook-version_n = Version {$n}
+gradebook-scored_attempt = Scored attempt
+gradebook-practice_attempt = Practice attempt
+gradebook-submitted = Submitted
+gradebook-scored = scored
+gradebook-score = Score
+gradebook-not_started = Not started
+gradebook-not_submitted = Not submitted
+gradebook-best_on_question = Grade is calculated on the best version of each question
+gradebook-keep_best = Grade is calculated on the best assessment attempt
+gradebook-keep_avg = Grade is calculated on the average of all assessment attempts
+gradebook-keep_last = Grade is calculated on the last assessment attempt
+gradebook-full_credit_parts = Full credit all parts
+gradebook-full_manual_parts = Full credit all manually-graded parts
+gradebook-full_credit = Full credit
+gradebook-add_feedback = Add feedback
+gradebook-feedback = Feedback
+gradebook-feedback_for = Feedback for {$name}
+gradebook-general_feedback = General feedback
+gradebook-use_in_msg = Use in Message
+gradebook-msg_student = Message Student
+gradebook-clear_hdr = Delete confirmation
+gradebook-clear_all = Delete all attempts
+gradebook-clear_attempt = Delete this attempt
+gradebook-clear_qwork = Delete work on question
+gradebook-question_id = Question ID
+gradebook-seed = Seed
+gradebook-msg_owner = Message owner to report problems
+gradebook-had_help = Had help available
+gradebook-save = Save Changes
+gradebook-savenext = Save and Next Student
+gradebook-return = Return to Gradebook
+gradebook-gb_score = Score in Gradebook
+gradebook-override = Override score
+gradebook-overridden = Overridden by teacher
+gradebook-assess_excused = This assessment has been excused.
+gradebook-multi_ip = This student accessed this assessment from more than one IP address, which could be a sign of the assessment being shared. It can also happen innocently, such as when switching between wifi and mobile data.
+gradebook-multi_ip_blocked = { $n } attempt(s) to open it from another session were blocked.
+gradebook-unexcuse = Unexcuse
+gradebook-view_as_stu = View as student
+gradebook-print = Print version
+gradebook-filters = Filters and Options
+gradebook-hide = Hide
+gradebook-hide_perfect = Score = 100% (before penalties)
+gradebook-hide_100 = Score ≥ 100% (after penalties)
+gradebook-hide_nonzero = 0 < score < 100% (before penalties)
+gradebook-hide_zero = Score = 0
+gradebook-hide_fb = Questions with Feedback
+gradebook-hide_nowork = Questions without Work
+gradebook-hide_unans = Unanswered questions
+gradebook-quick_grade = Quick grade
+gradebook-saving = Saving...
+gradebook-saved = Saved
+gradebook-save_fail = Error saving
+gradebook-clear_completely_msg = Delete all student attempts, as if the student never started the assessment. If the student takes the assessment, they will get new versions of all questions.
+gradebook-clear_all_work_msg = Delete all student work, but retain the most recent question versions.
+gradebook-clear_attempt_regen_msg = Delete this assessment attempt completely. If the student retakes the assessment, they will get new versions of all questions.
+gradebook-clear_attempt_msg = Delete work on this attempt. Student will be able to redo this attempt with the same question versions.
+gradebook-clear_qver_regen_msg = Delete this question version entirely.
+gradebook-clear_qver_regen_msg2 = Delete student work on this question version, and generate a new version of the question.
+gradebook-clear_qver_msg = Delete student work on this question version, but keep the version.
+gradebook-clear_warning = WARNING: This action will delete student data and CAN NOT be undone.
+gradebook-unsaved_warn = Warning: You have unsaved score or feedback changes. If you change versions now, your changes will be discarded.
+gradebook-unsubmitted = This assessment attempt has not been submitted for grading.
+gradebook-show_tries = Show all tries
+gradebook-show_penalties = Show applied penalties
+gradebook-show_autosaves = Show autosaves
+gradebook-all_tries = All Tries
+gradebook-part_n = Part {$n}
+gradebook-try_n = Try {$n}
+gradebook-autosaves = Autosaves
+gradebook-autosave_info = Autosaves have been entered by the student but not submitted for grading, so are not included in the scoring.
+gradebook-autosave_byassess = Autosaves will be scored when the assessment attempt is submitted for scoring.
+gradebook-has_autosaves = This student has autosaved answers that have not been submitted for scoring.
+gradebook-score_autosaves = Score autosaves now
+gradebook-view_edit = View/Edit Question
+gradebook-show_all_ans = Show All Answers
+gradebook-show_all_work = Show All Work
+gradebook-no_versions = No assessment attempts available to view yet
+gradebook-minutes = minutes
+gradebook-avail_never = Grade is currently hidden by the teacher.
+gradebook-avail_manual = Grade is currently hidden by the teacher.
+gradebook-avail_after_take = Will show after you submit an assessment attempt.
+gradebook-avail_after_due = Will show after the due date.
+gradebook-avail_after_lp = Will show after the LatePass period.
+gradebook-latepass_blocked_practice = Use of a LatePass is currently blocked because the student viewed the assessment in practice mode.
+gradebook-latepass_blocked_gb = Use of a LatePass is currently blocked because the student viewed the assessment answers in the gradebook.
+gradebook-latepass_blocked_lpcutoff = Use of a LatePass is currently blocked because it is past the LatePass cutoff date.
+gradebook-latepass_blocked_courseend = Use of a LatePass is currently blocked because it is past the course end date.
+gradebook-latepass_blocked_pastdue = Use of a LatePass is currently blocked because it is past the due date, and LatePasses are set to only allow use before.
+gradebook-latepass_blocked_toolate = Use of a LatePass is currently blocked because it is too far past the due date to be reopened using the allowed number of LatePasses.
+gradebook-latepass_blocked_toofew = Use of a LatePass is currently blocked because the student does not have enough LatePasses.
+gradebook-clear_latepass_block = Clear Block
+gradebook-showwork = View Work
+gradebook-hidework = Hide Work
+gradebook-nowork = No Work Added
+gradebook-workon = ShowWork Enabled
+gradebook-show_excused = Show Auto-Excused
+gradebook-hide_excused = Hide Auto-Excused
+gradebook-excused_list = Based on the results of this assessment, the following assessments have been excused:
+gradebook-show_endmsg = Show End Message
+gradebook-hide_endmsg = Hide End Message
+gradebook-has_timeext = Has a {$n} minute time limit extension available
+gradebook-used_timeext = Used a {$n} minute time limit extension
+gradebook-attemptext = Exception given for {$n} additional versions
+gradebook-preview_files = Preview All Files
+gradebook-introtexts = Intro and between-question text
+gradebook-floating_scoreboxes = Floating Scoreboxes
+gradebook-sidebyside = Side-by-Side
+gradebook-no_edit = You are in the gradebook. You cannot edit answers or submit questions from here.
+gradebook-activitylog = Activity Log
+gradebook-nextq = Next Question
+gradebook-prevq = Previous Question
+gradebook-oneatatime = One at a time
+gradebook-a11yalt = Accessible alternative
+gradebook-set_as_last = Move to Last
+gradebook-setaslast_warn = This will move this attempt to be the last attempt, making it the scored attempt
+gradebook-manualstatus0 = Grade has not been released to the student
+gradebook-manualbutton0 = Release grade
+gradebook-manualstatus1 = Grade has been released to the student
+gradebook-manualbutton1 = Un-Release grade
+gradebook-release_on_save = Release grade to student on Save
+gradebook-attempt_score = Score on this attempt
+gradebook-scoredirty = Score does not reflect unsaved changes
+
+# Work
+work-add = Add Work
+work-hide = Hide work entry
+work-noquestions = No questions require work
+work-save = Save Work
+work-duein = Work must be submitted by {$date}
+work-save_continue = Save Work and Continue
+work-add_prev = You can still show or attach work for the previous attempt
+work-remove = Are you sure you want to remove this file?
+work-all = Add work here for all questions
+work-gbtitle = Work
+
+# Regions
+regions-questions = Questions and text
+regions-q_and_vid = Video and questions
+regions-pagenav = Page navigation
+regions-qnav = Question navigation
+regions-qvidnav = Video and question navigation
+regions-aheader = Assessment info
+
+# Links
+links-settings = Settings
+links-questions = Questions
+
+# LatePass reasons
+latepass-reason0 = LatePasses are not enabled.
+latepass-reason2 = LatePasses cannot be used because it is past the LatePass cutoff time.
+latepass-reason3 = LatePasses cannot be used because it is past the course end date.
+latepass-reason4 = LatePasses cannot be used because it is past assessment end date, and LatePasses must be used before that.
+latepass-reason5 = LatePasses cannot be used because it is too far past the due date for the allowed number to LatePasses to reopen it.
+latepass-reason6 = LatePasses cannot be used because you do not have enough LatePasses to reopen this assesssment.
+latepass-reason7 = LatePasses cannot be used because you have opened this assessment in Practice Mode, and that blocks use of LatePasses.
+latepass-reason8 = LatePasses cannot be used because you have reviewed this assessment in the Gradebook, and that blocks use of LatePasses.
+latepass-reason9 = LatePasses cannot be used because you are out of attempts.
 latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`,(sg=new sm(`en`)).addResource(new mh(og)),e(`t`,cg=d7({bundles:[sg]})),(lg=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2))!==`en`&&f7(lg)}}});

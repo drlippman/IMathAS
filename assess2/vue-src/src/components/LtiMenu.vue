@@ -17,7 +17,7 @@
 <script>
 import Icons from '@/components/widgets/Icons.vue';
 import MenuButton from '@/components/widgets/MenuButton.vue';
-import { store } from '@/basicstore';
+import { store, actions } from '@/basicstore';
 
 /*
  Dropdown menu for LTI users
@@ -77,8 +77,16 @@ export default {
       if (store.assessInfo.can_use_latepass) {
         out.push({
           label: this.$t('lti-use_latepass'),
-          link: store.APIbase + '../course/redeemlatepass.php?cid=' + store.cid + '&aid=' + store.aid,
-          target: '_self'
+          onclick: () => {
+            window.redeemLatePassCallback = () => {
+              actions.submitAutosave(true, true);
+            };
+            window.GB_show(
+              this.$t('lti-use_latepass'),
+              store.APIbase + '../course/redeemlatepass.php?cid=' + store.cid + '&aid=' + store.aid + '&embed=true',
+              600, 'auto'
+            );
+          }
         });
       }
       return out;

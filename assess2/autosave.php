@@ -126,51 +126,53 @@ if (!$assess_record->hasUnsubmittedAttempt()) {
   exit;
 }
 
-list($qids,$toloadqids) = $assess_record->getQuestionIds(array_keys($qns));
-
-// load question settings and code
-$assess_info->loadQuestionSettings($toloadqids, false, false);
-
-// If in practice, now we overwrite settings
-if ($in_practice) {
-  $assess_info->overridePracticeSettings();
-}
-
-// Verify confirmation values (to ensure it hasn't been submitted since)
-if (!$assess_record->checkVerification($verification)) {
-  // grab question settings data with HTML to update front-end
-  $assess_info->loadQuestionSettings($toloadqids, true, false);
-  $showscores = $assess_info->showScoresDuring();
-  $assessInfoOut['questions'] = array();
-  foreach ($qns as $qn=>$parts) {
-    $assessInfoOut['questions'][$qn] = $assess_record->getQuestionObject($qn, $showscores, true, true);
-  }
-  $assessInfoOut['error'] = "already_submitted";
-  echo json_encode($assessInfoOut, JSON_INVALID_UTF8_IGNORE);
-  exit;
-}
-
-// autosave the requested parts
 $err = '';
-foreach ($qns as $qn=>$parts) {
-  if (!isset($timeactive[$qn])) {
-    $timeactive[$qn] = 0;
+if (!empty($qns)) {
+  list($qids,$toloadqids) = $assess_record->getQuestionIds(array_keys($qns));
+
+  // load question settings and code
+  $assess_info->loadQuestionSettings($toloadqids, false, false);
+
+  // If in practice, now we overwrite settings
+  if ($in_practice) {
+    $assess_info->overridePracticeSettings();
   }
-  if ($qn !== 'gen') {
-    $ok_to_save = $assess_record->isSubmissionAllowed($qn, $qids[$qn], $parts);
-    foreach ($parts as $part) {
-      if ($ok_to_save === true || !empty($ok_to_save[$part])) {
-        $res = $assess_record->setAutoSave($now, $timeactive[$qn], $qn, $part);
-        if ($res !== '') {
-          $err = $res;  
+
+  // Verify confirmation values (to ensure it hasn't been submitted since)
+  if (!$assess_record->checkVerification($verification)) {
+    // grab question settings data with HTML to update front-end
+    $assess_info->loadQuestionSettings($toloadqids, true, false);
+    $showscores = $assess_info->showScoresDuring();
+    $assessInfoOut['questions'] = array();
+    foreach ($qns as $qn=>$parts) {
+      $assessInfoOut['questions'][$qn] = $assess_record->getQuestionObject($qn, $showscores, true, true);
+    }
+    $assessInfoOut['error'] = "already_submitted";
+    echo json_encode($assessInfoOut, JSON_INVALID_UTF8_IGNORE);
+    exit;
+  }
+
+  // autosave the requested parts
+  foreach ($qns as $qn=>$parts) {
+    if (!isset($timeactive[$qn])) {
+      $timeactive[$qn] = 0;
+    }
+    if ($qn !== 'gen') {
+      $ok_to_save = $assess_record->isSubmissionAllowed($qn, $qids[$qn], $parts);
+      foreach ($parts as $part) {
+        if ($ok_to_save === true || !empty($ok_to_save[$part])) {
+          $res = $assess_record->setAutoSave($now, $timeactive[$qn], $qn, $part);
+          if ($res !== '') {
+            $err = $res;  
+          }
         }
       }
     }
-  }
-  if (isset($_POST['sw' . $qn])) {  //autosaving work
-    $res = $assess_record->setAutoSave($now, $timeactive[$qn], $qn, 'work');
-    if ($res !== '') {
-      $err = $res;  
+    if (isset($_POST['sw' . $qn])) {  //autosaving work
+      $res = $assess_record->setAutoSave($now, $timeactive[$qn], $qn, 'work');
+      if ($res !== '') {
+        $err = $res;  
+      }
     }
   }
 }
@@ -182,8 +184,13 @@ $assess_record->saveRecordIfNeeded();
 $assess_info->loadLTIMsgPosts($userid, $canViewAll);
 
 $include_from_assess_info = array(
-    'lti_showmsg', 'lti_msgcnt', 'lti_forumcnt', 'enddate'
+    'lti_showmsg', 'lti_msgcnt', 'lti_forumcnt', 'enddate', 'enddate_in'
 );
+if (!empty($_POST['reload_latepassdata'])) {
+  $include_from_assess_info = array_merge($include_from_assess_info, [
+    'original_enddate', 'extended_with', 'can_use_latepass', 'latepasses_avail', 'latepass_extendto'
+  ]);
+}
 $out = $assess_info->extractSettings($include_from_assess_info);
 
 // if error above, include it
@@ -194,7 +201,10 @@ if ($err !== '') {
 //output JSON object
 $out['autosave'] = 'done';
 if ($assess_record->hasActiveAttempt() && $assess_info->getSetting('timelimit') > 0) {
-    $out['timelimit_expiresin'] = $assess_record->getTimeLimitExpires() - $now;
-    $out['timelimit_gracein'] = max($assess_record->getTimeLimitGrace() - $now, 0);
+    $out['timelimit_expires'] = $assess_record->getTimeLimitExpires();
+    $out['timelimit_expiresin'] = $out['timelimit_expires'] - $now;
+    $out['timelimit_grace'] = $assess_record->getTimeLimitGrace();
+    $out['timelimit_gracein'] = max($out['timelimit_grace'] - $now, 0);
 }
+prepDateDisp($out);
 echo json_encode($out);

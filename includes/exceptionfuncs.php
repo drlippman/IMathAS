@@ -85,12 +85,12 @@ class ExceptionFuncs {
 	}
 
 	//determine time limit status of an assessment:
-	// returns: noissue, started, expired
-	public function getTimelimitStatus($aid, $ver) {
+	// returns: noissue, started, started_restricted, expired, outofattempts
+	public function getTimelimitStatus($aid, $ver, $enddate = 0) {
 		global $DBH;
         $now = time();
 		if ($ver > 1) {
-			$query = 'SELECT iar.timelimitexp,iar.status,ia.timelimit FROM imas_assessment_records AS iar ';
+			$query = 'SELECT iar.timelimitexp,iar.status,iar.scoreddata,ia.timelimit,ia.overtime_grace FROM imas_assessment_records AS iar ';
 			$query .= 'JOIN imas_assessments AS ia ON iar.assessmentid=ia.id ';
 			$query .= 'WHERE iar.userid=? AND ia.id=?';
 			$stm = $DBH->prepare($query);
@@ -106,6 +106,28 @@ class ExceptionFuncs {
 				} else if ($row['timelimitexp'] > 0 && $now > $row['timelimitexp']) {
 					return 'expired';
 				} else {
+					if ($enddate > 0) {
+						if ($row['timelimitexp'] > 0) {
+							if ($row['timelimitexp'] > $enddate) {
+								return 'started_restricted';
+							}
+						} else if (!empty($row['scoreddata'])) {
+							$sdata = json_decode(gzuncompress($row['scoreddata']), true);
+							if (!empty($sdata['assess_versions'])) {
+								$lastver = $sdata['assess_versions'][count($sdata['assess_versions']) - 1];
+								if (!empty($lastver['timelimit_end'])) {
+									$tlend = $lastver['timelimit_end'];
+									if ($row['timelimit'] > 0 && $row['overtime_grace'] > 0 && empty($lastver['nograce'])) {
+										$tlmult = $GLOBALS['studentinfo']['timelimitmult'] ?? 1;
+										$tlend += $row['overtime_grace'] * $tlmult;
+									}
+									if ($tlend > $enddate && $now < $tlend) {
+										return 'started_restricted';
+									}
+								}
+							}
+						}
+					}
 					return 'started';
 				}
 			}
@@ -123,6 +145,8 @@ class ExceptionFuncs {
 					return 'noissue';
 				} else if ($now - $row['starttime'] > abs($row['timelimit'])) {
 					return 'expired';
+				} else if ($enddate > 0 && $row['starttime'] + abs($row['timelimit']) * ($GLOBALS['studentinfo']['timelimitmult'] ?? 1) > $enddate) {
+					return 'started_restricted';
 				} else {
 					return 'started';
 				}
