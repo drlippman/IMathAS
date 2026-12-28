@@ -43,7 +43,7 @@ class Sanitize
 	];
 
 	private static $whitelistedNonlocalExtensions = [
-		'.htm', '.html', '.js', '.xml', '.xhtml', '.py', '.java'
+		'.htm', '.html', '.js', '.xml', '.xhtml', '.py', '.java', '.css'
 	];
 
 	/**
