@@ -349,6 +349,7 @@ error-noserver = The site is not responding
 error-parseerror = Server sent an invalid response
 error-livepoll_wrongquestion = Submitted question is not the current question.
 error-livepoll_notopen = This question is not open for submissions.
+error-livepoll_communication = Unable to connect to the livepoll server
 error-need_relaunch = Necessary information is missing. Please go back to your LMS and open the assignment again.
 error-ytnotready = YouTube is not ready yet. Please be patient for a few seconds.
 error-file_upload_error = Error uploading file

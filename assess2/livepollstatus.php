@@ -218,7 +218,14 @@ if ($newQuestion !== $livepollStatus['curquestion'] ||
   $result = file_get_contents('https://'.$CFG['GEN']['livepollserver'].':'.$port.'/stopq?' . $qs);
 
   if ($result !== 'success') {
-    echo '{"error": "'.Sanitize::encodeStringForDisplay($result).'"}';
+    if ($myrights == 100) {
+      $error = error_get_last();
+      echo '{"error": "'.Sanitize::encodeStringForDisplay($result) . ';' .
+        Sanitize::encodeStringForDisplay($error['message']) . 
+        '"}';
+    } else {
+      echo '{"error": "livepoll_communication"}';
+    }
     exit;
   }
 } else {
