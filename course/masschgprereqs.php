@@ -22,6 +22,7 @@ if (isset($_POST['reqscoreshowtype'])) {
             $reqscoretype = 0;
             $reqscorejson = '';
         } else {
+            $reqscorejson = ''; // stays blank if every score is 0 or blank
             $reqscorearr = [];
             foreach ($_POST['reqscoreaid'][$aid] as $k=>$v) {
                 if (!empty($_POST['reqscore'][$aid][$k])) {
