@@ -61,16 +61,24 @@ class JWT
                     throw new DomainException('"kid" empty, unable to lookup correct key');
                 }
             }
-            if ($key===null && isset($payload->auth)) {
-							global $DBH;
-            	$stm = $DBH->prepare("SELECT password FROM imas_users WHERE SID=:SID");
-            	$stm->execute(array(':SID'=>$payload->auth));
-		          $key = $stm->fetchColumn(0);
-            } else if ($key===null && isset($payload->uid)) {
-							global $DBH;
-            	$stm = $DBH->prepare("SELECT password FROM imas_users WHERE id=:uid");
-            	$stm->execute(array(':uid'=>$payload->uid));
-		          $key = $stm->fetchColumn(0);
+            if ($key===null) {
+                if (isset($payload->auth) && isset($payload->uid)) {
+                    throw new UnexpectedValueException('Invalid token parameters');
+                }
+                if (isset($payload->auth)) {
+                    global $DBH;
+                    $stm = $DBH->prepare("SELECT password FROM imas_users WHERE SID=:SID");
+                    $stm->execute(array(':SID'=>$payload->auth));
+                    $key = $stm->fetchColumn(0);
+                } else if (isset($payload->uid)) {
+                    global $DBH;
+                    $stm = $DBH->prepare("SELECT password FROM imas_users WHERE id=:uid");
+                    $stm->execute(array(':uid'=>$payload->uid));
+                    $key = $stm->fetchColumn(0);
+                }
+                if (!is_string($key) || $key === '' || $key === 'pass') {
+                    throw new UnexpectedValueException('Signature verification failed');
+                }
             }
             if (!JWT::verify("$headb64.$bodyb64", $sig, $key, $header->alg)) {
                 throw new UnexpectedValueException('Signature verification failed');
@@ -168,7 +176,10 @@ class JWT
                 }
             case 'hash_hmac':
             default:
-                return $signature === hash_hmac($algo, $msg, $key, true);
+                if (!is_string($key) || $key === '') {
+                    return false;
+                }
+                return hash_equals(hash_hmac($algo, $msg, $key, true), $signature);
         }
     }
 

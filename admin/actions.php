@@ -64,8 +64,9 @@ switch($_POST['action']) {
 			echo _('Error');
 			exit;
 		}
-		if ($_POST['newrights']>$myrights) {
-			$_POST['newrights'] = $myrights;
+		$_POST['newrights'] = max(0, intval($_POST['newrights'] ?? 0));
+		if ($_POST['newrights'] > (int)$myrights) {
+			$_POST['newrights'] = (int)$myrights;
 		}
 		$uid = Sanitize::onlyInt($_GET['id'] ?? 0);
 		$stm = $DBH->prepare("SELECT rights,groupid,jsondata,SID,FirstName,LastName,email,specialrights,mfa FROM imas_users WHERE id=:id");
@@ -113,8 +114,8 @@ switch($_POST['action']) {
 		}
 		$hashpw = password_hash($_POST['newpassword'], PASSWORD_DEFAULT);
 		
-		if ($_POST['newrights']>$myrights) { //checked above, but do it again
-			$_POST['newrights'] = $myrights;
+		if ($_POST['newrights'] > (int)$myrights) { //checked above, but do it again
+			$_POST['newrights'] = (int)$myrights;
 		}
 
 		$arr = array(':rights'=>$_POST['newrights'], ':specialrights'=>$specialrights, ':id'=>$uid,
@@ -422,8 +423,9 @@ switch($_POST['action']) {
 		break;
 	case "newadmin":
 		if ($myrights < 75 && ($myspecialrights&16)!=16 && ($myspecialrights&32)!=32) { echo _("You don't have the authority for this action"); break;}
-		if ($_POST['newrights']>$myrights) {
-			$_POST['newrights'] = $myrights;
+		$_POST['newrights'] = max(0, intval($_POST['newrights'] ?? 0));
+		if ($_POST['newrights'] > (int)$myrights) {
+			$_POST['newrights'] = (int)$myrights;
 		}
 		if (!isset($_POST['challenge']) || $_POST['challenge'] !== $_SESSION['secchallenge']) {
 			echo _('Error');

@@ -10,6 +10,10 @@ if (empty($cid) || (!isset($teacherid) && !isset($tutorid) && !isset($studentid)
 $stm = $DBH->prepare("SELECT password FROM imas_users WHERE id=:uid");
 $stm->execute(array(':uid'=>$userid));
 $key = $stm->fetchColumn(0);
+if (!is_string($key) || $key === '' || $key === 'pass') {
+	echo _('Calendar feed is not available for accounts without a password.');
+	exit;
+}
 if (isset($_POST['textitemstype'])) {
 	//this is the AJAX callback to update the feed link
 	$payload = array('uid'=>$userid, 'cid'=>$cid);

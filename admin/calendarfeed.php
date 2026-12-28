@@ -15,7 +15,7 @@ try {
 	echo "Error:", $e->getMessage();
 	exit;
 }
-if (!isset($JWTsess->uid) || !isset($JWTsess->cid)) {
+if (isset($JWTsess->auth) || !isset($JWTsess->uid) || !isset($JWTsess->cid)) {
 	echo 'Invalid token parameters';
 	exit;
 }
