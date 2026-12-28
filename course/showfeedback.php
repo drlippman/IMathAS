@@ -20,7 +20,7 @@ $showlink = Sanitize::onlyInt($_GET['link'] ?? 0);
 $now = time();
 
 if ($type=='A') {
-	$query = "SELECT ia.name,ia.id,ias.feedback FROM imas_assessment_sessions AS ias ";
+	$query = "SELECT ia.name,ia.id,ias.feedback,ias.userid FROM imas_assessment_sessions AS ias ";
 	$query .= "JOIN imas_assessments AS ia ON ia.id=ias.assessmentid ";
 	$query .= "WHERE ias.id=? AND ia.courseid=? ";
 	$qarr = array($id, $cid);
@@ -31,10 +31,17 @@ if ($type=='A') {
 	$stm = $DBH->prepare($query);
 	$stm->execute($qarr);
 
-	list($aname, $aid,$origfeedback) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null];
+	list($aname, $aid, $origfeedback, $fbuid) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null];
 	if ($aname === false || $aname === null) {
 		echo 'Invalid aid';
 		exit;
+	}
+	if (isset($tutorid)) {
+		require_once "../includes/checkdata.php";
+		if (!tutor_can_access_user($fbuid, $cid)) {
+			echo 'Not authorized to view this student';
+			exit;
+		}
 	}
 
 	if (isset($studentid)) {
@@ -65,6 +72,12 @@ if ($type=='A') {
 	$uid = Sanitize::onlyInt($_GET['uid'] ?? 0);
 	if (isset($studentid)) {
 		$uid = $userid;
+	} else if (isset($tutorid)) {
+		require_once "../includes/checkdata.php";
+		if (!tutor_can_access_user($uid, $cid)) {
+			echo 'Not authorized to view this student';
+			exit;
+		}
 	}
 	$query = "SELECT ia.name,ia.submitby,ia.deffeedbacktext,iar.scoreddata FROM imas_assessment_records AS iar ";
 	$query .= "JOIN imas_assessments AS ia ON ia.id=iar.assessmentid ";
@@ -138,10 +151,10 @@ if ($type=='A') {
 	}
 } else if ($type=='O' || $type=='E') {
 	if ($type=='O') {
-		$query = "SELECT igi.name,igi.id,ig.feedback FROM imas_gbitems AS igi ";
+		$query = "SELECT igi.name,igi.id,ig.feedback,ig.userid FROM imas_gbitems AS igi ";
 		$query .= "JOIN imas_grades AS ig ON igi.id=ig.gradetypeid AND ig.gradetype='offline' ";
 	} else if ($type=='E') {
-		$query = "SELECT igi.name,igi.id,ig.feedback FROM imas_linkedtext AS igi ";
+		$query = "SELECT igi.name,igi.id,ig.feedback,ig.userid FROM imas_linkedtext AS igi ";
 		$query .= "JOIN imas_grades AS ig ON igi.id=ig.gradetypeid AND ig.gradetype='exttool' ";
 	}
 	$query .= "WHERE ig.id=? AND igi.courseid=? ";
@@ -153,10 +166,17 @@ if ($type=='A') {
 	$stm = $DBH->prepare($query);
 	$stm->execute($qarr);
 
-	list($aname, $typeid, $feedback) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null];
+	list($aname, $typeid, $feedback, $fbuid) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null];
 	if ($aname === false || $aname === null) {
 		echo 'Invalid aid';
 		exit;
+	}
+	if (isset($tutorid)) {
+		require_once "../includes/checkdata.php";
+		if (!tutor_can_access_user($fbuid, $cid)) {
+			echo 'Not authorized to view this student';
+			exit;
+		}
 	}
 
 	if (isset($studentid)) {

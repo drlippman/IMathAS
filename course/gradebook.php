@@ -128,11 +128,17 @@ if ($canviewall) {
 
 if ($canviewall && !empty($_GET['stu'])) {
 	$stu = Sanitize::onlyInt($_GET['stu']);
-	if (!empty($_POST)) { 
-		$stm = $DBH->prepare("SELECT userid FROM imas_students WHERE userid=? AND courseid=?");
-		$stm->execute([$stu, $cid]);
-		$stu = $stm->fetchColumn(0);
-		if ($stu === false) {
+	$stm = $DBH->prepare("SELECT userid,section FROM imas_students WHERE userid=? AND courseid=?");
+	$stm->execute([$stu, $cid]);
+	$sturow = $stm->fetch(PDO::FETCH_ASSOC);
+	if ($sturow === false) {
+		exit;
+	}
+	$stu = $sturow['userid'];
+	if ($istutor) {
+		require_once "../includes/checkdata.php";
+		if (!tutor_can_access_user($stu, $cid, $sturow['section'])) {
+			echo "You are not authorized to view this student";
 			exit;
 		}
 	}
