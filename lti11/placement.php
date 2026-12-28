@@ -25,7 +25,7 @@ function lti11_resolve_target(int $userid): array {
     //    If a course connection already exists for this context, enroll the instructor there;
     //    otherwise leave it unlinked so ltihome.php prompts for a course connection (matching LTI 1.3).
     if ($mode === 'selection') {
-        if ($ltirole !== 'instructor') {
+        if ($ltirole !== 'instructor' || !lti11_user_can_teach($userid)) {
             lti11_report_error(_('You are not authorized to select content.'));
         }
         return [
@@ -36,7 +36,7 @@ function lti11_resolve_target(int $userid): array {
 
     // 2. Folder launch (custom_open_folder=<cid>-<folderid>)
     if ($mode === 'open_folder') {
-        return lti11_resolve_open_folder($orglike, $contextid, $ltirole);
+        return lti11_resolve_open_folder($userid, $orglike, $contextid, $ltirole);
     }
 
     // 3. Assessment placement (custom_place_aid=<aid>) or bare launch:
@@ -66,7 +66,7 @@ function lti11_resolve_target(int $userid): array {
     }
 
     // Bare launch with no existing placement
-    if ($ltirole !== 'instructor') {
+    if ($ltirole !== 'instructor' || !lti11_user_can_teach($userid)) {
         lti11_report_error(_('This placement is not yet set up'));
     }
     return [
@@ -108,6 +108,7 @@ function lti11_verify_course_access(int $cid, string $ltirole): void {
  * whole-course (folderid 0) link before the LMS course is linked.
  */
 function lti11_resolve_open_folder(
+    int $userid,
     string $orglike,
     string $contextid,
     string $ltirole
@@ -130,7 +131,7 @@ function lti11_resolve_open_folder(
     $courselinkcid = $stm->fetchColumn(0);
 
     if ($courselinkcid === false) {
-        if ($ltirole !== 'instructor') {
+        if ($ltirole !== 'instructor' || !lti11_user_can_teach($userid)) {
             lti11_report_error(_('Course connection not established yet.  Notify your instructor they need to click this link to set it up.'));
         }
         if ($folderid !== '0') {
@@ -220,7 +221,7 @@ function lti11_resolve_place_aid(
         if ($aidsourcecid <= 0) {
             lti11_report_error(_('The originally linked assignment does not appear to exist anymore.') . " (Debug info: 2a-$placeaid)");
         }
-        if ($ltirole !== 'instructor') {
+        if ($ltirole !== 'instructor' || !lti11_user_can_teach($userid)) {
             lti11_report_error(_('Course link not established yet.  Notify your instructor they need to click this assignment to set it up.'));
         }
         list($destcid, $copiedfromcid) = lti11_connect_course_for_aid($userid, $placeaid, $aidsourcecid);

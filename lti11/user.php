@@ -54,14 +54,15 @@ function lti11_resolve_user_from_launch(
     $query = "SELECT lti.userid,iu.FirstName,iu.LastName,iu.email,lti.id FROM imas_ltiusers AS lti ";
     $query .= "LEFT JOIN imas_users AS iu ON lti.userid=iu.id ";
     $query .= "WHERE lti.org LIKE :org AND lti.ltiuserid=:ltiuserid ";
-    if ($ltirole !== 'learner') {
-        // Instructors must be linked to a teacher-level IMathAS account
-        $query .= "AND iu.rights>19 ";
-    }
     // If multiple accounts exist, prefer ones whose imas_users row still exists (MySQL sorts
-    // NULLs first, so a stale link would otherwise always win), then student account first
-    // (for learners), then earliest record
-    $query .= "ORDER BY (iu.id IS NULL), iu.rights, lti.id";
+    // NULLs first, so a stale link would otherwise always win). For instructor launches, prefer
+    // teacher-level accounts (rights > 19) without excluding student-level tutor accounts;
+    // for learners, prefer student account first; then earliest record.
+    if ($ltirole !== 'learner') {
+        $query .= "ORDER BY (iu.id IS NULL), (iu.rights > 19) DESC, iu.rights, lti.id";
+    } else {
+        $query .= "ORDER BY (iu.id IS NULL), iu.rights, lti.id";
+    }
     $stm = $DBH->prepare($query);
     $stm->execute(array(':org' => $orglike, ':ltiuserid' => $ltiuserid));
     $userrow = $stm->fetch(PDO::FETCH_ASSOC);

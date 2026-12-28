@@ -231,16 +231,23 @@ if (!empty($_POST['tzname']) && is_string($_POST['tzname'])) {
 // log lastaccess
 $db->set_user_lastaccess($localuserid);
 
-if ($role == 'Instructor' && $localcourse === null) {
+$canTeach = ($role == 'Instructor' && $db->get_user_rights(intval($localuserid)) > 19);
+
+if ($canTeach && $localcourse === null) {
     // try looking it up again, now that user connection is established
     $localcourse = $db->get_local_course($contextid, $launch)
         ?? $db->find_migrated_course_for_teacher($contextid, $launch, intval($localuserid));
 }
 
-if ($role == 'Instructor' && $localcourse === null) {
-  // no course connection yet
-  require_once __DIR__.'/connectcourse.php';
-  connect_course($launch, $db, $localuserid);
+if ($localcourse === null) {
+  if ($canTeach) {
+    // no course connection yet
+    require_once __DIR__.'/connectcourse.php';
+    connect_course($launch, $db, $localuserid);
+  } else {
+    echo _("Course link not established yet.  Notify your instructor they need to click this assignment to set it up.");
+    exit;
+  }
 } else {
 
   // enroll student in course if needed
@@ -259,6 +266,10 @@ if ($role == 'Instructor' && $localcourse === null) {
 
   // we have a course connection
   if ($launch->is_deep_link_launch() && $role == 'Instructor') {
+    if (!$canTeach) {
+      echo _('You do not have access to this page');
+      exit;
+    }
     require_once __DIR__.'/deep_link_form.php';
     deep_link_form($launch, $localuserid, $localcourse, $db);
   } else if ($launch->is_submission_review_launch() || strpos($launch->get_target_link(), 'submissionreview=')!==false) {

@@ -335,9 +335,10 @@ class Imathas_LTI_Database implements LTI\Database
             JOIN imas_users AS iu ON lti.userid=iu.id 
             WHERE lti.ltiuserid=? AND lti.org=?';
         if ($role == 'Instructor') {
-            $query .= ' AND iu.rights > 19';
+            $query .= ' ORDER BY (iu.rights > 19) DESC, iu.rights, lti.id';
+        } else {
+            $query .= ' ORDER BY iu.rights, lti.id';
         }
-        $query .= ' ORDER BY iu.rights, lti.id';
 
         $stm = $this->dbh->prepare($query);
         $stm->execute(array($ltiuserid, 'LTI13-' . $platform_id));
@@ -377,9 +378,10 @@ class Imathas_LTI_Database implements LTI\Database
                 JOIN imas_users AS iu ON lti.userid=iu.id
                 WHERE lti.ltiuserid=? AND lti.org LIKE ?';
             if ($role == 'Instructor') {
-                $query .= ' AND iu.rights > 19';
+                $query .= ' ORDER BY (iu.rights > 19) DESC, iu.rights, lti.id';
+            } else {
+                $query .= ' ORDER BY iu.rights, lti.id';
             }
-            $query .= ' ORDER BY iu.rights, lti.id';
             $stm = $this->dbh->prepare($query);
             $stm->execute(array($oldltiuserid, addcslashes($oldkey, "%_\\").':%'));
             $userid = $stm->fetchColumn(0);
@@ -525,6 +527,18 @@ class Imathas_LTI_Database implements LTI\Database
     {
         $stm = $this->dbh->prepare('UPDATE imas_users SET SID=? WHERE id=?');
         $stm->execute(array($SID, $userid));
+    }
+
+    /**
+     * Get local user's rights level
+     * @param  int $userid
+     * @return int
+     */
+    public function get_user_rights(int $userid): int
+    {
+        $stm = $this->dbh->prepare('SELECT rights FROM imas_users WHERE id=?');
+        $stm->execute(array($userid));
+        return intval($stm->fetchColumn(0));
     }
 
     /**

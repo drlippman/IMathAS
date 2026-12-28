@@ -218,7 +218,7 @@ if ($newQuestion !== $livepollStatus['curquestion'] ||
   $result = file_get_contents('https://'.$CFG['GEN']['livepollserver'].':'.$port.'/stopq?' . $qs);
 
   if ($result !== 'success') {
-    echo '{"error": "'.Sanitize::encodeStringForDisplay($r).'"}';
+    echo '{"error": "'.Sanitize::encodeStringForDisplay($result).'"}';
     exit;
   }
 } else {
