@@ -119,6 +119,13 @@ if (!isset($_POST['state'])) {
         echo 'No accessible questions found';
         exit;
     }
+} else {
+    foreach ($QS['id'] as $id) {
+        if (!isset($qsdata[$id])) {
+            echo 'No accessible questions found';
+            exit;
+        }
+    }
 }
 
 $numq = count($QS['id']);

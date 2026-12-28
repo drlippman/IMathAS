@@ -127,8 +127,8 @@ if (isset($JWTsess->qids) && (!isset($_GET['id']) || $_GET['id']==implode('-',$J
 	$attempts = $JWTsess->attempts;
 	$lastanswers = $JWTsess->lastanswers;
 	$sameseed = $JWTsess->sameseed;
-	$theme = $JWTsess->theme;
-	$targetid = $JWTsess->targetid;
+	$theme = preg_replace('/\W/', '', Sanitize::onlyString($JWTsess->theme ?? ''));
+	$targetid = preg_replace('/[^\w:.-]/', '', Sanitize::onlyString($JWTsess->targetid ?? ''));
 } else {
     if (empty($_GET['id']) || !is_string($_GET['id'])) {
         echo 'Need to supply an id';
