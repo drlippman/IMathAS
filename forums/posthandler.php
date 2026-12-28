@@ -204,6 +204,17 @@ if (isset($_GET['modify'])) { //adding or modifying post
 				$files = array();
 			}
 		} else {
+			$stm = $DBH->prepare("SELECT userid,files FROM imas_forum_posts WHERE id=:id AND forumid=:fid");
+			$stm->execute(array(':id'=>$tomodify, ':fid'=>$forumid));
+			$postrow = $stm->fetch(PDO::FETCH_ASSOC);
+			if ($postrow === false) {
+				echo 'Invalid id';
+				exit;
+			}
+			if (!$isteacher && $postrow['userid'] != $userid) {
+				echo 'Not your post';
+				exit;
+			}
 			$query = "UPDATE imas_forum_posts SET subject=:subject,message=:message,isanon=:isanon,tag=:tag,posttype=:posttype,replyby=:replyby";
 			$arr = array(':subject'=>$_POST['subject'], ':message'=>$_POST['message'], ':isanon'=>$isanon, ':tag'=>$tag, ':posttype'=>$type, ':replyby'=>$replyby, ':id'=>$tomodify, ':fid'=>$forumid);
 			if ($isteacher && isset($_POST['releaseon']) && $_POST['releaseon'] != 'nochange') {
@@ -244,17 +255,10 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			}
 
 			$sendemail = false;
-			$stm = $DBH->prepare("SELECT files FROM imas_forum_posts WHERE id=:id AND forumid=:fid");
-			$stm->execute(array(':id'=>$tomodify, ':fid'=>$forumid));
-			$files = $stm->fetchColumn(0);
-
-			if ($files === false) {
-				echo 'Invalid id';
-				exit;
-			} else if ($files=='') {
+			if ($postrow['files'] == '') {
 				$files = array();
 			} else {
-				$files = explode('@@',$files);
+				$files = explode('@@', $postrow['files']);
 			}
 		}
 		if ($sendemail) {
@@ -318,8 +322,13 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			}
 		}
 		$files = implode('@@',$files);
-		$stm = $DBH->prepare("UPDATE imas_forum_posts SET files=:files WHERE id=:id AND forumid=:fid");
-		$stm->execute(array(':files'=>$files, ':id'=>$tomodify, ':fid'=>$forumid));
+		if (!$isteacher) {
+			$stm = $DBH->prepare("UPDATE imas_forum_posts SET files=:files WHERE id=:id AND forumid=:fid AND userid=:userid");
+			$stm->execute(array(':files'=>$files, ':id'=>$tomodify, ':fid'=>$forumid, ':userid'=>$userid));
+		} else {
+			$stm = $DBH->prepare("UPDATE imas_forum_posts SET files=:files WHERE id=:id AND forumid=:fid");
+			$stm->execute(array(':files'=>$files, ':id'=>$tomodify, ':fid'=>$forumid));
+		}
 		if (!empty($_GET['embed'])) {
 			$returnurl = "embeddone.php?embed=true";
 		}
