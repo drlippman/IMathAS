@@ -40,11 +40,7 @@ function addLoginLog($eventtype, $userid, $additionalinfo = []) {
         'install' => $install,
         'eventtype' => $eventtype,
         'userid' => $userid,
-        'ip' => $_SERVER['HTTP_CF_CONNECTING_IP']
-                ?? $_SERVER['HTTP_X_FORWARDED_FOR']
-                ?? $_SERVER['REMOTE_ADDR']
-                ?? $_SERVER['HTTP_CLIENT_IP']
-                ?? '',
+        'ip' => getClientIP(),
         'timestamp' => time(),
         'geo_country' => $_SERVER['HTTP_CF_IPCOUNTRY'] ?? '',
         'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? ''

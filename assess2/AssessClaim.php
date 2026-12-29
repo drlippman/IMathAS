@@ -82,11 +82,7 @@ class AssessClaim
      * @return string
      */
     public static function trackInfo($attempt = 0) {
-        $userIP = $_SERVER['HTTP_CF_CONNECTING_IP']
-            ?? $_SERVER['HTTP_X_FORWARDED_FOR']
-            ?? $_SERVER['REMOTE_ADDR']
-            ?? $_SERVER['HTTP_CLIENT_IP']
-            ?? '';
+        $userIP = getClientIP();
         $info = substr(base64_encode(hex2bin(md5($userIP))), -8, 6);
         if ($attempt > 0) {
             $info .= ':' . intval($attempt);

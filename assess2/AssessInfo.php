@@ -1493,11 +1493,7 @@ class AssessInfo
     }
 
     //handle IP-form passwords
-    $userIP = $_SERVER['HTTP_CF_CONNECTING_IP']
-        ?? $_SERVER['HTTP_X_FORWARDED_FOR']
-        ?? $_SERVER['REMOTE_ADDR']
-        ?? $_SERVER['HTTP_CLIENT_IP']
-        ?? '';
+    $userIP = getClientIP();
     if ($settings['password'] != '' &&
       preg_match('/^\d{1,3}\.(\*|\d{1,3})\.(\*|\d{1,3})\.[\d\*\-]+/', $settings['password']) &&
       AssessUtils::isIPinRange($userIP, $settings['password'])

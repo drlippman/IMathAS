@@ -104,6 +104,7 @@ the same as the 5.x default after upgrade.  If on a new install, it's better to 
 - `$CFG['allow_passkeys']`: Set to true to enable passkey registration. You'll also need to modify your login page to include a passkey option.
 - `$CFG['allow_google_login']`: Set to true to enable "Sign in with Google". Also requires `$CFG['GOOGLE']['client_id']` and `$CFG['GOOGLE']['client_secret']`, an OAuth 2.0 Client ID/secret from the Google Cloud Console. You must register `<basesiteurl>/googlecallback.php` as an authorized redirect URI in the Google Cloud Console - one entry per hostname your site is reachable under (www vs bare domain, staging vs production, etc), since Google matches the redirect URI exactly.
 - `$CFG['GEN']['embedsecret']`: A hashing salt used on public embed pages for signatures.
+- `$CFG['GEN']['trusted_ip_header']`: Controls which HTTP header(s) are trusted for determining the client IP (used for IP-based assessment passwords, IP tracking, and login logs). If unset, defaults to checking `CF-Connecting-IP`, `X-Forwarded-For`, `REMOTE_ADDR`, then `Client-IP`. Set to `false`, `null`, or `[]` to only trust `REMOTE_ADDR` (recommended when not behind a proxy that overwrites forwarding headers), or set to a header name or array of header names (e.g. `'CF-Connecting-IP'` or `['HTTP_X_FORWARDED_FOR']`) to only trust specific proxy headers before falling back to `REMOTE_ADDR`.
 
 ### System Defaults
 

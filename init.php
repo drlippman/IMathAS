@@ -137,6 +137,39 @@ function setsecurecookie($name, $value, $expires=0, $httponly=true) {
 }
 }
 
+if (!function_exists('getClientIP')) {
+function getClientIP() {
+	global $CFG;
+	if (isset($CFG['GEN']) && is_array($CFG['GEN']) && array_key_exists('trusted_ip_header', $CFG['GEN'])) {
+		$hdrs = $CFG['GEN']['trusted_ip_header'];
+		if ($hdrs === null || $hdrs === false || $hdrs === '' || $hdrs === array()) {
+			return $_SERVER['REMOTE_ADDR'] ?? '';
+		}
+		if (is_string($hdrs)) {
+			$hdrs = array($hdrs);
+		}
+		if (is_array($hdrs)) {
+			foreach ($hdrs as $h) {
+				if (!is_string($h) || $h === '') { continue; }
+				$key = strtoupper(str_replace('-', '_', $h));
+				if ($key !== 'REMOTE_ADDR' && strncmp($key, 'HTTP_', 5) !== 0) {
+					$key = 'HTTP_' . $key;
+				}
+				if (!empty($_SERVER[$key])) {
+					return $_SERVER[$key];
+				}
+			}
+		}
+		return $_SERVER['REMOTE_ADDR'] ?? '';
+	}
+	return $_SERVER['HTTP_CF_CONNECTING_IP']
+		?? $_SERVER['HTTP_X_FORWARDED_FOR']
+		?? $_SERVER['REMOTE_ADDR']
+		?? $_SERVER['HTTP_CLIENT_IP']
+		?? '';
+}
+}
+
 // prevent errors in PHP < 7.2
 if (!defined('JSON_INVALID_UTF8_IGNORE')) {
 	define('JSON_INVALID_UTF8_IGNORE', 0);
