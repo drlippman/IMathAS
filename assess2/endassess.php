@@ -25,6 +25,10 @@ require_once "./AssessRecord.php";
 require_once './AssessUtils.php';
 require_once './AssessClaim.php';
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+  echo '{"error": "invalid_method"}';
+  exit;
+}
 check_for_required('GET', array('aid', 'cid'));
 $cid = Sanitize::onlyInt($_GET['cid']);
 $aid = Sanitize::onlyInt($_GET['aid']);

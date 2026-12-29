@@ -72,7 +72,7 @@ if (!isset($_GET['daid'])) {
 	}
 
 	// handle POSTS
-	if (isset($_GET['clearatt']) && $daid>0) {
+	if (isset($_POST['clearatt']) && $daid>0) {
 		$stm = $DBH->prepare("DELETE FROM imas_drillassess_sessions WHERE drillassessid=:drillassessid");
 		$stm->execute(array(':drillassessid'=>$daid));
 		header(sprintf('Location: %s/course/adddrillassess.php?cid=%s&daid=%d&r=%s', $GLOBALS['basesiteurl'], $cid, $daid, Sanitize::randomQueryStringParam()));
@@ -426,7 +426,7 @@ printf("<form id=\"selform\" method=\"post\" action=\"adddrillassess.php?cid=%s&
 
 if ($beentaken) {
 	echo '<p>This drill has already been taken!  You will not be able to modify most settings unless you clear out existing attempts. ';
-	echo "<button type=button onclick=\"if (confirm('Are you SURE you want to clear out existing attempts?')) {window.location='adddrillassess.php?cid=$cid&daid=$daid&clearatt=true';}\">Clear Existing Attempts</button></p>\n";
+	echo "<button type=submit name=\"clearatt\" value=\"true\" formnovalidate onclick=\"return confirm('Are you SURE you want to clear out existing attempts?');\">Clear Existing Attempts</button></p>\n";
 	//echo " <a href=\"adddrillassess.php?cid=$cid&daid=$daid&clearatt=true\" onclick=\"return confirm('Are you SURE you want to clear out existing attempts?');\">Clear existing attempts</a></p>";
 }
 

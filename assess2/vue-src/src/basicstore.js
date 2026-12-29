@@ -77,6 +77,7 @@ export const actions = {
     store.inAssess = false;
     window.$.ajax({
       url: store.APIbase + 'loadassess.php' + qs,
+      type: doreset === true ? 'POST' : 'GET',
       dataType: 'json',
       xhrFields: {
         withCredentials: true
@@ -920,6 +921,7 @@ export const actions = {
     store.errorMsg = null;
     window.$.ajax({
       url: store.APIbase + 'endassess.php' + store.queryString,
+      type: 'POST',
       dataType: 'json',
       xhrFields: {
         withCredentials: true

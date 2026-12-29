@@ -627,6 +627,7 @@ export const actions = {
     store.errorMsg = null;
     window.$.ajax({
       url: store.APIbase + 'endassess.php' + store.queryString,
+      type: 'POST',
       dataType: 'json',
       xhrFields: {
         withCredentials: true

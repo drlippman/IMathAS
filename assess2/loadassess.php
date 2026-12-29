@@ -42,7 +42,7 @@ if (isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype'] == 0
 $now = time();
 
 // option to reset assessment entirely
-if ($isActualTeacher && $uid == $userid && isset($_GET['reset'])) {
+if ($isActualTeacher && $uid == $userid && $_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['reset']) || isset($_GET['reset']))) {
   require_once __DIR__ . '/../includes/filehandler.php';
   deleteAssess2FilesOnUnenroll(array($uid), array($aid), array());
   $stm = $DBH->prepare("DELETE FROM imas_assessment_records WHERE userid=? AND assessmentid=?");
