@@ -20,7 +20,8 @@ if (isset($_POST['exclude'])) {
     } else if (is_numeric($_POST['exclude']) && $_POST['exclude'] > 0) {
         $exclude_userid = intval($_POST['exclude']);
         $stm = $DBH->prepare("SELECT groupid FROM imas_users WHERE id=?");
-        $res = $stm->execute([$exclude_userid]);
+        $stm->execute([$exclude_userid]);
+        $res = $stm->fetchColumn(0);
         if ($res === false) {
             $doexclude = false;
         } else {
@@ -28,7 +29,6 @@ if (isset($_POST['exclude'])) {
         }
     }
 }
-
 if (isset($_POST['loadgroup'])) {
 	$stm = $DBH->prepare("SELECT id,LastName,FirstName,rights FROM imas_users WHERE groupid=? AND rights>11 ORDER BY LastName,FirstName");
 	$stm->execute(array($lookup_groupid));
