@@ -118,6 +118,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		$newfileid = 0;
 		if ($_POST['linktype']=='text') {
 			$_POST['text'] = Sanitize::trimEmptyPara(Sanitize::incomingHtml($_POST['text']));
+			if (preg_match('/^(file:|exttool:)/i', trim($_POST['text']))) {
+				$_POST['text'] = '<p>' . $_POST['text'] . '</p>';
+			}
 		} else if ($_POST['linktype']=='file') {
 			require_once "../includes/filehandler.php";
 			if ($_FILES['userfile']['name']!='') {
@@ -200,11 +203,14 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 					*/
 				}
 
-			} else if (!empty($_POST['curfile'])) {
+			} else if (!empty($_POST['curfile']) && !empty($linkid)) {
 				//$uploaddir = rtrim(dirname(__FILE__), '/\\') .'/files/';
 				///if (!file_exists($uploaddir . $_POST['curfile'])) {
 				$curfile = Sanitize::sanitizeFilePathAndCheckBlacklist($_POST['curfile'], true);
-				if (!doesfileexist('cfile', $curfile)) {
+				$stm = $DBH->prepare("SELECT text FROM imas_linkedtext WHERE id=:id AND courseid=:cid");
+				$stm->execute(array(':id'=>$linkid, ':cid'=>$cid));
+				$existingtext = trim((string)$stm->fetchColumn(0));
+				if ($existingtext !== 'file:'.$curfile || !doesfileexist('cfile', $curfile)) {
 					$processingerror = true;
 				} else {
 					$_POST['text'] = "file:".$curfile;
@@ -254,9 +260,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		}
 		$outcomes = implode(',',$outcomes);
 		if (!empty($linkid)) {  //already have id; update
-			$stm = $DBH->prepare("SELECT text,fileid FROM imas_linkedtext WHERE id=:id");
-			$stm->execute(array(':id'=>$linkid));
-			list($text,$oldfileid) = $stm->fetch(PDO::FETCH_NUM);
+			$stm = $DBH->prepare("SELECT text,fileid FROM imas_linkedtext WHERE id=:id AND courseid=:cid");
+			$stm->execute(array(':id'=>$linkid, ':cid'=>$cid));
+			list($text,$oldfileid) = $stm->fetch(PDO::FETCH_NUM) ?: ['', 0];
 			$text = trim($text);
 			if (substr($text,0,5)=='file:') { //has file
 				if ($_POST['text']!=$text) { //if not same file, delete old if not used
@@ -266,11 +272,13 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 						$stm->execute(array($oldfileid));
 						if ($stm->fetchColumn(0) == 1) { // only one use of this file
 							$filename = substr($text,5);
-							deletecoursefile($filename);
+							if (strpos($filename, $cid.'/') === 0 || canOverwriteCourseFile($filename, $userid)) {
+								deletecoursefile($filename);
+							}
 							$stm = $DBH->prepare("DELETE FROM imas_linked_files WHERE id=?");
 							$stm->execute(array($oldfileid));
 						}
-					} else if (empty($CFG['GEN']['skip_old_linked_delete'])) {
+					} else if (strpos($text, 'file:'.$cid.'/') === 0 && empty($CFG['GEN']['skip_old_linked_delete'])) {
 						// no file id - old file, so do it the old way
 						$stm = $DBH->prepare("SELECT id FROM imas_linkedtext WHERE text=:text LIMIT 2");
 						$stm->execute(array(':text'=>$text));

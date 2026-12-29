@@ -178,6 +178,13 @@ if (isset($_GET['action']) && $_GET['action']=='scoreembed') {
 		echo 'Invalid question';
 		exit;
 	}
+	$stm = $DBH->prepare("SELECT userights,deleted FROM imas_questionset WHERE id=?");
+	$stm->execute(array($qids[$qn]));
+	$qrow = $stm->fetch(PDO::FETCH_ASSOC);
+	if ($qrow === false || $qrow['userights'] == 0 || $qrow['deleted'] > 0) {
+		echo 'Invalid question';
+		exit;
+	}
 	$colors = array();
 	$GLOBALS['scoremessages'] = '';
 	$GLOBALS['questionmanualgrade'] = false;
@@ -288,7 +295,7 @@ while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 }
 
 foreach ($qids as $i=>$qid) {
-	if ($qsdata[$qid]['userights'] == 0 || $qsdata[$qid]['deleted'] > 0) { continue; }
+	if (!isset($qsdata[$qid]) || $qsdata[$qid]['userights'] == 0 || $qsdata[$qid]['deleted'] > 0) { continue; }
 	$i = Sanitize::onlyInt($i);
 	echo '<div id="embedqwrapper'.$i.'" class="embedqwrapper">';
 	$quesout = '';
