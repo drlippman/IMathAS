@@ -1212,6 +1212,9 @@ class AssessRecord
 
     $qref = intval(($qn+1)*1000 + $pn);
     foreach ($_POST as $key=>$val) {
+      if (is_string($val) && (substr($val, 0, 5) === '@FILE' || strpos($val, '@FILE:') !== false)) {
+        continue; // prevent faked file autosave values
+      }
       if ($pn == 0) {
         if (preg_match('/^(qn|tc|qs)('.$qn.'\\b|'.$qref.'\\b)(-\d+|-val)?/', $key, $match)) {
           $data[$qn]['post'][$key] = $val;
@@ -4685,13 +4688,13 @@ class AssessRecord
           if (isset($parttrydata[$tn]['stuans']) && isset($GLOBALS['choicesdata'][$partref][$parttrydata[$tn]['stuans']])) {
             $out[$pn][] = $GLOBALS['choicesdata'][$partref][$parttrydata[$tn]['stuans']] ?? '';
           } else {
-            $out[$pn][] = $parttrydata[$tn]['stuans'] ?? '';
+            $out[$pn][] = Sanitize::encodeStringForDisplay($parttrydata[$tn]['stuans'] ?? '');
           }
         } else if ($qtype == 'multans') {
           $pts = explode('|',$parttrydata[$tn]['stuans'] ?? '');
           $outstr = '';
           foreach ($pts as $ptval) {
-            $outstr .= ($ptval=="") ? "" : ($GLOBALS['choicesdata'][$partref][$ptval] ?? $ptval).'<br/>';
+            $outstr .= ($ptval=="") ? "" : ($GLOBALS['choicesdata'][$partref][$ptval] ?? Sanitize::encodeStringForDisplay($ptval)).'<br/>';
           }
           $out[$pn][] = $outstr;
         } else if ($qtype == 'matching') {
@@ -4700,7 +4703,7 @@ class AssessRecord
           $outptarr = array();
           foreach ($pts as $k=>$ptval) {
             if (!isset($qrefarr[$k])) { continue; }
-            $outptarr[$qrefarr[$k]] = ($ptval=="") ? "" : ($GLOBALS['choicesdata'][$partref][1][$ptval] ?? $ptval);
+            $outptarr[$qrefarr[$k]] = ($ptval=="") ? "" : ($GLOBALS['choicesdata'][$partref][1][$ptval] ?? Sanitize::encodeStringForDisplay($ptval));
           }
           ksort($outptarr);
           $out[$pn][] = implode('<br/>',$outptarr);
@@ -4714,17 +4717,18 @@ class AssessRecord
           $file = preg_replace('/@FILE:(.+?)@/',"$1",$parttrydata[$tn]['stuans'] ?? '');
           $url = getasidfileurl($file);
           $extension = substr($url,strrpos($url,'.')+1,3);
-          $filename = basename($file);
-          $outstr = "<a href=\"$url\" target=\"_blank\" class=\"attach\">$filename</a>";
+          $filename = Sanitize::encodeStringForDisplay(basename($file));
+          $safeurl = Sanitize::encodeUrlForHref($url);
+          $outstr = "<a href=\"$safeurl\" target=\"_blank\" class=\"attach\">$filename</a>";
           /*if (in_array(strtolower($extension),array('jpg','gif','png','bmp','jpe'))) {
             $outstr .= " <span aria-expanded=\"false\" aria-controls=\"img$qn-$pn-$tn\" class=\"pointer clickable togglecontrol\" role=\"button\" tabindex=\"0\" id=\"filetog$qn-$pn-$tn\">[+]</span>";
             $outstr .= " <br/><div><img id=\"img$qn-$pn-$tn\" style=\"display:none;max-width:80%;\" onclick=\"rotateimg(this)\" src=\"$url\" alt=\"Student uploaded image\"/></div>";
           }*/
           $out[$pn][] = $outstr;
         } else if ($qtype == 'essay') {
-          // text-editor uploads in answers are private; sign for this viewer
+          // sanitize and sign text-editor uploads for this viewer
           require_once __DIR__ . "/../includes/filehandler.php";
-          $out[$pn][] = signfileurls($parttrydata[$tn]['stuans'] ?? '');
+          $out[$pn][] = Sanitize::outgoingHtml($parttrydata[$tn]['stuans'] ?? '');
         } else if (($qtype == 'matrix' || $qtype == 'calcmatrix') && isset($GLOBALS['answersize'][$partref])) {
           $chunks = array_chunk(explode('|', $parttrydata[$tn]['stuans'] ?? ''), $GLOBALS['answersize'][$partref][1]);
           foreach ($chunks as $k=>$v) {
