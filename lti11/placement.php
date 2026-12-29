@@ -262,9 +262,10 @@ function lti11_connect_course_for_aid(int $userid, int $placeaid, int $aidsource
     $isSourceTeacher = ($stm->fetch(PDO::FETCH_NUM) !== false);
 
     // Fetch source course metadata
-    $stm = $DBH->prepare('SELECT jsondata,UIver FROM imas_courses WHERE id=:aidsourcecid');
+    $stm = $DBH->prepare('SELECT jsondata,UIver,copyrights,ownerid FROM imas_courses WHERE id=:aidsourcecid');
     $stm->execute(array(':aidsourcecid' => $aidsourcecid));
-    list($aidsourcejsondata, $sourceUIver) = $stm->fetch(PDO::FETCH_NUM) ?: [null, 2];
+    list($aidsourcejsondata, $sourceUIver, $aidsourcecopyrights, $aidsourceownerid) = $stm->fetch(PDO::FETCH_NUM) ?: [null, 2, 0, 0];
+    $canCopyOrigin = ($aidsourcecopyrights >= 0 || $isSourceTeacher || intval($aidsourceownerid) === $userid);
     $aidsourcejsondata = ($aidsourcejsondata !== null) ? json_decode($aidsourcejsondata, true) : null;
     $blockLTICopyOfCopies = (is_array($aidsourcejsondata) && !empty($aidsourcejsondata['blockLTICopyOfCopies']));
 
@@ -306,6 +307,9 @@ function lti11_connect_course_for_aid(int $userid, int $placeaid, int $aidsource
             }
             $ltilog = ['copy' => 'useother', 'cid' => $destcid];
         } else if ($action === 'makecopy') {
+            if (!$canCopyOrigin) {
+                lti11_report_error(_('This course is not available for copying.'));
+            }
             $doCopy = true;
             $sourcecid = $aidsourcecid;
             $ltilog = ['copy' => 'copyorig', 'cid' => $sourcecid];
@@ -430,6 +434,9 @@ function lti11_connect_course_for_aid(int $userid, int $placeaid, int $aidsource
             . "show in a separate $safeInstall course.</p>"
             . "<p><input type=\"submit\" class=\"primary\" value=\"Continue\"/> (this may take a few moments - please be patient)</p>";
     } else {
+        if (!$canCopyOrigin && (count($othercourses) == 0 || $blockLTICopyOfCopies)) {
+            lti11_report_error(_('This course is not available for copying.'));
+        }
         echo "<p>Your LMS course is not yet associated with a course on $safeInstall.  The assignment associated with this "
             . "link is located in a $safeInstall course you are not a teacher of (course ID $aidsourcecid). "
             . "To use this content, a copy of the assignments will be made for you automatically, "
@@ -437,8 +444,11 @@ function lti11_connect_course_for_aid(int $userid, int $placeaid, int $aidsource
             . "without affecting the original course, and will ensure your student records are housed in your own "
             . "$safeInstall course.</p>";
         if (count($othercourses) > 0 && !$blockLTICopyOfCopies) {
-            echo "<ul class=\"nomark\"><li><label><input name=\"docoursecopy\" type=\"radio\" value=\"makecopy\" checked /> Create a copy of the original course (ID $aidsourcecid) on $safeInstall</label></li>";
-            echo '<li><label id="copyotherlabel"><input name="docoursecopy" type="radio" value="copyother" /> Create a copy of another course: </label><select name="othercoursecid" aria-labelledby="copyotherlabel">';
+            echo '<ul class="nomark">';
+            if ($canCopyOrigin) {
+                echo "<li><label><input name=\"docoursecopy\" type=\"radio\" value=\"makecopy\" checked /> Create a copy of the original course (ID $aidsourcecid) on $safeInstall</label></li>";
+            }
+            echo '<li><label id="copyotherlabel"><input name="docoursecopy" type="radio" value="copyother"'.($canCopyOrigin ? '' : ' checked').' /> Create a copy of another course: </label><select name="othercoursecid" aria-labelledby="copyotherlabel">';
             foreach ($othercourses as $k => $v) {
                 echo '<option value="' . $k . '">' . Sanitize::encodeStringForDisplay($v . ' (Course ID ' . $k . ')') . '</option>';
             }

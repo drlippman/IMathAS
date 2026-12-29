@@ -103,24 +103,25 @@ if (!empty($createcourse)) {
 		echo 'Insufficient rights for this action';
 		exit;
 	} else {
-		//log terms agreement if needed
-		$stm = $DBH->prepare("SELECT termsurl,istemplate FROM imas_courses WHERE id=:id");
+		//verify course is an allowed template course (matching dropdown queries below)
+		$stm = $DBH->prepare("SELECT ic.termsurl,ic.istemplate,ic.copyrights,ic.available,iu.groupid FROM imas_courses AS ic JOIN imas_users AS iu ON ic.ownerid=iu.id WHERE ic.id=:id");
 		$stm->execute(array(':id'=>$createcourse));
-		$row = $stm->fetch(PDO::FETCH_NUM);
-		if ($row === false) {
+		$row = $stm->fetch(PDO::FETCH_ASSOC);
+		if ($row === false || $row['available'] >= 4) {
 			echo 'Invalid course';
 			exit;
 		}
-		if ($row[0]!='') { //has terms of use url
+		$isGlobalTemplate = (($row['istemplate'] & 1) == 1 && $row['copyrights'] == 2);
+		$isGroupTemplate = (($row['istemplate'] & 2) == 2 && $row['copyrights'] > 0 && $row['groupid'] == $groupid);
+		if (!$isGlobalTemplate && !$isGroupTemplate) {
+			echo 'Invalid course';
+			exit;
+		}
+		if ($row['termsurl']!='') { //has terms of use url
 			$now = time();
 			$userid = intval($userid);
 			$stm = $DBH->prepare("INSERT INTO imas_log (time,log) VALUES (:time, :log)");
-			$stm->execute(array(':time'=>$now, ':log'=>'User $userid agreed to terms of use on course '.$createcourse));
-		}
-		if (($row[1]&3)==0) { // check it's template course
-			// todo: also check copyrights, group
-			echo 'Invalid course';
-			exit;
+			$stm->execute(array(':time'=>$now, ':log'=>"User $userid agreed to terms of use on course $createcourse"));
 		}
 		//creating a copy of a template course
 		$blockcnt = 1;

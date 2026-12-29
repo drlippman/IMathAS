@@ -814,22 +814,26 @@ class Imathas_LTI_Database implements LTI\Database
             $copycourses = $othercourses;
             if ($lastcopied > 0 && !isset($copycourses[$lastcopied])) {
                 // have a last copied courseid, but wasn't in the list above,
-                // possible if user isn't owner. We'll add as an option anyway.
-                $stm = $this->dbh->prepare('SELECT DISTINCT id,name FROM imas_courses WHERE id=?');
+                // possible if user isn't owner. We'll add as an option if copyable.
+                $stm = $this->dbh->prepare('SELECT DISTINCT id,name,copyrights,ownerid FROM imas_courses WHERE id=?');
                 $stm->execute(array($lastcopied));
                 while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-                    $copycourses[$row[0]] = $row[1];
+                    if ($row[2] >= 0 || $row[3] == $userid) {
+                        $copycourses[$row[0]] = $row[1];
+                    }
                 }
             }
         }
 
         // get origin course
-        $query = 'SELECT DISTINCT ic.id,ic.name,it.userid FROM imas_courses AS ic ';
+        $query = 'SELECT DISTINCT ic.id,ic.name,it.userid,ic.copyrights,ic.ownerid FROM imas_courses AS ic ';
         $query .= 'LEFT JOIN imas_teachers AS it ON it.courseid=ic.id AND it.userid=? WHERE ic.id=?';
         $stm = $this->dbh->prepare($query);
         $stm->execute(array($userid, $target['refcid']));
         while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-            $copycourses[$row[0]] = $row[1];
+            if ($row[3] >= 0 || $row[2] == $userid || $row[4] == $userid) {
+                $copycourses[$row[0]] = $row[1];
+            }
             // if it's user's course, also include in assoc list
             if ($row[2] == $userid) {
                 $othercourses[$row[0]] = $row[1];
