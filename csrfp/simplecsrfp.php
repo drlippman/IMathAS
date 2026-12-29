@@ -108,11 +108,11 @@ if (!defined('__CSRF_PROTECTOR__')) {
 			// having a session token, not just the primary one, so a request
 			// carrying a valid secondary-scope token isn't skipped just
 			// because the primary scope hasn't been issued one yet.
-			// Admin-only endpoints always check: otherwise any POST would get
-			// through until an admin page had issued an admin token this session.
-			$adminOnly = in_array('admin', self::$acceptScopes, true) &&
-				!in_array('default', self::$acceptScopes, true);
-			if ($adminOnly || self::anyAcceptedSessionTokenSet()) {
+			// Scoped endpoints that do not accept 'default' (e.g. 'admin',
+			// 'question') always check: otherwise any POST would get through
+			// until a page in that scope had issued its token this session.
+			$nonDefaultOnly = !in_array('default', self::$acceptScopes, true);
+			if ($nonDefaultOnly || self::anyAcceptedSessionTokenSet()) {
 				self::authorizePost();
 			}
 
