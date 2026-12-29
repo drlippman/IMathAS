@@ -168,28 +168,28 @@ if (!(isset($teacherid))) {
 				// Versions section doesn't apply to drill; use an
 				// effectively-unlimited regen cap instead, matching
 				// addassessment2.php's single-assessment behavior
-				if ($_POST['drilln'] === '') {
+				if (($_POST['drilln'] ?? '') === '') {
 					$coreOK = false;
 				}
 				$defregens = 999;
 				$defregenpenalty = 0;
-			} else if ($_POST['defregens'] === '') {
+			} else if (($_POST['defregens'] ?? '') === '') {
 				$coreOK = false;
 			} else {
-				$defregens = Sanitize::onlyInt($_POST['defregens']);
+				$defregens = (int) floatval(Sanitize::onlyString($_POST['defregens']));
 				if ($defregens > 1) {
-					if ($_POST['defregenpenalty'] === '') {
+					if (($_POST['defregenpenalty'] ?? '') === '') {
 						$coreOK = false;
 					} else {
-						$defregenpenalty = Sanitize::onlyInt($_POST['defregenpenalty']);
-					}
-					if ($defregenpenalty > 0) {
-						if ($_POST['defregenpenaltyaftern'] === '') {
-							$coreOK = false;
-						} else {
-							$defregenpenalty_aftern = Sanitize::onlyInt($_POST['defregenpenaltyaftern']);
-							if ($defregenpenalty_aftern > 1) {
-								$defregenpenalty = 'S' . $defregenpenalty_aftern . $defregenpenalty;
+						$defregenpenalty = (int) floatval(Sanitize::onlyString($_POST['defregenpenalty']));
+						if ($defregenpenalty > 0) {
+							if (($_POST['defregenpenaltyaftern'] ?? '') === '') {
+								$coreOK = false;
+							} else {
+								$defregenpenalty_aftern = (int) floatval(Sanitize::onlyString($_POST['defregenpenaltyaftern']));
+								if ($defregenpenalty_aftern > 1) {
+									$defregenpenalty = 'S' . $defregenpenalty_aftern . $defregenpenalty;
+								}
 							}
 						}
 					}
@@ -198,12 +198,12 @@ if (!(isset($teacherid))) {
 				}
 			}
 			if ($coreOK && !$isDrillChg && $submitby == 'by_assessment' && $defregens > 1) {
-				if ($_POST['keepscore'] === 'DNC') {
+				if (($_POST['keepscore'] ?? 'DNC') === 'DNC') {
 					$coreOK = false;
 				} else {
 					$keepscore = Sanitize::simpleASCII($_POST['keepscore']);
 				}
-				if (intval($_POST['retakewait']) > 0) {
+				if (intval($_POST['retakewait'] ?? 0) > 0) {
 					$retakewait = intval($_POST['retakewait']);
 				} else {
 					$retakewait = 0;
@@ -212,23 +212,23 @@ if (!(isset($teacherid))) {
 				$keepscore = 'best';
 				$retakewait = 0;
 			}
-			if ($_POST['defattempts'] === '') {
+			if (($_POST['defattempts'] ?? '') === '') {
 				$coreOK = false;
 			} else {
-				$defattempts = Sanitize::onlyInt($_POST['defattempts']);
+				$defattempts = (int) floatval(Sanitize::onlyString($_POST['defattempts']));
 				if ($defattempts > 1) {
-					if ($_POST['defattemptpenalty'] === '') {
+					if (($_POST['defattemptpenalty'] ?? '') === '') {
 						$coreOK = false;
 					} else {
-						$defattemptpenalty = Sanitize::onlyInt($_POST['defattemptpenalty']);
-					}
-					if ($defattemptpenalty > 0) {
-						if ($_POST['defattemptpenaltyaftern'] === '') {
-							$coreOK = false;
-						} else {
-							$defattemptpenalty_aftern = Sanitize::onlyInt($_POST['defattemptpenaltyaftern']);
-							if ($defattemptpenalty_aftern > 1) {
-								$defattemptpenalty = 'S' . $defattemptpenalty_aftern . $defattemptpenalty;
+						$defattemptpenalty = (int) floatval(Sanitize::onlyString($_POST['defattemptpenalty']));
+						if ($defattemptpenalty > 0) {
+							if (($_POST['defattemptpenaltyaftern'] ?? '') === '') {
+								$coreOK = false;
+							} else {
+								$defattemptpenalty_aftern = (int) floatval(Sanitize::onlyString($_POST['defattemptpenaltyaftern']));
+								if ($defattemptpenalty_aftern > 1) {
+									$defattemptpenalty = 'S' . $defattemptpenalty_aftern . $defattemptpenalty;
+								}
 							}
 						}
 					}
@@ -922,7 +922,7 @@ $(function() {
 	<p><b>Be aware</b> that changing some settings after an assessment has been
 	 taken will change the student's data.</p>
 
-	<form id="qform" method=post action="chgassessments2.php?cid=<?php echo $cid; ?>" onsubmit="return valform();" class="tabwrap">
+	<form id="qform" method=post action="chgassessments2.php?cid=<?php echo $cid; ?>" onsubmit="return valform();" autocomplete="off" class="tabwrap">
 		<ul class="tablist stickyonscroll" role="tablist" aria-label="Mass Change Steps">
 			<li role=presentation class="active">
 				<a href="#" role="tab" id="chgassesstab_sel" aria-controls="chgassess_sel" aria-selected="true"
