@@ -105,23 +105,7 @@ class FileScorePart implements ScorePart
             }
             $filename = Sanitize::sanitizeFilenameAndCheckBlacklist($filename);
             if (!empty($assessmentId)) { //going to use assessmentid/random
-                $randstr = '';
-
-                $chars = 'abcdefghijklmnopqrstuwvxyzABCDEFGHIJKLMNOPQRSTUWVXYZ0123456789';
-                $m = microtime(true);
-                $res = '';
-                $in = floor($m)%1000000000;
-                while ($in>0) {
-                    $i = $in % 62;
-                    $in = floor($in/62);
-                    $randstr .= $chars[$i];
-                }
-                $in = floor(10000*($m-floor($m)));
-                while ($in>0) {
-                    $i = $in % 62;
-                    $in = floor($in/62);
-                    $randstr .= $chars[$i];
-                }
+                $randstr = bin2hex(random_bytes(8));
 
                 $s3asid = $assessmentId."/$randstr";
 

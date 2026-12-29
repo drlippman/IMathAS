@@ -219,7 +219,7 @@ if (count($qns) > 0) {
       if (isset($autosaves['stuans'][$pn])) {
         $_POST[$k] = $autosaves['stuans'][$pn];
       }
-    } else if (is_string($v) && substr($v,0,5) === '@FILE') {
+    } else if (is_string($v) && (substr($v,0,5) === '@FILE' || strpos($v, '@FILE:') !== false)) {
       unset($_POST[$k]); // prevent faked file autosave loads
     }
   }

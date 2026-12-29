@@ -1299,23 +1299,7 @@ class AssessRecord
    * @return array  [success:boolean, message:error string or file ref] 
    */
   private function autosaveFile($qref) {
-    $randstr = '';
-
-    $chars = 'abcdefghijklmnopqrstuwvxyzABCDEFGHIJKLMNOPQRSTUWVXYZ0123456789';
-    $m = microtime(true);
-    $res = '';
-    $in = floor($m)%1000000000;
-    while ($in>0) {
-        $i = $in % 62;
-        $in = floor($in/62);
-        $randstr .= $chars[$i];
-    }
-    $in = floor(10000*($m-floor($m)));
-    while ($in>0) {
-        $i = $in % 62;
-        $in = floor($in/62);
-        $randstr .= $chars[$i];
-    }
+    $randstr = bin2hex(random_bytes(8));
 
     $s3asid = $this->curAid . '/' . $randstr;
     if (is_uploaded_file($_FILES["qn$qref"]['tmp_name'])) {
