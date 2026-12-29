@@ -60,10 +60,7 @@
   $imasroot = "/imathas";
 
   //base site url - use when generating full URLs to site pages.
-  $httpmode = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']=='on')
-    || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO']=='https')
-    ? 'https://' : 'http://';
-  $GLOBALS['basesiteurl'] = $httpmode . Sanitize::domainNameWithPort($_SERVER['HTTP_HOST']) . $imasroot;
+  $GLOBALS['basesiteurl'] = 'http://yoursite.com' . $imasroot;
 
   //absolute path or full url to Mimetex CGI, for math image fallback
   //if you do not have a local install, feel free to use:
@@ -137,6 +134,7 @@
 	//use secure password hashing
 	$CFG['GEN']['newpasswords'] = 'only';
 
+  $CFG['use_csrfp'] = true;
 
   //Special Config tags for customizing
   //$loginpage = 'custom-login-page.php';
