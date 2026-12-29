@@ -387,6 +387,16 @@ function evalMathPHP($str, $vl) {
     return evalReturnValue('return (' . mathphp($str, $vl) . ');', $str);
 }
 function evalReturnValue($str, $errordispstr = '', $vars = array()) {
+    if (!function_exists('validateInterpretedCode')) {
+        require_once __DIR__ . '/../interpret5.php';
+    }
+    $err = validateInterpretedCode($str, true);
+    if ($err !== '') {
+        if (($GLOBALS['myrights'] ?? 0) > 10) {
+            echo '<p>Eeek.. unsafe code in function: ' . Sanitize::encodeStringForDisplay($err) . '</p>';
+        }
+        return false;
+    }
     $preevalerror = error_get_last();
     foreach ($vars as $v => $val) {
         ${$v} = $val;

@@ -1168,9 +1168,9 @@ function interpretAllowedConstants() {
 //functions the transpiler itself emits (beyond $allowedmacros)
 function interpretInternalFunctions() {
 	return ['is_nan','floatval','ceil','floor','round','is_array','exp','safepow','factorial',
-		'is_nicenumber','log10','log','safeasin','safeacos','atan','asec','acsc','acot',
-		'asinh','acosh','atanh','asech','acsch','acoth','checkvarvarname',
-		'loopreset','loopstart','loopstep','loopcut'];
+		'is_nicenumber','log10','log','safeasin','safeacos','asin','acos','atan','asec','acsc','acot',
+		'asinh','acosh','atanh','asech','acsch','acoth','root','nthlog','sinn','cosn','tann','cscn','secn','cotn',
+		'checkvarvarname','loopreset','loopstart','loopstep','loopcut'];
 }
 
 //true if parens/brackets/braces in $s are balanced, ignoring quoted strings
@@ -1196,8 +1196,10 @@ function interpretParensBalanced($s) {
 //Second line of defense.  Takes PHP code about to be eval'd and checks it with
 //PHP's own tokenizer against an allowlist, independent of how the code was
 //generated.  Returns '' if OK, otherwise a short description of the problem.
-function validateInterpretedCode($code) {
+function validateInterpretedCode($code, $allowReturn = false) {
 	global $allowedmacros, $disallowedvar;
+	if (!is_array($allowedmacros)) { $allowedmacros = []; }
+	if (!is_array($disallowedvar)) { $disallowedvar = []; }
 	static $okIds = null;
 	if ($okIds === null) {
 		$okIds = [];
@@ -1327,6 +1329,8 @@ function validateInterpretedCode($code) {
 			$top = array_pop($stack);
 			if ($top !== '{' && $top !== '{vv') { return 'unbalanced braces'; }
 			$isValue = ($top === '{vv');
+		} else if ($allowReturn && $id === T_RETURN) {
+			$isValue = false;
 		} else if (in_array($id, $okIds, true) || (is_string($id) && strpos($okChars, $id) !== false)) {
 			$isValue = ($id === T_LNUMBER || $id === T_DNUMBER || $id === T_CONSTANT_ENCAPSED_STRING);
 		} else {

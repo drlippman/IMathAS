@@ -261,15 +261,13 @@ function calconarray($array, $todo) {
 	*/
     $todo = mathphp($todo, 'x', false, false);
     $todo = str_replace('(x)', '($x)', $todo);
-    $todo = tryWrapEvalTodo('return(' . $todo . ');', 'calconarray');
-    return array_map(my_create_function('$x', $todo), $array);
+    return array_map(my_create_function('$x', 'return(' . $todo . ');', 'calconarray'), $array);
 }
 
 function keepif($array, $todo) {
     $todo = mathphp($todo, 'x', false, true);
     $todo = str_replace('(x)', '($x)', $todo);
-    $todo = tryWrapEvalTodo('return(' . $todo . ');', 'keepif');
-    return array_values(array_filter($array, my_create_function('$x', $todo)));
+    return array_values(array_filter($array, my_create_function('$x', 'return(' . $todo . ');', 'keepif')));
 }
 
 function multicalconarray() {
@@ -313,7 +311,7 @@ function multicalconarray() {
         $todo = str_replace('(' . $vars[$i] . ')', '($' . $vars[$i] . ')', $todo);
     }
     $varlist = '$' . implode(',$', $vars);
-    $func = my_create_function($varlist, tryWrapEvalTodo('return(' . $todo . ');', 'multicalconarray'));
+    $func = my_create_function($varlist, 'return(' . $todo . ');', 'multicalconarray');
     $out = array();
     for ($j = 0; $j < count($args[0]); $j++) {
         $inputs = array();
@@ -371,9 +369,9 @@ function calconarrayif($array, $todo, $ifcond) {
     //$ifcond = str_replace('#=','!=',$ifcond);
     $ifcond = str_replace('(x)', '($x)', $ifcond);
 
-    $iffunc = my_create_function('$x', tryWrapEvalTodo('return(' . $ifcond . ');', 'calconarrayif'));
+    $iffunc = my_create_function('$x', 'return(' . $ifcond . ');', 'calconarrayif');
 
-    $tmpfunc = my_create_function('$x', tryWrapEvalTodo('return(' . $todo . ');', 'calconarrayif'));
+    $tmpfunc = my_create_function('$x', 'return(' . $todo . ');', 'calconarrayif');
     foreach ($array as $k => $x) {
         if ($iffunc($x)) {
             $array[$k] = $tmpfunc($x);

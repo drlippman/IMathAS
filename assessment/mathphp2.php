@@ -585,8 +585,35 @@ function cscn($n,$x) { return 1/safepow(sin($x), $n);}
 function secn($n,$x) { return 1/safepow(cos($x), $n);}
 function cotn($n,$x) { return 1/safepow(tan($x), $n);}
 
-function my_create_function($args, $code) {
-	global $myrights;
+function my_create_function($args, $code, $wrapErrFunc = '') {
+	global $myrights, $disallowedvar;
+	if (!is_string($args) || !preg_match('/^\s*(\$[a-zA-Z_][a-zA-Z0-9_]*(\s*,\s*\$[a-zA-Z_][a-zA-Z0-9_]*)*)?\s*$/', $args)) {
+		if ($myrights > 10) {
+			echo '<p>Disallowed arguments in evaluating a function in this question.</p>';
+		}
+		return function(){};
+	}
+	if (is_array($disallowedvar)) {
+		foreach (explode(',', $args) as $arg) {
+			$arg = trim($arg);
+			if ($arg !== '' && in_array($arg, $disallowedvar, true)) {
+				if ($myrights > 10) {
+					echo '<p>Disallowed variable in evaluating a function in this question.</p>';
+				}
+				return function(){};
+			}
+		}
+	}
+	if (!function_exists('validateInterpretedCode')) {
+		require_once __DIR__ . '/interpret5.php';
+	}
+	$err = validateInterpretedCode($code, true);
+	if ($err !== '') {
+		if ($myrights > 10) {
+			echo '<p>Eeek.. unsafe code in function: ' . Sanitize::encodeStringForDisplay($err) . '</p>';
+		}
+		return function(){};
+	}
 	$preevalerror = error_get_last();
 	try {
 		$res = eval('return function('.$args.'){'.$code.'};');
@@ -613,6 +640,17 @@ function my_create_function($args, $code) {
 			echo '</p>';
             return function(){};
 		}
+	}
+	if ($wrapErrFunc !== '') {
+		return function (...$callArgs) use ($res, $wrapErrFunc) {
+			try {
+				return $res(...$callArgs);
+			} catch (\Throwable $t) {
+				if (($GLOBALS['myrights'] ?? 0) > 10 && !empty($GLOBALS['inQuestionTesting'])) {
+					echo "Parse error in " . Sanitize::encodeStringForDisplay($wrapErrFunc) . ": " . Sanitize::encodeStringForDisplay($t->getMessage()) . ". ";
+				}
+			}
+		};
 	}
 	return $res;
 }

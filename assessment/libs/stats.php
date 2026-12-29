@@ -534,6 +534,7 @@ function frequency($a,$start,$cw,$end=null) {
 // condition: a condition, using x for data values
 //Example: countif($a,"x<3 && x>2")
 function countif($a,$ifcond) {
+	global $allowedmacros;
 	if (!is_array($a)) {
 		echo 'countif expects an array';
 		return false;
