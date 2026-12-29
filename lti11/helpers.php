@@ -262,7 +262,9 @@ function lti11_is_safe_return_url($url): bool {
     if ($scheme === 'https') {
         return true;
     }
-    if ($scheme === 'http' && strtolower($parts['host']) === 'localhost' && ($_SERVER['HTTP_HOST'] ?? '') === 'localhost') {
+    if ($scheme === 'http' && strtolower($parts['host']) === 'localhost' &&
+        (!empty($GLOBALS['CFG']['LTI']['allow_localhost']) || (function_exists('isDevEnvironment') && isDevEnvironment()))
+    ) {
         return true;
     }
     return false;

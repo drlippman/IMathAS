@@ -404,7 +404,7 @@ class LTI_Message_Launch {
       curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
       curl_setopt($ch, CURLOPT_TIMEOUT, 10);
       curl_setopt($ch, CURLOPT_USERAGENT, Sanitize::simpleASCII($GLOBALS['installname'] ?? 'IMathAS'));
-      $allowedProtos = (($_SERVER['HTTP_HOST'] ?? '') === 'localhost') ? (CURLPROTO_HTTPS | CURLPROTO_HTTP) : CURLPROTO_HTTPS;
+      $allowedProtos = (function_exists('lti_is_local_dev') && \lti_is_local_dev()) ? (CURLPROTO_HTTPS | CURLPROTO_HTTP) : CURLPROTO_HTTPS;
       if (defined('CURLOPT_PROTOCOLS')) {
         curl_setopt($ch, CURLOPT_PROTOCOLS, $allowedProtos);
       }

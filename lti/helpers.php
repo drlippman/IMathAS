@@ -109,8 +109,17 @@ function parse_target_link(string $targetlink, \IMSGlobal\LTI\Database $db): arr
 }
 
 /**
+ * Whether local HTTP/localhost LTI endpoints are explicitly allowed for development.
+ * Never derived from the client-controlled HTTP_HOST header.
+ */
+function lti_is_local_dev(): bool {
+  return !empty($GLOBALS['CFG']['LTI']['allow_localhost'])
+    || (function_exists('isDevEnvironment') && isDevEnvironment());
+}
+
+/**
  * Validate a browser-facing return URL (redirect or form action).
- * Requires https:// (or http://localhost only when running on localhost).
+ * Requires https:// (or http://localhost only when explicitly allowed for local dev).
  */
 function lti_is_safe_return_url($url): bool {
   if (!is_string($url) || trim($url) === '') {
@@ -127,7 +136,7 @@ function lti_is_safe_return_url($url): bool {
   if ($scheme === 'https') {
     return true;
   }
-  if ($scheme === 'http' && strtolower($parts['host']) === 'localhost' && ($_SERVER['HTTP_HOST'] ?? '') === 'localhost') {
+  if ($scheme === 'http' && strtolower($parts['host']) === 'localhost' && lti_is_local_dev()) {
     return true;
   }
   return false;
@@ -135,7 +144,7 @@ function lti_is_safe_return_url($url): bool {
 
 /**
  * Validate a server-side outbound URL against SSRF.
- * Requires https:// (or http://localhost only when running on localhost),
+ * Requires https:// (or http://localhost only when explicitly allowed for local dev),
  * no embedded credentials, and all resolved DNS A/AAAA IPs must be public.
  */
 function lti_is_safe_url($url): bool {
@@ -144,7 +153,7 @@ function lti_is_safe_url($url): bool {
   }
   $parts = parse_url(trim($url));
   $host = trim($parts['host'], '[]');
-  if (strtolower($host) === 'localhost' && ($_SERVER['HTTP_HOST'] ?? '') === 'localhost') {
+  if (strtolower($host) === 'localhost' && lti_is_local_dev()) {
     return true;
   }
   $ips = [];
