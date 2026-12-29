@@ -26,7 +26,7 @@ require_once '../includes/ContentTrack.php';
 check_for_required('GET', array('aid', 'cid'));
 $cid = Sanitize::onlyInt($_GET['cid']);
 $aid = Sanitize::onlyInt($_GET['aid']);
-if ($isRealStudent || empty($_GET['uid'])) {
+if (!$canViewAll || empty($_GET['uid'])) {
   $uid = $userid;
 } else {
   $uid = Sanitize::onlyInt($_GET['uid']);
@@ -70,7 +70,7 @@ if ($isstudent && $viewInGb == 'never') {
 $assess_info->loadQuestionSettings('all', true);
 
 // get user info
-if (!$isRealStudent) {
+if ($canViewAll) {
   $query = 'SELECT iu.FirstName, iu.LastName, istu.latepass, istu.timelimitmult, istu.section ';
   $query .= 'FROM imas_users AS iu JOIN imas_students AS istu ON istu.userid=iu.id ';
   $query .= 'WHERE iu.id=? AND istu.courseid=?';

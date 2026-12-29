@@ -22,7 +22,7 @@ if (!$isteacher && !$istutor && !$isstudent) {
 
 $canViewAll = $isteacher || $istutor;
 $isActualTeacher = $isteacher && !isset($instrPreviewId);
-$isRealStudent = (isset($studentid) && !isset($_SESSION['stuview']));
+$isRealStudent = (isset($studentid) && empty($inInstrStuView));
 
 if (!$isRealStudent) {
   // section whose dates apply (a section-limited tutor's, else none), so loadException can skip a lookup

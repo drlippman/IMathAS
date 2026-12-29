@@ -27,7 +27,7 @@ require_once './AssessUtils.php';
 check_for_required('GET', array('aid', 'cid', 'ver', 'practice'));
 $cid = Sanitize::onlyInt($_GET['cid']);
 $aid = Sanitize::onlyInt($_GET['aid']);
-if ($isRealStudent || empty($_GET['uid'])) {
+if (!$canViewAll || empty($_GET['uid'])) {
   $uid = $userid;
 } else {
   $uid = Sanitize::onlyInt($_GET['uid']);
