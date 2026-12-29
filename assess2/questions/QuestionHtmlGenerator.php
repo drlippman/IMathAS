@@ -1957,8 +1957,10 @@ class QuestionHtmlGenerator
             if ($depth > 4) {
                 return false;
             }
-            foreach ($val as $v) {
-                if ($this->usesScripts($v, $depth + 1, $jsxcnt)) {
+            foreach ($val as $k => $v) {
+                if ((is_string($k) && $this->usesScripts($k, $depth + 1, $jsxcnt)) ||
+                    $this->usesScripts($v, $depth + 1, $jsxcnt)
+                ) {
                     return true;
                 }
             }

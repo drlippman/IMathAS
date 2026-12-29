@@ -122,6 +122,14 @@ $contents .= "\$CFG['GEN']['filesigsecret'] = ['".bin2hex(random_bytes(24))."'];
 
 ";
 
+$contents .= "//Security settings and signing secrets
+\$CFG['use_csrfp'] = true;
+\$CFG['GEN']['embedsecret'] = '".bin2hex(random_bytes(24))."';
+\$CFG['GEN']['JWTsecret'] = '".bin2hex(random_bytes(24))."';
+\$CFG['email']['secsalt'] = '".bin2hex(random_bytes(24))."';
+
+";
+
 $contents .= '
 //Uncomment to change the default course theme, also used on the home & admin page:
 //$defaultcoursetheme = "default.css"
