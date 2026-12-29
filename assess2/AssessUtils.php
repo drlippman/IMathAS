@@ -89,14 +89,16 @@ class AssessUtils
   }
 
   /**
-   * Filters an array of potential group members, removing any who are
-   * already added to a group in the same groupsetid
-   * @param  array $potential_group_members  Array of potential group member userids
-   * @param  int $groupsetid              The groupset ID to look in
-   * @return array                        A filtered array of userids, containing
-   *                                      those not already in another group
+   * Filters an array of potential group members, keeping only students enrolled
+   * in the groupset's course who are not already in a group in the same groupsetid
+   * (and optionally in the same section).
+   * @param  array|string $potential_group_members  Potential group member userids
+   * @param  int          $groupsetid               The groupset ID to look in
+   * @param  int          $courseid                 Optional course ID to require
+   * @param  string|null  $section                  Optional section to require (for isgroup==4)
+   * @return array                                  Filtered array of valid userids
    */
-  public static function checkPotentialGroupMembers($potential_group_members, $groupsetid) {
+  public static function checkPotentialGroupMembers($potential_group_members, $groupsetid, $courseid = 0, $section = null) {
     global $DBH;
     if (!is_array($potential_group_members)) {
       if ($potential_group_members == '') {
@@ -104,20 +106,35 @@ class AssessUtils
       }
       $potential_group_members = explode(',', $potential_group_members);
     }
+    $potential_group_members = array_values(array_unique(array_filter(
+      array_map('intval', $potential_group_members),
+      function ($v) { return $v > 0; }
+    )));
     if (count($potential_group_members) == 0) {
       return array();
     }
     $ph = Sanitize::generateQueryPlaceholders($potential_group_members);
 
-    // look up all potential members to see if they're in a group already
-    $query = "SELECT isgm.userid FROM imas_stugroupmembers AS isgm JOIN
-              imas_stugroups AS isg ON isg.id=isgm.stugroupid AND
-              isg.groupsetid=? WHERE isgm.userid IN ($ph)";
+    // Keep only enrolled students in the groupset's course who are not already in a group
+    $query = "SELECT istu.userid FROM imas_students AS istu
+              JOIN imas_stugroupset AS isgs ON isgs.courseid=istu.courseid AND isgs.id=?
+              LEFT JOIN (
+                imas_stugroupmembers AS isgm
+                JOIN imas_stugroups AS isg ON isg.id=isgm.stugroupid AND isg.groupsetid=?
+              ) ON isgm.userid=istu.userid
+              WHERE istu.userid IN ($ph) AND isgm.userid IS NULL";
+    $params = array_merge(array($groupsetid, $groupsetid), $potential_group_members);
+    if ($courseid > 0) {
+      $query .= " AND istu.courseid=?";
+      $params[] = $courseid;
+    }
+    if ($section !== null) {
+      $query .= " AND istu.section=?";
+      $params[] = $section;
+    }
     $stm = $DBH->prepare($query);
-    $stm->execute(array_merge(array($groupsetid), $potential_group_members));
-    $in_group = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
-
-    return array_values(array_diff($potential_group_members, $in_group));
+    $stm->execute($params);
+    return array_map('intval', $stm->fetchAll(PDO::FETCH_COLUMN, 0));
   }
 
   /**

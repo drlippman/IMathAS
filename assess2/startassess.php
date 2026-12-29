@@ -172,9 +172,18 @@ if (!$canViewAll && ($assess_info->getSetting('isgroup') == 2 || $assess_info->g
     if (trim($_POST['new_group_members']) == '') {
         $potential_group_members = array();
     } else {
-        $potential_group_members = explode(',', $_POST['new_group_members']);
+        $potential_group_members = array_diff(
+            array_map('intval', explode(',', $_POST['new_group_members'])),
+            array((int)$uid)
+        );
     }
-    $available_new_members = AssessUtils::checkPotentialGroupMembers($potential_group_members, $groupsetid);
+    $reqsection = ($assess_info->getSetting('isgroup') == 4) ? $studentinfo['section'] : null;
+    $available_new_members = AssessUtils::checkPotentialGroupMembers($potential_group_members, $groupsetid, $cid, $reqsection);
+    $groupmax = intval($assess_info->getSetting('groupmax'));
+    if ($groupmax > 0) {
+        $max_add = max(0, $groupmax - max(1, count($current_members)));
+        $available_new_members = array_slice($available_new_members, 0, $max_add);
+    }
 
     if ($stugroupid == 0) {
         // need to create a new stugroup for user and group
