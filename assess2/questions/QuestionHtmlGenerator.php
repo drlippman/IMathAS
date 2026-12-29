@@ -1763,23 +1763,32 @@ class QuestionHtmlGenerator
             } 
             for ($i = 0; $i < count($extref); $i++) {
                 $extrefpt = explode('!!', $extref[$i]);
-                if (strpos($extrefpt[1],'youtube.com/watch')!==false ||
-                            strpos($extrefpt[1],'youtu.be/')!==false ||
-                            strpos($extrefpt[1],'vimeo.com/')!==false
+                if (count($extrefpt) < 2) {
+                    continue;
+                }
+                $extrefLabel = Sanitize::stripHtmlTags($extrefpt[0]);
+                $extrefUrl = Sanitize::url(trim($extrefpt[1]));
+                if ($extrefUrl === '' || !preg_match('/^https?:\/\//i', $extrefUrl)) {
+                    continue;
+                }
+                $extrefDescr = !empty($extrefpt[3]) ? Sanitize::stripHtmlTags($extrefpt[3]) : '';
+                if (strpos($extrefUrl,'youtube.com/watch')!==false ||
+                            strpos($extrefUrl,'youtu.be/')!==false ||
+                            strpos($extrefUrl,'vimeo.com/')!==false
                         ) {
-                    $extrefpt[1] = $GLOBALS['basesiteurl'] . "/assessment/watchvid.php?url=" . Sanitize::encodeUrlParam($extrefpt[1]);
+                    $extrefUrl = $GLOBALS['basesiteurl'] . "/assessment/watchvid.php?url=" . Sanitize::encodeUrlParam($extrefUrl);
                     $externalReferences[] = [
-                        'label' => $extrefpt[0],
-                        'url' => $extrefpt[1],
+                        'label' => $extrefLabel,
+                        'url' => $extrefUrl,
                         'w' => $vidextrefwidth,
                         'h' => $vidextrefheight,
                         'ref' => $qref,
-                        'descr' => !empty($extrefpt[3]) ? $extrefpt[3] : '' 
+                        'descr' => $extrefDescr
                     ];
                     //$externalReferences .= formpopup($extrefpt[0], $extrefpt[1], $vidextrefwidth, $vidextrefheight, "button", true, "video", $qref);
                 } else {
                     //$externalReferences .= formpopup($extrefpt[0], $extrefpt[1], $extrefwidth, $extrefheight, "button", true, "text", $qref);
-                    if (strpos($extrefpt[1], '3playmedia.com') !== false) {
+                    if (strpos($extrefUrl, '3playmedia.com') !== false) {
                         $thiswidth = 840;
                         $thisheight = 560;
                     } else {
@@ -1787,12 +1796,12 @@ class QuestionHtmlGenerator
                         $thisheight = $extrefheight;
                     }
                     $externalReferences[] = [
-                        'label' => $extrefpt[0],
-                        'url' => $extrefpt[1],
+                        'label' => $extrefLabel,
+                        'url' => $extrefUrl,
                         'w' => $thiswidth,
                         'h' => $thisheight,
                         'ref' => $qref,
-                        'descr' => !empty($extrefpt[3]) ? $extrefpt[3] : '' 
+                        'descr' => $extrefDescr
                     ];
                 }
             }

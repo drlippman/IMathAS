@@ -636,6 +636,8 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 			if ($f === 'a11yalt') {
 				// defer numeric mapping to resolveQuestionReferences
 				$exarr[] = 0;
+			} else if ($f === 'extref') {
+				$exarr[] = self::sanitizeExtref(array_key_exists($f, $q) ? $q[$f] : '');
 			} else {
 				$exarr[] = array_key_exists($f, $q) ? $q[$f] : ($fieldDefaults[$f] ?? '');
 			}
@@ -742,6 +744,8 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 			foreach ($insertFields as $f) {
 				if ($f === 'a11yalt') {
 					$exarr[] = 0;
+				} else if ($f === 'extref') {
+					$exarr[] = self::sanitizeExtref(array_key_exists($f, $q) ? $q[$f] : '');
 				} else {
 					$exarr[] = array_key_exists($f, $q) ? $q[$f] : ($fieldDefaults[$f] ?? '');
 				}
@@ -832,6 +836,36 @@ private static function getRemoteImageMd5($url) {
 		}
 	}
 	return $etag;
+}
+
+/**
+ * Sanitize an imported question's extref string (~~-separated label!!url!!captioned!!descr).
+ */
+private static function sanitizeExtref($extref) {
+	if (!is_string($extref) || trim($extref) === '') {
+		return '';
+	}
+	$clean = array();
+	foreach (explode('~~', $extref) as $entry) {
+		$parts = explode('!!', $entry);
+		if (count($parts) < 2) {
+			continue;
+		}
+		$type = Sanitize::simpleString($parts[0]);
+		$url = Sanitize::url(trim($parts[1]));
+		if ($url === '' || !preg_match('/^https?:\/\//i', $url)) {
+			continue;
+		}
+		$out = array($type, $url);
+		if (isset($parts[2])) {
+			$out[] = intval($parts[2]);
+		}
+		if (isset($parts[3])) {
+			$out[] = str_replace(array('!!', '~~'), '', Sanitize::stripHtmlTags($parts[3]));
+		}
+		$clean[] = implode('!!', $out);
+	}
+	return implode('~~', $clean);
 }
 
 /**

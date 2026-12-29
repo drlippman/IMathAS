@@ -227,10 +227,14 @@ function disableInputs(qn, disabled) {
 
  function addHelps(qwrap, helps) {
    if ($(qwrap).find(".qhelps").length == 0) {
-     var out = '<ul class="helplist">';
-     out += '<li>'+_('Question Help')+':</li>';
+     var $ul = $('<ul>', {class: 'helplist'});
+     $ul.append($('<li>').text(_('Question Help') + ':'));
      for (let help of helps) {
-       let title = help.label;
+       let url = (help.url || '').trim();
+       if (!/^https?:\/\//i.test(url) && !/^\/[^\/]/.test(url)) {
+         continue;
+       }
+       let title = help.label || '';
        let icon = '<svg viewBox="0 0 24 24" width="16" height="16" stroke="black" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>';
        if (help.label == 'video') {
          title = _('Video');
@@ -241,16 +245,17 @@ function disableInputs(qn, disabled) {
          title = _('Written Example');
        }
 
-       out += '<li><a target="qhelp" href="'+ help.url +'"';
+       let $a = $('<a>', {target: 'qhelp', href: url});
        if (help.descr && help.descr != '') {
-        help.descr = help.descr.replace(/"/g,'&quot;').replace(/'/g,'&#039;');
-        out += ' title="'+help.descr+'"';
-        out += ' aria-label="'+title+' '+help.descr+'"';
+         $a.attr('title', help.descr);
+         $a.attr('aria-label', title + ' ' + help.descr);
+       }
+       $a.append(icon).append(document.createTextNode(' ' + title));
+       $ul.append($('<li>').append($a));
      }
-       out += '>' + icon + ' ' + title + '</a></li>';
+     if ($ul.children().length > 1) {
+       $(qwrap).append($("<div>", {class: "qhelps"}).append($ul));
      }
-     out += '</ul>';
-     $(qwrap).append($("<div>", {class: "qhelps"}).html(out));
    }
  }
 
