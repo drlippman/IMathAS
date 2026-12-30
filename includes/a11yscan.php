@@ -71,11 +71,28 @@ public function scan($content, $field, $type, $itemname, $link='',$hasa11yalt=fa
     
     if ($isquestion) {
         // look for asciisvg call with undefined alt text.
-        // we'll assume if alt text is defined but blank that it was intentional
-        // does not account for use of replacealttext later in the question
-        if (!$hasa11yalt && preg_match($this->asciisvgpattern, $content)) {
-            $this->adderror($errorlevel,_('Likely useless auto-generated alt text from showasciisvg'), $field, $type, $itemname, $link, $link2); 
-            $addederror = true;
+        // we'll assume if alt text is defined but blank that it was intentional.
+        // Skip calls wrapped in replacealttext(...) or assigned to a variable passed to replacealttext() later.
+        if (!$hasa11yalt && preg_match_all($this->asciisvgpattern, $content, $svgmatches, PREG_OFFSET_CAPTURE)) {
+            $hasunreplacedsvg = false;
+            foreach ($svgmatches[0] as $svgm) {
+                $before = substr($content, 0, $svgm[1]);
+                if (preg_match('/\breplacealttext\s*\(\s*$/i', $before)) {
+                    continue;
+                }
+                if (preg_match('/(\$[a-zA-Z_]\w*(?:\[[^\]]+\])?)\s*\.?=\s*$/', $before, $varm)) {
+                    $after = substr($content, $svgm[1] + strlen($svgm[0]));
+                    if (preg_match('/\breplacealttext\s*\(\s*' . preg_quote($varm[1], '/') . '\s*,/i', $after)) {
+                        continue;
+                    }
+                }
+                $hasunreplacedsvg = true;
+                break;
+            }
+            if ($hasunreplacedsvg) {
+                $this->adderror($errorlevel,_('Likely useless auto-generated alt text from showasciisvg'), $field, $type, $itemname, $link, $link2); 
+                $addederror = true;
+            }
         }
         if (!$hasa11yalt && strpos($content,'textonimage(') !== false && 
             strpos($content,'replacealttext(') === false
