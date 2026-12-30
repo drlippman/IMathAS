@@ -6,7 +6,7 @@ Updated: May 16, 2022
 
 
 global $allowedmacros;
-array_push($allowedmacros,"setexpequals","setexpsubset","setexpevaluate","setexpmakepretty","setexpsteps","setexprand","setexplegend","venn2diagram","venn3diagram");
+array_push($allowedmacros,"setexpequals","setexpsubset","setexpevaluate","setexpmakepretty","setexpsteps","setexprand","setexplegend","venn2diagram","venn3diagram","venn3labeled");
 
 
 
@@ -969,5 +969,89 @@ function venn3diagram($vars,$shade="",$labels="",$size=250){
     $script = $HEADER.$DRAW.$LABELS;
     return showasciisvg($script,$size,$size,$alt,false);
     
+}
+
+// VENN3LABELED
+// ** Public **
+// Input: $labels is a 3-element array/list of circle labels [A, B, C].
+//        $values is a 7- or 8-element array/list of region labels/values [a, b, c, ab, ac, bc, abc, oth] (oth optional).
+//        $size is width and height in px (default 300).
+//        $colors is an optional 3-element array/list of fill colors for circles [A, B, C] (default transblue, transgreen, transred).
+// Output: An image of a 3-circle Venn diagram with labeled circles and regions, with accessible alt text.
+function venn3labeled($labels="", $values="", $size=300, $colors=""){
+    if ($labels === "" || (is_array($labels) && count($labels) == 0)) {
+        $labels = array("A", "B", "C");
+    } else {
+        $labels = is_array($labels) ? array_values($labels) : array_map('trim', explode(',', $labels));
+    }
+    if (count($labels) != 3) {
+        echo "Error in venn3labeled: Labels array/list must contain three items.";
+        return false;
+    }
+
+    if ($values === "" || (is_array($values) && count($values) == 0)) {
+        $values = array("", "", "", "", "", "", "", "");
+    } else {
+        $values = is_array($values) ? array_values($values) : array_map('trim', explode(',', $values));
+        if (count($values) == 7) {
+            $values[] = "";
+        }
+        if (count($values) != 8) {
+            echo "Error in venn3labeled: Values array/list must contain 7 or 8 items (a, b, c, ab, ac, bc, abc, and optional outside).";
+            return false;
+        }
+    }
+
+    if ($colors === "" || (is_array($colors) && count($colors) == 0)) {
+        $colors = array("transblue", "transgreen", "transred");
+    } else {
+        $colors = is_array($colors) ? array_values($colors) : array_map('trim', explode(',', $colors));
+        if (count($colors) != 3) {
+            echo "Error in venn3labeled: Colors array/list must contain three items.";
+            return false;
+        }
+    }
+
+    $esc = function($str) {
+        return str_replace("'", "\\'", (string)$str);
+    };
+
+    list($labelA, $labelB, $labelC) = $labels;
+    list($a, $b, $c, $ab, $ac, $bc, $abc, $oth) = $values;
+    list($colorA, $colorB, $colorC) = $colors;
+
+    $script = "initPicture(-5.5,5.5,-5.5,5.5);";
+    $script .= "fill='".$esc($colorC)."';circle([0,-1.7],3);";
+    $script .= "fill='".$esc($colorB)."';circle([2,2],3);";
+    $script .= "fill='".$esc($colorA)."';circle([-2,2],3);";
+
+    $regionCoords = array(
+        array($a,   "[-2.2,2.7]", sprintf(_('Only %s: %s.'), $labelA, $a)),
+        array($b,   "[2.2,2.7]",  sprintf(_('Only %s: %s.'), $labelB, $b)),
+        array($c,   "[0,-2.8]",   sprintf(_('Only %s: %s.'), $labelC, $c)),
+        array($ab,  "[0,2.2]",    sprintf(_('Only %s and %s: %s.'), $labelA, $labelB, $ab)),
+        array($ac,  "[-1.5,-.2]", sprintf(_('Only %s and %s: %s.'), $labelA, $labelC, $ac)),
+        array($bc,  "[1.5,-.2]",  sprintf(_('Only %s and %s: %s.'), $labelB, $labelC, $bc)),
+        array($abc, "[0,.6]",     sprintf(_('All three (%s, %s, and %s): %s.'), $labelA, $labelB, $labelC, $abc)),
+        array($oth, "[4,-4]",     sprintf(_('Outside all three circles: %s.'), $oth)),
+    );
+
+    $altParts = array(
+        sprintf(_('A Venn diagram with three overlapping circles labeled %s, %s, and %s.'), $labelA, $labelB, $labelC)
+    );
+
+    foreach ($regionCoords as $region) {
+        if ((string)$region[0] !== "") {
+            $script .= "text(".$region[1].",'".$esc($region[0])."');";
+            $altParts[] = $region[2];
+        }
+    }
+
+    $script .= "text([-2.3,3.85],'".$esc($labelA)."');";
+    $script .= "text([2.3,3.85],'".$esc($labelB)."');";
+    $script .= "text([0,-1.5],'".$esc($labelC)."');";
+
+    $alt = implode(' ', $altParts);
+    return showasciisvg($script, $size, $size, $alt, false);
 }
 ?>

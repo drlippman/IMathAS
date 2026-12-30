@@ -34,6 +34,7 @@
 <li><a href="#setexplegend">setexplegend</a></li>
 <li><a href="#venn2diagram">venn2diagram</a></li>
 <li><a href="#venn3diagram">venn3diagram</a></li>
+<li><a href="#venn3labeled">venn3labeled</a></li>
 </ul>
 
 <h3 id="setexpequals"><a name="setexpequals">setexpequals</a></h3>
@@ -138,6 +139,18 @@ setexpsubset("A", "B^c", "A,B", array("1,3","1,2"), "1,2,3")
 <p><em>Returns:</em> a 3-circle Venn diagram image, with the region given in <code>shade</code> shaded red, and the labels given in <code>labels</code> applied to each circle.</p>
 <details class="example"><summary>Examples</summary><pre>venn3diagram("A,B,C", "A cap B")
 // creates an image of a 3-circle Venn diagram with the region (A n B) shaded</pre></details>
+
+<h3 id="venn3labeled"><a name="venn3labeled">venn3labeled</a></h3>
+<p><strong>venn3labeled([labels = "A,B,C"], [values = ""], [size = 300], [colors = "transblue,transgreen,transred"])</strong></p>
+<ul>
+    <li><strong>labels</strong>: (OPTIONAL) An array/list of 3 strings giving the labels for the top-left, top-right, and bottom circles, respectively. Defaults to <code>"A,B,C"</code>.</li>
+    <li><strong>values</strong>: (OPTIONAL) An array/list of 7 or 8 strings/numbers giving the labels or counts for each region in the order: only A, only B, only C, A and B only, A and C only, B and C only, all three (A, B, and C), and (optionally) outside all three circles. Leave an entry as an empty string <code>""</code> to omit that region's text.</li>
+    <li><strong>size</strong>: (OPTIONAL) The size (both width and height) of the diagram in pixels. Defaults to <code>300</code>.</li>
+    <li><strong>colors</strong>: (OPTIONAL) An array/list of 3 fill colors for the top-left, top-right, and bottom circles. Defaults to <code>"transblue,transgreen,transred"</code>.</li>
+</ul>
+<p><em>Returns:</em> a 3-circle Venn diagram image with labeled circles, labeled regions, and automatically generated alt text.</p>
+<details class="example"><summary>Examples</summary><pre>venn3labeled("Smooth,Rhythm,Standard", array($a, $b, $c, $ab, $ac, $bc, $abc, $oth))
+// creates a 300x300 3-circle Venn diagram labeled Smooth, Rhythm, and Standard with counts in each region</pre></details>
 
 </body>
 </html>
