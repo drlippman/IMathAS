@@ -353,17 +353,21 @@ function imas_encode_math_lt($t) {
 }
 
 /**
- * Add missing semicolons to the HTML5 legacy named character references that
- * browsers decode without one (nbsp, lt, gt, amp, quot, deg, plusmn, times,
- * divide, copy, reg, Latin-1 symbols/accents, etc.), which htmLawed would
- * otherwise escape as literal text (&amp;nbsp).
+ * Add missing semicolons to the HTML5 character references that browsers
+ * decode without one — legacy named entities (nbsp, lt, gt, amp, quot, deg,
+ * plusmn, times, divide, copy, reg, Latin-1 symbols/accents, etc.) and valid
+ * numeric character references (&#123, &#x2753, &#x1F914) — which htmLawed
+ * would otherwise escape as literal text (&amp;nbsp, &amp;#x2753).
  *
- * Inside tags (attributes), never matches before an ASCII letter/digit, ';' or
- * '=' — matching HTML5's attribute rule so URL query params like ?a=1&lt=2 or
- * ?a=1&lti=1 aren't rewritten. In text, '=' and digits are allowed (so x&lt=5,
- * x&lt5, &plusmn5 work) while ASCII letters are still excluded so longer valid
- * entities (&ltimes;, &notin;) aren't broken; &nbsp is also completed before
- * letters (e.g. a&nbsp&nbspb) since no HTML entity starts with nbsp.
+ * Inside tags (attributes), named entities never match before an ASCII
+ * letter/digit, ';' or '=' — matching HTML5's attribute rule so URL query
+ * params like ?a=1&lt=2 or ?a=1&lti=1 aren't rewritten. In text, '=' and
+ * digits are allowed (so x&lt=5, x&lt5, &plusmn5 work) while ASCII letters
+ * are still excluded so longer valid entities (&ltimes;, &notin;) aren't
+ * broken; &nbsp is also completed before letters (e.g. a&nbsp&nbspb) since
+ * no HTML entity starts with nbsp. Numeric entities are decoded by HTML5
+ * without a semicolon in both text and attributes, and are only completed
+ * when within hl_entity's accepted code-point and length limits.
  */
 function imas_fix_legacy_entities($t) {
 	if (strpos($t, '&') === false) {
@@ -382,21 +386,36 @@ function imas_fix_legacy_entities($t) {
 			. '|agrave|aacute|acirc|atilde|auml|aring|aelig|ccedil|egrave|eacute|ecirc|euml'
 			. '|igrave|iacute|icirc|iuml|eth|ntilde|ograve|oacute|ocirc|otilde|ouml|oslash'
 			. '|ugrave|uacute|ucirc|uuml|yacute|thorn|yuml';
-		$attrPat = '~&(nbsp|' . $others . ')(?![a-zA-Z0-9;=])~';
-		$textPat = '~&(nbsp(?!;)|(?:' . $others . ')(?![a-zA-Z;]))~';
+		$num = '#[0-9]{1,8}+(?![0-9;])|#[xX][0-9a-fA-F]{1,7}+(?![0-9a-fA-F;])';
+		$attrPat = '~&((?:nbsp|' . $others . ')(?![a-zA-Z0-9;=])|' . $num . ')~';
+		$textPat = '~&(nbsp(?!;)|(?:' . $others . ')(?![a-zA-Z;])|' . $num . ')~';
 	}
 	if (!preg_match($textPat, $t)) {
 		return $t;
 	}
+	$fix = function ($m) {
+		$e = $m[1];
+		if ($e[0] === '#') {
+			$n = ($e[1] === 'x' || $e[1] === 'X') ? hexdec(substr($e, 2)) : intval(substr($e, 1));
+			if ($n < 9 || ($n > 13 && $n < 32) || $n == 11 || $n == 12
+				|| ($n > 126 && $n < 160 && $n != 133)
+				|| ($n > 55295 && ($n < 57344 || ($n > 64975 && $n < 64992)
+					|| $n == 65534 || $n == 65535 || $n > 1114111))
+			) {
+				return $m[0];
+			}
+		}
+		return '&' . $e . ';';
+	};
 	if (strpos($t, '<') === false) {
-		return preg_replace($textPat, '&$1;', $t);
+		return preg_replace_callback($textPat, $fix, $t);
 	}
-	return preg_replace_callback('~<[^>]*(?:>|$)|[^<]+~', function ($m) use ($attrPat, $textPat) {
+	return preg_replace_callback('~<[^>]*(?:>|$)|[^<]+~', function ($m) use ($attrPat, $textPat, $fix) {
 		$s = $m[0];
 		if (strpos($s, '&') === false) {
 			return $s;
 		}
-		return preg_replace($s[0] === '<' ? $attrPat : $textPat, '&$1;', $s);
+		return preg_replace_callback($s[0] === '<' ? $attrPat : $textPat, $fix, $s);
 	}, $t);
 }
 
