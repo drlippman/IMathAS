@@ -8,7 +8,7 @@ private $vidlocs = [];
 private $cid = 0;
 private $DBH;
 
-private $asciisvgpattern = '/^showasciisvg\(\s*((("([^"\\\\]|\\\\.)*"|\'([^\'\\\\]|\\\\.)*\'|[^,()])+,\s*){0,2}("([^"\\\\]|\\\\.)*"|\'([^\'\\\\]|\\\\.)*\'|[^,()])?\s*)?\)$/';
+private $asciisvgpattern = '/\bshowasciisvg\(\s*(?:(?:"(?:[^"\\\\]|\\\\.)*+"|\'(?:[^\'\\\\]|\\\\.)*+\'|\((?:[^()"\']|"(?:[^"\\\\]|\\\\.)*+"|\'(?:[^\'\\\\]|\\\\.)*+\')*+\)|[^,()"\']++)++,\s*){0,2}(?:"(?:[^"\\\\]|\\\\.)*+"|\'(?:[^\'\\\\]|\\\\.)*+\'|\((?:[^()"\']|"(?:[^"\\\\]|\\\\.)*+"|\'(?:[^\'\\\\]|\\\\.)*+\')*+\)|[^,()"\']++)*+\s*\)/i';
 
 public function __construct($DBH, $cid) {
     $this->DBH = $DBH;
@@ -16,35 +16,51 @@ public function __construct($DBH, $cid) {
 }
 public function scan($content, $field, $type, $itemname, $link='',$hasa11yalt=false,$link2=null,$errorlevel=1,$isquestion=false) {
     $addederror = false;
-    // ensure regex considers \" as well as " to account for encoding
-    $content = str_replace(['\\\'','\\"', "'"], ['"','"','"'], $content);
-    // look for empty text, or missing alt text.  sloppy, but works
-    if (preg_match('/(<img[^>]*?alt="(.*?)"[^>]*?>|<img[^>]*>)/i', $content, $matches)) {
-        if (!isset($matches[2])) { // used second pattern; missing alt text
+    // unescape \" and \' for HTML attribute checks without mangling nested quotes in PHP code
+    $htmlcontent = str_replace(['\\\'', '\\"'], ["'", '"'], $content);
+    // look for empty text, or missing alt text across all img tags
+    if (preg_match_all('/<img\b[^>]*>/i', $htmlcontent, $matches)) {
+        $hasmissingalt = false;
+        $hasblankalt = false;
+        foreach ($matches[0] as $imgtag) {
+            if (preg_match('/(?<![\w-])alt\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $imgtag, $altmatch)) {
+                $altval = ($altmatch[1] ?? '') . ($altmatch[2] ?? '') . ($altmatch[3] ?? '');
+                if (trim($altval) == '' && !preg_match('/(?<![\w-])role\s*=\s*["\']?\s*(presentation|none)\b/i', $imgtag)) {
+                    $hasblankalt = true;
+                }
+            } else {
+                $hasmissingalt = true;
+            }
+        }
+        if ($hasmissingalt) {
             $this->adderror($errorlevel,_('Missing alt text'), $field, $type, $itemname, $link, $link2);
-        } else if (trim($matches[2]) == '' && strpos($matches[0], 'role="presentation"') === false) {
+            $addederror = true;
+        }
+        if ($hasblankalt) {
             $this->adderror($errorlevel,_('Blank alt text'), $field, $type, $itemname, $link, $link2); 
+            $addederror = true;
         }
     }
     // look for data tables with no header cells. Tables with role="presentation"
     // (or role="none") are treated as layout tables and skipped.
     // Content for each table runs from its opening tag to the next </table>
-    if (preg_match_all('/<table\b([^>]*)>/i', $content, $matches, PREG_SET_ORDER|PREG_OFFSET_CAPTURE)) {
+    if (preg_match_all('/<table\b([^>]*)>/i', $htmlcontent, $matches, PREG_SET_ORDER|PREG_OFFSET_CAPTURE)) {
         foreach ($matches as $m) {
-            if (preg_match('/(?<![\w-])role\s*=\s*"?\s*(presentation|none)\b/i', $m[1][0])) {
+            if (preg_match('/(?<![\w-])role\s*=\s*["\']?\s*(presentation|none)\b/i', $m[1][0])) {
                 continue;
             }
             $start = $m[0][1] + strlen($m[0][0]);
-            $end = stripos($content, '</table>', $start);
-            $tablecontent = ($end === false) ? substr($content, $start) : substr($content, $start, $end - $start);
+            $end = stripos($htmlcontent, '</table>', $start);
+            $tablecontent = ($end === false) ? substr($htmlcontent, $start) : substr($htmlcontent, $start, $end - $start);
             if (!preg_match('/<th\b/i', $tablecontent)) {
                 $this->adderror($errorlevel,_('Table with no header cells (th). If this is a layout table, add role="presentation" or "none"'), $field, $type, $itemname, $link, $link2);
+                $addederror = true;
                 break; // report once per item
             }
         }
     }
     // look for youtube videos
-    if (preg_match_all('/((youtube\.com|youtu\.be)[^>\s]*?)"/', $content, $matches, PREG_SET_ORDER)) {
+    if (preg_match_all('/((youtube\.com|youtu\.be)[^>\s"\']*?)["\']/i', $htmlcontent, $matches, PREG_SET_ORDER)) {
         foreach ($matches as $m) {
             if (($vidid = getvideoid($m[1])) !== '') {
                 $this->vidids[] = $vidid;
@@ -121,6 +137,7 @@ public function geterrors() {
 }
 
 public function a11ycheckvids() {
+    global $CFG;
     if (count($this->vidids) > 0 && isset($CFG['YouTubeAPIKey'])) {
         $this->vidids = array_values(array_unique($this->vidids));
         $ph = Sanitize::generateQueryPlaceholders($this->vidids);
@@ -198,11 +215,16 @@ private function calculateLuminosity($color) {
 // http://www.w3.org/TR/WCAG20/#contrast-ratiodef
 
 private function calculateLuminosityRatio($color1, $color2) {
-    if ($color1[0]=='#') {
-        $color1 = substr($color1,1);
+    $color1 = ltrim(trim($color1), '#');
+    $color2 = ltrim(trim($color2), '#');
+    if (strlen($color1) == 3) {
+        $color1 = $color1[0].$color1[0].$color1[1].$color1[1].$color1[2].$color1[2];
     }
-    if ($color2[0]=='#') {
-        $color2 = substr($color2,1);
+    if (strlen($color2) == 3) {
+        $color2 = $color2[0].$color2[0].$color2[1].$color2[1].$color2[2].$color2[2];
+    }
+    if (strlen($color1) != 6 || strlen($color2) != 6) {
+        return 21;
     }
     $l1 = $this->calculateLuminosity($color1);
     $l2 = $this->calculateLuminosity($color2);
