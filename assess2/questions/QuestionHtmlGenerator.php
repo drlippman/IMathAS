@@ -1415,9 +1415,18 @@ class QuestionHtmlGenerator
      */
     private function getImagesAsHtml(): array
     {
-        $stm = $this->dbh->prepare("SELECT
-            var, filename, alttext FROM imas_qimages WHERE qsetid = :qsetid");
-        $stm->execute(array(':qsetid' => $this->questionParams->getDbQuestionSetId()));
+        $qdata = $this->questionParams->getQuestionData();
+        if (isset($qdata['qimages']) && is_array($qdata['qimages'])) {
+            $rows = array();
+            foreach ($qdata['qimages'] as $img) {
+                $rows[] = array($img['var'], $img['filename'], $img['alttext']);
+            }
+        } else {
+            $stm = $this->dbh->prepare("SELECT
+                var, filename, alttext FROM imas_qimages WHERE qsetid = :qsetid");
+            $stm->execute(array(':qsetid' => $this->questionParams->getDbQuestionSetId()));
+            $rows = $stm->fetchAll(PDO::FETCH_NUM);
+        }
 
         $imagesAsHtml = array();
         if (!empty($GLOBALS['CFG']['GEN']['AWSforcoursefiles'])) {
@@ -1431,7 +1440,7 @@ class QuestionHtmlGenerator
                 $endpoint .= '.amazonaws.com';
             }
         }
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        foreach ($rows as $row) {
             $imageName = $row[0];
             $filename = $row[1]; // This can be a complete URL or a filename.
             $altText = $row[2];

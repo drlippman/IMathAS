@@ -13,6 +13,7 @@
 	require_once '../includes/videodata.php';
 	require_once '../includes/htmlutil.php';
 	require_once '../includes/a11yscan.php';
+	require_once '../includes/questiondrafts.php';
 
 	if ($myrights<20) {
 		require_once "../header.php";
@@ -26,6 +27,8 @@
 
 	// Determine if this is an AJAX quicksave call
 	$quicksave = isset($_GET['quick']) ? true : false;
+	$draftid = isset($_GET['draftid']) ? intval($_GET['draftid']) : 0;
+	$savedraft = (isset($_GET['draft']) && $_GET['draft'] == '1');
 
  	$cid = Sanitize::courseId($_GET['cid'] ?? '0');
 	$isadmin = false;
@@ -68,6 +71,50 @@
 	$outputmsg = '';
 	$errmsg = '';
 	$a11yerr = '';
+	if (!empty($_GET['draftdiscarded'])) {
+		$outputmsg = _('Draft discarded. Showing live version of question.');
+	}
+
+	// Handle Discard Draft action (works for both existing question drafts and new/templated drafts)
+	if (!empty($_POST['discarddraft']) && !$viewonly) {
+		if (isset($_GET['id']) && !isset($_GET['template'])) {
+			$qsetid = intval($_GET['id']);
+			$perm = qdraft_can_edit($DBH, $qsetid, $userid, $groupid, $myrights, $isadmin, $isgrpadmin);
+			if ($perm !== false) {
+				qdraft_discard($DBH, $qsetid, $userid);
+			}
+			if ($quicksave) {
+				exit(json_encode(['discarded' => true, 'isNew' => false]));
+			}
+			$redirParams = [];
+			if (isset($_GET['cid'])) { $redirParams['cid'] = $cid; }
+			if (isset($_GET['daid'])) { $redirParams['daid'] = $_GET['daid']; }
+			if (isset($_GET['aid'])) {
+				$redirParams['aid'] = $_GET['aid'];
+				$redirParams['from'] = $from;
+			}
+			$redirParams['id'] = $qsetid;
+			if (isset($_GET['qid'])) { $redirParams['qid'] = $_GET['qid']; }
+			if ($frompot == 1) { $redirParams['frompot'] = 1; }
+			$redirParams['draftdiscarded'] = 1;
+			header('Location: ' . $GLOBALS['basesiteurl'] . '/course/moddataset.php?' . http_build_query($redirParams));
+			exit;
+		} else if ($draftid > 0) {
+			qdraft_discard_by_id($DBH, $draftid, $userid);
+			if ($quicksave) {
+				exit(json_encode(['discarded' => true, 'isNew' => true]));
+			}
+			if (!empty($_GET['daid'])) {
+				header('Location: ' . $GLOBALS['basesiteurl'] . '/course/adddrillassess.php?cid=' . $cid . '&daid=' . Sanitize::onlyInt($_GET['daid']));
+			} else if (isset($_GET['aid'])) {
+				header('Location: ' . $GLOBALS['basesiteurl'] . '/course/' . $addq . '.php?cid=' . $cid . '&aid=' . Sanitize::onlyInt($_GET['aid']));
+			} else {
+				header('Location: ' . $GLOBALS['basesiteurl'] . '/course/manageqset.php?cid=' . $cid);
+			}
+			exit;
+		}
+	}
+
 	if (isset($_POST['qtext'])) {
 		require_once "../includes/filehandler.php";
 		$now = time();
@@ -92,14 +139,24 @@
 		}
 
 		//handle help references
-		if (isset($_GET['id']) || isset($_GET['templateid'])) {
-			$stm = $DBH->prepare("SELECT extref FROM imas_questionset WHERE id=:id");
-			if (isset($_GET['id'])) {
-				$stm->execute(array(':id'=>$_GET['id']));
+		$existingDraft = null;
+		if (isset($_GET['id']) && !isset($_GET['templateid'])) {
+			$existingDraft = qdraft_get($DBH, intval($_GET['id']), $userid);
+		} else if ($draftid > 0) {
+			$existingDraft = qdraft_get_by_id($DBH, $draftid, $userid);
+		}
+		if ($existingDraft !== null || isset($_GET['id']) || isset($_GET['templateid'])) {
+			if ($existingDraft !== null) {
+				$extref = $existingDraft['extref'];
 			} else {
-				$stm->execute(array(':id'=>$_GET['templateid']));
+				$stm = $DBH->prepare("SELECT extref FROM imas_questionset WHERE id=:id");
+				if (isset($_GET['id'])) {
+					$stm->execute(array(':id'=>$_GET['id']));
+				} else {
+					$stm->execute(array(':id'=>$_GET['templateid']));
+				}
+				$extref = $stm->fetchColumn(0);
 			}
-			$extref = $stm->fetchColumn(0);
 			if ($extref=='') {
 				$extref = array();
 			} else {
@@ -150,7 +207,7 @@
 				. $helpdescr;
 		}
 		$extref = implode('~~',$newextref);
-		if (isset($_POST['doreplaceby'])) {
+		if ($myrights == 100 && isset($_POST['doreplaceby'])) {
 			$replaceby = intval($_POST['replaceby']);
 		} else {
 			$replaceby = 0;
@@ -199,9 +256,118 @@
             }
         }
 
+		$imagesAlreadySynced = false;
 		if (isset($_GET['id'])) { //modifying existing
 			$qsetid = intval($_GET['id']);
 			$isok = true;
+			if ($savedraft && !$viewonly && !isset($_POST['justupdatelibs'])) {
+				$perm = qdraft_can_edit($DBH, $qsetid, $userid, $groupid, $myrights, $isadmin, $isgrpadmin);
+				if ($perm === false) {
+					$isok = false;
+					$errmsg .= '<p>' . _('You do not have permission to modify this question.') . '</p>';
+				} else {
+					$liveRow = $perm['row'];
+					if (!$perm['can_change_rights']) {
+						$draftUserights = (int) $liveRow['userights'];
+						$draftLicense = (int) $liveRow['license'];
+						$draftOtherAttr = $liveRow['otherattribution'];
+					} else {
+						$draftUserights = isset($_POST['userights']) ? intval($_POST['userights']) : (int) $liveRow['userights'];
+						$draftLicense = isset($_POST['license']) ? intval($_POST['license']) : (int) $liveRow['license'];
+						$draftOtherAttr = $_POST['addattr'] ?? $liveRow['otherattribution'];
+					}
+					$draftReplaceby = ($myrights == 100) ? $replaceby : (int) $liveRow['replaceby'];
+
+					// Build updated draft image list without touching live imas_qimages
+					$baseImages = ($existingDraft !== null && isset($existingDraft['meta']['images']) && is_array($existingDraft['meta']['images']))
+						? $existingDraft['meta']['images']
+						: qdraft_load_live_images($DBH, $qsetid);
+					$uploadedFiles = ($existingDraft !== null && isset($existingDraft['meta']['uploaded_files']) && is_array($existingDraft['meta']['uploaded_files']))
+						? $existingDraft['meta']['uploaded_files']
+						: [];
+
+					$newDraftImages = [];
+					$maxDraftImgIdx = 0;
+					foreach ($baseImages as $img) {
+						$imgId = (string) $img['id'];
+						if (preg_match('/^d(\d+)$/', $imgId, $m)) {
+							$maxDraftImgIdx = max($maxDraftImgIdx, (int) $m[1]);
+						}
+						if (isset($_POST['delimg-' . $imgId])) {
+							continue;
+						}
+						$var = $img['var'];
+						$alt = $img['alttext'];
+						if (isset($_POST['imgvar-' . $imgId])) {
+							$newvar = preg_replace('/[^\w\[\]]/', '', $_POST['imgvar-' . $imgId]);
+							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-' . $imgId] ?? '');
+							if (in_array($newvar, $disallowedvar)) {
+								$errmsg .= '<p>' . Sanitize::encodeStringForDisplay($newvar) . ' is not an allowed variable name</p>';
+							} else {
+								$var = $newvar;
+								$alt = $newalt;
+							}
+						}
+						$newDraftImages[] = [
+							'id' => $img['id'],
+							'var' => $var,
+							'filename' => $img['filename'],
+							'alttext' => $alt
+						];
+					}
+
+					// Handle newly uploaded image for draft
+					$uploadedImg = qdraft_handle_image_upload(
+						'imgfile',
+						$_POST['newimgvar'] ?? '',
+						$_POST['newimgalt'] ?? '',
+						$disallowedvar,
+						$errmsg
+					);
+					if ($uploadedImg !== null) {
+						$maxDraftImgIdx++;
+						$newDraftImages[] = [
+							'id' => 'd' . $maxDraftImgIdx,
+							'var' => $uploadedImg['var'],
+							'filename' => $uploadedImg['filename'],
+							'alttext' => $uploadedImg['alttext']
+						];
+						$uploadedFiles[] = $uploadedImg['filename'];
+					}
+
+					$draftMeta = [
+						'images' => $newDraftImages,
+						'uploaded_files' => array_values(array_unique($uploadedFiles)),
+						'cleara11yreviews' => !empty($_POST['cleara11yreviews']),
+						'undelete' => isset($_POST['undelete'])
+					];
+
+					qdraft_save($DBH, $qsetid, $userid, [
+						'lastmoddate' => $now,
+						'description' => $_POST['description'],
+						'userights' => $draftUserights,
+						'license' => $draftLicense,
+						'otherattribution' => $draftOtherAttr,
+						'qtype' => $_POST['qtype'],
+						'control' => $_POST['control'],
+						'qcontrol' => $_POST['qcontrol'],
+						'qtext' => $_POST['qtext'],
+						'answer' => $_POST['answer'],
+						'solution' => $_POST['solution'],
+						'solutionopts' => $solutionopts,
+						'extref' => $extref,
+						'isrand' => $isrand,
+						'a11yalttype' => $a11yalttype,
+						'a11yalt' => $a11yalt,
+						'replaceby' => $draftReplaceby,
+						'hasimg' => count($newDraftImages) > 0 ? 1 : 0,
+						'meta' => $draftMeta
+					], (int) $liveRow['lastmoddate']);
+
+					$outputmsg .= _('Draft saved. Changes are not live yet.') . ' ';
+					$imagesAlreadySynced = true;
+				}
+			} else {
 			if ($isgrpadmin) {
 				$query = "SELECT iq.id,iq.ownerid,iq.userights,iq.license,iq.otherattribution,imas_users.groupid FROM imas_questionset AS iq,imas_users ";
 				$query .= "WHERE iq.id=:id AND iq.ownerid=imas_users.id AND (imas_users.groupid=:groupid OR iq.userights>2)";
@@ -261,7 +427,9 @@
 					':a11yalttype'=>$a11yalttype, ':a11yalt'=>$a11yalt
 				));
 
-				if ($stm->rowCount()>0) {
+				if ($existingDraft !== null) {
+					$outputmsg .= _("Draft saved to live question.")." ";
+				} else if ($stm->rowCount()>0) {
 					$outputmsg .= _("Question Updated.")." ";
 				} else {
 					$outputmsg .= _("Library Assignments Updated.")." ";
@@ -276,35 +444,92 @@
 					$stm->execute([$_GET['id']]);
 				}
 
-				$stm = $DBH->prepare("SELECT id,filename,var,alttext FROM imas_qimages WHERE qsetid=:qsetid");
-				$stm->execute(array(':qsetid'=>$_GET['id']));
-				$imgrows = $stm->fetchAll(PDO::FETCH_NUM);
-				$imgcnt = count($imgrows);
-				foreach ($imgrows as $row) {
-					$_POST['imgvar-'.$row[0]] = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[0]]);
-					if (isset($_POST['delimg-'.$row[0]])) {
-						if (substr($row[1],0,4)!='http') {
-							$stm2 = $DBH->prepare("SELECT COUNT(*) FROM imas_qimages WHERE filename=:filename");
-							$stm2->execute(array(':filename'=>$row[1]));
-							if ($stm2->fetchColumn()==1) {
-								deleteqimage($row[1]);
+				if ($existingDraft !== null) {
+					// Delete the draft row before syncing/cleaning up images so unused draft uploads are properly cleaned up
+					$stmDelDraft = $DBH->prepare("DELETE FROM imas_question_drafts WHERE qsetid=:qsetid AND userid=:userid");
+					$stmDelDraft->execute(array(':qsetid'=>$qsetid, ':userid'=>$userid));
+				}
+
+				if ($existingDraft !== null && isset($existingDraft['meta']['images']) && is_array($existingDraft['meta']['images'])) {
+					// Reconcile draft images (including newly added draft images & deletions) against live imas_qimages
+					$finalImages = [];
+					foreach ($existingDraft['meta']['images'] as $img) {
+						$imgId = (string) $img['id'];
+						if (isset($_POST['delimg-' . $imgId])) {
+							continue;
+						}
+						$var = $img['var'];
+						$alt = $img['alttext'];
+						if (isset($_POST['imgvar-' . $imgId])) {
+							$newvar = preg_replace('/[^\w\[\]]/', '', $_POST['imgvar-' . $imgId]);
+							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-' . $imgId] ?? '');
+							if (in_array($newvar, $disallowedvar)) {
+								$errmsg .= "<p>".Sanitize::encodeStringForDisplay($newvar)." is not an allowed variable name</p>";
+							} else {
+								$var = $newvar;
+								$alt = $newalt;
 							}
 						}
-						$stm2 = $DBH->prepare("DELETE FROM imas_qimages WHERE id=:id");
-						$stm2->execute(array(':id'=>$row[0]));
-						$imgcnt--;
-						if ($imgcnt==0) {
-							$stm2 = $DBH->prepare("UPDATE imas_questionset SET hasimg=0 WHERE id=:id");
-							$stm2->execute(array(':id'=>$_GET['id']));
-						}
-					} else if ($row[2]!=$_POST['imgvar-'.$row[0]] || $row[3]!=$_POST['imgalt-'.$row[0]]) {
-						$newvar = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[0]]);
-						$newalt = Sanitize::stripHtmlTags($_POST['imgalt-'.$row[0]]);
-						if (in_array($newvar,$disallowedvar)) {
-							$errmsg .= "<p>".Sanitize::encodeStringForDisplay($newvar)." is not an allowed variable name</p>";
-						} else {
-							$stm2 = $DBH->prepare("UPDATE imas_qimages SET var=:var,alttext=:alttext WHERE id=:id");
-							$stm2->execute(array(':var'=>$newvar, ':alttext'=>$newalt, ':id'=>$row[0]));
+						$finalImages[] = [
+							'id' => $img['id'],
+							'var' => $var,
+							'filename' => $img['filename'],
+							'alttext' => $alt
+						];
+					}
+					$uploadedImg = qdraft_handle_image_upload(
+						'imgfile',
+						$_POST['newimgvar'] ?? '',
+						$_POST['newimgalt'] ?? '',
+						$disallowedvar,
+						$errmsg
+					);
+					if ($uploadedImg !== null) {
+						$finalImages[] = [
+							'id' => 'new',
+							'var' => $uploadedImg['var'],
+							'filename' => $uploadedImg['filename'],
+							'alttext' => $uploadedImg['alttext']
+						];
+					}
+					qdraft_sync_images_to_live(
+						$DBH,
+						$qsetid,
+						$finalImages,
+						is_array($existingDraft['meta']['uploaded_files'] ?? null) ? $existingDraft['meta']['uploaded_files'] : []
+					);
+					$imagesAlreadySynced = true;
+				} else {
+					$stm = $DBH->prepare("SELECT id,filename,var,alttext FROM imas_qimages WHERE qsetid=:qsetid");
+					$stm->execute(array(':qsetid'=>$_GET['id']));
+					$imgrows = $stm->fetchAll(PDO::FETCH_NUM);
+					$imgcnt = count($imgrows);
+					foreach ($imgrows as $row) {
+						$_POST['imgvar-'.$row[0]] = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[0]]);
+						if (isset($_POST['delimg-'.$row[0]])) {
+							if (substr($row[1],0,4)!='http') {
+								$stm2 = $DBH->prepare("SELECT COUNT(*) FROM imas_qimages WHERE filename=:filename");
+								$stm2->execute(array(':filename'=>$row[1]));
+								if ($stm2->fetchColumn()==1) {
+									deleteqimage($row[1]);
+								}
+							}
+							$stm2 = $DBH->prepare("DELETE FROM imas_qimages WHERE id=:id");
+							$stm2->execute(array(':id'=>$row[0]));
+							$imgcnt--;
+							if ($imgcnt==0) {
+								$stm2 = $DBH->prepare("UPDATE imas_questionset SET hasimg=0 WHERE id=:id");
+								$stm2->execute(array(':id'=>$_GET['id']));
+							}
+						} else if ($row[2]!=$_POST['imgvar-'.$row[0]] || $row[3]!=$_POST['imgalt-'.$row[0]]) {
+							$newvar = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[0]]);
+							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-'.$row[0]]);
+							if (in_array($newvar,$disallowedvar)) {
+								$errmsg .= "<p>".Sanitize::encodeStringForDisplay($newvar)." is not an allowed variable name</p>";
+							} else {
+								$stm2 = $DBH->prepare("UPDATE imas_qimages SET var=:var,alttext=:alttext WHERE id=:id");
+								$stm2->execute(array(':var'=>$newvar, ':alttext'=>$newalt, ':id'=>$row[0]));
+							}
 						}
 					}
 				}
@@ -325,21 +550,143 @@
 
 				}
 			}
+			}
 
-		} else { //adding new
+		} else { //adding new (brand-new, templated, or existing new-question draft)
+			$effectiveTemplateId = isset($_GET['templateid'])
+				? intval($_GET['templateid'])
+				: intval($existingDraft['meta']['templateid'] ?? 0);
+
+			if ($savedraft && !$viewonly) {
+				// Save brand-new / templated question to imas_question_drafts without creating a live imas_questionset row
+				if ($existingDraft !== null && isset($existingDraft['meta']['images']) && is_array($existingDraft['meta']['images'])) {
+					$baseImages = $existingDraft['meta']['images'];
+				} else if ($effectiveTemplateId > 0) {
+					$baseImages = qdraft_load_live_images($DBH, $effectiveTemplateId);
+				} else {
+					$baseImages = [];
+				}
+				$uploadedFiles = ($existingDraft !== null && isset($existingDraft['meta']['uploaded_files']) && is_array($existingDraft['meta']['uploaded_files']))
+					? $existingDraft['meta']['uploaded_files']
+					: [];
+
+				$newDraftImages = [];
+				$maxDraftImgIdx = 0;
+				foreach ($baseImages as $img) {
+					$imgId = (string) $img['id'];
+					if (preg_match('/^d(\d+)$/', $imgId, $m)) {
+						$maxDraftImgIdx = max($maxDraftImgIdx, (int) $m[1]);
+					}
+				}
+				foreach ($baseImages as $img) {
+					$imgId = (string) $img['id'];
+					if (isset($_POST['delimg-' . $imgId])) {
+						continue;
+					}
+					$var = $img['var'];
+					$alt = $img['alttext'];
+					if (isset($_POST['imgvar-' . $imgId])) {
+						$newvar = preg_replace('/[^\w\[\]]/', '', $_POST['imgvar-' . $imgId]);
+						$newalt = Sanitize::stripHtmlTags($_POST['imgalt-' . $imgId] ?? '');
+						if (in_array($newvar, $disallowedvar)) {
+							$errmsg .= '<p>' . Sanitize::encodeStringForDisplay($newvar) . ' is not an allowed variable name</p>';
+						} else {
+							$var = $newvar;
+							$alt = $newalt;
+						}
+					}
+					// Normalize template image IDs into draft IDs so they are always inserted on publish
+					if (!preg_match('/^d\d+$/', $imgId)) {
+						$maxDraftImgIdx++;
+						$assignedId = 'd' . $maxDraftImgIdx;
+					} else {
+						$assignedId = $imgId;
+					}
+					$newDraftImages[] = [
+						'id' => $assignedId,
+						'var' => $var,
+						'filename' => $img['filename'],
+						'alttext' => $alt
+					];
+				}
+
+				$uploadedImg = qdraft_handle_image_upload(
+					'imgfile',
+					$_POST['newimgvar'] ?? '',
+					$_POST['newimgalt'] ?? '',
+					$disallowedvar,
+					$errmsg
+				);
+				if ($uploadedImg !== null) {
+					$maxDraftImgIdx++;
+					$newDraftImages[] = [
+						'id' => 'd' . $maxDraftImgIdx,
+						'var' => $uploadedImg['var'],
+						'filename' => $uploadedImg['filename'],
+						'alttext' => $uploadedImg['alttext']
+					];
+					$uploadedFiles[] = $uploadedImg['filename'];
+				}
+
+				$draftMakelocal = isset($_GET['makelocal'])
+					? intval($_GET['makelocal'])
+					: intval($existingDraft['meta']['makelocal'] ?? 0);
+				$draftMakelocalCid = is_numeric($cid)
+					? intval($cid)
+					: intval($existingDraft['meta']['makelocal_cid'] ?? 0);
+
+				$draftMeta = [
+					'templateid' => $effectiveTemplateId,
+					'makelocal' => $draftMakelocal,
+					'makelocal_cid' => $draftMakelocalCid,
+					'libs' => $_POST['libs'] ?? '',
+					'images' => $newDraftImages,
+					'uploaded_files' => array_values(array_unique($uploadedFiles)),
+					'cleara11yreviews' => false,
+					'undelete' => false
+				];
+
+				$draftid = qdraft_save($DBH, 0, $userid, [
+					'lastmoddate' => $now,
+					'description' => $_POST['description'],
+					'userights' => isset($_POST['userights']) ? intval($_POST['userights']) : ($CFG['GEN']['newQuestionUseRights'] ?? 0),
+					'license' => isset($_POST['license']) ? intval($_POST['license']) : ($CFG['GEN']['deflicense'] ?? 1),
+					'otherattribution' => $_POST['addattr'] ?? '',
+					'qtype' => $_POST['qtype'],
+					'control' => $_POST['control'],
+					'qcontrol' => $_POST['qcontrol'],
+					'qtext' => $_POST['qtext'],
+					'answer' => $_POST['answer'],
+					'solution' => $_POST['solution'],
+					'solutionopts' => $solutionopts,
+					'extref' => $extref,
+					'isrand' => $isrand,
+					'a11yalttype' => $a11yalttype,
+					'a11yalt' => $a11yalt,
+					'replaceby' => ($myrights == 100) ? $replaceby : 0,
+					'hasimg' => count($newDraftImages) > 0 ? 1 : 0,
+					'meta' => $draftMeta
+				], 0, $draftid);
+
+				$_GET['draftid'] = $draftid;
+				unset($_GET['templateid']);
+				$outputmsg .= _('Draft saved. This new question has not been added to the live question bank yet.') . ' ';
+				$imagesAlreadySynced = true;
+				$isok = true;
+			} else {
 			$mt = microtime();
 			$uqid = substr($mt,11).substr($mt,2,6);
 			$ancestors = ''; $ancestorauthors = '';
-			if (isset($_GET['templateid'])) {
+			if ($effectiveTemplateId > 0) {
 				$stm = $DBH->prepare("SELECT ancestors,author,ancestorauthors FROM imas_questionset WHERE id=:id");
-				$stm->execute(array(':id'=>$_GET['templateid']));
+				$stm->execute(array(':id'=>$effectiveTemplateId));
 				$row = $stm->fetch(PDO::FETCH_NUM);
 				if ($row !== false) {
 					list($ancestors,$lastauthor,$ancestorauthors) = $row;
 					if ($ancestors!='') {
-						$ancestors = intval($_GET['templateid']) . ','. $ancestors;
+						$ancestors = $effectiveTemplateId . ','. $ancestors;
 					} else {
-						$ancestors = intval($_GET['templateid']);
+						$ancestors = $effectiveTemplateId;
 					}
 					if ($ancestorauthors!='') {
 						$aaarr = explode('; ',$ancestorauthors);
@@ -362,7 +709,63 @@
 			$qsetid = $DBH->lastInsertId();
 			$_GET['id'] = $qsetid;
 
-			if (isset($_GET['templateid'])) {
+			if ($existingDraft !== null) {
+				// Delete the draft row before syncing/cleaning up images
+				$stmDelDraft = $DBH->prepare("DELETE FROM imas_question_drafts WHERE id = :id");
+				$stmDelDraft->execute([':id' => (int) $existingDraft['id']]);
+				$draftid = 0;
+				unset($_GET['draftid']);
+
+				$finalImages = [];
+				if (isset($existingDraft['meta']['images']) && is_array($existingDraft['meta']['images'])) {
+					foreach ($existingDraft['meta']['images'] as $img) {
+						$imgId = (string) $img['id'];
+						if (isset($_POST['delimg-' . $imgId])) {
+							continue;
+						}
+						$var = $img['var'];
+						$alt = $img['alttext'];
+						if (isset($_POST['imgvar-' . $imgId])) {
+							$newvar = preg_replace('/[^\w\[\]]/', '', $_POST['imgvar-' . $imgId]);
+							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-' . $imgId] ?? '');
+							if (in_array($newvar, $disallowedvar)) {
+								$errmsg .= "<p>".Sanitize::encodeStringForDisplay($newvar)." is not an allowed variable name</p>";
+							} else {
+								$var = $newvar;
+								$alt = $newalt;
+							}
+						}
+						$finalImages[] = [
+							'id' => $img['id'],
+							'var' => $var,
+							'filename' => $img['filename'],
+							'alttext' => $alt
+						];
+					}
+				}
+				$uploadedImg = qdraft_handle_image_upload(
+					'imgfile',
+					$_POST['newimgvar'] ?? '',
+					$_POST['newimgalt'] ?? '',
+					$disallowedvar,
+					$errmsg
+				);
+				if ($uploadedImg !== null) {
+					$finalImages[] = [
+						'id' => 'new',
+						'var' => $uploadedImg['var'],
+						'filename' => $uploadedImg['filename'],
+						'alttext' => $uploadedImg['alttext']
+					];
+				}
+				qdraft_sync_images_to_live(
+					$DBH,
+					(int) $qsetid,
+					$finalImages,
+					is_array($existingDraft['meta']['uploaded_files'] ?? null) ? $existingDraft['meta']['uploaded_files'] : []
+				);
+				$imagesAlreadySynced = true;
+			} else if (isset($_GET['templateid'])) {
 				$stm = $DBH->prepare("SELECT var,filename,alttext,id FROM imas_qimages WHERE qsetid=:qsetid");
 				$stm->execute(array(':qsetid'=>$_GET['templateid']));
 				while ($row = $stm->fetch(PDO::FETCH_NUM)) {
@@ -383,9 +786,11 @@
 			}
 
 			$madelocal = false;
-			if (isset($_GET['makelocal']) && isset($teacherid)) {
+			$makelocalid = isset($_GET['makelocal'])
+				? Sanitize::onlyInt($_GET['makelocal'])
+				: intval($existingDraft['meta']['makelocal'] ?? 0);
+			if ($makelocalid > 0 && isset($teacherid)) {
 				//only allow repointing a question in an assessment in this course
-				$makelocalid = Sanitize::onlyInt($_GET['makelocal']);
 				$stm = $DBH->prepare("SELECT iq.id FROM imas_questions AS iq JOIN imas_assessments AS ia ON iq.assessmentid=ia.id WHERE iq.id=:id AND ia.courseid=:cid");
 				$stm->execute(array(':id'=>$makelocalid, ':cid'=>$cid));
 				if ($stm->fetchColumn(0) !== false) {
@@ -402,9 +807,10 @@
 				$frompot = 1;
 			}
 			$isok = true;
+			}
 		}
 
-		if ($isok) {
+		if ($isok && !$imagesAlreadySynced) {
 			//upload image files if attached
 			if (!empty($_FILES['imgfile']['name'])) {
 				$newvar = preg_replace('/[^\w\[\]]/','', $_POST['newimgvar']);
@@ -463,7 +869,8 @@
 			}
 		}
 
-		//update libraries
+		//update libraries (skip when saving a draft so live assignments are untouched)
+		if (!$savedraft) {
 		$newlibs = explode(",",$_POST['libs']);
 
 		if (in_array('0',$newlibs)) { //we'll handle unassigned as a special case
@@ -553,18 +960,21 @@
 				$stm->execute(array(':libid'=>$libid, ':qsetid'=>$qsetid, ':now'=>$now));
 			}
 		}
+		} // end if (!$savedraft)
 
-		if (isset($_GET['daid'])) {
-			$outputmsg .=  "<a href=\"adddrillassess.php?cid=$cid&daid=".Sanitize::onlyInt($_GET['daid'])."\">"._("Return to Drill Assessment")."</a>\n";
-		} else if (!isset($_GET['aid'])) {
-			$outputmsg .= "<a href=\"manageqset.php?cid=$cid\">"._("Return to Question Set Management")."</a>\n";
-		} else {
-			if ($frompot==1) {
-				$modquestion = (!empty($courseUIver) && $courseUIver > 1) ? 'modquestion2.php' : 'modquestion.php';
-				$outputmsg .=  "<a href=\"$modquestion?qsetid=$qsetid&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&from=$from&process=true&usedef=true\">"._("Add Question to Assessment using Defaults")."</a> | \n";
-				$outputmsg .=  "<a href=\"$modquestion?qsetid=$qsetid&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&from=$from\">"._("Add Question to Assessment")."</a> | \n";
+		if (!$savedraft) {
+			if (isset($_GET['daid'])) {
+				$outputmsg .=  "<a href=\"adddrillassess.php?cid=$cid&daid=".Sanitize::onlyInt($_GET['daid'])."\">"._("Return to Drill Assessment")."</a>\n";
+			} else if (!isset($_GET['aid'])) {
+				$outputmsg .= "<a href=\"manageqset.php?cid=$cid\">"._("Return to Question Set Management")."</a>\n";
+			} else {
+				if ($frompot==1 && !empty($qsetid)) {
+					$modquestion = (!empty($courseUIver) && $courseUIver > 1) ? 'modquestion2.php' : 'modquestion.php';
+					$outputmsg .=  "<a href=\"$modquestion?qsetid=$qsetid&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&from=$from&process=true&usedef=true\">"._("Add Question to Assessment using Defaults")."</a> | \n";
+					$outputmsg .=  "<a href=\"$modquestion?qsetid=$qsetid&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&from=$from\">"._("Add Question to Assessment")."</a> | \n";
+				}
+				$outputmsg .=  "<a href=\"$addq.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."\">"._("Return to Assessment")."</a>\n";
 			}
-			$outputmsg .=  "<a href=\"$addq.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."\">"._("Return to Assessment")."</a>\n";
 		}
 		if (!empty($_POST['test']) && $_POST['test']=="Save and Test Question") {
 			$outputmsg .= "<script>addr = '$imasroot/course/$testqpage?cid=$cid&qsetid=".Sanitize::encodeUrlParam($_GET['id'])."';";
@@ -596,6 +1006,14 @@
 	$stm->execute(array(':id'=>$userid));
 	$row = $stm->fetch(PDO::FETCH_NUM);
 	$myname = $row[1].','.$row[0];
+	$hasDraft = false;
+	$isNewDraft = false;
+	$draftLastMod = 0;
+	$liveLastMod = 0;
+	$draftLiveChanged = false;
+	$draftClearA11y = false;
+	$draftUndelete = false;
+	$originalLicenseVal = -1;
 	if (isset($_GET['id'])) {
 			$query = "SELECT imas_questionset.*,imas_users.groupid FROM imas_questionset,imas_users WHERE ";
 			$query .= "imas_questionset.ownerid=imas_users.id AND imas_questionset.id=:id";
@@ -606,6 +1024,8 @@
                 echo _('Invalid question ID');
                 exit;
             }
+			$originalLicenseVal = (int) $line['license'];
+			$liveLastMod = (int) $line['lastmoddate'];
 
 			$myq = ($line['ownerid']==$userid);
 			if ($isadmin || ($isgrpadmin && $line['groupid']==$groupid) || ($line['userights']==3 && $line['groupid']==$groupid) || $line['userights']>3) {
@@ -626,6 +1046,20 @@
 				$line[$k] = str_replace('&','&amp;',$v);
 			}*/
 
+			// Load unpublished draft if editing an existing question with edit permissions
+			$activeDraft = null;
+			if (!isset($_GET['template']) && $myq && !$viewonly) {
+				$activeDraft = qdraft_get($DBH, intval($_GET['id']), $userid);
+				if ($activeDraft !== null) {
+					$hasDraft = true;
+					$draftLastMod = (int) $activeDraft['lastmoddate'];
+					$draftLiveChanged = ($activeDraft['base_lastmoddate'] > 0 && $liveLastMod > (int) $activeDraft['base_lastmoddate']);
+					$draftClearA11y = !empty($activeDraft['meta']['cleara11yreviews']);
+					$draftUndelete = !empty($activeDraft['meta']['undelete']);
+					$line = qdraft_apply_to_line($line, $activeDraft, $DBH);
+				}
+			}
+
 			$inlibs = array();
 			if($line['extref']!='') {
 				$extref = explode('~~',$line['extref']);
@@ -636,8 +1070,9 @@
 			$images['vars'] = array();
 			$images['files'] = array();
 			$images['alttext'] = array();
-			// check just in case there's a mismatch, so we can remove the images
-			//if ($line['hasimg']>0) {
+			if ($activeDraft !== null && isset($activeDraft['meta']['images']) && is_array($activeDraft['meta']['images'])) {
+				$images = qdraft_images_to_editor_format($activeDraft['meta']['images']);
+			} else {
 				$stm = $DBH->prepare("SELECT id,var,filename,alttext FROM imas_qimages WHERE qsetid=:qsetid");
 				$stm->execute(array(':qsetid'=>$_GET['id']));
 				while ($row = $stm->fetch(PDO::FETCH_NUM)) {
@@ -645,7 +1080,7 @@
 					$images['files'][$row[0]] = $row[2];
 					$images['alttext'][$row[0]] = $row[3];
 				}
-			//}
+			}
 			if (isset($_GET['template'])) {
 				$stm = $DBH->prepare("SELECT deflib,usedeflib FROM imas_users WHERE id=:id");
 				$stm->execute(array(':id'=>$userid));
@@ -749,6 +1184,55 @@
 			$stm = $DBH->prepare("SELECT count(userid) FROM imas_a11yreviews WHERE qsetid=? AND review=0");
 			$stm->execute([$_GET['id']]);
 			$bada11yreviews = $stm->fetchColumn(0);
+	} else if ($draftid > 0) {
+			$activeDraft = qdraft_get_by_id($DBH, $draftid, $userid);
+			if ($activeDraft === null) {
+				if ($quicksave) {
+					exit(json_encode(['errmsg' => _('Draft not found (it may have already been saved to live or discarded).')]));
+				}
+				require_once "../header.php";
+				echo '<p class="noticetext">' . _('Draft not found (it may have already been saved to live or discarded).') . '</p>';
+				require_once "../footer.php";
+				exit;
+			}
+			if ((int) $activeDraft['qsetid'] > 0) {
+				header('Location: ' . $GLOBALS['basesiteurl'] . '/course/moddataset.php?cid=' . $cid . '&id=' . (int) $activeDraft['qsetid']);
+				exit;
+			}
+			$myq = true;
+			$hasDraft = true;
+			$isNewDraft = true;
+			$draftLastMod = (int) $activeDraft['lastmoddate'];
+			$line = qdraft_build_new_line($DBH, $activeDraft, $userid);
+			if (!empty($activeDraft['meta']['templateid'])) {
+				$stmLic = $DBH->prepare("SELECT license FROM imas_questionset WHERE id = :id");
+				$stmLic->execute([':id' => (int) $activeDraft['meta']['templateid']]);
+				$tLic = $stmLic->fetchColumn(0);
+				if ($tLic !== false) {
+					$originalLicenseVal = (int) $tLic;
+				}
+			}
+			$extref = ($line['extref'] !== '') ? explode('~~', $line['extref']) : [];
+			$images = (isset($activeDraft['meta']['images']) && is_array($activeDraft['meta']['images']))
+				? qdraft_images_to_editor_format($activeDraft['meta']['images'])
+				: ['vars' => [], 'files' => [], 'alttext' => []];
+			$inlibs = trim((string) ($activeDraft['meta']['libs'] ?? ''));
+			if ($inlibs === '') {
+				$inlibs = '0';
+			}
+			$locklibs = '';
+			$author = $myname;
+			$bada11yreviews = 0;
+			if (trim($line['qcontrol']) != '') {
+				$line['control'] .= "\n\n" . $line['qcontrol'];
+				$line['qcontrol'] = '';
+			}
+			if (trim($line['answer']) != '') {
+				$line['control'] .= "\n\n" . $line['answer'];
+				$line['answer'] = '';
+			}
+			$line['qtext'] = preg_replace('/<span class="AM">(.*?)<\/span>/', '$1', $line['qtext']);
+			$addmod = _("Add Question");
 	} else {
 			$myq = true;
             $line = array();
@@ -813,6 +1297,7 @@
 	if (!$canedit) {
 		$addmod = _('View Question Code');
 	}
+	$canDraft = $canedit;
 
 	$inlibssafe = implode(',', array_map('intval', explode(',',$inlibs)));
 
@@ -876,6 +1361,7 @@
 		. (isset($_GET['aid']) ? "&aid=".Sanitize::encodeUrlParam($_GET['aid'])."&from=$from" : "")
 		. ((isset($_GET['id']) && !isset($_GET['template'])) ? "&id=".Sanitize::encodeUrlParam($_GET['id']) : "")
 		. (isset($_GET['template']) ? "&templateid=".Sanitize::encodeUrlParam($_GET['id']) : "")
+		. ((!isset($_GET['id']) && $draftid > 0) ? "&draftid=".Sanitize::encodeUrlParam($draftid) : "")
 		. (isset($_GET['makelocal']) ? "&makelocal=".Sanitize::encodeUrlParam($_GET['makelocal']) : "")
         . ($frompot==1 ? "&frompot=1" : "");
 
@@ -901,7 +1387,21 @@
             }
 		}
 		$qsPacket['extref'] = $extrefqs;
-		$qsPacket['id'] = isset($_GET['id']) ? $_GET['id'] : 0;
+		$qsPacket['id'] = isset($_GET['id']) ? intval($_GET['id']) : 0;
+		$qsPacket['draftid'] = $draftid;
+		$qsPacket['isDraft'] = $hasDraft;
+		$qsPacket['isNewDraft'] = $isNewDraft;
+		$qsPacket['canDraft'] = $canDraft;
+		$qsPacket['draftLastMod'] = $hasDraft ? tzdate('m/d/y g:i a', $draftLastMod) : '';
+		$qsPacket['liveChanged'] = $draftLiveChanged;
+		$qsPacket['liveLastMod'] = $draftLiveChanged ? tzdate('m/d/y g:i a', $liveLastMod) : '';
+		if ($isNewDraft && $draftid > 0) {
+			$qsPacket['previewUrl'] = "$imasroot/course/testquestion2.php?cid=$cid&draftid=$draftid";
+		} else if ($hasDraft && !empty($_GET['id'])) {
+			$qsPacket['previewUrl'] = "$imasroot/course/testquestion2.php?cid=$cid&qsetid=" . intval($_GET['id']) . "&draft=1";
+		} else {
+			$qsPacket['previewUrl'] = "$imasroot/course/$testqpage?cid=$cid&qsetid=" . intval($_GET['id'] ?? 0);
+		}
 		// Build img base url
 		if (isset($GLOBALS['CFG']['GEN']['AWSforcoursefiles']) && $GLOBALS['CFG']['GEN']['AWSforcoursefiles'] == true){
 			$qsPacket['imgUrlBase'] = $urlmode."{$GLOBALS['AWSbucket']}.s3.amazonaws.com/qimages/";
@@ -913,7 +1413,7 @@
 	}
 
 	/// Start display ///
-	$pagetitle = _("Question Editor");
+	$pagetitle = ($hasDraft ? _("[DRAFT] ") : "") . _("Question Editor");
 	$placeinhead = '';
 
 	$useeditor = "noinit";
@@ -931,17 +1431,22 @@
 	}
 
 	if (isset($_GET['id'])) {
-		$placeinhead .= 'var originallicense = '.$line['license'].';';
+		$placeinhead .= 'var originallicense = '.$originalLicenseVal.';';
 	} else {
 		$placeinhead .= 'var originallicense = -1;';
 	}
 	$placeinhead .=  'var initFormAction = "' . $formAction . '";';
 	$placeinhead .= 'var basetestaddr = "' . $imasroot. '/course/'.$testqpage.'?cid='.$cid.'&qsetid=";';
+	$placeinhead .= 'var basedrafttestaddr = "' . $imasroot. '/course/testquestion2.php?cid='.$cid.'&qsetid=";';
 	$placeinhead .= 'var inittestaddr = basetestaddr +"'.Sanitize::encodeUrlParam($_GET['id'] ?? 0).'";';
+	$placeinhead .= 'var initdrafttestaddr = basedrafttestaddr +"'.Sanitize::encodeUrlParam($_GET['id'] ?? 0).'";';
 	$placeinhead .= 'var canedit = ' . ($canedit ? "true" : "false") . ';';
+	$placeinhead .= 'var canDraft = ' . ($canDraft ? "true" : "false") . ';';
+	$placeinhead .= 'var hasDraft = ' . ($hasDraft ? "true" : "false") . ';';
+	$placeinhead .= 'var isNewDraft = ' . ($isNewDraft ? "true" : "false") . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=121926"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=122926"></script>';
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?v=121926\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
@@ -955,6 +1460,41 @@
 		.cm-editor { -webkit-text-size-adjust: 100%; }
         .dd-active {background-color: #eef;}
 		#description { width: 98% }
+		.draft-banner {
+			background: #fff4cc;
+			border: 2px solid #d97706;
+			border-left: 6px solid #b45309;
+			border-radius: 4px;
+			padding: 10px 14px;
+			margin: 10px 0 14px 0;
+			color: #1f2937;
+		}
+		.draft-badge {
+			display: inline-block;
+			background: #b45309;
+			color: #fff;
+			font-weight: bold;
+			font-size: 0.78em;
+			letter-spacing: 0.05em;
+			padding: 2px 7px;
+			border-radius: 3px;
+			vertical-align: middle;
+			margin-right: 6px;
+		}
+		.draft-banner-actions {
+			margin-top: 8px;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px;
+			align-items: center;
+		}
+		.draft-stale-warn {
+			margin-top: 6px;
+			font-weight: bold;
+		}
+		.discardDraftBtn {
+			color: #991b1b;
+		}
 		</style>';
 	$placeinhead .= "<link href=\"$staticroot/course/solver.css?v=121926\" rel=\"stylesheet\">";
 	$placeinhead .= "<style>.quickSaveButton {display:none;}</style>";
@@ -984,7 +1524,37 @@
 	}
 
 	echo '<div id="headermoddataset" class="pagetitle">';
-	echo "<h1>" , Sanitize::encodeStringForDisplay($addmod) ,"</h1>\n";
+	echo "<h1>" , Sanitize::encodeStringForDisplay($addmod);
+	echo ' <span id="headerDraftBadge" class="draft-badge"' . ($hasDraft ? '' : ' style="display:none;"') . '>' . _('DRAFT') . '</span>';
+	echo "</h1>\n";
+	echo '</div>';
+
+	echo '<div id="draftBanner" class="draft-banner" role="status"' . ($hasDraft ? '' : ' style="display:none;"') . '>';
+	echo '<div><span class="draft-badge">' . _('DRAFT') . '</span>';
+	echo '<strong id="draftBannerTitle">' . ($isNewDraft
+		? _('You are editing a new unpublished question draft.')
+		: _('You are editing an unpublished draft of this question.')) . '</strong> ';
+	echo '<span id="draftModInfo">';
+	if ($hasDraft && $draftLastMod > 0) {
+		echo sprintf(_('Last saved %s.'), Sanitize::encodeStringForDisplay(tzdate('m/d/y g:i a', $draftLastMod)));
+	}
+	echo '</span> ';
+	echo '<span id="draftBannerSub">' . ($isNewDraft
+		? _('This question has not been added to the live question bank yet.')
+		: _('Changes will not affect the live question until you save them to live.')) . '</span>';
+	echo '</div>';
+	echo '<div id="draftStaleWarn" class="noticetext draft-stale-warn"' . ($draftLiveChanged ? '' : ' style="display:none;"') . '>';
+	if ($draftLiveChanged) {
+		echo sprintf(_('Warning: The live question was modified on %s after this draft was started. Saving this draft to live will overwrite those changes.'), Sanitize::encodeStringForDisplay(tzdate('m/d/y g:i a', $liveLastMod)));
+	}
+	echo '</div>';
+	echo '<div class="draft-banner-actions">';
+	echo '<button type="button" class="primary" onclick="quickSaveQuestion(true)">' . _('Save Changes to Live') . '</button>';
+	echo '<button type="button" onclick="quickSaveQuestion(false)">' . _('Save Draft and Preview') . '</button>';
+	echo '<button type="button" class="discardDraftBtn" onclick="discardDraft()">' . _('Discard Draft') . '</button>';
+	$livePreviewHref = $imasroot . '/course/testquestion2.php?cid=' . $cid . '&qsetid=' . Sanitize::encodeUrlParam($_GET['id'] ?? 0);
+	echo '<a id="previewLiveLink" href="' . Sanitize::encodeStringForDisplay($livePreviewHref) . '" target="TestingLive" class="small"' . ($isNewDraft ? ' style="display:none;"' : '') . '>' . _('Preview Live Version') . '</a>';
+	echo '</div>';
 	echo '</div>';
 
 	echo "<div id='errmsgContainer' class='noticetext".($errmsg==''?'':' cpmid')."'>$errmsg</div>";
@@ -1167,7 +1737,7 @@ if ($olnames !== '') {
 <p>
 <button type="button" class="linkbutton" onclick="window.open('<?php echo $imasroot;?>/help.php?section=writingquestions','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6));return false;"><?php echo _('Writing Questions Help'); ?></button> |
 <button type="button" class="linkbutton" onclick="window.open('<?php echo $imasroot;?>/assessment/libs/libhelp.php','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6));return false;"><?php echo _('Macro Library Help'); ?></button>
-<?php if (!isset($_GET['id'])) {
+<?php if (!isset($_GET['id']) && $draftid == 0) {
 	echo ' | <a href="modtutorialq.php?'.Sanitize::encodeStringForDisplay($_SERVER['QUERY_STRING']).'">'._('Tutorial Style editor').'</a>';
 }?>
 </p>
@@ -1182,9 +1752,9 @@ function sizeToggleButton($id) {
 ?>
 <label for=control><?php echo _('Common Control'); ?></label>: <?php echo sizeToggleButton('control'); ?>
 <input type=button id="solveropenbutton" value="Solver">
-<button type="submit"><?php echo _("Save"); ?></button>
+<button type="submit" class="saveLiveBtn"><?php echo $hasDraft ? _("Save to Live") : _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
-<button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo _('Quick Save and Preview'); ?></button>
+<button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo $canDraft ? _('Save Draft and Preview') : _('Quick Save and Preview'); ?></button>
 <span class="noticetext quickSaveNotice"></span>
 <BR>
 <textarea style="width: 100%" cols=60 rows=<?php echo min(35,max(20,substr_count($line['control'],"\n")+3));?> id=control name=control <?php if (!$canedit) echo _("disabled");?>><?php echo Sanitize::encodeStringForDisplay($line['control'], true);?></textarea>
@@ -1194,9 +1764,9 @@ function sizeToggleButton($id) {
 <div id=qtbox class="skipmathrender">
 <label for=qtext><?php echo _('Question Text'); ?></label>: <?php echo sizeToggleButton('qtext'); ?>
 <button type="button" onclick="toggleeditor('qtext')" ><?php echo _("Toggle Editor"); ?></button>
-<button type="submit"><?php echo _("Save"); ?></button>
+<button type="submit" class="saveLiveBtn"><?php echo $hasDraft ? _("Save to Live") : _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
-<button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo _('Quick Save and Preview'); ?></button>
+<button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo $canDraft ? _('Save Draft and Preview') : _('Quick Save and Preview'); ?></button>
 <span class="noticetext quickSaveNotice"></span>
 <BR>
 <textarea style="width: 100%" cols=60 rows=<?php echo min(35,max(10,substr_count($line['qtext'],"\n")+3));?> id="qtext" name="qtext" <?php if (!$canedit) echo "readonly=\"readonly\"";?>><?php echo Sanitize::encodeStringForDisplay($line['qtext'], true);?></textarea>
@@ -1213,9 +1783,9 @@ if ($line['solution']=='') {
 <label for="solution"><?php echo _('Detailed Solution:'); ?></label>
 <?php echo sizeToggleButton('solution'); ?>
 <button type="button" onclick="toggleeditor('solution')" ><?php echo _("Toggle Editor"); ?></button>
-<button type="submit"><?php echo _("Save"); ?></button>
+<button type="submit" class="saveLiveBtn"><?php echo $hasDraft ? _("Save to Live") : _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
-<button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo _('Quick Save and Preview'); ?></button>
+<button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo $canDraft ? _('Save Draft and Preview') : _('Quick Save and Preview'); ?></button>
 <br>
 <label><input type="checkbox" name="usesrand" value="1" <?php if (($line['solutionopts']&1)==1) {echo 'checked="checked"';};?>
    onclick="$('#userandnote').toggle()">
@@ -1306,7 +1876,7 @@ echo '</p>';
 if ($canedit && $bada11yreviews>0) {	
 	echo '<p class="a11ynegrev">'.sprintf(_('This question has received %d "needs work" accessibility reviews.'), $bada11yreviews).' ';
 	echo _('If you have fixed the issues, you can clear the accessibility reviews.');
-	echo '<br><label><input type=checkbox name=cleara11yreviews value=1 /> '._('Clear all accessiblity reviews').'</label></p>';
+	echo '<br><label><input type=checkbox name=cleara11yreviews value=1 '.($draftClearA11y ? 'checked="checked" ' : '').'/> '._('Clear all accessiblity reviews').'</label></p>';
 }
 
 if ($myrights==100) {
@@ -1321,14 +1891,15 @@ if ($myrights==100) {
 	echo '"/></label>.  <i>'._('Do not use this unless you know what you\'re doing').'</i></p>';
 }
 if ($line['deleted']==1 && ($myrights==100 || $line['ownerid']==$userid)) {
-	echo '<p>'._('This question is currently marked as deleted.').' <label><input type="checkbox" name="undelete"> '._('Un-delete question').'</label></p>';
+	echo '<p>'._('This question is currently marked as deleted.').' <label><input type="checkbox" name="undelete"'.($draftUndelete ? ' checked="checked"' : '').'> '._('Un-delete question').'</label></p>';
 }
 ?>
 </div>
 <p>
-<button type="submit"><?php echo _("Save"); ?></button>
+<button type="submit" class="saveLiveBtn"><?php echo $hasDraft ? _("Save to Live") : _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
-<button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo _('Quick Save and Preview'); ?></button>
+<button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo $canDraft ? _('Save Draft and Preview') : _('Quick Save and Preview'); ?></button>
+<button type="button" class="discardDraftBtn" onclick="discardDraft()"<?php if (!$hasDraft) echo ' style="display:none;"'; ?>><?php echo _('Discard Draft'); ?></button>
 <span class="noticetext quickSaveNotice"></span>
 </p>
 </form>

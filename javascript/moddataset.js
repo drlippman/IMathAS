@@ -250,6 +250,128 @@ function saveEditors() {
 		
 	}
 }
+function updateDraftUI(isDraft, draftLastMod, liveChanged, liveLastMod, isNew) {
+	hasDraft = !!isDraft;
+	if (typeof isNew !== "undefined") {
+		isNewDraft = !!isNew;
+	}
+	$("#draftBanner").toggle(hasDraft);
+	$("#headerDraftBadge").toggle(hasDraft);
+	$(".discardDraftBtn").toggle(hasDraft);
+	$(".saveLiveBtn").text(hasDraft ? _("Save to Live") : _("Save"));
+	if (hasDraft) {
+		if (document.title.indexOf("[DRAFT] ") !== 0) {
+			document.title = "[DRAFT] " + document.title;
+		}
+		if (isNewDraft) {
+			$("#draftBannerTitle").text(_("You are editing a new unpublished question draft."));
+			$("#draftBannerSub").text(_("This question has not been added to the live question bank yet."));
+			$("#previewLiveLink").hide();
+		} else {
+			$("#draftBannerTitle").text(_("You are editing an unpublished draft of this question."));
+			$("#draftBannerSub").text(_("Changes will not affect the live question until you save them to live."));
+			$("#previewLiveLink").show();
+		}
+		if (draftLastMod) {
+			$("#draftModInfo").text(_("Last saved ") + draftLastMod + ".");
+		}
+		if (!isNewDraft && liveChanged && liveLastMod) {
+			$("#draftStaleWarn").text(
+				_("Warning: The live question was modified on ") + liveLastMod +
+				_(" after this draft was started. Saving this draft to live will overwrite those changes.")
+			).show();
+		} else {
+			$("#draftStaleWarn").hide();
+		}
+	} else {
+		isNewDraft = false;
+		document.title = document.title.replace(/^\[DRAFT\]\s*/, "");
+		$("#draftStaleWarn").hide();
+	}
+}
+
+function discardDraft() {
+	var msg = (typeof isNewDraft !== "undefined" && isNewDraft)
+		? _("Discard this unpublished new question draft? All unsaved work on this new question will be permanently deleted.")
+		: _("Discard your unpublished draft and revert to the live version of this question?");
+	if (!confirm(msg)) {
+		return;
+	}
+	$(".quickSaveNotice").html(_("Discarding draft..."));
+	$.ajax({
+		url: quickSaveQuestion.url + "&quick=1",
+		type: 'POST',
+		data: { discarddraft: 1 },
+		success: function(rawRes) {
+			var res = {};
+			try { res = JSON.parse(rawRes); } catch (e) {}
+			if (res.isNew || (typeof isNewDraft !== "undefined" && isNewDraft)) {
+				var backHref = $(".breadcrumb a").last().attr("href");
+				window.location.href = backHref || "manageqset.php";
+			} else {
+				var reloadUrl = window.location.href.replace(/([?&])draftdiscarded=1(&|$)/, "$1").replace(/[?&]$/, "");
+				reloadUrl += (reloadUrl.indexOf("?") > -1 ? "&" : "?") + "draftdiscarded=1";
+				window.location.href = reloadUrl;
+			}
+		},
+		error: function() {
+			$(".quickSaveNotice").html(_("Error discarding draft. Please try again."));
+		}
+	});
+}
+
+// Called by testquestion2.php popup when the draft is published or discarded from preview
+window.onDraftResolved = function(action, res) {
+	if (action === "published") {
+		if (res && res.imgIdMap) {
+			for (var oldId in res.imgIdMap) {
+				if (!Object.prototype.hasOwnProperty.call(res.imgIdMap, oldId)) { continue; }
+				var newId = res.imgIdMap[oldId];
+				$("[name='imgvar-" + oldId + "']").attr({ name: "imgvar-" + newId, id: "imgvar-" + newId });
+				$("label[for='imgvar-" + oldId + "']").attr("for", "imgvar-" + newId);
+				$("[name='imgalt-" + oldId + "']").attr({ name: "imgalt-" + newId, id: "imgalt-" + newId });
+				$("label[for='imgalt-" + oldId + "']").attr("for", "imgalt-" + newId);
+				$("[name='delimg-" + oldId + "']").attr("name", "delimg-" + newId);
+			}
+		}
+		if (res && res.isNew && res.qsetid) {
+			// Transition editor URL & formAction from draftid=... to id=<newQsetid>
+			var newAction = quickSaveQuestion.url
+				.replace(/([?&])draftid=[^&]*/g, "")
+				.replace(/([?&])templateid=[^&]*/g, "")
+				.replace(/([?&])makelocal=[^&]*/g, "")
+				.replace(/&+$/, "");
+			if (newAction.indexOf("id=") === -1) {
+				newAction += (newAction.indexOf("?") > -1 ? "&" : "?") + "id=" + parseInt(res.qsetid);
+			}
+			quickSaveQuestion.url = newAction;
+			quickSaveQuestion.testAddr = basetestaddr + parseInt(res.qsetid);
+			if (typeof basedrafttestaddr !== "undefined") {
+				quickSaveQuestion.draftTestAddr = basedrafttestaddr + parseInt(res.qsetid);
+				$("#previewLiveLink").attr("href", quickSaveQuestion.draftTestAddr);
+			}
+			$("#mainform")[0].action = quickSaveQuestion.url;
+			if (window.history.replaceState) {
+				window.history.replaceState({}, "qs", quickSaveQuestion.url);
+			}
+			$("#headermoddataset h1").contents().filter(function() { return this.nodeType === 3; }).first().replaceWith(_("Modify Question") + " ");
+		}
+		updateDraftUI(false, "", false, "", false);
+		var pubMsg = (res && res.isNew && res.qsetid)
+			? (_("New question saved to live (ID ") + parseInt(res.qsetid) + ").")
+			: _("Draft saved to live question.");
+		$("#outputmsgContainer").text(pubMsg).addClass("cpmid");
+		$(".quickSaveNotice").empty();
+	} else if (action === "discarded_new") {
+		var backHref = $(".breadcrumb a").last().attr("href");
+		window.location.href = backHref || "manageqset.php";
+	} else if (action === "discarded") {
+		var reloadUrl = window.location.href.replace(/([?&])draftdiscarded=1(&|$)/, "$1").replace(/[?&]$/, "");
+		reloadUrl += (reloadUrl.indexOf("?") > -1 ? "&" : "?") + "draftdiscarded=1";
+		window.location.href = reloadUrl;
+	}
+};
+
 if (FormData){ // Only allow quicksave if FormData object exists
 	$(function () {
 		// use quicksave and exit instead of regular form submission
@@ -258,8 +380,10 @@ if (FormData){ // Only allow quicksave if FormData object exists
 		});
 	});
 	var quickSaveQuestion = function(exit){
+		var saveAsDraft = (!exit && typeof canDraft !== "undefined" && canDraft);
+
 		// Add text to notice areas
-		$(".quickSaveNotice").html("Saving...");
+		$(".quickSaveNotice").html(saveAsDraft ? _("Saving draft...") : _("Saving..."));
 
 		// Save codemirror and tinymce data
 		if (!saveEditors()) {
@@ -267,11 +391,12 @@ if (FormData){ // Only allow quicksave if FormData object exists
 		}
 
 		// Get form data
-		var data = new FormData($("form")[0]);
+		var data = new FormData($("#mainform")[0]);
 		var cleara11yreviews = ($("[name=cleara11yreviews]").prop("checked") === true);
+		var postUrl = quickSaveQuestion.url + "&quick=1" + (saveAsDraft ? "&draft=1" : "");
 
 		$.ajax({
-			url: quickSaveQuestion.url + "&quick=1",
+			url: postUrl,
 			type: 'POST',
 			data: data,
 			contentType: false,
@@ -280,27 +405,44 @@ if (FormData){ // Only allow quicksave if FormData object exists
 				// Parse out response string
 				var res = JSON.parse(res);
 				var formAction = res.formAction;
-				if (exit && formAction.indexOf("frompot=1")===-1) {
+				if (exit && res.errmsg === '' && formAction.indexOf("frompot=1")===-1) {
 					window.location.href = $(".breadcrumb a").last().attr("href");
 					return;
 				}
 				var images = res.images;
 				// Change form action url and testing address
-				if (formAction.indexOf("moddataset.php") > -1) {
+				if (formAction && formAction.indexOf("moddataset.php") > -1) {
 					quickSaveQuestion.url = formAction;
-					quickSaveQuestion.testAddr = basetestaddr + parseInt(res.id)
+					if (res.id) {
+						quickSaveQuestion.testAddr = basetestaddr + parseInt(res.id);
+						if (typeof basedrafttestaddr !== "undefined") {
+							quickSaveQuestion.draftTestAddr = basedrafttestaddr + parseInt(res.id);
+							$("#previewLiveLink").attr("href", quickSaveQuestion.draftTestAddr);
+						}
+					}
 				} else {
 					quickSaveQuestion.errorFunc();
 				}
+				// Enable draft mode if supported
+				if (res.canDraft && (typeof canDraft === "undefined" || !canDraft)) {
+					canDraft = true;
+					$(".quickSaveButton").text(_("Save Draft and Preview"));
+				}
+				// Update draft banner and buttons
+				updateDraftUI(res.isDraft, res.draftLastMod, res.liveChanged, res.liveLastMod, res.isNewDraft);
+
 				// Change form action and url in address bar
-				$("form")[0].action = quickSaveQuestion.url;
+				$("#mainform")[0].action = quickSaveQuestion.url;
 				if (window.history.replaceState) window.history.replaceState({}, "qs", quickSaveQuestion.url);
 				// Change outputmsg and errmsg
 				$("#outputmsgContainer").html(res.outputmsg).toggleClass("cpmid", res.outputmsg !== '');
 				$("#errmsgContainer").html(res.errmsg).toggleClass("cpmid", res.errmsg !== '');
 				$("#a11yerrContainer").html(res.a11yerr).toggleClass("cpmid", res.a11yerr !== '');
 				if (exit) {
-					$("#mainform").hide();
+					if (res.errmsg === '') {
+						$("#mainform").hide();
+						$("#draftBanner").hide();
+					}
 					$("#outputmsgContainer")[0].scrollIntoView();
 					return;
 				}
@@ -318,6 +460,7 @@ if (FormData){ // Only allow quicksave if FormData object exists
 					var imgCount = 0;
 					for (id in images.vars){
 						imgCount++;
+						var imgHref = (images.files[id].indexOf("http") === 0) ? images.files[id] : (res.imgUrlBase + images.files[id]);
 						$("#imgList").append(
 							$("<li>").append(
 								$("<label>").append(
@@ -325,7 +468,7 @@ if (FormData){ // Only allow quicksave if FormData object exists
 									$("<input>").attr({type: "text", name: "imgvar-"+id, size: "10"}).val("$"+images.vars[id])
 								),
 								document.createTextNode(" "),
-								$("<a>").attr({href: res.imgUrlBase + images.files[id], target: "_blank"}).text("View"),
+								$("<a>").attr({href: imgHref, target: "_blank"}).text("View"),
 								document.createTextNode(" "),
 								$("<label>").append(
 									document.createTextNode("Description: "),
@@ -372,14 +515,19 @@ if (FormData){ // Only allow quicksave if FormData object exists
 
 				// Empty notices
 				$(".quickSaveNotice").empty();
-				if (cleara11yreviews) {
+				if (cleara11yreviews && !res.isDraft) {
 					$(".a11ynegrev").hide();
 				}
 				// Load preview page
 				let leftpos = screen.left ?? screen.availLeft ?? 0;
     			let toppos = screen.top ?? screen.availTop ?? 0;
 
-				var previewpop = window.open(quickSaveQuestion.testAddr, 'Testing', 'width='+(.4*screen.width)+',height='+(.8*screen.height)+',scrollbars=1,resizable=1,status=1,top='+(20+toppos)+',left='+(.6*screen.width-20+leftpos));
+				var previewUrl = res.previewUrl
+					? res.previewUrl
+					: (res.isDraft
+						? ((quickSaveQuestion.draftTestAddr || quickSaveQuestion.testAddr) + "&draft=1")
+						: quickSaveQuestion.testAddr);
+				var previewpop = window.open(previewUrl, 'Testing', 'width='+(.4*screen.width)+',height='+(.8*screen.height)+',scrollbars=1,resizable=1,status=1,top='+(20+toppos)+',left='+(.6*screen.width-20+leftpos));
 				previewpop.focus();
 			},
 			error: function(res){
@@ -389,6 +537,7 @@ if (FormData){ // Only allow quicksave if FormData object exists
 	}
 	quickSaveQuestion.url = initFormAction;
 	quickSaveQuestion.testAddr = inittestaddr;
+	quickSaveQuestion.draftTestAddr = (typeof initdrafttestaddr !== "undefined") ? initdrafttestaddr : inittestaddr;
 	// Method to handle errors...
 	quickSaveQuestion.errorFunc = function(){
 		$(".quickSaveNotice").html("Error with Quick Save: try again, or use the \"Save\" option.");

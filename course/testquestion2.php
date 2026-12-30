@@ -6,6 +6,7 @@
 $init_csrfp_scope = 'question';
 require_once "../init.php";
 require_once '../assess2/AssessStandalone.php';
+require_once '../includes/questiondrafts.php';
 
 $assessver = 2;
 $courseUIver = 2;
@@ -31,6 +32,13 @@ if ($myrights<20) {
 
     $isadmin = ($cid === 'admin' && $myrights == 100);
     $isgrpadmin = ($cid === 'admin' && $myrights >= 75);
+    if (!empty($adminasteacher)) {
+        if ($myrights == 100) {
+            $isadmin = true;
+        } else if ($myrights == 75) {
+            $isgrpadmin = true;
+        }
+    }
     
 	if (isset($_GET['a11ymode'])) {
 		$a11ymode = intval($_GET['a11ymode']);
@@ -104,9 +112,49 @@ if ($myrights<20) {
 	} else {
 		$onlychk = 0;
 	}
-  	$qsetid = Sanitize::onlyInt($_GET['qsetid'] ?? 0);
-	if (empty($qsetid)) {
+	$qsetid = Sanitize::onlyInt($_GET['qsetid'] ?? 0);
+	$draftid = Sanitize::onlyInt($_GET['draftid'] ?? 0);
+	$isNewDraft = false;
+	$viewingDraft = false;
+	$activeDraft = null;
+	$draftLiveChanged = false;
+	$draftUsedByOthers = false;
+	$resultLibNames = null;
+
+	if (($_GET['draftmsg'] ?? '') === 'discarded_new') {
+		$overwriteBody = 1;
+		$body = '<div class="draft-notice-ok" role="status"><strong>' . _('New question draft discarded.') . '</strong></div>'
+			. '<p><button type="button" onclick="window.close()">' . _('Close Window') . '</button></p>';
+	} else if (empty($qsetid) && empty($draftid)) {
 		echo 'Missing qsetid';
+		exit;
+	} else {
+
+	// Handle Publish / Discard draft actions from preview banner
+	if (!empty($_POST['publishdraft'])) {
+		header('Content-Type: application/json; charset=utf-8');
+		if ($draftid > 0 && $qsetid === 0) {
+			$res = qdraft_publish_by_id($DBH, $draftid, $userid, $groupid, $myrights, $isadmin, $isgrpadmin);
+		} else {
+			$res = qdraft_publish($DBH, $qsetid, $userid, $groupid, $myrights, $isadmin, $isgrpadmin);
+		}
+		echo json_encode($res);
+		exit;
+	}
+	if (!empty($_POST['discarddraft'])) {
+		header('Content-Type: application/json; charset=utf-8');
+		if ($draftid > 0 && $qsetid === 0) {
+			$ok = qdraft_discard_by_id($DBH, $draftid, $userid);
+			echo json_encode(['ok' => $ok, 'isNew' => true, 'error' => $ok ? '' : _('Draft not found.')]);
+		} else {
+			$perm = qdraft_can_edit($DBH, $qsetid, $userid, $groupid, $myrights, $isadmin, $isgrpadmin);
+			if ($perm === false) {
+				echo json_encode(['ok' => false, 'error' => _('You do not have permission to modify this question.')]);
+			} else {
+				qdraft_discard($DBH, $qsetid, $userid);
+				echo json_encode(['ok' => true, 'isNew' => false]);
+			}
+		}
 		exit;
 	}
 	if (isset($_GET['formn']) && isset($_GET['loc'])) {
@@ -124,6 +172,25 @@ if ($myrights<20) {
 		}
 	}
 
+	if ($draftid > 0 && $qsetid === 0) {
+		$activeDraft = qdraft_get_by_id($DBH, $draftid, $userid);
+		if ($activeDraft === null) {
+			$overwriteBody = 1;
+			$body = '<div class="draft-info-bar" role="status">' . _('Draft not found (it may have already been saved to live or discarded).') . '</div>';
+		} else if ((int) $activeDraft['qsetid'] > 0) {
+			header('Location: ' . $GLOBALS['basesiteurl'] . '/course/testquestion2.php?cid=' . $cid . '&qsetid=' . (int) $activeDraft['qsetid'] . '&draft=1');
+			exit;
+		} else {
+			$isNewDraft = true;
+			$viewingDraft = true;
+			$requestedDraft = true;
+			$isquestionauthor = true;
+			$liveLastMod = 0;
+			$mya11yreview = false;
+			$line = qdraft_build_new_line($DBH, $activeDraft, $userid);
+			$pagetitle = _("[DRAFT] ") . _("Test Question");
+		}
+	} else {
   $query = "SELECT imas_users.email,imas_questionset.*, ";
   $query .= 'COUNT(CASE WHEN imas_a11yreviews.review=1 THEN 1 END) AS positive_reviews,';
   $query .= 'COUNT(CASE WHEN imas_a11yreviews.review=0 THEN 1 END) AS negative_reviews ';
@@ -138,13 +205,28 @@ if ($myrights<20) {
     exit;
   }
   $isquestionauthor = ($line['ownerid'] == $userid);
+  $liveLastMod = (int) $line['lastmoddate'];
+  $requestedDraft = !empty($_GET['draft']);
+  $draftPerm = qdraft_can_edit($DBH, $qsetid, $userid, $groupid, $myrights, $isadmin, $isgrpadmin);
+  if ($draftPerm !== false) {
+    $activeDraft = qdraft_get($DBH, $qsetid, $userid);
+    if ($activeDraft !== null && $requestedDraft) {
+      $viewingDraft = true;
+      $draftLiveChanged = ($activeDraft['base_lastmoddate'] > 0 && $liveLastMod > (int) $activeDraft['base_lastmoddate']);
+      $draftUsedByOthers = qdraft_is_used_by_others($DBH, $qsetid, $userid);
+      $line = qdraft_apply_to_line($line, $activeDraft, $DBH);
+      $pagetitle = _("[DRAFT] ") . _("Test Question");
+    }
+  }
   $mya11yreview = false;
   if ($line['positive_reviews']>0 || $line['negative_reviews']>0) {
     $stm = $DBH->prepare('SELECT review FROM imas_a11yreviews WHERE qsetid=? AND userid=?');
     $stm->execute([$qsetid, $userid]);
     $mya11yreview = $stm->fetchColumn(0);
   }
+	}
 
+  if ($overwriteBody == 0) {
   $a2 = new AssessStandalone($DBH);
   $a2->setQuestionData($line['id'], $line);
 
@@ -209,7 +291,14 @@ if ($myrights<20) {
 		$_SESSION['choicemap'] = array();
 	}
   
-	$page_formAction = "testquestion2.php?cid=$cid&qsetid=".Sanitize::encodeUrlParam($qsetid);
+	if ($isNewDraft) {
+		$page_formAction = "testquestion2.php?cid=$cid&draftid=".Sanitize::encodeUrlParam($draftid);
+	} else {
+		$page_formAction = "testquestion2.php?cid=$cid&qsetid=".Sanitize::encodeUrlParam($qsetid);
+		if ($viewingDraft) {
+			$page_formAction .= "&draft=1";
+		}
+	}
 
 	if (isset($_POST['usecheck'])) {
 		$page_formAction .=  "&checked=".Sanitize::encodeUrlParam($_GET['usecheck']);
@@ -243,43 +332,47 @@ if ($myrights<20) {
 	} else {
 		$eqnhelper = 4;
 	}
-	if (($CFG['MySQL_ver'] ?? 0) >= 8) {
-		$query = 'WITH RECURSIVE ancestors AS (
-		SELECT l.id, l.name, l.parent, 0 AS depth, l.id AS root_libid
-		FROM imas_libraries l
-		INNER JOIN imas_library_items li ON l.id = li.libid
-		WHERE li.qsetid = :qsetid
-			AND l.deleted = 0
+	if (!$isNewDraft) {
+		if (($CFG['MySQL_ver'] ?? 0) >= 8) {
+			$query = 'WITH RECURSIVE ancestors AS (
+			SELECT l.id, l.name, l.parent, 0 AS depth, l.id AS root_libid
+			FROM imas_libraries l
+			INNER JOIN imas_library_items li ON l.id = li.libid
+			WHERE li.qsetid = :qsetid
+				AND l.deleted = 0
+				AND li.deleted = 0
+
+			UNION ALL
+
+			SELECT l.id, l.name, l.parent, a.depth + 1, a.root_libid
+			FROM imas_libraries l
+			INNER JOIN ancestors a ON l.id = a.parent
+			WHERE a.parent != 0 AND a.depth < 20
+			),
+			breadcrumbs AS (
+			SELECT root_libid AS libid,
+					GROUP_CONCAT(name ORDER BY depth DESC SEPARATOR " > ") AS breadcrumb
+			FROM ancestors
+			GROUP BY root_libid
+			)
+			SELECT l.name, u.LastName, u.FirstName, l.id AS libid, u.id AS uid,
+				l.userights, u.groupid,
+				b.breadcrumb
+			FROM imas_libraries l
+			JOIN imas_library_items li ON l.id = li.libid
+			JOIN imas_users u ON li.ownerid = u.id
+			JOIN breadcrumbs b ON l.id = b.libid
+			WHERE l.deleted = 0
 			AND li.deleted = 0
-
-		UNION ALL
-
-		SELECT l.id, l.name, l.parent, a.depth + 1, a.root_libid
-		FROM imas_libraries l
-		INNER JOIN ancestors a ON l.id = a.parent
-		WHERE a.parent != 0 AND a.depth < 20
-		),
-		breadcrumbs AS (
-		SELECT root_libid AS libid,
-				GROUP_CONCAT(name ORDER BY depth DESC SEPARATOR " > ") AS breadcrumb
-		FROM ancestors
-		GROUP BY root_libid
-		)
-		SELECT l.name, u.LastName, u.FirstName, l.id AS libid, u.id AS uid,
-			l.userights, u.groupid,
-			b.breadcrumb
-		FROM imas_libraries l
-		JOIN imas_library_items li ON l.id = li.libid
-		JOIN imas_users u ON li.ownerid = u.id
-		JOIN breadcrumbs b ON l.id = b.libid
-		WHERE l.deleted = 0
-		AND li.deleted = 0
-		AND li.qsetid = :qsetid;';
-		$resultLibNames = $DBH->prepare($query);
-	} else {
-		$resultLibNames = $DBH->prepare("SELECT imas_libraries.name,imas_users.LastName,imas_users.FirstName,imas_libraries.id AS libid,imas_users.id AS uid,imas_libraries.userights,imas_users.groupid FROM imas_libraries,imas_library_items,imas_users  WHERE imas_libraries.id=imas_library_items.libid AND imas_libraries.deleted=0 AND imas_library_items.deleted=0 AND imas_library_items.ownerid=imas_users.id AND imas_library_items.qsetid=:qsetid");
+			AND li.qsetid = :qsetid;';
+			$resultLibNames = $DBH->prepare($query);
+		} else {
+			$resultLibNames = $DBH->prepare("SELECT imas_libraries.name,imas_users.LastName,imas_users.FirstName,imas_libraries.id AS libid,imas_users.id AS uid,imas_libraries.userights,imas_users.groupid FROM imas_libraries,imas_library_items,imas_users  WHERE imas_libraries.id=imas_library_items.libid AND imas_libraries.deleted=0 AND imas_library_items.deleted=0 AND imas_library_items.ownerid=imas_users.id AND imas_library_items.qsetid=:qsetid");
+		}
+		$resultLibNames->execute(array(':qsetid'=>$qsetid));
 	}
-	$resultLibNames->execute(array(':qsetid'=>$qsetid));
+  } // end if ($overwriteBody == 0)
+	} // end else (not discarded_new / missing qsetid)
 }
 
 /******* begin html output ********/
@@ -306,8 +399,130 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2supp.js?v=121926" type="text/javascript"></script>';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=122826">
   <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
-$placeinhead .= '<style>form > hr { border: 0; border-bottom: 1px solid #ddd;}</style>';
+$placeinhead .= '<style>
+  form > hr { border: 0; border-bottom: 1px solid #ddd;}
+  .draft-banner {
+    background: #fff4cc;
+    border: 2px solid #d97706;
+    border-left: 6px solid #b45309;
+    border-radius: 4px;
+    padding: 10px 14px;
+    margin: 8px 0 12px 0;
+    color: #1f2937;
+  }
+  .draft-badge {
+    display: inline-block;
+    background: #b45309;
+    color: #fff;
+    font-weight: bold;
+    font-size: 0.78em;
+    letter-spacing: 0.05em;
+    padding: 2px 7px;
+    border-radius: 3px;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  .draft-banner-actions {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .draft-notice-ok {
+    background: #ecfdf5;
+    border: 1px solid #059669;
+    border-left: 5px solid #047857;
+    border-radius: 4px;
+    padding: 8px 12px;
+    margin: 8px 0 12px 0;
+    color: #065f46;
+  }
+  .draft-info-bar {
+    background: #fffbeb;
+    border: 1px solid #f59e0b;
+    border-radius: 4px;
+    padding: 7px 12px;
+    margin: 8px 0 12px 0;
+  }
+  .discardDraftBtn {
+    color: #991b1b;
+  }
+</style>';
 $placeinhead .= '<script>
+  function draftBaseLiveUrl(msg, newQsetid) {
+    var url = window.location.href
+      .replace(/([?&])draft=[^&]*(&|$)/g, "$1")
+      .replace(/([?&])draftid=[^&]*(&|$)/g, "$1")
+      .replace(/([?&])draftmsg=[^&]*(&|$)/g, "$1")
+      .replace(/[?&]+$/, "");
+    if (newQsetid) {
+      url = url.replace(/([?&])qsetid=[^&]*(&|$)/g, "$1").replace(/[?&]+$/, "");
+      url += (url.indexOf("?") > -1 ? "&" : "?") + "qsetid=" + parseInt(newQsetid);
+    }
+    if (msg) {
+      url += (url.indexOf("?") > -1 ? "&" : "?") + "draftmsg=" + encodeURIComponent(msg);
+    }
+    return url;
+  }
+  function publishDraftFromPreview(liveChanged) {
+    if (liveChanged) {
+      if (!confirm("'._('Warning: The live question was modified after this draft was started. Save this draft to live and overwrite those changes?').'")) {
+        return;
+      }
+    }
+    $("#draftActionStatus").text("'._('Saving draft to live...').'");
+    $.post({
+      url: window.location.href,
+      data: {publishdraft: 1},
+      dataType: "json"
+    }).done(function(res) {
+      if (res && res.ok) {
+        try {
+          if (window.opener && !window.opener.closed && window.opener.onDraftResolved) {
+            window.opener.onDraftResolved("published", res);
+          }
+        } catch (e) {}
+        window.location.href = draftBaseLiveUrl("published", res.isNew ? res.qsetid : 0);
+      } else {
+        $("#draftActionStatus").text("");
+        alert((res && res.error) ? res.error : "'._('Error saving draft to live.').'");
+      }
+    }).fail(function() {
+      $("#draftActionStatus").text("");
+      alert("'._('Error saving draft to live.').'");
+    });
+  }
+  function discardDraftFromPreview(isNew) {
+    var msg = isNew
+      ? "'._('Discard this unpublished new question draft? All unsaved work on this new question will be permanently deleted.').'"
+      : "'._('Discard your unpublished draft and revert to the live version of this question?').'";
+    if (!confirm(msg)) {
+      return;
+    }
+    $("#draftActionStatus").text("'._('Discarding draft...').'");
+    $.post({
+      url: window.location.href,
+      data: {discarddraft: 1},
+      dataType: "json"
+    }).done(function(res) {
+      if (res && res.ok) {
+        var wasNew = !!(isNew || res.isNew);
+        try {
+          if (window.opener && !window.opener.closed && window.opener.onDraftResolved) {
+            window.opener.onDraftResolved(wasNew ? "discarded_new" : "discarded");
+          }
+        } catch (e) {}
+        window.location.href = draftBaseLiveUrl(wasNew ? "discarded_new" : "discarded");
+      } else {
+        $("#draftActionStatus").text("");
+        alert((res && res.error) ? res.error : "'._('Error discarding draft.').'");
+      }
+    }).fail(function() {
+      $("#draftActionStatus").text("");
+      alert("'._('Error discarding draft.').'");
+    });
+  }
   function loadNewVersion() {
     location.href = location.href.replace(/&seed=\w+/g,"");
   }
@@ -549,6 +764,61 @@ if ($overwriteBody==1) {
 		</script>';
 	}
 
+	if ($viewingDraft) {
+		echo '<div class="draft-banner" role="status">';
+		if ($isNewDraft) {
+			echo '<div><span class="draft-badge">' . _('NEW DRAFT PREVIEW') . '</span>';
+			echo '<strong>' . _('You are previewing a new unpublished question draft.') . '</strong> ';
+			if (!empty($activeDraft['lastmoddate'])) {
+				echo sprintf(_('Saved %s.'), Sanitize::encodeStringForDisplay(tzdate('m/d/y g:i a', $activeDraft['lastmoddate']))) . ' ';
+			}
+			echo _('It has not been added to the live question bank yet.') . '</div>';
+		} else {
+			echo '<div><span class="draft-badge">' . _('DRAFT PREVIEW') . '</span>';
+			echo '<strong>' . _('You are viewing an unpublished draft of this question.') . '</strong> ';
+			if (!empty($activeDraft['lastmoddate'])) {
+				echo sprintf(_('Saved %s.'), Sanitize::encodeStringForDisplay(tzdate('m/d/y g:i a', $activeDraft['lastmoddate']))) . ' ';
+			}
+			echo _('The live question has not been changed.') . '</div>';
+		}
+		if ($draftLiveChanged) {
+			echo '<div class="noticetext" style="margin-top:6px;font-weight:bold;">';
+			echo sprintf(_('Warning: The live question was modified on %s after this draft was started. Saving this draft to live will overwrite those changes.'), Sanitize::encodeStringForDisplay(tzdate('m/d/y g:i a', $liveLastMod)));
+			echo '</div>';
+		}
+		if ($draftUsedByOthers) {
+			echo '<div class="noticetext small" style="margin-top:4px;">';
+			echo _('Note: This question is used in at least one assessment that is not yours.');
+			echo '</div>';
+		}
+		echo '<div class="draft-banner-actions">';
+		echo '<button type="button" class="primary" onclick="publishDraftFromPreview(' . ($draftLiveChanged ? 'true' : 'false') . ')">' . _('Save Draft to Live') . '</button>';
+		echo '<button type="button" class="discardDraftBtn" onclick="discardDraftFromPreview(' . ($isNewDraft ? 'true' : 'false') . ')">' . _('Discard Draft') . '</button>';
+		if (!$isNewDraft) {
+			$liveUrl = str_replace('&draft=1', '', $page_formAction);
+			echo '<a href="' . Sanitize::encodeStringForDisplay($liveUrl) . '" class="small">' . _('View Live Version') . '</a>';
+		}
+		echo '<span id="draftActionStatus" class="small noticetext"></span>';
+		echo '</div>';
+		echo '</div>';
+	} else {
+		if (($_GET['draftmsg'] ?? '') === 'published') {
+			echo '<div class="draft-notice-ok" role="status"><strong>' . _('Draft saved to live question.') . '</strong> ' . _('You are now viewing the live version.') . '</div>';
+		} else if (($_GET['draftmsg'] ?? '') === 'discarded') {
+			echo '<div class="draft-notice-ok" role="status"><strong>' . _('Draft discarded.') . '</strong> ' . _('You are now viewing the live version.') . '</div>';
+		} else if ($requestedDraft) {
+			echo '<div class="draft-info-bar" role="status">' . _('No unpublished draft found — showing the live version of this question.') . '</div>';
+		}
+		if ($activeDraft !== null) {
+			$draftUrl = $page_formAction . '&draft=1';
+			echo '<div class="draft-info-bar" role="status">';
+			echo '<span class="draft-badge">' . _('DRAFT EXISTS') . '</span> ';
+			echo sprintf(_('You have an unpublished draft for this question (saved %s).'), Sanitize::encodeStringForDisplay(tzdate('m/d/y g:i a', $activeDraft['lastmoddate']))) . ' ';
+			echo '<a href="' . Sanitize::encodeStringForDisplay($draftUrl) . '">' . _('Preview Draft') . '</a>';
+			echo '</div>';
+		}
+	}
+
 	echo $page_scoreMsg;
 	echo '<script type="text/javascript"> function whiteout() { e=document.getElementsByTagName("div");';
 	echo 'for (i=0;i<e.length;i++) { if (e[i].className=="question") {e[i].style.backgroundColor="#fff";}}}</script>';
@@ -641,16 +911,25 @@ if ($overwriteBody==1) {
         echo '<p class=small>' . _('Note: Instructor Notes only show in the gradebook for instructors. They will not display to students ever.') . '</p>';
     }
 
-	printf("<p>"._("Question ID:")." %s.  ", Sanitize::encodeStringForDisplay($qsetid));
-	echo '<span class="small subdued">'._('Seed:').' '.Sanitize::onlyInt($seed) . '.</span> ';
-    echo '<span class="small subdued">'._('Generated in ').round(1000*$gentime).'ms</span> ';
-  if ($line['ownerid'] == $userid) {
-    echo '<a href="moddataset.php?cid='. Sanitize::courseId($cid) . '&id=' . Sanitize::onlyInt($qsetid).'" target="_blank">';
-    echo _('Edit Question') . '</a>';
-  } else {
-	  echo "<button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('$sendtitle','$imasroot/course/sendmsgmodal.php?sendtype=$sendtype&cid=" . Sanitize::courseId($sendcid) . '&quoteq='.Sanitize::encodeUrlParam("0-{$qsetid}-{$seed}-reperr-{$assessver}"). "',800,'auto',true,'',null,{label:'"._('Send Message')."',func:'sendmsg'})\">$sendtitle</button> "._("to report problems");
-  }
-  echo '</p>';
+	if ($isNewDraft) {
+		echo '<p>' . _('Question ID:') . ' ' . _('<em>New draft (not yet saved to live)</em>.') . ' ';
+		echo '<span class="small subdued">'._('Seed:').' '.Sanitize::onlyInt($seed) . '.</span> ';
+		echo '<span class="small subdued">'._('Generated in ').round(1000*$gentime).'ms</span> ';
+		echo '<a href="moddataset.php?cid='. Sanitize::courseId($cid) . '&draftid=' . Sanitize::onlyInt($draftid).'" target="_blank">';
+		echo _('Edit Draft') . '</a>';
+		echo '</p>';
+	} else {
+		printf("<p>"._("Question ID:")." %s.  ", Sanitize::encodeStringForDisplay($qsetid));
+		echo '<span class="small subdued">'._('Seed:').' '.Sanitize::onlyInt($seed) . '.</span> ';
+	    echo '<span class="small subdued">'._('Generated in ').round(1000*$gentime).'ms</span> ';
+	  if ($line['ownerid'] == $userid) {
+	    echo '<a href="moddataset.php?cid='. Sanitize::courseId($cid) . '&id=' . Sanitize::onlyInt($qsetid).'" target="_blank">';
+	    echo _('Edit Question') . '</a>';
+	  } else {
+		  echo "<button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('$sendtitle','$imasroot/course/sendmsgmodal.php?sendtype=$sendtype&cid=" . Sanitize::courseId($sendcid) . '&quoteq='.Sanitize::encodeUrlParam("0-{$qsetid}-{$seed}-reperr-{$assessver}"). "',800,'auto',true,'',null,{label:'"._('Send Message')."',func:'sendmsg'})\">$sendtitle</button> "._("to report problems");
+	  }
+	  echo '</p>';
+	}
 
 	printf("<p>"._("Description:")." %s</p><p>"._("Author:")." <span class='pii-full-name'>%s</span></p>",
         Sanitize::encodeStringForDisplay($line['description']),
@@ -682,47 +961,49 @@ if ($overwriteBody==1) {
 		echo intval($line['a11yalt']).'</a></p>';
 	}
 
-	echo '<p>'._('Accessibility Reviews: ');
-	echo sprintf(_('%d "looks good", %d "needs work". '),
-	  $line['positive_reviews'], $line['negative_reviews']);
-	if ($mya11yreview !== false) {
-		echo _('Your review: ');
-		echo ($mya11yreview==1?_('Looks good'):_('Needs work'));
-		echo '<button onclick="removea11yreview()" class="slim">'._('Remove Review').'</button>';
-	} else {
-    echo '<button onclick="makea11yreview()" class="slim">'._('Review').'</button>';
-  }
-	echo '</p>';
+	if (!$isNewDraft) {
+		echo '<p>'._('Accessibility Reviews: ');
+		echo sprintf(_('%d "looks good", %d "needs work". '),
+		  $line['positive_reviews'], $line['negative_reviews']);
+		if ($mya11yreview !== false) {
+			echo _('Your review: ');
+			echo ($mya11yreview==1?_('Looks good'):_('Needs work'));
+			echo '<button onclick="removea11yreview()" class="slim">'._('Remove Review').'</button>';
+		} else {
+	    echo '<button onclick="makea11yreview()" class="slim">'._('Review').'</button>';
+	  }
+		echo '</p>';
 
-	echo '<p>'._('Question is in these libraries:').'</p>';
-	echo '<ul id="liblist">';
-	while ($row = $resultLibNames->fetch(PDO::FETCH_ASSOC)) {
-        if ($row['userights'] > 2 ||
-            ($row['userights'] > 0 && ($row['groupid'] == $groupid || $isadmin)) ||
-            ($row['userights'] == 0 && ($row['uid'] == $userid || $isadmin || ($isgrpadmin && $row['groupid'] == $groupid)))
-        ) {
-            echo '<li id="lib'. Sanitize::onlyInt($row['libid']) .'">';
-            if ($row['userights'] == 0) {
-                echo '<span style="color:red">';
-            } else if ($row['userights'] < 3) {
-                echo '<span style="color:#0c0">';
-            } else {
-                echo '<span>';
-            }
-            echo Sanitize::encodeStringForDisplay($row['breadcrumb'] ?? $row['name']) . '</span>';
+		echo '<p>'._('Question is in these libraries:').'</p>';
+		echo '<ul id="liblist">';
+		while ($row = $resultLibNames->fetch(PDO::FETCH_ASSOC)) {
+	        if ($row['userights'] > 2 ||
+	            ($row['userights'] > 0 && ($row['groupid'] == $groupid || $isadmin)) ||
+	            ($row['userights'] == 0 && ($row['uid'] == $userid || $isadmin || ($isgrpadmin && $row['groupid'] == $groupid)))
+	        ) {
+	            echo '<li id="lib'. Sanitize::onlyInt($row['libid']) .'">';
+	            if ($row['userights'] == 0) {
+	                echo '<span style="color:red">';
+	            } else if ($row['userights'] < 3) {
+	                echo '<span style="color:#0c0">';
+	            } else {
+	                echo '<span>';
+	            }
+	            echo Sanitize::encodeStringForDisplay($row['breadcrumb'] ?? $row['name']) . '</span>';
 
-			if ($isadmin) {
-                printf(' (<span class="pii-full-name">%s, %s</span>)',
-                    Sanitize::encodeStringForDisplay($row['LastName']), Sanitize::encodeStringForDisplay($row['FirstName']));
-                echo ' <button type="button" class="linkbutton small" onclick="if(confirm(\'Are you sure?\')){dellibitems('.Sanitize::onlyInt($row['libid']).',';
-                echo Sanitize::onlyInt($row['uid']).',this);} return false;">';
-                echo _('Remove all questions in this library added by this person');
-                echo '</button>';
-            }
-            echo '</li>';
-        }
+				if ($isadmin) {
+	                printf(' (<span class="pii-full-name">%s, %s</span>)',
+	                    Sanitize::encodeStringForDisplay($row['LastName']), Sanitize::encodeStringForDisplay($row['FirstName']));
+	                echo ' <button type="button" class="linkbutton small" onclick="if(confirm(\'Are you sure?\')){dellibitems('.Sanitize::onlyInt($row['libid']).',';
+	                echo Sanitize::onlyInt($row['uid']).',this);} return false;">';
+	                echo _('Remove all questions in this library added by this person');
+	                echo '</button>';
+	            }
+	            echo '</li>';
+	        }
+		}
+		echo '</ul>';
 	}
-	echo '</ul>';
 
 	if ($line['ancestors']!='') {
         $line['ancestors'] = str_replace(',',', ',$line['ancestors']);

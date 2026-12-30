@@ -124,7 +124,10 @@ class ScoreEngine
 
         if ($quesData['hasimg'] > 0) {
             // We need to "unpack" this into locally scoped variables.
-            foreach ($this->getImages($scoreQuestionParams->getDbQuestionSetId()) as $kidx => $iidx) {
+            $imagesForScore = (isset($quesData['qimages']) && is_array($quesData['qimages']))
+                ? array_column($quesData['qimages'], 'filename', 'var')
+                : $this->getImages($scoreQuestionParams->getDbQuestionSetId());
+            foreach ($imagesForScore as $kidx => $iidx) {
                 ${$kidx} = $iidx;
             }
         }
