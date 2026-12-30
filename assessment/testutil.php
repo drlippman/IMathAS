@@ -683,7 +683,7 @@ function recordtestdata($limit=false, $updateLTI=true) {
 					if (getpts($bestscores[$i])>0) { $total += getpts($bestscores[$i]);}
 				}
 				$totpossible = totalpointspossible($qi);
-				$grade = round($total/$totpossible,8);
+				$grade = ($totpossible > 0) ? round($total/$totpossible,8) : 0;
 				$res = updateLTIgrade('update',$lti_sourcedid,$testsettings['id'],$userid,$grade,$totpossible,$allans);
 			}
 		}

@@ -223,7 +223,7 @@
 						require_once "../includes/updateptsposs.php";
 						$reqscoreptsposs = updatePointsPossible($reqjson[0]);
 					}
-					if (round(100*$prereqscoretot/$reqscoreptsposs,1)+.02<abs($reqjson[1])) {
+					if ($reqscoreptsposs>0 && round(100*$prereqscoretot/$reqscoreptsposs,1)+.02<abs($reqjson[1])) {
 						$isBlocked = true;
 					}
 				} else if ($prereqscoretot+.02<abs($reqjson[1])) { //points based

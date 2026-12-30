@@ -1316,7 +1316,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$qdata[$row['id']] = $row;
 		}
 
-		$pc = round(100*$totpt/$totposs,1);
+		$pc = ($totposs > 0) ? round(100*$totpt/$totposs,1) : 0;
 
 		$endmsg = unserialize($line['endmsg']);
 		$outmsg = '';

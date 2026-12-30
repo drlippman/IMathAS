@@ -129,7 +129,9 @@ if ($stm->rowCount()==0) {
         echo '<td><span class="pii-full-name">'.Sanitize::encodeStringForDisplay($row['LastName'].', '.$row['FirstName']).'</span></td>';
         echo '<td><a href="../assess2/gbviewassess.php?'.$qs.'" target="_blank">';
         echo Sanitize::encodeStringForDisplay($row['score']);
-        echo ' ('.Sanitize::encodeStringForDisplay(round(100*$row['score']/$row['ptsposs'],1)).'%)';
+        if ($row['ptsposs'] > 0) {
+            echo ' ('.Sanitize::encodeStringForDisplay(round(100*$row['score']/$row['ptsposs'],1)).'%)';
+        }
         if (($row['status']&3) == 1) { // has unsubmitted attempt or questions
             echo ' (IP)';
         }

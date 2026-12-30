@@ -212,6 +212,7 @@ function gbtable() {
 	global $DBH,$cid,$isteacher,$istutor,$tutorid,$userid,$catfilter,$secfilter,$timefilter,$lnfilter,$isdiag;
 	global $sel1name,$sel2name,$canviewall,$lastlogin,$logincnt,$hidelocked,$latepasshrs,$includeendmsg;
 	global $hidesection,$hidecode,$exceptionfuncs,$courseenddate, $includeemail;
+	global $reqScoreData,$reqScoreExcused;
 
 	if (!isset($hidesection)) {$hidesection = false;}
 	if (!isset($hidecode)) {$hidecode= false;}
@@ -1352,7 +1353,7 @@ function gbtable() {
 		if (isset($endmsgs[$i])) {
 			$outmsg = '';
 			foreach ($endmsgs[$i]['msgs'] as $sc=>$msg) { //array must be reverse sorted
-				if (($endmsgs[$i]['type']==0 && $pts>=$sc) || ($endmsgs[$i]['type']==1 && 100*$pts/$possible[$i]>=$sc)) {
+				if (($endmsgs[$i]['type']==0 && $pts>=$sc) || ($endmsgs[$i]['type']==1 && ($possible[$i]>0?100*$pts/$possible[$i]:0)>=$sc)) {
 					$outmsg = $msg;
 					break;
 				}
@@ -1606,7 +1607,7 @@ function gbtable() {
 		if (isset($endmsgs[$i])) {
 			$outmsg = '';
 			foreach ($endmsgs[$i]['msgs'] as $sc=>$msg) { //array must be reverse sorted
-				if (($endmsgs[$i]['type']==0 && $pts>=$sc) || ($endmsgs[$i]['type']==1 && 100*$pts/$possible[$i]>=$sc)) {
+				if (($endmsgs[$i]['type']==0 && $pts>=$sc) || ($endmsgs[$i]['type']==1 && ($possible[$i]>0?100*$pts/$possible[$i]:0)>=$sc)) {
 					$outmsg = $msg;
 					break;
 				}
@@ -2732,15 +2733,18 @@ function gbtable() {
 		$gb[$ln][4][0] = -1;
 	}
 	if ($limuser>0) { //mark reqscores
+		// these caches aren't keyed by user, and gbtable may be called for several students
+		$reqScoreData = [];
+		$reqScoreExcused = [];
 		// two passes: one to gather scores
 		foreach ($gb[0][1] as $col=>$gbitem) {
-			if ($gbitem[6]==0) { 
-				$k = $assessidx[$gbitem[7]];
+			// only use actual scores; if missing or hidden (N/A, NC), meetsReqScore will look it up
+			if ($gbitem[6]==0 && isset($gb[1][1][$col][0]) && is_numeric($gb[1][1][$col][0])) {
 				$reqScoreData[$gbitem[7]] = [
 					'id'=>$gbitem[7],
 					'name'=>$gbitem[0],
 					'ptsposs'=>$gbitem[2],
-					'score'=>(!empty($gb[1][1][$col][0]) && is_numeric($gb[1][1][$col][0]))?$gb[1][1][$col][0]:0
+					'score'=>$gb[1][1][$col][0]
 				];
 			}
 		}
@@ -2749,7 +2753,9 @@ function gbtable() {
 			if ($gbitem[6]==0) { 
 				$k = $assessidx[$gbitem[7]];
 				$gb[1][1][$col][13] = 1;
-				if (!empty($reqscores[$k])) {
+				if (!empty($reqscores[$k]) &&
+					(!isset($exceptions[$gbitem[7]][$limuser]) || ($exceptions[$gbitem[7]][$limuser]['waivereqscore']&1) == 0)
+				) {
 					$meets = meetsReqScore($reqscores[$k], false, true, $limuser);
 					if (!$meets) {
 						$gb[1][1][$col][13] = 0;
