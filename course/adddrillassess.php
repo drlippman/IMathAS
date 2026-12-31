@@ -300,7 +300,8 @@ require_once '../includes/questionsearch.php';
 $search_parsed = parseSearchString($searchterms);
 $search_results = searchQuestions($search_parsed, $userid, $searchtype, $searchin, [
 	'existing' => $itemids,
-	'includelastmod' => ($qscolmask & 32) ? 1 : 0
+	'includelastmod' => ($qscolmask & 32) ? 1 : 0,
+	'includetimesused' => ($qscolmask & 8) ? 1 : 0
 ]);
 
 echo '<script type="text/javascript">';

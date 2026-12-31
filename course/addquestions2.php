@@ -487,6 +487,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $search_results = searchQuestions($search_parsed, $userid, $searchtype, $searchin, [
         'existing' => $existingq,
         'includelastmod' => ($qscolmask & 32) ? 1 : 0,
+        'includetimesused' => ($qscolmask & 8) ? 1 : 0,
         'includetext' => ($aver > 1) ? 1 : 0
     ]);
 }

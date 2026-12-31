@@ -653,7 +653,11 @@ if ($myrights<20) {
         $search_parsed = parseSearchString($searchterms);
         require_once "../includes/userprefs.php";
         $qscolmask = getQsearchColMask('manageq');
-        $searchoptions = ['includelastmod' => ($qscolmask & 32) ? 1 : 0, 'includeowner' => ($cid=='admin'?1:0)];
+        $searchoptions = [
+            'includelastmod' => ($qscolmask & 32) ? 1 : 0,
+            'includetimesused' => ($qscolmask & 8) ? 1 : 0,
+            'includeowner' => ($cid=='admin'?1:0)
+        ];
         if ($isadmin) {
             $searchoptions['isadmin'] = true;
         } else if ($isgrpadmin) {
