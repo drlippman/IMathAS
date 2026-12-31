@@ -50,49 +50,107 @@
             exit;
         }
         $DBH->beginTransaction();
-        $newqs = array_map('intval', $_POST['addnewdef']);
-        $qids = [];
-        foreach ($newqs as $qsetid) {
-            if ($qsetid == 0) { continue; }
-            $query = "INSERT INTO imas_questions (assessmentid,points,attempts,penalty,questionsetid,showhints) ";
-            $query .= "VALUES (:assessmentid, :points, :attempts, :penalty, :questionsetid, :showhints);";
-            $stm = $DBH->prepare($query);
-            $stm->execute(array(':assessmentid'=>$aid, ':points'=>9999, ':attempts'=>9999,
-                ':penalty'=>9999, ':questionsetid'=>$qsetid,
-                ':showhints' => ($aver > 1) ? -1 : 0
-            ));
-            $qids[] = $DBH->lastInsertId();
-        }
-        //add to itemorder
-        if (($_POST['asgroup'] ?? 0) == 1) {
-            $newitems = '1|0~'.implode('~', $qids);
-            $numnew = 1;
-        } else {
-            $newitems = implode(',', $qids);
-            $numnew = count($qids);
-        }
-        if ($rawitemorder=='') {
-            $itemorder = $newitems;
-        } else {
-            $itemorder  = $rawitemorder . "," . $newitems;
-        }
-        $viddata = appendBlankVidSegments($rawitemorder, $numnew, $viddata);
-        $stm = $DBH->prepare("UPDATE imas_assessments SET itemorder=:itemorder,viddata=:viddata WHERE id=:id");
-        $stm->execute(array(':itemorder'=>$itemorder, ':viddata'=>$viddata, ':id'=>$aid));
+        require_once '../includes/addquestions2util.php';
 
-        require_once "../includes/updateptsposs.php";
-        updatePointsPossible($aid, $itemorder, $defpoints);
+        $textSegMap = ($aver > 1) ? fetchAuthorizedTextSegments($DBH, $_POST['addnewdef'], $cid, $userid) : [];
+        $entries = [];
+        $qcount = 0;
+        foreach ($_POST['addnewdef'] as $rawtok) {
+            if (is_string($rawtok) && isset($textSegMap[$rawtok])) {
+                $entries[] = ['kind' => 'text', 'seg' => $textSegMap[$rawtok]];
+            } else {
+                $qsetid = intval($rawtok);
+                if ($qsetid > 0) {
+                    $entries[] = ['kind' => 'q', 'qsetid' => $qsetid];
+                    $qcount++;
+                }
+            }
+        }
+
+        $asgroup = (($_POST['asgroup'] ?? 0) == 1 && $qcount > 1);
+        $baseQcnt = countItemOrderQuestions($rawitemorder);
+        $curQcnt = $baseQcnt;
+        $qids = [];
+        $pendingTextSegs = [];
+        $entryCount = count($entries);
+
+        for ($ei = 0; $ei < $entryCount; $ei++) {
+            if ($entries[$ei]['kind'] === 'q') {
+                $query = "INSERT INTO imas_questions (assessmentid,points,attempts,penalty,questionsetid,showhints) ";
+                $query .= "VALUES (:assessmentid, :points, :attempts, :penalty, :questionsetid, :showhints);";
+                $stm = $DBH->prepare($query);
+                $stm->execute(array(':assessmentid'=>$aid, ':points'=>9999, ':attempts'=>9999,
+                    ':penalty'=>9999, ':questionsetid'=>$entries[$ei]['qsetid'],
+                    ':showhints' => ($aver > 1) ? -1 : 0
+                ));
+                $qids[] = $DBH->lastInsertId();
+                if (!$asgroup) {
+                    $curQcnt++;
+                }
+            } else {
+                $seg = $entries[$ei]['seg'];
+                if ($asgroup) {
+                    $seg['displayBefore'] = $baseQcnt;
+                    $seg['qsAfter'] = ($qcount > 0) ? 1 : 0;
+                } else {
+                    $seg['displayBefore'] = $curQcnt;
+                    // count questions immediately following this consecutive text run
+                    $k = $ei + 1;
+                    while ($k < $entryCount && $entries[$k]['kind'] === 'text') {
+                        $k++;
+                    }
+                    $qsAfter = 0;
+                    while ($k < $entryCount && $entries[$k]['kind'] === 'q') {
+                        $qsAfter++;
+                        $k++;
+                    }
+                    $seg['qsAfter'] = $qsAfter;
+                }
+                $pendingTextSegs[] = $seg;
+            }
+        }
+
+        $itemorder = $rawitemorder;
+        if (count($qids) > 0) {
+            if ($asgroup) {
+                $newitems = '1|0~'.implode('~', $qids);
+                $numnew = 1;
+            } else {
+                $newitems = implode(',', $qids);
+                $numnew = count($qids);
+            }
+            if ($rawitemorder=='') {
+                $itemorder = $newitems;
+            } else {
+                $itemorder  = $rawitemorder . "," . $newitems;
+            }
+            $viddata = appendBlankVidSegments($rawitemorder, $numnew, $viddata);
+        }
+
+        $new_intro = $current_intro_json;
+        if (count($pendingTextSegs) > 0) {
+            $new_intro = appendCopiedTextSegmentsToIntro($current_intro_json, $pendingTextSegs, $assessdisplaymethod);
+        }
+
+        if (count($qids) > 0 || count($pendingTextSegs) > 0) {
+            $stm = $DBH->prepare("UPDATE imas_assessments SET itemorder=:itemorder,viddata=:viddata,intro=:intro WHERE id=:id");
+            $stm->execute(array(':itemorder'=>$itemorder, ':viddata'=>$viddata, ':intro'=>$new_intro, ':id'=>$aid));
+
+            if (count($qids) > 0) {
+                require_once "../includes/updateptsposs.php";
+                updatePointsPossible($aid, $itemorder, $defpoints);
+            }
+        }
         $DBH->commit();
 
-        require_once '../includes/addquestions2util.php';
         list($jsarr, $existingqs, $introconvertmsg) = getQuestionsAsJSON($cid, $aid, [
-            'intro' => $current_intro_json,
+            'intro' => $new_intro,
             'itemorder' => $itemorder,
             'showwork' => $showwork,
             'showhints' => $showhints
         ]);
         
-        echo json_encode(['itemarray'=>$jsarr, 'lastitemhash'=>md5($itemorder . $current_intro_json)], 
+        echo json_encode(['itemarray'=>$jsarr, 'lastitemhash'=>md5($itemorder . $new_intro)], 
             JSON_HEX_QUOT|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_INVALID_UTF8_IGNORE);
         exit;
     } else if (isset($_POST['addnew'])) {

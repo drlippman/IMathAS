@@ -35,7 +35,13 @@ function parseAdvSearch() {
     var search = document.getElementById("search").value;
     var matches;
     $("#search-intext-wrap").hide();
-    if (matches = search.match(/(author|type|id|regex|used|avgtime|mine|intext|unused|private|res|order|lastmod|created|avgscore|isrand|isbroken|wronglib)(:|=)("[^"]+?"|\w+)/g)) {
+    $("#search-notext").prop('checked', false);
+    $("#search-notext-wrap").toggle(
+        cursearchtype === 'assess' &&
+        typeof curaid !== 'undefined' && curaid > 0 &&
+        typeof assessver !== 'undefined' && assessver > 1
+    );
+    if (matches = search.match(/(author|type|id|regex|used|avgtime|mine|intext|unused|notext|private|res|order|lastmod|created|avgscore|isrand|isbroken|wronglib)(:|=)("[^"]+?"|\w+)/g)) {
         var pts;
         for (var i=0;i<matches.length;i++) {
             pts = matches[i].split(/(:|=)/);
@@ -88,10 +94,12 @@ function parseAdvSearch() {
                 $("#search-wronglib").prop('checked', pts[2] == 1);
             } else if (pts[0] == 'intext') {
                 $("#search-intext").prop('checked', pts[2] == 1);
+            } else if (pts[0] == 'notext') {
+                $("#search-notext").prop('checked', pts[2] == 1);
             }
         }
     }
-    search = search.replace(/(author|type|id|regex|used|avgtime|mine|intext|unused|private|public|res|order|lastmod|created|avgscore|isrand|isbroken|wronglib)(:|=)("[^"]+?"|\w+)/g, '');
+    search = search.replace(/(author|type|id|regex|used|avgtime|mine|intext|unused|notext|private|public|res|order|lastmod|created|avgscore|isrand|isbroken|wronglib)(:|=)("[^"]+?"|\w+)/g, '');
     var words = search.split(/\s+/);
     var haswords = [];
     var excwords = [];
@@ -160,6 +168,9 @@ function doAdvSearch() {
     }
     if ($("#search-unused").is(':checked')) {
         outstr += 'unused:1 ';
+    }
+    if ($("#search-notext").is(':checked') && cursearchtype === 'assess') {
+        outstr += 'notext:1 ';
     }
     if ($("#search-newest").is(':checked')) {
         outstr += 'order:newest ';
@@ -324,6 +335,89 @@ function displayQuestionList(results) {
         } else if (results.type=='assess' && q['grp'] != lastlib) {
             $tbody.append($('<tr>').append($('<td>').attr('colspan', colcnt).append($('<b>').append(results.names[q['grp']]))));
             lastlib = q['grp'];
+        }
+        if (q['rowtype'] === 'text') {
+            var $tCheckboxTd = $('<td>').append(
+                $('<input type="checkbox" name="nchecked[]">').attr({
+                    id: 'qo'+i,
+                    value: q['id'],
+                    'aria-labelledby': 'qd'+i
+                })
+            );
+            var $tLabel = $('<label>').attr({'for': 'qo'+i, id: 'qd'+i});
+            if (q['ispage'] == 1 && q['pagetitle']) {
+                $tLabel.append($('<span class="qsearch-text-badge">').text(_('Page')));
+                $tLabel.append(' ', $('<b>').append(q['pagetitle']));
+                if (q['description']) {
+                    $tLabel.append(' — ');
+                }
+            } else {
+                $tLabel.append($('<span class="qsearch-text-badge">').text(_('Text')), ' ');
+            }
+            if (q['description']) {
+                $tLabel.append(q['description']);
+            } else if (!q['pagetitle']) {
+                $tLabel.append($('<em>').text(_('(Empty text)')));
+            }
+            var $tFullDiv = $('<div class="qsearch-text-full intro skipmathrender" style="display:none">').attr('id', 'qtextfull'+i);
+            var $tDescrTd = $('<td class="qsearch-text-descr">').append($tLabel, $tFullDiv);
+
+            var $tPreviewBtn = $('<button type="button" class="secondary">')
+                .attr({'aria-expanded': 'false', 'aria-controls': 'qtextfull'+i})
+                .text(_('Preview'))
+                .on('click', (function(rowid, tItem) {
+                    return function() {
+                        var $full = $('#qtextfull'+rowid);
+                        var showing = $full.is(':visible');
+                        if (showing) {
+                            $full.hide().empty();
+                            $(this).attr('aria-expanded', 'false').text(_('Preview'));
+                        } else {
+                            $full.empty();
+                            if (tItem['ispage'] == 1 && tItem['pagetitle']) {
+                                $full.append($('<h4>').append(tItem['pagetitle']));
+                            }
+                            $full.append(tItem['text'] || $('<em>').text(_('(Empty text)')));
+                            $full.removeClass('skipmathrender').show();
+                            rendermathnode($full[0]);
+                            $(this).attr('aria-expanded', 'true').text(_('Hide'));
+                        }
+                    };
+                })(i, q));
+            var $tActionsTd;
+            if (curaid > 0 && typeof addusingdefaults === 'function') {
+                var $tActionsMenu = $('<ul role="menu" class="dropdown-menu dropdown-menu-right">');
+                var $tAddLink = $('<a href="#">')
+                    .text(_('Add'))
+                    .on('click', (function(tid) {
+                        return function(e) {
+                            e.preventDefault();
+                            addusingdefaults(false, [tid]);
+                        };
+                    })(q['id']));
+                $tActionsMenu.append($('<li>').append($tAddLink));
+                var $tDropdownToggle = $('<button type="button" class="dropdown-toggle arrow-down secondary" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">')
+                    .append($('<span class="sr-only">').text(_('More')));
+                $tActionsTd = $('<td>').append(
+                    $('<div class="dropdown splitbtn nowrap">').append($tPreviewBtn, $tDropdownToggle, $tActionsMenu)
+                );
+            } else {
+                $tActionsTd = $('<td class="nowrap">').append($tPreviewBtn);
+            }
+            var $tRow = $('<tr class="qsearch-text-row">').append(
+                $tCheckboxTd,
+                $tDescrTd,
+                $tActionsTd
+            );
+            if (showcols[1]) { $tRow.append($('<td>')); }
+            if (showcols[2]) { $tRow.append($('<td>')); }
+            if (showcols[4]) { $tRow.append($('<td>').text(_('text'))); }
+            if (showcols[8]) { $tRow.append($('<td class="c">')); }
+            if (showcols[16]) { $tRow.append($('<td class="c">')); }
+            if (showcols[32]) { $tRow.append($('<td>')); }
+            if (showcols[64]) { $tRow.append($('<td>')); }
+            $tbody.append($tRow);
+            continue;
         }
         // build feature icons (static, trusted markup - only translated strings are interpolated)
         var $features = $('<td class="nowrap">');
@@ -536,7 +630,7 @@ function updateInAssessMarkers() {
 
     }
     $("#selq tbody tr").each(function(i,el) {
-        if (el.childNodes.length == 1) { return; }
+        if (el.childNodes.length == 1 || $(el).hasClass('qsearch-text-row')) { return; }
         $(el.childNodes[1]).toggleClass('qinassess', 
             existingq.indexOf(parseInt(el.childNodes[0].firstChild.value)) !== -1);
     });
@@ -548,8 +642,9 @@ function toggleWrongLibFlag(row) {
 function toggleWrongLibFlags(newstate) {
     var checked = [];
     $("#selq input[type=checkbox]:checked").each(function() {
+        if (this.value.match(/^text:/)) { return; }
         var row = this.id.substring(2);
-        if (newstate != wrongLibState[row][0]) { 
+        if (wrongLibState[row] && newstate != wrongLibState[row][0]) { 
             // change it
             checked.push(row);
         }
@@ -623,7 +718,7 @@ function previewq(formn,loc,qn,docheck,onlychk) {
      var form = document.getElementById(formn);
      for (var e = 0; e < form.elements.length; e++) {
          var el = form.elements[e];
-         if (el.type == 'checkbox' && el.name=='nchecked[]' && el.checked) {
+         if (el.type == 'checkbox' && el.name=='nchecked[]' && el.checked && !el.value.match(/^text:/)) {
              previewq(formn,el.id,el.value,true,true);
              return false;
          }

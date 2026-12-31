@@ -394,16 +394,16 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$qscolmask = getQsearchColMask('addq');
 	$placeinhead ="<script type=\"text/javascript\">
         var previewqaddr = '$imasroot/course/$testqpage?cid=$cid';
-        var qsearchaddr = '$imasroot/course/qsearch.php?cid=$cid&aid=$aid';
+        var qsearchaddr = '$imasroot/course/qsearch.php?cid=$cid&aid=$aid&aver=$aver';
         var aselectaddr = '$imasroot/course/assessselect.php?cid=$cid&aid=$aid';
         var qsettingsaddr = '$imasroot/course/embedmodquestiongrid2.php?cid=$cid&aid=$aid';
 		var addqaddr = '$address';
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=121926\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=123026\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=121926\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=121926\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=123026\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=121926\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=121926\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
@@ -486,7 +486,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $search_parsed = parseSearchString($searchterms);
     $search_results = searchQuestions($search_parsed, $userid, $searchtype, $searchin, [
         'existing' => $existingq,
-        'includelastmod' => ($qscolmask & 32) ? 1 : 0
+        'includelastmod' => ($qscolmask & 32) ? 1 : 0,
+        'includetext' => ($aver > 1) ? 1 : 0
     ]);
 }
 
@@ -722,7 +723,7 @@ if ($overwriteBody==1) {
 <div style="height:200px"></div>
 <script type="text/javascript">
     $(function() {
-        displayQuestionList(<?php echo json_encode($search_results, JSON_INVALID_UTF8_IGNORE); ?>);
+        displayQuestionList(<?php echo json_encode($search_results, JSON_HEX_TAG|JSON_INVALID_UTF8_IGNORE); ?>);
         setlibhistory();
     });
 </script>

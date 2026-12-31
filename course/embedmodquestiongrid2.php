@@ -26,69 +26,121 @@
 		require_once "../includes/updateptsposs.php";
 		require_once "../includes/viddatautil.php";
 		if ($_POST['action'] == 'add') { //adding new questions
-			$stm = $DBH->prepare("SELECT itemorder,viddata,defpoints,ver,intro FROM imas_assessments WHERE id=:id");
+			require_once '../includes/addquestions2util.php';
+			$stm = $DBH->prepare("SELECT itemorder,viddata,defpoints,ver,intro,displaymethod FROM imas_assessments WHERE id=:id");
 			$stm->execute(array(':id'=>$aid));
-            list($itemorder, $viddata, $defpoints, $aver, $intro) = $stm->fetch(PDO::FETCH_NUM);
+            list($itemorder, $viddata, $defpoints, $aver, $intro, $assessdisplaymethod) = $stm->fetch(PDO::FETCH_NUM);
             if (!isset($_POST['lastitemhash']) || $_POST['lastitemhash'] !== md5($itemorder . $intro)) {
                 header('Content-Type: application/json; charset=utf-8');
                 echo '{"error": "Assessment content has changed since last loaded. Reload the page and try again"}';
                 exit;
             }
 
-			$newitemorder = '';
-            $points = '';
-			if (!empty($_POST['addasgroup'])) {
-				$newitemorder = '1|0';
-			}
-			if (!empty($_POST['addasgroup'])) {
-				$points = trim($_POST['points'.$_POST['firstqsetid']]);
-			}
-			foreach (explode(',',$_POST['qsetids']) as $k=>$qsetid) {
-				for ($i=0; $i<$_POST['copies'.$qsetid];$i++) {
-					if (empty($_POST['addasgroup'])) {
-						$points = trim($_POST['points'.$qsetid]);
-					}
-					$attempts = trim($_POST['attempts'.$qsetid]);
-                    $showhints = !empty($_POST['showhintsusedef'.$qsetid]) ? -1 : (
-                        (empty($_POST['showhints1'.$qsetid]) ? 0 : 1) +
-                        (empty($_POST['showhints2'.$qsetid]) ? 0 : 2) +
-                        (empty($_POST['showhints4'.$qsetid]) ? 0 : 4)
-                    );
-                    $showwork = intval($_POST['showwork'.$qsetid]);
-					if ($points=='' || $points==$defpoints) { $points = 9999;}
-					if ($attempts=='' || intval($attempts)==0) {$attempts = 9999;}
-					if ($points==9999 && isset($_POST['pointsforparts']) && $_POST['qparts'.$qsetid]>1 && empty($_POST['addasgroup'])) {
-						$points = intval($_POST['qparts'.$qsetid]);
-					}
-					$query = "INSERT INTO imas_questions (assessmentid,points,attempts,showhints,showwork,penalty,regen,showans,questionsetid) ";
-					$query .= "VALUES (:assessmentid, :points, :attempts, :showhints, :showwork, :penalty, :regen, :showans, :questionsetid)";
-					$stm = $DBH->prepare($query);
-                    $stm->execute(array(':assessmentid'=>$aid, ':points'=>$points, ':attempts'=>$attempts, 
-                        ':showhints'=>$showhints, ':showwork'=>$showwork, ':penalty'=>9999, ':regen'=>0, 
-                        ':showans'=>0, ':questionsetid'=>$qsetid));
-					$qid = $DBH->lastInsertId();
-					if ($newitemorder=='') {
-						$newitemorder = $qid;
-					} else {
-						if (!empty($_POST['addasgroup'])) {
-							$newitemorder = $newitemorder . "~$qid";
-						} else {
-							$newitemorder = $newitemorder . ",$qid";
-						}
+			$raworder = !empty($_POST['addorder']) ? explode(';', $_POST['addorder']) : explode(',', $_POST['qsetids']);
+			$textSegMap = ($aver > 1) ? fetchAuthorizedTextSegments($DBH, $raworder, $cid, $userid) : [];
+			$entries = [];
+			$totalAddedQs = 0;
+			foreach ($raworder as $tok) {
+				if (is_string($tok) && isset($textSegMap[$tok])) {
+					$entries[] = ['kind' => 'text', 'seg' => $textSegMap[$tok]];
+				} else {
+					$qsetid = intval($tok);
+					if ($qsetid > 0) {
+						$copies = max(0, intval($_POST['copies'.$qsetid] ?? 0));
+						$entries[] = ['kind' => 'q', 'qsetid' => $qsetid, 'copies' => $copies];
+						$totalAddedQs += $copies;
 					}
 				}
 			}
 
-			$numnew = substr_count($newitemorder,',')+1;
-			$viddata = appendBlankVidSegments($itemorder, $numnew, $viddata);
-
-			if ($itemorder == '') {
-				$itemorder = $newitemorder;
-			} else {
-				$itemorder .= ','.$newitemorder;
+			$addasgroup = !empty($_POST['addasgroup']) && $totalAddedQs > 0;
+			$newitemorder = '';
+            $points = '';
+			if ($addasgroup) {
+				$newitemorder = '1|0';
+				$points = trim($_POST['points'.$_POST['firstqsetid']]);
 			}
-			$stm = $DBH->prepare("UPDATE imas_assessments SET itemorder=:itemorder,viddata=:viddata WHERE id=:id");
-			$stm->execute(array(':itemorder'=>$itemorder, ':viddata'=>$viddata, ':id'=>$aid));
+
+			$baseQcnt = countItemOrderQuestions($itemorder);
+			$curQcnt = $baseQcnt;
+			$pendingTextSegs = [];
+			$entryCount = count($entries);
+			for ($ei = 0; $ei < $entryCount; $ei++) {
+				if ($entries[$ei]['kind'] === 'q') {
+					$qsetid = $entries[$ei]['qsetid'];
+					for ($i=0; $i<$entries[$ei]['copies'];$i++) {
+						if (!$addasgroup) {
+							$points = trim($_POST['points'.$qsetid]);
+						}
+						$attempts = trim($_POST['attempts'.$qsetid]);
+	                    $showhints = !empty($_POST['showhintsusedef'.$qsetid]) ? -1 : (
+	                        (empty($_POST['showhints1'.$qsetid]) ? 0 : 1) +
+	                        (empty($_POST['showhints2'.$qsetid]) ? 0 : 2) +
+	                        (empty($_POST['showhints4'.$qsetid]) ? 0 : 4)
+	                    );
+	                    $showwork = intval($_POST['showwork'.$qsetid]);
+						if ($points=='' || $points==$defpoints) { $points = 9999;}
+						if ($attempts=='' || intval($attempts)==0) {$attempts = 9999;}
+						if ($points==9999 && isset($_POST['pointsforparts']) && $_POST['qparts'.$qsetid]>1 && !$addasgroup) {
+							$points = intval($_POST['qparts'.$qsetid]);
+						}
+						$query = "INSERT INTO imas_questions (assessmentid,points,attempts,showhints,showwork,penalty,regen,showans,questionsetid) ";
+						$query .= "VALUES (:assessmentid, :points, :attempts, :showhints, :showwork, :penalty, :regen, :showans, :questionsetid)";
+						$stm = $DBH->prepare($query);
+	                    $stm->execute(array(':assessmentid'=>$aid, ':points'=>$points, ':attempts'=>$attempts, 
+	                        ':showhints'=>$showhints, ':showwork'=>$showwork, ':penalty'=>9999, ':regen'=>0, 
+	                        ':showans'=>0, ':questionsetid'=>$qsetid));
+						$qid = $DBH->lastInsertId();
+						if ($newitemorder=='') {
+							$newitemorder = $qid;
+						} else {
+							if ($addasgroup) {
+								$newitemorder = $newitemorder . "~$qid";
+							} else {
+								$newitemorder = $newitemorder . ",$qid";
+							}
+						}
+						if (!$addasgroup) {
+							$curQcnt++;
+						}
+					}
+				} else {
+					$seg = $entries[$ei]['seg'];
+					if ($addasgroup) {
+						$seg['displayBefore'] = $baseQcnt;
+						$seg['qsAfter'] = ($totalAddedQs > 0) ? 1 : 0;
+					} else {
+						$seg['displayBefore'] = $curQcnt;
+						$k = $ei + 1;
+						while ($k < $entryCount && $entries[$k]['kind'] === 'text') {
+							$k++;
+						}
+						$qsAfter = 0;
+						while ($k < $entryCount && $entries[$k]['kind'] === 'q') {
+							$qsAfter += $entries[$k]['copies'];
+							$k++;
+						}
+						$seg['qsAfter'] = $qsAfter;
+					}
+					$pendingTextSegs[] = $seg;
+				}
+			}
+
+			if ($newitemorder !== '' && $newitemorder !== '1|0') {
+				$numnew = substr_count($newitemorder,',')+1;
+				$viddata = appendBlankVidSegments($itemorder, $numnew, $viddata);
+
+				if ($itemorder == '') {
+					$itemorder = $newitemorder;
+				} else {
+					$itemorder .= ','.$newitemorder;
+				}
+			}
+			if (count($pendingTextSegs) > 0) {
+				$intro = appendCopiedTextSegmentsToIntro($intro, $pendingTextSegs, $assessdisplaymethod);
+			}
+			$stm = $DBH->prepare("UPDATE imas_assessments SET itemorder=:itemorder,viddata=:viddata,intro=:intro WHERE id=:id");
+			$stm->execute(array(':itemorder'=>$itemorder, ':viddata'=>$viddata, ':intro'=>$intro, ':id'=>$aid));
 
 			updatePointsPossible($aid, $itemorder, $defpoints);
 
@@ -387,7 +439,24 @@
 			echo '<div class="submit"><input type="submit" class="primary" value="'._('Save Settings').'"></div>';
 
         } else { //adding new questions
-            $addqs = explode(';', $_GET['toaddqs']);
+            require_once '../includes/addquestions2util.php';
+            $rawtokens = explode(';', $_GET['toaddqs']);
+            $textSegMap = ($defaults['ver'] > 1) ? fetchAuthorizedTextSegments($DBH, $rawtokens, $cid, $userid) : [];
+            $addqids = [];
+            $orderedtokens = [];
+            $seenQidsForOrder = [];
+            foreach ($rawtokens as $tok) {
+                if (is_string($tok) && isset($textSegMap[$tok])) {
+                    $orderedtokens[] = $tok;
+                } else {
+                    $qsid = intval($tok);
+                    if ($qsid > 0 && !isset($seenQidsForOrder[$qsid])) {
+                        $seenQidsForOrder[$qsid] = true;
+                        $addqids[] = $qsid;
+                        $orderedtokens[] = (string)$qsid;
+                    }
+                }
+            }
             
 			echo "<th>Description</th><th><span class=\"sr-only\">Features</span></th><th><span class=\"sr-only\">Preview</span></th>";
 			echo '<th>Points<br/><i class="grey">Default: '.Sanitize::encodeStringForDisplay($defaults['defpoints']).'</i></th>';
@@ -396,11 +465,35 @@
 			echo '<th>Show Work?<br/><i class="grey">Default: '.Sanitize::encodeStringForDisplay($defaults['showwork']).'</i></th>';
 			echo "<th>Copies to Add</th></tr></thead>";
 			echo "<tbody>";
-			$addqs = implode(',', array_map('intval', $addqs));
-			$stm = $DBH->query("SELECT id,description,extref,qtype,control FROM imas_questionset WHERE id IN ($addqs)");
+			$qrowsById = [];
+			if (count($addqids) > 0) {
+				$addqs = implode(',', $addqids);
+				$stm = $DBH->query("SELECT id,description,extref,qtype,control FROM imas_questionset WHERE id IN ($addqs)");
+				while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+					$qrowsById[intval($row[0])] = $row;
+				}
+			} else {
+				$addqs = '';
+			}
 			$first = true;
 			$cnt = 0;
-			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+			$seenQids = [];
+			foreach ($orderedtokens as $tok) {
+				if (isset($textSegMap[$tok])) {
+					$tseg = $textSegMap[$tok];
+					$tplain = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(($tseg['pagetitle'] ?? '') . ' ' . ($tseg['text'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+					if (mb_strlen($tplain) > 100) {
+						$tplain = mb_substr($tplain, 0, 97) . '...';
+					}
+					echo '<tr class="textsegmentrow"><td colspan="8"><b>'._('Text').':</b> '.Sanitize::encodeStringForDisplay($tplain).'</td></tr>';
+					continue;
+				}
+				$qsidInt = intval($tok);
+				if (!isset($qrowsById[$qsidInt]) || isset($seenQids[$qsidInt])) {
+					continue;
+				}
+				$seenQids[$qsidInt] = true;
+				$row = $qrowsById[$qsidInt];
 				$n = 1;
 				if ($row[3]=='multipart') {
 					if (preg_match('/anstypes\s*=(.*)/',$row[4],$match)) {
@@ -454,6 +547,7 @@
 			}
 			echo '</tbody></table>';
 			echo '<input type=hidden name="qsetids" value="'.Sanitize::encodeStringForDisplay($addqs).'" />';
+			echo '<input type=hidden name="addorder" value="'.Sanitize::encodeStringForDisplay(implode(';', $orderedtokens)).'" />';
 			echo '<input type=hidden name="action" value="add" />';
 			if ($cnt > 1) {
 				echo '<p><label><input type=checkbox name="addasgroup" value="1" onclick="chgisgrouped()"/> Add as a question group?</label></p>';

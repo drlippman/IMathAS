@@ -15,12 +15,12 @@
 function parseSearchString($str)
 {
     $out = array();
-    preg_match_all('/(author|type|uid|id|regex|used|avgtime|mine|intext|unused|private|public|res|order|lastmod|created|avgscore|isrand|isbroken|wronglib)(:|=)("[^"]+?"|\w+)/', $str, $matches, PREG_SET_ORDER);
+    preg_match_all('/(author|type|uid|id|regex|used|avgtime|mine|intext|unused|notext|private|public|res|order|lastmod|created|avgscore|isrand|isbroken|wronglib)(:|=)("[^"]+?"|\w+)/', $str, $matches, PREG_SET_ORDER);
     if (count($matches) > 0) {
         foreach ($matches as $match) {
             $out[$match[1]] = str_replace('"', '', $match[3]);
         }
-        $str = preg_replace('/(author|type|uid|id|regex|used|avgtime|mine|intext|unused|private|public|res|order|lastmod|created|avgscore|isrand|isbroken|wronglib)(:|=)("[^"]+?"|\w+)/', '', $str);
+        $str = preg_replace('/(author|type|uid|id|regex|used|avgtime|mine|intext|unused|notext|private|public|res|order|lastmod|created|avgscore|isrand|isbroken|wronglib)(:|=)("[^"]+?"|\w+)/', '', $str);
     }
 
     $out['terms'] = preg_split('/\s+|(?<=[a-zA-Z]{3})-(?=[a-zA-Z])|(?<=[a-zA-Z])-(?=[a-zA-Z]{3})/', trim($str));
@@ -84,6 +84,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
 
     $searchand = [];
     $searchvals = [];
+    $origterms = $search['terms'] ?? [];
     $stopwords = ['about','are','com','for','from','how','that','the','this','was','what','when','where','who','will','with','und','www'];
 
     if ($searchtype != 'all' && !is_array($libs)) {
@@ -381,16 +382,128 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
     } else if ($searchtype == 'assess' && count($libs) == 0) {
         return 'No assessments selected';
     } else if ($searchtype == 'assess') {
+        $includetext = !empty($options['includetext']) && empty($search['notext']);
+        if ($includetext) {
+            $qonlykeys = ['id', 'author', 'type', 'regex', 'uid', 'avgtime', 'avgscore', 'lastmod', 'created', 'mine', 'res', 'isrand', 'isbroken', 'wronglib', 'private', 'public', 'intext'];
+            foreach ($qonlykeys as $qk) {
+                if (isset($search[$qk]) && $search[$qk] !== '') {
+                    $includetext = false;
+                    break;
+                }
+            }
+        }
         $llist = implode(',', array_map('intval', $libs));
-        $stm = $DBH->prepare("SELECT id,name,itemorder FROM imas_assessments WHERE id IN ($llist) AND (courseid=? OR courseid IN (SELECT courseid FROM imas_teachers WHERE userid=?))");
+        $stm = $DBH->prepare("SELECT id,name,itemorder,intro FROM imas_assessments WHERE id IN ($llist) AND (courseid=? OR courseid IN (SELECT courseid FROM imas_teachers WHERE userid=?))");
         $stm->execute([$cid, $userid]);
         $aidnames = [];
         $qidmap = [];
+        $assesstextitems = [];
+        $aidhasqs = [];
+        $makeTextRow = function ($srcAid, $segIdx, $seq, $seg) use ($origterms) {
+            $rawtext = isset($seg['text']) && is_string($seg['text']) ? $seg['text'] : '';
+            $rawtitle = isset($seg['pagetitle']) && is_string($seg['pagetitle']) ? $seg['pagetitle'] : '';
+            $plainSearch = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($rawtitle . ' ' . $rawtext), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+            foreach ($origterms as $v) {
+                if ($v === '') { continue; }
+                if ($v[0] === '!') {
+                    $needle = substr($v, 1);
+                    if ($needle !== '' && stripos($plainSearch, $needle) !== false) {
+                        return null;
+                    }
+                } else {
+                    if (stripos($plainSearch, $v) === false) {
+                        return null;
+                    }
+                }
+            }
+            $snippet = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($rawtext), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+            if (mb_strlen($snippet) > 45) {
+                $snippet = mb_substr($snippet, 0, 42) . '...';
+            }
+            return [
+                'id' => 'text:' . $srcAid . ':' . $segIdx,
+                'rowtype' => 'text',
+                'aid' => $srcAid,
+                'textidx' => $segIdx,
+                'grp' => $srcAid,
+                'qn' => $seq,
+                'text' => Sanitize::outgoingHtml($rawtext),
+                'description' => Sanitize::encodeStringForDisplay($snippet),
+                'ispage' => !empty($seg['ispage']) ? 1 : 0,
+                'pagetitle' => Sanitize::encodeStringForDisplay($rawtitle),
+                'qtype' => 'text',
+                'ownershort' => '',
+                'times' => '',
+                'meantime' => '',
+                'meantimen' => 0,
+                'lastmod' => '',
+                'extrefval' => 0,
+                'mine' => 0,
+                'canedit' => 0,
+                'userights' => 2,
+                'isrand' => 1,
+                'broken' => 0,
+                'junkflag' => 0,
+                'libitemid' => 0
+            ];
+        };
         while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-            $aidnames[$row[0]] = Sanitize::encodeStringForDisplay($row[1]);
-            $items = explode(',', str_replace('~', ',', $row[2]));
-            foreach ($items as $k => $v) {
-                $qidmap[$v] = array($row[0], $k);
+            $srcAid = intval($row[0]);
+            $aidnames[$srcAid] = Sanitize::encodeStringForDisplay($row[1]);
+            $segsByBefore = [];
+            if ($includetext && $row[3] !== '') {
+                $introjson = json_decode($row[3], true);
+                if (is_array($introjson)) {
+                    for ($si = 0; $si < count($introjson); $si++) {
+                        if (is_array($introjson[$si]) && isset($introjson[$si]['displayBefore'])) {
+                            $db = intval($introjson[$si]['displayBefore']);
+                            $segsByBefore[$db][] = ['idx' => $si, 'seg' => $introjson[$si]];
+                        }
+                    }
+                }
+            }
+            $items = ($row[2] !== '') ? explode(',', $row[2]) : [];
+            $seq = 0;
+            $qncnt = 0;
+            foreach ($items as $item) {
+                if (isset($segsByBefore[$qncnt])) {
+                    foreach ($segsByBefore[$qncnt] as $entry) {
+                        $trow = $makeTextRow($srcAid, $entry['idx'], $seq++, $entry['seg']);
+                        if ($trow !== null) {
+                            $assesstextitems[] = $trow;
+                        }
+                    }
+                    unset($segsByBefore[$qncnt]);
+                }
+                if (strpos($item, '~') !== false) {
+                    $subs = explode('~', $item);
+                    if (strpos($subs[0], '|') !== false) {
+                        $grpparts = explode('|', array_shift($subs));
+                        $pickN = max(1, intval($grpparts[0]));
+                    } else {
+                        $pickN = 1;
+                    }
+                    foreach ($subs as $subqid) {
+                        $qidmap[$subqid] = array($srcAid, $seq++);
+                        $aidhasqs[$srcAid] = true;
+                    }
+                    $qncnt += $pickN;
+                } else if ($item !== '') {
+                    $qidmap[$item] = array($srcAid, $seq++);
+                    $aidhasqs[$srcAid] = true;
+                    $qncnt++;
+                }
+            }
+            if (count($segsByBefore) > 0) {
+                ksort($segsByBefore);
+                foreach ($segsByBefore as $entries) {
+                    foreach ($entries as $entry) {
+                        $trow = $makeTextRow($srcAid, $entry['idx'], $seq++, $entry['seg']);
+                        if ($trow !== null) {
+                            $assesstextitems[] = $trow;
+                        }
+                    }
+                }
             }
         }
         $llist = implode(',', array_map('intval', array_keys($aidnames)));
@@ -708,13 +821,47 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
             $res[$k]['grp'] = $qidmap[$v['qid']][0];
             $res[$k]['qn'] = $qidmap[$v['qid']][1];
         }
+        if (!empty($includetext) && !empty($assesstextitems)) {
+            if ($offset == 0 && $rawcount < $max) {
+                $res = array_merge($res, $assesstextitems);
+            } else {
+                $aidRange = [];
+                $firstAid = null;
+                $lastAid = null;
+                foreach ($res as $v) {
+                    $g = $v['grp'];
+                    if ($firstAid === null) { $firstAid = $g; }
+                    $lastAid = $g;
+                    if (!isset($aidRange[$g])) {
+                        $aidRange[$g] = [$v['qn'], $v['qn']];
+                    } else {
+                        if ($v['qn'] < $aidRange[$g][0]) { $aidRange[$g][0] = $v['qn']; }
+                        if ($v['qn'] > $aidRange[$g][1]) { $aidRange[$g][1] = $v['qn']; }
+                    }
+                }
+                foreach ($assesstextitems as $trow) {
+                    $g = $trow['grp'];
+                    if (!isset($aidhasqs[$g])) {
+                        if ($offset == 0) {
+                            $res[] = $trow;
+                        }
+                    } else if (isset($aidRange[$g])) {
+                        $minQn = ($offset == 0 || $g !== $firstAid) ? -1 : $aidRange[$g][0];
+                        $maxQn = ($rawcount < $max || $g !== $lastAid) ? PHP_INT_MAX : $aidRange[$g][1];
+                        if ($trow['qn'] >= $minQn && $trow['qn'] <= $maxQn) {
+                            $res[] = $trow;
+                        }
+                    }
+                }
+            }
+        }
         usort($res, function ($a, $b) use ($search) {
             if ($a['grp'] != $b['grp']) {
                 return ($a['grp'] < $b['grp']) ? -1 : 1;
             } else if ($a['qn'] != $b['qn']) {
                 return ($a['qn'] < $b['qn']) ? -1 : 1;
             } else if (!empty($search['order']) && $search['order']=='newest') {
-                return ($b['lastmoddate'] - $a['lastmoddate']);
+                return (($b['lastmoddate'] ?? 0) - ($a['lastmoddate'] ?? 0));
             } else {
                 return ($a['id'] < $b['id']) ? -1 : 1;
             }
@@ -883,6 +1030,7 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
 <?php
     if ($page == 'addquestions') {
                     echo '<label><input type=checkbox id="search-unused">' . _('Exclude Added') . '</label> ';
+                    echo '<label id="search-notext-wrap" style="display:none;"><input type=checkbox id="search-notext">' . _('Exclude Text') . '</label> ';
     }
 ?>
                         <label><input type=checkbox id="search-nopriv"><?php echo _('Exclude Private');?></label> 

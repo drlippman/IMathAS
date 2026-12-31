@@ -252,6 +252,31 @@ tr.textsegmentrow td {
   td.qinassess {
       color: #999;
   }
+  /*tr.qsearch-text-row td:first-child {
+      border-left: 3px solid #586EEA;
+  }*/
+  .qsearch-text-badge {
+      display: inline-block;
+      font-size: 0.8em;
+      font-weight: bold;
+      padding: 0 5px;
+      border-radius: 3px;
+      background-color: #e6ecff;
+      color: #2b3f9e;
+      border: 1px solid #b8c6f8;
+      vertical-align: middle;
+  }
+  .qsearch-text-full {
+      margin-top: 6px;
+      padding: 6px 8px;
+      background-color: #fff;
+      border: 1px solid #ccc;
+      max-height: 300px;
+      overflow: auto;
+  }
+  .qsearch-text-full h4 {
+      margin: 0 0 6px 0;
+  }
   #searchspinner {
       position: fixed;
       width: 50%;
