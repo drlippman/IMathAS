@@ -1446,7 +1446,7 @@
 	$placeinhead .= 'var isNewDraft = ' . ($isNewDraft ? "true" : "false") . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=122926"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=123126"></script>';
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?v=121926\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
@@ -1494,6 +1494,10 @@
 		}
 		.discardDraftBtn {
 			color: #991b1b;
+		}
+		.draft-editor-wrap {
+			border-left: 6px solid #b45309;
+			padding-left: 10px;
 		}
 		</style>';
 	$placeinhead .= "<link href=\"$staticroot/course/solver.css?v=121926\" rel=\"stylesheet\">";
@@ -1741,6 +1745,7 @@ if ($olnames !== '') {
 	echo ' | <a href="modtutorialq.php?'.Sanitize::encodeStringForDisplay($_SERVER['QUERY_STRING']).'">'._('Tutorial Style editor').'</a>';
 }?>
 </p>
+<div id="draftEditorWrap"<?php echo $hasDraft ? ' class="draft-editor-wrap"' : ''; ?>>
 <div id=ccbox class="skipmathrender">
 <?php
 function sizeToggleButton($id) {
@@ -1798,6 +1803,7 @@ if ($line['solution']=='') {
 <label><input type="checkbox" name="usewithans" value="4" <?php if (($line['solutionopts']&4)==4) {echo 'checked="checked"';};?>>
 <?php echo _('Display with the "Show Answer"'); ?></label><br>
 <textarea style="width: 100%" cols=60 rows=<?php echo min(35,max(10,substr_count($line['solution'],"\n")+1));?> id="solution" name="solution" <?php if (!$canedit) echo "readonly=\"readonly\"";?>><?php echo Sanitize::encodeStringForDisplay($line['solution'], true);?></textarea>
+</div>
 </div>
 <div id=imgbox>
 <input type="hidden" name="MAX_FILE_SIZE" value="500000" />

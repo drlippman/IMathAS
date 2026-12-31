@@ -257,6 +257,7 @@ function updateDraftUI(isDraft, draftLastMod, liveChanged, liveLastMod, isNew) {
 	}
 	$("#draftBanner").toggle(hasDraft);
 	$("#headerDraftBadge").toggle(hasDraft);
+	$("#draftEditorWrap").toggleClass("draft-editor-wrap", hasDraft);
 	$(".discardDraftBtn").toggle(hasDraft);
 	$(".saveLiveBtn").text(hasDraft ? _("Save to Live") : _("Save"));
 	if (hasDraft) {
