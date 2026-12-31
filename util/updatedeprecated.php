@@ -24,12 +24,14 @@ if (isset($_POST['data'])) {
 
 	$query = "SELECT id,uniqueid,replaceby FROM imas_questionset WHERE uniqueid IN ($replacelist)";
 	$stm = $DBH->query($query); //we know values are all numeric
+	$updatedQids = array();
 	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 		if ($row[2]==0) { //no existing replaceby
 			if (isset($ref[$replace[$row[1]]])) { //if the replaceby exists on this system
 				$query = 'UPDATE imas_questionset SET replaceby=:replaceby,lastmoddate=:now where id=:id';
-				$stm = $DBH->prepare($query); //we know values are all numeric
-				$stm->execute(array(':replaceby'=>intval($ref[$replace[$row[1]]]), ':id'=>$row[0], ':now'=>time()));
+				$stm2 = $DBH->prepare($query); //we know values are all numeric
+				$stm2->execute(array(':replaceby'=>intval($ref[$replace[$row[1]]]), ':id'=>$row[0], ':now'=>time()));
+				$updatedQids[] = $row[0];
 				echo "Updated question ID ".Sanitize::onlyInt($row[0])."<br/>";
 			} else {
 				echo "Skipped question ID ".Sanitize::onlyInt($row[0])."; replaceby not found (".Sanitize::encodeStringForDisplay($names[$replace[$row[1]]]).")<br/>";
@@ -37,6 +39,10 @@ if (isset($_POST['data'])) {
 		} else {
 			echo "Skipped question ID ".Sanitize::onlyInt($row[0])."; already has replaceby<br/>";
 		}
+	}
+	if (count($updatedQids) > 0) {
+		require_once __DIR__ . '/../includes/qsearchsync.php';
+		qsearchSyncIds($DBH, $updatedQids);
 	}
 
 } else {

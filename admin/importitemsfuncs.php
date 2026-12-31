@@ -568,6 +568,7 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 	$existingSeen = array();
 	$qimgs = array();
 	$updateStmCache = array();
+	$updatedQsetIds = array();
 
 	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 		$exportqid = $qsuidmap[$row['uniqueid']];
@@ -660,6 +661,7 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 		}
 		$exarr[] = $row['id'];
 		$updateStmCache[$cacheKey]->execute($exarr);
+		$updatedQsetIds[] = (int)$row['id'];
 		$result['updated']++;
 
 		$needsResolve = !empty($q['dependencies'])
@@ -816,6 +818,13 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 	if ($resolveRefs && count($result['toresolve']) > 0) {
 		$result['unresolvedrefs'] = self::resolveQuestionReferences($result['toresolve'], $qsmap);
 		$result['toresolve'] = array();
+	}
+
+	// sync updated and inserted questions into imas_qsearch
+	$qsearchSyncList = array_merge($updatedQsetIds, $result['added_ids']);
+	if (count($qsearchSyncList) > 0) {
+		require_once __DIR__ . '/../includes/qsearchsync.php';
+		qsearchSyncIds($DBH, $qsearchSyncList);
 	}
 
 	return $result;

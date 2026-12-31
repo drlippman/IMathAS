@@ -143,8 +143,11 @@ if (isset($_POST['message'])) {
 		}
 	}
 	if ($error == '' && $myrights>10 && isset($_POST['markbroken'])) {
+		$brokenqid = Sanitize::onlyInt($_POST['markbroken']);
 		$stm = $DBH->prepare("UPDATE imas_questionset SET broken=1 WHERE id=?");
-		$stm->execute(array(Sanitize::onlyInt($_POST['markbroken'])));
+		$stm->execute(array($brokenqid));
+		require_once __DIR__ . '/../includes/qsearchsync.php';
+		qsearchSyncIds($DBH, $brokenqid);
 		$success .= '<script>$(function(){window.parent.$("#brokenmsgbad").show();});</script>';
 	}
 	require_once "../header.php";

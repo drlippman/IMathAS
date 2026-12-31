@@ -46,9 +46,16 @@ if (!empty($_POST['from']) && !empty($_POST['to'])) {
 		$stm->execute(array(':from'=>"%$from%", ':from2'=>$from, ':to'=>$to));
 		*/
 		$nas = $stm->rowCount();
+		$find_stm = $DBH->prepare("SELECT id FROM imas_questionset WHERE extref LIKE :from");
+		$find_stm->execute(array(':from'=>"%$from%"));
+		$changedQids = $find_stm->fetchAll(PDO::FETCH_COLUMN, 0);
 		$stm = $DBH->prepare("UPDATE imas_questionset SET extref=REPLACE(extref,:from2,:to),lastmoddate=:now WHERE extref LIKE :from");
 		$stm->execute(array(':from'=>"%$from%", ':from2'=>$from, ':to'=>$to, ':now'=>time()));
 		$nqe = $stm->rowCount();
+		if (count($changedQids) > 0) {
+			require_once __DIR__ . '/../includes/qsearchsync.php';
+			qsearchSyncIds($DBH, $changedQids);
+		}
 		echo "Inline Texts changed: $ni<br/>Linked texts changed: $nlt<br/>";
 		echo "Assessments changed: $nas<br/>Question video links changed: $nqe";
 		echo '<p><a href="utils.php">Done</p>';

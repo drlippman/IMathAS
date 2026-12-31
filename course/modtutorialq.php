@@ -397,6 +397,8 @@ if (isset($_POST['text'])) {
 			':author'=>tutpost('author'), ':userights'=>($userights ?? 0), ':qtype'=>$qtype, ':control'=>$code, ':qtext'=>$qtext, ':ancestors'=>$ancestors));
 		$id = $DBH->lastInsertId();
 		$_GET['id'] = $id;
+		require_once __DIR__ . '/../includes/qsearchsync.php';
+		qsearchSyncIds($DBH, $id);
 		$madelocal = false;
 		if (isset($_GET['makelocal']) && isset($teacherid)) {
 			//only allow repointing a question in an assessment in this course
@@ -456,6 +458,8 @@ if (isset($_POST['text'])) {
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':description'=>tutpost('description'), ':author'=>tutpost('author'), ':userights'=>$userights, ':qtype'=>$qtype,
 				':control'=>$code, ':qtext'=>$qtext, ':lastmoddate'=>$now, ':id'=>$id));
+			require_once __DIR__ . '/../includes/qsearchsync.php';
+			qsearchSyncIds($DBH, $id);
 		} else {
 			$editmsg .= ' <span class="noticetext">You do not have rights to modify this question, so changes to the question were not saved.</span> ';
 		}

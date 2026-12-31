@@ -323,12 +323,17 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $effectiveOwnerId = intval($userid);
     }
 
+    $useQsearchTable = !empty($GLOBALS['CFG']['GEN']['use_qsearch_table']);
     $smallSubsetLimit = intval($GLOBALS['CFG']['GEN']['qsearch_small_subset_limit'] ?? 2000);
     $smallSubset = false;
     $smallLibSubset = false;
     if ($searchtype != 'assess' && $smallSubsetLimit > 0) {
         if ($effectiveOwnerId > 0) {
-            $stm = $DBH->prepare("SELECT COUNT(*) FROM (SELECT 1 FROM imas_questionset WHERE ownerid = ? AND deleted = 0 LIMIT " . ($smallSubsetLimit + 1) . ") AS t");
+            if ($useQsearchTable) {
+                $stm = $DBH->prepare("SELECT COUNT(*) FROM (SELECT 1 FROM imas_qsearch WHERE ownerid = ? LIMIT " . ($smallSubsetLimit + 1) . ") AS t");
+            } else {
+                $stm = $DBH->prepare("SELECT COUNT(*) FROM (SELECT 1 FROM imas_questionset WHERE ownerid = ? AND deleted = 0 LIMIT " . ($smallSubsetLimit + 1) . ") AS t");
+            }
             $stm->execute([$effectiveOwnerId]);
             if (intval($stm->fetchColumn()) <= $smallSubsetLimit) {
                 $smallSubset = true;
@@ -386,6 +391,8 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
     if (!empty($search['intext']) && ($ownerFilterId > 0 || $smallLibSubset)) {
         $searchintext = true;
     }
+    $useNarrow = ($useQsearchTable && !$searchintext && $searchtype != 'assess');
+    $baseTable = $useNarrow ? 'imas_qsearch' : 'imas_questionset';
     if (!empty($search['regex'])) {
         if ($searchintext) {
             $searchand[] = '(iq.control REGEXP ? OR iq.qtext REGEXP ?)';
@@ -502,17 +509,32 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
     }
     if (!empty($search['res'])) {
         $helps = explode(',', $search['res']);
-        if (in_array('help', $helps)) {
-            $searchand[] = 'LENGTH(iq.extref)>0';
-        }
-        if (in_array('cap', $helps)) {
-            $searchand[] = "iq.extref LIKE '%!!1%'";
-        }
-        if (in_array('soln', $helps)) {
-            $searchand[] = '(LENGTH(iq.solution) > 0 AND (iq.solutionopts&5)=5)';
-        }
-        if (in_array('WE', $helps)) {
-            $searchand[] = '(LENGTH(iq.solution) > 0 AND (iq.solutionopts&2)=2)';
+        if ($useNarrow) {
+            if (in_array('help', $helps)) {
+                $searchand[] = '(iq.resflags & 5) > 0';
+            }
+            if (in_array('cap', $helps)) {
+                $searchand[] = '(iq.resflags & 2) = 2';
+            }
+            if (in_array('soln', $helps)) {
+                $searchand[] = '(iq.resflags & 16) = 16';
+            }
+            if (in_array('WE', $helps)) {
+                $searchand[] = '(iq.resflags & 8) = 8';
+            }
+        } else {
+            if (in_array('help', $helps)) {
+                $searchand[] = 'LENGTH(iq.extref)>0';
+            }
+            if (in_array('cap', $helps)) {
+                $searchand[] = "iq.extref LIKE '%!!1%'";
+            }
+            if (in_array('soln', $helps)) {
+                $searchand[] = '(LENGTH(iq.solution) > 0 AND (iq.solutionopts&5)=5)';
+            }
+            if (in_array('WE', $helps)) {
+                $searchand[] = '(LENGTH(iq.solution) > 0 AND (iq.solutionopts&2)=2)';
+            }
         }
     }
     if (isset($search['isrand'])) {
@@ -721,7 +743,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
             if ($isUnion && $orderNewest) {
                 $sel .= ', iq.lastmoddate';
             }
-            $sql = $sel . ' FROM imas_questionset AS iq ';
+            $sql = $sel . " FROM {$baseTable} AS iq ";
             if ($needUsersJoinInQ1) {
                 $sql .= 'JOIN imas_users ON iq.ownerid=imas_users.id ';
             }
@@ -731,24 +753,30 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
                     $sql .= 'LEFT JOIN imas_library_items AS ili2 ON ' . $lib2query . ' ili2.qsetid=iq.id AND ili2.deleted=0 AND ili2.id < ili.id ';
                 }
             }
-            $sql .= 'WHERE iq.deleted=0 ';
+            $where = [];
+            if (!$useNarrow) {
+                $where[] = 'iq.deleted=0';
+            }
             if (!empty($options['hidereplaceby'])) {
-                $sql .= ' AND iq.replaceby=0';
+                $where[] = 'iq.replaceby=0';
             }
             if ($searchquery !== '') {
-                $sql .= ' AND ' . $searchquery;
+                $where[] = $searchquery;
             }
             if ($skipFedClause !== '') {
-                $sql .= ' AND ' . $skipFedClause;
+                $where[] = $skipFedClause;
             }
             if ($existingNotIn !== '') {
-                $sql .= ' AND ' . $existingNotIn;
+                $where[] = $existingNotIn;
             }
             if ($searchtype == 'libs' && $numNumberedLibs > 1) {
-                $sql .= ' AND ili2.id IS NULL';
+                $where[] = 'ili2.id IS NULL';
             }
             if ($rightsquery !== '') {
-                $sql .= ' AND ' . $rightsquery;
+                $where[] = $rightsquery;
+            }
+            if (count($where) > 0) {
+                $sql .= 'WHERE ' . implode(' AND ', $where);
             }
             if ($isUnion) {
                 $sql .= $orderNewest ? ' ORDER BY ili.libid, iq.lastmoddate DESC' : ' ORDER BY ili.libid';
@@ -779,23 +807,29 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
             if ($isUnion && $orderNewest) {
                 $sel .= ', iq.lastmoddate';
             }
-            $sql = $sel . ' FROM imas_questionset AS iq ';
+            $sql = $sel . " FROM {$baseTable} AS iq ";
             if ($needUsersJoinInQ1) {
                 $sql .= 'JOIN imas_users ON iq.ownerid=imas_users.id ';
             }
             $sql .= 'JOIN imas_library_items AS ili ON ili.libid=0 AND ili.qsetid=iq.id AND ili.deleted=0 ';
-            $sql .= 'WHERE iq.deleted=0 ';
+            $where = [];
+            if (!$useNarrow) {
+                $where[] = 'iq.deleted=0';
+            }
             if (!empty($options['hidereplaceby'])) {
-                $sql .= ' AND iq.replaceby=0';
+                $where[] = 'iq.replaceby=0';
             }
             if ($searchquery !== '') {
-                $sql .= ' AND ' . $searchquery;
+                $where[] = $searchquery;
             }
             if ($existingNotIn !== '') {
-                $sql .= ' AND ' . $existingNotIn;
+                $where[] = $existingNotIn;
             }
             if ($rightsquery2 !== '') {
-                $sql .= ' AND ' . $rightsquery2;
+                $where[] = $rightsquery2;
+            }
+            if (count($where) > 0) {
+                $sql .= 'WHERE ' . implode(' AND ', $where);
             }
             if ($isUnion) {
                 $sql .= $orderNewest ? ' ORDER BY ili.libid, iq.lastmoddate DESC' : ' ORDER BY ili.libid';
@@ -847,14 +881,20 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
                 }
             }
             $uniqueIdsSql = implode(',', array_unique($hitIds));
-            $hydSql = 'SELECT iq.id, iq.description, iq.userights, iq.qtype, iq.extref, '
-                . 'iq.ownerid, iq.meantime, iq.vartime, iq.meanscore, iq.meantimen, iq.isrand, '
-                . 'imas_users.LastName, imas_users.FirstName, imas_users.groupid, '
-                . 'LENGTH(iq.solution) AS hassolution, iq.solutionopts, iq.broken';
+            if ($useNarrow) {
+                $hydSql = 'SELECT iq.id, iq.description, iq.userights, iq.qtype, iq.resflags, '
+                    . 'iq.ownerid, iq.meantime, iq.vartime, iq.meanscore, iq.meantimen, iq.isrand, '
+                    . 'imas_users.LastName, imas_users.FirstName, imas_users.groupid, iq.broken';
+            } else {
+                $hydSql = 'SELECT iq.id, iq.description, iq.userights, iq.qtype, iq.extref, '
+                    . 'iq.ownerid, iq.meantime, iq.vartime, iq.meanscore, iq.meantimen, iq.isrand, '
+                    . 'imas_users.LastName, imas_users.FirstName, imas_users.groupid, '
+                    . 'LENGTH(iq.solution) AS hassolution, iq.solutionopts, iq.broken';
+            }
             if ($orderNewest || !empty($options['includelastmod'])) {
                 $hydSql .= ', iq.lastmoddate';
             }
-            $hydSql .= " FROM imas_questionset AS iq JOIN imas_users ON iq.ownerid=imas_users.id WHERE iq.id IN ($uniqueIdsSql)";
+            $hydSql .= " FROM {$baseTable} AS iq JOIN imas_users ON iq.ownerid=imas_users.id WHERE iq.id IN ($uniqueIdsSql)";
             $byId = [];
             $hydStm = $DBH->query($hydSql);
             while ($r = $hydStm->fetch(PDO::FETCH_ASSOC)) {
@@ -899,28 +939,33 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $row['ownershort'] = Sanitize::encodeStringForDisplay($row['LastName'].','.substr($row['FirstName'],0,1));
         unset($row['LastName']);
         unset($row['FirstName']);
-        $row['extrefval'] = 0;
-        if ($row['extref']!='') {
-            $extref = explode('~~',$row['extref']);
-            $hasvid = false;  $hasother = false; $hascap = false;
-            foreach ($extref as $v) {
-                if (substr($v,0,5)=="video" || strpos($v,'youtube.com')!==false || strpos($v,'youtu.be')!==false) {
-                    $row['extrefval'] |= 1; // has video
-                    if (strpos($v,'!!1')!==false) {
-                        $row['extrefval'] |= 2; // video captioned
-                    } 
-                } else {
-                    $row['extrefval'] |= 4; // has other extref
+        if ($useNarrow) {
+            $row['extrefval'] = intval($row['resflags']) & 15;
+            unset($row['resflags']);
+        } else {
+            $row['extrefval'] = 0;
+            if ($row['extref']!='') {
+                $extref = explode('~~',$row['extref']);
+                $hasvid = false;  $hasother = false; $hascap = false;
+                foreach ($extref as $v) {
+                    if (substr($v,0,5)=="video" || strpos($v,'youtube.com')!==false || strpos($v,'youtu.be')!==false) {
+                        $row['extrefval'] |= 1; // has video
+                        if (strpos($v,'!!1')!==false) {
+                            $row['extrefval'] |= 2; // video captioned
+                        } 
+                    } else {
+                        $row['extrefval'] |= 4; // has other extref
+                    }
                 }
             }
+            if ($row['hassolution']>0 && ($row['solutionopts']&2)==2) {
+                $row['extrefval'] |= 8; // has written example
+            }
+            // don't need to send these to frontend
+            unset($row['extref']);
+            unset($row['solutionopts']);
+            unset($row['hassolution']);
         }
-        if ($row['hassolution']>0 && ($row['solutionopts']&2)==2) {
-            $row['extrefval'] |= 8; // has written example
-        }
-        // don't need to send these to frontend
-        unset($row['extref']);
-        unset($row['solutionopts']);
-        unset($row['hassolution']);
         $row['meantime'] = round($row['meantime']/60,1);
         $row['meanscore'] = round($row['meanscore']);
         $row['sdtime'] = round(sqrt($row['vartime']) / 60, 2);

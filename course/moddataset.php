@@ -260,6 +260,8 @@
 					':lastmoddate'=>$now, ':extref'=>$extref, ':replaceby'=>$replaceby, ':solutionopts'=>$solutionopts, ':id'=>$_GET['id'],
 					':a11yalttype'=>$a11yalttype, ':a11yalt'=>$a11yalt
 				));
+				require_once __DIR__ . '/../includes/qsearchsync.php';
+				qsearchSyncIds($DBH, $_GET['id']);
 
 				if ($stm->rowCount()>0) {
 					$outputmsg .= _("Question Updated.")." ";
@@ -361,6 +363,8 @@
 				':solution'=>$_POST['solution'], ':solutionopts'=>$solutionopts, ':isrand'=>$isrand, ':a11yalttype'=>$a11yalttype, ':a11yalt'=>$a11yalt));
 			$qsetid = $DBH->lastInsertId();
 			$_GET['id'] = $qsetid;
+			require_once __DIR__ . '/../includes/qsearchsync.php';
+			qsearchSyncIds($DBH, $qsetid);
 
 			if (isset($_GET['templateid'])) {
 				$stm = $DBH->prepare("SELECT var,filename,alttext,id FROM imas_qimages WHERE qsetid=:qsetid");

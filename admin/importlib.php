@@ -68,6 +68,8 @@ function parseqs($file,$touse,$rights) {
 				$stm->execute($qarr);
 
 				if ($stm->rowCount()>0) {
+					require_once __DIR__ . '/../includes/qsearchsync.php';
+					qsearchSyncIds($DBH, $qsetid);
 					$updateq++;
 					if (!empty($qd['qimgs'])) {
 						//not efficient, but sufficient :)
@@ -133,6 +135,8 @@ function parseqs($file,$touse,$rights) {
 				':license'=>$qd['license'], ':ancestorauthors'=>$qd['ancestorauthors'], ':otherattribution'=>$qd['otherattribution'], ':hasimg'=>$hasimg, ':importuid'=>$importuid));
 			$newq++;
 			$qsetid = $DBH->lastInsertId();
+			require_once __DIR__ . '/../includes/qsearchsync.php';
+			qsearchSyncIds($DBH, $qsetid);
 			if (!empty($qd['qimgs'])) {
 				$qimgs = explode("\n",$qd['qimgs']);
 				foreach($qimgs as $qimg) {
@@ -509,6 +513,8 @@ if ($myrights < 100) {
 				if (count($toundel)>0) {
 					$undellist = implode(',', $toundel);
 					$stm = $DBH->query("UPDATE imas_questionset SET deleted=0,lastmoddate=".time()." WHERE id IN ($undellist)");
+					require_once __DIR__ . '/../includes/qsearchsync.php';
+					qsearchSyncIds($DBH, $toundel);
 				}
 
 				$updatelist = implode(',', array_map('intval', $qidstoupdate));
