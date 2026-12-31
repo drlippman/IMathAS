@@ -243,6 +243,8 @@ if (count($vidstocheck)>0) {
         if ($updatedextref) {
             $stm = $DBH->prepare("UPDATE imas_questionset SET extref=?,lastmoddate=? WHERE id=?");
             $stm->execute([implode('~~', $extrefs), time(), $row['id']]);
+            require_once __DIR__ . '/../includes/qsearchsync.php';
+            qsearchSyncIds($DBH, $row['id']);
         }
     }
 }

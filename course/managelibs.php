@@ -155,6 +155,8 @@ if ($myrights<20) {
                             //$query = "DELETE FROM imas_questionset WHERE id IN ($qlist)";
                             $stm = $DBH->prepare("UPDATE imas_questionset SET deleted=1,lastmoddate=? WHERE id IN ($qlist_query_placeholders)");
                             $stm->execute(array_merge(array($now),$qlist));
+                            require_once __DIR__ . '/../includes/qsearchsync.php';
+                            qsearchDeleteIds($DBH, $qlist);
                         } else {
                             //see which questions with no active lib items already have an unassigned lib item we can undeleted
                             $stm = $DBH->prepare("SELECT DISTINCT qsetid FROM `imas_library_items` WHERE qsetid IN ($qlist_query_placeholders) AND libid=0 AND deleted=1");

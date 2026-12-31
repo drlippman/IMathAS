@@ -231,6 +231,8 @@ function fed_write_question($rec, &$ctx) {
 			// as manageqset.php does: deleting a question removes its library assignments
 			$stm = $DBH->prepare("UPDATE imas_library_items SET deleted=1,lastmoddate=? WHERE qsetid=? AND deleted=0");
 			$stm->execute(array($now, $id));
+			require_once __DIR__ . '/qsearchsync.php';
+			qsearchDeleteIds($DBH, $id);
 		} else {
 			$ctx['fixq'][] = $id;
 		}
@@ -302,6 +304,8 @@ function fed_resolve_question_refs(&$ctx, &$warnings) {
 				implode(', ', array_unique($missing)));
 		}
 	}
+	require_once __DIR__ . '/qsearchsync.php';
+	qsearchSyncIds($DBH, array_keys($ctx['qrecs']));
 	$ctx['qrecs'] = array();
 }
 

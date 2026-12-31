@@ -237,11 +237,13 @@ if ($apply && (count($map) > 0 || count($renames) > 0)) {
 	try {
 		// give later copies new uniqueids
 		$used = array();
+		$qsearchSyncIdsList = array();
 		$updu = $DBH->prepare('UPDATE imas_questionset SET uniqueid=?,lastmoddate=? WHERE id=?');
 		$nrenamed = 0;
 		foreach ($renames as $uid => $ids) {
 			foreach ($ids as $id) {
 				$updu->execute(array(mdq_newuid($uid, $used), $now, $id));
+				$qsearchSyncIdsList[] = (int)$id;
 				$nrenamed++;
 			}
 		}
@@ -311,7 +313,7 @@ if ($apply && (count($map) > 0 || count($renames) > 0)) {
 				$n = 0;
 				foreach ($plan as $p) {
 					$upd->execute(array($p[2], $now, $p[0], $p[1]));
-					if ($upd->rowCount() > 0) { $n++; } else { $nskipped++; }
+					if ($upd->rowCount() > 0) { $n++; $qsearchSyncIdsList[] = (int)$p[0]; } else { $nskipped++; }
 				}
 				$log[] = "$n $col references repointed";
 			}
@@ -320,7 +322,7 @@ if ($apply && (count($map) > 0 || count($renames) > 0)) {
 			$n = 0;
 			foreach ($planInc as $p) {
 				$upd->execute(array($p[3], $p[4], $now, $p[0], $p[1], $p[2]));
-				if ($upd->rowCount() > 0) { $n++; } else { $nskipped++; }
+				if ($upd->rowCount() > 0) { $n++; $qsearchSyncIdsList[] = (int)$p[0]; } else { $nskipped++; }
 			}
 			$log[] = "$n questions had include references rewritten";
 
@@ -336,6 +338,13 @@ if ($apply && (count($map) > 0 || count($renames) > 0)) {
 		// finally remove the duplicates
 		foreach (array_chunk($dupids, 500) as $chunk) {
 			$DBH->exec('DELETE FROM imas_questionset WHERE id IN (' . mdq_in($chunk) . ')');
+		}
+		require_once __DIR__ . '/../includes/qsearchsync.php';
+		if (count($qsearchSyncIdsList) > 0) {
+			qsearchSyncIds($DBH, $qsearchSyncIdsList);
+		}
+		if (count($dupids) > 0) {
+			qsearchDeleteIds($DBH, $dupids);
 		}
 		$log[] = count($dupids) . ' duplicate questions deleted';
 		$DBH->commit();

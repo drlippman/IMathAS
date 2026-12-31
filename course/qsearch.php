@@ -94,11 +94,13 @@ if (!empty($search['unused']) && $searchcontext!='c') {
     $stm->execute(array($aid, $cid));
     $options['existing'] = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
 }
-// only fetch lastmod if the user's column preferences include it
+// only fetch lastmod/timesused if the user's column preferences include them
 require_once '../includes/userprefs.php';
-if (getQsearchColMask($searchcontext=='c' ? 'manageq' : 'addq') & 32) {
+$qscolmask = getQsearchColMask($searchcontext=='c' ? 'manageq' : 'addq');
+if ($qscolmask & 32) {
     $options['includelastmod'] = 1;
 }
+$options['includetimesused'] = ($qscolmask & 8) ? 1 : 0;
 
 if ($searchcontext === '' && $searchtype == 'assess' && intval($_GET['aver'] ?? 0) > 1) {
     $options['includetext'] = 1;

@@ -13,6 +13,8 @@ $ischanged = false;
 $stm = $DBH->prepare("UPDATE imas_questionset SET broken=:broken WHERE id=:id");
 $stm->execute(array(':broken'=>$flag, ':id'=>$qsetid));
 if ($stm->rowCount()>0) {
+	require_once __DIR__ . '/../includes/qsearchsync.php';
+	qsearchSyncIds($DBH, $qsetid);
 	$ischanged = true;
 	if ($flag == 1) {
 		$now = time();

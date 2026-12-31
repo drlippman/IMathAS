@@ -155,6 +155,7 @@ if (isset($_POST['updatecaption'])) {
 		$upd = $DBH->prepare("UPDATE imas_questionset SET extref=?,lastmoddate=? WHERE id=?");
 		$stm = $DBH->prepare("SELECT id,extref FROM imas_questionset WHERE ".implode(' OR ', $likes));
 		$stm->execute($likeparams);
+		$syncedQids = array();
 
 		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 			$parts = explode('~~', $row[1]);
@@ -171,7 +172,12 @@ if (isset($_POST['updatecaption'])) {
 			if ($changed) {
 				$upd->execute(array(implode('~~', $parts), time(), $row[0]));
 				$chg += $upd->rowCount();
+				$syncedQids[] = $row[0];
 			}
+		}
+		if (count($syncedQids) > 0) {
+			require_once __DIR__ . '/../includes/qsearchsync.php';
+			qsearchSyncIds($DBH, $syncedQids);
 		}
 	}
 	echo '<p>Updated '.$chg.' question records.</p><p><a href="utils.php">Utils</a></p>';
@@ -188,6 +194,7 @@ if (isset($_POST['updatecaptionbyqids'])) {
 	$stm = $DBH->prepare("SELECT id,extref FROM imas_questionset WHERE id IN ($ph)");
 	$stm->execute($qids);
 	$updatedcnt = 0;
+	$syncedQids = array();
 	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 		$changed = false;
 		$extrefs = explode('~~', $row['extref']);
@@ -208,7 +215,12 @@ if (isset($_POST['updatecaptionbyqids'])) {
 		if ($changed) {
 			$updatedcnt++;
 			$upd->execute([implode('~~', $extrefs), time(), $row['id']]);
+			$syncedQids[] = $row['id'];
 		}
+	}
+	if (count($syncedQids) > 0) {
+		require_once __DIR__ . '/../includes/qsearchsync.php';
+		qsearchSyncIds($DBH, $syncedQids);
 	}
 	
 	echo '<p>Updated '.$updatedcnt.' records.</p><p><a href="utils.php">Utils</a></p>';

@@ -5140,6 +5140,8 @@ class AssessRecord
 		$stm->execute(array(':s1'=>$pctscore,':s2'=>$pctscore,':s3'=>$pctscore,
 			':t1'=>$timeonfirst,':t2'=>$timeonfirst,':t3'=>$timeonfirst,':t4'=>$timeonfirst,':t5'=>$timeonfirst,
 			':t6'=>$timeonfirst,':t7'=>$timeonfirst,':t8'=>$timeonfirst,':t9'=>$timeonfirst,':id'=>$qsetid));
+		require_once __DIR__ . '/../includes/qsearchsync.php';
+		qsearchSyncStats($this->DBH, (int)$qsetid);
   }
 
   /**
