@@ -67,17 +67,23 @@ function keywords(str) {
     // calculus
     imathasBuiltin += " calculusdiffquotient calculusnumint";
     // chemistry
-    imathasBuiltin += " chem_disp chem_mathdisp chem_isotopedisp chem_getsymbol chem_getnumber chem_getname chem_getweight chem_getmeltingpoint chem_getboilingpoint chem_getfamily chem_randelementbyfamily chem_diffrandelementsbyfamily chem_getrandcompound chem_getdiffrandcompounds chem_decomposecompound chem_getcompoundmolmass chem_randanion chem_randcation chem_makeioniccompound chem_getsolubility chem_eqndisp chem_balancereaction chem_vsepr";
+    imathasBuiltin += " chem_disp chem_mathdisp chem_isotopedisp chem_getsymbol chem_getnumber chem_getname chem_getweight chem_getmeltingpoint chem_getboilingpoint chem_getfamily chem_randelementbyfamily chem_diffrandelementsbyfamily chem_getrandcompound chem_getdiffrandcompounds chem_decomposecompound chem_getcompoundmolmass chem_randanion chem_randcation chem_makeioniccompound chem_getsolubility chem_eqndisp chem_balancereaction chem_showmolecule chem_vsepr";
     // chgbase
     imathasBuiltin += " baseconvert asciitodec dectoascii draw_mayan_number draw_babylonian_number decbin bindec bitwise_xor";
     // complex
     imathasBuiltin += " cx_add cx_arg cx_conj cx_cubicRoot cx_div cx_format2pol cx_format2std cx_matrixreduce cx_modul cx_mul cx_quadRoot cx_prettyquadRoot cx_plot cx_pow cx_polEu cx_pol2std cx_root cx_std2pol cx_sub";
     // construct2
     imathasBuiltin += " addConstruct2";
+    // conversion
+    imathasBuiltin += " conversionVer conversionAbbreviations conversionArea conversionCapacity conversionDisplay conversionDisplay2HTML conversionDisplay2HTMLwithBorder conversionFormulaAbbreviations conversionFormulaGeometry conversionFormulaTemperature conversionLength conversionLiquid conversionPrefix conversionTime conversionUnits2ScreenReader1 conversionUnits2ScreenReader2 conversionVolume conversionWeight conversion_extract_column_array conversionArea2 conversionCapacity2 conversionLength2 conversionLiquid2 conversionTime2 conversionVolume2 conversionWeight2";
     // crypto
     imathasBuiltin += " randfiveletterword shiftcipher transcipher randmilphrase chunktext modularexponent cryptorsakeys randsubmap subcipher";
     // dates
     imathasBuiltin += " dates_adddays dates_addweeks dates_addmonths dates_addyears dates_eomonth dates_bomonth dates_diffdays dates_randdate dates_dateformat";
+    // diff
+    imathasBuiltin += " diff diffbychar diffbycharhtml";
+    // diffeq
+    imathasBuiltin += " diffeq_slopefield diffeq_comparegensoln";
     // finance
     imathasBuiltin += " futureValue presentValue payment numberOfPeriods interest vmTVM";
     // finance2
@@ -92,10 +98,14 @@ function keywords(str) {
     imathasBuiltin += " fe_lpfnc";
     // geogebra
     imathasBuiltin += " addGeogebra addGeogebraJava ggb_axes ggb_addobject ggb_addslider ggb_getparams";
+    // geom
+    imathasBuiltin += " drawrect drawtriSSS";
     // graphtheory
-    imathasBuiltin += " graphspringlayout graphcirclelayout graphgridlayout graphpathlayout graphcircleladder graphcircle graphbipartite graphgrid graphrandom graphrandomgridschedule graphemptygraph graphdijkstra graphbackflow graphkruskal graphadjacencytoincidence graphincidencetoadjacency graphdrawit graphdecreasingtimelist graphcriticaltimelist graphcircledstar graphcircledstarlayout graphmaketable graphsortededges graphcircuittoarray graphcircuittostringans graphnearestneighbor graphrepeatednearestneighbor graphgetedges graphgettotalcost graphnestedpolygons graphmakesymmetric graphisconnected graphgetedgesarray graphsequenceeuleredgedups graphsequenceishamiltonian graphshortestpath graphgetpathlength graphcomparecircuits graphlistprocessing graphscheduletaskinfo graphschedulecompletion graphscheduleidle graphdrawschedule graphschedulelayout graphscheduleproctasks graphschedulemultchoice graphprereqtable graphgetcriticalpath";
+    imathasBuiltin += " graphspringlayout graphcirclelayout graphgridlayout graphpathlayout graphcircleladder graphcircle graphbipartite graphgrid graphrandom graphrandomgridschedule graphemptygraph graphfillmatrix graphdijkstra graphbackflow graphkruskal graphadjacencytoincidence graphincidencetoadjacency graphdrawit graphdecreasingtimelist graphcriticaltimelist graphcircledstar graphcircledstarlayout graphmaketable graphsortededges graphcircuittoarray graphcircuittostringans graphnearestneighbor graphrepeatednearestneighbor graphgetedges graphgettotalcost graphnestedpolygons graphmakesymmetric graphisconnected graphgetedgesarray graphsequenceeuleredgedups graphsequenceishamiltonian graphshortestpath graphgetpathlength graphcomparecircuits graphlistprocessing graphscheduletaskinfo graphschedulecompletion graphscheduleidle graphdrawschedule graphschedulelayout graphscheduleproctasks graphschedulemultchoice graphprereqtable graphgetcriticalpath graphgetvalence";
     // ineq
     imathasBuiltin += " ineqplot ineqbetweenplot";
+    // inplacecalculator
+    imathasBuiltin += " inplacecalculator inplacecalc inplacecalcload";
     // interval_ext
     imathasBuiltin += " canonicInterval intersection";
     // interval
@@ -106,6 +116,8 @@ function keywords(str) {
     imathasBuiltin += " jsxBoard jsxSlider jsxPoint jsxGlider jsxIntersection jsxFunction jsxParametric jsxPolar jsxText jsxCircle jsxLine jsxImage jsxSegment jsxRay jsxVector jsxAngle jsxPolygon jsxTangent jsxIntegral jsxRiemannSum jsx_getXCoord jsx_getYCoord jsx_getCoords jsxSuspendUpdate jsxUnsuspendUpdate jsxSetChild";
     // lineutil
     imathasBuiltin += " lineboundarycoord";
+    // logic
+    imathasBuiltin += " logiclegend logicrand logicmakepretty logicevaluate logicevaluateall truthtable logicsteps logicallyequivalent logicallyimplies truthtableanswers";
     // logistic
     imathasBuiltin += " logisticregression logisticpredict logisticsolve";
     // matrix
@@ -124,16 +136,18 @@ function keywords(str) {
     imathasBuiltin += " getprime getprimes isprime";
     // radicals
     imathasBuiltin += " reduceradical reduceradicalfrac reduceradicalfrac2 reduceradicalfrac3 reducequadraticform";
+    // setexp
+    imathasBuiltin += " setexpequals setexpsubset setexpevaluate setexpmakepretty setexpsteps setexprand setexplegend venn2diagram venn3diagram venn3labeled";
     // shapes
     imathasBuiltin += " draw_angle draw_circle draw_circlesector draw_square draw_rectangle draw_triangle draw_polygon draw_prismcubes draw_cylinder draw_cone draw_sphere draw_pyramid draw_rectprism draw_polyomino";
     // simplex
-    imathasBuiltin += " simplex simplexver simplexchecksolution simplexcreateanswerboxentrytable simplexcreateinequalities simplexconverttodecimals simplexconverttofraction simplexdebug simplexdefaultheaders simplexdisplaycolortable simplexdisplaylatex simplexdisplaylatex2 simplexdisplaytable2 simplexdisplaytable2string simplexfindpivotpoint simplexfindpivotpointmixed simplexgetentry simplexsetentry simplexpivot simplexreadtoanswerarray simplexreadsolution simplexreadsolutionarray simplexsolutiontolatex simplexsolve2 simplexnumberofsolutions simplexdisplaytable simplexsolve";
+    imathasBuiltin += " simplex simplexver simplexchecksolution simplexcreateanswerboxentrytable simplexcreateinequalities simplexcreatelatexinequalities simplexconverttodecimals simplexconverttofraction simplexdebug simplexdefaultheaders simplexdisplaycolortable simplexdisplaylatex simplexdisplaylatex2 simplexdisplaytable2 simplexdisplaytable2string simplexfindpivotpoint simplexfindpivotpointmixed simplexgetentry simplexsetentry simplexpivot simplexreadtoanswerarray simplexreadsolution simplexreadsolutionarray simplexsolutiontolatex simplexsolve2 simplexnumberofsolutions simplexdisplaytable simplexsolve";
     // socchoice
     imathasBuiltin += " apportion apportion_info banzhafpower shapleyshubikpower";
     // solvers
     imathasBuiltin += " discretenewtons bisectionsolve";
     // stats
-    imathasBuiltin += " nCr nPr mean stdev variance absmeandev percentile interppercentile Nplus1percentile quartile TIquartile Excelquartile Excelquartileexc Nplus1quartile allquartile median freqdist frequency histogram fdhistogram fdbargraph normrand expdistrand boxplot normalcdf tcdf invnormalcdf invtcdf invtcdf2 linreg expreg countif binomialpdf binomialcdf chicdf invchicdf chi2cdf invchi2cdf fcdf invfcdf piechart mosaicplot checklineagainstdata chi2teststat checkdrawnlineagainstdata csvdownloadlink modes forceonemode dotplot gamma_cdf gamma_inv beta_cdf beta_inv anova1way_f anova1way anova2way anova_table anova2way_f student_t cluster_bargraph stem_plot poissonpdf poissoncdf geometricdf geometripdf negbinomialpdf negbinomialcdf hypgeomcdf hypgeompdf";
+    imathasBuiltin += " nCr nPr mean stdev variance absmeandev percentile interppercentile Nplus1percentile quartile TIquartile Excelquartile Excelquartileexc Nplus1quartile allquartile median freqdist frequency histogram fdhistogram fdbargraph normrand expdistrand boxplot normalcdf tcdf invnormalcdf invtcdf invtcdf2 linreg expreg countif binomialpdf binomialcdf chicdf invchicdf chi2cdf invchi2cdf fcdf invfcdf piechart mosaicplot checklineagainstdata chi2teststat checkdrawnlineagainstdata csvdownloadlink modes forceonemode dotplot gamma_cdf gamma_inv beta_cdf beta_inv anova1way_f anova1way anova2way anova_table anova2way_f student_t stats_randg stats_randF stats_randchi2 stats_randt stats_randpoisson cluster_bargraph stem_plot back_to_back_stem_plot poissonpdf poissoncdf gamma_log geometricdf geometripdf negbinomialpdf negbinomialcdf hypgeomcdf hypgeompdf";
     // timedate
     imathasBuiltin += " timetominutes thisyear";
     // units
@@ -142,8 +156,6 @@ function keywords(str) {
     imathasBuiltin += " dotp crossp vecnorm vecsum vecdiff vecprod veccompareset veccomparesamespan";
     // virtmanip
     imathasBuiltin += " vmsetup vmgetlistener vmgetparam vmparamtoarray vmsetupchipmodel vmchipmodelgetcount vmsetupnumbertiles vmnumbertilesgetcount vmsetupitemsort vmitemsortgetcontainers vmsetupnumberlineaddition vmnumberlineadditiongetvals vmsetupnumberline vmnumberlinegetvals vmsetupnumberlineinterval vmnumberlineintervalgetvals vmsetupfractionline vmgetfractionlinevals vmsetupfractionmult vmgetfractionmultvals vmsetupfractioncompare vmgetfractioncompareval vmdrawinchruler vmdrawcmruler vmdrawclock";
-    // diffeq 
-    imathasBuiltin += " diffeq_slopefield";
   var imathasSpecialVars = keywords("$abstolerance $ansprompt $questionstem $anstypes $answeights $answer $answerbox $answerboxsize $answerformat $answers $answersize $answertitle $background $displayformat $domain $formatfeedbackon $grid $hidepreview $hidetips $matchlist $noshuffle $partialcredit $partweights $previewloc $questions $questiontitle $reltolerance $reqdecimals $reqsigfigs $requiretimes $requiretimeslistpart $scoremethod $overridescore $showanswer $showanswerloc $snaptogrid $strflags $variables $defaults $trylimit");
   var imathasDisallowedVars = keywords("$link $qidx $qnidx $seed $qdata $toevalqtxt $la $laarr $shanspt $GLOBALS $laparts $anstype $kidx $iidx $tips $optionsPack $partla $partnum $score $disallowedvar $allowedmacros $wherecount $countcnt $myrights $myspecialrights");
 

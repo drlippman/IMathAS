@@ -6,7 +6,8 @@ Updated: May 16, 2022
 
 
 global $allowedmacros;
-array_push($allowedmacros,"setexpequals","setexpsubset","setexpevaluate","setexpmakepretty","setexpsteps","setexprand","setexplegend","venn2diagram","venn3diagram","venn3labeled");
+array_push($allowedmacros,"setexpequals","setexpsubset","setexpevaluate","setexpmakepretty","setexpsteps","setexprand",
+ "setexplegend","venn2diagram","venn3diagram","venn3labeled");
 
 
 
@@ -1020,15 +1021,16 @@ function venn3labeled($labels="", $values="", $size=300, $colors=""){
     list($a, $b, $c, $ab, $ac, $bc, $abc, $oth) = $values;
     list($colorA, $colorB, $colorC) = $colors;
 
-    $script = "initPicture(-5.5,5.5,-5.5,5.5);";
+    $script = "setBorder(20);initPicture(-5,5,-5,5);";
     $script .= "fill='".$esc($colorC)."';circle([0,-1.7],3);";
     $script .= "fill='".$esc($colorB)."';circle([2,2],3);";
     $script .= "fill='".$esc($colorA)."';circle([-2,2],3);";
+    $script .= "fontbackground='white';";
 
     $regionCoords = array(
-        array($a,   "[-2.2,2.7]", sprintf(_('Only %s: %s.'), $labelA, $a)),
-        array($b,   "[2.2,2.7]",  sprintf(_('Only %s: %s.'), $labelB, $b)),
-        array($c,   "[0,-2.8]",   sprintf(_('Only %s: %s.'), $labelC, $c)),
+        array($a,   "[-2.5,2.7]", sprintf(_('Only %s: %s.'), $labelA, $a)),
+        array($b,   "[2.5,2.7]",  sprintf(_('Only %s: %s.'), $labelB, $b)),
+        array($c,   "[0,-2.3]",   sprintf(_('Only %s: %s.'), $labelC, $c)),
         array($ab,  "[0,2.2]",    sprintf(_('Only %s and %s: %s.'), $labelA, $labelB, $ab)),
         array($ac,  "[-1.5,-.2]", sprintf(_('Only %s and %s: %s.'), $labelA, $labelC, $ac)),
         array($bc,  "[1.5,-.2]",  sprintf(_('Only %s and %s: %s.'), $labelB, $labelC, $bc)),
@@ -1047,9 +1049,9 @@ function venn3labeled($labels="", $values="", $size=300, $colors=""){
         }
     }
 
-    $script .= "text([-2.3,3.85],'".$esc($labelA)."');";
-    $script .= "text([2.3,3.85],'".$esc($labelB)."');";
-    $script .= "text([0,-1.5],'".$esc($labelC)."');";
+    $script .= "text([-2.7,5],'".$esc($labelA)."','above');";
+    $script .= "text([2.7,5],'".$esc($labelB)."','above');";
+    $script .= "text([0,-4.7],'".$esc($labelC)."','below');";
 
     $alt = implode(' ', $altParts);
     return showasciisvg($script, $size, $size, $alt, false);
