@@ -1757,7 +1757,7 @@ function sizeToggleButton($id) {
 ?>
 <label for=control><?php echo _('Common Control'); ?></label>: <?php echo sizeToggleButton('control'); ?>
 <input type=button id="solveropenbutton" value="Solver">
-<button type="submit" class="saveLiveBtn"><?php echo $hasDraft ? _("Save to Live") : _("Save"); ?></button>
+<button type="submit" class="saveLiveBtn"><?php echo $canDraft ? _("Save to Live") : _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
 <button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo $canDraft ? _('Save Draft and Preview') : _('Quick Save and Preview'); ?></button>
 <span class="noticetext quickSaveNotice"></span>
@@ -1769,7 +1769,7 @@ function sizeToggleButton($id) {
 <div id=qtbox class="skipmathrender">
 <label for=qtext><?php echo _('Question Text'); ?></label>: <?php echo sizeToggleButton('qtext'); ?>
 <button type="button" onclick="toggleeditor('qtext')" ><?php echo _("Toggle Editor"); ?></button>
-<button type="submit" class="saveLiveBtn"><?php echo $hasDraft ? _("Save to Live") : _("Save"); ?></button>
+<button type="submit" class="saveLiveBtn"><?php echo $canDraft ? _("Save to Live") : _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
 <button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo $canDraft ? _('Save Draft and Preview') : _('Quick Save and Preview'); ?></button>
 <span class="noticetext quickSaveNotice"></span>
@@ -1788,7 +1788,7 @@ if ($line['solution']=='') {
 <label for="solution"><?php echo _('Detailed Solution:'); ?></label>
 <?php echo sizeToggleButton('solution'); ?>
 <button type="button" onclick="toggleeditor('solution')" ><?php echo _("Toggle Editor"); ?></button>
-<button type="submit" class="saveLiveBtn"><?php echo $hasDraft ? _("Save to Live") : _("Save"); ?></button>
+<button type="submit" class="saveLiveBtn"><?php echo $canDraft ? _("Save to Live") : _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
 <button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo $canDraft ? _('Save Draft and Preview') : _('Quick Save and Preview'); ?></button>
 <br>
@@ -1902,7 +1902,7 @@ if ($line['deleted']==1 && ($myrights==100 || $line['ownerid']==$userid)) {
 ?>
 </div>
 <p>
-<button type="submit" class="saveLiveBtn"><?php echo $hasDraft ? _("Save to Live") : _("Save"); ?></button>
+<button type="submit" class="saveLiveBtn"><?php echo $canDraft ? _("Save to Live") : _("Save"); ?></button>
 <input type=submit name=test value="Save and Test Question" class="saveandtest" />
 <button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo $canDraft ? _('Save Draft and Preview') : _('Quick Save and Preview'); ?></button>
 <button type="button" class="discardDraftBtn" onclick="discardDraft()"<?php if (!$hasDraft) echo ' style="display:none;"'; ?>><?php echo _('Discard Draft'); ?></button>

@@ -259,7 +259,6 @@ function updateDraftUI(isDraft, draftLastMod, liveChanged, liveLastMod, isNew) {
 	$("#headerDraftBadge").toggle(hasDraft);
 	$("#draftEditorWrap").toggleClass("draft-editor-wrap", hasDraft);
 	$(".discardDraftBtn").toggle(hasDraft);
-	$(".saveLiveBtn").text(hasDraft ? _("Save to Live") : _("Save"));
 	if (hasDraft) {
 		if (document.title.indexOf("[DRAFT] ") !== 0) {
 			document.title = "[DRAFT] " + document.title;
@@ -428,6 +427,7 @@ if (FormData){ // Only allow quicksave if FormData object exists
 				if (res.canDraft && (typeof canDraft === "undefined" || !canDraft)) {
 					canDraft = true;
 					$(".quickSaveButton").text(_("Save Draft and Preview"));
+					$(".saveLiveBtn").text(_("Save to Live"));
 				}
 				// Update draft banner and buttons
 				updateDraftUI(res.isDraft, res.draftLastMod, res.liveChanged, res.liveLastMod, res.isNewDraft);
