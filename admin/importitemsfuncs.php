@@ -482,7 +482,7 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 	$isAdmin = !empty($options['isadmin']);
 	$isGrpAdmin = !$isAdmin && !empty($options['isgrpadmin']);
 
-	// Normalize uniqueids and deduplicate within this batch
+	// Normalize uniqueids, merge deprecated qcontrol/answer into control, and deduplicate within this batch
 	$qstoimport = array_values(array_unique($qstoimport));
 	$qsuidmap = array();
 	$uidalias = array();
@@ -498,6 +498,22 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 			// and alias the others to it once local ids are known
 			$uidalias[$qsid] = $qsuidmap[$thisuid];
 		} else {
+			$hasLegacyControl = false;
+			$control = isset($questionset[$qsid]['control']) ? (string)$questionset[$qsid]['control'] : '';
+			if (isset($questionset[$qsid]['qcontrol']) && trim((string)$questionset[$qsid]['qcontrol']) !== '') {
+				$control = ($control !== '' ? $control . "\n\n" : '') . $questionset[$qsid]['qcontrol'];
+				$hasLegacyControl = true;
+			}
+			if (isset($questionset[$qsid]['answer']) && trim((string)$questionset[$qsid]['answer']) !== '') {
+				$control = ($control !== '' ? $control . "\n\n" : '') . $questionset[$qsid]['answer'];
+				$hasLegacyControl = true;
+			}
+			if ($hasLegacyControl) {
+				$questionset[$qsid]['control'] = $control;
+			}
+			$questionset[$qsid]['qcontrol'] = '';
+			$questionset[$qsid]['answer'] = '';
+
 			$qsuidmap[$thisuid] = $qsid;
 			$uniqueqstoimport[] = $qsid;
 		}
