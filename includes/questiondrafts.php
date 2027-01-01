@@ -42,10 +42,10 @@ function qdraft_can_edit(PDO $DBH, int $qsetid, int $userid, int $groupid, int $
         return ['row' => $row, 'can_change_rights' => true];
     }
     if ($isgrpadmin) {
-        if ($row['owner_groupid'] != $groupid && $row['userights'] <= 2) {
+        if ($row['owner_groupid'] != $groupid && $row['ownerid'] != $userid && $row['userights'] <= 3) {
             return false;
         }
-        $canChangeRights = !($row['userights'] > 3 && $row['owner_groupid'] != $groupid);
+        $canChangeRights = ($row['owner_groupid'] == $groupid || $row['ownerid'] == $userid);
         return ['row' => $row, 'can_change_rights' => $canChangeRights];
     }
 

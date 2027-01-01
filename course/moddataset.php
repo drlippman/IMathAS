@@ -1256,7 +1256,13 @@
 			$activeDraft = qdraft_get_by_id($DBH, $draftid, $userid);
 			if ($activeDraft === null) {
 				if ($quicksave) {
-					exit(json_encode(['errmsg' => _('Draft not found (it may have already been saved to live or discarded).')]));
+					exit(json_encode([
+						'errmsg' => _('Draft not found (it may have already been saved to live or discarded).'),
+						'outputmsg' => '',
+						'a11yerr' => '',
+						'images' => ['vars' => [], 'files' => [], 'alttext' => []],
+						'extref' => []
+					]));
 				}
 				require_once "../header.php";
 				echo '<p class="noticetext">' . _('Draft not found (it may have already been saved to live or discarded).') . '</p>';

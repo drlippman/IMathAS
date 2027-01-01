@@ -412,11 +412,11 @@ window.onDraftResolved = function(action, res) {
 		if (res && res.isNew && res.qsetid) {
 			// Transition editor URL & formAction from draftid=... to id=<newQsetid>
 			var newAction = quickSaveQuestion.url
-				.replace(/([?&])draftid=[^&]*/g, "")
-				.replace(/([?&])templateid=[^&]*/g, "")
-				.replace(/([?&])makelocal=[^&]*/g, "")
-				.replace(/&+$/, "");
-			if (newAction.indexOf("id=") === -1) {
+				.replace(/([?&])draftid=[^&]*(&|$)/g, "$1")
+				.replace(/([?&])templateid=[^&]*(&|$)/g, "$1")
+				.replace(/([?&])makelocal=[^&]*(&|$)/g, "$1")
+				.replace(/[?&]+$/, "");
+			if (!/[?&]id=/.test(newAction)) {
 				newAction += (newAction.indexOf("?") > -1 ? "&" : "?") + "id=" + parseInt(res.qsetid);
 			}
 			quickSaveQuestion.url = newAction;
@@ -574,7 +574,7 @@ if (FormData){ // Only allow quicksave if FormData object exists
 				$("input[name='hasimg']").val(imgCount > 0 ? 1 : 0);
 
 				//handle extref help buttons
-				if (res.extref.length>0) {
+				if (res.extref && res.extref.length>0) {
 					$("#helpbtnlist").html('');
 					for (var i=0;i<res.extref.length;i++) {
 						var ref = res.extref[i];
