@@ -940,11 +940,16 @@ if (isset($_GET['id']) && $_GET['id']!='new') {
 			}
 		}
 		$addmod = "Modify";
-		$query = "SELECT count(imas_questions.id) FROM imas_questions,imas_assessments,imas_courses WHERE imas_assessments.id=imas_questions.assessmentid ";
-		$query .= "AND imas_assessments.courseid=imas_courses.id AND imas_questions.questionsetid=:questionsetid AND imas_courses.ownerid<>:userid";
-		$stm = $DBH->prepare($query);
-		$stm->execute(array(':questionsetid'=>$id, ':userid'=>$userid));
-		$inusecnt = $stm->fetchColumn(0);
+		$inusecnt = 0;
+		if ($myq) {
+			$query = "SELECT imas_questions.id FROM imas_questions ";
+			$query .= "STRAIGHT_JOIN imas_assessments ON imas_assessments.id=imas_questions.assessmentid ";
+			$query .= "STRAIGHT_JOIN imas_courses ON imas_courses.id=imas_assessments.courseid ";
+			$query .= "WHERE imas_questions.questionsetid=:questionsetid AND imas_courses.ownerid<>:userid LIMIT 1";
+			$stm = $DBH->prepare($query);
+			$stm->execute(array(':questionsetid'=>$id, ':userid'=>$userid));
+			$inusecnt = $stm->fetchColumn(0);
+		}
 	}
 
 	if (count($inlibs)==0 && count($locklibs)==0) {
@@ -1135,15 +1140,9 @@ if ($line['deleted']==1) {
 	echo 'It is recommended you discontinue use of this question when possible</p>';
 }
 
-if (isset($inusecnt) && $inusecnt>0) {
-	echo '<p class=noticetext>This question is currently being used in ';
-	if ($inusecnt>1) {
-		echo Sanitize::encodeStringForDisplay($inusecnt).' assessments that are not yours.  ';
-	} else {
-		echo 'one assessment that is not yours.  ';
-	}
+if (isset($inusecnt) && $inusecnt>0 && $myq) {
+	echo '<p class=noticetext>This question is currently being used in at least one assessment that is not yours. ';
 	echo 'In consideration of the other users, if you want to make changes other than minor fixes to this question, consider creating a new version of this question instead.  </p>';
-
 }
 if (isset($_GET['qid']) && isset($_GET['aid']) && $id!='new') {
 	echo "<p><a href=\"moddataset.php?id=".Sanitize::onlyInt($id)."&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&template=true&makelocal=".Sanitize::onlyInt($_GET['qid'])."\">Template this question</a> for use in this assessment.  ";

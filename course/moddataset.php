@@ -724,13 +724,16 @@
 					}
 				}
 				$addmod = _("Modify Question");
-				//$query = "SELECT count(imas_questions.id) FROM imas_questions,imas_assessments,imas_courses WHERE imas_assessments.id=imas_questions.assessmentid ";
-				//$query .= "AND imas_assessments.courseid=imas_courses.id AND imas_questions.questionsetid=:questionsetid AND imas_courses.ownerid<>:userid";
-				$query = "SELECT imas_questions.id FROM imas_questions,imas_assessments,imas_courses WHERE imas_assessments.id=imas_questions.assessmentid ";
-				$query .= "AND imas_assessments.courseid=imas_courses.id AND imas_questions.questionsetid=:questionsetid AND imas_courses.ownerid<>:userid LIMIT 1";
-				$stm = $DBH->prepare($query);
-				$stm->execute(array(':questionsetid'=>$_GET['id'], ':userid'=>$userid));
-				$inusecnt = $stm->fetchColumn(0);
+				$inusecnt = 0;
+				if ($myq && !$viewonly && !$quicksave) {
+					$query = "SELECT imas_questions.id FROM imas_questions ";
+					$query .= "STRAIGHT_JOIN imas_assessments ON imas_assessments.id=imas_questions.assessmentid ";
+					$query .= "STRAIGHT_JOIN imas_courses ON imas_courses.id=imas_assessments.courseid ";
+					$query .= "WHERE imas_questions.questionsetid=:questionsetid AND imas_courses.ownerid<>:userid LIMIT 1";
+					$stm = $DBH->prepare($query);
+					$stm->execute(array(':questionsetid'=>$_GET['id'], ':userid'=>$userid));
+					$inusecnt = $stm->fetchColumn(0);
+				}
 			}
 
 			if (count($inlibs)==0 && count($locklibs)==0) {
