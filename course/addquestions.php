@@ -670,9 +670,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		//remember search
 		if (isset($_POST['search'])) {
 			$safesearch = trim($_POST['search']);
-			$safesearch = str_replace(' and ', ' ',$safesearch);
+			if (substr($safesearch, 0, 6) !== 'regex:') {
+				$safesearch = str_replace(' and ', ' ', $safesearch);
+			}
 			$search = $safesearch;
-			$search = str_replace('"','&quot;',$search);
 			$_SESSION['lastsearch'.$cid] = $safesearch; ///str_replace(" ","+",$safesearch);
 			if (isset($_POST['searchall'])) {
 				$searchall = 1;
@@ -695,7 +696,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		} else if (isset($_SESSION['lastsearch'.$cid])) {
 			$safesearch = trim($_SESSION['lastsearch'.$cid]); //str_replace("+"," ",$_SESSION['lastsearch'.$cid]);
 			$search = $safesearch;
-			$search = str_replace('"','&quot;',$search);
 			$searchall = $_SESSION['searchall'.$cid] ?? 0;
 			$searchmine = $_SESSION['searchmine'.$cid] ?? 0;
 			$newonly = $_SESSION['searchnewonly'.$cid] ?? 0;
@@ -705,61 +705,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$searchmine = 0;
 			$safesearch = '';
 			$newonly = 0;
-		}
-		$searchlikevals = array();
-		$isIDsearch = 0;
-		if (trim($safesearch)=='') {
-			$searchlikes = '';
-		} else {
-			if (substr($safesearch,0,6)=='regex:') {
-				$safesearch = substr($safesearch,6);
-				$searchlikes = "imas_questionset.description REGEXP ? AND ";
-				$searchlikevals[] = $safesearch;
-			} else if (substr($safesearch,0,3)=='id=') {
-				$searchlikes = "imas_questionset.id=? AND ";
-				$searchlikevals = array(substr($safesearch,3));
-				$isIDsearch = substr($safesearch,3);
-			} else {
-				$searchterms = explode(" ",$safesearch);
-				$searchlikes = '';
-				foreach ($searchterms as $k=>$v) {
-					if (substr($v,0,5) == 'type=') {
-						$searchlikes .= "imas_questionset.qtype=? AND ";
-						$searchlikevals[] = substr($v,5);
-						unset($searchterms[$k]);
-					}
-				}
-				$wholewords = array();
-				foreach ($searchterms as $k=>$v) {
-					if (ctype_alnum($v) && strlen($v)>3) {
-						$wholewords[] = '+'.$v.'*';
-						unset($searchterms[$k]);
-					}
-				}
-				if (count($wholewords)>0 || count($searchterms)>0) {
-					$searchlikes .= '(';
-					if (count($wholewords)>0) {
-						$searchlikes .= 'MATCH(imas_questionset.description) AGAINST(? IN BOOLEAN MODE) ';
-						$searchlikevals[] = implode(' ', $wholewords);
-					}
-					if (count($searchterms)>0) {
-						if (count($wholewords)>0) {
-							$searchlikes .= 'AND ';
-						}
-						$searchlikes .= "(imas_questionset.description LIKE ?".str_repeat(" AND imas_questionset.description LIKE ?",count($searchterms)-1).") ";
-						foreach ($searchterms as $t) {
-							$searchlikevals[] = "%$t%";
-						}
-					}
-					if (ctype_digit($safesearch)) {
-						$searchlikes .= "OR imas_questionset.id=?) AND ";
-						$searchlikevals[] = $safesearch;
-						$isIDsearch = $safesearch;
-					} else {
-						$searchlikes .= ") AND";
-					}
-				}
-			}
 		}
 
 		if (isset($_POST['libs'])) {
@@ -775,8 +720,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$searchall = 0;
 			$_SESSION['searchall'.$aid] = $searchall;
 			$_SESSION['lastsearch'.$aid] = '';
-			$searchlikes = '';
-			$searchlikevals = array();
 			$search = '';
 			$safesearch = '';
 		}else if (isset($_SESSION['lastsearchlibs'.$aid])) {
@@ -803,85 +746,111 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$searchlibs = $userdeflib;
 			}
 		}
-		$llist = implode(',',array_map('intval', explode(',',$searchlibs)));
+		$libids = array_values(array_unique(array_map('intval', explode(',', $searchlibs))));
+		$llist = implode(',', $libids);
 
 		if (!$beentaken) {
 			//potential questions
 			$lnamesarr = array();
 			$libsortorder = array();
-			if (substr($searchlibs,0,1)=="0") {
+			if (in_array(0, $libids, true)) {
 				$lnamesarr[0] = "Unassigned";
 				$libsortorder[0] = 0;
 			}
-			$stm = $DBH->query("SELECT name,id,sortorder FROM imas_libraries WHERE id IN ($llist) ORDER BY FIELD(id,$llist)");
-			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-				$lnamesarr[$row[1]] = $row[0];
-				$libsortorder[$row[1]] = $row[2];
+			if ($llist !== '') {
+				$stm = $DBH->prepare("SELECT name,id,sortorder FROM imas_libraries WHERE id IN ($llist) AND deleted=0 AND ((ownerid=? OR userights>2) OR (userights>0 AND groupid=?)) ORDER BY FIELD(id,$llist)");
+				$stm->execute(array($userid, $groupid));
+				while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+					$lnamesarr[$row[1]] = $row[0];
+					$libsortorder[$row[1]] = $row[2];
+				}
 			}
 			$lnames = implode(", ",$lnamesarr);
 
 			$page_libRowHeader = ($searchall==1) ? "<th>Library</th>" : "";
-
-			if (isset($search) && ($searchall==0 || $searchlikes!='' || $searchmine==1)) {
-				$qarr = $searchlikevals;
-				$query = "SELECT imas_questionset.id,imas_questionset.description,imas_questionset.userights,imas_questionset.qtype,imas_questionset.extref,imas_library_items.libid,imas_questionset.ownerid,imas_questionset.meantime,imas_questionset.meanscore,imas_questionset.meantimen,imas_questionset.solution,imas_questionset.solutionopts,imas_library_items.junkflag, imas_questionset.broken, imas_library_items.id AS libitemid,imas_users.groupid ";
-				$query .= "FROM imas_questionset JOIN imas_library_items ON imas_library_items.qsetid=imas_questionset.id AND imas_library_items.deleted=0 ";
-				$query .= "JOIN imas_users ON imas_questionset.ownerid=imas_users.id WHERE imas_questionset.deleted=0 AND imas_questionset.replaceby=0 AND $searchlikes ";
-				$query .= " (imas_questionset.ownerid=? OR imas_questionset.userights>0)";
-				$qarr[] = $userid;
-
-				if ($searchall==0) {
-					$query .= "AND imas_library_items.libid IN ($llist)"; //pre-sanitized
-				}
-				if ($searchmine==1) {
-					$query .= " AND imas_questionset.ownerid=?";
-					$qarr[] = $userid;
-				} else {
-					if ($isIDsearch>0) {
-						$query .= " AND (imas_library_items.libid > 0 OR imas_questionset.ownerid=? OR imas_questionset.id=?) ";
-						$qarr[] = $userid;
-						$qarr[] = $isIDsearch;
-					} else {
-						$query .= " AND (imas_library_items.libid > 0 OR imas_questionset.ownerid=?) ";
-						$qarr[] = $userid;
-					}
-
-				}
-				//if ($searchall==1) {
-					$query .= " LIMIT 300";
+			$searchError = '';
+			$offset = 0;
+			if (isset($_REQUEST['offset'])) {
+				$offset = Sanitize::onlyInt($_REQUEST['offset']);
+				if ($offset < 0 || $offset >= 1000000000) {
 					$offset = 0;
-					if (isset($_REQUEST['offset'])) {
-						$offset = Sanitize::onlyInt($_REQUEST['offset']);
-						if ($offset>0 && $offset < 1000000000) {
-							$query .= " OFFSET $offset";
-						}
-					}
-				//}
+				}
+			}
 
-				if ($search=='recommend' && count($existingq)>0) {
+			if (isset($search) && ($searchall==0 || trim($safesearch)!='' || $searchmine==1)) {
+				$searchRows = array();
+				$searchlimited = false;
+				$fromQuestionSearch = false;
+
+				if ($safesearch=='recommend' && count($existingq)>0) {
 					$existingqlist = implode(',', array_map('intval',$existingq));  //pulled from database, so no quotes needed
 					$stm = $DBH->prepare("SELECT a.questionsetid, count( DISTINCT a.assessmentid ) as qcnt,
-						imas_questionset.id,imas_questionset.description,imas_questionset.userights,imas_questionset.qtype,imas_questionset.ownerid
+						imas_questionset.id,imas_questionset.description,imas_questionset.userights,imas_questionset.qtype,imas_questionset.ownerid,imas_users.groupid
 						FROM imas_questions AS a
 						JOIN imas_questions AS b ON a.assessmentid = b.assessmentid
 						JOIN imas_questions AS c ON b.questionsetid = c.questionsetid
 						AND c.assessmentid = :assessmentid
-						JOIN imas_questionset  ON a.questionsetid=imas_questionset.id
+						JOIN imas_questionset ON a.questionsetid=imas_questionset.id
 						AND (imas_questionset.ownerid=:ownerid OR imas_questionset.userights>0)
 						AND imas_questionset.deleted=0
 						AND imas_questionset.replaceby=0
+						JOIN imas_users ON imas_questionset.ownerid=imas_users.id
 						WHERE a.questionsetid NOT IN ($existingqlist)
 						GROUP BY a.questionsetid ORDER BY qcnt DESC LIMIT 100");
 					$stm->execute(array(':assessmentid'=>$aid, ':ownerid'=>$userid));
+					$searchRows = $stm->fetchAll(PDO::FETCH_ASSOC);
+					$searchlimited = (count($searchRows)==300);
 				} else {
-					$stm = $DBH->prepare($query);
-					$stm->execute($qarr);
-					//echo preg_replace(array_fill(0,count($qarr),'/[?]/'), $qarr, $query, 1);
+					require_once '../includes/questionsearch.php';
+					if (substr($safesearch, 0, 6) === 'regex:') {
+						$search_parsed = array('regex' => substr($safesearch, 6));
+					} else {
+						$search_parsed = parseSearchString($safesearch);
+					}
+					if ($searchmine == 1) {
+						$search_parsed['mine'] = 1;
+					}
+					if ($newonly == 1) {
+						$search_parsed['unused'] = 1;
+					}
+					$searchtype = ($searchall == 1) ? 'all' : 'libs';
+					$searchopts = array(
+						'existing' => $existingq,
+						'hidereplaceby' => true,
+						'includetimesused' => true,
+					);
+					$search_results = searchQuestions($search_parsed, $userid, $searchtype, $libids, $searchopts, $offset, 300);
+					if (is_string($search_results)) {
+						$searchError = $search_results;
+					} else {
+						$fromQuestionSearch = true;
+						$searchRows = $search_results['qs'];
+						$searchlimited = isset($search_results['next']);
+					}
 				}
-				if ($stm->rowCount()==0) {
+
+				if ($searchError === '' && count($searchRows)==0) {
 					$noSearchResults = true;
-				} else {
-					$searchlimited = ($stm->rowCount()==300);
+				} else if ($searchError === '') {
+					$qlibmap = array();
+					if ($fromQuestionSearch && $searchall == 1) {
+						$hitIds = array();
+						foreach ($searchRows as $sr) {
+							$hitIds[] = intval($sr['id']);
+						}
+						$hitIdList = implode(',', array_unique($hitIds));
+						$libStm = $DBH->prepare(
+							"SELECT ili.qsetid, MIN(ili.libid) FROM imas_library_items AS ili "
+							. "JOIN imas_libraries AS il ON ili.libid = il.id AND il.deleted = 0 "
+							. "WHERE ili.qsetid IN ($hitIdList) AND ili.deleted = 0 "
+							. "AND ((il.ownerid = ? OR il.userights > 2) OR (il.userights > 0 AND il.groupid = ?)) "
+							. "GROUP BY ili.qsetid"
+						);
+						$libStm->execute(array($userid, $groupid));
+						while ($libRow = $libStm->fetch(PDO::FETCH_NUM)) {
+							$qlibmap[intval($libRow[0])] = intval($libRow[1]);
+						}
+					}
 
 					$alt=0;
 					$i=0;
@@ -889,84 +858,109 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 					$page_libstouse = array();
 					$page_libqids = array();
 					$page_useavgtimes = false;
-					while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
+					foreach ($searchRows as $line) {
 						if ($newonly && in_array($line['id'],$existingq)) {
 							continue;
 						}
 						if (isset($page_questionTable[$line['id']])) {
 							continue;
 						}
-						if (!isset($page_libqids[$line['libid']]) && isset($lnamesarr[$line['libid']])) {
-							$page_libstouse[] = $line['libid'];
-							$page_libqids[$line['libid']] = array();
+						$rowlibid = $fromQuestionSearch ? ($searchall == 1 ? ($qlibmap[$line['id']] ?? 0) : $line['libid']) : ($line['libid'] ?? 0);
+						if (!isset($page_libqids[$rowlibid]) && isset($lnamesarr[$rowlibid])) {
+							$page_libstouse[] = $rowlibid;
+							$page_libqids[$rowlibid] = array();
 						}
 
-						$page_libqids[$line['libid']][] = $line['id'];
+						$page_libqids[$rowlibid][] = $line['id'];
 
 						$i = $line['id'];
 						$page_questionTable[$i]['checkbox'] = "<input type=checkbox name='nchecked[]' value='" . Sanitize::onlyInt($line['id']) . "' id='qo$ln'>";
-						if ($line['broken'] > 0) {
-							$line['description'] = '('._('Reported Broken').') '.$line['description'];
+						$desc = $fromQuestionSearch ? $line['description'] : Sanitize::encodeStringForDisplay($line['description']);
+						if (!empty($line['broken'])) {
+							$desc = Sanitize::encodeStringForDisplay('('._('Reported Broken').') ') . $desc;
 						}
 						if (in_array($i,$existingq)) {
-							$page_questionTable[$i]['desc'] = '<span style="color: #999">'.filter(Sanitize::encodeStringForDisplay($line['description'])).'</span>';
-						} else if ($line['broken'] > 0) {
-							$page_questionTable[$i]['desc'] = '<span style="color: #f66"><i>'.filter(Sanitize::encodeStringForDisplay($line['description'])).'</i></span>';
+							$page_questionTable[$i]['desc'] = '<span style="color: #999">'.filter($desc).'</span>';
+						} else if (!empty($line['broken'])) {
+							$page_questionTable[$i]['desc'] = '<span style="color: #f66"><i>'.filter($desc).'</i></span>';
 						} else {
-							$page_questionTable[$i]['desc'] = filter(Sanitize::encodeStringForDisplay($line['description']));
+							$page_questionTable[$i]['desc'] = filter($desc);
 						}
 						$page_questionTable[$i]['preview'] = "<button type=\"button\" onClick=\"previewq('selq','qo$ln',".Sanitize::onlyInt($line['id']).",true,false)\">"._("Preview")."</button>";
 						$page_questionTable[$i]['type'] = $line['qtype'];
 						//avgtime, avgtimefirst, avgscorefirst, ndatapoints
 						//initial avgtime might be 0 if not populated
-						if ($line['meantimen'] > 100) {
+						if (!empty($line['meantimen']) && $line['meantimen'] > 100) {
 							$page_useavgtimes = true;
-							$page_questionTable[$i]['meantime'] = round($line['meantime']/60,1);
-							$page_questionTable[$i]['qdata'] = array($line['meanscore'],$line['meantime'],$line['meantimen']);
-						} 
+							if ($fromQuestionSearch) {
+								$page_questionTable[$i]['meantime'] = $line['meantime'];
+								$page_questionTable[$i]['qdata'] = array($line['meanscore'], $line['meantime'] * 60, $line['meantimen']);
+							} else {
+								$page_questionTable[$i]['meantime'] = round($line['meantime']/60,1);
+								$page_questionTable[$i]['qdata'] = array($line['meanscore'],$line['meantime'],$line['meantimen']);
+							}
+						}
 
-						$page_questionTable[$i]['broken'] = intval($line['broken']);
+						$page_questionTable[$i]['broken'] = intval($line['broken'] ?? 0);
 
 						if ($searchall==1) {
-							$page_questionTable[$i]['lib'] = "<a href=\"addquestions.php?cid=$cid&aid=$aid&listlib=".Sanitize::encodeUrlParam($line['libid'])."\">"._("List lib")."</a>";
+							if ($rowlibid > 0) {
+								$page_questionTable[$i]['lib'] = "<a href=\"addquestions.php?cid=$cid&aid=$aid&listlib=".Sanitize::encodeUrlParam($rowlibid)."\">"._("List lib")."</a>";
+							} else {
+								$page_questionTable[$i]['lib'] = '';
+							}
 						} else {
-							$page_questionTable[$i]['libitemid'] = Sanitize::encodeStringForDisplay($line['libitemid']);
-							$page_questionTable[$i]['junkflag'] = Sanitize::encodeStringForDisplay($line['junkflag']);
+							$page_questionTable[$i]['libitemid'] = Sanitize::encodeStringForDisplay($line['libitemid'] ?? 0);
+							$page_questionTable[$i]['junkflag'] = Sanitize::encodeStringForDisplay($line['junkflag'] ?? 0);
 						}
 						$page_questionTable[$i]['extref'] = '';
 						$page_questionTable[$i]['cap'] = 0;
-						if ($line['extref']!='') {
-							$extref = explode('~~',$line['extref']);
-							$hasvid = false;  $hasother = false; $hascap = false;
-							foreach ($extref as $v) {
-								if (substr($v,0,5)=="Video" || strpos($v,'youtube.com')!==false || strpos($v,'youtu.be')!==false) {
-									$hasvid = true;
-									if (strpos($v,'!!1')!==false) {
-										$page_questionTable[$i]['cap'] = 1;
-										$altcap = "Captioned ";
-									} else {
-										$altcap = "";
-									}
+						if ($fromQuestionSearch) {
+							$extrefval = intval($line['extrefval'] ?? 0);
+							if ($extrefval & 1) {
+								if ($extrefval & 2) {
+									$page_questionTable[$i]['cap'] = 1;
+									$altcap = "Captioned ";
 								} else {
-									$hasother = true;
+									$altcap = "";
 								}
-							}
-							if ($hasvid) {
 								$page_questionTable[$i]['extref'] .= "<img src=\"$staticroot/img/video_tiny.png\" alt=\"{$altcap}"._("Video")."\"/>";
 							}
-							if ($hasother) {
+							if ($extrefval & 4) {
 								$page_questionTable[$i]['extref'] .= "<img src=\"$staticroot/img/html_tiny.png\" alt=\""._("Help Resource")."\"/>";
 							}
+							if ($extrefval & 8) {
+								$page_questionTable[$i]['extref'] .= "<img src=\"$staticroot/img/assess_tiny.png\" alt=\""._("Written Example")."\"/>";
+							}
+						} else {
+							if (!empty($line['extref'])) {
+								$extref = explode('~~',$line['extref']);
+								$hasvid = false;  $hasother = false; $hascap = false;
+								foreach ($extref as $v) {
+									if (substr($v,0,5)=="Video" || strpos($v,'youtube.com')!==false || strpos($v,'youtu.be')!==false) {
+										$hasvid = true;
+										if (strpos($v,'!!1')!==false) {
+											$page_questionTable[$i]['cap'] = 1;
+											$altcap = "Captioned ";
+										} else {
+											$altcap = "";
+										}
+									} else {
+										$hasother = true;
+									}
+								}
+								if ($hasvid) {
+									$page_questionTable[$i]['extref'] .= "<img src=\"$staticroot/img/video_tiny.png\" alt=\"{$altcap}"._("Video")."\"/>";
+								}
+								if ($hasother) {
+									$page_questionTable[$i]['extref'] .= "<img src=\"$staticroot/img/html_tiny.png\" alt=\""._("Help Resource")."\"/>";
+								}
+							}
+							if (!empty($line['solution']) && (($line['solutionopts'] ?? 0)&2)==2) {
+								$page_questionTable[$i]['extref'] .= "<img src=\"$staticroot/img/assess_tiny.png\" alt=\""._("Written Example")."\"/>";
+							}
 						}
-						if ($line['solution']!='' && ($line['solutionopts']&2)==2) {
-							$page_questionTable[$i]['extref'] .= "<img src=\"$staticroot/img/assess_tiny.png\" alt=\""._("Written Example")."\"/>";
-						}
-						/*$query = "SELECT COUNT(id) FROM imas_questions WHERE questionsetid='{$line['id']}'";
-						$result2 = mysql_query($query) or die("Query failed : " . mysql_error());
-						$times = mysql_result($result2,0,0);
-						$page_questionTable[$i]['times'] = $times;
-						*/
-						$page_questionTable[$i]['times'] = 0;
+						$page_questionTable[$i]['times'] = $fromQuestionSearch ? intval($line['times'] ?? 0) : 0;
 
 						if ($line['ownerid']==$userid) {
 							if ($line['userights']==0) {
@@ -981,7 +975,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 						$page_questionTable[$i]['add'] = "<a href=\"$modquestion.php?qsetid=".Sanitize::onlyInt($line['id'])."&aid=$aid&cid=$cid\">"._("Add")."</a>";
 
-						if ($line['userights']>3 || ($line['userights']==3 && $line['groupid']==$groupid) || $line['ownerid']==$userid) {
+						if (($fromQuestionSearch && !empty($line['canedit']))
+							|| (!$fromQuestionSearch && ($line['userights']>3 || ($line['userights']==3 && ($line['groupid'] ?? -1)==$groupid) || $line['ownerid']==$userid))
+						) {
 							$page_questionTable[$i]['src'] = "<a href=\"moddataset.php?id=".Sanitize::onlyInt($line['id'])."&aid=$aid&cid=$cid&frompot=1\">"._("Edit")."</a>";
 						} else {
 							$page_questionTable[$i]['src'] = "<a href=\"moddataset.php?id=".Sanitize::onlyInt($line['id'])."&aid=$aid&cid=$cid\">"._("View Code")."</a>";
@@ -991,42 +987,46 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 						//$i++;
 						$ln++;
 
-					} //end while
+					} //end foreach
 
-					//pull question useage data
-					if (count($page_questionTable)>0) {
-						$allusedqids = implode(',', array_keys($page_questionTable));
-						$stm = $DBH->query("SELECT questionsetid,COUNT(id) FROM imas_questions WHERE questionsetid IN ($allusedqids) GROUP BY questionsetid");
-						while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-							$page_questionTable[$row[0]]['times'] = $row[1];
-						}
-					}
-
-
-					if ($searchall==1) { // consolidate all
-						uksort($page_questionTable, function($qA,$qB) use ($page_questionTable) {
-							if ($page_questionTable[$qA]['broken'] != $page_questionTable[$qB]['broken']) {
-								return $page_questionTable[$qA]['broken'] - $page_questionTable[$qB]['broken'];
-							} else {
-								return $qA - $qB;
-							}
-						});
-						$page_libstouse = array(0);
-						$page_libqids = array(0=>array_keys($page_questionTable));
+					if (count($page_questionTable) == 0) {
+						$noSearchResults = true;
 					} else {
-						//sort alpha sorted libraries
-						foreach ($page_libstouse as $libid) {
-							usort($page_libqids[$libid], function($qA,$qB) use ($libsortorder,$page_questionTable,$page_libqids,$libid) {
+						//pull question useage data (only needed for recommend query; searchQuestions already fetches times)
+						if (!$fromQuestionSearch) {
+							$allusedqids = implode(',', array_keys($page_questionTable));
+							$stm = $DBH->query("SELECT questionsetid,COUNT(id) FROM imas_questions WHERE questionsetid IN ($allusedqids) GROUP BY questionsetid");
+							while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+								$page_questionTable[$row[0]]['times'] = $row[1];
+							}
+						}
+
+
+						if ($searchall==1) { // consolidate all
+							uksort($page_questionTable, function($qA,$qB) use ($page_questionTable) {
 								if ($page_questionTable[$qA]['broken'] != $page_questionTable[$qB]['broken']) {
 									return $page_questionTable[$qA]['broken'] - $page_questionTable[$qB]['broken'];
-								} else if ($page_questionTable[$qA]['junkflag'] != $page_questionTable[$qB]['junkflag']) {
-									return $page_questionTable[$qA]['junkflag'] - $page_questionTable[$qB]['junkflag'];
-								} else if ($libsortorder[$libid]==1) {
-									return strnatcasecmp($page_questionTable[$qA]['desc'], $page_questionTable[$qB]['desc']);
 								} else {
 									return $qA - $qB;
 								}
 							});
+							$page_libstouse = array(0);
+							$page_libqids = array(0=>array_keys($page_questionTable));
+						} else {
+							//sort alpha sorted libraries
+							foreach ($page_libstouse as $libid) {
+								usort($page_libqids[$libid], function($qA,$qB) use ($libsortorder,$page_questionTable,$page_libqids,$libid) {
+									if ($page_questionTable[$qA]['broken'] != $page_questionTable[$qB]['broken']) {
+										return $page_questionTable[$qA]['broken'] - $page_questionTable[$qB]['broken'];
+									} else if ($page_questionTable[$qA]['junkflag'] != $page_questionTable[$qB]['junkflag']) {
+										return $page_questionTable[$qA]['junkflag'] - $page_questionTable[$qB]['junkflag'];
+									} else if ($libsortorder[$libid]==1) {
+										return strnatcasecmp($page_questionTable[$qA]['desc'], $page_questionTable[$qB]['desc']);
+									} else {
+										return $qA - $qB;
+									}
+								});
+							}
 						}
 					}
 
@@ -1359,6 +1359,8 @@ if ($overwriteBody==1) {
 <?php
 			if ($searchall==1 && trim($search)=='' && $searchmine==0) {
 				echo _("Must provide a search term when searching all libraries");
+			} elseif (!empty($searchError)) {
+				echo '<p class="noticetext">' . Sanitize::encodeStringForDisplay($searchError) . "</p>\n";
 			} elseif (isset($search)) {
 				if (!empty($noSearchResults)) {
 					echo "<p>",_("No Questions matched search"),"</p>\n";
