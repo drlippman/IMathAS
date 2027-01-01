@@ -162,6 +162,8 @@ function additem($itemtoadd,$item,$questions,$qset) {
 					}
 					$stm = $DBH->prepare($query);
 					$stm->execute($qarr);
+					require_once __DIR__ . '/../includes/qsearchsync.php';
+					qsearchSyncIds($DBH, $questions[$qid]['qsetid']);
 					if ($stm->rowCount()>0 && $hasimg==1) {
 						//not efficient, but sufficient :)
 						$stm = $DBH->prepare("DELETE FROM imas_qimages WHERE qsetid=:qsetid");
@@ -231,6 +233,8 @@ function additem($itemtoadd,$item,$questions,$qset) {
 					':solution'=>$qset['solution'][$n], ':solutionopts'=>$qset['solutionopts'][$n], ':extref'=>$qset['extref'][$n], ':license'=>$qset['license'][$n],
 					':ancestorauthors'=>$qset['ancestorauthors'][$n], ':otherattribution'=>$qset['otherattribution'][$n], ':hasimg'=>$hasimg, ':importuid'=>$importuid));
 				$questions[$qid]['qsetid'] = $DBH->lastInsertId();
+				require_once __DIR__ . '/../includes/qsearchsync.php';
+				qsearchSyncIds($DBH, $questions[$qid]['qsetid']);
 				if ($hasimg==1) {
 					$qimgs = explode("\n",$qset['qimgs'][$n]);
 					foreach($qimgs as $qimg) {

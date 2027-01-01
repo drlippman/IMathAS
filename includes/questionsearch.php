@@ -15,12 +15,12 @@
 function parseSearchString($str)
 {
     $out = array();
-    preg_match_all('/(author|type|uid|id|regex|used|avgtime|mine|intext|unused|private|public|res|order|lastmod|created|avgscore|isrand|isbroken|wronglib)(:|=)("[^"]+?"|\w+)/', $str, $matches, PREG_SET_ORDER);
+    preg_match_all('/(author|type|uid|id|regex|used|avgtime|mine|intext|unused|notext|private|public|res|order|lastmod|created|avgscore|isrand|isbroken|wronglib)(:|=)("[^"]+?"|\w+)/', $str, $matches, PREG_SET_ORDER);
     if (count($matches) > 0) {
         foreach ($matches as $match) {
             $out[$match[1]] = str_replace('"', '', $match[3]);
         }
-        $str = preg_replace('/(author|type|uid|id|regex|used|avgtime|mine|intext|unused|private|public|res|order|lastmod|created|avgscore|isrand|isbroken|wronglib)(:|=)("[^"]+?"|\w+)/', '', $str);
+        $str = preg_replace('/(author|type|uid|id|regex|used|avgtime|mine|intext|unused|notext|private|public|res|order|lastmod|created|avgscore|isrand|isbroken|wronglib)(:|=)("[^"]+?"|\w+)/', '', $str);
     }
 
     $out['terms'] = preg_split('/\s+|(?<=[a-zA-Z]{3})-(?=[a-zA-Z])|(?<=[a-zA-Z])-(?=[a-zA-Z]{3})/', trim($str));
@@ -74,9 +74,11 @@ function parseSearchString($str)
  *    getowner: boolean true to include owners name (def: false)
  *    isadmin: boolean  user is search as admin (def false)
  *    isgroupadmin: int  user is searching as group admin (pass group id)
+ *    includelastmod: boolean true to include lastmod date (def: false)
+ *    includetimesused: boolean false to skip imas_questions count query (def: true)
  * @param int  offset  offset when doing paginated results
  * @param int  max   maximum number of rows to return
- * @return PDOStatement executed PDOStatement
+ * @return array|string search results array or error message
  */
 function searchQuestions($search, $userid, $searchtype, $libs = array(), $options = array(), $offset = 0, $max = 200)
 {
@@ -84,10 +86,266 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
 
     $searchand = [];
     $searchvals = [];
+    $origterms = $search['terms'] ?? [];
     $stopwords = ['about','are','com','for','from','how','that','the','this','was','what','when','where','who','will','with','und','www'];
 
     if ($searchtype != 'all' && !is_array($libs)) {
         $libs = explode(',', $libs);
+    }
+
+    // Resolve accessible libraries (or assessments) before building search terms
+    // so we can gate FULLTEXT / intext by candidate size.
+    $libquery = '';
+    $lib2query = '';
+    $assessquery = '';
+    $libnames = [];
+    $libshortnames = [];
+    $sortorder = [];
+    $dolibbreadcrumbs = false;
+    $libsIncludesUnassigned = false;
+    $numNumberedLibs = 0;
+    $llist = '';
+    if ($searchtype == 'libs' && count($libs) > 0) {
+        $llist = implode(',', array_map('intval', $libs));
+        if ((float)($GLOBALS['CFG']['MySQL_ver'] ?? 0) >= 8) {
+            $dolibbreadcrumbs = true;
+            $query = "WITH RECURSIVE ancestors AS (
+            SELECT id, name, parent, 0 AS depth, id AS root_libid
+            FROM imas_libraries
+            WHERE id IN ($llist)
+
+            UNION ALL
+
+            -- Recursive case: walk up to parent
+            SELECT l.id, l.name, l.parent, a.depth + 1, a.root_libid
+            FROM imas_libraries l
+            INNER JOIN ancestors a ON l.id = a.parent
+            WHERE a.parent != 0
+            ),
+            breadcrumbs AS (
+            SELECT root_libid AS libid,
+                    GROUP_CONCAT(name ORDER BY depth DESC SEPARATOR ' > ') AS breadcrumb
+            FROM ancestors
+            GROUP BY root_libid
+            )
+            SELECT il.name, il.id, il.sortorder, b.breadcrumb
+            FROM imas_libraries AS il 
+            JOIN breadcrumbs b ON il.id = b.libid ";
+        } else {
+            $query = "SELECT il.name,il.id,il.sortorder FROM imas_libraries AS il ";
+        }
+        if (!empty($options['isgroupadmin'])) {
+            $query .= "JOIN imas_users ON imas_users.id=il.ownerid ";
+        }
+        $query .= "WHERE il.id IN ($llist) ";
+        $libqarr = [];
+        if (!empty($options['isadmin'])) {
+            // no additional conditions needed
+        } else if (!empty($options['isgroupadmin'])) {
+            $query .= "AND (imas_users.groupid=? OR il.userights>2 OR il.groupid=?)";
+            $libqarr = [$groupid,$groupid];
+        } else {
+            $query .= "AND ((il.ownerid=? OR il.userights>2) OR (il.userights>0 AND il.groupid=?))";
+            $libqarr = [$userid, $groupid];
+        }
+        $stm = $DBH->prepare($query);
+        $stm->execute($libqarr);
+        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+            $libnames[$row['id']] = Sanitize::encodeStringForDisplay($row['breadcrumb'] ?? $row['name']);
+            $sortorder[$row['name']] = $row['sortorder'];
+            if ($dolibbreadcrumbs) {
+                $libshortnames[$row['id']] = Sanitize::encodeStringForDisplay($row['name']);
+            }
+        }
+        $numNumberedLibs = count($libnames);
+        $llist = implode(',', array_map('intval', array_keys($libnames)));
+        if (in_array(0, $libs)) {
+            $libnames[0] = _('Unassigned');
+            $libsIncludesUnassigned = true;
+            if ($dolibbreadcrumbs) {
+                $libshortnames[0] = _('Unassigned');
+            }
+        }
+        if ($llist != '') {
+            $libquery = "ili.libid IN ($llist) AND ";
+            $lib2query = "ili2.libid IN ($llist) AND ";
+        } else if (!$libsIncludesUnassigned) {
+            return 'No accessible libraries selected';
+        }
+    } else if ($searchtype == 'libs') {
+        return 'No accessible libraries selected';
+    } else if ($searchtype == 'assess' && count($libs) == 0) {
+        return 'No assessments selected';
+    } else if ($searchtype == 'assess') {
+        $includetext = !empty($options['includetext']) && empty($search['notext']);
+        if ($includetext) {
+            $qonlykeys = ['id', 'author', 'type', 'regex', 'uid', 'avgtime', 'avgscore', 'lastmod', 'created', 'mine', 'res', 'isrand', 'isbroken', 'wronglib', 'private', 'public', 'intext'];
+            foreach ($qonlykeys as $qk) {
+                if (isset($search[$qk]) && $search[$qk] !== '') {
+                    $includetext = false;
+                    break;
+                }
+            }
+        }
+        $llist = implode(',', array_map('intval', $libs));
+        $stm = $DBH->prepare("SELECT id,name,itemorder,intro FROM imas_assessments WHERE id IN ($llist) AND (courseid=? OR courseid IN (SELECT courseid FROM imas_teachers WHERE userid=?))");
+        $stm->execute([$cid, $userid]);
+        $aidnames = [];
+        $qidmap = [];
+        $assesstextitems = [];
+        $aidhasqs = [];
+        $makeTextRow = function ($srcAid, $segIdx, $seq, $seg) use ($origterms) {
+            $rawtext = isset($seg['text']) && is_string($seg['text']) ? $seg['text'] : '';
+            $rawtitle = isset($seg['pagetitle']) && is_string($seg['pagetitle']) ? $seg['pagetitle'] : '';
+            $plainSearch = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($rawtitle . ' ' . $rawtext), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+            foreach ($origterms as $v) {
+                if ($v === '') { continue; }
+                if ($v[0] === '!') {
+                    $needle = substr($v, 1);
+                    if ($needle !== '' && stripos($plainSearch, $needle) !== false) {
+                        return null;
+                    }
+                } else {
+                    if (stripos($plainSearch, $v) === false) {
+                        return null;
+                    }
+                }
+            }
+            $snippet = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($rawtext), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+            if (mb_strlen($snippet) > 45) {
+                $snippet = mb_substr($snippet, 0, 42) . '...';
+            }
+            return [
+                'id' => 'text:' . $srcAid . ':' . $segIdx,
+                'rowtype' => 'text',
+                'aid' => $srcAid,
+                'textidx' => $segIdx,
+                'grp' => $srcAid,
+                'qn' => $seq,
+                'text' => Sanitize::outgoingHtml($rawtext),
+                'description' => Sanitize::encodeStringForDisplay($snippet),
+                'ispage' => !empty($seg['ispage']) ? 1 : 0,
+                'pagetitle' => Sanitize::encodeStringForDisplay($rawtitle),
+                'qtype' => 'text',
+                'ownershort' => '',
+                'times' => '',
+                'meantime' => '',
+                'meantimen' => 0,
+                'lastmod' => '',
+                'extrefval' => 0,
+                'mine' => 0,
+                'canedit' => 0,
+                'userights' => 2,
+                'isrand' => 1,
+                'broken' => 0,
+                'junkflag' => 0,
+                'libitemid' => 0
+            ];
+        };
+        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+            $srcAid = intval($row[0]);
+            $aidnames[$srcAid] = Sanitize::encodeStringForDisplay($row[1]);
+            $segsByBefore = [];
+            if ($includetext && $row[3] !== '') {
+                $introjson = json_decode($row[3], true);
+                if (is_array($introjson)) {
+                    for ($si = 0; $si < count($introjson); $si++) {
+                        if (is_array($introjson[$si]) && isset($introjson[$si]['displayBefore'])) {
+                            $db = intval($introjson[$si]['displayBefore']);
+                            $segsByBefore[$db][] = ['idx' => $si, 'seg' => $introjson[$si]];
+                        }
+                    }
+                }
+            }
+            $items = ($row[2] !== '') ? explode(',', $row[2]) : [];
+            $seq = 0;
+            $qncnt = 0;
+            foreach ($items as $item) {
+                if (isset($segsByBefore[$qncnt])) {
+                    foreach ($segsByBefore[$qncnt] as $entry) {
+                        $trow = $makeTextRow($srcAid, $entry['idx'], $seq++, $entry['seg']);
+                        if ($trow !== null) {
+                            $assesstextitems[] = $trow;
+                        }
+                    }
+                    unset($segsByBefore[$qncnt]);
+                }
+                if (strpos($item, '~') !== false) {
+                    $subs = explode('~', $item);
+                    if (strpos($subs[0], '|') !== false) {
+                        $grpparts = explode('|', array_shift($subs));
+                        $pickN = max(1, intval($grpparts[0]));
+                    } else {
+                        $pickN = 1;
+                    }
+                    foreach ($subs as $subqid) {
+                        $qidmap[$subqid] = array($srcAid, $seq++);
+                        $aidhasqs[$srcAid] = true;
+                    }
+                    $qncnt += $pickN;
+                } else if ($item !== '') {
+                    $qidmap[$item] = array($srcAid, $seq++);
+                    $aidhasqs[$srcAid] = true;
+                    $qncnt++;
+                }
+            }
+            if (count($segsByBefore) > 0) {
+                ksort($segsByBefore);
+                foreach ($segsByBefore as $entries) {
+                    foreach ($entries as $entry) {
+                        $trow = $makeTextRow($srcAid, $entry['idx'], $seq++, $entry['seg']);
+                        if ($trow !== null) {
+                            $assesstextitems[] = $trow;
+                        }
+                    }
+                }
+            }
+        }
+        $llist = implode(',', array_map('intval', array_keys($aidnames)));
+        $assessquery = "ia.id IN ($llist)";
+        if ($llist=='') {
+            return 'No assessments selected';
+        }
+    }
+
+    // Capped row-count gate: skip FULLTEXT when ownerid or selected libraries are small
+    // so MySQL drives from ownerid/libid instead of scanning the full FULLTEXT index.
+    $ownerFilterId = 0;
+    if (!empty($search['mine'])) {
+        $ownerFilterId = intval($userid);
+    } else if (!empty($search['author']) && ctype_digit($search['author'])) {
+        $ownerFilterId = intval($search['author']);
+    }
+    $effectiveOwnerId = $ownerFilterId;
+    if ($effectiveOwnerId === 0 && $searchtype == 'libs' && $libsIncludesUnassigned && $llist === ''
+        && empty($options['isadmin']) && empty($options['isgroupadmin'])
+    ) {
+        $effectiveOwnerId = intval($userid);
+    }
+
+    $useQsearchTable = !empty($GLOBALS['CFG']['GEN']['use_qsearch_table']);
+    $smallSubsetLimit = intval($GLOBALS['CFG']['GEN']['qsearch_small_subset_limit'] ?? 2000);
+    $smallSubset = false;
+    $smallLibSubset = false;
+    if ($searchtype != 'assess' && $smallSubsetLimit > 0) {
+        if ($effectiveOwnerId > 0) {
+            if ($useQsearchTable) {
+                $stm = $DBH->prepare("SELECT COUNT(*) FROM (SELECT 1 FROM imas_qsearch WHERE ownerid = ? LIMIT " . ($smallSubsetLimit + 1) . ") AS t");
+            } else {
+                $stm = $DBH->prepare("SELECT COUNT(*) FROM (SELECT 1 FROM imas_questionset WHERE ownerid = ? AND deleted = 0 LIMIT " . ($smallSubsetLimit + 1) . ") AS t");
+            }
+            $stm->execute([$effectiveOwnerId]);
+            if (intval($stm->fetchColumn()) <= $smallSubsetLimit) {
+                $smallSubset = true;
+            }
+        }
+        if (!$smallSubset && $searchtype == 'libs' && $llist !== '' && !$libsIncludesUnassigned) {
+            $stm = $DBH->query("SELECT COUNT(*) FROM (SELECT 1 FROM imas_library_items WHERE libid IN ($llist) AND deleted = 0 LIMIT " . ($smallSubsetLimit + 1) . ") AS t");
+            if (intval($stm->fetchColumn()) <= $smallSubsetLimit) {
+                $smallSubset = true;
+                $smallLibSubset = true;
+            }
+        }
     }
 
     if (!empty($search['type'])) {
@@ -123,20 +381,18 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
             if (isset($names[2]) && strlen($names[2])>2 && !in_array(strtolower($names[2]), $stopwords)) {
                 $authorbool[] = '+'.$names[2];
             }
-            if (count($authorbool)>0) {
+            if (count($authorbool)>0 && !$smallSubset) {
                 $searchand[] = 'MATCH(iq.author) AGAINST(? IN BOOLEAN MODE)';
                 $searchvals[] = implode(' ', $authorbool);
             }
         }
     }
     $searchintext = false;
-    if (!empty($search['intext']) && 
-        (!empty($search['mine']) || 
-            (!empty($search['author']) && ctype_digit($search['author']))
-        )
-    ) {
+    if (!empty($search['intext']) && ($ownerFilterId > 0 || $smallLibSubset)) {
         $searchintext = true;
     }
+    $useNarrow = ($useQsearchTable && !$searchintext && $searchtype != 'assess');
+    $baseTable = $useNarrow ? 'imas_qsearch' : 'imas_questionset';
     if (!empty($search['regex'])) {
         if ($searchintext) {
             $searchand[] = '(iq.control REGEXP ? OR iq.qtext REGEXP ?)';
@@ -147,8 +403,8 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
             $searchvals[] = $search['regex'];
         }
     }
+    $wholewords = array();
     if (!empty($search['terms'])) {
-        $wholewords = array();
         $haspos = false;
         foreach ($search['terms'] as $k => $v) {
             if ($v[0] != '!' && ctype_alnum($v) && strlen($v) > 2) {
@@ -156,9 +412,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
                 break;
             }
         }
-        if ($haspos && !$searchintext) {
-            // rolled back: didn't seem to help, maybe made it worse
-            //&& ($searchtype == 'all' || ($searchtype == 'libs' && count($libs)>5))
+        if ($haspos && !$searchintext && !$smallSubset) {
             foreach ($search['terms'] as $k => $v) {
                 $sgn = '+';
                 if ($v[0] == '!') {
@@ -255,17 +509,32 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
     }
     if (!empty($search['res'])) {
         $helps = explode(',', $search['res']);
-        if (in_array('help', $helps)) {
-            $searchand[] = 'LENGTH(iq.extref)>0';
-        }
-        if (in_array('cap', $helps)) {
-            $searchand[] = "iq.extref LIKE '%!!1%'";
-        }
-        if (in_array('soln', $helps)) {
-            $searchand[] = '(LENGTH(iq.solution) > 0 AND (iq.solutionopts&5)=5)';
-        }
-        if (in_array('WE', $helps)) {
-            $searchand[] = '(LENGTH(iq.solution) > 0 AND (iq.solutionopts&2)=2)';
+        if ($useNarrow) {
+            if (in_array('help', $helps)) {
+                $searchand[] = '(iq.resflags & 5) > 0';
+            }
+            if (in_array('cap', $helps)) {
+                $searchand[] = '(iq.resflags & 2) = 2';
+            }
+            if (in_array('soln', $helps)) {
+                $searchand[] = '(iq.resflags & 16) = 16';
+            }
+            if (in_array('WE', $helps)) {
+                $searchand[] = '(iq.resflags & 8) = 8';
+            }
+        } else {
+            if (in_array('help', $helps)) {
+                $searchand[] = 'LENGTH(iq.extref)>0';
+            }
+            if (in_array('cap', $helps)) {
+                $searchand[] = "iq.extref LIKE '%!!1%'";
+            }
+            if (in_array('soln', $helps)) {
+                $searchand[] = '(LENGTH(iq.solution) > 0 AND (iq.solutionopts&5)=5)';
+            }
+            if (in_array('WE', $helps)) {
+                $searchand[] = '(LENGTH(iq.solution) > 0 AND (iq.solutionopts&2)=2)';
+            }
         }
     }
     if (isset($search['isrand'])) {
@@ -275,134 +544,42 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $searchand[] = 'iq.broken=' . ($search['isbroken'] == '0' ? 0 : 1);
     }
     if (isset($search['wronglib'])) {
-        $searchand[] = 'ili.junkflag=' . ($search['wronglib'] == '0' ? 0 : 1);
+        $jf = ($search['wronglib'] == '0' ? 0 : 1);
+        if ($searchtype == 'all') {
+            $searchand[] = "EXISTS (SELECT 1 FROM imas_library_items AS ili_w WHERE ili_w.qsetid = iq.id AND ili_w.deleted = 0 AND ili_w.junkflag = $jf)";
+        } else {
+            $searchand[] = "ili.junkflag=$jf";
+        }
     }
     $searchquery = '';
     if (count($searchand) > 0) {
         $searchquery = '(' . implode(' AND ', $searchand) . ')';
     }
     // do this last, since this will be an OR with other stuff
-    // TODO: extend to allow searching for multiple IDs
-    $basicidsearch = false;
+    $idInts = [];
     if (isset($search['id'])) {
         $ids = explode(',', $search['id']);
         $idors = [];
         foreach ($ids as $id) {
             $idors[] = 'iq.id=?';
             $searchvals[] = $id;
+            $iv = intval(trim($id));
+            if ($iv > 0) {
+                $idInts[] = $iv;
+            }
         }
         $idsearch = implode(' OR ', $idors);
         if ($searchquery === '') {
             $searchquery = '(' . $idsearch . ')';
-            $basicidsearch = true;
         } else {
             $searchquery = '(' . $searchquery . ' OR ' . $idsearch . ')';
         }
     }
 
-    $libquery = '';
-    $lib2query = '';
-    $assessquery = '';
-    $libnames = [];
-    $libshortnames = [];
-    $dolibbreadcrumbs = false;
-    $libsIncludesUnassigned = false;
-    $numNumberedLibs = 0;
-    if ($searchtype == 'libs' && count($libs) > 0) {
-        $llist = implode(',', array_map('intval', $libs));
-        $sortorder = [];
-        if ($GLOBALS['CFG']['MySQL_ver'] ?? 0 >= 8) {
-            $dolibbreadcrumbs = true;
-            $query = "WITH RECURSIVE ancestors AS (
-            SELECT id, name, parent, 0 AS depth, id AS root_libid
-            FROM imas_libraries
-            WHERE id IN ($llist)
-
-            UNION ALL
-
-            -- Recursive case: walk up to parent
-            SELECT l.id, l.name, l.parent, a.depth + 1, a.root_libid
-            FROM imas_libraries l
-            INNER JOIN ancestors a ON l.id = a.parent
-            WHERE a.parent != 0
-            ),
-            breadcrumbs AS (
-            SELECT root_libid AS libid,
-                    GROUP_CONCAT(name ORDER BY depth DESC SEPARATOR ' > ') AS breadcrumb
-            FROM ancestors
-            GROUP BY root_libid
-            )
-            SELECT il.name, il.id, il.sortorder, b.breadcrumb
-            FROM imas_libraries AS il 
-            JOIN breadcrumbs b ON il.id = b.libid ";
-        } else {
-            $query = "SELECT il.name,il.id,il.sortorder FROM imas_libraries AS il ";
-        }
-        if (!empty($options['isgroupadmin'])) {
-            $query .= "JOIN imas_users ON imas_users.id=il.ownerid ";
-        }
-        $query .= "WHERE il.id IN ($llist) ";
-        $libqarr = [];
-        if (!empty($options['isadmin'])) {
-            // no additional conditions needed
-        } else if (!empty($options['isgroupadmin'])) {
-            $query .= "AND (imas_users.groupid=? OR il.userights>2 OR il.groupid=?)";
-            $libqarr = [$groupid,$groupid];
-        } else {
-            $query .= "AND ((il.ownerid=? OR il.userights>2) OR (il.userights>0 AND il.groupid=?))";
-            $libqarr = [$userid, $groupid];
-        }
-        $stm = $DBH->prepare($query);
-        $stm->execute($libqarr);
-        while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-            $libnames[$row['id']] = Sanitize::encodeStringForDisplay($row['breadcrumb'] ?? $row['name']);
-            $sortorder[$row['name']] = $row['sortorder'];
-            if ($dolibbreadcrumbs) {
-                $libshortnames[$row['id']] = Sanitize::encodeStringForDisplay($row['name']);
-            }
-        }
-        $numNumberedLibs = count($libnames);
-        $llist = implode(',', array_map('intval', array_keys($libnames)));
-        if (in_array(0, $libs)) {
-            $libnames[0] = _('Unassigned');
-            $libsIncludesUnassigned = true;
-            if ($dolibbreadcrumbs) {
-                $libshortnames[0] = _('Unassigned');
-            }
-        }
-        if ($llist != '') {
-            $libquery = "ili.libid IN ($llist) AND ";
-            $lib2query = "ili2.libid IN ($llist) AND ";
-        } else if (!$libsIncludesUnassigned) {
-            return 'No accessible libraries selected';
-        }
-    } else if ($searchtype == 'libs') {
-        return 'No accessible libraries selected';
-    } else if ($searchtype == 'assess' && count($libs) == 0) {
-        return 'No assessments selected';
-    } else if ($searchtype == 'assess') {
-        $llist = implode(',', array_map('intval', $libs));
-        $stm = $DBH->prepare("SELECT id,name,itemorder FROM imas_assessments WHERE id IN ($llist) AND (courseid=? OR courseid IN (SELECT courseid FROM imas_teachers WHERE userid=?))");
-        $stm->execute([$cid, $userid]);
-        $aidnames = [];
-        $qidmap = [];
-        while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-            $aidnames[$row[0]] = Sanitize::encodeStringForDisplay($row[1]);
-            $items = explode(',', str_replace('~', ',', $row[2]));
-            foreach ($items as $k => $v) {
-                $qidmap[$v] = array($row[0], $k);
-            }
-        }
-        $llist = implode(',', array_map('intval', array_keys($aidnames)));
-        $assessquery = "ia.id IN ($llist)";
-        if ($llist=='') {
-            return 'No assessments selected';
-        }
-    }
-
-    $rightsand = []; // for libid>0
-    $rightsand2 = []; // for libid=0
-    $searchvals2 = $searchvals;
+    $rightsand = []; // for libid>0 / all / assess
+    $rightsvals = [];
+    $rightsand2 = []; // for libid=0 (unassigned)
+    $rightsvals2 = [];
     $noprivate = isset($search['private']) && $search['private'] == 0;
     if ($noprivate) {
         $rightsand[] = 'iq.userights>0';
@@ -412,230 +589,349 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $rightsand[] = 'iq.userights=0';
         $rightsand2[] = 'iq.userights=0';
     }
+    $needUsersJoinInQ1 = false;
+    $idInSql = count($idInts) > 0 ? implode(',', array_unique($idInts)) : '';
     if (!empty($search['mine'])) {
         $rightsand[] = '(iq.ownerid=?)';
-        $searchvals[] = $userid;
+        $rightsvals[] = $userid;
         $rightsand2[] = '(iq.ownerid=?)';
-        $searchvals2[] = $userid;
+        $rightsvals2[] = $userid;
+        if ($searchtype == 'all') {
+            $rightsand[] = 'EXISTS (SELECT 1 FROM imas_library_items AS ili_e WHERE ili_e.qsetid = iq.id AND ili_e.deleted = 0)';
+        }
     } else {
         if (!empty($options['isadmin'])) {
-            // no additional restrictions
+            if ($searchtype == 'all') {
+                $rightsand[] = 'EXISTS (SELECT 1 FROM imas_library_items AS ili_e WHERE ili_e.qsetid = iq.id AND ili_e.deleted = 0)';
+            }
         } else if (!empty($options['isgroupadmin'])) {
+            $needUsersJoinInQ1 = ($searchtype != 'assess');
             $admingroupid = $options['isgroupadmin'];
             if (!$noprivate && $searchtype != 'assess') {
                 $rightsand[] = '(imas_users.groupid=? OR iq.userights>0)';
-                $searchvals[] = $admingroupid;
+                $rightsvals[] = $admingroupid;
                 // groupid limit for unassigned is handled by separate query; only need here if no libquery
                 if ($libquery == '') {
                     $rightsand2[] = '(imas_users.groupid=? OR iq.userights>0)';
-                    $searchvals2[] = $admingroupid;
+                    $rightsvals2[] = $admingroupid;
                 }
             }
-            if ($searchtype != 'assess' && isset($search['id'])) {
-                // no unassigned is handled by libquery; only need here if no libquery
-                if ($libquery == '') {
-                    $rightsand[] = '(ili.libid > 0 OR imas_users.groupid=? OR iq.id=?)';
-                    $searchvals[] = $admingroupid;
-                    $searchvals[] = $search['id'];
+            if ($searchtype == 'all') {
+                if ($idInSql !== '') {
+                    $rightsand[] = "EXISTS (SELECT 1 FROM imas_library_items AS ili_e WHERE ili_e.qsetid = iq.id AND ili_e.deleted = 0 AND (ili_e.libid > 0 OR imas_users.groupid = ? OR iq.id IN ($idInSql)))";
+                } else {
+                    $rightsand[] = 'EXISTS (SELECT 1 FROM imas_library_items AS ili_e WHERE ili_e.qsetid = iq.id AND ili_e.deleted = 0 AND (ili_e.libid > 0 OR imas_users.groupid = ?))';
                 }
-                $rightsand2[] = '(imas_users.groupid=? OR iq.id=?)';
-                $searchvals2[] = $admingroupid;
-                $searchvals2[] = $search['id'];
-            } else if ($searchtype != 'assess') {
-                // no unassigned is handled by libquery; only need here if no libquery
-                if ($libquery == '') {
-                    $rightsand[] = '(ili.libid > 0 OR imas_users.groupid=?)';
-                    $searchvals[] = $admingroupid;
+                $rightsvals[] = $admingroupid;
+            } else if ($searchtype == 'libs') {
+                if ($idInSql !== '') {
+                    $rightsand2[] = "(imas_users.groupid=? OR iq.id IN ($idInSql))";
+                } else {
+                    $rightsand2[] = '(imas_users.groupid=?)';
                 }
-                $rightsand2[] = '(imas_users.groupid=?)';
-                $searchvals2[] = $admingroupid;
+                $rightsvals2[] = $admingroupid;
             }
         } else {
             if (!$noprivate && $searchtype != 'assess') {
                 $rightsand[] = '(iq.ownerid=? OR iq.userights>0)';
-                $searchvals[] = $userid;
+                $rightsvals[] = $userid;
                 $rightsand2[] = '(iq.ownerid=? OR iq.userights>0)';
-                $searchvals2[] = $userid;
+                $rightsvals2[] = $userid;
             }
-            if ($searchtype != 'assess' && isset($search['id'])) {
-                // no unassigned is handled by libquery; only need here if no libquery
-                if ($libquery == '') {
-                    $rightsand[] = '(ili.libid > 0 OR iq.ownerid=? OR iq.id=?)';
-                    $searchvals[] = $userid;
-                    $searchvals[] = $search['id'];
+            if ($searchtype == 'all') {
+                if ($idInSql !== '') {
+                    $rightsand[] = "EXISTS (SELECT 1 FROM imas_library_items AS ili_e WHERE ili_e.qsetid = iq.id AND ili_e.deleted = 0 AND (ili_e.libid > 0 OR iq.ownerid = ? OR iq.id IN ($idInSql)))";
+                } else {
+                    $rightsand[] = 'EXISTS (SELECT 1 FROM imas_library_items AS ili_e WHERE ili_e.qsetid = iq.id AND ili_e.deleted = 0 AND (ili_e.libid > 0 OR iq.ownerid = ?))';
                 }
-                $rightsand2[] = '(iq.ownerid=? OR iq.id=?)';
-                $searchvals2[] = $userid;
-                $searchvals2[] = $search['id'];
-            } else if ($searchtype != 'assess') {
-                // no unassigned is handled by libquery; only need here if no libquery
-                if ($libquery == '') {
-                    $rightsand[] = '(ili.libid > 0 OR iq.ownerid=?)';
-                    $searchvals[] = $userid;
+                $rightsvals[] = $userid;
+            } else if ($searchtype == 'libs') {
+                if ($idInSql !== '') {
+                    $rightsand2[] = "(iq.ownerid=? OR iq.id IN ($idInSql))";
+                } else {
+                    $rightsand2[] = '(iq.ownerid=?)';
                 }
-                $rightsand2[] = '(iq.ownerid=?)';
-                $searchvals2[] = $userid;
+                $rightsvals2[] = $userid;
             }
         }
     }
-    if (count($rightsand) > 0) {
-        $rightsquery = '(' . implode(' AND ', $rightsand) . ')';
-    } else {
-        $rightsquery = '';
-    }
-    if (count($rightsand2) > 0) {
-        $rightsquery2 = '(' . implode(' AND ', $rightsand2) . ')';
-    } else {
-        $rightsquery2 = '';
-    }
+    $rightsquery = (count($rightsand) > 0) ? '(' . implode(' AND ', $rightsand) . ')' : '';
+    $rightsquery2 = (count($rightsand2) > 0) ? '(' . implode(' AND ', $rightsand2) . ')' : '';
 
-    if ($searchtype == 'all' && empty($wholewords) && !$searchintext && !empty($search['terms']) && empty($search['mine'])) {
+    if ($searchtype == 'all' && empty($wholewords) && !$searchintext && !empty($search['terms']) && $ownerFilterId === 0) {
         return _('Cannot search all libraries without at least one 3+ letter word in the search terms');
     }
     if ($searchtype == 'all' && $searchquery === '') {
         return 'Cannot search all libraries without a search term';
     }
 
-    $query = '(';
-    $piecesUsed = 0;
-    // library and unassigned searches are separated for efficiency;
-    // the self-join used for libraries is very inefficient for unassigned, and
-    // unassigned is never in another library
-    if ($searchtype == 'assess' || $searchtype == 'all' || ($searchtype == 'libs' && $libquery != '')) {
-        $query .= 'SELECT iq.id, iq.description, iq.userights, iq.qtype, iq.extref,';
+    $orderNewest = (!empty($search['order']) && $search['order'] == 'newest');
+    $maxInt = (!empty($max) && intval($max) > 0) ? intval($max) : 0;
+    $offsetInt = (!empty($offset) && intval($offset) > 0 && $offset < 1000000000) ? intval($offset) : 0;
+    $branchLimit = ($maxInt > 0) ? ($offsetInt + $maxInt) : 0;
+
+    $skipFedClause = '';
+    if (!empty($options['skipfederated'])) {
+        $skipFedClause = 'NOT EXISTS (SELECT 1 FROM imas_library_items AS ili_f '
+            . 'JOIN imas_libraries AS il_f ON ili_f.libid = il_f.id AND il_f.deleted = 0 '
+            . 'WHERE ili_f.qsetid = iq.id AND ili_f.deleted = 0 AND il_f.federationlevel > 0)';
+    }
+    $existingNotIn = '';
+    if (!empty($options['existing']) && !empty($search['unused'])) {
+        $existingq = implode(',', array_map('intval', $options['existing']));
+        if ($existingq !== '') {
+            $existingNotIn = "iq.id NOT IN ($existingq)";
+        }
+    }
+
+    $res = [];
+    $qsids = [];
+
+    if ($searchtype == 'assess') {
+        $query = 'SELECT iq.id, iq.description, iq.userights, iq.qtype, iq.extref,';
         $query .= 'iq.ownerid, iq.meantime, iq.vartime, iq.meanscore,iq.meantimen,iq.isrand,
         imas_users.LastName, imas_users.FirstName, imas_users.groupid,
-        LENGTH(iq.solution) AS hassolution,iq.solutionopts,iq.broken';
-        if ($searchtype == 'assess') {
-            $query .= ',iaq.id AS qid, ia.id AS aid ';
-        } else {
-            $query .= ',ili.libid, ili.junkflag, ili.id AS libitemid ';
-        }
-        if ((!empty($search['order']) && $search['order']=='newest') || !empty($options['includelastmod'])) {
+        LENGTH(iq.solution) AS hassolution,iq.solutionopts,iq.broken,
+        iaq.id AS qid, ia.id AS aid ';
+        if ($orderNewest || !empty($options['includelastmod'])) {
             $query .= ',iq.lastmoddate ';
         }
         $query .= 'FROM imas_questionset AS iq ';
         $query .= 'JOIN imas_users ON iq.ownerid=imas_users.id ';
-        if ($searchtype == 'assess') {
-            $query .= 'JOIN imas_questions AS iaq ON iaq.questionsetid=iq.id
-            JOIN imas_assessments AS ia ON iaq.assessmentid = ia.id ';
-        } else {
-            $query .= 'JOIN imas_library_items AS ili ON ' . $libquery . ' ili.qsetid=iq.id AND ili.deleted=0 ';
-            if ($searchtype == 'all' || ($searchtype == 'libs' && $numNumberedLibs > 1)) {
-                $query .= 'LEFT JOIN imas_library_items AS ili2 ON ' . $lib2query . ' ili2.qsetid=iq.id AND ili2.deleted=0 AND ili2.id < ili.id ';
-            }
-        }
-        
-        // begin WHERE
+        $query .= 'JOIN imas_questions AS iaq ON iaq.questionsetid=iq.id
+        JOIN imas_assessments AS ia ON iaq.assessmentid = ia.id ';
         $query .= 'WHERE iq.deleted=0 ';
-        // TODO: Add group BY iq.id to eliminate duplicates from multiple libraries
         if (!empty($options['hidereplaceby'])) {
             $query .= ' AND iq.replaceby=0';
         }
-
-        // NOTE: replaced string solution with int hassolution (=0 means no solution)
-
         if ($searchquery !== '') {
             $query .= ' AND ' . $searchquery;
         }
-        if (!empty($options['skipfederated'])) {
-            $query .= ' AND iq.id NOT IN (SELECT iq.id FROM imas_questionset
-        AS iq JOIN imas_library_items as ili on ili.qsetid=iq.id AND ili.deleted=0
-        JOIN imas_libraries AS il ON ili.libid=il.id AND il.deleted=0 WHERE
-        il.federationlevel>0)';
+        if ($skipFedClause !== '') {
+            $query .= ' AND ' . $skipFedClause;
         }
-        if (!empty($options['existing']) && !empty($search['unused'])) {
-            $existingq = implode(',', array_map('intval', $options['existing']));
-            $query .= " AND iq.id NOT IN ($existingq)";
+        if ($existingNotIn !== '') {
+            $query .= ' AND ' . $existingNotIn;
         }
-        if ($searchtype == 'assess') {
-            $query .= ' AND ' . $assessquery;
-        } else if ($searchtype == 'all' || ($searchtype == 'libs' && $numNumberedLibs > 1)) {
-            $query .= ' AND ili2.id IS NULL ';
-        }
-
+        $query .= ' AND ' . $assessquery;
         if ($rightsquery !== '') {
             $query .= ' AND ' . $rightsquery;
         }
-        if ($libsIncludesUnassigned) {
-            $query .= ' UNION ALL ';
-        }
-        $piecesUsed += 1;
-    }
-    if ($libsIncludesUnassigned) {
-        // libs search - search separately for unassigned
-        $query .= 'SELECT iq.id, iq.description, iq.userights, iq.qtype, iq.extref,';
-        $query .= 'iq.ownerid, iq.meantime,iq.vartime, iq.meanscore,iq.meantimen,iq.isrand,
-        imas_users.LastName, imas_users.FirstName, imas_users.groupid,
-        LENGTH(iq.solution) AS hassolution,iq.solutionopts,iq.broken';
-        $query .= ',ili.libid, ili.junkflag, ili.id AS libitemid ';
-        if ((!empty($search['order']) && $search['order']=='newest') || !empty($options['includelastmod'])) {
-            $query .= ',iq.lastmoddate ';
-        }
-        $query .= 'FROM imas_questionset AS iq ';
-        $query .= 'JOIN imas_users ON iq.ownerid=imas_users.id ';
-        $query .= 'JOIN imas_library_items AS ili ON ili.libid=0 AND ili.qsetid=iq.id AND ili.deleted=0 ';
-        
-        // begin WHERE
-        $query .= 'WHERE iq.deleted=0 ';
-        // TODO: Add group BY iq.id to eliminate duplicates from multiple libraries
-        if (!empty($options['hidereplaceby'])) {
-            $query .= ' AND iq.replaceby=0';
-        }
-
-        // NOTE: replaced string solution with int hassolution (=0 means no solution)
-
-        if ($searchquery !== '') {
-            $query .= ' AND ' . $searchquery;
-        }
-
-        if (!empty($options['existing']) && !empty($search['unused'])) {
-            $existingq = implode(',', array_map('intval', $options['existing']));
-            $query .= " AND iq.id NOT IN ($existingq)";
-        }
-  
-        if ($rightsquery2 !== '') {
-            $query .= ' AND ' . $rightsquery2;
-        }
-        $piecesUsed += 2;
-    }
-    $query .= ')';
-    
-    
-    if ($searchtype == 'assess') {
         $query .= ' ORDER BY aid ';
-    } else {
-        if (!empty($search['order']) && $search['order']=='newest') {
-            if ($searchtype == 'libs') {
-                $query .= ' ORDER BY libid,iq.lastmoddate DESC ';
-            } else {
-                $query .= ' ORDER BY iq.lastmoddate DESC ';
+        if ($maxInt > 0) {
+            $query .= ' LIMIT ' . $maxInt;
+            if ($offsetInt > 0) {
+                $query .= ' OFFSET ' . $offsetInt;
             }
-        } else if ($searchtype == 'libs' && count($libs) > 1) {
-            $query .= ' ORDER BY libid '; // , iq.id
-        } else {
-            // removed so we don't have to find all records and do filesort
-            //$query .= ' ORDER BY iq.id ';
         }
-    }
-    if (!empty($max) && intval($max) > 0) {
-        $query .= ' LIMIT ' . intval($max);
-        if (!empty($offset) && intval($offset) > 0 && $offset < 1000000000) {
-            $query .= ' OFFSET ' . intval($offset);
+        $stm = $DBH->prepare($query);
+        $stm->execute(array_merge($searchvals, $rightsvals));
+        $rows = $stm->fetchAll(PDO::FETCH_ASSOC);
+    } else {
+        // 2-step search for 'all' and 'libs':
+        // Query 1 fetches only IDs (+ libid/libitemid for 'libs') so qdli stays covering,
+        // imas_users isn't joined before LIMIT, and off-page extref/solution aren't read for discarded rows.
+        $hasBranch1 = ($searchtype == 'all' || ($searchtype == 'libs' && $libquery != ''));
+        $hasBranch2 = $libsIncludesUnassigned;
+        $isUnion = ($hasBranch1 && $hasBranch2);
+
+        $branches = [];
+        $execParams = [];
+
+        if ($hasBranch1) {
+            $sel = ($searchtype == 'all') ? 'SELECT iq.id' : 'SELECT iq.id, ili.libid, ili.id AS libitemid';
+            if ($isUnion && $orderNewest) {
+                $sel .= ', iq.lastmoddate';
+            }
+            $sql = $sel . " FROM {$baseTable} AS iq ";
+            if ($needUsersJoinInQ1) {
+                $sql .= 'JOIN imas_users ON iq.ownerid=imas_users.id ';
+            }
+            if ($searchtype == 'libs') {
+                $sql .= 'JOIN imas_library_items AS ili ON ' . $libquery . ' ili.qsetid=iq.id AND ili.deleted=0 ';
+                if ($numNumberedLibs > 1) {
+                    $sql .= 'LEFT JOIN imas_library_items AS ili2 ON ' . $lib2query . ' ili2.qsetid=iq.id AND ili2.deleted=0 AND ili2.id < ili.id ';
+                }
+            }
+            $where = [];
+            if (!$useNarrow) {
+                $where[] = 'iq.deleted=0';
+            }
+            if (!empty($options['hidereplaceby'])) {
+                $where[] = 'iq.replaceby=0';
+            }
+            if ($searchquery !== '') {
+                $where[] = $searchquery;
+            }
+            if ($skipFedClause !== '') {
+                $where[] = $skipFedClause;
+            }
+            if ($existingNotIn !== '') {
+                $where[] = $existingNotIn;
+            }
+            if ($searchtype == 'libs' && $numNumberedLibs > 1) {
+                $where[] = 'ili2.id IS NULL';
+            }
+            if ($rightsquery !== '') {
+                $where[] = $rightsquery;
+            }
+            if (count($where) > 0) {
+                $sql .= 'WHERE ' . implode(' AND ', $where);
+            }
+            if ($isUnion) {
+                $sql .= $orderNewest ? ' ORDER BY ili.libid, iq.lastmoddate DESC' : ' ORDER BY ili.libid';
+                if ($branchLimit > 0) {
+                    $sql .= ' LIMIT ' . $branchLimit;
+                }
+                $branches[] = '(' . $sql . ')';
+            } else {
+                if ($orderNewest) {
+                    $sql .= ($searchtype == 'libs') ? ' ORDER BY ili.libid, iq.lastmoddate DESC' : ' ORDER BY iq.lastmoddate DESC';
+                } else if ($searchtype == 'libs' && count($libs) > 1) {
+                    $sql .= ' ORDER BY ili.libid';
+                }
+                if ($maxInt > 0) {
+                    $sql .= ' LIMIT ' . $maxInt;
+                    if ($offsetInt > 0) {
+                        $sql .= ' OFFSET ' . $offsetInt;
+                    }
+                }
+                $branches[] = $sql;
+            }
+            $execParams = array_merge($execParams, $searchvals, $rightsvals);
+        }
+
+        if ($hasBranch2) {
+            // libs search - search separately for unassigned
+            $sel = 'SELECT iq.id, ili.libid, ili.id AS libitemid';
+            if ($isUnion && $orderNewest) {
+                $sel .= ', iq.lastmoddate';
+            }
+            $sql = $sel . " FROM {$baseTable} AS iq ";
+            if ($needUsersJoinInQ1) {
+                $sql .= 'JOIN imas_users ON iq.ownerid=imas_users.id ';
+            }
+            $sql .= 'JOIN imas_library_items AS ili ON ili.libid=0 AND ili.qsetid=iq.id AND ili.deleted=0 ';
+            $where = [];
+            if (!$useNarrow) {
+                $where[] = 'iq.deleted=0';
+            }
+            if (!empty($options['hidereplaceby'])) {
+                $where[] = 'iq.replaceby=0';
+            }
+            if ($searchquery !== '') {
+                $where[] = $searchquery;
+            }
+            if ($existingNotIn !== '') {
+                $where[] = $existingNotIn;
+            }
+            if ($rightsquery2 !== '') {
+                $where[] = $rightsquery2;
+            }
+            if (count($where) > 0) {
+                $sql .= 'WHERE ' . implode(' AND ', $where);
+            }
+            if ($isUnion) {
+                $sql .= $orderNewest ? ' ORDER BY ili.libid, iq.lastmoddate DESC' : ' ORDER BY ili.libid';
+                if ($branchLimit > 0) {
+                    $sql .= ' LIMIT ' . $branchLimit;
+                }
+                $branches[] = '(' . $sql . ')';
+            } else {
+                if ($orderNewest) {
+                    $sql .= ' ORDER BY iq.lastmoddate DESC';
+                }
+                if ($maxInt > 0) {
+                    $sql .= ' LIMIT ' . $maxInt;
+                    if ($offsetInt > 0) {
+                        $sql .= ' OFFSET ' . $offsetInt;
+                    }
+                }
+                $branches[] = $sql;
+            }
+            $execParams = array_merge($execParams, $searchvals, $rightsvals2);
+        }
+
+        if ($isUnion) {
+            $query = implode(' UNION ALL ', $branches);
+            $query .= $orderNewest ? ' ORDER BY libid, lastmoddate DESC' : ' ORDER BY libid';
+            if ($maxInt > 0) {
+                $query .= ' LIMIT ' . $maxInt;
+                if ($offsetInt > 0) {
+                    $query .= ' OFFSET ' . $offsetInt;
+                }
+            }
+        } else {
+            $query = $branches[0];
+        }
+
+        $stm = $DBH->prepare($query);
+        $stm->execute($execParams);
+        $hits = $stm->fetchAll(PDO::FETCH_ASSOC);
+
+        // Query 2: Hydrate matched rows by PK (+ imas_users + junkflag for 'libs')
+        $rows = [];
+        if (count($hits) > 0) {
+            $hitIds = [];
+            $hitLibItemIds = [];
+            foreach ($hits as $h) {
+                $hitIds[] = intval($h['id']);
+                if ($searchtype == 'libs' && !empty($h['libitemid'])) {
+                    $hitLibItemIds[] = intval($h['libitemid']);
+                }
+            }
+            $uniqueIdsSql = implode(',', array_unique($hitIds));
+            if ($useNarrow) {
+                $hydSql = 'SELECT iq.id, iq.description, iq.userights, iq.qtype, iq.resflags, '
+                    . 'iq.ownerid, iq.meantime, iq.vartime, iq.meanscore, iq.meantimen, iq.isrand, '
+                    . 'imas_users.LastName, imas_users.FirstName, imas_users.groupid, iq.broken';
+            } else {
+                $hydSql = 'SELECT iq.id, iq.description, iq.userights, iq.qtype, iq.extref, '
+                    . 'iq.ownerid, iq.meantime, iq.vartime, iq.meanscore, iq.meantimen, iq.isrand, '
+                    . 'imas_users.LastName, imas_users.FirstName, imas_users.groupid, '
+                    . 'LENGTH(iq.solution) AS hassolution, iq.solutionopts, iq.broken';
+            }
+            if ($orderNewest || !empty($options['includelastmod'])) {
+                $hydSql .= ', iq.lastmoddate';
+            }
+            $hydSql .= " FROM {$baseTable} AS iq JOIN imas_users ON iq.ownerid=imas_users.id WHERE iq.id IN ($uniqueIdsSql)";
+            $byId = [];
+            $hydStm = $DBH->query($hydSql);
+            while ($r = $hydStm->fetch(PDO::FETCH_ASSOC)) {
+                $byId[intval($r['id'])] = $r;
+            }
+
+            $junkByLibItem = [];
+            if ($searchtype == 'libs' && count($hitLibItemIds) > 0) {
+                $libItemSql = implode(',', array_unique($hitLibItemIds));
+                $jfStm = $DBH->query("SELECT id, junkflag FROM imas_library_items WHERE id IN ($libItemSql)");
+                while ($jfRow = $jfStm->fetch(PDO::FETCH_NUM)) {
+                    $junkByLibItem[intval($jfRow[0])] = intval($jfRow[1]);
+                }
+            }
+
+            foreach ($hits as $h) {
+                $qid = intval($h['id']);
+                if (!isset($byId[$qid])) {
+                    continue;
+                }
+                $r = $byId[$qid];
+                if ($searchtype == 'libs') {
+                    $liid = intval($h['libitemid']);
+                    $r['libid'] = $h['libid'];
+                    $r['libitemid'] = $liid;
+                    $r['junkflag'] = $junkByLibItem[$liid] ?? 0;
+                } else {
+                    $r['libid'] = 0;
+                    $r['libitemid'] = 0;
+                    $r['junkflag'] = 0;
+                }
+                $rows[] = $r;
+            }
         }
     }
 
-    $stm = $DBH->prepare($query);
-    if ($piecesUsed == 3) {
-        $stm->execute(array_merge($searchvals, $searchvals2));
-    } else if ($piecesUsed == 2) {
-        $stm->execute($searchvals2);
-    } else {
-        $stm->execute($searchvals);
-    }
-    $res = [];
-    $qsids = [];
-    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+    foreach ($rows as $row) {
         $row['description'] = Sanitize::encodeStringForDisplay($row['description']);
         if (!empty($options['getowner'])) {
             $row['ownername'] = Sanitize::encodeStringForDisplay($row['LastName'].', '.$row['FirstName']);
@@ -643,28 +939,33 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $row['ownershort'] = Sanitize::encodeStringForDisplay($row['LastName'].','.substr($row['FirstName'],0,1));
         unset($row['LastName']);
         unset($row['FirstName']);
-        $row['extrefval'] = 0;
-        if ($row['extref']!='') {
-            $extref = explode('~~',$row['extref']);
-            $hasvid = false;  $hasother = false; $hascap = false;
-            foreach ($extref as $v) {
-                if (substr($v,0,5)=="video" || strpos($v,'youtube.com')!==false || strpos($v,'youtu.be')!==false) {
-                    $row['extrefval'] |= 1; // has video
-                    if (strpos($v,'!!1')!==false) {
-                        $row['extrefval'] |= 2; // video captioned
-                    } 
-                } else {
-                    $row['extrefval'] |= 4; // has other extref
+        if ($useNarrow) {
+            $row['extrefval'] = intval($row['resflags']) & 15;
+            unset($row['resflags']);
+        } else {
+            $row['extrefval'] = 0;
+            if ($row['extref']!='') {
+                $extref = explode('~~',$row['extref']);
+                $hasvid = false;  $hasother = false; $hascap = false;
+                foreach ($extref as $v) {
+                    if (substr($v,0,5)=="video" || strpos($v,'youtube.com')!==false || strpos($v,'youtu.be')!==false) {
+                        $row['extrefval'] |= 1; // has video
+                        if (strpos($v,'!!1')!==false) {
+                            $row['extrefval'] |= 2; // video captioned
+                        } 
+                    } else {
+                        $row['extrefval'] |= 4; // has other extref
+                    }
                 }
             }
+            if ($row['hassolution']>0 && ($row['solutionopts']&2)==2) {
+                $row['extrefval'] |= 8; // has written example
+            }
+            // don't need to send these to frontend
+            unset($row['extref']);
+            unset($row['solutionopts']);
+            unset($row['hassolution']);
         }
-        if ($row['hassolution']>0 && ($row['solutionopts']&2)==2) {
-            $row['extrefval'] |= 8; // has written example
-        }
-        // don't need to send these to frontend
-        unset($row['extref']);
-        unset($row['solutionopts']);
-        unset($row['hassolution']);
         $row['meantime'] = round($row['meantime']/60,1);
         $row['meanscore'] = round($row['meanscore']);
         $row['sdtime'] = round(sqrt($row['vartime']) / 60, 2);
@@ -684,7 +985,8 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
     }
 
     // pull timesused
-    if (count($qsids)>0) {
+    $doTimesUsed = !isset($options['includetimesused']) || !empty($options['includetimesused']);
+    if ($doTimesUsed && count($qsids)>0) {
         $allusedqids = implode(',', array_unique($qsids));
         $stm = $DBH->query("SELECT questionsetid,COUNT(id) FROM imas_questions WHERE questionsetid IN ($allusedqids) GROUP BY questionsetid");
         $timesused = [];
@@ -693,6 +995,10 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         }
         foreach ($res as $k=>$v) {
             $res[$k]['times'] = !empty($timesused[$v['id']]) ? $timesused[$v['id']] : 0;
+        }
+    } else {
+        foreach ($res as $k=>$v) {
+            $res[$k]['times'] = 0;
         }
     }
 
@@ -708,13 +1014,47 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
             $res[$k]['grp'] = $qidmap[$v['qid']][0];
             $res[$k]['qn'] = $qidmap[$v['qid']][1];
         }
+        if (!empty($includetext) && !empty($assesstextitems)) {
+            if ($offset == 0 && $rawcount < $max) {
+                $res = array_merge($res, $assesstextitems);
+            } else {
+                $aidRange = [];
+                $firstAid = null;
+                $lastAid = null;
+                foreach ($res as $v) {
+                    $g = $v['grp'];
+                    if ($firstAid === null) { $firstAid = $g; }
+                    $lastAid = $g;
+                    if (!isset($aidRange[$g])) {
+                        $aidRange[$g] = [$v['qn'], $v['qn']];
+                    } else {
+                        if ($v['qn'] < $aidRange[$g][0]) { $aidRange[$g][0] = $v['qn']; }
+                        if ($v['qn'] > $aidRange[$g][1]) { $aidRange[$g][1] = $v['qn']; }
+                    }
+                }
+                foreach ($assesstextitems as $trow) {
+                    $g = $trow['grp'];
+                    if (!isset($aidhasqs[$g])) {
+                        if ($offset == 0) {
+                            $res[] = $trow;
+                        }
+                    } else if (isset($aidRange[$g])) {
+                        $minQn = ($offset == 0 || $g !== $firstAid) ? -1 : $aidRange[$g][0];
+                        $maxQn = ($rawcount < $max || $g !== $lastAid) ? PHP_INT_MAX : $aidRange[$g][1];
+                        if ($trow['qn'] >= $minQn && $trow['qn'] <= $maxQn) {
+                            $res[] = $trow;
+                        }
+                    }
+                }
+            }
+        }
         usort($res, function ($a, $b) use ($search) {
             if ($a['grp'] != $b['grp']) {
                 return ($a['grp'] < $b['grp']) ? -1 : 1;
             } else if ($a['qn'] != $b['qn']) {
                 return ($a['qn'] < $b['qn']) ? -1 : 1;
             } else if (!empty($search['order']) && $search['order']=='newest') {
-                return ($b['lastmoddate'] - $a['lastmoddate']);
+                return (($b['lastmoddate'] ?? 0) - ($a['lastmoddate'] ?? 0));
             } else {
                 return ($a['id'] < $b['id']) ? -1 : 1;
             }
@@ -883,6 +1223,7 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
 <?php
     if ($page == 'addquestions') {
                     echo '<label><input type=checkbox id="search-unused">' . _('Exclude Added') . '</label> ';
+                    echo '<label id="search-notext-wrap" style="display:none;"><input type=checkbox id="search-notext">' . _('Exclude Text') . '</label> ';
     }
 ?>
                         <label><input type=checkbox id="search-nopriv"><?php echo _('Exclude Private');?></label> 

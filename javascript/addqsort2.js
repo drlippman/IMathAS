@@ -2218,15 +2218,22 @@ function submitChanges() {
         });
 }
 
-function addusingdefaults(asgroup) {
+function addusingdefaults(asgroup, customchecked) {
     if (beentaken) { return; }
+    if (!confirm_textseg_dirty()) { return; }
     curqlastfocus = [];
     var checked = [];
-    $("#selq input[type=checkbox]:checked").each(function() {
-        checked.push(this.value);
-    });
+    var iscustom = Array.isArray(customchecked);
+    if (iscustom) {
+        checked = customchecked.slice();
+    } else {
+        $("#selq input[type=checkbox]:checked").each(function() {
+            checked.push(this.value);
+        });
+    }
     if (checked.length == 0) { return; }
-    if (checked.length == 1) { asgroup = false; }
+    var qcount = checked.filter(function(v) { return !String(v).match(/^text:/); }).length;
+    if (qcount <= 1) { asgroup = false; }
     document.getElementById("statusmsg").textContent = _("Adding questions");
     $.ajax({
         type: "POST",
@@ -2240,7 +2247,7 @@ function addusingdefaults(asgroup) {
             document.getElementById("statusmsg").textContent = _("Error adding");
         } else {
             document.getElementById("statusmsg").textContent = _("Done adding");
-            doneadding(msg);
+            doneadding(msg, iscustom);
         }
     }).fail(function () {
         alert("Error adding questions");
@@ -2248,21 +2255,29 @@ function addusingdefaults(asgroup) {
     });
 }
 
-function doneadding(newq,addedqs) {
+function doneadding(newq, keepchecked) {
     itemarray = newq.itemarray;
     lastitemhash = newq.lastitemhash;
     refreshTable();
     updateInAssessMarkers();
-    $("#selq input[type=checkbox]:checked").prop("checked", false);
-    $("#addbar.footerbar").addClass("sr-only");
+    if (!keepchecked) {
+        $("#selq input[type=checkbox]:checked").prop("checked", false);
+        $("#addbar.footerbar").addClass("sr-only");
+    }
 }
 
 function addwithsettings() {
+    if (!confirm_textseg_dirty()) { return; }
     var checked = [];
     $("#selq input[type=checkbox]:checked").each(function() {
         checked.push(this.value);
     });
     if (checked.length == 0) { return; }
+    var hasQuestions = checked.some(function(v) { return !String(v).match(/^text:/); });
+    if (!hasQuestions) {
+        addusingdefaults(false);
+        return;
+    }
     GB_show('Question Settings',qsettingsaddr + '&toaddqs=' + encodeURIComponent(checked.join(';')) + '&lih=' + lastitemhash,900,500);
 }
 

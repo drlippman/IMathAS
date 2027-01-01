@@ -1314,12 +1314,15 @@ function connectthedots($xarray, $yarray, $color = 'black', $thick = 1, $startdo
     return $outarr;
 }
 
-function showasciisvg($script, $width = 200, $height = 200, $alt = null, $explorable = true) {
+function showasciisvg($script, $width = 200, $height = 200, $alt = null, $explorable = null) {
     if (is_array($width)) {
         echo "second argument to showasciisvg should be an integer, not an array";
         $width = 200;
         $height = 200;
         $alt = '';
+    }
+    if ($explorable === null) {
+        $explorable = ($alt === null);
     }
     $width = is_numeric($width) ? $width : 200;
     $height = is_numeric($height) ? $height : 200;

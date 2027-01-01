@@ -482,7 +482,7 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 	$isAdmin = !empty($options['isadmin']);
 	$isGrpAdmin = !$isAdmin && !empty($options['isgrpadmin']);
 
-	// Normalize uniqueids and deduplicate within this batch
+	// Normalize uniqueids, merge deprecated qcontrol/answer into control, and deduplicate within this batch
 	$qstoimport = array_values(array_unique($qstoimport));
 	$qsuidmap = array();
 	$uidalias = array();
@@ -498,6 +498,22 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 			// and alias the others to it once local ids are known
 			$uidalias[$qsid] = $qsuidmap[$thisuid];
 		} else {
+			$hasLegacyControl = false;
+			$control = isset($questionset[$qsid]['control']) ? (string)$questionset[$qsid]['control'] : '';
+			if (isset($questionset[$qsid]['qcontrol']) && trim((string)$questionset[$qsid]['qcontrol']) !== '') {
+				$control = ($control !== '' ? $control . "\n\n" : '') . $questionset[$qsid]['qcontrol'];
+				$hasLegacyControl = true;
+			}
+			if (isset($questionset[$qsid]['answer']) && trim((string)$questionset[$qsid]['answer']) !== '') {
+				$control = ($control !== '' ? $control . "\n\n" : '') . $questionset[$qsid]['answer'];
+				$hasLegacyControl = true;
+			}
+			if ($hasLegacyControl) {
+				$questionset[$qsid]['control'] = $control;
+			}
+			$questionset[$qsid]['qcontrol'] = '';
+			$questionset[$qsid]['answer'] = '';
+
 			$qsuidmap[$thisuid] = $qsid;
 			$uniqueqstoimport[] = $qsid;
 		}
@@ -552,6 +568,7 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 	$existingSeen = array();
 	$qimgs = array();
 	$updateStmCache = array();
+	$updatedQsetIds = array();
 
 	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 		$exportqid = $qsuidmap[$row['uniqueid']];
@@ -644,6 +661,7 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 		}
 		$exarr[] = $row['id'];
 		$updateStmCache[$cacheKey]->execute($exarr);
+		$updatedQsetIds[] = (int)$row['id'];
 		$result['updated']++;
 
 		$needsResolve = !empty($q['dependencies'])
@@ -800,6 +818,13 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 	if ($resolveRefs && count($result['toresolve']) > 0) {
 		$result['unresolvedrefs'] = self::resolveQuestionReferences($result['toresolve'], $qsmap);
 		$result['toresolve'] = array();
+	}
+
+	// sync updated and inserted questions into imas_qsearch
+	$qsearchSyncList = array_merge($updatedQsetIds, $result['added_ids']);
+	if (count($qsearchSyncList) > 0) {
+		require_once __DIR__ . '/../includes/qsearchsync.php';
+		qsearchSyncIds($DBH, $qsearchSyncList);
 	}
 
 	return $result;

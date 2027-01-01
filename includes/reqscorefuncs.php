@@ -15,8 +15,8 @@ function extractReqScoreAids(array $json): array {
     $out = [];
     if ($json[0]=='&' || $json[0]=='|') {  // is boolean
         foreach ($json[1] as $r) {
-            if ($r[0]=='&' || $r[0]=='&') {
-                array_push($out, ...extractReqScoreAids($json[1]));
+            if ($r[0]=='&' || $r[0]=='|') {
+                array_push($out, ...extractReqScoreAids($r));
             } else {
                 array_push($out, $r[0]);
             }
@@ -30,19 +30,29 @@ function extractReqScoreAids(array $json): array {
 
 function singleMeetsReqScore(array $req): bool {
     global $reqScoreData;
-    if (empty($reqScoreData[$req[0]]['score'])) {
+    $data = $reqScoreData[$req[0]] ?? null;
+    if (!isset($data['score'])) { // not attempted
         return false;
     }
     if ($req[2] == 0) {
-        return (round($reqScoreData[$req[0]]['score'],1)+.02>abs($req[1]));
+        return (round($data['score'],1)+.02>abs($req[1]));
+    }
+    if ($data['ptsposs'] == -1) { // not calculated yet
+        require_once __DIR__ . '/updateptsposs.php';
+        $data['ptsposs'] = updatePointsPossible($req[0]);
+        $reqScoreData[$req[0]]['ptsposs'] = $data['ptsposs'];
+    }
+    if ($data['ptsposs'] == 0) {
+        // percent is undefined (e.g. all questions are extra credit), so don't block
+        return true;
     } else {
-        return (round(100*$reqScoreData[$req[0]]['score']/$reqScoreData[$req[0]]['ptsposs'],1)+.02>abs($req[1]));
+        return (round(100*$data['score']/$data['ptsposs'],1)+.02>abs($req[1]));
     }
 }
 
 function getReqScoreOneStr(array $req): string {
     global $reqScoreData;
-    return $req[1] . ($req[2] == 0 ? ($req[2]>1?' '._('points'):' '._('point')) : '%') . ' ' ._('on'). ' ' . $reqScoreData[$req[0]]['name'];
+    return $req[1] . ($req[2] == 0 ? ($req[1]>1?' '._('points'):' '._('point')) : '%') . ' ' ._('on'). ' ' . $reqScoreData[$req[0]]['name'];
 }
 
 function getReqScoreStr(array $json): string {

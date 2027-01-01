@@ -457,6 +457,8 @@
 					':lastmoddate'=>$now, ':extref'=>$extref, ':replaceby'=>$replaceby, ':solutionopts'=>$solutionopts, ':id'=>$_GET['id'],
 					':a11yalttype'=>$a11yalttype, ':a11yalt'=>$a11yalt
 				));
+				require_once __DIR__ . '/../includes/qsearchsync.php';
+				qsearchSyncIds($DBH, $_GET['id']);
 
 				if ($existingDraft !== null) {
 					$outputmsg .= _("Draft saved to live question.")." ";
@@ -773,6 +775,8 @@
 				':solution'=>$_POST['solution'], ':solutionopts'=>$solutionopts, ':isrand'=>$isrand, ':a11yalttype'=>$a11yalttype, ':a11yalt'=>$a11yalt));
 			$qsetid = $DBH->lastInsertId();
 			$_GET['id'] = $qsetid;
+			require_once __DIR__ . '/../includes/qsearchsync.php';
+			qsearchSyncIds($DBH, $qsetid);
 
 			if ($existingDraft !== null) {
 				// Delete the draft row before syncing/cleaning up images
@@ -1492,8 +1496,8 @@
 
 	$useeditor = "noinit";
 	$editorquestionids = "qtext,solution"; //question editors: uploads stored publicly
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.js?v=121926"></script>';
-	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.css?v=121926">';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.js?v=123126b18118"></script>';
+	$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.css?v=123126787072">';
 
 	//$placeinhead .= '<script src="//sagecell.sagemath.org/embedded_sagecell.js"></script>'.PHP_EOL;
 	$placeinhead .= '<script type="text/javascript">

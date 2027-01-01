@@ -80,6 +80,8 @@ if ($myrights<20) {
                     //now delete the questions
                     $stm = $DBH->prepare("UPDATE imas_questionset SET deleted=1,lastmoddate=:now WHERE id IN ($remlist)");
                     $stm->execute(array(':now'=>$now));
+                    require_once __DIR__ . '/../includes/qsearchsync.php';
+                    qsearchDeleteIds($DBH, explode(',', $remlist));
                 }
 
 			}
@@ -155,6 +157,9 @@ if ($myrights<20) {
 						$stm->execute(array(':ownerid'=>$_POST['newowner']));
 					}
 				}
+
+				require_once __DIR__ . '/../includes/qsearchsync.php';
+				qsearchSyncIds($DBH, explode(',', $translist));
 
 				$DBH->commit();
 			}
@@ -542,6 +547,10 @@ if ($myrights<20) {
 					}
 				}
 			}
+			if ($_POST['sellicense']!=-1 || $_POST['otherattribtype']!=-1) {
+				require_once __DIR__ . '/../includes/qsearchsync.php';
+				qsearchSyncIds($DBH, explode(',', $qtochg));
+			}
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/manageqset.php?cid=$cid" . "&r=" . Sanitize::randomQueryStringParam());
 
 			exit;
@@ -583,6 +592,10 @@ if ($myrights<20) {
           $stm = $DBH->prepare("UPDATE imas_questionset SET userights=:userights,lastmoddate=".time()." WHERE id IN ($chglist)");
           $stm->execute(array(':userights'=>$_POST['newrights']));
         }
+			}
+			if ($chglist != '') {
+				require_once __DIR__ . '/../includes/qsearchsync.php';
+				qsearchSyncIds($DBH, explode(',', $chglist));
 			}
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/manageqset.php?cid=$cid" . "&r=" . Sanitize::randomQueryStringParam());
 			exit;
@@ -653,7 +666,11 @@ if ($myrights<20) {
         $search_parsed = parseSearchString($searchterms);
         require_once "../includes/userprefs.php";
         $qscolmask = getQsearchColMask('manageq');
-        $searchoptions = ['includelastmod' => ($qscolmask & 32) ? 1 : 0, 'includeowner' => ($cid=='admin'?1:0)];
+        $searchoptions = [
+            'includelastmod' => ($qscolmask & 32) ? 1 : 0,
+            'includetimesused' => ($qscolmask & 8) ? 1 : 0,
+            'includeowner' => ($cid=='admin'?1:0)
+        ];
         if ($isadmin) {
             $searchoptions['isadmin'] = true;
         } else if ($isgrpadmin) {
@@ -669,7 +686,7 @@ $qscolmask = getQsearchColMask('manageq');
 
 /******* begin html output ********/
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=121926\"></script>";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=121926\"></script>";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=123026\"></script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=121926\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '" . $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=121926\" type=\"text/css\" />";

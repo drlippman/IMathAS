@@ -39,11 +39,11 @@ $sets['general'] = [
     ],
     [
         '<div style="posit&#105on:fixed">a</div>',
-        '<div style="posit&amp;#105on:fixed">a</div>'
+        '<div>a</div>'
     ],
     [
         '<div style="posit&#x69on:fixed">a</div>',
-        '<div style="posit&amp;#x69on:fixed">a</div>'
+        '<div>a</div>'
     ],
     [
         '<div style="posit\ion:fixed">a</div>',
@@ -888,14 +888,28 @@ foreach ([
     ],
     'entities in alt attribute' => ['<img src="a.png" alt="a &lt b &amp c &nbsp d" />', '<img src="a.png" alt="a &lt; b &amp; c &nbsp; d" />'],
     'quot in attribute cannot break out' => ['<img src="a.png" alt="&quot onerror=alert(1)" />', '<img src="a.png" alt="&quot; onerror=alert(1)" />'],
+    'hex numeric entities without semicolon' => ['<p>&#x2753 and &#x1F914! &#X2753</p>', '<p>&#x2753; and &#x1f914;! &#x2753;</p>'],
+    'decimal numeric entities without semicolon' => ['<p>&#128512 and &#176C and &#00065</p>', '<p>&#128512; and &#176;C and &#65;</p>'],
+    'plain text numeric entities without tags' => ['&#x2753 &#x1F914 &#128512', '&#x2753; &#x1f914; &#128512;'],
+    'already terminated numeric entities untouched' => ['<p>&#123; &#x2753; &#x1F914;</p>', '<p>&#123; &#x2753; &#x1f914;</p>'],
+    'escaped numeric entities untouched' => ['<p>&amp;#x2753 &amp;#123</p>', '<p>&amp;#x2753 &amp;#123</p>'],
+    'amp without semicolon before numeric stays literal' => ['<p>&amp#x2753</p>', '<p>&amp;#x2753</p>'],
+    'numeric entity in attribute' => ['<img src="a.png" alt="&#x2753 &#x1F914=1" />', '<img src="a.png" alt="&#x2753; &#x1f914;=1" />'],
+    'numeric quote in attribute cannot break out' => ['<img src="a.png" alt="&#34 onerror=alert(1)" />', '<img src="a.png" alt="&#34; onerror=alert(1)" />'],
+    'numeric colon in javascript href still blocked' => ['<a href="javascript&#58alert(1)">x</a>', '<a href="denied:javascript&#58;alert(1)">x</a>'],
+    'hex numeric colon in javascript href still blocked' => ['<a href="javascript&#x3a alert(1)">x</a>', '<a href="denied:javascript&#x3a; alert(1)">x</a>'],
+    'invalid/out-of-range numeric entities do not gain a stray semicolon' => [
+        '<p>&#0 &#128 &#xD800 &#x110000 &#123456789 &#x12345678 &#x1F914and</p>',
+        '<p>&amp;#0 &amp;#128 &amp;#xD800 &amp;#x110000 &amp;#123456789 &amp;#x12345678 &amp;#x1F914and</p>'
+    ],
     'outgoingQuestionHtml' => ['<table><tr><td>&nbsp</td></tr></table>', '<table><tr><td>&nbsp;</td></tr></table>'],
 ] as $name => list($in, $want)) {
     $fn = ($name === 'outgoingQuestionHtml') ? $q : $general;
     t_eq($name, $fn($in), $want);
 }
 $bad = null;
-Sanitize::outgoingQuestionHtml('<p>&nbsp</p>', $bad);
-t_eq('nbsp without semicolon not reported as invalid markup', $bad, false);
+Sanitize::outgoingQuestionHtml('<p>&nbsp &#x2753 &#x1F914</p>', $bad);
+t_eq('legacy and numeric entities without semicolon not reported as invalid markup', $bad, false);
 
 t_section('CSV download links');
 $csv = 'data:text/csv;charset=UTF-8,' . rawurlencode("\"Height, in\",\"<b>&'\"\n1.5,-2\n,\"a+b\"");

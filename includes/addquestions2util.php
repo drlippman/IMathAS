@@ -239,3 +239,145 @@ function getQuestionsAsJSON($cid, $aid, $data=null)
 
     return array($jsarr, $existingq, $introconvertmsg);
 }
+
+/**
+ * Count student-facing questions in an assessment itemorder string
+ * (each group contributes its pick-N count).
+ */
+function countItemOrderQuestions($itemorder)
+{
+    if (!is_string($itemorder) || $itemorder === '') {
+        return 0;
+    }
+    $qncnt = 0;
+    foreach (explode(',', $itemorder) as $item) {
+        if ($item === '') { continue; }
+        if (strpos($item, '~') !== false) {
+            $subs = explode('~', $item);
+            if (strpos($subs[0], '|') !== false) {
+                $grpparts = explode('|', $subs[0]);
+                $qncnt += max(1, intval($grpparts[0]));
+            } else {
+                $qncnt++;
+            }
+        } else {
+            $qncnt++;
+        }
+    }
+    return $qncnt;
+}
+
+/**
+ * Parse text:<aid>:<idx> tokens and load the authorized text segments from DB.
+ * Returns map of token => ['text', 'ispage', 'pagetitle', 'showfor', 'forntype'].
+ */
+function fetchAuthorizedTextSegments($DBH, $tokens, $cid, $userid)
+{
+    $aids = [];
+    $parsed = [];
+    foreach ($tokens as $tok) {
+        if (is_string($tok) && preg_match('/^text:(\d+):(\d+)$/', $tok, $m)) {
+            $srcAid = intval($m[1]);
+            $segIdx = intval($m[2]);
+            $aids[$srcAid] = true;
+            $parsed[$tok] = [$srcAid, $segIdx];
+        }
+    }
+    if (count($aids) === 0) {
+        return [];
+    }
+    $aidlist = implode(',', array_map('intval', array_keys($aids)));
+    $stm = $DBH->prepare("SELECT id,intro FROM imas_assessments WHERE id IN ($aidlist) AND (courseid=? OR courseid IN (SELECT courseid FROM imas_teachers WHERE userid=?))");
+    $stm->execute([$cid, $userid]);
+    $intros = [];
+    while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+        $decoded = json_decode($row[1], true);
+        if (is_array($decoded)) {
+            $intros[intval($row[0])] = $decoded;
+        }
+    }
+    $result = [];
+    foreach ($parsed as $tok => $info) {
+        list($srcAid, $segIdx) = $info;
+        if (isset($intros[$srcAid][$segIdx]) && is_array($intros[$srcAid][$segIdx]) && isset($intros[$srcAid][$segIdx]['displayBefore'])) {
+            $seg = $intros[$srcAid][$segIdx];
+            $showfor = 1;
+            if (isset($seg['displayUntil'])) {
+                $showfor = max(1, intval($seg['displayUntil']) - intval($seg['displayBefore']) + 1);
+            }
+            $result[$tok] = [
+                'text' => (isset($seg['text']) && is_string($seg['text'])) ? $seg['text'] : '',
+                'ispage' => !empty($seg['ispage']) ? 1 : 0,
+                'pagetitle' => (isset($seg['pagetitle']) && is_string($seg['pagetitle'])) ? $seg['pagetitle'] : '',
+                'showfor' => $showfor,
+                'forntype' => isset($seg['forntype']) ? intval($seg['forntype']) : 0
+            ];
+        }
+    }
+    return $result;
+}
+
+/**
+ * Append copied text segments to an assessment's intro JSON.
+ * Drops ispage/pagetitle if destination is not displaymethod='full' or doesn't use pages
+ * (unless the destination is empty and the very first added item is an ispage text item).
+ */
+function appendCopiedTextSegmentsToIntro($current_intro_json, $pendingSegments, $displaymethod)
+{
+    if (count($pendingSegments) === 0) {
+        return $current_intro_json;
+    }
+    require_once __DIR__ . '/htmLawed.php';
+
+    $decoded = json_decode($current_intro_json, true);
+    if ($decoded !== null && is_array($decoded)) {
+        $mainIntro = $decoded[0] ?? '';
+        $existingSegs = array_slice($decoded, 1);
+    } else {
+        $mainIntro = $current_intro_json;
+        $existingSegs = [];
+    }
+
+    $destUsesPages = false;
+    if ($displaymethod === 'full') {
+        foreach ($existingSegs as $eseg) {
+            if (is_array($eseg) && !empty($eseg['ispage'])) {
+                $destUsesPages = true;
+                break;
+            }
+        }
+        if (!$destUsesPages && count($existingSegs) === 0 &&
+            intval($pendingSegments[0]['displayBefore']) === 0 &&
+            !empty($pendingSegments[0]['ispage'])
+        ) {
+            $destUsesPages = true;
+        }
+    }
+
+    $prevDisplayBefore = null;
+    $prevShowfor = 1;
+    foreach ($pendingSegments as $seg) {
+        $displayBefore = intval($seg['displayBefore']);
+        $qsAfter = max(0, intval($seg['qsAfter'] ?? 0));
+        if ($prevDisplayBefore !== null && $displayBefore === $prevDisplayBefore) {
+            $showfor = $prevShowfor;
+        } else {
+            $showfor = ($qsAfter > 0) ? max(1, min(intval($seg['showfor'] ?? 1), $qsAfter)) : 1;
+            $prevDisplayBefore = $displayBefore;
+            $prevShowfor = $showfor;
+        }
+        $ispage = ($destUsesPages && !empty($seg['ispage'])) ? 1 : 0;
+        $pagetitle = $ispage ? strip_tags($seg['pagetitle'] ?? '') : '';
+        $existingSegs[] = [
+            'displayBefore' => $displayBefore,
+            'displayUntil' => $displayBefore + $showfor - 1,
+            'text' => myhtmlawed($seg['text'] ?? ''),
+            'ispage' => $ispage,
+            'pagetitle' => $pagetitle,
+            'forntype' => intval($seg['forntype'] ?? 0)
+        ];
+    }
+
+    array_unshift($existingSegs, $mainIntro);
+    return json_encode($existingSegs, JSON_INVALID_UTF8_IGNORE);
+}

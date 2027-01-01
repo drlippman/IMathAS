@@ -322,7 +322,8 @@ $g = addplotborder($g, 30, 30, 5, 5) // wide left and bottom border for axis lab
 <li><strong>adddrawcommand(plot,commands)</strong>: Inserts arbitrary <a href="docs/asciisvgref.php">ASCIIsvg</a> drawing commands into an existing plot.
   <details class="example"><summary>Example</summary><pre>$g = showplot("x^2,blue")
 $g = adddrawcommand($g, "stroke='green'; line([0,0],[1,1]);")</pre></details></li>
-<li><strong>showasciisvg(string,[width,height,alttext])</strong>: Renders an <a href="docs/asciisvgref.php">ASCIIsvg</a> script directly as an SVG. Always include alttext for accessibility.
+<li><strong>showasciisvg(string,[width,height,alttext,explorable])</strong>: Renders an <a href="docs/asciisvgref.php">ASCIIsvg</a> script directly as an SVG. 
+  Always include alttext for accessibility. By default a graph with alttext will not be explorable; set explorable true to enable the explorer as well (not need in most cases).
   <details class="example"><summary>Example</summary><pre>$g = showasciisvg("initPicture(0,10,0,10);path([[0,0],[0,10],[10,10],[0,0]]);", 100, 100, "A Triangle")</pre></details></li>
 <li><strong>replacealttext(image or graph, alttext)</strong>: Replaces the auto-generated alt text on a graph or image with the specified text.
   <details class="example"><summary>Example</summary><pre>$g = showplot("x^2,blue")

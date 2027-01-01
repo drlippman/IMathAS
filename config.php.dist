@@ -154,6 +154,7 @@
   $CFG['GEN']['headerinclude'] = "headercontent.php";  //page to include in all headers
 
   //$CFG['GEN']['noFileBrowser'] = true;  //disallow file uploads through the tinyMCE editor.
+  //$CFG['GEN']['use_qsearch_table'] = true;  //use narrow imas_qsearch table for question search (populated via upgrade.php or util/setup_qsearch_table.php)
 
   //if you want to allow people to create guest accounts by just logging in with username "guest",
   //provide an arrary of course ids to automatically enroll them in

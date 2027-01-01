@@ -463,7 +463,11 @@ foreach ($assessmentInfo as $aid=>$ainfo) {
 	echo '<td>'.$ainfo['name'].'</td>';
 	echo '<td class="c">'. $ainfo['attempts'] .'</td>';
 
-	echo '<td class="c">'. round(100*($ainfo['totalPointsEarned']/$ainfo['attempts'])/$ainfo['possible'],1) .'%</td>';
+	if ($ainfo['possible'] > 0) {
+		echo '<td class="c">'. round(100*($ainfo['totalPointsEarned']/$ainfo['attempts'])/$ainfo['possible'],1) .'%</td>';
+	} else {
+		echo '<td class="c">-</td>';
+	}
 
 	echo '<td class="c">';
 	if (count($ainfo['nocreditstulist']) > 0) {

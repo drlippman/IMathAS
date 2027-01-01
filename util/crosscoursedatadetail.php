@@ -315,7 +315,7 @@ $bodydata = array();
 foreach ($qarr as $loc=>$qid) {
 	$outrow = array($questionnums[$loc].': '.$questiontitles[$locationqsetid[$loc]]);
 	foreach (array_keys($assessdata) as $aid) {
-		if (!isset($assessresults[$loc][$aid])) {
+		if (!isset($assessresults[$loc][$aid]) || $possible[$loc] == 0) {
 			$outrow[] = '-';
 		} else {
 			$avg = array_sum($assessresults[$loc][$aid])/count($assessresults[$loc][$aid]);

@@ -218,7 +218,7 @@ foreach ($assessdata as $aid=>$ainfo) {
 	}
 	$outrow = array();
 	foreach ($courses as $courseid) {
-		if (!isset($assessresults[$aid][$courseid])) {
+		if (!isset($assessresults[$aid][$courseid]) || $ainfo['ptsposs'] == 0) {
 			$outrow[] = '-';
 		} else {
 			$avg = array_sum($assessresults[$aid][$courseid])/count($assessresults[$aid][$courseid]);

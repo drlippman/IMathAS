@@ -31,6 +31,8 @@ if (empty($_POST['from']) || empty($_POST['to'])) {
 	$DBH->query($query);
 	$query = "UPDATE imas_questionset SET ownerid=$to WHERE ownerid=$from";
 	$DBH->query($query);
+	require_once __DIR__ . '/../includes/qsearchsync.php';
+	qsearchSyncOwnerTransfer($DBH, $from, $to);
 	$query = "UPDATE imas_libraries SET ownerid=$to WHERE ownerid=$from";
 	$DBH->query($query);
 	$query = "UPDATE imas_library_items SET ownerid=$to WHERE ownerid=$from";

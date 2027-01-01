@@ -29,6 +29,9 @@ if (!isset($_POST['aid']) || !isset($_POST['uid'])) {
 		exit;
 	}
 	list($ver, $ptsposs) = $row;
+	if ($ptsposs == -1) {
+		$ptsposs = updatePointsPossible($aid);
+	}
 
 	if ($ver == 2) {
   	$query = "SELECT lti_sourcedid as sourcedid, score as scores "
@@ -72,7 +75,7 @@ if (!isset($_POST['aid']) || !isset($_POST['uid'])) {
 	}
 
 	if ($secret != '') {
-		$grade = min(1, max(0,$results['scores']/$ptsposs));
+		$grade = ($ptsposs > 0) ? min(1, max(0,$results['scores']/$ptsposs)) : 0;
 		$grade = number_format($grade,8);
 		$response = sendLTIOutcome('update',$ltikey,$secret,$ltiurl,$lti_sourcedid,$grade,true);
 		echo "<p>Url: ".Sanitize::encodeStringForDisplay($ltiurl).'</p>';

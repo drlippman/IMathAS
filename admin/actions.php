@@ -415,6 +415,8 @@ switch($_POST['action']) {
 			$dest_groupid = $stm->fetchColumn(0);
 			$stm = $DBH->prepare("UPDATE imas_questionset SET ownerid=? WHERE ownerid=?");
 			$stm->execute(array($dest_uid, $deluid));
+			require_once __DIR__ . '/../includes/qsearchsync.php';
+			qsearchSyncOwnerTransfer($DBH, (int)$deluid, (int)$dest_uid);
 			$stm = $DBH->prepare("UPDATE imas_libraries SET ownerid=?,groupid=? WHERE ownerid=?");
 			$stm->execute(array($dest_uid, $dest_groupid, $deluid));
 			$stm = $DBH->prepare("UPDATE imas_library_items SET ownerid=? WHERE ownerid=?");

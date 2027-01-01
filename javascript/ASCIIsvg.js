@@ -1537,9 +1537,24 @@ for more details.*/
     arrowhead: arrowhead, plot: plot, slopefield: slopefield, fielddata: fielddata, fieldend: fieldend,
     ASmarkShadeStart: ASmarkShadeStart, ASshaded: ASshaded,
     abs: Math.abs, acos: Math.acos, asin: Math.asin, atan: Math.atan, atan2: Math.atan2,
-    ceil: Math.ceil, floor: Math.floor, round: Math.round, sign: Math.sign,
-    cos: Math.cos, sin: Math.sin, tan: Math.tan, sqrt: Math.sqrt, exp: Math.exp, log: Math.log,
-    max: Math.max, min: Math.min, pow: Math.pow, chop: chop, ran: ran
+    acosh: Math.acosh, asinh: Math.asinh, atanh: Math.atanh,
+    arccos: Math.acos, arcsin: Math.asin, arctan: Math.atan,
+    arccosh: Math.acosh, arcsinh: Math.asinh, arctanh: Math.atanh,
+    ceil: Math.ceil, floor: Math.floor, round: Math.round, sign: Math.sign, trunc: Math.trunc,
+    cos: Math.cos, sin: Math.sin, tan: Math.tan,
+    cosh: Math.cosh, sinh: Math.sinh, tanh: Math.tanh,
+    sec: function (x) { return sec(x); }, csc: function (x) { return csc(x); }, cot: function (x) { return cot(x); },
+    sech: function (x) { return sech(x); }, csch: function (x) { return csch(x); }, coth: function (x) { return coth(x); },
+    asec: function (x) { return asec(x); }, acsc: function (x) { return acsc(x); }, acot: function (x) { return acot(x); },
+    arcsec: function (x) { return asec(x); }, arccsc: function (x) { return acsc(x); }, arccot: function (x) { return acot(x); },
+    asech: function (x) { return asech(x); }, acsch: function (x) { return acsch(x); }, acoth: function (x) { return acoth(x); },
+    arcsech: function (x) { return asech(x); }, arccsch: function (x) { return acsch(x); }, arccoth: function (x) { return acoth(x); },
+    sqrt: Math.sqrt, cbrt: Math.cbrt, nthroot: function (x, n) { return nthroot(x, n); },
+    exp: Math.exp, log: Math.log10, ln: Math.log, log10: Math.log10, log2: Math.log2,
+    logten: function (x) { return logten(x); },
+    factorial: function (x) { return factorial(x); },
+    max: Math.max, min: Math.min, pow: Math.pow, safepow: function (b, p) { return safepow(b, p); },
+    chop: chop, ran: ran
   };
 
   // Names a script can use in expressions

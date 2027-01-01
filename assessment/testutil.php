@@ -590,6 +590,8 @@ function scorequestion($qn, $rectime=true, $recAsFirst=true) {
 		$stm->execute(array(':s1'=>$pctscore,':s2'=>$pctscore,':s3'=>$pctscore,
 			':t1'=>$time,':t2'=>$time,':t3'=>$time,':t4'=>$time,':t5'=>$time,
 			':t6'=>$time,':t7'=>$time,':t8'=>$time,':t9'=>$time,':id'=>$qi[$questions[$qn]]['questionsetid']));
+		require_once __DIR__ . '/../includes/qsearchsync.php';
+		qsearchSyncStats($DBH, (int)$qi[$questions[$qn]]['questionsetid']);
 
 	}
 
@@ -683,7 +685,7 @@ function recordtestdata($limit=false, $updateLTI=true) {
 					if (getpts($bestscores[$i])>0) { $total += getpts($bestscores[$i]);}
 				}
 				$totpossible = totalpointspossible($qi);
-				$grade = round($total/$totpossible,8);
+				$grade = ($totpossible > 0) ? round($total/$totpossible,8) : 0;
 				$res = updateLTIgrade('update',$lti_sourcedid,$testsettings['id'],$userid,$grade,$totpossible,$allans);
 			}
 		}

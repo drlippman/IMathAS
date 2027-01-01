@@ -397,6 +397,8 @@ if (isset($_POST['text'])) {
 			':author'=>tutpost('author'), ':userights'=>($userights ?? 0), ':qtype'=>$qtype, ':control'=>$code, ':qtext'=>$qtext, ':ancestors'=>$ancestors));
 		$id = $DBH->lastInsertId();
 		$_GET['id'] = $id;
+		require_once __DIR__ . '/../includes/qsearchsync.php';
+		qsearchSyncIds($DBH, $id);
 		$madelocal = false;
 		if (isset($_GET['makelocal']) && isset($teacherid)) {
 			//only allow repointing a question in an assessment in this course
@@ -456,6 +458,8 @@ if (isset($_POST['text'])) {
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':description'=>tutpost('description'), ':author'=>tutpost('author'), ':userights'=>$userights, ':qtype'=>$qtype,
 				':control'=>$code, ':qtext'=>$qtext, ':lastmoddate'=>$now, ':id'=>$id));
+			require_once __DIR__ . '/../includes/qsearchsync.php';
+			qsearchSyncIds($DBH, $id);
 		} else {
 			$editmsg .= ' <span class="noticetext">You do not have rights to modify this question, so changes to the question were not saved.</span> ';
 		}
@@ -1074,8 +1078,8 @@ function prepd($v) {
 $useeditor = "text,popuptxt";
 $editorquestionids = "text,popuptxt"; //question editors: uploads stored publicly
 
-$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.js?v=121926"></script>';
-$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.css?v=121926">';
+$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.js?v=123126b18118"></script>';
+$placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/cm6/dist/codemirror6.min.css?v=123126787072">';
 $placeinhead .= '<style type="text/css">
   .txted {
     padding-left: 1px;
