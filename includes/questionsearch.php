@@ -324,7 +324,8 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
     }
 
     $useQsearchTable = !empty($GLOBALS['CFG']['GEN']['use_qsearch_table']);
-    $smallSubsetLimit = intval($GLOBALS['CFG']['GEN']['qsearch_small_subset_limit'] ?? 2000);
+    $smallSubsetLimit = intval($GLOBALS['CFG']['GEN']['qsearch_small_subset_limit'] ?? ($useQsearchTable ? 15000 : 2000));
+    $intextLibLimit = intval($GLOBALS['CFG']['GEN']['qsearch_intext_lib_limit'] ?? 2000);
     $smallSubset = false;
     $smallLibSubset = false;
     if ($searchtype != 'assess' && $smallSubsetLimit > 0) {
@@ -341,9 +342,12 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         }
         if (!$smallSubset && $searchtype == 'libs' && $llist !== '' && !$libsIncludesUnassigned) {
             $stm = $DBH->query("SELECT COUNT(*) FROM (SELECT 1 FROM imas_library_items WHERE libid IN ($llist) AND deleted = 0 LIMIT " . ($smallSubsetLimit + 1) . ") AS t");
-            if (intval($stm->fetchColumn()) <= $smallSubsetLimit) {
+            $libCnt = intval($stm->fetchColumn());
+            if ($libCnt <= $smallSubsetLimit) {
                 $smallSubset = true;
-                $smallLibSubset = true;
+                if ($libCnt <= $intextLibLimit) {
+                    $smallLibSubset = true;
+                }
             }
         }
     }
@@ -596,14 +600,9 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         $rightsvals[] = $userid;
         $rightsand2[] = '(iq.ownerid=?)';
         $rightsvals2[] = $userid;
-        if ($searchtype == 'all') {
-            $rightsand[] = 'EXISTS (SELECT 1 FROM imas_library_items AS ili_e WHERE ili_e.qsetid = iq.id AND ili_e.deleted = 0)';
-        }
     } else {
         if (!empty($options['isadmin'])) {
-            if ($searchtype == 'all') {
-                $rightsand[] = 'EXISTS (SELECT 1 FROM imas_library_items AS ili_e WHERE ili_e.qsetid = iq.id AND ili_e.deleted = 0)';
-            }
+            // admins can view all live questions regardless of library assignment
         } else if (!empty($options['isgroupadmin'])) {
             $needUsersJoinInQ1 = ($searchtype != 'assess');
             $admingroupid = $options['isgroupadmin'];
