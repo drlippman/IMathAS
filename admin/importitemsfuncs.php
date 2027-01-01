@@ -428,7 +428,7 @@ public static function canChangeQuestionMeta($row, $ownerid, $ownerGroupid, $isA
  *                            update (1=if newer, 2=force, -1/0=keep), force_requires_admin (bool),
  *                            userights (-1=from export, or 0/2/3/4), defuserights (default 2),
  *                            sourceinstall, now, assign_libid (int|null), resolve_refs (bool),
- *                            uid_seq_offset (int)
+ *                            uid_seq_offset (int), skip_img_check (bool, default false)
  * @param array $qsmap        In/out map of export_qid => local imas_questionset.id
  * @return array              Counts and metadata: added, updated, skipped, skipped_noperm,
  *                            added_ids, toresolve, imgwarnings, unresolvedrefs,
@@ -465,6 +465,7 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 	$assignLibId = array_key_exists('assign_libid', $options) ? $options['assign_libid'] : null;
 	$resolveRefs = array_key_exists('resolve_refs', $options) ? (bool)$options['resolve_refs'] : true;
 	$uidSeq = isset($options['uid_seq_offset']) ? intval($options['uid_seq_offset']) : 0;
+	$skipImgCheck = !empty($options['skip_img_check']);
 
 	// Resolve effective user's groupid if not explicitly provided
 	if (isset($options['owner_groupid'])) {
@@ -794,7 +795,7 @@ public static function importQuestionBatch($questionset, $qstoimport, $options, 
 		if (!isset($qsmap[$eqsid])) {
 			continue;
 		}
-		$result['imgwarnings'] += self::syncQuestionImages($qsmap[$eqsid], $qimgarr, $oldQimgCandidates);
+		$result['imgwarnings'] += self::syncQuestionImages($qsmap[$eqsid], $qimgarr, $oldQimgCandidates, $skipImgCheck);
 	}
 	$result['oldqimgfiles'] = array_keys($oldQimgCandidates);
 
@@ -959,12 +960,13 @@ private static function downloadQuestionImage($url) {
  * fallback for older exports without an md5 field), avoids filename collisions,
  * deletes old files only when unused by any other question, and keeps hasimg accurate.
  *
- * @param int        $qsetid         Local imas_questionset.id
- * @param array      $incomingImgs   List of ['var'=>..., 'filename'=>url, 'alttext'=>..., 'md5'=>optional]
- * @param array|null $deferredOldFns Optional associative set (passed by ref) to batch unused-file deletion across questions
- * @return int                       Number of image download/storage failures
+ * @param int        $qsetid             Local imas_questionset.id
+ * @param array      $incomingImgs       List of ['var'=>..., 'filename'=>url, 'alttext'=>..., 'md5'=>optional]
+ * @param array|null $deferredOldFns     Optional associative set (passed by ref) to batch unused-file deletion across questions
+ * @param bool       $skipImgChangeCheck When true, treat an existing image with the same base filename as unchanged without checking MD5/ETag (still updates if filename changed or image is new)
+ * @return int                           Number of image download/storage failures
  */
-public static function syncQuestionImages($qsetid, $incomingImgs, &$deferredOldFns = null) {
+public static function syncQuestionImages($qsetid, $incomingImgs, &$deferredOldFns = null, $skipImgChangeCheck = false) {
 	global $DBH;
 
 	$warnings = 0;
@@ -1007,6 +1009,18 @@ public static function syncQuestionImages($qsetid, $incomingImgs, &$deferredOldF
 			$ex = $existing[$var];
 			// Fast path 1: exact same URL (e.g. re-importing from same install/bucket)
 			$unchanged = ($url === $ex['filename'] || $url === getqimageurl($ex['filename'], true));
+			// Fast path 1b: if caller opted to skip image change checks, treat matching base filename as unchanged
+			if (!$unchanged && $skipImgChangeCheck) {
+				$urlBase = basename(rawurldecode((string)(parse_url($url, PHP_URL_PATH) ?: '')));
+				if (preg_match('/^https?:\/\//i', $ex['filename'])) {
+					$exBase = basename(rawurldecode((string)(parse_url($ex['filename'], PHP_URL_PATH) ?: '')));
+				} else {
+					$exBase = basename($ex['filename']);
+				}
+				if ($urlBase !== '' && $urlBase === $exBase) {
+					$unchanged = true;
+				}
+			}
 			// Fast path 2: compare MD5 (from export field, or remote ETag HEAD when export omitted md5)
 			if (!$unchanged) {
 				$existingMd5 = getqimagemd5($ex['filename']);
@@ -1335,7 +1349,8 @@ private function importQuestionSet() {
 		'sourceinstall' => $this->data['sourceinstall'] ?? '',
 		'now' => $this->now,
 		'assign_libid' => $this->options['importlib'],
-		'resolve_refs' => true
+		'resolve_refs' => true,
+		'skip_img_check' => !empty($this->options['skip_img_check'])
 	), $this->qsmap);
 
 	$this->qsadded = $res['added'];

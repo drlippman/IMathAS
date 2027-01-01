@@ -299,6 +299,7 @@ if ($authorized && $isAjaxAction) {
 		}
 		$reuselibrights = !empty($_POST['reuselibrights']);
 		$skipcopyrighted = !($myrights == 100 && !empty($_POST['importcopyrighted']));
+		$skipimgcheck = !empty($_POST['skipimgcheck']);
 		$sourceinstall = is_string($data['sourceinstall'] ?? null) ? $data['sourceinstall'] : '';
 		$now = time();
 
@@ -610,6 +611,7 @@ if ($authorized && $isAjaxAction) {
 			'effIsGrpAdmin' => $effIsGrpAdmin,
 			'effUserName' => $effUserName,
 			'merge' => $merge,
+			'skipimgcheck' => $skipimgcheck,
 			'qrights' => $reuseqrights ? -1 : $qrights,
 			'defqrights' => $qrights,
 			'libmap' => $libmap,
@@ -712,7 +714,8 @@ if ($authorized && $isAjaxAction) {
 					'sourceinstall' => $state['sourceinstall'],
 					'now' => $state['now'],
 					'assign_libid' => null,
-					'resolve_refs' => false
+					'resolve_refs' => false,
+					'skip_img_check' => !empty($state['skipimgcheck'])
 				),
 				$state['qsmap']
 			);
@@ -1078,6 +1081,10 @@ if ($overwriteBody == 1) {
 					</p>
 
 					<p>
+						<label><input type="checkbox" name="skipimgcheck" id="skipimgcheck" value="1" /> <?php echo _('Skip checks for image changes when the filename is unchanged (still updates if the filename changed or an image is new)'); ?></label>
+					</p>
+
+					<p>
 						<label for="qrights"><?php echo _('For newly added questions, set use rights to:'); ?></label>
 						<select name="qrights" id="qrights">
 							<option value="0"><?php echo _('Private'); ?></option>
@@ -1405,6 +1412,9 @@ if ($overwriteBody == 1) {
 				}
 				if (document.getElementById('reuselibrights').checked) {
 					payload.reuselibrights = '1';
+				}
+				if (document.getElementById('skipimgcheck').checked) {
+					payload.skipimgcheck = '1';
 				}
 				var copyEl = document.getElementById('importcopyrighted');
 				if (copyEl && copyEl.checked) {
