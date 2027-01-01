@@ -598,6 +598,8 @@ function qdraft_publish_row(PDO $DBH, array $draft, int $userid, int $groupid, i
             ':a11yalt' => (int) $draft['a11yalt']
         ]);
         $newQsetid = (int) $DBH->lastInsertId();
+        require_once __DIR__ . '/qsearchsync.php';
+        qsearchSyncIds($DBH, $newQsetid);
 
         // Delete draft row before image cleanup
         $stmDel = $DBH->prepare("DELETE FROM imas_question_drafts WHERE id = :id");
@@ -739,6 +741,8 @@ function qdraft_publish_row(PDO $DBH, array $draft, int $userid, int $groupid, i
         ':a11yalt' => (int) $draft['a11yalt'],
         ':id' => $qsetid
     ]);
+    require_once __DIR__ . '/qsearchsync.php';
+    qsearchSyncIds($DBH, $qsetid);
 
     if (!empty($draft['meta']['cleara11yreviews'])) {
         $stm = $DBH->prepare("DELETE FROM imas_a11yreviews WHERE qsetid = ?");
