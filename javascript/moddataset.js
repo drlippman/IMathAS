@@ -59,7 +59,9 @@ $(function () {
 	$("#mainform").on("submit", function (e) {
 		if (!saveEditors()) {
 			e.preventDefault();
+			return false;
 		}
+		suppressLeaveWarning = true;
 		return true;
 	});
 });
@@ -250,10 +252,78 @@ function saveEditors() {
 		
 	}
 }
-function updateDraftUI(isDraft, draftLastMod, liveChanged, liveLastMod, isNew) {
+var suppressLeaveWarning = false;
+var leaveDiscardSent = false;
+
+function hasUnsavedNewDraft() {
+	return !suppressLeaveWarning
+		&& typeof isNewDraft !== "undefined" && isNewDraft
+		&& typeof currentDraftId !== "undefined" && currentDraftId > 0;
+}
+
+function discardNewDraftOnLeave() {
+	if (!hasUnsavedNewDraft() || leaveDiscardSent) {
+		return;
+	}
+	var baseUrl = (typeof quickSaveQuestion !== "undefined" && quickSaveQuestion.url)
+		? quickSaveQuestion.url
+		: (typeof initFormAction !== "undefined" ? initFormAction : "");
+	if (!baseUrl || baseUrl.indexOf("draftid=") === -1) {
+		return;
+	}
+	leaveDiscardSent = true;
+	var discardUrl = baseUrl + "&quick=1";
+	var fd = new FormData();
+	fd.append("discarddraft", "1");
+	if (typeof CSRFP !== "undefined") {
+		fd.append(CSRFP.CSRFP_TOKEN, CSRFP._getAuthKey());
+	}
+	var sent = false;
+	if (navigator.sendBeacon) {
+		try {
+			sent = navigator.sendBeacon(discardUrl, fd);
+		} catch (err) {
+			sent = false;
+		}
+	}
+	if (!sent && typeof fetch !== "undefined") {
+		try {
+			fetch(discardUrl, {
+				method: "POST",
+				body: fd,
+				keepalive: true,
+				credentials: "same-origin"
+			});
+		} catch (err) {}
+	}
+}
+
+window.addEventListener("beforeunload", function (e) {
+	if (hasUnsavedNewDraft()) {
+		var msg = _("You have an unpublished new question draft. If you leave without saving to live, this draft will be discarded.");
+		e.preventDefault();
+		e.returnValue = msg;
+		return msg;
+	}
+});
+
+window.addEventListener("pagehide", function () {
+	discardNewDraftOnLeave();
+});
+
+function updateDraftUI(isDraft, draftLastMod, liveChanged, liveLastMod, isNew, draftIdVal) {
 	hasDraft = !!isDraft;
 	if (typeof isNew !== "undefined") {
 		isNewDraft = !!isNew;
+	}
+	if (!hasDraft || !isNewDraft) {
+		currentDraftId = 0;
+	} else if (typeof draftIdVal !== "undefined" && parseInt(draftIdVal) > 0) {
+		currentDraftId = parseInt(draftIdVal);
+	}
+	if (hasDraft && isNewDraft && currentDraftId > 0) {
+		suppressLeaveWarning = false;
+		leaveDiscardSent = false;
 	}
 	$("#draftBanner").toggle(hasDraft);
 	$("#headerDraftBadge").toggle(hasDraft);
@@ -265,7 +335,7 @@ function updateDraftUI(isDraft, draftLastMod, liveChanged, liveLastMod, isNew) {
 		}
 		if (isNewDraft) {
 			$("#draftBannerTitle").text(_("You are editing a new unpublished question draft."));
-			$("#draftBannerSub").text(_("This question has not been added to the live question bank yet."));
+			$("#draftBannerSub").text(_("This question has not been added to the live question bank yet. If you leave this page without saving to live, this draft will be discarded."));
 			$("#previewLiveLink").hide();
 		} else {
 			$("#draftBannerTitle").text(_("You are editing an unpublished draft of this question."));
@@ -285,6 +355,7 @@ function updateDraftUI(isDraft, draftLastMod, liveChanged, liveLastMod, isNew) {
 		}
 	} else {
 		isNewDraft = false;
+		currentDraftId = 0;
 		document.title = document.title.replace(/^\[DRAFT\]\s*/, "");
 		$("#draftStaleWarn").hide();
 	}
@@ -305,7 +376,11 @@ function discardDraft() {
 		success: function(rawRes) {
 			var res = {};
 			try { res = JSON.parse(rawRes); } catch (e) {}
-			if (res.isNew || (typeof isNewDraft !== "undefined" && isNewDraft)) {
+			var wasNew = !!(res.isNew || (typeof isNewDraft !== "undefined" && isNewDraft));
+			suppressLeaveWarning = true;
+			isNewDraft = false;
+			currentDraftId = 0;
+			if (wasNew) {
 				var backHref = $(".breadcrumb a").last().attr("href");
 				window.location.href = backHref || "manageqset.php";
 			} else {
@@ -356,16 +431,22 @@ window.onDraftResolved = function(action, res) {
 			}
 			$("#headermoddataset h1").contents().filter(function() { return this.nodeType === 3; }).first().replaceWith(_("Modify Question") + " ");
 		}
-		updateDraftUI(false, "", false, "", false);
+		updateDraftUI(false, "", false, "", false, 0);
 		var pubMsg = (res && res.isNew && res.qsetid)
 			? (_("New question saved to live (ID ") + parseInt(res.qsetid) + ").")
 			: _("Draft saved to live question.");
 		$("#outputmsgContainer").text(pubMsg).addClass("cpmid");
 		$(".quickSaveNotice").empty();
 	} else if (action === "discarded_new") {
+		suppressLeaveWarning = true;
+		isNewDraft = false;
+		currentDraftId = 0;
 		var backHref = $(".breadcrumb a").last().attr("href");
 		window.location.href = backHref || "manageqset.php";
 	} else if (action === "discarded") {
+		suppressLeaveWarning = true;
+		isNewDraft = false;
+		currentDraftId = 0;
 		var reloadUrl = window.location.href.replace(/([?&])draftdiscarded=1(&|$)/, "$1").replace(/[?&]$/, "");
 		reloadUrl += (reloadUrl.indexOf("?") > -1 ? "&" : "?") + "draftdiscarded=1";
 		window.location.href = reloadUrl;
@@ -406,6 +487,9 @@ if (FormData){ // Only allow quicksave if FormData object exists
 				var res = JSON.parse(res);
 				var formAction = res.formAction;
 				if (exit && res.errmsg === '' && formAction.indexOf("frompot=1")===-1) {
+					suppressLeaveWarning = true;
+					isNewDraft = false;
+					currentDraftId = 0;
 					window.location.href = $(".breadcrumb a").last().attr("href");
 					return;
 				}
@@ -430,7 +514,7 @@ if (FormData){ // Only allow quicksave if FormData object exists
 					$(".saveLiveBtn").text(_("Save to Live"));
 				}
 				// Update draft banner and buttons
-				updateDraftUI(res.isDraft, res.draftLastMod, res.liveChanged, res.liveLastMod, res.isNewDraft);
+				updateDraftUI(res.isDraft, res.draftLastMod, res.liveChanged, res.liveLastMod, res.isNewDraft, res.draftid);
 
 				// Change form action and url in address bar
 				$("#mainform")[0].action = quickSaveQuestion.url;
@@ -439,18 +523,18 @@ if (FormData){ // Only allow quicksave if FormData object exists
 				$("#outputmsgContainer").html(res.outputmsg).toggleClass("cpmid", res.outputmsg !== '');
 				$("#errmsgContainer").html(res.errmsg).toggleClass("cpmid", res.errmsg !== '');
 				$("#a11yerrContainer").html(res.a11yerr).toggleClass("cpmid", res.a11yerr !== '');
-				if (exit) {
-					if (res.errmsg === '') {
-						$("#mainform").hide();
-						$("#draftBanner").hide();
-					}
+				if (exit && res.errmsg === '') {
+					$("#mainform").hide();
+					$("#draftBanner").hide();
 					$("#outputmsgContainer")[0].scrollIntoView();
 					return;
 				}
 				// HANDLE IMAGES
 				var imgUploaded = $("input[name='imgfile']")[0].files.length > 0 ? true : false; // Image uploaded
 				var imgDeleted = $("input[name^='delimg-']:checked").length > 0 ? true : false; // Image deleted
-				if (Object.keys(images.vars).length>0 || imgUploaded || imgDeleted) {
+				var imgVars = (images && images.vars) ? images.vars : {};
+				var imgCount = 0;
+				if (Object.keys(imgVars).length>0 || imgUploaded || imgDeleted) {
 					// Clear image inputs
 					var imgFile = $("input[name='imgfile']");
 					imgFile.replaceWith( imgFile = imgFile.val('').clone(true));
@@ -458,15 +542,14 @@ if (FormData){ // Only allow quicksave if FormData object exists
 
 					// Update image list
 					$("#imgList").empty();
-					var imgCount = 0;
-					for (id in images.vars){
+					for (id in imgVars){
 						imgCount++;
 						var imgHref = (images.files[id].indexOf("http") === 0) ? images.files[id] : (res.imgUrlBase + images.files[id]);
 						$("#imgList").append(
 							$("<li>").append(
 								$("<label>").append(
 									document.createTextNode("Variable: "),
-									$("<input>").attr({type: "text", name: "imgvar-"+id, size: "10"}).val("$"+images.vars[id])
+									$("<input>").attr({type: "text", name: "imgvar-"+id, size: "10"}).val("$"+imgVars[id])
 								),
 								document.createTextNode(" "),
 								$("<a>").attr({href: imgHref, target: "_blank"}).text("View"),
@@ -484,11 +567,11 @@ if (FormData){ // Only allow quicksave if FormData object exists
 						);
 					}
 				} else { // No uploads/deletes: still count number of images
-					var imgCount = 0;
-					for (i in images.vars) imgCount++;
+					for (i in imgVars) imgCount++;
 				}
 				// Hide image list if no images in question
 				$("#imgListContainer").css("display", imgCount > 0 ? "block" : "none");
+				$("input[name='hasimg']").val(imgCount > 0 ? 1 : 0);
 
 				//handle extref help buttons
 				if (res.extref.length>0) {
@@ -518,6 +601,10 @@ if (FormData){ // Only allow quicksave if FormData object exists
 				$(".quickSaveNotice").empty();
 				if (cleara11yreviews && !res.isDraft) {
 					$(".a11ynegrev").hide();
+				}
+				if (exit) {
+					$("#outputmsgContainer")[0].scrollIntoView();
+					return;
 				}
 				// Load preview page
 				let leftpos = screen.left ?? screen.availLeft ?? 0;

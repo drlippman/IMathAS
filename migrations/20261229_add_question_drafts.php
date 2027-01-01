@@ -25,7 +25,7 @@ $query = "CREATE TABLE IF NOT EXISTS `imas_question_drafts` (
     `a11yalt` INT(10) UNSIGNED NOT NULL DEFAULT '0',
     `replaceby` INT(10) UNSIGNED NOT NULL DEFAULT '0',
     `hasimg` TINYINT(1) UNSIGNED NOT NULL DEFAULT '0',
-    `draftdata` TEXT NOT NULL,
+    `draftdata` MEDIUMTEXT NOT NULL,
     PRIMARY KEY (`id`),
     INDEX (`qsetid`, `userid`),
     INDEX (`userid`),

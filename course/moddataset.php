@@ -287,6 +287,7 @@
 						: [];
 
 					$newDraftImages = [];
+					$removedFiles = [];
 					$maxDraftImgIdx = 0;
 					foreach ($baseImages as $img) {
 						$imgId = (string) $img['id'];
@@ -294,6 +295,9 @@
 							$maxDraftImgIdx = max($maxDraftImgIdx, (int) $m[1]);
 						}
 						if (isset($_POST['delimg-' . $imgId])) {
+							if (!empty($img['filename'])) {
+								$removedFiles[] = $img['filename'];
+							}
 							continue;
 						}
 						$var = $img['var'];
@@ -301,7 +305,9 @@
 						if (isset($_POST['imgvar-' . $imgId])) {
 							$newvar = preg_replace('/[^\w\[\]]/', '', $_POST['imgvar-' . $imgId]);
 							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-' . $imgId] ?? '');
-							if (in_array($newvar, $disallowedvar)) {
+							if (trim($newvar) === '') {
+								$errmsg .= '<p>' . _('Need to specify variable for image to be referenced by') . '</p>';
+							} else if (in_array($newvar, $disallowedvar)) {
 								$errmsg .= '<p>' . Sanitize::encodeStringForDisplay($newvar) . ' is not an allowed variable name</p>';
 							} else {
 								$var = $newvar;
@@ -335,9 +341,30 @@
 						$uploadedFiles[] = $uploadedImg['filename'];
 					}
 
+					$keptDraftFilenames = [];
+					foreach ($newDraftImages as $img) {
+						if (!empty($img['filename'])) {
+							$keptDraftFilenames[$img['filename']] = true;
+						}
+					}
+					$filesToCleanup = [];
+					$keptUploadedFiles = [];
+					foreach (array_unique($uploadedFiles) as $fn) {
+						if (isset($keptDraftFilenames[$fn])) {
+							$keptUploadedFiles[] = $fn;
+						} else {
+							$filesToCleanup[] = $fn;
+						}
+					}
+					foreach ($removedFiles as $fn) {
+						if (!isset($keptDraftFilenames[$fn])) {
+							$filesToCleanup[] = $fn;
+						}
+					}
+
 					$draftMeta = [
 						'images' => $newDraftImages,
-						'uploaded_files' => array_values(array_unique($uploadedFiles)),
+						'uploaded_files' => $keptUploadedFiles,
 						'cleara11yreviews' => !empty($_POST['cleara11yreviews']),
 						'undelete' => isset($_POST['undelete'])
 					];
@@ -363,6 +390,10 @@
 						'hasimg' => count($newDraftImages) > 0 ? 1 : 0,
 						'meta' => $draftMeta
 					], (int) $liveRow['lastmoddate']);
+
+					if (!empty($filesToCleanup)) {
+						qdraft_cleanup_unused_files($DBH, $filesToCleanup, 0);
+					}
 
 					$outputmsg .= _('Draft saved. Changes are not live yet.') . ' ';
 					$imagesAlreadySynced = true;
@@ -463,7 +494,9 @@
 						if (isset($_POST['imgvar-' . $imgId])) {
 							$newvar = preg_replace('/[^\w\[\]]/', '', $_POST['imgvar-' . $imgId]);
 							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-' . $imgId] ?? '');
-							if (in_array($newvar, $disallowedvar)) {
+							if (trim($newvar) === '') {
+								$errmsg .= '<p>' . _('Need to specify variable for image to be referenced by') . '</p>';
+							} else if (in_array($newvar, $disallowedvar)) {
 								$errmsg .= "<p>".Sanitize::encodeStringForDisplay($newvar)." is not an allowed variable name</p>";
 							} else {
 								$var = $newvar;
@@ -496,7 +529,7 @@
 						$DBH,
 						$qsetid,
 						$finalImages,
-						is_array($existingDraft['meta']['uploaded_files'] ?? null) ? $existingDraft['meta']['uploaded_files'] : []
+						qdraft_collect_candidate_files($existingDraft)
 					);
 					$imagesAlreadySynced = true;
 				} else {
@@ -504,33 +537,34 @@
 					$stm->execute(array(':qsetid'=>$_GET['id']));
 					$imgrows = $stm->fetchAll(PDO::FETCH_NUM);
 					$imgcnt = count($imgrows);
+					$deletedLiveFiles = [];
 					foreach ($imgrows as $row) {
-						$_POST['imgvar-'.$row[0]] = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[0]]);
 						if (isset($_POST['delimg-'.$row[0]])) {
-							if (substr($row[1],0,4)!='http') {
-								$stm2 = $DBH->prepare("SELECT COUNT(*) FROM imas_qimages WHERE filename=:filename");
-								$stm2->execute(array(':filename'=>$row[1]));
-								if ($stm2->fetchColumn()==1) {
-									deleteqimage($row[1]);
-								}
-							}
 							$stm2 = $DBH->prepare("DELETE FROM imas_qimages WHERE id=:id");
 							$stm2->execute(array(':id'=>$row[0]));
+							$deletedLiveFiles[] = $row[1];
 							$imgcnt--;
 							if ($imgcnt==0) {
 								$stm2 = $DBH->prepare("UPDATE imas_questionset SET hasimg=0 WHERE id=:id");
 								$stm2->execute(array(':id'=>$_GET['id']));
 							}
-						} else if ($row[2]!=$_POST['imgvar-'.$row[0]] || $row[3]!=$_POST['imgalt-'.$row[0]]) {
+						} else if (isset($_POST['imgvar-'.$row[0]])) {
 							$newvar = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[0]]);
-							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-'.$row[0]]);
-							if (in_array($newvar,$disallowedvar)) {
-								$errmsg .= "<p>".Sanitize::encodeStringForDisplay($newvar)." is not an allowed variable name</p>";
-							} else {
-								$stm2 = $DBH->prepare("UPDATE imas_qimages SET var=:var,alttext=:alttext WHERE id=:id");
-								$stm2->execute(array(':var'=>$newvar, ':alttext'=>$newalt, ':id'=>$row[0]));
+							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-'.$row[0]] ?? '');
+							if ($row[2]!=$newvar || $row[3]!=$newalt) {
+								if (trim($newvar) === '') {
+									$errmsg .= '<p>' . _('Need to specify variable for image to be referenced by') . '</p>';
+								} else if (in_array($newvar,$disallowedvar)) {
+									$errmsg .= "<p>".Sanitize::encodeStringForDisplay($newvar)." is not an allowed variable name</p>";
+								} else {
+									$stm2 = $DBH->prepare("UPDATE imas_qimages SET var=:var,alttext=:alttext WHERE id=:id");
+									$stm2->execute(array(':var'=>$newvar, ':alttext'=>$newalt, ':id'=>$row[0]));
+								}
 							}
 						}
+					}
+					if (!empty($deletedLiveFiles)) {
+						qdraft_cleanup_unused_files($DBH, $deletedLiveFiles, 0);
 					}
 				}
 				if ($replaceby!=0) {
@@ -571,6 +605,7 @@
 					: [];
 
 				$newDraftImages = [];
+				$removedFiles = [];
 				$maxDraftImgIdx = 0;
 				foreach ($baseImages as $img) {
 					$imgId = (string) $img['id'];
@@ -581,6 +616,9 @@
 				foreach ($baseImages as $img) {
 					$imgId = (string) $img['id'];
 					if (isset($_POST['delimg-' . $imgId])) {
+						if (!empty($img['filename'])) {
+							$removedFiles[] = $img['filename'];
+						}
 						continue;
 					}
 					$var = $img['var'];
@@ -588,7 +626,9 @@
 					if (isset($_POST['imgvar-' . $imgId])) {
 						$newvar = preg_replace('/[^\w\[\]]/', '', $_POST['imgvar-' . $imgId]);
 						$newalt = Sanitize::stripHtmlTags($_POST['imgalt-' . $imgId] ?? '');
-						if (in_array($newvar, $disallowedvar)) {
+						if (trim($newvar) === '') {
+							$errmsg .= '<p>' . _('Need to specify variable for image to be referenced by') . '</p>';
+						} else if (in_array($newvar, $disallowedvar)) {
 							$errmsg .= '<p>' . Sanitize::encodeStringForDisplay($newvar) . ' is not an allowed variable name</p>';
 						} else {
 							$var = $newvar;
@@ -628,6 +668,27 @@
 					$uploadedFiles[] = $uploadedImg['filename'];
 				}
 
+				$keptDraftFilenames = [];
+				foreach ($newDraftImages as $img) {
+					if (!empty($img['filename'])) {
+						$keptDraftFilenames[$img['filename']] = true;
+					}
+				}
+				$filesToCleanup = [];
+				$keptUploadedFiles = [];
+				foreach (array_unique($uploadedFiles) as $fn) {
+					if (isset($keptDraftFilenames[$fn])) {
+						$keptUploadedFiles[] = $fn;
+					} else {
+						$filesToCleanup[] = $fn;
+					}
+				}
+				foreach ($removedFiles as $fn) {
+					if (!isset($keptDraftFilenames[$fn])) {
+						$filesToCleanup[] = $fn;
+					}
+				}
+
 				$draftMakelocal = isset($_GET['makelocal'])
 					? intval($_GET['makelocal'])
 					: intval($existingDraft['meta']['makelocal'] ?? 0);
@@ -641,7 +702,7 @@
 					'makelocal_cid' => $draftMakelocalCid,
 					'libs' => $_POST['libs'] ?? '',
 					'images' => $newDraftImages,
-					'uploaded_files' => array_values(array_unique($uploadedFiles)),
+					'uploaded_files' => $keptUploadedFiles,
 					'cleara11yreviews' => false,
 					'undelete' => false
 				];
@@ -667,6 +728,10 @@
 					'hasimg' => count($newDraftImages) > 0 ? 1 : 0,
 					'meta' => $draftMeta
 				], 0, $draftid);
+
+				if (!empty($filesToCleanup)) {
+					qdraft_cleanup_unused_files($DBH, $filesToCleanup, 0);
+				}
 
 				$_GET['draftid'] = $draftid;
 				unset($_GET['templateid']);
@@ -728,7 +793,9 @@
 						if (isset($_POST['imgvar-' . $imgId])) {
 							$newvar = preg_replace('/[^\w\[\]]/', '', $_POST['imgvar-' . $imgId]);
 							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-' . $imgId] ?? '');
-							if (in_array($newvar, $disallowedvar)) {
+							if (trim($newvar) === '') {
+								$errmsg .= '<p>' . _('Need to specify variable for image to be referenced by') . '</p>';
+							} else if (in_array($newvar, $disallowedvar)) {
 								$errmsg .= "<p>".Sanitize::encodeStringForDisplay($newvar)." is not an allowed variable name</p>";
 							} else {
 								$var = $newvar;
@@ -762,7 +829,7 @@
 					$DBH,
 					(int) $qsetid,
 					$finalImages,
-					is_array($existingDraft['meta']['uploaded_files'] ?? null) ? $existingDraft['meta']['uploaded_files'] : []
+					qdraft_collect_candidate_files($existingDraft)
 				);
 				$imagesAlreadySynced = true;
 			} else if (isset($_GET['templateid'])) {
@@ -770,14 +837,15 @@
 				$stm->execute(array(':qsetid'=>$_GET['templateid']));
 				while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 					if (!isset($_POST['delimg-'.$row[3]])) {
-						$_POST['imgvar-'.$row[3]] = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[3]]);
-						if ($row[0]!=$_POST['imgvar-'.$row[3]] || $row[2]!=$_POST['imgalt-'.$row[3]]) {
-							$newvar = $_POST['imgvar-'.$row[3]]; // sanitized above
-							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-'.$row[3]]);
-							if (!in_array($newvar,$disallowedvar)) {
-								$row[0] = $newvar;
+						if (isset($_POST['imgvar-'.$row[3]])) {
+							$newvar = preg_replace('/[^\w\[\]]/','', $_POST['imgvar-'.$row[3]]);
+							$newalt = Sanitize::stripHtmlTags($_POST['imgalt-'.$row[3]] ?? '');
+							if ($row[0]!=$newvar || $row[2]!=$newalt) {
+								if (trim($newvar) !== '' && !in_array($newvar,$disallowedvar)) {
+									$row[0] = $newvar;
+								}
+								$row[2] = $newalt;
 							}
-							$row[2] = $newalt;
 						}
 						$stm2 = $DBH->prepare("INSERT INTO imas_qimages (qsetid,var,filename,alttext) VALUES (:qsetid, :var, :filename, :alttext)");
 						$stm2->execute(array(':qsetid'=>$qsetid, ':var'=>$row[0], ':filename'=>$row[1], ':alttext'=>$row[2]));
@@ -1444,9 +1512,10 @@
 	$placeinhead .= 'var canDraft = ' . ($canDraft ? "true" : "false") . ';';
 	$placeinhead .= 'var hasDraft = ' . ($hasDraft ? "true" : "false") . ';';
 	$placeinhead .= 'var isNewDraft = ' . ($isNewDraft ? "true" : "false") . ';';
+	$placeinhead .= 'var currentDraftId = ' . ($isNewDraft ? intval($draftid) : 0) . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=123126"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=123126c"></script>';
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?v=121926\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
@@ -1544,7 +1613,7 @@
 	}
 	echo '</span> ';
 	echo '<span id="draftBannerSub">' . ($isNewDraft
-		? _('This question has not been added to the live question bank yet.')
+		? _('This question has not been added to the live question bank yet. If you leave this page without saving to live, this draft will be discarded.')
 		: _('Changes will not affect the live question until you save them to live.')) . '</span>';
 	echo '</div>';
 	echo '<div id="draftStaleWarn" class="noticetext draft-stale-warn"' . ($draftLiveChanged ? '' : ' style="display:none;"') . '>';

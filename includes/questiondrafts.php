@@ -313,51 +313,97 @@ function qdraft_save(PDO $DBH, int $qsetid, int $userid, array $data, int $baseL
 }
 
 /**
+ * Collect all stored image filenames referenced by a hydrated draft row
+ * (both draft-uploaded files and inherited live/template images).
+ */
+function qdraft_collect_candidate_files(array $draft): array {
+    $files = [];
+    if (!empty($draft['meta']['uploaded_files']) && is_array($draft['meta']['uploaded_files'])) {
+        foreach ($draft['meta']['uploaded_files'] as $fn) {
+            if (is_string($fn) && $fn !== '') {
+                $files[] = $fn;
+            }
+        }
+    }
+    if (!empty($draft['meta']['images']) && is_array($draft['meta']['images'])) {
+        foreach ($draft['meta']['images'] as $img) {
+            if (!empty($img['filename']) && is_string($img['filename'])) {
+                $files[] = $img['filename'];
+            }
+        }
+    }
+    return array_values(array_unique($files));
+}
+
+/**
  * Safely delete qimage files that are no longer referenced in imas_qimages
  * or in any other row of imas_question_drafts.
+ *
+ * @return int Number of files deleted.
  */
-function qdraft_cleanup_unused_files(PDO $DBH, array $filenames, int $excludeDraftId = 0): void {
-    $filenames = array_unique(array_filter($filenames, function ($fn) {
+function qdraft_cleanup_unused_files(PDO $DBH, array $filenames, int $excludeDraftId = 0): int {
+    $candidates = array_values(array_unique(array_filter($filenames, function ($fn) {
         return is_string($fn) && $fn !== '' && substr($fn, 0, 4) !== 'http';
-    }));
-    if (empty($filenames)) {
-        return;
+    })));
+    if (empty($candidates)) {
+        return 0;
     }
     require_once __DIR__ . '/filehandler.php';
 
-    $stmImg = $DBH->prepare("SELECT COUNT(*) FROM imas_qimages WHERE filename = :filename");
+    $stillUsed = [];
+    foreach (array_chunk($candidates, 500) as $chunk) {
+        $ph = implode(',', array_fill(0, count($chunk), '?'));
+        $stmImg = $DBH->prepare("SELECT DISTINCT filename FROM imas_qimages WHERE filename IN ($ph)");
+        $stmImg->execute($chunk);
+        while ($row = $stmImg->fetch(PDO::FETCH_NUM)) {
+            $stillUsed[$row[0]] = true;
+        }
+    }
+
+    $toCheckDrafts = [];
+    foreach ($candidates as $fn) {
+        if (!isset($stillUsed[$fn])) {
+            $toCheckDrafts[] = $fn;
+        }
+    }
+    if (empty($toCheckDrafts)) {
+        return 0;
+    }
+
     $stmDraft = $DBH->prepare(
         "SELECT COUNT(*) FROM imas_question_drafts
          WHERE id <> :excludeid AND draftdata LIKE :pattern"
     );
-    foreach ($filenames as $fn) {
-        $stmImg->execute([':filename' => $fn]);
-        if ((int) $stmImg->fetchColumn() > 0) {
-            continue;
-        }
+    $toDelete = [];
+    foreach ($toCheckDrafts as $fn) {
         $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $fn);
         $stmDraft->execute([
             ':excludeid' => $excludeDraftId,
-            ':pattern' => '%' . $escaped . '%'
+            ':pattern' => '%"' . $escaped . '"%'
         ]);
         if ((int) $stmDraft->fetchColumn() > 0) {
             continue;
         }
-        deleteqimage($fn);
+        $toDelete[] = $fn;
     }
+    if (empty($toDelete)) {
+        return 0;
+    }
+    deleteqimages($toDelete);
+    return count($toDelete);
 }
 
 /**
- * Discard a draft row (already fetched) and clean up any unreferenced draft-only uploads.
+ * Discard a draft row (already fetched) and clean up any unreferenced image files.
  */
 function qdraft_delete_row(PDO $DBH, array $draft): bool {
     $draftId = (int) $draft['id'];
-    $uploadedFiles = $draft['meta']['uploaded_files'] ?? [];
+    $candidateFiles = qdraft_collect_candidate_files($draft);
     $stm = $DBH->prepare("DELETE FROM imas_question_drafts WHERE id = :id");
     $stm->execute([':id' => $draftId]);
 
-    if (!empty($uploadedFiles) && is_array($uploadedFiles)) {
-        qdraft_cleanup_unused_files($DBH, $uploadedFiles, $draftId);
+    if (!empty($candidateFiles)) {
+        qdraft_cleanup_unused_files($DBH, $candidateFiles, $draftId);
     }
     return true;
 }
@@ -397,7 +443,8 @@ function qdraft_sync_images_to_live(PDO $DBH, int $qsetid, array $finalImages, a
 
     $keptLiveIds = [];
     $keptFilenames = [];
-    $stmUpd = $DBH->prepare("UPDATE imas_qimages SET var = :var, alttext = :alttext WHERE id = :id AND qsetid = :qsetid");
+    $replacedLiveFiles = [];
+    $stmUpd = $DBH->prepare("UPDATE imas_qimages SET var = :var, filename = :filename, alttext = :alttext WHERE id = :id AND qsetid = :qsetid");
     $stmIns = $DBH->prepare("INSERT INTO imas_qimages (qsetid, var, filename, alttext) VALUES (:qsetid, :var, :filename, :alttext)");
 
     $count = 0;
@@ -412,13 +459,18 @@ function qdraft_sync_images_to_live(PDO $DBH, int $qsetid, array $finalImages, a
         $keptFilenames[$filename] = true;
         if (isset($liveById[$idStr])) {
             $keptLiveIds[$idStr] = true;
-            if ($liveById[$idStr]['var'] !== $var || $liveById[$idStr]['alttext'] !== $alttext) {
+            $liveFn = $liveById[$idStr]['filename'];
+            if ($liveById[$idStr]['var'] !== $var || $liveFn !== $filename || $liveById[$idStr]['alttext'] !== $alttext) {
                 $stmUpd->execute([
                     ':var' => $var,
+                    ':filename' => $filename,
                     ':alttext' => $alttext,
                     ':id' => (int) $idStr,
                     ':qsetid' => $qsetid
                 ]);
+                if ($liveFn !== $filename) {
+                    $replacedLiveFiles[] = $liveFn;
+                }
             }
         } else {
             $stmIns->execute([
@@ -440,6 +492,11 @@ function qdraft_sync_images_to_live(PDO $DBH, int $qsetid, array $finalImages, a
         if (!isset($keptLiveIds[$idStr])) {
             $stmDel->execute([':id' => (int) $idStr, ':qsetid' => $qsetid]);
             $filesToCheck[] = $li['filename'];
+        }
+    }
+    foreach ($replacedLiveFiles as $fn) {
+        if (!isset($keptFilenames[$fn])) {
+            $filesToCheck[] = $fn;
         }
     }
     foreach ($extraCandidateFiles as $fn) {
@@ -551,7 +608,7 @@ function qdraft_publish_row(PDO $DBH, array $draft, int $userid, int $groupid, i
             $DBH,
             $newQsetid,
             $draftImages,
-            is_array($draft['meta']['uploaded_files'] ?? null) ? $draft['meta']['uploaded_files'] : [],
+            qdraft_collect_candidate_files($draft),
             $imgIdMap
         );
 
@@ -700,7 +757,7 @@ function qdraft_publish_row(PDO $DBH, array $draft, int $userid, int $groupid, i
             $DBH,
             $qsetid,
             $draft['meta']['images'],
-            is_array($draft['meta']['uploaded_files'] ?? null) ? $draft['meta']['uploaded_files'] : [],
+            qdraft_collect_candidate_files($draft),
             $imgIdMap
         );
     }
@@ -808,13 +865,14 @@ function qdraft_handle_image_upload(string $fileKey, string $newvarRaw, string $
     }
     $userfilename = preg_replace('/[^\w\.\-]/', '', basename(str_replace('\\', '/', $_FILES[$fileKey]['name'])));
     $result_array = getimagesize($_FILES[$fileKey]['tmp_name']);
-    $extension = pathinfo($_FILES[$fileKey]['name'], PATHINFO_EXTENSION);
+    $extension = strtolower(pathinfo($_FILES[$fileKey]['name'], PATHINFO_EXTENSION));
     $mimetype = mime_content_type($_FILES[$fileKey]['tmp_name']);
     $is_alt_img = (in_array($mimetype, ['image/svg+xml']) && in_array($extension, ['svg']));
     if ($result_array === false && !$is_alt_img) {
         $errmsg .= '<p>' . _('File is not image file') . '</p>';
         return null;
     }
+    require_once __DIR__ . '/filehandler.php';
     $filename = storeuploadedqimage($fileKey, $userfilename);
     if ($filename === false) {
         $errmsg .= '<p>' . _('Error uploading image file!') . '</p>';

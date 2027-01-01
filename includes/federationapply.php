@@ -489,11 +489,10 @@ function fed_apply_images($qsetid, $imgs, $peerurl = '') {
 	foreach ($delrows as $row) {
 		$del = $DBH->prepare("DELETE FROM imas_qimages WHERE id=?");
 		$del->execute(array($row['id']));
-		if (substr($row['filename'], 0, 4) != 'http') {
-			$cnt = $DBH->prepare("SELECT COUNT(*) FROM imas_qimages WHERE filename=?");
-			$cnt->execute(array($row['filename']));
-			if ($cnt->fetchColumn() == 0) { deleteqimage($row['filename']); }
-		}
+	}
+	if (!empty($delrows)) {
+		require_once __DIR__ . '/questiondrafts.php';
+		qdraft_cleanup_unused_files($DBH, array_column($delrows, 'filename'), 0);
 	}
 	$cnt = $DBH->prepare("SELECT COUNT(*) FROM imas_qimages WHERE qsetid=?");
 	$cnt->execute(array($qsetid));
