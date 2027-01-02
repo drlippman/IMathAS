@@ -59,7 +59,9 @@ $(function () {
 	$("#mainform").on("submit", function (e) {
 		if (!saveEditors()) {
 			e.preventDefault();
+			return false;
 		}
+		suppressLeaveWarning = true;
 		return true;
 	});
 });
@@ -250,6 +252,269 @@ function saveEditors() {
 		
 	}
 }
+var suppressLeaveWarning = false;
+var leaveDiscardSent = false;
+
+function hasUnsavedNewDraft() {
+	return !suppressLeaveWarning
+		&& typeof isNewDraft !== "undefined" && isNewDraft
+		&& typeof currentDraftId !== "undefined" && currentDraftId > 0;
+}
+
+function discardNewDraftOnLeave() {
+	if (!hasUnsavedNewDraft() || leaveDiscardSent) {
+		return;
+	}
+	var baseUrl = (typeof quickSaveQuestion !== "undefined" && quickSaveQuestion.url)
+		? quickSaveQuestion.url
+		: (typeof initFormAction !== "undefined" ? initFormAction : "");
+	if (!baseUrl || baseUrl.indexOf("draftid=") === -1) {
+		return;
+	}
+	leaveDiscardSent = true;
+	var discardUrl = baseUrl + "&quick=1";
+	var fd = new FormData();
+	fd.append("discarddraft", "1");
+	if (typeof CSRFP !== "undefined") {
+		fd.append(CSRFP.CSRFP_TOKEN, CSRFP._getAuthKey());
+	}
+	var sent = false;
+	if (navigator.sendBeacon) {
+		try {
+			sent = navigator.sendBeacon(discardUrl, fd);
+		} catch (err) {
+			sent = false;
+		}
+	}
+	if (!sent && typeof fetch !== "undefined") {
+		try {
+			fetch(discardUrl, {
+				method: "POST",
+				body: fd,
+				keepalive: true,
+				credentials: "same-origin"
+			});
+		} catch (err) {}
+	}
+}
+
+window.addEventListener("beforeunload", function (e) {
+	if (hasUnsavedNewDraft()) {
+		var msg = _("You have an unpublished new question draft. If you leave without saving to live, this draft will be discarded.");
+		e.preventDefault();
+		e.returnValue = msg;
+		return msg;
+	}
+});
+
+window.addEventListener("pagehide", function () {
+	discardNewDraftOnLeave();
+});
+
+function updateDraftUI(isDraft, draftLastMod, liveChanged, liveLastMod, isNew, draftIdVal) {
+	hasDraft = !!isDraft;
+	if (typeof isNew !== "undefined") {
+		isNewDraft = !!isNew;
+	}
+	if (!hasDraft || !isNewDraft) {
+		currentDraftId = 0;
+	} else if (typeof draftIdVal !== "undefined" && parseInt(draftIdVal) > 0) {
+		currentDraftId = parseInt(draftIdVal);
+	}
+	if (hasDraft && isNewDraft && currentDraftId > 0) {
+		suppressLeaveWarning = false;
+		leaveDiscardSent = false;
+	}
+	$("#draftBanner").toggle(hasDraft);
+	$("#headerDraftBadge").toggle(hasDraft);
+	$("#draftEditorWrap").toggleClass("draft-editor-wrap", hasDraft);
+	$(".discardDraftBtn").toggle(hasDraft);
+	if (hasDraft) {
+		if (document.title.indexOf("[DRAFT] ") !== 0) {
+			document.title = "[DRAFT] " + document.title;
+		}
+		if (isNewDraft) {
+			$("#draftBannerTitle").text(_("You are editing a new unpublished question draft."));
+			$("#draftBannerSub").text(_("This question has not been added to the live question bank yet. If you leave this page without saving to live, this draft will be discarded."));
+			$("#previewLiveLink").hide();
+		} else {
+			$("#draftBannerTitle").text(_("You are editing an unpublished draft of this question."));
+			$("#draftBannerSub").text(_("Changes will not affect the live question until you save them to live."));
+			$("#previewLiveLink").show();
+		}
+		if (draftLastMod) {
+			$("#draftModInfo").text(_("Last saved ") + draftLastMod + ".");
+		}
+		if (!isNewDraft && liveChanged && liveLastMod) {
+			$("#draftStaleWarn").text(
+				_("Warning: The live question was modified on ") + liveLastMod +
+				_(" after this draft was started. Saving this draft to live will overwrite those changes.")
+			).show();
+		} else {
+			$("#draftStaleWarn").hide();
+		}
+	} else {
+		isNewDraft = false;
+		currentDraftId = 0;
+		document.title = document.title.replace(/^\[DRAFT\]\s*/, "");
+		$("#draftStaleWarn").hide();
+	}
+}
+
+function discardDraft() {
+	var msg = (typeof isNewDraft !== "undefined" && isNewDraft)
+		? _("Discard this unpublished new question draft? All unsaved work on this new question will be permanently deleted.")
+		: _("Discard your unpublished draft and revert to the live version of this question?");
+	if (!confirm(msg)) {
+		return;
+	}
+	$(".quickSaveNotice").html(_("Discarding draft..."));
+	$.ajax({
+		url: quickSaveQuestion.url + "&quick=1",
+		type: 'POST',
+		data: { discarddraft: 1 },
+		success: function(rawRes) {
+			var res = {};
+			try { res = JSON.parse(rawRes); } catch (e) {}
+			var wasNew = !!(res.isNew || (typeof isNewDraft !== "undefined" && isNewDraft));
+			suppressLeaveWarning = true;
+			isNewDraft = false;
+			currentDraftId = 0;
+			if (wasNew) {
+				var backHref = $(".breadcrumb a").last().attr("href");
+				window.location.href = backHref || "manageqset.php";
+			} else {
+				var reloadUrl = window.location.href.replace(/([?&])draftdiscarded=1(&|$)/, "$1").replace(/[?&]$/, "");
+				reloadUrl += (reloadUrl.indexOf("?") > -1 ? "&" : "?") + "draftdiscarded=1";
+				window.location.href = reloadUrl;
+			}
+		},
+		error: function() {
+			$(".quickSaveNotice").html(_("Error discarding draft. Please try again."));
+		}
+	});
+}
+
+// Called by testquestion2.php popup when the draft is published or discarded from preview
+window.onDraftResolved = function(action, res) {
+	if (action === "published") {
+		if (res && res.imgIdMap) {
+			for (var oldId in res.imgIdMap) {
+				if (!Object.prototype.hasOwnProperty.call(res.imgIdMap, oldId)) { continue; }
+				var newId = res.imgIdMap[oldId];
+				$("[name='imgvar-" + oldId + "']").attr({ name: "imgvar-" + newId, id: "imgvar-" + newId });
+				$("label[for='imgvar-" + oldId + "']").attr("for", "imgvar-" + newId);
+				$("[name='imgalt-" + oldId + "']").attr({ name: "imgalt-" + newId, id: "imgalt-" + newId });
+				$("label[for='imgalt-" + oldId + "']").attr("for", "imgalt-" + newId);
+				$("[name='delimg-" + oldId + "']").attr("name", "delimg-" + newId);
+			}
+		}
+		var qsetid = (res && res.qsetid) ? parseInt(res.qsetid) : 0;
+		if (!qsetid) {
+			var idMatch = quickSaveQuestion.url.match(/[?&]id=(\d+)/);
+			if (idMatch) {
+				qsetid = parseInt(idMatch[1]);
+			}
+		}
+		var madeLocal = !!(res && res.madelocal);
+		var isNew = !!(res && res.isNew && qsetid);
+		if (isNew) {
+			// Transition editor URL & formAction from draftid=... to id=<newQsetid>
+			var newAction = quickSaveQuestion.url
+				.replace(/([?&])draftid=[^&]*(&|$)/g, "$1")
+				.replace(/([?&])templateid=[^&]*(&|$)/g, "$1")
+				.replace(/([?&])makelocal=[^&]*(&|$)/g, "$1")
+				.replace(/[?&]+$/, "");
+			if (!/[?&]id=/.test(newAction)) {
+				newAction += (newAction.indexOf("?") > -1 ? "&" : "?") + "id=" + qsetid;
+			}
+			if (madeLocal) {
+				newAction = newAction.replace(/([?&])frompot=[^&]*(&|$)/g, "$1").replace(/[?&]+$/, "");
+				if (typeof draftReturnContext !== "undefined" && draftReturnContext) {
+					draftReturnContext.frompot = 0;
+				}
+			} else if (typeof draftReturnContext !== "undefined" && draftReturnContext && draftReturnContext.hasAid) {
+				if (!/[?&]frompot=1(?:&|$)/.test(newAction)) {
+					newAction = newAction.replace(/([?&])frompot=[^&]*(&|$)/g, "$1").replace(/[?&]+$/, "");
+					newAction += (newAction.indexOf("?") > -1 ? "&" : "?") + "frompot=1";
+				}
+				draftReturnContext.frompot = 1;
+			}
+			quickSaveQuestion.url = newAction;
+			quickSaveQuestion.testAddr = basetestaddr + qsetid;
+			if (typeof basedrafttestaddr !== "undefined") {
+				quickSaveQuestion.draftTestAddr = basedrafttestaddr + qsetid;
+				$("#previewLiveLink").attr("href", quickSaveQuestion.draftTestAddr);
+			}
+			$("#mainform")[0].action = quickSaveQuestion.url;
+			if (window.history.replaceState) {
+				window.history.replaceState({}, "qs", quickSaveQuestion.url);
+			}
+			$("#headermoddataset h1").contents().filter(function() { return this.nodeType === 3; }).first().replaceWith(_("Modify Question") + " ");
+		}
+		updateDraftUI(false, "", false, "", false, 0);
+		var pubMsg;
+		if (isNew && madeLocal) {
+			pubMsg = _("Local copy of Question Created (ID ") + qsetid + ").";
+		} else if (isNew) {
+			pubMsg = _("New question saved to live (ID ") + qsetid + ").";
+		} else {
+			pubMsg = _("Draft saved to live question.");
+		}
+		var $out = $("#outputmsgContainer").empty().addClass("cpmid");
+		$out.append(document.createTextNode(pubMsg + " "));
+		if (typeof draftReturnContext !== "undefined" && draftReturnContext) {
+			$out.append($("<br>"));
+			var ctx = draftReturnContext;
+			var cidParam = encodeURIComponent(ctx.cid);
+			if (ctx.hasDaid) {
+				$out.append(
+					$("<a>").attr("href", "adddrillassess.php?cid=" + cidParam + "&daid=" + parseInt(ctx.daid))
+						.text(_("Return to Drill Assessment"))
+				);
+			} else if (!ctx.hasAid) {
+				$out.append(
+					$("<a>").attr("href", "manageqset.php?cid=" + cidParam)
+						.text(_("Return to Question Set Management"))
+				);
+			} else {
+				var aidParam = parseInt(ctx.aid);
+				var fromParam = encodeURIComponent(ctx.from);
+				var showAddLinks = !madeLocal && qsetid > 0 && (ctx.frompot == 1 || /[?&]frompot=1(?:&|$)/.test(quickSaveQuestion.url));
+				if (showAddLinks) {
+					var baseModQ = ctx.modquestion + "?qsetid=" + qsetid + "&cid=" + cidParam + "&aid=" + aidParam + "&from=" + fromParam;
+					$out.append(
+						$("<a>").attr("href", baseModQ + "&process=true&usedef=true")
+							.text(_("Add Question to Assessment using Defaults")),
+						document.createTextNode(" | "),
+						$("<a>").attr("href", baseModQ)
+							.text(_("Add Question to Assessment")),
+						document.createTextNode(" | ")
+					);
+				}
+				$out.append(
+					$("<a>").attr("href", ctx.addq + ".php?cid=" + cidParam + "&aid=" + aidParam)
+						.text(_("Return to Assessment"))
+				);
+			}
+		}
+		$(".quickSaveNotice").empty();
+	} else if (action === "discarded_new") {
+		suppressLeaveWarning = true;
+		isNewDraft = false;
+		currentDraftId = 0;
+		var backHref = $(".breadcrumb a").last().attr("href");
+		window.location.href = backHref || "manageqset.php";
+	} else if (action === "discarded") {
+		suppressLeaveWarning = true;
+		isNewDraft = false;
+		currentDraftId = 0;
+		var reloadUrl = window.location.href.replace(/([?&])draftdiscarded=1(&|$)/, "$1").replace(/[?&]$/, "");
+		reloadUrl += (reloadUrl.indexOf("?") > -1 ? "&" : "?") + "draftdiscarded=1";
+		window.location.href = reloadUrl;
+	}
+};
+
 if (FormData){ // Only allow quicksave if FormData object exists
 	$(function () {
 		// use quicksave and exit instead of regular form submission
@@ -258,8 +523,10 @@ if (FormData){ // Only allow quicksave if FormData object exists
 		});
 	});
 	var quickSaveQuestion = function(exit){
+		var saveAsDraft = (!exit && typeof canDraft !== "undefined" && canDraft);
+
 		// Add text to notice areas
-		$(".quickSaveNotice").html("Saving...");
+		$(".quickSaveNotice").html(saveAsDraft ? _("Saving draft...") : _("Saving..."));
 
 		// Save codemirror and tinymce data
 		if (!saveEditors()) {
@@ -267,11 +534,12 @@ if (FormData){ // Only allow quicksave if FormData object exists
 		}
 
 		// Get form data
-		var data = new FormData($("form")[0]);
+		var data = new FormData($("#mainform")[0]);
 		var cleara11yreviews = ($("[name=cleara11yreviews]").prop("checked") === true);
+		var postUrl = quickSaveQuestion.url + "&quick=1" + (saveAsDraft ? "&draft=1" : "");
 
 		$.ajax({
-			url: quickSaveQuestion.url + "&quick=1",
+			url: postUrl,
 			type: 'POST',
 			data: data,
 			contentType: false,
@@ -280,34 +548,58 @@ if (FormData){ // Only allow quicksave if FormData object exists
 				// Parse out response string
 				var res = JSON.parse(res);
 				var formAction = res.formAction;
-				if (exit && formAction.indexOf("frompot=1")===-1) {
+				if (exit && res.errmsg === '' && formAction.indexOf("frompot=1")===-1) {
+					suppressLeaveWarning = true;
+					isNewDraft = false;
+					currentDraftId = 0;
 					window.location.href = $(".breadcrumb a").last().attr("href");
 					return;
 				}
 				var images = res.images;
 				// Change form action url and testing address
-				if (formAction.indexOf("moddataset.php") > -1) {
+				if (formAction && formAction.indexOf("moddataset.php") > -1) {
 					quickSaveQuestion.url = formAction;
-					quickSaveQuestion.testAddr = basetestaddr + parseInt(res.id)
+					if (typeof draftReturnContext !== "undefined" && draftReturnContext) {
+						draftReturnContext.frompot = /[?&]frompot=1(?:&|$)/.test(formAction) ? 1 : 0;
+					}
+					if (res.id) {
+						quickSaveQuestion.testAddr = basetestaddr + parseInt(res.id);
+						if (typeof basedrafttestaddr !== "undefined") {
+							quickSaveQuestion.draftTestAddr = basedrafttestaddr + parseInt(res.id);
+							$("#previewLiveLink").attr("href", quickSaveQuestion.draftTestAddr);
+						}
+					}
 				} else {
 					quickSaveQuestion.errorFunc();
 				}
+				// Enable draft mode if supported
+				if (res.canDraft && (typeof canDraft === "undefined" || !canDraft)) {
+					canDraft = true;
+					$(".quickSaveButton").text(_("Save Draft and Preview"));
+					$(".saveLiveBtn").text(_("Save to Live"));
+				}
+				// Update draft banner and buttons
+				updateDraftUI(res.isDraft, res.draftLastMod, res.liveChanged, res.liveLastMod, res.isNewDraft, res.draftid);
+
 				// Change form action and url in address bar
-				$("form")[0].action = quickSaveQuestion.url;
+				$("#mainform")[0].action = quickSaveQuestion.url;
 				if (window.history.replaceState) window.history.replaceState({}, "qs", quickSaveQuestion.url);
 				// Change outputmsg and errmsg
 				$("#outputmsgContainer").html(res.outputmsg).toggleClass("cpmid", res.outputmsg !== '');
 				$("#errmsgContainer").html(res.errmsg).toggleClass("cpmid", res.errmsg !== '');
 				$("#a11yerrContainer").html(res.a11yerr).toggleClass("cpmid", res.a11yerr !== '');
-				if (exit) {
+				if (exit && res.errmsg === '') {
 					$("#mainform").hide();
+					$("#draftBanner").hide();
 					$("#outputmsgContainer")[0].scrollIntoView();
 					return;
 				}
 				// HANDLE IMAGES
 				var imgUploaded = $("input[name='imgfile']")[0].files.length > 0 ? true : false; // Image uploaded
 				var imgDeleted = $("input[name^='delimg-']:checked").length > 0 ? true : false; // Image deleted
-				if (Object.keys(images.vars).length>0 || imgUploaded || imgDeleted) {
+				var imgVars = (images && images.vars) ? images.vars : {};
+				var imgCount = 0;
+				if (Object.keys(imgVars).length>0 || imgUploaded || imgDeleted) {
 					// Clear image inputs
 					var imgFile = $("input[name='imgfile']");
 					imgFile.replaceWith( imgFile = imgFile.val('').clone(true));
@@ -315,17 +607,17 @@ if (FormData){ // Only allow quicksave if FormData object exists
 
 					// Update image list
 					$("#imgList").empty();
-					var imgCount = 0;
-					for (id in images.vars){
+					for (id in imgVars){
 						imgCount++;
+						var imgHref = (images.files[id].indexOf("http") === 0) ? images.files[id] : (res.imgUrlBase + images.files[id]);
 						$("#imgList").append(
 							$("<li>").append(
 								$("<label>").append(
 									document.createTextNode("Variable: "),
-									$("<input>").attr({type: "text", name: "imgvar-"+id, size: "10"}).val("$"+images.vars[id])
+									$("<input>").attr({type: "text", name: "imgvar-"+id, size: "10"}).val("$"+imgVars[id])
 								),
 								document.createTextNode(" "),
-								$("<a>").attr({href: res.imgUrlBase + images.files[id], target: "_blank"}).text("View"),
+								$("<a>").attr({href: imgHref, target: "_blank"}).text("View"),
 								document.createTextNode(" "),
 								$("<label>").append(
 									document.createTextNode("Description: "),
@@ -340,14 +632,14 @@ if (FormData){ // Only allow quicksave if FormData object exists
 						);
 					}
 				} else { // No uploads/deletes: still count number of images
-					var imgCount = 0;
-					for (i in images.vars) imgCount++;
+					for (i in imgVars) imgCount++;
 				}
 				// Hide image list if no images in question
 				$("#imgListContainer").css("display", imgCount > 0 ? "block" : "none");
+				$("input[name='hasimg']").val(imgCount > 0 ? 1 : 0);
 
 				//handle extref help buttons
-				if (res.extref.length>0) {
+				if (res.extref && res.extref.length>0) {
 					$("#helpbtnlist").html('');
 					for (var i=0;i<res.extref.length;i++) {
 						var ref = res.extref[i];
@@ -372,14 +664,23 @@ if (FormData){ // Only allow quicksave if FormData object exists
 
 				// Empty notices
 				$(".quickSaveNotice").empty();
-				if (cleara11yreviews) {
+				if (cleara11yreviews && !res.isDraft) {
 					$(".a11ynegrev").hide();
+				}
+				if (exit) {
+					$("#outputmsgContainer")[0].scrollIntoView();
+					return;
 				}
 				// Load preview page
 				let leftpos = screen.left ?? screen.availLeft ?? 0;
     			let toppos = screen.top ?? screen.availTop ?? 0;
 
-				var previewpop = window.open(quickSaveQuestion.testAddr, 'Testing', 'width='+(.4*screen.width)+',height='+(.8*screen.height)+',scrollbars=1,resizable=1,status=1,top='+(20+toppos)+',left='+(.6*screen.width-20+leftpos));
+				var previewUrl = res.previewUrl
+					? res.previewUrl
+					: (res.isDraft
+						? ((quickSaveQuestion.draftTestAddr || quickSaveQuestion.testAddr) + "&draft=1")
+						: quickSaveQuestion.testAddr);
+				var previewpop = window.open(previewUrl, 'Testing', 'width='+(.4*screen.width)+',height='+(.8*screen.height)+',scrollbars=1,resizable=1,status=1,top='+(20+toppos)+',left='+(.6*screen.width-20+leftpos));
 				previewpop.focus();
 			},
 			error: function(res){
@@ -389,6 +690,7 @@ if (FormData){ // Only allow quicksave if FormData object exists
 	}
 	quickSaveQuestion.url = initFormAction;
 	quickSaveQuestion.testAddr = inittestaddr;
+	quickSaveQuestion.draftTestAddr = (typeof initdrafttestaddr !== "undefined") ? initdrafttestaddr : inittestaddr;
 	// Method to handle errors...
 	quickSaveQuestion.errorFunc = function(){
 		$(".quickSaveNotice").html("Error with Quick Save: try again, or use the \"Save\" option.");

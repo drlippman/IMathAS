@@ -1135,38 +1135,17 @@ public static function syncQuestionImages($qsetid, $incomingImgs, &$deferredOldF
 }
 
 /**
- * Delete stored qimage files that are no longer referenced in imas_qimages (batched on S3).
+ * Delete stored qimage files that are no longer referenced in imas_qimages
+ * or imas_question_drafts (batched on S3).
  * Call only after the transaction that removed the references has committed.
  */
 public static function cleanupUnusedQimages($filenames) {
 	global $DBH;
-	$candidates = array();
-	foreach ($filenames as $fn) {
-		if (is_string($fn) && $fn !== '' && substr($fn, 0, 4) !== 'http') {
-			$candidates[$fn] = true;
-		}
-	}
-	if (count($candidates) === 0) {
+	if (empty($filenames)) {
 		return;
 	}
-	$stillUsed = array();
-	foreach (array_chunk(array_keys($candidates), 500) as $chunk) {
-		$ph = Sanitize::generateQueryPlaceholders($chunk);
-		$stm = $DBH->prepare("SELECT DISTINCT filename FROM imas_qimages WHERE filename IN ($ph)");
-		$stm->execute($chunk);
-		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-			$stillUsed[$row[0]] = true;
-		}
-	}
-	$toDelete = array();
-	foreach (array_keys($candidates) as $fn) {
-		if (!isset($stillUsed[$fn])) {
-			$toDelete[] = $fn;
-		}
-	}
-	if (count($toDelete) > 0) {
-		deleteqimages($toDelete);
-	}
+	require_once dirname(__FILE__) . '/../includes/questiondrafts.php';
+	qdraft_cleanup_unused_files($DBH, $filenames, 0);
 }
 
 /**
