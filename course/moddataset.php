@@ -1523,9 +1523,21 @@
 	$placeinhead .= 'var hasDraft = ' . ($hasDraft ? "true" : "false") . ';';
 	$placeinhead .= 'var isNewDraft = ' . ($isNewDraft ? "true" : "false") . ';';
 	$placeinhead .= 'var currentDraftId = ' . ($isNewDraft ? intval($draftid) : 0) . ';';
+	$modquestion = (!empty($courseUIver) && $courseUIver > 1) ? 'modquestion2.php' : 'modquestion.php';
+	$placeinhead .= 'var draftReturnContext = ' . json_encode([
+		'cid' => $cid,
+		'hasAid' => isset($_GET['aid']),
+		'aid' => isset($_GET['aid']) ? Sanitize::onlyInt($_GET['aid']) : 0,
+		'hasDaid' => isset($_GET['daid']),
+		'daid' => isset($_GET['daid']) ? Sanitize::onlyInt($_GET['daid']) : 0,
+		'from' => $from,
+		'addq' => $addq,
+		'modquestion' => $modquestion,
+		'frompot' => $frompot
+	], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=123126c"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=010127"></script>';
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?v=121926\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}

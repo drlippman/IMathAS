@@ -409,7 +409,16 @@ window.onDraftResolved = function(action, res) {
 				$("[name='delimg-" + oldId + "']").attr("name", "delimg-" + newId);
 			}
 		}
-		if (res && res.isNew && res.qsetid) {
+		var qsetid = (res && res.qsetid) ? parseInt(res.qsetid) : 0;
+		if (!qsetid) {
+			var idMatch = quickSaveQuestion.url.match(/[?&]id=(\d+)/);
+			if (idMatch) {
+				qsetid = parseInt(idMatch[1]);
+			}
+		}
+		var madeLocal = !!(res && res.madelocal);
+		var isNew = !!(res && res.isNew && qsetid);
+		if (isNew) {
 			// Transition editor URL & formAction from draftid=... to id=<newQsetid>
 			var newAction = quickSaveQuestion.url
 				.replace(/([?&])draftid=[^&]*(&|$)/g, "$1")
@@ -417,12 +426,24 @@ window.onDraftResolved = function(action, res) {
 				.replace(/([?&])makelocal=[^&]*(&|$)/g, "$1")
 				.replace(/[?&]+$/, "");
 			if (!/[?&]id=/.test(newAction)) {
-				newAction += (newAction.indexOf("?") > -1 ? "&" : "?") + "id=" + parseInt(res.qsetid);
+				newAction += (newAction.indexOf("?") > -1 ? "&" : "?") + "id=" + qsetid;
+			}
+			if (madeLocal) {
+				newAction = newAction.replace(/([?&])frompot=[^&]*(&|$)/g, "$1").replace(/[?&]+$/, "");
+				if (typeof draftReturnContext !== "undefined" && draftReturnContext) {
+					draftReturnContext.frompot = 0;
+				}
+			} else if (typeof draftReturnContext !== "undefined" && draftReturnContext && draftReturnContext.hasAid) {
+				if (!/[?&]frompot=1(?:&|$)/.test(newAction)) {
+					newAction = newAction.replace(/([?&])frompot=[^&]*(&|$)/g, "$1").replace(/[?&]+$/, "");
+					newAction += (newAction.indexOf("?") > -1 ? "&" : "?") + "frompot=1";
+				}
+				draftReturnContext.frompot = 1;
 			}
 			quickSaveQuestion.url = newAction;
-			quickSaveQuestion.testAddr = basetestaddr + parseInt(res.qsetid);
+			quickSaveQuestion.testAddr = basetestaddr + qsetid;
 			if (typeof basedrafttestaddr !== "undefined") {
-				quickSaveQuestion.draftTestAddr = basedrafttestaddr + parseInt(res.qsetid);
+				quickSaveQuestion.draftTestAddr = basedrafttestaddr + qsetid;
 				$("#previewLiveLink").attr("href", quickSaveQuestion.draftTestAddr);
 			}
 			$("#mainform")[0].action = quickSaveQuestion.url;
@@ -432,10 +453,51 @@ window.onDraftResolved = function(action, res) {
 			$("#headermoddataset h1").contents().filter(function() { return this.nodeType === 3; }).first().replaceWith(_("Modify Question") + " ");
 		}
 		updateDraftUI(false, "", false, "", false, 0);
-		var pubMsg = (res && res.isNew && res.qsetid)
-			? (_("New question saved to live (ID ") + parseInt(res.qsetid) + ").")
-			: _("Draft saved to live question.");
-		$("#outputmsgContainer").text(pubMsg).addClass("cpmid");
+		var pubMsg;
+		if (isNew && madeLocal) {
+			pubMsg = _("Local copy of Question Created (ID ") + qsetid + ").";
+		} else if (isNew) {
+			pubMsg = _("New question saved to live (ID ") + qsetid + ").";
+		} else {
+			pubMsg = _("Draft saved to live question.");
+		}
+		var $out = $("#outputmsgContainer").empty().addClass("cpmid");
+		$out.append(document.createTextNode(pubMsg + " "));
+		if (typeof draftReturnContext !== "undefined" && draftReturnContext) {
+			$out.append($("<br>"));
+			var ctx = draftReturnContext;
+			var cidParam = encodeURIComponent(ctx.cid);
+			if (ctx.hasDaid) {
+				$out.append(
+					$("<a>").attr("href", "adddrillassess.php?cid=" + cidParam + "&daid=" + parseInt(ctx.daid))
+						.text(_("Return to Drill Assessment"))
+				);
+			} else if (!ctx.hasAid) {
+				$out.append(
+					$("<a>").attr("href", "manageqset.php?cid=" + cidParam)
+						.text(_("Return to Question Set Management"))
+				);
+			} else {
+				var aidParam = parseInt(ctx.aid);
+				var fromParam = encodeURIComponent(ctx.from);
+				var showAddLinks = !madeLocal && qsetid > 0 && (ctx.frompot == 1 || /[?&]frompot=1(?:&|$)/.test(quickSaveQuestion.url));
+				if (showAddLinks) {
+					var baseModQ = ctx.modquestion + "?qsetid=" + qsetid + "&cid=" + cidParam + "&aid=" + aidParam + "&from=" + fromParam;
+					$out.append(
+						$("<a>").attr("href", baseModQ + "&process=true&usedef=true")
+							.text(_("Add Question to Assessment using Defaults")),
+						document.createTextNode(" | "),
+						$("<a>").attr("href", baseModQ)
+							.text(_("Add Question to Assessment")),
+						document.createTextNode(" | ")
+					);
+				}
+				$out.append(
+					$("<a>").attr("href", ctx.addq + ".php?cid=" + cidParam + "&aid=" + aidParam)
+						.text(_("Return to Assessment"))
+				);
+			}
+		}
 		$(".quickSaveNotice").empty();
 	} else if (action === "discarded_new") {
 		suppressLeaveWarning = true;
@@ -497,6 +559,9 @@ if (FormData){ // Only allow quicksave if FormData object exists
 				// Change form action url and testing address
 				if (formAction && formAction.indexOf("moddataset.php") > -1) {
 					quickSaveQuestion.url = formAction;
+					if (typeof draftReturnContext !== "undefined" && draftReturnContext) {
+						draftReturnContext.frompot = /[?&]frompot=1(?:&|$)/.test(formAction) ? 1 : 0;
+					}
 					if (res.id) {
 						quickSaveQuestion.testAddr = basetestaddr + parseInt(res.id);
 						if (typeof basedrafttestaddr !== "undefined") {
